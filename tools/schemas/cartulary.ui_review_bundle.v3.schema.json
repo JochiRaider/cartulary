@@ -242,7 +242,7 @@
                           "$ref": "cartulary.frontend_visual_reconciliation.v4#/$defs/capture_intent"
                         },
                         "source_identity": {
-                          "$ref": "cartulary.harness_run_manifest.v3"
+                          "$ref": "cartulary.harness_run_manifest.v4"
                         },
                         "fixture": {
                           "anyOf": [
@@ -318,7 +318,7 @@
                           "$ref": "cartulary.frontend_visual_reconciliation.v4#/$defs/capture_intent"
                         },
                         "source_identity": {
-                          "$ref": "cartulary.harness_run_manifest.v3"
+                          "$ref": "cartulary.harness_run_manifest.v4"
                         },
                         "fixture": {
                           "anyOf": [

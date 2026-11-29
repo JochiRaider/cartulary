@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.harness_work_graph_owner.v14",
+  "$id": "cartulary.harness_work_graph_owner.v15",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,6 +9,7 @@
     "tier_order",
     "aggregate_tiers",
     "aggregate_policy_roots",
+    "aggregate_differences",
     "target_members",
     "explicit_selections",
     "policy_units",
@@ -24,7 +25,7 @@
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.harness_work_graph_owner.v14"
+      "const": "cartulary.harness_work_graph_owner.v15"
     },
     "capacity_override_input": {
       "const": "CARTULARY_HARNESS_CAPACITY_OVERRIDE"
@@ -58,6 +59,40 @@
     },
     "aggregate_policy_roots": {
       "$ref": "#/$defs/aggregate_operation_lists"
+    },
+    "aggregate_differences": {
+      "description": "Private selections the planner derives: the reusable rows and operations one aggregate runs that another does not. Nothing lists their members.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^harness\\.[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "aggregate",
+          "beyond"
+        ],
+        "properties": {
+          "aggregate": {
+            "description": "The aggregate whose reusable work is selected.",
+            "enum": [
+              "test-fast",
+              "check",
+              "ci"
+            ]
+          },
+          "beyond": {
+            "description": "The aggregate whose work is left out. Its tier is below the other's.",
+            "enum": [
+              "test-fast",
+              "check",
+              "ci"
+            ]
+          }
+        }
+      }
     },
     "target_members": {
       "type": "object",

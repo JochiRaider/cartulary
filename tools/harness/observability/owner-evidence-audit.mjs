@@ -55,6 +55,7 @@ export async function auditOwnerEvidence({ manifest, manifestFile, owner, catalo
         const run = await loadRun(runRoot);
         if (!publicTargets.has(run.manifest.target)) throw artifact("retained evidence provider is not a public invocation");
         if (run.manifest.source_digest !== sourceDigest) throw artifact("retained source differs from the audited executable snapshot");
+        if (run.manifest.read_boundary !== "enforced") throw artifact("retained invocation ran outside the read boundary");
         if (run.summary.status !== "pass" || run.summary.failure_class !== null || run.summary.failure_reason !== null) throw artifact("retained invocation did not pass");
         const cleanup = read(runRoot, "cleanup-results.json");
         validateRetainedCleanup(run, cleanup);

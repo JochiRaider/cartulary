@@ -21,7 +21,7 @@ try {
  for (const dir of [env.GOCACHE,env.GOMODCACHE,env.GOTMPDIR]) mkdirSync(dir,{recursive:true});
  verifyArchive(go,env);
  if (operation === "prepare") {
-  goOutput(go,["build","-buildvcs=false","-o",client,"./tools/credentialassessment"],env);
+  goOutput(go,["build","-o",client,"./tools/credentialassessment"],env);
   // The read-only bind executes as the packaged application's nonroot user.
   // Keep the private workspace sealed; expose only this credential-free binary.
   chmodSync(client,0o555);

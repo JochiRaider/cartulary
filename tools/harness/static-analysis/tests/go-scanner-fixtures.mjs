@@ -12,12 +12,16 @@ export const analyzerPackage = "github.com/JochiRaider/cartulary/tools/go-analys
 export const discoveryArgs = ["list", "./cmd/...", "./internal/...", "./db/...", "./tools/..."];
 export const gosecProofArgs = ["-C", analyzerDirectory, "test", "-count=1", "./gosec"];
 
+// The flags a unit starts with: the pinned Go environment's (G104).
+export const pinnedGoFlags = "-buildvcs=false";
+
 // The Gosec wrappers prove their scanner on its seeded fixture, offline and
 // under the unit's CPU claim, before they scan.
 export function assertGosecProof(fixture) {
   const proofs = fixture.calls("go");
   assert.deepEqual(proofs.map((call) => call.args), [gosecProofArgs]);
-  assert.deepEqual([proofs[0].env.GOWORK, proofs[0].env.GOFLAGS, proofs[0].env.GOPROXY, proofs[0].env.GOMAXPROCS], ["off", "-mod=readonly", "off", "4"]);
+  // The wrapper extends the unit's pinned flags; it does not replace them.
+  assert.deepEqual([proofs[0].env.GOWORK, proofs[0].env.GOFLAGS, proofs[0].env.GOPROXY, proofs[0].env.GOMAXPROCS], ["off", `${pinnedGoFlags} -mod=readonly`, "off", "4"]);
   assertToolEnvironment(fixture, proofs[0], false);
 }
 
@@ -54,7 +58,7 @@ process.exit(config.failArgument && !args.includes(config.failArgument) ? 0 : co
     if (/^(?:GOSEC|GOVULNCHECK|STATICCHECK|FAKE_)/u.test(key) ||
       ["CARTULARY_HARNESS_COMMAND_FAILURE_CONTEXT", "CARTULARY_STEP_ARTIFACT_DIR", "TEST_SUPPORT_INVENTORY", "CARTULARY_TEST_SUPPORT_INVENTORY"].includes(key)) delete env[key];
   }
-  Object.assign(env, { GO: path.join(fixture.root, "go.mjs"), NODE_BIN: process.execPath,
+  Object.assign(env, { GO: path.join(fixture.root, "go.mjs"), NODE_BIN: process.execPath, GOFLAGS: pinnedGoFlags,
     GO_CACHE_DIR: path.join(fixture.root, "cache"), GO_MOD_CACHE_DIR: path.join(fixture.root, "modules"), GO_TMP_DIR: path.join(fixture.root, "tmp"),
     TMPDIR: path.join(fixture.root, "tmp"), STATICCHECK_BIN: path.join(fixture.root, "scanner.mjs"),
     GOSEC_BIN: path.join(fixture.root, "scanner.mjs"), GOVULNCHECK_BIN: path.join(fixture.root, "scanner.mjs"),

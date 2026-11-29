@@ -10,6 +10,7 @@ const validInputTypes = new Set([
   "enum",
   "exact_1_bool",
   "family_id",
+  "operation_id",
   "owner_id",
   "path",
   "positive_decimal",

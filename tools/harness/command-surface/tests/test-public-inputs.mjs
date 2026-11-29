@@ -23,12 +23,12 @@ test("real-command assertions forward the published parent diagnostics and rejec
   const manifestFile = path.join(runRoot, "run-manifest.json");
   const digest = `sha256:${"a".repeat(64)}`;
   const manifest = {
-    schema_id: "cartulary.harness_run_manifest.v3", run_id: runID, target: "harness-contract",
+    schema_id: "cartulary.harness_run_manifest.v4", run_id: runID, target: "harness-contract",
     command_id: "cartulary.harness.command.harness_contract.v1", declared_inputs: {},
     source_commit: "a".repeat(40), source_state: "dirty", source_digest: digest,
     toolchain_digest: digest, system_digest: digest, graph_digest: digest,
     instrumentation: { mode: "basic", policy_digest: digest },
-    cache_mode: "normal", started_at: "2026-10-20T00:00:00.000Z", go_worker_budget: 2,
+    cache_mode: "normal", read_boundary: "enforced", started_at: "2026-10-20T00:00:00.000Z", go_worker_budget: 2,
     capability_snapshot: {
       schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024,
       process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,
@@ -230,6 +230,24 @@ test("planning and execution reject oversized exact row inputs before selection"
   assert.ok(rows.length > 4096);
   assert.throws(() => resolveCommandInputs("test-slice", { OWNER: "harness.browser", ROWS: rows }, manifest), /exceeds 4096/u);
   assert.throws(() => resolveDeclaredTargetInputs("test-slice", manifest.targets.find((entry) => entry.name === "test-slice"), manifest, { OWNER: "harness.browser", ROWS: rows, CARTULARY_MAKE_INPUT_SOURCES: "OWNER=cli ROWS=cli" }), /exceeds 4096/u);
+});
+test("the read boundary is turned off only on test-slice, with an exact operation or rows", async () => {
+  const { resolveCommandInputs } = await import("../../contract/index.mjs");
+  const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../task_surface_manifest.json"), "utf8"));
+  const operation = resolveCommandInputs("test-slice", { OPERATION: "harness.release_inventory_artifacts", READ_BOUNDARY: "off" }, manifest);
+  assert.equal(operation.OPERATION, "harness.release_inventory_artifacts");
+  assert.equal(operation.READ_BOUNDARY, "off");
+  assert.equal(resolveCommandInputs("test-slice", { OWNER: "harness.browser", ROWS: "harness.browser.unit.one", READ_BOUNDARY: "off" }, manifest).READ_BOUNDARY, "off");
+  // The boundary is enforced unless the command line says otherwise.
+  assert.equal(resolveCommandInputs("test-slice", { SUITE: "backend-unit" }, manifest).READ_BOUNDARY, "enforced");
+  for (const invalid of [{ OPERATION: "lint" }, { OPERATION: "harness.lint_go_vet", OWNER: "harness.browser" }, { OPERATION: "harness.lint_go_vet", SUITE: "backend-unit" },
+    { SUITE: "backend-unit", READ_BOUNDARY: "none" }])
+    assert.throws(() => resolveCommandInputs("test-slice", invalid, manifest), (error) => error.failure_reason === "usage_error");
+  // No aggregate and no other command declares the input.
+  for (const target of ["test-fast", "check", "ci", "release-check", "release-measure", "lint", "source-check", "harness-contract", "browser-e2e", "test-stress"])
+    assert.ok(!manifest.targets.find((entry) => entry.name === target).input_contract.inputs.some((input) => input.name === "READ_BOUNDARY"), target);
+  const sole = manifest.targets.filter((entry) => (entry.input_contract?.inputs ?? []).some((input) => input.name === "READ_BOUNDARY")).map((entry) => entry.name);
+  assert.deepEqual(sole, ["test-slice"]);
 });
 test("critical-path public inputs preserve defaults and reject incompatible selectors", async () => {
   const { resolveCommandInputs } = await import("../../contract/index.mjs");

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.harness_run_manifest.v3",
+  "$id": "cartulary.harness_run_manifest.v4",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,12 +18,13 @@
     "go_worker_budget",
     "graph_digest",
     "cache_mode",
+    "read_boundary",
     "started_at",
     "instrumentation"
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.harness_run_manifest.v3"
+      "const": "cartulary.harness_run_manifest.v4"
     },
     "run_id": {
       "type": "string",
@@ -82,6 +83,13 @@
       "enum": [
         "normal",
         "cold",
+        "off"
+      ]
+    },
+    "read_boundary": {
+      "description": "Whether the run's reusable units ran confined to the files their cache keys hold. A run with the boundary off is diagnostic: it reads and records no cache, and no evidence reader admits it.",
+      "enum": [
+        "enforced",
         "off"
       ]
     },

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
+import validateRecipe from "../../contract/generated/schema-validators/validateCartularyTimelineInvestigationRecipeV1.cjs";
+import validateExpectations from "../../contract/generated/schema-validators/validateCartularyTimelineInvestigationExpectationsV1.cjs";
 
 //cartulary:reads tools/harness/fixtures/timeline-investigation/recipe.json tools/harness/fixtures/timeline-investigation/expectations.json contracts/view-schemas/cartulary.view.timeline.v2.json
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
@@ -17,8 +19,8 @@ const items = (row, field) => {
 const actions = (values) => ({ kind: "collection_actions_v1", actions: values });
 
 export function validateTimelineRecipe(recipe = timelineRecipe, expectations = timelineExpectations) {
-  validateSchemaSync("cartulary.timeline_investigation_recipe.v1", recipe);
-  validateSchemaSync("cartulary.timeline_investigation_expectations.v1", expectations);
+  assertSchema(validateRecipe, recipe);
+  assertSchema(validateExpectations, expectations);
   assert.equal(recipe.dataset_id, expectations.dataset_id);
   assert.equal(recipe.content_revision, expectations.content_revision);
   const allKeys = [...recipe.rows, ...recipe.entities, ...recipe.evidence].map((entry) => entry.key);

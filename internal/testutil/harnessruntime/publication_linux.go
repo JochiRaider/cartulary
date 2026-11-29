@@ -40,7 +40,7 @@ func newGraphPublication(plan *Plan, runRoot string) (*graphPublication, error) 
 		return nil, err
 	}
 	defer directory.Close()
-	manifest, err := documentBytes("cartulary.harness_run_manifest.v3", plan.facts.Manifest)
+	manifest, err := documentBytes("cartulary.harness_run_manifest.v4", plan.facts.Manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -549,6 +549,12 @@ func (p *graphPublication) Finish(result graphResult) (map[string]any, error) {
 		contract, _ = collateContractEvidence(p.root)
 	}
 	summary := map[string]any{"schema_id": "cartulary.harness_run_summary.v1", "run_id": p.plan.facts.Manifest["run_id"], "target": p.plan.facts.Manifest["target"], "status": status, "failure_class": class, "failure_reason": reason, "unit_counts": counts, "wall_duration_ms": result.DurationMS, "critical_path": critical, "actual_dependency_critical_path_ms": duration, "timing_accounting": timing, "resource_pressure": p.facts.pressure(), "cache": p.facts.cache, "contract_evidence": contract, "artifact_refs": refs}
+	// A service that needed more than one start attempt is counted where
+	// the run's status is read (TH-HARNESS-REQ-878); a run with none carries
+	// no section.
+	if startups := collateServiceStartups(p.root); startups != nil {
+		summary["service_startups"] = startups
+	}
 	if err := writeEvidence(p.root, "run-summary.json", "cartulary.harness_run_summary.v1", summary, false); err != nil {
 		return nil, err
 	}

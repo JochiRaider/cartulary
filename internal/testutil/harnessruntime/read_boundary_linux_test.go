@@ -3,6 +3,7 @@ package harnessruntime
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -177,10 +178,87 @@ func TestRuntimeReadBoundary(t *testing.T) {
 		}
 	})
 
-	t.Run("a confined unit that fails for another reason gets no boundary line", func(t *testing.T) {
-		result := run(t, "test:confined", `echo broken >&2; exit 3`)
-		if result.Status != "failed" || result.ExitCode != 3 || strings.Contains(string(result.Stderr), "READ-BOUNDARY") {
+	t.Run("a confined unit that fails and names no refused file gets the hint", func(t *testing.T) {
+		// A refusal the unit swallows: the read fails and the unit prints
+		// only its own message, as the Go command does for Git's.
+		result := run(t, "test:confined", `cat other.txt 2>/dev/null || { echo "error obtaining VCS status: exit status 128" >&2; exit 3; }`)
+		stderr := string(result.Stderr)
+		if result.Status != "failed" || result.ExitCode != 3 || strings.Contains(stderr, "[READ-BOUNDARY] ") {
 			t.Fatalf("result = %+v stderr=%q", result, result.Stderr)
+		}
+		if !strings.Contains(stderr, "[READ-BOUNDARY-HINT] unit=test:confined: the unit ran confined and its output names no refused file") {
+			t.Fatalf("stderr = %q", stderr)
+		}
+		// The same script outside the boundary passes: that is the test the
+		// hint points at.
+		if open := run(t, "test:open", `cat other.txt 2>/dev/null || { echo "error obtaining VCS status: exit status 128" >&2; exit 3; }`); open.Status != "passed" || strings.Contains(string(open.Stderr), "READ-BOUNDARY") {
+			t.Fatalf("the unit outside the boundary = %+v stderr=%q", open, open.Stderr)
+		}
+	})
+
+	t.Run("the hint gives the command that runs the unit's work outside the boundary", func(t *testing.T) {
+		for name, test := range map[string]struct {
+			unit unit
+			want string
+		}{
+			"an operation": {unit{ID: "operation:harness.release_inventory_artifacts"}, "make test-slice OPERATION=harness.release_inventory_artifacts READ_BOUNDARY=off"},
+			"an operation with rows": {unit{ID: "operation:harness.lint_shell", Evidence: []string{"rows/harness.command_surface.behavior.lint_shell.json"}},
+				"make test-slice OPERATION=harness.lint_shell READ_BOUNDARY=off"},
+			"rows": {unit{ID: "go:a", Evidence: []string{"rows/module.workbook.unit.two.json", "rows/module.workbook.unit.one.json", "unit-artifacts/x.json"}},
+				"make test-slice OWNER=module.workbook ROWS=module.workbook.unit.one,module.workbook.unit.two READ_BOUNDARY=off"},
+			"rows of two owners": {unit{ID: "go:b", Evidence: []string{"rows/module.workbook.unit.one.json", "rows/app.server.unit.one.json"}},
+				"make test-slice OWNER=app.server ROWS=app.server.unit.one READ_BOUNDARY=off"},
+			"a unit with neither": {unit{ID: "test:confined"}, ""},
+		} {
+			if got := diagnosticCommand(test.unit); got != test.want {
+				t.Errorf("%s: command = %q, want %q", name, got, test.want)
+			}
+			line := string(hint(test.unit))
+			if !strings.HasPrefix(line, "\n[READ-BOUNDARY-HINT] unit="+test.unit.ID+": ") || !strings.HasSuffix(line, test.want+"\n") || strings.Count(line, "\n") != 2 {
+				t.Errorf("%s: hint = %q", name, line)
+			}
+		}
+		many := unit{ID: "go:c"}
+		for i := range 2 * maximumDiagnosticRows {
+			many.Evidence = append(many.Evidence, fmt.Sprintf("rows/module.workbook.unit.row_%02d.json", i))
+		}
+		if command := diagnosticCommand(many); strings.Count(command, ",") != maximumDiagnosticRows-1 {
+			t.Errorf("a large unit's command names %d rows", strings.Count(command, ",")+1)
+		}
+	})
+
+	t.Run("a named refusal gets no hint, and a hint is not a refusal", func(t *testing.T) {
+		boundary := &readBoundary{root: "/checkout"}
+		u := unit{ID: "operation:harness.x"}
+		named := string(boundary.explain(u, []byte("open /checkout/contracts/a.json: permission denied\n")))
+		if !strings.Contains(named, "[READ-BOUNDARY] unit=operation:harness.x refused=contracts/a.json: ") || strings.Contains(named, "HINT") {
+			t.Fatalf("a named refusal = %q", named)
+		}
+		// A permission error that names no checkout file is still explained,
+		// and gets the hint as well.
+		unnamed := string(boundary.explain(u, []byte("open b.json: permission denied\n")))
+		if !strings.Contains(unnamed, "[READ-BOUNDARY] unit=operation:harness.x: ") || !strings.Contains(unnamed, "[READ-BOUNDARY-HINT] unit=operation:harness.x: ") {
+			t.Fatalf("an unnamed refusal = %q", unnamed)
+		}
+		// Read back from a run's logs, a hint is no evidence that the kernel
+		// refused anything.
+		runRoot := t.TempDir()
+		for name, lines := range map[string]string{"hinted": string(boundary.explain(u, []byte("exit status 128\n"))), "unnamed": unnamed} {
+			directory := filepath.Join(runRoot, "unit-logs", name)
+			if err := os.MkdirAll(directory, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(directory, "stderr.log"), []byte(lines), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		refused, err := Refusals(runRoot)
+		if err != nil || len(refused) != 1 {
+			t.Fatalf("refusals = %+v, %v", refused, err)
+		}
+		// Both logs are the same unit's; only the unnamed refusal counts.
+		if got, ok := refused["operation:harness.x"]; !ok || len(got.Paths) != 0 {
+			t.Fatalf("refusal = %+v", got)
 		}
 	})
 

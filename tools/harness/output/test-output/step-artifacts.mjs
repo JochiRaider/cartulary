@@ -11,15 +11,8 @@ import {
   failuresFromDossiers,
   manifestMismatchFailureRecord,
 } from "../../contract/failure-taxonomy.mjs";
-import {
-  compactJSONString,
-  HarnessConfigError,
-  prettyJSONString,
-  redactString,
-  secureMkdir,
-  secureWriteFile,
-  validateSchemaSync,
-} from "../../contract/harness-contract.mjs";
+import { compactJSONString, HarnessConfigError, prettyJSONString, redactString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import {
   artifactLine,
   fileArtifactRef,

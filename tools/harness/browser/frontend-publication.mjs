@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { spawn } from "../workspace/child-process.mjs";
-import { parseStrictJSON, redactString } from "../contract/index.mjs";
+import { redactString } from "../contract/harness-contract.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { ownedProcess, stopOwnedProcess } from "../runtime/owned-process.mjs";
 import { borrowRuntime } from "../runtime/session-client.mjs";
 import { runContextEnvironment } from "../contract/run-context.mjs";

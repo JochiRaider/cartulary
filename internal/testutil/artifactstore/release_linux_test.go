@@ -125,8 +125,13 @@ func TestGoBuildsUseThePinnedEnvironment(t *testing.T) {
 	if keys[0] != keys[1] {
 		t.Fatal("a caller's Go settings changed a build's key")
 	}
-	if args := (GoBinary{}).buildArgs(); !slices.Contains(args, "-trimpath") || !slices.Contains(args, "-buildvcs=false") {
+	// Source paths are trimmed by the build's own argument. VCS stamping is
+	// off through the pinned GOFLAGS, which no build argument repeats.
+	if args := (GoBinary{}).buildArgs(); !slices.Contains(args, "-trimpath") || slices.Contains(args, "-buildvcs=false") {
 		t.Fatalf("build arguments %v", args)
+	}
+	if !slices.Contains(strings.Fields(pinned["GOFLAGS"]), "-buildvcs=false") {
+		t.Fatalf("the pinned GOFLAGS %q stamp VCS state", pinned["GOFLAGS"])
 	}
 }
 

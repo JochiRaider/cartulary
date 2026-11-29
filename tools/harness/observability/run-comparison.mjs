@@ -9,7 +9,7 @@ const selection = (manifest) => Object.fromEntries(Object.entries(manifest.decla
 export function compareRunMetadata(current, reference, mode = "equivalent") {
   if (!["equivalent", "instrumentation"].includes(mode)) throw new Error("invalid comparison mode");
   const reasons = [];
-  for (const key of ["command_id", "target", "source_commit", "source_state", "source_digest", "graph_digest", "toolchain_digest", "system_digest", "cache_mode"]) {
+  for (const key of ["command_id", "target", "source_commit", "source_state", "source_digest", "graph_digest", "toolchain_digest", "system_digest", "cache_mode", "read_boundary"]) {
     if (!same(current.manifest[key], reference.manifest[key])) reasons.push(key);
   }
   if (!same(selection(current.manifest), selection(reference.manifest))) reasons.push("declared_inputs");

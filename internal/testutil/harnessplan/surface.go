@@ -153,10 +153,11 @@ const (
 )
 
 var (
-	makeSourceToken = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)=(cli|env|file|unset)$`)
-	ownerIDPattern  = regexp.MustCompile(`^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}$`)
-	rowIDPattern    = regexp.MustCompile(`^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$`)
-	digitsPattern   = regexp.MustCompile(`^[0-9]+$`)
+	makeSourceToken    = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)=(cli|env|file|unset)$`)
+	ownerIDPattern     = regexp.MustCompile(`^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}$`)
+	operationIDPattern = regexp.MustCompile(`^harness\.[a-z][a-z0-9_]{0,62}$`)
+	rowIDPattern       = regexp.MustCompile(`^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$`)
+	digitsPattern      = regexp.MustCompile(`^[0-9]+$`)
 )
 
 // resolveInputs resolves a command's declared inputs from the runtime's
@@ -302,6 +303,10 @@ func typedValue(input InputDefinition, value string) (string, error) {
 	case "owner_id":
 		if !ownerIDPattern.MatchString(value) {
 			return "", fmt.Errorf("%s must be an owner ID", input.Name)
+		}
+	case "operation_id":
+		if !operationIDPattern.MatchString(value) {
+			return "", fmt.Errorf("%s must be an operation ID", input.Name)
 		}
 	case "row_ids":
 		tokens := strings.Split(value, ",")

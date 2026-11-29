@@ -136,7 +136,7 @@ test("release inventory helpers and isolated Go discovery", (t) => {
     cwd: discoveryRoot,
     env: {
       ...process.env,
-      GOFLAGS: "-mod=readonly -buildvcs=false",
+      GOFLAGS: [process.env.GOFLAGS, "-mod=readonly"].filter(Boolean).join(" "),
       GOWORK: "off",
       GOTOOLCHAIN: pins.go_toolchain,
       ...(process.env.GO_CACHE_DIR ? { GOCACHE: process.env.GO_CACHE_DIR } : {}),

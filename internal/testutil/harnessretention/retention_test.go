@@ -39,7 +39,7 @@ func (f fixture) write(relative, content string) string {
 func (f fixture) run(id, target string, days, bytes int) {
 	f.t.Helper()
 	started := now.Add(-time.Duration(days)*24*time.Hour - time.Hour).Format(time.RFC3339Nano)
-	f.write(id+"/run-manifest.json", fmt.Sprintf(`{"schema_id":"cartulary.harness_run_manifest.v3","run_id":%q,"target":%q,"started_at":%q}`, id, target, started))
+	f.write(id+"/run-manifest.json", fmt.Sprintf(`{"schema_id":"cartulary.harness_run_manifest.v4","run_id":%q,"target":%q,"started_at":%q}`, id, target, started))
 	f.write(id+"/run-summary.json", "{}")
 	f.write(id+"/cleanup-results.json", "{}")
 	f.write(id+"/rows/payload.bin", strings.Repeat("x", bytes))
@@ -68,7 +68,7 @@ func TestRetentionPlanAndApply(t *testing.T) {
 	// An old pinned run, an incomplete run, a tool run, and entries the
 	// harness did not provably write.
 	f.run("pinned-50d", "check", 50, 1000)
-	f.write("live/run-manifest.json", `{"schema_id":"cartulary.harness_run_manifest.v3","run_id":"live","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
+	f.write("live/run-manifest.json", `{"schema_id":"cartulary.harness_run_manifest.v4","run_id":"live","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
 	tool := f.write("20261101T000000Z-p1/generate/tool-run-summary.json", "{}")
 	old := now.Add(-27 * 24 * time.Hour)
 	if err := os.Chtimes(filepath.Dir(filepath.Dir(tool)), old, old); err != nil {
@@ -76,7 +76,7 @@ func TestRetentionPlanAndApply(t *testing.T) {
 	}
 	f.write("someone-elses/notes.txt", "kept")
 	f.write("stray.txt", "kept")
-	f.write("misnamed/run-manifest.json", `{"schema_id":"cartulary.harness_run_manifest.v3","run_id":"other","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
+	f.write("misnamed/run-manifest.json", `{"schema_id":"cartulary.harness_run_manifest.v4","run_id":"other","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
 	if err := os.WriteFile(f.root+PinSuffix, []byte("# kept for the release\npinned-50d\n\nno-such-run\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

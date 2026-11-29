@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { validateSchemaSync } from "../contract/harness-contract.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 
 import {
   readJsonObject,

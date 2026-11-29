@@ -110,6 +110,15 @@ test("the release decision rejects foreign, incomplete, failed or mismatched roo
   persistEvidence(f.roots.ci, cached);
   await assert.rejects(verifyReleaseEvidence(f.options), /ci root reused cached results/u);
   persistEvidence(f.roots.ci, f.evidence.ci);
+  // A run outside the read boundary is diagnostic, whatever command it claims to be.
+  for (const key of Object.keys(releaseRoots)) {
+    const unconfined = structuredClone(f.evidence[key]);
+    unconfined.manifest.read_boundary = "off";
+    unconfined.plan.manifest = structuredClone(unconfined.manifest);
+    persistEvidence(f.roots[key], unconfined);
+    await assert.rejects(verifyReleaseEvidence(f.options), new RegExp(`${key} root ran outside the read boundary`, "u"));
+    persistEvidence(f.roots[key], f.evidence[key]);
+  }
   assert.equal((await verifyReleaseEvidence(f.options)).status, "pass");
 });
 

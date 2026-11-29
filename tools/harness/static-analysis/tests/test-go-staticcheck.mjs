@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import path from "node:path";
 import { repository } from "./fixtures.mjs";
-import { scannerFixture, analyzerDirectory, analyzerPackage, authoredPackages, discoveryArgs, assertToolEnvironment } from "./go-scanner-fixtures.mjs";
+import { scannerFixture, analyzerDirectory, analyzerPackage, authoredPackages, discoveryArgs, assertToolEnvironment, pinnedGoFlags } from "./go-scanner-fixtures.mjs";
 
 for (const [tool, checks] of [["go-vet", null], ["go-staticcheck", null], ["go-staticcheck", "SA*"]]) {
   test(`${tool} scans both modules with ${checks ?? "repository defaults"}`, (t) => {
@@ -20,7 +20,8 @@ for (const [tool, checks] of [["go-vet", null], ["go-staticcheck", null], ["go-s
       for (const call of pair) assertToolEnvironment(fixture, call, false);
       assert.equal(pair[1].env.GOWORK, "off");
       assert.equal(pair[1].env.GOPROXY, "off");
-      assert.equal(pair[1].env.GOFLAGS, "-mod=readonly");
+      assert.equal(pair[0].env.GOFLAGS, pinnedGoFlags);
+      assert.equal(pair[1].env.GOFLAGS, `${pinnedGoFlags} -mod=readonly`);
     }
   });
 }

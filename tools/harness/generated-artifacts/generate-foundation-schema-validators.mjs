@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import Ajv2020 from "ajv/dist/2020.js";
-import { compileStandaloneValidators, validatorFilename } from "./schema-validator-compiler.mjs";
+import { compileStandaloneValidators, externalReferences, validatorFilename } from "./schema-validator-compiler.mjs";
 import { publishGeneratedTransaction } from "./generated-transaction.mjs";
 import { renderNativeCommandPolicy } from "./native-command-policy.mjs";
 import { renderLifecyclePolicy } from "./lifecycle-policy.mjs";
@@ -21,22 +21,6 @@ const marker =
 
 function readJSON(file) {
   return JSON.parse(readFileSync(file, "utf8"));
-}
-
-function externalReferences(value, references = new Set()) {
-  if (Array.isArray(value)) {
-    value.forEach((entry) => externalReferences(entry, references));
-    return references;
-  }
-  if (!value || typeof value !== "object") return references;
-  for (const [key, child] of Object.entries(value)) {
-    if (key === "$ref" && typeof child === "string" && !child.startsWith("#")) {
-      references.add(child.split("#", 1)[0]);
-    } else {
-      externalReferences(child, references);
-    }
-  }
-  return references;
 }
 
 function generate(root, definitions) {

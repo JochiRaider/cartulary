@@ -1,6 +1,9 @@
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { normalizeFailureRecord, parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { normalizeFailureRecord } from "../contract/failure-taxonomy.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateCommandFailure from "../contract/generated/schema-validators/validateCartularyHarnessCommandFailureV1.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { borrowRuntime } from "./session-client.mjs";
 
 const schemaID = "cartulary.harness_command_failure.v1";
@@ -26,7 +29,7 @@ function assertPrivate(file, directory = false) {
 function channel(repoRoot, environment, expected) {
   const runRoot = path.resolve(repoRoot, environment.CARTULARY_TEST_RESULTS_DIR || ".cartulary/test-results", environment.CARTULARY_TEST_RUN_ID);
   const runtime = borrowRuntime({ repoRoot, runRoot, environment });
-  validateSchemaSync(schemaID, { ...expected, ...accountingFailure });
+  assertSchema(validateCommandFailure, { ...expected, ...accountingFailure });
   if (runtime.runID !== expected.run_id) throw new Error("command failure run mismatch");
   const directory = runtime.producerPath(`command-failure-${expected.invocation_id}`);
   return { directory, file: path.join(directory, "failure.json") };
@@ -42,7 +45,7 @@ function readEnvelope(repoRoot, environment, expected) {
   }
   assertPrivate(file);
   const envelope = parseStrictJSON(readFileSync(file, "utf8"));
-  validateSchemaSync(schemaID, envelope);
+  assertSchema(validateCommandFailure, envelope);
   for (const [key, value] of Object.entries(expected)) {
     if (envelope[key] !== value) throw new Error("command failure invocation mismatch");
   }
@@ -77,7 +80,7 @@ export function publishCommandFailure(repoRoot, failure, environment = process.e
   if (!environment[contextKey]) return;
   const expected = parseStrictJSON(environment[contextKey]);
   const envelope = { ...expected, failure_class: failure.failure_class, failure_reason: failure.failure_reason };
-  validateSchemaSync(schemaID, envelope);
+  assertSchema(validateCommandFailure, envelope);
   const { directory, file } = channel(repoRoot, environment, expected);
   assertPrivate(directory, true);
   try { mkdirSync(path.join(directory, "writer"), { mode: 0o700 }); }

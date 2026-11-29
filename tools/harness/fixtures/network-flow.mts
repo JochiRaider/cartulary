@@ -26,17 +26,14 @@ import {
 // Only file admission and evidence belong here. Owner tests interpret product data.
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const require = createRequire(import.meta.url);
-const { foundationSchemaValidators } = require(
-  path.join(
-    repoRoot,
-    "tools/harness/contract/generated/foundation-schema-validators.cjs",
-  ),
-) as {
-  foundationSchemaValidators: Record<string, (value: unknown) => boolean>;
-};
-const manifestSchema = "cartulary.network_flow_fixture_manifest.v2";
-const scenarioSchema = "cartulary.network_flow_fixture_scenario.v2";
-const summarySchema = "cartulary.network_flow_fixture_execution.v1";
+// The validators this module uses, each named by its own path: a frontend
+// workspace reaches this module, and its cache key holds what the module
+// names. The registry of every validator is not named here
+// (TH-HARNESS-REQ-807).
+type Validator = ((value: unknown) => boolean) & { schemaID: string };
+const validateManifest = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureManifestV2.cjs") as Validator;
+const validateScenario = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureScenarioV2.cjs") as Validator;
+const validateSummary = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureExecutionV1.cjs") as Validator;
 const fixturePattern = /^NF-FIX-[0-9]{3}-[a-z0-9][a-z0-9-]*$/u;
 const segmentPattern = /^[A-Za-z0-9._@+-]+$/u;
 
@@ -87,10 +84,9 @@ export async function decodeFixtureJSON(data: Uint8Array): Promise<unknown> {
     new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data),
   );
 }
-function validate(schema: string, value: unknown): void {
-  const validator = foundationSchemaValidators[schema];
-  if (!validator?.(value))
-    throw new Error("Fixture schema validation failed: " + schema);
+function validate(validator: Validator, value: unknown): void {
+  if (!validator(value))
+    throw new Error("Fixture schema validation failed: " + validator.schemaID);
 }
 // Where the executing unit materializes fixture comparisons: fixtures/ under
 // its own unit directory (TH-HARNESS-REQ-874). Summary paths are relative to
@@ -161,7 +157,7 @@ async function admit(
   }
   summary.manifest_sha256 = digest(data);
   const decoded = await decodeFixtureJSON(data);
-  validate(manifestSchema, decoded);
+  validate(validateManifest, decoded);
   const manifest = decoded as Manifest;
   if (manifest.fixture_id !== fixtureID)
     throw new Error("Fixture identity mismatch");
@@ -217,7 +213,7 @@ async function admit(
       const scenario = await decodeFixtureJSON(
         readFileSync(path.join(inputs, file.logical_path)),
       );
-      validate(scenarioSchema, scenario);
+      validate(validateScenario, scenario);
       if ((scenario as { fixture_id: string }).fixture_id !== fixtureID)
         throw new Error("Scenario identity mismatch");
     }
@@ -274,7 +270,7 @@ export async function runNetworkFlowFixture(
   const workspace = mkdtempSync(path.join(evidenceRoot, config.fixtureID + "-"));
   const summaryPath = path.join(workspace, "comparison-summary.json");
   const summary: FixtureExecutionSummary = {
-    schema_id: summarySchema,
+    schema_id: validateSummary.schemaID,
     fixture_id: config.fixtureID,
     freeze_revision: null,
     manifest_sha256: null,
@@ -319,7 +315,7 @@ export async function runNetworkFlowFixture(
     }
   }
   try {
-    validate(summarySchema, summary);
+    validate(validateSummary, summary);
     writeFileSync(summaryPath, JSON.stringify(summary, null, 2) + "\n", {
       flag: "wx",
       mode: 0o600,

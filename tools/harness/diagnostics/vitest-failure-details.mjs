@@ -1,7 +1,6 @@
 // Public facade shared by selected-row and full frontend execution.
 export {
   diagnosticFailure,
-  failureDetailsSchemaID,
   indexVitestObservations,
   normalizeVitestObservations,
   readVitestJSON,

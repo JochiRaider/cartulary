@@ -16,7 +16,7 @@ export function packageRunContext(environment = process.env) {
   if (typeof root !== "string" || !path.isAbsolute(root) || typeof runID !== "string" ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(runID)) throw new Error("package requires explicit current run context");
   const runRoot = path.join(root, runID);
-  const manifest = readPackageJSON(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v3");
+  const manifest = readPackageJSON(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
   if (manifest.run_id !== runID) throw new Error("package run identity mismatch");
   return { runRoot, manifest };
 }
@@ -29,7 +29,7 @@ export function packageReceiptRoot(environment = process.env) {
   const named = environment.RELEASE_RESULTS_DIR;
   if (named === undefined || named === "") return runRoot;
   const releaseRoot = path.resolve(named);
-  const release = readPackageJSON(releaseRoot, "run-manifest.json", "cartulary.harness_run_manifest.v3");
+  const release = readPackageJSON(releaseRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
   const summary = readPackageJSON(releaseRoot, "run-summary.json", "cartulary.harness_run_summary.v1");
   if (release.target !== "release-check" || summary.status !== "pass" || summary.target !== "release-check" ||
       release.source_digest !== manifest.source_digest) {

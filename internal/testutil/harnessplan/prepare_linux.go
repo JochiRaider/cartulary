@@ -38,6 +38,7 @@ const (
 	inheritedUnitCPUTokens     = "CARTULARY_UNIT_CPU_TOKENS"
 	cacheModeInput             = "CARTULARY_HARNESS_CACHE_MODE"
 	instrumentationModeInput   = "HARNESS_DIAGNOSTICS"
+	readBoundaryInput          = "READ_BOUNDARY"
 	machineCacheEnvironment    = "CARTULARY_MACHINE_CACHE_DIR"
 	defaultServicesSessionFile = "test-services/session.json"
 )
@@ -73,6 +74,13 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 	if len(request.SuppressedReads) != 0 {
 		cacheMode = "off"
 	}
+	// A diagnostic run outside the boundary answers one question: does the
+	// unit fail there too. It never reads or records the cache, because a
+	// result produced with undeclared reads is no result of the unit's key.
+	unconfined := value(readBoundaryInput, readBoundaryEnforced) == readBoundaryOff
+	if unconfined {
+		cacheMode = "off"
+	}
 	instrumentation := value(instrumentationModeInput, "off")
 	if request.InstrumentationMode != "" {
 		instrumentation = request.InstrumentationMode
@@ -104,7 +112,11 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 		return nil, fmt.Errorf("%w: %v", ErrInput, err)
 	}
 	options := Options{CPUTokens: budget, GoEnvironment: goEnvironment, GoShuffleSeed: value("GO_SHUFFLE_SEED", ""), AttachedServices: mode == "attach", BrowserLanes: int(lanes)}
-	graph, err := Compile(in, resolved.selection, options)
+	selection, err := in.settle(resolved.selection, options)
+	if err != nil {
+		return nil, err
+	}
+	graph, err := Compile(in, selection, options)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +164,9 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 		return nil, err
 	}
 	boundary := readBoundary(in, graph, cache, found.inputs, found.unkeyed, roots)
+	if unconfined {
+		boundary.Units = map[string]UnitReads{}
+	}
 	cacheInputs, cacheOrigins := found.inputs, found.origins
 	if cacheMode == "off" {
 		reason := "mode_off"
@@ -167,7 +182,7 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 		SourceInputs: source.Inputs, SourceCommit: source.Commit, SourceState: source.State,
 		ToolchainDigest: toolchainDigest, CacheMode: cacheMode,
 		InstrumentationMode: instrumentation, InstrumentationPolicy: policy,
-		Host: DetectHostProfile(), Bindings: bindings, Cache: cache, CacheInputs: cacheInputs, CacheOrigins: cacheOrigins, ReadBoundary: boundary, StartedAt: now, Projections: projections,
+		Host: DetectHostProfile(), Bindings: bindings, Cache: cache, CacheInputs: cacheInputs, CacheOrigins: cacheOrigins, ReadBoundary: boundary, Unconfined: unconfined, StartedAt: now, Projections: projections,
 	})
 	if err != nil {
 		return nil, err

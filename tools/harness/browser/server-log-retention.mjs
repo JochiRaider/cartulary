@@ -7,7 +7,8 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseStrictJSON, redactString } from "../contract/index.mjs";
+import { redactString } from "../contract/harness-contract.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { atomicLocalFile, privateDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 
 export const serverGenerationMarker = "server-generation.json";

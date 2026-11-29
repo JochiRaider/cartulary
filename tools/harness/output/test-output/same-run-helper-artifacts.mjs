@@ -6,12 +6,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import {
-  prettyJSONString,
-  secureMkdir,
-  secureWriteFile,
-  validateSchemaSync,
-} from "../../contract/harness-contract.mjs";
+import { prettyJSONString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 
 const sameRunHelperArtifactRefSchemaID =
   "cartulary.same_run_helper_artifact_ref.v2";

@@ -1,8 +1,10 @@
 import path from "node:path";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateFailureDetails from "../contract/generated/schema-validators/validateCartularyVitestFailureDetailsV3.cjs";
+import validateRunnerReports from "../contract/generated/schema-validators/validateCartularyVitestRunnerReportsV1.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 
-export const failureDetailsSchemaID = "cartulary.vitest_failure_details.v3";
 const maxReportBytes = 16 * 1024 * 1024;
 
 export function diagnosticFailure(message, reason = "artifact_error") {
@@ -64,7 +66,7 @@ function classifyError(error, observation) {
 }
 
 export function normalizeVitestObservations(capture, { invocationID, runID, runnerJSON, stdoutLog, stderrLog }) {
-  try { validateSchemaSync(failureDetailsSchemaID, capture); }
+  try { assertSchema(validateFailureDetails, capture); }
   catch { throw diagnosticFailure("Vitest collector output does not satisfy the current diagnostic schema"); }
   if (capture.invocation_id !== invocationID || capture.run_id !== runID) {
     throw diagnosticFailure("Vitest collector output belongs to a different invocation");
@@ -115,7 +117,7 @@ export function selectedVitestObservations(details, file, titles, project = null
 }
 
 export function reconcileVitestReport(details, envelope, root) {
-  try { validateSchemaSync("cartulary.vitest_runner_reports.v1", envelope); }
+  try { assertSchema(validateRunnerReports, envelope); }
   catch { throw diagnosticFailure("Vitest native reports do not satisfy the current schema"); }
   if (envelope.invocation_id !== details.invocation_id || envelope.run_id !== details.run_id) throw diagnosticFailure("Vitest native reports belong to a different invocation");
   const index = indexVitestObservations(details);
@@ -146,7 +148,7 @@ export function reconcileVitestReport(details, envelope, root) {
 
 // Presentation-only aggregation; retained evidence keeps each native JSON object.
 export function vitestReportProjection(envelope) {
-  validateSchemaSync("cartulary.vitest_runner_reports.v1", envelope);
+  assertSchema(validateRunnerReports, envelope);
   const result = { success: envelope.reports.length > 0, testResults: [] };
   for (const { report } of envelope.reports) {
     result.success &&= report.success === true;

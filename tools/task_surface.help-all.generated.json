@@ -928,7 +928,8 @@
               "backend-store",
               "backend-integration",
               "backend-process",
-              "frontend-unit"
+              "frontend-unit",
+              "beyond-check"
             ]
           },
           {
@@ -948,6 +949,40 @@
             "values": [
               "all",
               "services"
+            ]
+          },
+          {
+            "name": "OPERATION",
+            "type": "operation_id",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "READ_BOUNDARY",
+            "type": "enum",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": "enforced",
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv",
+            "values": [
+              "enforced",
+              "off"
             ]
           },
           {
@@ -1030,7 +1065,8 @@
             "kind": "exactly_one",
             "inputs": [
               "OWNER",
-              "SUITE"
+              "SUITE",
+              "OPERATION"
             ]
           },
           {
@@ -5003,6 +5039,86 @@
           "class": "runtime_reset",
           "owner_section": "Section 12",
           "predicates_section": "Section 12"
+        }
+      ]
+    },
+    {
+      "name": "cache-probe",
+      "command_id": "cartulary.harness.command.cache_probe.v1",
+      "inputs": {
+        "undeclared_make_command_line": "usage_error",
+        "undeclared_inherited_env": "ignore",
+        "inputs": [
+          {
+            "name": "PROBE",
+            "type": "semantic_text",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": "all",
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          }
+        ]
+      },
+      "output_policy": {
+        "output_class": "summary_with_artifacts",
+        "artifact_policy": "tool_run_summary",
+        "success_budget": {
+          "stdout_lines": 12,
+          "stdout_bytes": 2000,
+          "stderr_lines": 0,
+          "stderr_bytes": 0
+        },
+        "failure_budget": {
+          "stderr_lines": 35,
+          "stderr_bytes": 6000,
+          "excerpt_lines": 25,
+          "excerpt_bytes": 4096
+        },
+        "raw_stream_policy": "never_default",
+        "summary_schema": "cartulary.harness_run_summary.v1"
+      },
+      "side_effects": [
+        {
+          "class": "retained_artifacts",
+          "owner_section": "Section 8",
+          "artifact_policy": "tool_run_summary"
+        },
+        {
+          "class": "service_start",
+          "owner_section": "Section 11",
+          "ownership_mode": "harness_owned",
+          "lifecycle_machine": "service lifecycle from Section 11"
+        },
+        {
+          "class": "service_resource_mutation",
+          "owner_section": "Section 11",
+          "ownership_mode": "harness_owned",
+          "resource_families": [
+            "scratch databases",
+            "object buckets or prefixes",
+            "fixture resources",
+            "runtime roots"
+          ],
+          "lifecycle_machine": "fixture and service lifecycle from Section 11"
+        },
+        {
+          "class": "runtime_reset",
+          "owner_section": "Section 12",
+          "predicates_section": "Section 12"
+        },
+        {
+          "class": "authored_source_write",
+          "owner_section": "Section 4",
+          "paths": [
+            "registered probe files, restored after each run"
+          ]
         }
       ]
     },

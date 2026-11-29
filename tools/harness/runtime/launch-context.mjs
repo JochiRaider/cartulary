@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateLaunchContext from "../contract/generated/schema-validators/validateCartularyHarnessLaunchContextV1.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { processProof } from "./process-proof.mjs";
 import { executionObservation } from "./execution-observations.mjs";
 
@@ -12,7 +14,7 @@ export const launchEnvironment = Object.freeze(["CARTULARY_HARNESS_EXECUTION_ENA
 export function readLaunchContext(environment) {
   if (!environment[launchContextKey]) return null;
   const context = parseStrictJSON(environment[launchContextKey]);
-  validateSchemaSync("cartulary.harness_launch_context.v1", context);
+  assertSchema(validateLaunchContext, context);
   if (context.run_id !== (environment.CARTULARY_TEST_RUN_ID || "standalone")) throw new Error("launch context run mismatch");
   return context;
 }
@@ -26,7 +28,7 @@ export function createLaunchContext({ repoRoot, environment, unitID = null, comm
     parent_invocation_id: parent?.invocation_id ?? null,
     unit_id: unitID ?? parent?.unit_id ?? null, command_id: commandID ?? parent?.command_id ?? null,
     row_ids: [...new Set(rowIDs.length ? rowIDs : parent?.row_ids ?? [])].sort(), producer });
-  validateSchemaSync(context.schema_id, context);
+  assertSchema(validateLaunchContext, context);
   const { schema_id: _schema, ...identity } = context;
   let record = { kind: "launch", ref: `launch:${context.invocation_id}`, ...identity, launched: false, outcome: "incomplete" };
   let settled = false;

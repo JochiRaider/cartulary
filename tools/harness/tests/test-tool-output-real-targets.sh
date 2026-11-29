@@ -47,7 +47,7 @@ if (!path.isAbsolute(parent) || validateRunId(runID) !== runID) {
   throw new Error("real-command assertions require an exact parent run identity");
 }
 const manifest = parseStrictJSON(readRetainedArtifactBytes(parent, `${runID}/run-manifest.json`, 1024 * 1024).toString("utf8"));
-validateSchemaSync("cartulary.harness_run_manifest.v3", manifest);
+validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
 if (manifest.run_id !== runID) throw new Error("real-command parent manifest identity mismatch");
 process.stdout.write(manifest.instrumentation.mode);
 EOF

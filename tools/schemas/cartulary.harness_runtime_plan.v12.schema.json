@@ -26,7 +26,7 @@
       "$ref": "cartulary.harness_work_graph.v11"
     },
     "manifest": {
-      "$ref": "cartulary.harness_run_manifest.v3"
+      "$ref": "cartulary.harness_run_manifest.v4"
     },
     "projections": {
       "type": "object",

@@ -6,6 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -246,11 +249,15 @@ func TestRuntimeProcessLifecycle(t *testing.T) {
 				}
 				data, _ := json.Marshal(binding)
 				value := string(data)
+				version := fmt.Sprintf(`"version":%d`, nestedContextVersion)
+				if (mode == "duplicate" || mode == "unknown") && !strings.Contains(value, version) {
+					t.Fatalf("the context %s does not carry %s", value, version)
+				}
 				if mode == "duplicate" {
-					value = strings.Replace(value, `"version":1`, `"version":1,"version":1`, 1)
+					value = strings.Replace(value, version, version+","+version, 1)
 				}
 				if mode == "unknown" {
-					value = strings.Replace(value, `"version":1`, `"version":1,"unknown":1`, 1)
+					value = strings.Replace(value, version, version+`,"unknown":1`, 1)
 				}
 				if _, finish, err := joinNested(context.Background(), value); err == nil {
 					finish(true)
@@ -258,6 +265,175 @@ func TestRuntimeProcessLifecycle(t *testing.T) {
 				}
 			})
 		}
+		// A graph of another build names another handshake and fails closed.
+		t.Run("another version", func(t *testing.T) {
+			s, err := newNestedScope()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := s.close(); err != nil {
+					t.Errorf("close nested fixture scope: %v", err)
+				}
+			})
+			proof, _ := harnesssession.CaptureProcess(os.Getpid())
+			s.bind(proof)
+			binding := s.context
+			binding.Version--
+			data, _ := json.Marshal(binding)
+			if _, finish, err := joinNested(context.Background(), string(data)); err == nil {
+				finish(true)
+				t.Fatal("a context of another version was admitted")
+			}
+		})
+	})
+	t.Run("a nested graph is registered only once it has said hello", func(t *testing.T) {
+		scope := func(t *testing.T) *nestedScope {
+			t.Helper()
+			s, err := newNestedScope()
+			if err != nil {
+				t.Fatal(err)
+			}
+			proof, err := harnesssession.CaptureProcess(os.Getpid())
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.bind(proof)
+			return s
+		}
+		dial := func(t *testing.T, s *nestedScope) *net.UnixConn {
+			t.Helper()
+			connection, err := net.Dial("unix", s.context.Endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return connection.(*net.UnixConn)
+		}
+		// registered waits until the scope holds exactly n registered graphs
+		// and none that is still shaking hands.
+		registered := func(t *testing.T, s *nestedScope, n int) {
+			t.Helper()
+			deadline := time.Now().Add(5 * time.Second)
+			for {
+				s.mu.Lock()
+				peers, pending := len(s.peers), len(s.pending)
+				s.mu.Unlock()
+				if peers == n && pending == 0 {
+					return
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("the scope holds %d registered and %d pending graphs, want %d and 0", peers, pending, n)
+				}
+				time.Sleep(time.Millisecond)
+			}
+		}
+
+		t.Run("a peer that leaves without a hello registers nothing and leaves no error", func(t *testing.T) {
+			s := scope(t)
+			for range 16 {
+				dial(t, s).Close()
+			}
+			registered(t, s, 0)
+			// The scope is drained as soon as it is cancelled: nothing is
+			// registered, whatever connected and left.
+			select {
+			case <-s.cancel():
+			case <-time.After(time.Second):
+				t.Fatal("a scope with no registered graph is not drained")
+			}
+			if err := s.close(); err != nil {
+				t.Fatalf("close = %v", err)
+			}
+		})
+
+		t.Run("a peer that says something else registers nothing", func(t *testing.T) {
+			s := scope(t)
+			c := dial(t, s)
+			defer c.Close()
+			if _, err := c.Write([]byte{nestedSettled}); err != nil {
+				t.Fatal(err)
+			}
+			registered(t, s, 0)
+			if err := s.close(); err != nil {
+				t.Fatalf("close = %v", err)
+			}
+		})
+
+		t.Run("a silent peer does not hold up another's registration", func(t *testing.T) {
+			s := scope(t)
+			silent := dial(t, s)
+			defer silent.Close()
+			started := time.Now()
+			_, finish, err := joinNested(context.Background(), s.environment())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if elapsed := time.Since(started); elapsed > nestedHandshakeBudget/2 {
+				t.Fatalf("registration beside a silent peer took %v", elapsed)
+			}
+			finish(true)
+			silent.Close()
+			registered(t, s, 0)
+			if err := s.close(); err != nil {
+				t.Fatalf("close = %v", err)
+			}
+		})
+
+		t.Run("a registered graph that leaves without settling fails the scope", func(t *testing.T) {
+			s := scope(t)
+			c := dial(t, s)
+			var answer [1]byte
+			if _, err := c.Write([]byte{nestedHello}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.ReadFull(c, answer[:]); err != nil || answer[0] != nestedRegistered {
+				t.Fatalf("answer = %v, %v", answer, err)
+			}
+			registered(t, s, 1)
+			c.Close()
+			registered(t, s, 0)
+			if err := s.close(); err == nil {
+				t.Fatal("a registered graph died and the scope closed clean")
+			}
+		})
+
+		t.Run("a registered graph that reports itself unsettled fails the scope", func(t *testing.T) {
+			s := scope(t)
+			_, finish, err := joinNested(context.Background(), s.environment())
+			if err != nil {
+				t.Fatal(err)
+			}
+			finish(false)
+			registered(t, s, 0)
+			if err := s.close(); err == nil {
+				t.Fatal("an unsettled graph and the scope closed clean")
+			}
+		})
+
+		t.Run("a hello after cancellation is answered with cancellation and registers nothing", func(t *testing.T) {
+			s := scope(t)
+			// The peer is authenticated and pending when the scope is
+			// cancelled; registration does not cross cancellation.
+			c := dial(t, s)
+			defer c.Close()
+			drained := s.cancel()
+			select {
+			case <-drained:
+			case <-time.After(time.Second):
+				t.Fatal("a pending peer kept the scope from draining")
+			}
+			var answer [1]byte
+			if _, err := c.Write([]byte{nestedHello}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.ReadFull(c, answer[:]); err != nil || answer[0] != nestedCancelled {
+				t.Fatalf("answer = %v, %v", answer, err)
+			}
+			registered(t, s, 0)
+			if err := s.close(); err != nil {
+				t.Fatalf("close = %v", err)
+			}
+		})
 	})
 	p := processRunner{Root: t.TempDir(), Environment: map[string]string{"PATH": "/usr/bin:/bin"}, KillGrace: 50 * time.Millisecond}
 	t.Run("host binding failure retains stage and successful child exit", func(t *testing.T) {

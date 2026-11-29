@@ -8,7 +8,6 @@ import {
   statSync,
   unlinkSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 export {
@@ -25,7 +24,6 @@ import {
 } from "./redaction-vocabulary.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const requireFromHarness = createRequire(import.meta.url);
 export const repoRoot = path.resolve(scriptDir, "..", "..", "..");
 const redactionManifestPath = path.join(
   repoRoot,
@@ -946,6 +944,14 @@ function validateTargetInputValue(name, value, input, manifest) {
     }
     return value;
   }
+  if (input.type === "operation_id") {
+    if (!/^harness\.[a-z][a-z0-9_]{0,62}$/u.test(value)) {
+      throw new HarnessConfigError(`${name} must be an operation ID`, {
+        reason: input.invalid_reason,
+      });
+    }
+    return value;
+  }
   if (input.type === "family_id") {
     if (!/^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$/u.test(value)) {
       throw new HarnessConfigError(`${name} must be an owner-qualified family ID`, {
@@ -1311,35 +1317,6 @@ function loadRedactionManifest() {
 }
 
 let redactionRules = null;
-let foundationValidatorRegistry = null;
-
-// Generated validators can change inside an explicit maintenance transaction.
-// Consumers discard all validated facts before crossing this generation boundary.
-export function reloadSchemaValidators() {
-  const generatedRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "generated");
-  for (const file of Object.keys(requireFromHarness.cache)) {
-    if (file.startsWith(`${generatedRoot}${path.sep}`)) delete requireFromHarness.cache[file];
-  }
-  foundationValidatorRegistry = null;
-}
-
-function compiledValidator(schemaID) {
-  if (foundationValidatorRegistry === null) {
-    const generated = requireFromHarness(
-      "./generated/foundation-schema-validators.cjs",
-    );
-    foundationValidatorRegistry = generated.foundationSchemaValidators ?? {};
-  }
-  return Object.hasOwn(foundationValidatorRegistry, schemaID)
-    ? foundationValidatorRegistry[schemaID]
-    : null;
-}
-
-function standaloneErrorText(errors) {
-  return (errors ?? [])
-    .map((error) => `${error.instancePath || "/"} ${error.message || "is invalid"}`)
-    .join("\n  ");
-}
 
 function compiledRedactionRules() {
   if (redactionRules) {
@@ -1458,16 +1435,7 @@ function timingSafeTokenEqual(left, right) {
   return timingSafeEqual(leftBuffer, rightBuffer);
 }
 
-// Schema compilation is a generation responsibility. Both public validation
-// forms use the same lazy registry and reject unregistered schema identities.
-export async function validateSchema(schemaID, value) {
-  validateSchemaSync(schemaID, value);
-}
-
-export function validateSchemaSync(schemaID, value) {
-  const validate = compiledValidator(schemaID);
-  if (!validate) throw new Error(`unregistered schema attachment ${schemaID}`);
-  if (!validate(value)) {
-    throw new Error(`${schemaID} validation failed:\n  ${standaloneErrorText(validate.errors)}`);
-  }
-}
+// Schema validation is not this module's. A module validates with the
+// generated validators it imports (./schema-validation.mjs); the registry by
+// schema ID is ./schema-registry.mjs. This module is in every row runner's
+// cache key, so it names no validator.

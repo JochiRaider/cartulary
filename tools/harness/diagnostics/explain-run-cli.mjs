@@ -404,6 +404,27 @@ function writeBrowserStartupDiagnostics(runDir, toolSummary) {
   );
 }
 
+// A failed confined unit's log ends with what the read boundary has to say
+// about it (TH-HARNESS-REQ-876): the files the kernel refused, or the hint
+// that names the command to run the unit outside the boundary. Those lines
+// answer "did the boundary cause this?", so a failed run's summary repeats
+// them instead of leaving them in a unit log.
+const readBoundaryLineLimit = 8;
+function writeReadBoundaryLines(runDir) {
+  const logs = path.join(runDir, "unit-logs");
+  if (!existsSync(logs)) return;
+  const lines = [];
+  for (const unit of readdirSync(logs).sort()) {
+    const file = path.join(logs, unit, "stderr.log");
+    if (!existsSync(file)) continue;
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (line.startsWith("[READ-BOUNDARY] ") || line.startsWith("[READ-BOUNDARY-HINT] ")) lines.push(line);
+    }
+  }
+  for (const line of lines.slice(0, readBoundaryLineLimit)) process.stdout.write(`${line}\n`);
+  if (lines.length > readBoundaryLineLimit) process.stdout.write(`[READ-BOUNDARY] ${lines.length - readBoundaryLineLimit} more lines in ${relToRepo(logs)}\n`);
+}
+
 function writeRunSummary(runDir, runSummary) {
   if (!runSummary) {
     process.stdout.write(`[RUN] missing artifacts=${relToRepo(runDir)}\n`);
@@ -416,8 +437,10 @@ function writeRunSummary(runDir, runSummary) {
     );
     if (runSummary.failure_class) {
       process.stdout.write(`[FAILURE] ${runSummary.target} ${runSummary.failure_class} reason=${runSummary.failure_reason}\n`);
+      writeReadBoundaryLines(runDir);
     }
     writeContractViolations(runSummary.contract_evidence);
+    writeServiceStartups(runSummary.service_startups);
     return;
   }
   const c = counts(runSummary);
@@ -451,6 +474,17 @@ function writeContractViolations(evidence) {
     process.stdout.write(`[CONTRACT-VIOLATION] ${v.kind} operation=${v.operation_id} status=${v.status} ${fact} occurrences=${v.occurrences}\n`);
   }
   if (evidence?.omitted_violation_count > 0) process.stdout.write(`[CONTRACT-VIOLATION] omitted=${evidence.omitted_violation_count}\n`);
+}
+
+// A service that needed more than one start attempt (TH-HARNESS-REQ-878): the
+// run passed because the second attempt worked, and a service that often
+// needs one is a defect signal. Each is listed with what its first attempt
+// reported and the scope that holds every attempt.
+function writeServiceStartups(section) {
+  for (const startup of section?.startups ?? []) {
+    process.stdout.write(`[SERVICE-STARTUP] service=${startup.service} suite=${startup.suite_id} attempts=${startup.attempts} first_attempt=${JSON.stringify(startup.first_attempt)} scope=${startup.scope_ref}\n`);
+  }
+  if (section?.omitted > 0) process.stdout.write(`[SERVICE-STARTUP] omitted=${section.omitted}\n`);
 }
 
 function writeToolSummary(runDir, target, toolSummary) {

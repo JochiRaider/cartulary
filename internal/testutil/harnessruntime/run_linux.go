@@ -29,8 +29,11 @@ import (
 // RunResult keeps the published summary separate from resolved presentation inputs.
 // Presentation never changes the graph's execution identity or evidence schema.
 type RunResult struct {
-	Summary           map[string]any
-	JSONOutput        bool
+	Summary    map[string]any
+	JSONOutput bool
+	// Unconfined says the run was a diagnostic one outside the read
+	// boundary (TH-HARNESS-REQ-876).
+	Unconfined        bool
 	CleanupDiagnostic *harnesssession.CleanupDiagnostic
 }
 
@@ -468,7 +471,7 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 		}
 		return nil, 11, err
 	}
-	report = &RunResult{Summary: summary, JSONOutput: declared["JSON"] == "1"}
+	report = &RunResult{Summary: summary, JSONOutput: declared["JSON"] == "1", Unconfined: plan.facts.Manifest["read_boundary"] == "off"}
 	diagnostics.mark("evidence_publication")
 	scanned = true
 	err = errors.Join(checkRunRootLayout(runRoot, plan), diagnostics.scan(secrets))

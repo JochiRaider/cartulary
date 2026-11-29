@@ -286,11 +286,11 @@ process.stdin.on('end', () => process.stderr.write(JSON.stringify({
     const ready = await fixture.ready;
     assert.equal(ready.cwd, cwd);
     assert.match(ready.args.at(-1), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
-    assert.deepEqual(ready.args, ["run", "-mod=readonly", "-buildvcs=false", "./tools/recoverybrowserrestore", "--runtime-root", "/private/runtime", "--cleanup-budget-ms", "30000", "--attempt-id", ready.args.at(-1)]);
+    assert.deepEqual(ready.args, ["run", "-mod=readonly", "./tools/recoverybrowserrestore", "--runtime-root", "/private/runtime", "--cleanup-budget-ms", "30000", "--attempt-id", ready.args.at(-1)]);
     const pins = JSON.parse(readFileSync(path.join(cwd, "tools/toolchain_pins.json"), "utf8"));
     assert.deepEqual(ready.environment, {
       GOCACHE: path.join(machine, "build"), GOMODCACHE: path.join(machine, "modules"), GOTMPDIR: path.join(machine, "temporary"), GOROOT: "",
-      GOTOOLCHAIN: `go${pins.go_version}`, GOFLAGS: "", GOENV: "off", GOWORK: "off", GOEXPERIMENT: "", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v1",
+      GOTOOLCHAIN: `go${pins.go_version}`, GOFLAGS: "-buildvcs=false", GOENV: "off", GOWORK: "off", GOEXPERIMENT: "", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v1",
       CGO_ENABLED: "0", GO111MODULE: "on", GOPROXY: "off", GOFIPS140: pins.cryptographic_module.selector,
     });
   } finally {

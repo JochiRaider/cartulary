@@ -2,9 +2,11 @@ import { spawnSync } from "node:child_process";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath, parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateInputPolicy from "../contract/generated/schema-validators/validateCartularyExecutableInputPolicyV1.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 
-const policySchemaID = "cartulary.executable_input_policy.v1";
 const policyPath = "tools/executable_input_policy.json";
 const sourceExtensions = new Set([
   ".cjs",
@@ -22,7 +24,7 @@ function normalize(value) {
 
 function readPolicy(root) {
   const policy = readExecutableRepositoryJSON(root, policyPath);
-  validateSchemaSync(policySchemaID, policy);
+  assertSchema(validateInputPolicy, policy);
   for (const key of [
     "restricted_roots",
     "documentation_only_sources",

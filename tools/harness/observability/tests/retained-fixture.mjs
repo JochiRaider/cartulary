@@ -31,10 +31,10 @@ export function buildReaderEvidence({ runID, target = "test-slice", commandID,
   const capability = { schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024,
     process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,
     writable_volume: true, port_lanes: 1, services: {}, sources: {}, snapshot_digest: digest };
-  const manifest = { schema_id: "cartulary.harness_run_manifest.v3", run_id: runID, target,
+  const manifest = { schema_id: "cartulary.harness_run_manifest.v4", run_id: runID, target,
     command_id: commandID, declared_inputs: {}, source_commit: "a".repeat(40), source_state: "dirty",
     source_digest: digest, toolchain_digest: digest, system_digest: digest, graph_digest: digest, capability_snapshot: capability, go_worker_budget: 2,
-    cache_mode: "off", instrumentation: { mode: "basic", policy_digest: digest }, started_at: "2026-10-09T00:00:00.000Z" };
+    cache_mode: "off", read_boundary: "enforced", instrumentation: { mode: "basic", policy_digest: digest }, started_at: "2026-10-09T00:00:00.000Z" };
   const timing = { setup_ms: 2, fixture_ms: 0, execution_ms: 7, collation_ms: 0, wrapper_ms: 1, unattributed_ms: 0, resource_blocking_ms: 0, process_count: 1 };
   const summary = { schema_id: "cartulary.harness_run_summary.v1", run_id: runID, target, status: outcome === "passed" ? "pass" : outcome === "cancelled" ? "cancelled" : "fail",
     failure_class: outcome === "passed" ? null : "product", failure_reason: outcome === "passed" ? null : "test_assertion_failure",

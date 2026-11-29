@@ -183,6 +183,17 @@ const makeNodeTools = {
       return args;
     },
   },
+  "cache-probe": {
+    inputs: ["PROBE"],
+    runtimeEnv: ["CARTULARY_TEST_RESULTS_DIR", "CARTULARY_TEST_RUN_ID"],
+    script: "./tools/harness/diagnostics/cache-probe-cli.mjs",
+    usage: "usage: make cache-probe [PROBE=all|<probe-id>]",
+    buildArgs(env) {
+      const args = [];
+      optionalFlag(args, env, "PROBE", "--probe");
+      return args;
+    },
+  },
   "test-results-prune": {
     inputs: ["CARTULARY_CLEANUP_DRY_RUN", "CARTULARY_DESTRUCTIVE_CONFIRM", "EVIDENCE_ROOTS_FILE"],
     script: "./tools/harness/workspace/test-results-prune-cli.mjs",

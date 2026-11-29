@@ -17,11 +17,11 @@ function fixture(t, mode = "machine") {
   const runRoot = path.join(scratch, runID);
   mkdirSync(path.join(runRoot, "target-summaries"), { recursive: true, mode: 0o700 });
   const manifest = {
-    schema_id: "cartulary.harness_run_manifest.v3", run_id: runID,
+    schema_id: "cartulary.harness_run_manifest.v4", run_id: runID,
     command_id: "cartulary.harness.command.source_check.v1", target: "source-check", declared_inputs: { CHECK: "schema" },
     source_commit: "a".repeat(40), source_state: "dirty", source_digest: digest,
     toolchain_digest: digest, system_digest: digest, graph_digest: digest,
-    instrumentation: { mode: "off", policy_digest: digest }, cache_mode: "normal",
+    instrumentation: { mode: "off", policy_digest: digest }, cache_mode: "normal", read_boundary: "enforced",
     started_at: "2026-11-11T00:00:00.000Z", go_worker_budget: 1,
     capability_snapshot: { schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 1,
       memory_bytes: 1024, process_slots: 1, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1,

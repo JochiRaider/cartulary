@@ -17,7 +17,25 @@ make cache-impact
 make cache-impact RANGE=<revision>..<revision> JSON=1
 make reads-audit
 make reads-audit RUN=1 DIRECTIVES=<file>:<path>
+make test-slice SUITE=beyond-check
+make cache-probe
+make cache-probe PROBE=<probe-id>
 ```
+
+`cache-probe` measures the everyday metric: a warm-up `check`, then one `check`
+after each change registered in `tools/harness_cache_probes.json` (nothing, a
+leaf package, a hub module, harness tooling). It appends one comment line to
+the probe's file for that run and restores the file afterwards, also when the
+run fails or is interrupted. Each line it prints gives the graph wall and the
+cached units that ran again. `PROBE=all`, the default, is five `check` runs;
+use it for phase measurements, not as verification. Never edit a product file
+by hand to take this measurement.
+
+`test-slice SUITE=beyond-check` runs the reusable work `ci` runs and `check`
+does not: the units that run inside the read boundary and that no `check`
+exercises. The planner derives its members from the two aggregates, so nothing
+lists them. Use it, in cold mode, as the targeted check for a change to unit
+closures, the read boundary or unit launch.
 
 `make test-results-prune` previews which retained results the retention policy
 would remove; it removes them only with
@@ -102,6 +120,21 @@ affected checks without repeating the historical portfolio by habit.
 CARTULARY_TEST_RUN_ID=<fresh-literal-id> CARTULARY_OUTPUT_MODE=machine \
   make test-slice OWNER=<owner> ROWS=<exact-row-ids>
 ```
+
+`make test-slice OPERATION=<operation-id>` runs one reusable operation exactly,
+such as `harness.lint_go_vet` or `harness.release_inventory_artifacts`. It
+refuses an operation that builds, maintains or changes state.
+
+```sh
+make test-slice OWNER=<owner> ROWS=<exact-row-ids> READ_BOUNDARY=off
+make test-slice OPERATION=<operation-id> READ_BOUNDARY=off
+```
+
+`READ_BOUNDARY=off` is a diagnostic run: the same work outside the read
+boundary, to learn whether a confined failure is the boundary's. It needs exact
+rows or an operation, uses no cache and proves nothing else. Take the command
+from the failed unit's `[READ-BOUNDARY-HINT]` line; do not use it to make a
+failing unit pass.
 
 Use `test-slice SCOPE=services` for the corresponding authorized scope. Preserve
 the native execution-session handle and its outer process exit. The default

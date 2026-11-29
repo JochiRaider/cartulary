@@ -44,7 +44,7 @@ export async function assertRealCommandOutput({ repoRoot, targetName, mode, runR
     assert.equal(mode, "machine", "closed assertion mode");
     assert.ok(output.startsWith("{") && output.endsWith("}\n"), "machine output must be one object followed by one LF");
   }
-  const manifest = json(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v3");
+  const manifest = json(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
   const run = json(runRoot, "run-summary.json", "cartulary.harness_run_summary.v1");
   const target = json(runRoot, `target-summaries/${targetName}.json`, "cartulary.harness_target_summary.v1");
   assert.equal(manifest.run_id, runID, "manifest run identity");

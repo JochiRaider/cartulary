@@ -497,7 +497,7 @@ func (p *processRunner) Execute(ctx context.Context, request executionRequest) (
 		}
 	}
 	if confined && result.Status != "passed" && !cancelled && !timedOut {
-		result.Stderr = append(result.Stderr, p.Boundary.refusals(u.ID, result.Stdout, result.Stderr, rowRefusals(unitRunRoot(p.Root, environment), u))...)
+		result.Stderr = append(result.Stderr, p.Boundary.explain(u, result.Stdout, result.Stderr, rowRefusals(unitRunRoot(p.Root, environment), u))...)
 	}
 	if u.Kind == "lifecycle" && result.Status != "passed" && !cancelled && !timedOut {
 		childExit := result.ExitCode

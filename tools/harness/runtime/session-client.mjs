@@ -2,7 +2,9 @@
 import path from "node:path";
 import { spawnSync } from "../workspace/child-process.mjs";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateRuntimeSession from "../contract/generated/schema-validators/validateCartularyHarnessRuntimeSessionV3.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
 
 const schema = "cartulary.harness_runtime_session.v3";
@@ -30,7 +32,7 @@ export const runtimeEnvironment = Object.freeze([
 
 function transaction(repository, runRoot, runID, operation, fields, environment) {
   const message = { schema_id: schema, request_id: 1, operation, repository, run_root: runRoot, run_id: runID, ...fields };
-  validateSchemaSync(schema, message);
+  assertSchema(validateRuntimeSession, message);
   const input = Buffer.from(JSON.stringify(message));
   if (input.length > lifecyclePolicy.limits.frame) throw rejected();
   const binary = environment.CARTULARY_HARNESS_RUNTIME_BIN || path.resolve(import.meta.dirname, "../../..", workspaceLayout.toolbin, "cartulary-harness");
@@ -39,7 +41,7 @@ function transaction(repository, runRoot, runID, operation, fields, environment)
   if (result.error) throw rejected(transport);
   transport.phase = "decode";
   let reply;
-  try { reply = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(result.stdout)); validateSchemaSync(schema, reply); }
+  try { reply = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(result.stdout)); assertSchema(validateRuntimeSession, reply); }
   catch { throw rejected(transport); }
   transport.phase = "identity";
   if (reply.request_id !== 1 || reply.operation !== operation) throw rejected(transport);

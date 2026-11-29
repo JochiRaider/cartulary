@@ -67,10 +67,13 @@ func (b GoBinary) ready() error {
 // ID names the producer in key records.
 func (b GoBinary) ID() string { return "go-binary" }
 
-// buildArgs never stamp VCS state and trim source paths (D27), so a binary's
-// bytes do not depend on the checkout it was built in.
+// buildArgs trim source paths (D27), so a binary's bytes do not depend on
+// where its checkout lies. They do not depend on the checkout's Git state
+// either: every store build runs under the pinned Go environment, whose
+// GOFLAGS turn VCS stamping off (G104), and the key holds the effective
+// GOFLAGS.
 func (b GoBinary) buildArgs() []string {
-	args := []string{"build", "-buildvcs=false", "-trimpath"}
+	args := []string{"build", "-trimpath"}
 	if b.Tags != "" {
 		args = append(args, "-tags", b.Tags)
 	}

@@ -21,6 +21,40 @@ import (
 const nestedContextKey = "CARTULARY_HARNESS_NESTED_LIFECYCLE"
 const nestedSettlementBudget = 5 * time.Minute
 
+// The registration handshake. Each side authenticates the other from kernel
+// peer credentials before it sends anything, and a nested graph is registered
+// only once both have spoken:
+//
+//	nested graph -> scope   nestedHello      the graph accepts this scope's owner
+//	scope -> nested graph   nestedRegistered the graph is registered, or
+//	                        nestedCancelled  the scope was cancelled first
+//	scope -> nested graph   nestedCancelled  later: cancel now
+//	nested graph -> scope   nestedSettled or nestedUnsettled, once, at the end
+//
+// A graph that rejects the scope's owner hangs up without a hello. It has
+// acquired nothing, so the scope forgets it and records no error; before the
+// hello existed the scope registered every authenticated peer at once, and
+// whether such a hang-up became a scope error depended on timing (G106). Only
+// a registered graph that fails to settle is an error.
+const (
+	nestedRegistered byte = 1
+	nestedCancelled  byte = 2
+	nestedSettled    byte = 3
+	nestedUnsettled  byte = 4
+	nestedHello      byte = 5
+)
+
+// nestedContextVersion names the handshake above. Both ends are the same
+// binary; a graph of another build fails closed on the version.
+const nestedContextVersion = 2
+
+// nestedHandshakeBudget bounds each step of the handshake.
+const nestedHandshakeBudget = time.Second
+
+// nestedPeerLimit bounds the graphs a scope holds, registered or still
+// shaking hands.
+const nestedPeerLimit = 64
+
 // An abstract socket is private invocation authority, not retained evidence or
 // a second resource owner. Kernel peer credentials and exact launch ancestry
 // bind registrations; the unpredictable endpoint is never sufficient proof.
@@ -30,12 +64,15 @@ type nestedContext struct {
 	Owner    harnesssession.ProcessProof `json:"owner"`
 }
 type nestedScope struct {
-	listener    *net.UnixListener
-	context     nestedContext
-	mu          sync.Mutex
-	launch      harnesssession.ProcessProof
-	bound       chan struct{}
+	listener *net.UnixListener
+	context  nestedContext
+	mu       sync.Mutex
+	launch   harnesssession.ProcessProof
+	bound    chan struct{}
+	// peers are the registered graphs. pending are authenticated peers that
+	// have not said hello: they hold nothing and are no part of settlement.
 	peers       map[*net.UnixConn]bool
+	pending     map[*net.UnixConn]bool
 	cancelled   bool
 	drained     chan struct{}
 	drainedOnce sync.Once
@@ -53,7 +90,8 @@ func newNestedScope() (*nestedScope, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &nestedScope{listener: listener, context: nestedContext{1, endpoint, owner}, bound: make(chan struct{}), peers: map[*net.UnixConn]bool{}, drained: make(chan struct{})}
+	s := &nestedScope{listener: listener, context: nestedContext{nestedContextVersion, endpoint, owner}, bound: make(chan struct{}),
+		peers: map[*net.UnixConn]bool{}, pending: map[*net.UnixConn]bool{}, drained: make(chan struct{})}
 	s.wg.Add(1)
 	go s.accept()
 	return s, nil
@@ -82,49 +120,64 @@ func (s *nestedScope) accept() {
 		if err != nil {
 			return
 		}
-		// No peer data is consumed before authentication. Registration cannot
-		// cross cancellation, and rejected peers never acquire graph resources.
+		// No peer data is consumed before authentication, and rejected peers
+		// never acquire graph resources.
 		<-s.bound
 		peer, err := peerIdentity(c)
 		s.mu.Lock()
-		if err != nil || !harnesssession.DescendsFrom(peer.PID, s.launch) || len(s.peers) >= 64 {
+		if err != nil || !harnesssession.DescendsFrom(peer.PID, s.launch) || len(s.peers)+len(s.pending) >= nestedPeerLimit {
 			s.mu.Unlock()
 			c.Close()
 			continue
 		}
-		if s.cancelled {
-			c.SetWriteDeadline(time.Now().Add(time.Second))
-			_, _ = c.Write([]byte{2})
-			s.mu.Unlock()
-			c.Close()
-			continue
-		}
-		s.peers[c] = true
-		c.SetWriteDeadline(time.Now().Add(time.Second))
-		_, err = c.Write([]byte{1})
-		if err != nil {
-			delete(s.peers, c)
-			s.err = errors.New("nested registration failed")
-			s.mu.Unlock()
-			c.Close()
-			continue
-		}
+		s.pending[c] = true
 		s.wg.Add(1)
 		s.mu.Unlock()
-		go func() {
-			defer s.wg.Done()
-			var done [1]byte
-			_, err := io.ReadFull(c, done[:])
-			s.mu.Lock()
-			if err != nil || done[0] != 3 {
-				s.err = errors.New("nested graph did not acknowledge settlement")
-			}
-			delete(s.peers, c)
-			s.drainLocked()
-			s.mu.Unlock()
-			c.Close()
-		}()
+		// One silent peer must not hold up the others' registration.
+		go s.register(c)
 	}
+}
+
+// register completes one authenticated peer's handshake and then waits for
+// its settlement. Registration cannot cross cancellation: the decision and
+// the answer are made under the scope's lock.
+func (s *nestedScope) register(c *net.UnixConn) {
+	defer s.wg.Done()
+	defer c.Close()
+	var hello [1]byte
+	c.SetReadDeadline(time.Now().Add(nestedHandshakeBudget))
+	_, err := io.ReadFull(c, hello[:])
+	s.mu.Lock()
+	delete(s.pending, c)
+	if err != nil || hello[0] != nestedHello {
+		// The peer left, or never spoke, before it was registered: it holds
+		// nothing of this scope and its departure is not a failure.
+		s.mu.Unlock()
+		return
+	}
+	c.SetReadDeadline(time.Time{})
+	c.SetWriteDeadline(time.Now().Add(nestedHandshakeBudget))
+	if s.cancelled {
+		_, _ = c.Write([]byte{nestedCancelled})
+		s.mu.Unlock()
+		return
+	}
+	if _, err := c.Write([]byte{nestedRegistered}); err != nil {
+		// The answer never reached the graph, so it never started.
+		s.mu.Unlock()
+		return
+	}
+	s.peers[c] = true
+	s.mu.Unlock()
+	var done [1]byte
+	_, err = io.ReadFull(c, done[:])
+	s.mu.Lock()
+	if err != nil || done[0] != nestedSettled {
+		s.err = errors.New("nested graph did not acknowledge settlement")
+	}
+	delete(s.peers, c)
+	s.drainLocked()
+	s.mu.Unlock()
 }
 func (s *nestedScope) drainLocked() {
 	if s.cancelled && len(s.peers) == 0 {
@@ -141,7 +194,7 @@ func (s *nestedScope) cancel() <-chan struct{} {
 			c.SetWriteDeadline(deadline)
 			// A concurrent completed child may already have closed its write
 			// side. Its acknowledgement reader determines settlement, not EPIPE.
-			_, _ = c.Write([]byte{2})
+			_, _ = c.Write([]byte{nestedCancelled})
 		}
 		s.drainLocked()
 	}
@@ -156,8 +209,10 @@ func (s *nestedScope) close() error {
 		s.bind(harnesssession.ProcessProof{})
 	}
 	s.mu.Lock()
-	for c := range s.peers {
-		c.Close()
+	for _, connections := range []map[*net.UnixConn]bool{s.peers, s.pending} {
+		for c := range connections {
+			c.Close()
+		}
 	}
 	s.mu.Unlock()
 	s.wg.Wait()
@@ -182,7 +237,7 @@ func joinNested(ctx context.Context, value string) (context.Context, func(bool),
 	var binding nestedContext
 	d := json.NewDecoder(strings.NewReader(value))
 	d.DisallowUnknownFields()
-	if err := d.Decode(&binding); err != nil || binding.Version != 1 || !strings.HasPrefix(binding.Endpoint, "@cartulary-nested-") {
+	if err := d.Decode(&binding); err != nil || binding.Version != nestedContextVersion || !strings.HasPrefix(binding.Endpoint, "@cartulary-nested-") {
 		return nil, nil, errors.New("invalid nested context")
 	}
 	if d.Decode(new(any)) != io.EOF {
@@ -196,16 +251,25 @@ func joinNested(ctx context.Context, value string) (context.Context, func(bool),
 	c := connection.(*net.UnixConn)
 	peer, err := peerIdentity(c)
 	if err != nil || peer != binding.Owner {
+		// Hanging up without a hello leaves nothing registered with the
+		// scope that answered.
 		c.Close()
 		return nil, nil, errors.New("foreign nested owner")
 	}
-	c.SetReadDeadline(time.Now().Add(time.Second))
-	var ack [1]byte
-	if _, err = io.ReadFull(c, ack[:]); err != nil || (ack[0] != 1 && ack[0] != 2) {
+	c.SetWriteDeadline(time.Now().Add(nestedHandshakeBudget))
+	if _, err = c.Write([]byte{nestedHello}); err != nil {
 		c.Close()
 		return nil, nil, errors.New("nested registration failed")
 	}
-	if ack[0] == 2 {
+	// The scope answers once it has authenticated this process, which it
+	// does only after its launch is bound.
+	c.SetReadDeadline(time.Now().Add(2 * nestedHandshakeBudget))
+	var ack [1]byte
+	if _, err = io.ReadFull(c, ack[:]); err != nil || (ack[0] != nestedRegistered && ack[0] != nestedCancelled) {
+		c.Close()
+		return nil, nil, errors.New("nested registration failed")
+	}
+	if ack[0] == nestedCancelled {
 		c.Close()
 		return nil, nil, context.Canceled
 	}
@@ -214,10 +278,10 @@ func joinNested(ctx context.Context, value string) (context.Context, func(bool),
 	done := make(chan struct{})
 	go func() { defer close(done); var signal [1]byte; _, _ = io.ReadFull(c, signal[:]); cancel() }()
 	return child, func(clean bool) {
-		c.SetWriteDeadline(time.Now().Add(time.Second))
-		ack := byte(3)
+		c.SetWriteDeadline(time.Now().Add(nestedHandshakeBudget))
+		ack := nestedSettled
 		if !clean {
-			ack = 4
+			ack = nestedUnsettled
 		}
 		_, _ = c.Write([]byte{ack})
 		c.Close()

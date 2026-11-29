@@ -372,6 +372,13 @@
       "validation": "harness.json_shape_check"
     },
     {
+      "schema_id": "cartulary.harness_cache_probes.v1",
+      "path": "tools/schemas/cartulary.harness_cache_probes.v1.schema.json",
+      "classification": "owner_input",
+      "producer": "harness cache probe registry",
+      "validation": "harness.json_shape_check"
+    },
+    {
       "schema_id": "cartulary.harness_cache_record.v2",
       "path": "tools/schemas/cartulary.harness_cache_record.v2.schema.json",
       "classification": "public_contract",
@@ -836,8 +843,8 @@
       "foundation_runtime": true
     },
     {
-      "schema_id": "cartulary.harness_run_manifest.v3",
-      "path": "tools/schemas/cartulary.harness_run_manifest.v3.schema.json",
+      "schema_id": "cartulary.harness_run_manifest.v4",
+      "path": "tools/schemas/cartulary.harness_run_manifest.v4.schema.json",
       "classification": "public_contract",
       "producer": "unified harness runner",
       "validation": "harness.json_shape_check",
@@ -983,8 +990,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.harness_work_graph_owner.v14",
-      "path": "tools/schemas/cartulary.harness_work_graph_owner.v14.schema.json",
+      "schema_id": "cartulary.harness_work_graph_owner.v15",
+      "path": "tools/schemas/cartulary.harness_work_graph_owner.v15.schema.json",
       "classification": "owner_input",
       "producer": "harness graph owner",
       "validation": "harness.json_shape_check"

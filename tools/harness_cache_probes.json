@@ -1,0 +1,25 @@
+{
+  "schema_id": "cartulary.harness_cache_probes.v1",
+  "command": "check",
+  "probes": [
+    {
+      "probe_id": "unchanged",
+      "description": "Nothing changes after the warm-up run."
+    },
+    {
+      "probe_id": "leaf",
+      "path": "internal/app/operator/operator.go",
+      "description": "A package few units link."
+    },
+    {
+      "probe_id": "hub",
+      "path": "internal/modules/assessments/create_service.go",
+      "description": "A module the application links."
+    },
+    {
+      "probe_id": "tooling",
+      "path": "internal/testutil/harnessplan/impact.go",
+      "description": "Harness tooling that no product unit imports."
+    }
+  ]
+}

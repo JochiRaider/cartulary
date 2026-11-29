@@ -23,12 +23,12 @@ function fixture(t, count = 2) {
   // Observation reads unit identities and the graph digest, never the planned graph.
   const graph = { graph_digest: digest, units: Array.from({ length: count }, (_, index) => ({ unit_id: `unit-${String(index).padStart(5, "0")}` })) };
   const manifest = {
-    schema_id: "cartulary.harness_run_manifest.v3", run_id: "selected", target: "test-slice",
+    schema_id: "cartulary.harness_run_manifest.v4", run_id: "selected", target: "test-slice",
     command_id: "cartulary.harness.command.test_slice.v1", declared_inputs: {},
     source_commit: "a".repeat(40), source_state: "dirty", source_digest: digest,
     toolchain_digest: digest, system_digest: digest, graph_digest: graph.graph_digest,
     instrumentation: { mode: "off", policy_digest: digest },
-    cache_mode: "normal", started_at: "2026-10-09T00:00:00.000Z",
+    cache_mode: "normal", read_boundary: "enforced", started_at: "2026-10-09T00:00:00.000Z",
     go_worker_budget: 2, capability_snapshot: {
       schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024,
       process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,

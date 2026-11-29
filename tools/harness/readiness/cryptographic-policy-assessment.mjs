@@ -13,7 +13,7 @@ try {
   scratch = mkdtempSync(path.join(env.GOTMPDIR, "crypto-assessment-"));
   const pinned = path.join(scratch, "pinned");
   const ordinary = path.join(scratch, "ordinary");
-  goOutput(go, ["build", "-buildvcs=false", "-o", pinned, "./tools/cryptographicpolicy"], env);
+  goOutput(go, ["build", "-o", pinned, "./tools/cryptographicpolicy"], env);
   const receipt = buildReceipt(go, pinned, env);
   const applicationReceipts = [];
   const applicationRejections = [];
@@ -45,7 +45,7 @@ try {
   }
   for (const name of ["server", "migrate", "operator"]) {
     const binary = path.join(scratch, name);
-    goOutput(go, ["build", "-buildvcs=false", "-o", binary, `./cmd/${name}`], env);
+    goOutput(go, ["build", "-o", binary, `./cmd/${name}`], env);
     applicationReceipts.push({ name, receipt: buildReceipt(go, binary, env) });
     rejectApplication(name, binary, "off", "disabled_mode");
     const missing = metadataFixture(binary, "missing", "build\tGOFIPS140=", "build\tNOFIPS140=");
@@ -54,14 +54,14 @@ try {
     rejectApplication(name, contradictory, "on", "contradictory_metadata");
     for (const [scenario, selector] of [["ordinary_build", "off"], ["wrong_module", "v1.26.0"]]) {
       const alternate = `${binary}.${scenario}`;
-      goOutput(go, ["build", "-buildvcs=false", "-o", alternate, `./cmd/${name}`], { ...env, GOFIPS140: selector });
+      goOutput(go, ["build", "-o", alternate, `./cmd/${name}`], { ...env, GOFIPS140: selector });
       rejectApplication(name, alternate, "on", scenario);
       let rejected = false;
       try { buildReceipt(go, alternate, env); } catch { rejected = true; }
       if (!rejected) throw new Error(`unqualified application cache artifact accepted: ${name}/${scenario}`);
     }
   }
-  goOutput(go, ["build", "-buildvcs=false", "-o", ordinary, "./tools/cryptographicpolicy"], { ...env, GOFIPS140: "off" });
+  goOutput(go, ["build", "-o", ordinary, "./tools/cryptographicpolicy"], { ...env, GOFIPS140: "off" });
   let rejectedOrdinaryReceipt = false;
   try { buildReceipt(go, ordinary, env); } catch { rejectedOrdinaryReceipt = true; }
   if (!rejectedOrdinaryReceipt) throw new Error("ordinary cache artifact accepted as pinned build");

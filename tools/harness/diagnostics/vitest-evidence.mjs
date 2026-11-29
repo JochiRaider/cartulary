@@ -1,5 +1,13 @@
 import path from "node:path";
-import { parseStrictJSON, redactValue, semanticJSONDigest, validateSchemaSync } from "../contract/index.mjs";
+import { redactValue } from "../contract/harness-contract.mjs";
+import { assertSchema, assertSchemaOf } from "../contract/schema-validation.mjs";
+import validateInvocation from "../contract/generated/schema-validators/validateCartularyVitestInvocationV1.cjs";
+import validateFileCheckpoint from "../contract/generated/schema-validators/validateCartularyVitestFileCheckpointV1.cjs";
+import validateDisposition from "../contract/generated/schema-validators/validateCartularyVitestInvocationDispositionV1.cjs";
+import validateFailureDetails from "../contract/generated/schema-validators/validateCartularyVitestFailureDetailsV3.cjs";
+import validateRunnerReports from "../contract/generated/schema-validators/validateCartularyVitestRunnerReportsV1.cjs";
+import { semanticJSONDigest } from "../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { atomicLocalFile, listLocalDirectory, readImmutableLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { diagnosticFailure, normalizeVitestObservations, reconcileVitestReport } from "./vitest-observations.mjs";
 
@@ -12,7 +20,7 @@ const evidenceDirectory = (reportFile) => path.join(path.dirname(reportFile), "v
 const accountingError = (message) => diagnosticFailure(message, "scheduler_accounting_error");
 
 export function validateVitestRequest(request) {
-  validateSchemaSync("cartulary.vitest_invocation.v1", request);
+  assertSchema(validateInvocation, request);
   const files = new Set(), rows = new Set();
   for (const file of request.files) {
     if (files.has(file.file)) throw accountingError("Duplicate Vitest file selection");
@@ -39,8 +47,12 @@ function readJSON(file, { optional = false, maximum = maxArtifactBytes, mutable 
   }
 }
 
+// The four documents this module writes; a value of any other schema is not
+// one of them.
+const written = [validateFileCheckpoint, validateDisposition, validateFailureDetails, validateRunnerReports];
+
 function encoded(value, maximum = maxArtifactBytes) {
-  validateSchemaSync(value.schema_id, value);
+  assertSchemaOf(written, value.schema_id, value);
   const bytes = `${JSON.stringify(value)}\n`;
   if (Buffer.byteLength(bytes) > maximum) throw diagnosticFailure("Vitest evidence exceeds its bounded artifact budget");
   return bytes;
@@ -79,7 +91,7 @@ function assertSelection(details, request) {
 }
 
 function assertFile(checkpoint, expected, request, index, root) {
-  validateSchemaSync(fileSchema, checkpoint);
+  assertSchema(validateFileCheckpoint, checkpoint);
   assertBinding(checkpoint, expected);
   const file = request.files[index];
   if (!file || checkpoint.file_index !== index) throw accountingError("Vitest checkpoint ordinal is outside its exact request");
@@ -189,7 +201,7 @@ export function readVitestEvidence({ root, request, reportFile, detailsFile, run
   const found = readJSON(path.join(directory, "disposition.json"), { optional: true, mutable: true });
   if (!found) return undefined;
   const disposition = found.value;
-  validateSchemaSync(dispositionSchema, disposition);
+  assertSchema(validateDisposition, disposition);
   const identity = binding(root, request, reportFile, runID, disposition.invocation_id);
   assertBinding(disposition, identity);
   assertBinding(disposition.details, { invocation_id: identity.invocation_id, run_id: runID });
@@ -204,7 +216,7 @@ export function readVitestEvidence({ root, request, reportFile, detailsFile, run
       throw accountingError("Vitest terminal envelopes disagree with their invocation disposition");
     }
     assertBinding(details, { invocation_id: identity.invocation_id, run_id: runID });
-    validateSchemaSync("cartulary.vitest_failure_details.v3", details);
+    assertSchema(validateFailureDetails, details);
     assertSelection(details, request);
     assertNormalized(details);
     if (semanticJSONDigest(details.observations.filter((item) => item.scope === "run")) !== semanticJSONDigest(disposition.details.observations)) {
@@ -233,7 +245,7 @@ export function readVitestEvidence({ root, request, reportFile, detailsFile, run
     files.push(foundFile.value);
   }
   const result = assemble(disposition.details, files, false);
-  validateSchemaSync(result.details.schema_id, result.details);
+  assertSchemaOf([validateFailureDetails], result.details.schema_id, result.details);
   reconcileVitestReport(result.details, result.report, root);
   return { ...result, commandFailure: disposition.command_failure };
 }

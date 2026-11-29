@@ -11,7 +11,7 @@ const read = (root, relative) => parseStrictJSON(readRetainedArtifactBytes(root,
 
 async function eventsOnly(root) {
   const manifest = read(root, "run-manifest.json");
-  validateSchemaSync("cartulary.harness_run_manifest.v3", manifest);
+  validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
   const summary = read(root, "run-summary.json");
   validateSchemaSync("cartulary.harness_run_summary.v1", summary);
   if (manifest.run_id !== summary.run_id || manifest.target !== summary.target) throw new Error("event invocation identity mismatch");

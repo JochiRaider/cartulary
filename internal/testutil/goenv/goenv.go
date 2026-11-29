@@ -4,7 +4,14 @@
 // module. Builds and tests share it, so a build started from inside a test
 // keys like one started from a shell, and shipped binaries are built the way
 // they are tested: linux/amd64.v1, cgo disabled, no environment file or
-// workspace, no flags or experiments.
+// workspace, no experiments, and one flag.
+//
+// The flag is -buildvcs=false (G104). What the checkout's Git directory holds
+// is in no cache key and no confined unit can read it, so no Go command the
+// harness starts may ask Git for it. The rule lives here, where every Go
+// command gets it, and not in each caller: the planner puts the pinned
+// GOFLAGS in every unit's environment, and a tool that sets GOFLAGS itself
+// extends that value.
 package goenv
 
 import (

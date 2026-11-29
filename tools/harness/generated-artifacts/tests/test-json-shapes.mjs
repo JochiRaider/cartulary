@@ -49,8 +49,9 @@ export function registerJSONShapeTests() {
       ["tools/execution_topology_manifest.json", "cartulary.execution_topology.v17"],
       ["tools/scheduler_manifest.json", "cartulary.scheduler_manifest.v3"],
       ["tools/browser_e2e_batch_manifest.json", "cartulary.browser_e2e_batch_manifest.v16"],
-      ["tools/harness_work_graph_owner.json", "cartulary.harness_work_graph_owner.v14"],
+      ["tools/harness_work_graph_owner.json", "cartulary.harness_work_graph_owner.v15"],
       ["tools/harness_producers.json", "cartulary.harness_producers.v1"],
+      ["tools/harness_cache_probes.json", "cartulary.harness_cache_probes.v1"],
     ]) {
       const value = JSON.parse(readFileSync(path.join(root, file), "utf8"));
       assert.equal(value.schema_id, schemaID);
@@ -76,6 +77,8 @@ export function registerJSONShapeTests() {
       "cartulary.harness_work_graph_owner.v9",
       "cartulary.harness_work_graph_owner.v10",
       "cartulary.harness_work_graph_owner.v11",
+      "cartulary.harness_work_graph_owner.v14",
+      "cartulary.harness_run_manifest.v3",
       "cartulary.harness_cache_registry.v2",
       "cartulary.harness_cache_registry.v4",
       "cartulary.harness_estimate_audit.v1",

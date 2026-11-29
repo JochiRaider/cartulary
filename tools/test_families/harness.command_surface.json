@@ -966,7 +966,8 @@
       "selector": {
         "package": "./internal/testutil/goenv",
         "tests": [
-          "TestPinnedEnvironment"
+          "TestPinnedEnvironment",
+          "TestPinnedFlagsKeepGoFromAskingGit"
         ]
       },
       "evidence_class": "unit",
@@ -1110,6 +1111,7 @@
           "TestRuntimeRequiredPublication",
           "TestRuntimeReservationCoversResidents",
           "TestRuntimeResidentHeldWaits",
+          "TestRuntimeServiceStartups",
           "TestRuntimeUnitInputEnvironment"
         ]
       },

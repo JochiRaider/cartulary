@@ -180,8 +180,22 @@ const (
 // absolute, or relative to the checkout and it is a file of the source
 // snapshot. Paths printed relative to another directory are not resolved.
 func (b *readBoundary) refusals(unitID string, outputs ...[]byte) []byte {
-	var paths []string
-	reported := false
+	paths, reported := b.refused(outputs...)
+	if !reported {
+		return nil
+	}
+	refused := ""
+	if len(paths) > maximumRefusals {
+		refused = fmt.Sprintf(" refused=%s (and %d more)", strings.Join(paths[:maximumRefusals], ","), len(paths)-maximumRefusals)
+	} else if len(paths) > 0 {
+		refused = " refused=" + strings.Join(paths, ",")
+	}
+	return fmt.Appendf(nil, "\n[READ-BOUNDARY] unit=%s%s: the unit ran confined to the repository files its cache key holds, and its output reports a permission error (TH-HARNESS-REQ-876)\n", unitID, refused)
+}
+
+// refused are the checkout files the permission errors in a unit's output
+// name, and whether the output reports a permission error at all.
+func (b *readBoundary) refused(outputs ...[]byte) (paths []string, reported bool) {
 	prefix := b.root + "/"
 	for _, output := range outputs {
 		for _, line := range bytes.Split(output, []byte("\n")) {
@@ -205,16 +219,63 @@ func (b *readBoundary) refusals(unitID string, outputs ...[]byte) []byte {
 			}
 		}
 	}
-	if !reported {
-		return nil
+	return paths, reported
+}
+
+// explain is what a failed confined unit's log gains: the refusal line when
+// its output reports a permission error, and the hint when no refused file
+// is named.
+func (b *readBoundary) explain(u unit, outputs ...[]byte) []byte {
+	lines := b.refusals(u.ID, outputs...)
+	if paths, _ := b.refused(outputs...); len(paths) == 0 {
+		lines = append(lines, hint(u)...)
 	}
-	refused := ""
-	if len(paths) > maximumRefusals {
-		refused = fmt.Sprintf(" refused=%s (and %d more)", strings.Join(paths[:maximumRefusals], ","), len(paths)-maximumRefusals)
-	} else if len(paths) > 0 {
-		refused = " refused=" + strings.Join(paths, ",")
+	return lines
+}
+
+// hint is one line for a failed confined unit whose output names no refused
+// file. The kernel reports a refused read only to the program that tried
+// it, and a program may print nothing of it, so such a failure may or may
+// not be the boundary's. The exact test is the same work outside the
+// boundary, and the line gives its command. The line is not a refusal line:
+// it claims nothing about what the kernel did.
+func hint(u unit) []byte {
+	line := fmt.Sprintf("\n[READ-BOUNDARY-HINT] unit=%s: the unit ran confined and its output names no refused file; a read the boundary refused may still be the cause (TH-HARNESS-REQ-876)", u.ID)
+	if command := diagnosticCommand(u); command != "" {
+		line += ". The same work outside the boundary: " + command
 	}
-	return fmt.Appendf(nil, "\n[READ-BOUNDARY] unit=%s%s: the unit ran confined to the repository files its cache key holds, and its output reports a permission error (TH-HARNESS-REQ-876)\n", unitID, refused)
+	return []byte(line + "\n")
+}
+
+// maximumDiagnosticRows bounds the rows a hint's command names, which keeps
+// the command within what a ROWS value may hold.
+const maximumDiagnosticRows = 16
+
+// diagnosticCommand is the command that runs a unit's work outside the
+// boundary: its operation, or its rows. The rows of a unit that spans
+// owners are those of the first owner, since a slice names one.
+func diagnosticCommand(u unit) string {
+	if operation, ok := strings.CutPrefix(u.ID, "operation:"); ok {
+		return "make test-slice OPERATION=" + operation + " READ_BOUNDARY=off"
+	}
+	owner := ""
+	var rows []string
+	for _, id := range rowIDs(u) {
+		parts := strings.SplitN(id, ".", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		if owner == "" {
+			owner = parts[0] + "." + parts[1]
+		}
+		if strings.HasPrefix(id, owner+".") && len(rows) < maximumDiagnosticRows {
+			rows = append(rows, id)
+		}
+	}
+	if len(rows) == 0 {
+		return ""
+	}
+	return "make test-slice OWNER=" + owner + " ROWS=" + strings.Join(rows, ",") + " READ_BOUNDARY=off"
 }
 
 // Refusal is what a failed confined unit's log says the kernel refused.

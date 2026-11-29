@@ -18,7 +18,7 @@ export async function validateCanonicalRun(runRoot, expectedTarget = "", { evide
   };
   const manifest = readJSON(files.manifest);
   const summary = readJSON(files.summary);
-  validateSchemaSync("cartulary.harness_run_manifest.v3", manifest);
+  validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
   validateSchemaSync("cartulary.harness_run_summary.v1", summary);
   if (manifest.run_id !== summary.run_id || manifest.target !== summary.target) {
     throw new Error(`${runRoot} manifest and summary identity do not close`);

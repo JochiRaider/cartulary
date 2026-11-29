@@ -1,4 +1,6 @@
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateCleanupDiagnostic from "../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnosticV4.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 
 const schema = "cartulary.harness_cleanup_diagnostic.v4";
 
@@ -6,7 +8,7 @@ export function parseCleanupDiagnostic(data) {
   if (!data || data.length > 4096) return null;
   try {
     const value = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(data));
-    validateSchemaSync(schema, value);
+    assertSchema(validateCleanupDiagnostic, value);
     return value;
   } catch { return null; }
 }
@@ -21,7 +23,7 @@ export function findCleanupDiagnostic(error) {
     seen.add(current);
     const value = current.cleanupDiagnostic;
     if (value) {
-      try { validateSchemaSync(schema, value); return value; } catch { /* reject unsafe detail */ }
+      try { assertSchema(validateCleanupDiagnostic, value); return value; } catch { /* reject unsafe detail */ }
     }
     if (current.cause) pending.push(current.cause);
     if (Array.isArray(current.errors)) pending.push(...current.errors.slice(0, 16));
@@ -44,8 +46,8 @@ export function withCleanupDiagnostic(error, stage) {
       if (Array.isArray(current.errors)) pending.push(...current.errors.slice(0, 16));
     }
     const candidate = { schema_id: schema, stage, cause: rejection?.reason ?? "internal", errno: rejection?.errno ?? 0 };
-    try { validateSchemaSync(schema, candidate); diagnostic = candidate; }
-    catch { diagnostic = { schema_id: schema, stage, cause: "internal", errno: 0 }; validateSchemaSync(schema, diagnostic); }
+    try { assertSchema(validateCleanupDiagnostic, candidate); diagnostic = candidate; }
+    catch { diagnostic = { schema_id: schema, stage, cause: "internal", errno: 0 }; assertSchema(validateCleanupDiagnostic, diagnostic); }
   }
   Object.defineProperty(error, "cleanupDiagnostic", { value: diagnostic, configurable: true });
   return error;

@@ -231,7 +231,7 @@ func publishTerminalReceipts(root string, publish func(string, []byte) error) er
 			}
 			previous = interval["end_ms"].(float64)
 		}
-		manifest, _, err := boundObject(filepath.Join(runRoot, "run-manifest.json"), "cartulary.harness_run_manifest.v3", 16*1024*1024)
+		manifest, _, err := boundObject(filepath.Join(runRoot, "run-manifest.json"), "cartulary.harness_run_manifest.v4", 16*1024*1024)
 		if err != nil {
 			return err
 		}

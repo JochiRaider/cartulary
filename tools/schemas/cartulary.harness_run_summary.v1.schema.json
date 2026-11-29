@@ -14,9 +14,33 @@
     "timing_accounting": { "$ref": "#/$defs/timing_accounting" },
     "resource_pressure": { "type": "object" }, "cache": { "type": "object" },
     "contract_evidence": { "$ref": "#/$defs/contract_evidence" },
+    "service_startups": { "$ref": "#/$defs/service_startups" },
     "artifact_refs": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 512 } }
   },
   "$defs": {
+    "service_startups": {
+      "description": "Service startups that needed more than one attempt. Present only when at least one did.",
+      "type": "object", "additionalProperties": false,
+      "required": ["retried", "startups", "omitted"],
+      "properties": {
+        "retried": { "type": "integer", "minimum": 1 },
+        "startups": {
+          "type": "array", "minItems": 1, "maxItems": 8,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["service", "suite_id", "attempts", "first_attempt", "scope_ref"],
+            "properties": {
+              "service": { "enum": ["object_store", "postgres"] },
+              "suite_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+              "attempts": { "type": "integer", "minimum": 2 },
+              "first_attempt": { "description": "What the first attempt reported, as one bounded line.", "type": "string", "minLength": 1, "maxLength": 240 },
+              "scope_ref": { "type": "string", "pattern": "^_shared/test-services/[A-Za-z0-9][A-Za-z0-9._-]*/service-scope\\.json$" }
+            }
+          }
+        },
+        "omitted": { "type": "integer", "minimum": 0 }
+      }
+    },
     "contract_evidence": {
       "type": "object", "additionalProperties": false,
       "required": ["schema_id", "record_counts", "malformed_record_count", "violations", "omitted_violation_count"],

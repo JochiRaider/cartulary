@@ -126,6 +126,19 @@ func (in *Inputs) validate() error {
 	for _, tier := range owner.TierOrder {
 		tiers[tier] = true
 	}
+	for name, difference := range owner.AggregateDifferences {
+		_, operation := owner.Operations[name]
+		_, union := owner.TargetMembers[name]
+		if operation || union {
+			return fail(ownerPath, "aggregate difference %s is also an operation or a target", name)
+		}
+		// Only work above the lower aggregate's tier can lie beyond it.
+		high, known := owner.AggregateTiers[difference.Aggregate]
+		low, base := owner.AggregateTiers[difference.Beyond]
+		if !known || !base || slices.Index(owner.TierOrder, high) <= slices.Index(owner.TierOrder, low) {
+			return fail(ownerPath, "aggregate difference %s needs an aggregate above the one it leaves out", name)
+		}
+	}
 	for target, tier := range owner.AggregateTiers {
 		if !tiers[tier] {
 			return fail(ownerPath, "aggregate %s uses unknown tier %s", target, tier)

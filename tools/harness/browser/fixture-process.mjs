@@ -2,7 +2,10 @@ import { spawn } from "node:child_process";
 import { ownedProcess, stopOwnedProcess } from "../runtime/owned-process.mjs";
 import { randomUUID } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
-import { redactionMarker, redactString, redactValue, resolveMachineStatePaths, validateSchemaSync } from "../contract/index.mjs";
+import { redactionMarker, redactString, redactValue, resolveMachineStatePaths } from "../contract/harness-contract.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateFixtureEvent from "../contract/generated/schema-validators/validateCartularyBrowserFixtureEventV3.cjs";
+import validateFixtureLifecycle from "../contract/generated/schema-validators/validateCartularyBrowserFixtureLifecycleV3.cjs";
 // The catalog's whole facade would bring the catalog, the verification
 // contracts and their registries into the closure of everything that imports
 // a browser fixture; the build context needs none of them.
@@ -16,7 +19,7 @@ export function createGoBrowserFixtureProcess({ packagePath, args, cwd, env = pr
   const paths = resolveMachineStatePaths(env, { root: cwd });
   return createBrowserFixtureProcess({
     ...options, cwd, command: env.GO,
-    args: ["run", "-mod=readonly", "-buildvcs=false", packagePath, ...args],
+    args: ["run", "-mod=readonly", packagePath, ...args],
     env: {
       ...env, ...goRunnerBuildContext(cwd).environment,
       GOCACHE: paths.GO_CACHE_DIR.value,
@@ -69,7 +72,7 @@ export function createBrowserFixtureProcess({ command, args, cwd, env = process.
     if (value.startsWith('{"schema_id":"cartulary.browser_fixture_event.')) {
       try {
         const event = JSON.parse(value);
-        validateSchemaSync("cartulary.browser_fixture_event.v3", event);
+        assertSchema(validateFixtureEvent, event);
         if (event.attempt_id !== attempt) throw new Error("fixture attempt mismatch");
         if (events.length >= 256) throw new Error("fixture event limit exceeded");
         events.push(event);
@@ -171,7 +174,7 @@ export function createBrowserFixtureProcess({ command, args, cwd, env = process.
           phase, failure_class, failure_reason, message: sanitize(String(error?.message ?? error)).slice(0, 16_384),
         })),
       };
-      validateSchemaSync(report.schema_id, report);
+      assertSchema(validateFixtureLifecycle, report);
       return report;
     },
   };

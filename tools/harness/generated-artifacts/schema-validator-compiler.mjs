@@ -77,34 +77,73 @@ function linkCompiledReferences(validators) {
   validators.forEach(visit);
 }
 
+/** The schema IDs a schema refers to outside itself. */
+export function externalReferences(value, references = new Set()) {
+  if (Array.isArray(value)) {
+    value.forEach((entry) => externalReferences(entry, references));
+    return references;
+  }
+  if (!value || typeof value !== "object") return references;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "$ref" && typeof child === "string" && !child.startsWith("#")) {
+      references.add(child.split("#", 1)[0]);
+    } else {
+      externalReferences(child, references);
+    }
+  }
+  return references;
+}
+
 // Registered roots form a lazy generated module graph. Small definition
 // fragments stay in their compiled closure: separate modules for those cost
 // more than their duplicated code. The ordinary module loader owns sharing.
+//
+// Each root is compiled by a compiler of its own that holds only the schemas
+// the root refers to, transitively. The compiler numbers the functions and
+// constants it emits in the order it meets them, so one compiler for every
+// schema made each module's bytes depend on every other schema: adding or
+// renaming one schema rewrote most validator files, and with them every cache
+// key that held one (G111). A root's module now changes only when its own
+// schema, or one it refers to, does.
 export function compileStandaloneValidators(schemas) {
-  const ajv = new Ajv2020({
-    // Runtime validation needs a rejection witness, not every possible error.
-    // Stop once rejection is established, including within failed union arms.
-    allErrors: false,
-    code: { esm: false, source: true },
-    inlineRefs: false,
-    strict: false,
-    validateFormats: false,
-    validateSchema: true,
-  });
-  for (const schema of schemas) ajv.addSchema(schema, schema.$id);
-  const references = new Set(schemas.map((schema) => schema.$id));
+  const byID = new Map(schemas.map((schema) => [schema.$id, schema]));
   const filenames = new Set();
-  const validators = new Map([...references].map((reference) => {
+  for (const reference of byID.keys()) {
     const file = validatorFilename(reference);
     if (filenames.has(file)) throw new Error(`colliding generated validator filename: ${file}`);
     filenames.add(file);
-    const validate = ajv.getSchema(reference);
-    if (!validate) throw new Error(`unresolved generated validator: ${reference}`);
-    return [reference, validate];
-  }));
-  linkCompiledReferences(validators);
+  }
   const modules = new Set([...filenames].map((file) => `./${file}`));
-  return new Map([...validators].map(([reference, validate]) => [
-    reference, inlineRuntimeHelpers(standaloneCode(ajv, validate), modules),
-  ]));
+  const compiled = new Map();
+  for (const reference of byID.keys()) {
+    // The root first, then what it refers to, each level in name order.
+    const closure = [reference];
+    for (let index = 0; index < closure.length; index += 1) {
+      for (const referenced of [...externalReferences(byID.get(closure[index]))].sort()) {
+        if (!byID.has(referenced)) throw new Error(`unresolved generated validator: ${referenced}`);
+        if (!closure.includes(referenced)) closure.push(referenced);
+      }
+    }
+    const ajv = new Ajv2020({
+      // Runtime validation needs a rejection witness, not every possible error.
+      // Stop once rejection is established, including within failed union arms.
+      allErrors: false,
+      code: { esm: false, source: true },
+      inlineRefs: false,
+      strict: false,
+      validateFormats: false,
+      validateSchema: true,
+    });
+    for (const member of closure) ajv.addSchema(byID.get(member), member);
+    const validators = new Map(closure.map((member) => {
+      const validate = ajv.getSchema(member);
+      if (!validate) throw new Error(`unresolved generated validator: ${member}`);
+      return [member, validate];
+    }));
+    linkCompiledReferences(validators);
+    // A module names its schema, so a caller that imports it reports which
+    // schema a value failed without a registry by ID.
+    compiled.set(reference, `${inlineRuntimeHelpers(standaloneCode(ajv, validators.get(reference)), modules)}\nmodule.exports.schemaID = ${JSON.stringify(reference)};`);
+  }
+  return compiled;
 }

@@ -137,6 +137,34 @@ func TestPlannerCompilation(t *testing.T) {
 		}
 	})
 
+	t.Run("every unit that runs a command starts with the pinned Go flags", func(t *testing.T) {
+		pinned := options.GoEnvironment["GOFLAGS"]
+		if !slices.Contains(strings.Fields(pinned), "-buildvcs=false") {
+			t.Fatalf("the pinned GOFLAGS %q let a Go command ask Git for the checkout's state", pinned)
+		}
+		// Every row, and with them the operations, services and finalizers
+		// their units need.
+		graph, err := Compile(inputs, Selection{Rows: rowsWhere(every)}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kinds := map[string]int{}
+		for _, unit := range graph.Sorted() {
+			if unit.Command.Executable == "" {
+				continue
+			}
+			kinds[strings.SplitN(unit.ID, ":", 2)[0]]++
+			if got, set := unit.Command.Environment["GOFLAGS"]; !set || got != pinned {
+				t.Errorf("%s starts with GOFLAGS=%q (set: %v), not the pinned %q", unit.ID, got, set, pinned)
+			}
+		}
+		for _, kind := range []string{"go", "operation", "vitest"} {
+			if kinds[kind] == 0 {
+				t.Errorf("no %s unit runs a command, so the case proves nothing about them", kind)
+			}
+		}
+	})
+
 	t.Run("an operation target compiles its dependency closure", func(t *testing.T) {
 		graph, err := Compile(inputs, Selection{Targets: []string{"harness.go_vulncheck"}}, options)
 		if err != nil {
@@ -344,7 +372,7 @@ func TestPlannerCompilation(t *testing.T) {
 					pkg = within
 				}
 				want := append(append(head, tail...), pkg)
-				if unit.Command.Executable != "go" || !slices.Equal(args, want) || unit.Command.Environment["GOWORK"] != "off" || unit.Command.Environment["GOFLAGS"] != "" {
+				if unit.Command.Executable != "go" || !slices.Equal(args, want) || unit.Command.Environment["GOWORK"] != "off" || unit.Command.Environment["GOFLAGS"] != testGoEnvironment["GOFLAGS"] {
 					t.Fatalf("%s command %v\nwant %v", unit.ID, unit.Command, want)
 				}
 			}

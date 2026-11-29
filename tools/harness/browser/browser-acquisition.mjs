@@ -5,7 +5,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createSecureWriteStream, parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { createSecureWriteStream } from "../contract/artifact-writer.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateAcquisition from "../contract/generated/schema-validators/validateCartularyBrowserAcquisitionV2.cjs";
+import validateSuiteLease from "../contract/generated/schema-validators/validateCartularyTestServicesLeaseV3.cjs";
+import validateRuntimeOwner from "../contract/generated/schema-validators/validateCartularyHarnessSuiteRuntimeOwnerV2.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { CommandFailure, publishCommandFailure, readCommandFailure } from "../runtime/command-failure.mjs";
 import { drainOwnedProcess, inspectOwnedProcess, ownedProcess, stopOwnedProcess } from "../runtime/owned-process.mjs";
 import { parseCleanupDiagnostic, withCleanupDiagnostic } from "../runtime/cleanup-diagnostic.mjs";
@@ -29,7 +34,7 @@ function inside(parent, child) {
 function suiteProof(bytes, runID) {
   try {
     const suite = parseStrictJSON(bytes.toString());
-    validateSchemaSync("cartulary.test_services.lease.v3", suite);
+    assertSchema(validateSuiteLease, suite);
     if (suite.run_id !== runID || !path.isAbsolute(suite.result_root) ||
         suite.run_root !== path.join(suite.result_root, suite.run_id)) throw invalid();
     return suite;
@@ -48,7 +53,7 @@ export function createBrowserAcquisition({ runtime, sessionRoot, leaseFile, suit
   const value = { schema_id: schemaID, attempt_id: randomUUID(), run_id: runtime.runID,
     runtime_lease_id: runtime.leaseID, runtime_root: runtime.root, session_root: sessionRoot,
     ready_lease: leaseFile, suite_lease: suiteLease, suite_digest: digest(suiteBytes), suite_id: suite.suite_id };
-  validateSchemaSync(schemaID, value);
+  assertSchema(validateAcquisition, value);
   const dependencies = [suiteLease];
   runtime.record({ kind: "browser_stack", target: file, state: "pending", recovery_files: dependencies });
   atomicLocalFile(file, bytes(value));
@@ -58,13 +63,13 @@ export function createBrowserAcquisition({ runtime, sessionRoot, leaseFile, suit
 export function readBrowserAcquisition(file, runtime) {
   try {
     const value = read(file);
-    validateSchemaSync(schemaID, value);
+    assertSchema(validateAcquisition, value);
     if (path.resolve(file) !== path.join(value.session_root, "acquisition", "owner.json")) throw invalid();
     inside(value.runtime_root, value.session_root);
     inside(value.session_root, value.ready_lease);
     inside(value.runtime_root, value.suite_lease);
     const owner = read(path.join(value.runtime_root, "runtime-owner.json"));
-    validateSchemaSync("cartulary.harness_suite_runtime_owner.v2", owner);
+    assertSchema(validateRuntimeOwner, owner);
     if (owner.repository !== path.resolve(import.meta.dirname, "../../..")) throw invalid();
     if (owner.run_id !== value.run_id || owner.lease_id !== value.runtime_lease_id ||
         (runtime && (runtime.root !== value.runtime_root || runtime.runID !== value.run_id || runtime.leaseID !== value.runtime_lease_id))) throw invalid();
@@ -386,7 +391,7 @@ async function settle({ file, runtime, root, environment = {}, producerActive = 
           stage = "detail_authority";
           if (typeof resultsRoot !== "string") throw invalid();
           const proof = read(path.join(owner.runtime_root, "runtime-owner.json"));
-          validateSchemaSync("cartulary.harness_suite_runtime_owner.v2", proof);
+          assertSchema(validateRuntimeOwner, proof);
           const output = path.join(resultsRoot, owner.run_id);
           if (proof.repository !== root || !proof.output_roots.includes(output)) throw invalid();
           privateDirectory(output);

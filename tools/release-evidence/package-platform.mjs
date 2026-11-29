@@ -109,10 +109,10 @@ async function main() {
  if(operation==="prepare") {
    verifyArchive(go,env);
    const client=path.join(work,"client-probe");
-   goOutput(go,["build","-buildvcs=false","-o",client,"./tools/clientprobe"],{...env,GOOS:"linux",GOARCH:"amd64"});
+   goOutput(go,["build","-o",client,"./tools/clientprobe"],{...env,GOOS:"linux",GOARCH:"amd64"});
    save(artifacts,"client-probe.crypto.json",buildReceipt(go,client,env));
    const renderer=path.join(work,"render-probe");
-   goOutput(go,["build","-buildvcs=false","-o",renderer,"./tools/renderprobe"],{...env,GOOS:"linux",GOARCH:"amd64"});
+   goOutput(go,["build","-o",renderer,"./tools/renderprobe"],{...env,GOOS:"linux",GOARCH:"amd64"});
    chmodSync(renderer,0o555);
    save(artifacts,"renderer-probe.crypto.json",buildReceipt(go,renderer,env));
    const fixtures=path.join(work,"render-fixtures");mkdirSync(fixtures,{mode:0o755});chmodSync(fixtures,0o755);

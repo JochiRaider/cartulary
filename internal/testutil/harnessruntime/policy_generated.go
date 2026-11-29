@@ -46,6 +46,7 @@ case "author-test-row-id": return "cartulary.harness.command.author_test_row_id.
 case "target-plan": return "cartulary.harness.command.target_plan.v3"
 case "cache-impact": return "cartulary.harness.command.cache_impact.v1"
 case "reads-audit": return "cartulary.harness.command.reads_audit.v1"
+case "cache-probe": return "cartulary.harness.command.cache_probe.v1"
 case "explain-run": return "cartulary.harness.command.explain_run.v4"
 case "estimate-refresh": return "cartulary.harness.command.estimate_refresh.v1"
 case "test-run-status": return "cartulary.harness.command.test_run_status.v1"

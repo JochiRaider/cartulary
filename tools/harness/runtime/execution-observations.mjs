@@ -2,16 +2,18 @@ import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { borrowRuntime } from "./session-client.mjs";
 import { atomicLocalFile, readImmutableLocalFile, readReplacedLocalFile } from "./secure-local-files.mjs";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateExecutionRecord from "../contract/generated/schema-validators/validateCartularyHarnessExecutionRecordV2.cjs";
+import validatePrivateLaunchObservation from "../contract/generated/schema-validators/validateCartularyHarnessPrivateLaunchObservationV2.cjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 
 export const executionEnabledKey = "CARTULARY_HARNESS_EXECUTION_ENABLED";
-const recordSchema = "cartulary.harness_execution_record.v2";
 const digest = (records) => `sha256:${createHash("sha256").update(JSON.stringify(records)).digest("hex")}`;
 
 function encodeObservation(record, maximumBytes, processProof) {
   const observation = processProof ? { record, process_proof: processProof } : record;
   // The private envelope validates the complete record reference as well.
-  validateSchemaSync(processProof ? "cartulary.harness_private_launch_observation.v2" : recordSchema, observation);
+  assertSchema(processProof ? validatePrivateLaunchObservation : validateExecutionRecord, observation);
   const value = `${JSON.stringify(observation)}\n`;
   if (Buffer.byteLength(value) > maximumBytes) throw new Error("execution record exceeds bound");
   return value;

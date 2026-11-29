@@ -239,10 +239,10 @@ test("retained validation reconstructs path and target fields and rejects tamper
   const capability = { schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024,
     process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,
     writable_volume: true, port_lanes: 1, services: {}, sources: {}, snapshot_digest: digest };
-  const manifest = { schema_id: "cartulary.harness_run_manifest.v3", run_id: "synthetic", target: "test-slice",
+  const manifest = { schema_id: "cartulary.harness_run_manifest.v4", run_id: "synthetic", target: "test-slice",
     command_id: "cartulary.harness.command.test_slice.v2", declared_inputs: {}, source_commit: "a".repeat(40), source_state: "dirty",
     source_digest: digest, toolchain_digest: digest, system_digest: digest, graph_digest: digest, capability_snapshot: capability, go_worker_budget: 2,
-    cache_mode: "off", instrumentation: { mode: "basic", policy_digest: digest }, started_at: "2026-10-09T00:00:00.000Z" };
+    cache_mode: "off", read_boundary: "enforced", instrumentation: { mode: "basic", policy_digest: digest }, started_at: "2026-10-09T00:00:00.000Z" };
   const timing = { setup_ms: 2, fixture_ms: 0, execution_ms: 7, collation_ms: 0, wrapper_ms: 1, unattributed_ms: 0, resource_blocking_ms: 0, process_count: 1 };
   const summary = { schema_id: "cartulary.harness_run_summary.v1", run_id: "synthetic", target: "test-slice", status: "pass",
     failure_class: null, failure_reason: null, unit_counts: { total: 1, passed: 1, failed: 0, skipped: 0, cancelled: 0 },
@@ -394,7 +394,7 @@ test("boot clock is shared by helpers, quantized, and unavailable without kernel
 test("run comparison rejects workload and outcome differences while allowing only the declared treatment", async () => {
   const { compareRunMetadata } = await import("../run-comparison.mjs");
   const run = { manifest: { command_id: "command", target: "slice", source_commit: "commit", source_state: "dirty", source_digest: digest,
-    graph_digest: digest, toolchain_digest: digest, system_digest: digest, cache_mode: "off", capability_snapshot: {},
+    graph_digest: digest, toolchain_digest: digest, system_digest: digest, cache_mode: "off", read_boundary: "enforced", capability_snapshot: {},
     declared_inputs: { ROWS: "a", HARNESS_DIAGNOSTICS: "off" }, instrumentation: { mode: "off", policy_digest: digest } },
     summary: { status: "pass", wall_duration_ms: 100, cache: { hit: 0 } }, terminal: new Map([["a", { status: "passed" }]]) };
   const treatment = structuredClone(run);
@@ -654,6 +654,65 @@ test("fixture explanation preserves JSON filters, exact invocation and secure re
   assert.notEqual(invoke("--json").status, 0, "ambiguous journal records reject");
   rmSync(journal); symlinkSync(path.join(dir, "run-manifest.json"), journal);
   assert.notEqual(invoke("--json").status, 0, "journal links reject without following them");
+});
+
+test("a failed run's explanation repeats what the read boundary said about its units", async (t) => {
+  const { buildCompleteEvidence, loadFixtureIdentity, persistEvidence } = await import("./retained-fixture.mjs");
+  const script = path.resolve(import.meta.dirname, "../../diagnostics/explain-run-cli.mjs");
+  const refusal = "[READ-BOUNDARY] unit=go:a refused=contracts/a.json: the unit ran confined to the repository files its cache key holds, and its output reports a permission error (TH-HARNESS-REQ-876)";
+  const hint = "[READ-BOUNDARY-HINT] unit=operation:harness.b: the unit ran confined and its output names no refused file; a read the boundary refused may still be the cause (TH-HARNESS-REQ-876). The same work outside the boundary: make test-slice OPERATION=harness.b READ_BOUNDARY=off";
+  const explain = (outcome) => {
+    const dir = temporary(t);
+    const identity = loadFixtureIdentity();
+    const unit = buildCompleteEvidence({ runID: path.basename(dir), identity }).plan.graph.units[0].unit_id;
+    persistEvidence(dir, buildCompleteEvidence({ runID: path.basename(dir), identity, outcomes: { [unit]: outcome } }));
+    for (const [name, lines] of Object.entries({ "go-a": `--- FAIL: TestA\n\n${refusal}\n`, "operation-harness.b": `exit status 128\n\n${hint}\n`, "go-c": "--- FAIL: TestC\n" })) {
+      fs.mkdirSync(path.join(dir, "unit-logs", name), { recursive: true, mode: 0o700 });
+      writeFileSync(path.join(dir, "unit-logs", name, "stderr.log"), lines, { mode: 0o600 });
+    }
+    const result = spawnSync(process.execPath, [script, "--results-dir", dir], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.split("\n");
+  };
+  const failed = explain("failed");
+  const at = failed.findIndex((line) => line.startsWith("[FAILURE] "));
+  assert.ok(at >= 0, failed.join("\n"));
+  assert.deepEqual(failed.slice(at + 1, at + 3), [refusal, hint]);
+  assert.ok(!explain("passed").some((line) => line.includes("READ-BOUNDARY")), "a passing run's summary repeats no boundary line");
+});
+
+test("a run's explanation lists the service startups that needed more than one attempt", async (t) => {
+  const { buildCompleteEvidence, loadFixtureIdentity, persistEvidence } = await import("./retained-fixture.mjs");
+  const { validateSchemaSync } = await import("../../contract/index.mjs");
+  const script = path.resolve(import.meta.dirname, "../../diagnostics/explain-run-cli.mjs");
+  const explain = (section) => {
+    const dir = temporary(t);
+    const evidence = buildCompleteEvidence({ runID: path.basename(dir), identity: loadFixtureIdentity() });
+    if (section) evidence.files["run-summary.json"].service_startups = section;
+    validateSchemaSync("cartulary.harness_run_summary.v1", evidence.files["run-summary.json"]);
+    persistEvidence(dir, evidence);
+    const result = spawnSync(process.execPath, [script, "--results-dir", dir], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.split("\n").filter((line) => line.startsWith("[SERVICE-STARTUP]"));
+  };
+  const scope = (suite) => `_shared/test-services/${suite}/service-scope.json`;
+  // The run passed; the listing is what makes the second attempt visible.
+  assert.deepEqual(explain({ retried: 3, omitted: 1, startups: [
+    { service: "object_store", suite_id: "suite-a", attempts: 2, first_attempt: "the store accepted no connection within 30s", scope_ref: scope("suite-a") },
+    { service: "postgres", suite_id: "suite-b", attempts: 3, first_attempt: "retry", scope_ref: scope("suite-b") },
+  ] }), [
+    `[SERVICE-STARTUP] service=object_store suite=suite-a attempts=2 first_attempt="the store accepted no connection within 30s" scope=${scope("suite-a")}`,
+    `[SERVICE-STARTUP] service=postgres suite=suite-b attempts=3 first_attempt="retry" scope=${scope("suite-b")}`,
+    "[SERVICE-STARTUP] omitted=1",
+  ]);
+  assert.deepEqual(explain(null), [], "a run whose services started at once lists nothing");
+  // The section is closed: a count without its startups is not a summary.
+  const { buildCompleteEvidence: build } = await import("./retained-fixture.mjs");
+  const summary = build({ runID: "invalid", identity: loadFixtureIdentity() }).files["run-summary.json"];
+  for (const invalid of [{ retried: 0, startups: [], omitted: 0 }, { retried: 1, omitted: 0 },
+    { retried: 1, omitted: 0, startups: [{ service: "redis", suite_id: "s", attempts: 2, first_attempt: "x", scope_ref: scope("s") }] },
+    { retried: 1, omitted: 0, startups: [{ service: "postgres", suite_id: "s", attempts: 1, first_attempt: "x", scope_ref: scope("s") }] }])
+    assert.throws(() => validateSchemaSync("cartulary.harness_run_summary.v1", { ...summary, service_startups: invalid }));
 });
 
 test("complete retained evidence rejects altered plan preimages independently of qualification", async (t) => {

@@ -159,14 +159,14 @@ async function runOutput(ctx, label, command, args, options = {}) {
   return result.stdout.trim();
 }
 
-// The inventory's Go commands change no module file and stamp no VCS state.
-// What the checkout's Git directory holds is not an input of the inventory,
-// and a unit confined to its inputs cannot read it: without the second flag
-// `go list -deps` of a command package fails where Git's status is refused.
+// The inventory's Go commands change no module file. They extend the flags
+// the unit starts with and do not replace them: the pinned Go environment
+// keeps every Go command from asking Git for the checkout's state, which a
+// unit confined to its inputs cannot read (G104).
 function goReadOnlyEnv() {
   return Object.fromEntries(
     Object.entries({
-      GOFLAGS: "-mod=readonly -buildvcs=false",
+      GOFLAGS: [process.env.GOFLAGS, "-mod=readonly"].filter(Boolean).join(" "),
       GOWORK: "off",
       GOCACHE: process.env.GO_CACHE_DIR,
       GOMODCACHE: process.env.GO_MOD_CACHE_DIR,

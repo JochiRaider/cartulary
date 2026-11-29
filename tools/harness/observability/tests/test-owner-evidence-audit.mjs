@@ -47,7 +47,7 @@ function fixture(t, target = "test-slice") {
   const commandID = (name) => `cartulary.harness.command.${name.replaceAll("-", "_")}.v1`;
   const projection = { target, command_id: commandID(target), status: "pass", failure_class: null, failure_reason: null, unit_ids: units.map((unit) => unit.unit_id), evidence_refs: units.flatMap((unit) => unit.current_run_evidence_outputs) };
   const run = {
-    manifest: { run_id: "synthetic", target, source_digest: digest, graph_digest: digest, declared_inputs: target === "test-slice" ? { OWNER: owner } : {} },
+    manifest: { run_id: "synthetic", target, source_digest: digest, graph_digest: digest, read_boundary: "enforced", declared_inputs: target === "test-slice" ? { OWNER: owner } : {} },
     summary: { status: "pass", failure_class: null, failure_reason: null },
     registrations: new Map(units.map((unit, i) => [unit.unit_id, { ...unit, row_ids: [rows[i].row_id] }])),
     started: new Map(units.map((unit) => [unit.unit_id, 0])),
@@ -232,6 +232,8 @@ test("owner audit rejects ambiguous and incomplete input partitions before readi
 test("owner audit rejects incompatible source, selection, results, cleanup and profiles", async (t) => {
   const mutations = [
     (f) => { f.run.manifest.source_digest = foreign; },
+    // A diagnostic run outside the read boundary is not evidence.
+    (f) => { f.run.manifest.read_boundary = "off"; },
     (f) => { f.run.manifest.declared_inputs.ROWS = f.rows[0].row_id; },
     (f) => { f.run.manifest.declared_inputs.SERVICE_BACKED_ONLY = "1"; },
     (f) => { f.run.summary.status = "fail"; },

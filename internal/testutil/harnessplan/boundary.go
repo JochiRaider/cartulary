@@ -38,6 +38,19 @@ type UnitReads struct {
 	Git bool
 }
 
+// The read boundary's modes, as the run manifest states them.
+const (
+	readBoundaryEnforced = "enforced"
+	readBoundaryOff      = "off"
+)
+
+func readBoundaryMode(unconfined bool) string {
+	if unconfined {
+		return readBoundaryOff
+	}
+	return readBoundaryEnforced
+}
+
 // readBoundary derives the boundary from the facts cache planning computed,
 // before a cache mode of "off" discards them.
 func readBoundary(in *Inputs, graph *Graph, facts []CacheFact, closures, unkeyed map[string][]int, roots []string) ReadBoundary {

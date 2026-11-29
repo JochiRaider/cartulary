@@ -1747,7 +1747,24 @@ the unit's workspaces to a repository module outside every workspace, and
 adds that module's closure. A module brings everything it imports, so a
 facade that re-exports many modules puts all of them in the key of every unit
 that reaches it; workspace code and the row runners import the module they
-use (amended 2026-11-29, G100). An import that leaves the workspaces and cannot
+use (amended 2026-11-29, G100).
+
+The same holds for schema validation (amended 2026-11-29, G111).
+
+- **One validator, one schema.** Each generated validator module is compiled
+  alone, with only the schemas its own schema refers to. Its bytes change
+  when that schema or one it refers to changes, and not when any other
+  schema is added, renamed or changed. The module names its schema ID.
+- **A module imports the validators it uses.** The row runners and every
+  harness module a frontend workspace's files reach validate with validators
+  they import, so their closure holds those validators and their references.
+- **The registry is for documents whose schema is not known until run time.**
+  The registry by schema ID names every validator, so a closure that holds
+  it holds them all. It lives in a module of its own. No module the row
+  runners or a workspace reach imports it, or the contract facade that
+  re-exports it, and no Vitest unit's key holds either.
+
+An import that leaves the workspaces and cannot
 be resolved selects the broad closure. A computed import inside a workspace
 is not followed: it loads the workspace's own code, which the closure holds
 whole, or an installed package.
@@ -2545,11 +2562,33 @@ Go selector resolution uses the current ordinary Go-runner build context:
 Linux, `amd64.v1`, the repository-pinned Go release tags, the `gc` compiler tag,
 cgo disabled, and no private or caller-supplied build tags. The adapter MUST
 bind this same context explicitly: `GOOS=linux`, `GOARCH=amd64`, `GOAMD64=v1`,
-`CGO_ENABLED=0`, empty `GOFLAGS` and `GOEXPERIMENT`, `GOENV=off`, `GOWORK=off`,
+`CGO_ENABLED=0`, `GOFLAGS=-buildvcs=false`, empty `GOEXPERIMENT`, `GOENV=off`, `GOWORK=off`,
 `GO111MODULE=on`, the pinned `GOTOOLCHAIN`, and the pinned cryptographic module
 selector as `GOFIPS140`. This is the pinned Go environment: the toolchain pins
 declare its settings under `go_environment` (amended 2026-11-26, P5-3d), and
 every harness build and test runs under it, a race build with cgo enabled.
+
+The pinned `GOFLAGS` are `-buildvcs=false` (amended 2026-11-29, G104, D77).
+What the checkout's Git directory holds is in no cache key, and no confined
+unit can read it (TH-HARNESS-REQ-876), so no Go command the harness starts may
+ask Git for it. The rule lives in the pinned environment and nowhere else.
+
+- **Every unit.** The planner puts the pinned `GOFLAGS` in the command
+  environment of every unit that runs a command. A Go command a unit starts,
+  at any depth, inherits them. A Go unit and a Go build already run under the
+  whole pinned environment.
+- **Tools extend.** A harness tool that sets `GOFLAGS` for its own Go
+  commands MUST extend the value it starts with and MUST NOT replace it.
+- **No repetition.** A Go command that starts with the pinned `GOFLAGS`, in
+  a unit, in a store build or through the shared build context, MUST NOT
+  repeat the flag as an argument.
+- **Two exceptions.** Bootstrap runs outside any unit and passes the flag
+  itself. The reference-pack independent-module tooling states its build
+  flags in full, and composes a Go environment of its own for its isolated
+  commands.
+- **Only the flags.** The other pinned settings reach Go units and Go builds.
+  An operation's own Go commands take them from the tool that starts them.
+
 Host settings and Go environment files MUST NOT alter source selection. The pinned toolchain's default experiments
 remain toolchain-owned; first-party `goexperiment.*` constraints are unsupported
 and MUST fail configuration before setup until an explicit experimental context
@@ -2801,7 +2840,7 @@ Every cacheable unit declares `same_run` or `content_addressed`; every other
 unit declares `none`. The registry binds policy work by canonical `operation_ids`
 and catalog work by `runner_types`; it MUST NOT bind cache eligibility to public
 command spelling. An operation or runner context absent from the registry is
-ineligible. The work-graph owner uses `cartulary.harness_work_graph_owner.v14`
+ineligible. The work-graph owner uses `cartulary.harness_work_graph_owner.v15`
 with closed operation definitions; task-surface bindings cannot override them. The
 retired scheduler-input-stamp and finalizer-action-cache families are not valid
 v3 inputs, and current commands MUST NOT read or translate them.
@@ -2904,7 +2943,9 @@ after the caller's environment, so a caller's own Go settings never change a
 build or its key, and shipped binaries are built with cgo disabled, as they
 are tested (amended 2026-11-26, P5-3d, D26). Every Go binary the store builds
 passes `-trimpath`, so its bytes do not depend on the checkout path (D27).
-Cached Go build-artifact profiles MUST pass `-buildvcs=false`. Git revision and
+Cached Go build-artifact profiles build with VCS stamping off, through the
+pinned `GOFLAGS` and no argument of their own (amended 2026-11-29, G104); the
+key holds the effective `GOFLAGS`. Git revision and
 dirty-worktree stamping are undeclared repository-state inputs and MUST NOT alter a
 binary whose cache key is otherwise unchanged. Source-snapshot, release, and audit
 provenance remain owned by their retained harness evidence; a cached binary MUST NOT
@@ -3098,7 +3139,7 @@ policy selects that work retain full-fidelity target behavior. A bounded
 readiness scenario MAY enter `check` only as its own semantic catalog row with
 an independently adopted verification and `aggregate_placement`.
 
-Broad `test-slice` and `test-slice SCOPE=services` exclude explicit-only work. Exact `ROWS` selections authorize only their resolved owner rows. The ordinary `browser-e2e SUITE=visual` adapter MUST receive the exact resolved row IDs. It MUST NOT broaden the selection to other owners or infer selection from a filename, title prefix, historical registry, or visual fixture identifier.
+Broad `test-slice` and `test-slice SCOPE=services` exclude explicit-only work. `test-slice SUITE=beyond-check` selects the derived difference of `ci` and `check` (planner amendment, amended 2026-11-29, G102); it holds no explicit-only work and has no service-only scope. Exact `ROWS` selections authorize only their resolved owner rows. The ordinary `browser-e2e SUITE=visual` adapter MUST receive the exact resolved row IDs. It MUST NOT broaden the selection to other owners or infer selection from a filename, title prefix, historical registry, or visual fixture identifier.
 
 Browser rows selected by `check` MUST declare `aggregate_placement=fast` or
 `aggregate_placement=standard`, and their verification contract MUST identify the
@@ -3800,12 +3841,13 @@ database evidence retain separate unit, resource, lease, and artifact identities
 | `benchmark-claim-check` | `cartulary.harness.command.benchmark_claim_check.v3` | `generated_drift` | `helper_only` | `summary_with_artifacts` | `cartulary.harness_run_summary.v1` | `evidence_normalization` (Section 8), `failure_normalization` (Section 9), `scheduler_orchestration` (Section 10) | `retained_artifacts` | `public_active` | Validates retained Core 05 benchmark claim artifacts when the default benchmark manifest exists; absence of the default manifest is a no-claim pass, while an explicitly configured non-default missing manifest remains a harness failure. |
 | `task-guide` | `cartulary.harness.command.task_guide.v3` | `help_discovery` | `helper_only` | `human_summary` | none | `diagnostic_synthesis` (Section 4) | `none` | `public_active` | Requires `OWNER`; `DETAIL=summary`, `rows` or `coverage`; no ROLE input. |
 | `author-test-row-id` | `cartulary.harness.command.author_test_row_id.v1` | `help_discovery` | `helper_only` | `human_summary` | none | `diagnostic_synthesis` (Section 4) | `none` | `public_active` |  |
-| `test-slice` | `cartulary.harness.command.test_slice.v4` | `test_owner_slices` | `helper_only` | `scheduler_summary_with_artifacts` | `cartulary.harness_run_summary.v1` | `scheduler_orchestration` (Section 10), `evidence_normalization` (Section 8), `failure_normalization` (Section 9) | `retained_artifacts`, `service_start`, `service_resource_mutation`, `runtime_reset` | `public_active` | Exactly one of `OWNER` or `SUITE`; `ROWS` requires owner; `SCOPE=all` or `services`; exact selected evidence. |
+| `test-slice` | `cartulary.harness.command.test_slice.v4` | `test_owner_slices` | `helper_only` | `scheduler_summary_with_artifacts` | `cartulary.harness_run_summary.v1` | `scheduler_orchestration` (Section 10), `evidence_normalization` (Section 8), `failure_normalization` (Section 9) | `retained_artifacts`, `service_start`, `service_resource_mutation`, `runtime_reset` | `public_active` | Exactly one of `OWNER`, `SUITE` or `OPERATION`; `ROWS` requires owner; `SCOPE=all` or `services`; `READ_BOUNDARY=off` only with exact rows or an operation; exact selected evidence. |
 | `test-stress` | `cartulary.harness.command.test_stress.v1` | `test_owner_slices` | `helper_only` | `summary_with_artifacts` | none | `scheduler_orchestration` (Section 10), `evidence_normalization` (Section 8), `failure_normalization` (Section 9) | `retained_artifacts`, `service_start`, `service_resource_mutation`, `runtime_reset` | `public_active` | Requires `OWNER` and `ROWS`; `REPEAT` `1..50`, default `10`; `LOAD` `none`, `cpu`, `io` or `mixed`, default `mixed`; each repetition is a `test-slice` run (TH-HARNESS-REQ-871). |
 | `otel-conformance` | `cartulary.harness.command.otel_conformance.v2` | `backend_frontend_leaf_tests` | `check`, `ci` | `summary_with_artifacts` | `cartulary.harness_run_summary.v1` | `evidence_normalization` (Section 8), `failure_normalization` (Section 9), `security_boundary` (Section 9), `scheduler_orchestration` (Section 10) | `retained_artifacts`, `service_start`, `service_resource_mutation`, `runtime_reset` | `public_active` | Validates source snapshot, generated constants evidence, emitted telemetry goldens, browser non-export, retained raw capture policy, and telemetry security boundaries. |
 | `target-plan` | `cartulary.harness.command.target_plan.v3` | `help_discovery` | `helper_only` | `human_summary` | none | `diagnostic_synthesis` (Section 4) | `none` | `public_active` | Requires `TARGET`; optional typed `INPUTS` file, `DETAIL` and `JSON`; execution-equivalent planning without acquisition. |
 | `cache-impact` | `cartulary.harness.command.cache_impact.v1` | `help_discovery` | `helper_only` | `human_summary` | none | `diagnostic_synthesis` (Section 4) | `none` | `public_active` | Optional `TARGET` (default `check`), `INPUT` paths file or `RANGE`, and `JSON`; reports the cached units a change-set would re-run, from the plan alone and without acquisition (amended 2026-11-28, G75). |
 | `reads-audit` | `cartulary.harness.command.reads_audit.v1` | `test_owner_slices` | `helper_only` | `human_summary` | none | `scheduler_orchestration` (Section 10), `evidence_normalization` (Section 8), `failure_normalization` (Section 9) | Retained artifacts, harness-owned service start and resource mutation, and runtime reset, only with `RUN=1` | `public_active` | Optional `RUN`, `DIRECTIVES` or `INPUT`, `JSON` and `HARNESS_DIAGNOSTICS`; says what each reads directive path adds to cache keys and, with `RUN=1`, whether anything still reads it (TH-HARNESS-REQ-877, adopted 2026-11-29, G97). |
+| `cache-probe` | `cartulary.harness.command.cache_probe.v1` | `aggregates_gates` | `helper_only` | `summary_with_artifacts` | `cartulary.harness_run_summary.v1` | `scheduler_orchestration` (Section 10), `evidence_normalization` (Section 8) | Retained artifacts, harness-owned service start and resource mutation, runtime reset, and a temporary authored-source write to a registered probe file, restored after each run | `public_active` | Optional `PROBE`; runs a warm-up `check` and one `check` after each registered no-op change, and restores every file it changed (TH-HARNESS-REQ-879, adopted 2026-11-29, G107). |
 | `explain-run` | `cartulary.harness.command.explain_run.v4` | `help_discovery` | `helper_only` | `human_summary` | none | `diagnostic_synthesis` (Section 4) | `none` | `public_active` | Exact retained fixture, duration, critical-path and advisory estimate views; no baseline publication. |
 | `estimate-refresh` | `cartulary.harness.command.estimate_refresh.v1` | `generated_drift` | `helper_only` | `summary_with_artifacts` | none | `scheduler_orchestration` (Section 10), `failure_normalization` (Section 9) | `retained_artifacts`, `authored_source_write` | `public_active` | Requires `RESULTS_DIR`, one exact passing retained run; writes only `tools/harness_work_estimates.json` (TH-HARNESS-REQ-865). |
 | `test-run-status` | `cartulary.harness.command.test_run_status.v1` | `help_discovery` | `helper_only` | `human_summary` | none | `diagnostic_synthesis` (Section 8.9) | `none` | `public_active` | Exact-invocation live observation; target-local JSON and bounded waiting. |
@@ -4404,7 +4446,7 @@ Verified by: TH-HARNESS-AC-002, TH-HARNESS-AC-029
 | `release-measure`, `credential-capacity-assessment` | `RELEASE_RESULTS_DIR` | `result_selector` | yes | make command line, environment, makefile default | none | missing required input | `invalid` | `path_token` | `result_selector` | `usage_error`, exit `2` | `value` | `runtime_env` |
 | `release` | `CI_RESULTS_DIR`, `RELEASE_CHECK_RESULTS_DIR`, `RELEASE_MEASURE_RESULTS_DIR` | `result_selector` | no | make command line | none | the stage runs | omitted | `path_token` | `result_selector` | `usage_error`, exit `2` | `value` | `argv` |
 | `task-guide`, `test-evidence-audit` | `OWNER` | `owner_id` | yes | make command line, environment, makefile default | none | missing required input | `invalid` | `trim` | `owner_id` | `usage_error`, exit `2` | `value` | `argv` |
-| `test-slice` | `OWNER` | `owner_id` | no | make command line, environment, makefile default | none | requires OWNER or SUITE | `invalid` | `trim` | `owner_id` | `usage_error`, exit `2` | `value` | `argv` |
+| `test-slice` | `OWNER` | `owner_id` | no | make command line, environment, makefile default | none | requires OWNER, SUITE or OPERATION | `invalid` | `trim` | `owner_id` | `usage_error`, exit `2` | `value` | `argv` |
 | `test-evidence-audit` | `EVIDENCE_ROOTS_FILE` | `path` | yes | make command line, environment, makefile default | none | missing required input | `invalid` | `path_token` | `path` | `usage_error`, exit `2` | `value` | `argv` |
 | `benchmark-claim-check` | `BENCHMARK_MANIFEST` | `path` | no | make command line, environment, makefile default | `.cartulary/benchmark/benchmark_manifest.json` | use default manifest; absent default means no claim | `invalid` | `path_token` | `path`; Core 05 secure artifact admission applies | `usage_error`, exit `2` | `value` | `argv` |
 | `explain-run`, `task-guide`, `test-run-status`, `test-slice` | `JSON` | `exact_1_bool` | no | make command line, environment, makefile default | `false` | use `false` | `false` | `trim` | `exact_1_bool` | `usage_error`, exit `2` | `value` | `argv` |
@@ -4439,8 +4481,10 @@ Verified by: TH-HARNESS-AC-002, TH-HARNESS-AC-029
 | `build` | `SERVER_HARNESS_BIN` | `path` | no | make command line, environment, makefile default | `$(CURDIR)/server-harness` | use `$(CURDIR)/server-harness` | `invalid` | `path_token` | `path` | `configuration_error`, exit `2` | `source_and_value` | `none` |
 | `build` | `OPERATOR_BIN` | `path` | no | make command line, environment, makefile default | `$(CURDIR)/operator` | use `$(CURDIR)/operator` | `invalid` | `path_token` | `path` | `configuration_error`, exit `2` | `source_and_value` | `none` |
 | `bootstrap` | `PART` | `enum` | no | make command line | none | omitted | `invalid` | `trim` | `node`, `go`, `frontend`, `browser`, `test-images` | `usage_error`, exit `2` | `value` | `argv` |
-| `test-slice` | `SUITE` | `enum` | no | make command line | none | omitted | `invalid` | `trim` | `backend-unit`, `backend-store`, `backend-integration`, `backend-process`, `frontend-unit` | `usage_error`, exit `2` | `value` | `argv` |
+| `test-slice` | `SUITE` | `enum` | no | make command line | none | omitted | `invalid` | `trim` | `backend-unit`, `backend-store`, `backend-integration`, `backend-process`, `frontend-unit`, `beyond-check` | `usage_error`, exit `2` | `value` | `argv` |
 | `test-slice` | `SCOPE` | `enum` | no | make command line | `all` | use `all` | `invalid` | `trim` | `all`, `services` | `usage_error`, exit `2` | `value` | `argv` |
+| `test-slice` | `OPERATION` | `operation_id` | no | make command line | none | omitted | `invalid` | `trim` | `operation_id` | `usage_error`, exit `2` | `value` | `argv` |
+| `test-slice` | `READ_BOUNDARY` | `enum` | no | make command line | `enforced` | use `enforced` | `invalid` | `trim` | `enforced`, `off` | `usage_error`, exit `2` | `value` | `argv` |
 | `browser-e2e` | `SUITE` | `enum` | yes | make command line | none | missing required input | `invalid` | `trim` | `all`, `functional`, `stateful`, `accessibility`, `visual`, `support` | `usage_error`, exit `2` | `value` | `argv` |
 | `harness-contract` | `SUITE` | `enum` | no | make command line | `contract` | use `contract` | `invalid` | `trim` | `contract`, `smoke`, `execution`, `regression`, `lifecycle`, `full`, `runtime`, `fixtures`, `runtime-boundary`, `artifact-consumers`, `ui-review` | `usage_error`, exit `2` | `value` | `argv` |
 | `lint` | `CHECK` | `enum` | no | make command line | `standard` | use `standard` | `invalid` | `trim` | `standard`, `go`, `types`, `frontend`, `scripts`, `shell`, `frontend-boundary`, `backend-boundary`, `protocol` | `usage_error`, exit `2` | `value` | `argv` |
@@ -4459,11 +4503,17 @@ Verified by: TH-HARNESS-AC-002, TH-HARNESS-AC-029
 | `reads-audit` | `JSON` | `exact_1_bool` | no | make command line | `false` | use `false` | `false` | `trim` | `exact_1_bool` | `usage_error`, exit `2` | `value` | `runtime_env` |
 | `cache-impact` | `INPUT` | `path` | no | make command line | none | omitted | `invalid` | `path_token` | file of repository-relative paths, one to a line | `usage_error`, exit `2` | `value` | `argv` |
 | `cache-impact` | `RANGE` | `semantic_text` | no | make command line | none | omitted | `invalid` | `trim` | one revision or `<revision>..<revision>` | `usage_error`, exit `2` | `value` | `argv` |
+| `cache-probe` | `PROBE` | `semantic_text` | no | make command line | `all` | use `all` | `invalid` | `trim` | `all` or one registered probe ID | `usage_error`, exit `2` | `value` | `argv` |
 | `help` | `ALL` | `exact_1_bool` | no | make command line | `false` | use `false` | `false` | `trim` | `exact_1_bool` | `usage_error`, exit `2` | `value` | `argv` |
 
-`test-slice` requires exactly one of `OWNER` and `SUITE`. `ROWS` requires
+`test-slice` requires exactly one of `OWNER`, `SUITE` and `OPERATION`. `ROWS` requires
 `OWNER`; duplicate, unknown, inactive, wrong-owner or out-of-scope rows fail before
-preparation. `SCOPE=services` retains full-owner completion over the service-backed
+preparation. `OPERATION` (amended 2026-11-29, G103) selects one operation
+exactly and admits only an operation whose result can be reused: such an
+operation is a check of its inputs, which a command that builds, maintains or
+changes state is not. An unknown or unreusable operation is a usage error, and
+so is a service-only scope of one. `READ_BOUNDARY=off` is the diagnostic run of
+TH-HARNESS-REQ-876. `SCOPE=services` retains full-owner completion over the service-backed
 inventory when `ROWS` is omitted; explicit rows retain selected-subset completion.
 Integration suites preserve support evidence classification.
 
@@ -4614,7 +4664,9 @@ global inputs, and the Make variables that operation executions name, which the
 operation runner resolves from its environment. The planner derives this set. The runtime then removes public
 inputs and adds forwarded inputs, plan bindings and its own variables.
 Undeclared variables, such as an operator's shell, agent or desktop settings
-and Go build settings (`GOFLAGS`, `CGO_ENABLED`), never reach a unit.
+and Go build settings (`GOFLAGS`, `CGO_ENABLED`), never reach a unit. A unit's
+`GOFLAGS` are the pinned ones, which the plan sets in its command environment
+(amended 2026-11-29, G104).
 
 A harness component that starts processes for another component, outside the
 unit path, builds each child environment with `childEnvironment`, or with
@@ -5097,7 +5149,7 @@ claim publication.
 | `cartulary.harness_capability_snapshot.v2`      | `tools/schemas/cartulary.harness_capability_snapshot.v2.schema.json`      | present           | Capability capture       | Before scheduler admission.               |
 | `cartulary.harness_cache_record.v2`             | `tools/schemas/cartulary.harness_cache_record.v2.schema.json`             | present           | Graph cache              | Before reuse or retained publication.     |
 | `cartulary.harness_fixture_lease.v5`            | `tools/schemas/cartulary.harness_fixture_lease.v5.schema.json`            | present           | Fixture broker           | Before lease use or cleanup.              |
-| `cartulary.harness_run_manifest.v3`             | `tools/schemas/cartulary.harness_run_manifest.v3.schema.json`             | present           | Graph runner             | Before scheduler admission.               |
+| `cartulary.harness_run_manifest.v4`             | `tools/schemas/cartulary.harness_run_manifest.v4.schema.json`             | present           | Graph runner             | Before scheduler admission.               |
 | `cartulary.harness_unit_event.v5`               | `tools/schemas/cartulary.harness_unit_event.v5.schema.json`               | present           | Graph scheduler          | Before event-stream publication.          |
 | `cartulary.harness_unit_result.v1`              | `tools/schemas/cartulary.harness_unit_result.v1.schema.json`              | present           | Graph runner             | Before unit completion is accepted.       |
 | `cartulary.harness_row_result.v6`               | `tools/schemas/cartulary.harness_row_result.v6.schema.json`               | present           | Runner adapters          | Before selected-row closure.              |
@@ -5109,6 +5161,7 @@ claim publication.
 | `cartulary.harness_target_plan.v7`              | `tools/schemas/cartulary.harness_target_plan.v7.schema.json`              | present           | Graph diagnostics        | Before machine target-plan output.        |
 | `cartulary.harness_cache_impact.v2`             | `tools/schemas/cartulary.harness_cache_impact.v2.schema.json`             | present           | Graph diagnostics        | Before machine cache-impact output.       |
 | `cartulary.harness_reads_audit.v1`              | `tools/schemas/cartulary.harness_reads_audit.v1.schema.json`              | present           | Reads audit              | Before the audit's JSON report and its retained summary. |
+| `cartulary.harness_cache_probes.v1`             | `tools/schemas/cartulary.harness_cache_probes.v1.schema.json`             | present           | Probe registry           | Before a probe edits a file or runs a check. |
 | `cartulary.harness_retention_policy.v1`         | `tools/schemas/cartulary.harness_retention_policy.v1.schema.json`         | present           | Cleanup                  | Before a retention plan reads its budget. |
 | `cartulary.harness_retention_report.v1`         | `tools/schemas/cartulary.harness_retention_report.v1.schema.json`         | present           | Cleanup                  | Before a retention report is rendered.    |
 | `cartulary.harness_evidence_root_manifest.v1`   | `tools/schemas/cartulary.harness_evidence_root_manifest.v1.schema.json`   | present           | Evidence audit caller    | Before canonical owner-evidence audit.    |
@@ -5431,7 +5484,7 @@ The owner-first schema families are `cartulary.requirement_registry.v1`,
 `cartulary.harness_work_graph.v11`, `cartulary.harness_target_plan.v7`,
 `cartulary.harness_row_result.v6`, `cartulary.harness_test_failure.v5`,
 `cartulary.harness_unit_result.v1`,
-`cartulary.harness_run_manifest.v3`, `cartulary.harness_unit_event.v5`,
+`cartulary.harness_run_manifest.v4`, `cartulary.harness_unit_event.v5`,
 `cartulary.harness_run_summary.v1`, `cartulary.harness_target_summary.v1`,
 `cartulary.task_guide_summary.v7`, and
 `cartulary.test_catalog_check_summary.v2`. Each required current attachment
@@ -5531,7 +5584,7 @@ The required current graph and evidence schema attachments are
 `cartulary.harness_capacity_override.v2`,
 `cartulary.harness_cache_record.v2`,
 `cartulary.harness_fixture_lease.v5`,
-`cartulary.harness_run_manifest.v3`,
+`cartulary.harness_run_manifest.v4`,
 `cartulary.harness_runtime_plan.v12`,
 `cartulary.harness_unit_event.v5`,
 `cartulary.harness_run_summary.v1`,
@@ -5745,9 +5798,9 @@ Verified by: TH-HARNESS-AC-135
 | Host pressure window                                 | Native graph runtime, failed units only         | `unit-logs/<unit-log-id>/host-pressure.json`                    | `cartulary.harness_host_pressure_window.v1`                   | Samples in graph-clock order; null shares for unreported resources; `truncated` when the ring rolled | Retained with the unit logs; diagnostic only, never evidence (TH-HARNESS-REQ-870). |
 | Stress summary                                       | `test-stress`                                   | `<stress-run-id>/test-stress/stress-summary.json`; repetitions are sibling run roots `<stress-run-id>-r<NN>` | `cartulary.harness_stress_summary.v1`                         | Repetitions in execution order with run ID, status, exit code, wall duration and sorted failed rows | Retained; explicit maintenance, never product evidence (TH-HARNESS-REQ-871). |
 | Reads audit summary                                  | `reads-audit` with `RUN=1`                      | `<audit-run-id>/reads-audit/reads-audit-summary.json`; its rounds are the sibling run roots `<audit-run-id>-run`, `<audit-run-id>-run2` and so on | `cartulary.harness_reads_audit.v1`                            | Every reads directive path with its finding, effect, verdict and reader count; the count of each finding and verdict; each round's run ID, status, unit and row counts, and the paths it left out and decided | Retained; explicit maintenance, never product evidence (TH-HARNESS-REQ-877). |
-| Run manifest                                         | Graph runner                                    | `run-manifest.json`                                             | `cartulary.harness_run_manifest.v3`                            | Immutable command, source, system, graph, capacity, cache-mode, and target-projection identity | Retained. |
+| Run manifest                                         | Graph runner                                    | `run-manifest.json`                                             | `cartulary.harness_run_manifest.v4`                            | Immutable command, source, system, graph, capacity, cache-mode, read-boundary mode, and target-projection identity | Retained. |
 | Unit event stream                                    | Graph scheduler                                 | `unit-events.ndjson`                                            | `cartulary.harness_unit_event.v5`                              | `seq` strictly increases with no gaps; stable unit and resource ordering | Retained; sole current timing authority. |
-| Run summary                                          | Canonical evidence projector                    | `run-summary.json`                                              | `cartulary.harness_run_summary.v1`                             | Unit outcomes, interval unions, critical path, resources, cache, and row closure in stable order | Retained. |
+| Run summary                                          | Canonical evidence projector                    | `run-summary.json`                                              | `cartulary.harness_run_summary.v1`                             | Unit outcomes, interval unions, critical path, resources, cache, retried service startups, and row closure in stable order | Retained. |
 | Target summary                                       | Canonical evidence projector                    | `target-summaries/<target>.json`                                | `cartulary.harness_target_summary.v1`                          | One projection per selected public target; unit IDs and rows ordered deterministically | Retained. |
 | Unit result                                          | Unit runner                                     | `unit-results/<unit-id>.json`                                   | Schema declared by the unit evidence contract                 | Stable unit identity, terminal state, artifacts, and row references | Retained. |
 | Row result                                           | Evidence adapter                                | `row-results/<row-id>.json`                                     | Schema declared by the row runner                              | Exactly one terminal result for each selected row | Retained. |
@@ -9845,6 +9898,39 @@ Destructive reset, cleanup, attach-mode service mutation, and non-idempotent ope
 
 Stale janitor cleanup of previously owned service containers is a proof-gated startup preflight maintenance step, not authoritative product evidence. Once ownership proof and current-suite exclusion pass, Docker `not found` and Docker "removal already in progress" results MUST be accepted as idempotent cleanup outcomes and MUST NOT fail the new suite. Concurrent removal MUST be retained as deferred cleanup diagnostics. Docker daemon/list failures, unsafe ownership proof, and non-idempotent removal failures remain blocking startup-preflight failures.
 
+**TH-HARNESS-REQ-878 — Announced startup retries.**
+A service that does not come up at its first attempt is started again under
+the table above, and the run then passes. The second attempt is cheap, and a
+store or a cluster that often needs one is a defect signal in the image or
+the host. A run therefore reports every service startup that needed more
+than one attempt (amended 2026-11-29, G99).
+
+- **Source.** The suite's service scope records each start attempt
+  (`postgres.startup` and `object_store.startup` of
+  `cartulary.test_services.scope.v2`). A startup counts when it made a
+  second attempt: an `attempt_count` of two or more. A retry that was
+  scheduled and never made, as when a run is cancelled during the first
+  attempt, does not count.
+- **Run summary.** `cartulary.harness_run_summary.v1` carries an optional
+  `service_startups` section: `retried`, the number of such startups;
+  `startups`, at most eight of them in suite and service order; and
+  `omitted`, the rest. Each entry names the `service`, the `suite_id`, the
+  `attempts`, the `scope_ref` and `first_attempt`: the first attempt's
+  message as one line of at most 240 characters, or its status when it left
+  no message. The section is absent when every service started at its first
+  attempt.
+- **Terminal.** A run with the section prints one `[SERVICE-STARTUP]` line
+  after its status line, with the count, the services and the `explain-run`
+  command. A run without it prints nothing more.
+- **Explanation.** `explain-run` prints one `[SERVICE-STARTUP]` line for each
+  listed startup and one for the omitted count.
+- **Not a gate.** The section changes no status, failure class or exit code.
+  A scope that is missing or unreadable is left out of it. Whatever the
+  scopes hold, the run publishes its summary: a run cancelled or failed
+  during a service's startup has one like any other.
+
+Verified by: TH-HARNESS-AC-196
+
 **TH-HARNESS-REQ-412**
 If Docker container deletion for a proven stale owned service container returns `context deadline exceeded`, cancellation, or an equivalent bounded remove timeout, startup preflight MUST perform one bounded post-delete recheck before deciding whether to fail. The recheck MUST use Docker container state for the same container ID after the original ownership proof and current-suite exclusion have already passed. If the recheck proves the container is gone, the outcome is idempotent removal and counts as removed. If the recheck proves the container is in Docker `removing` or `dead` state, the outcome is deferred idempotent cleanup and counts as deferred. If the recheck cannot read Docker state, or proves the same container is still present without `removing` or `dead` state, the original deletion timeout remains a blocking startup-preflight failure with `failure_class=infra` and `failure_reason=preflight_error`.
 
@@ -10122,9 +10208,9 @@ root. Inside the checkout the unit can read only:
 
 No other confined unit can read Git's metadata, so a command such a unit runs
 must not ask Git for the checkout's state. Git state is in no key, and a Go
-command that stamps it fails where Git's status is refused: Go commands a
-confined unit runs disable VCS stamping, as the harness's own builds do
-(amended 2026-11-29, G101).
+command that stamps it fails where Git's status is refused: the pinned
+`GOFLAGS` turn VCS stamping off for every Go command a unit runs, and for the
+harness's own builds (amended 2026-11-29, G101, G104).
 
 Nothing else changes. Reads outside the checkout, directory listing, writes
 and execution are not mediated. A file may be moved or linked between any two
@@ -10163,6 +10249,41 @@ error, the runtime appends one `[READ-BOUNDARY] unit=<id> [refused=<paths>]`
 line to the unit's log, naming up to eight checkout paths the error lines
 mention.
 
+A refused read is reported only to the program that tried it, and that
+program may print nothing of it (amended 2026-11-29, G103). When a confined
+unit fails and its output names no refused checkout file, the runtime appends
+one `[READ-BOUNDARY-HINT] unit=<id>` line to the unit's log.
+
+- **What it says.** The unit ran confined, its output names no refused file,
+  and a refused read may still be the cause. It gives the command that runs
+  the same work outside the boundary: the unit's operation, or up to 16 of
+  its rows under their owner.
+- **What it is not.** It is not a refusal line. It asserts nothing about
+  what the kernel did, and no reader counts it as a refusal.
+- **Where it is read.** `explain-run` repeats a failed run's refusal and hint
+  lines under the run's failure line, eight at most.
+
+A diagnostic run answers whether a failure is the boundary's:
+`test-slice READ_BOUNDARY=off` runs an exact selection outside the boundary
+(D76).
+
+- **Exact selection only.** The input is admitted with exact `ROWS` or with
+  `OPERATION`; with a suite or an owner's whole slice it is a usage error.
+  Only `test-slice` declares it, so on an aggregate or any other command it
+  is an undeclared input. Only the Make command line supplies it: an
+  inherited variable turns nothing off.
+- **No cache.** The run reads and records no cached result, whatever cache
+  mode the command asks for. A result produced with undeclared reads is not
+  a result of the unit's key.
+- **Same work.** It plans the graph the confined run of the same selection
+  plans, and confines no unit of it.
+- **Marked.** The run manifest states `read_boundary`: `enforced`, or `off`
+  for a diagnostic run. The run's final status line carries
+  `read_boundary=off`.
+- **Not evidence.** Release evidence verification and the owner evidence
+  audit refuse a root whose manifest does not state `enforced`. Run
+  comparison treats the two modes as incompatible.
+
 What the boundary does not mediate is stated, not hidden:
 
 - File metadata. `stat` on a file outside the read list answers, and every
@@ -10184,7 +10305,7 @@ A tool may memoize a refused read. The Go command keeps a package index by
 file names, sizes and modification times, and an index built while a file was
 unreadable replays the refusal where the file is readable. The read list
 therefore holds everything a toolchain reads to load what a unit runs.
-Verified by: TH-HARNESS-AC-184, TH-HARNESS-AC-185, TH-HARNESS-AC-186
+Verified by: TH-HARNESS-AC-184, TH-HARNESS-AC-185, TH-HARNESS-AC-186, TH-HARNESS-AC-194
 
 **TH-HARNESS-REQ-877 — Reads audit.**
 The read boundary proves a key is not too narrow. The reads audit is the
@@ -10242,6 +10363,42 @@ readable result. A finding is advice to the author of the directive: a
 redundant path still declares a read and may stay, and removing a path the
 audit calls unused is a source change like any other.
 Verified by: TH-HARNESS-AC-192
+
+**TH-HARNESS-REQ-879 — Everyday probes.**
+The everyday metric is what a `check` costs after one localized change
+(D55). `cache-probe` measures it the same way every time (adopted
+2026-11-29, G107), so that no one edits a product file by hand to take the
+measurement.
+
+- **Registry.** `tools/harness_cache_probes.json`
+  (`cartulary.harness_cache_probes.v1`) names the command, `check`, and the
+  probes in order. A probe with a `path` names a tracked Go file of the
+  checkout; a probe without one changes nothing. Probe IDs are distinct, and
+  `warm` and `all` are reserved.
+- **Sequence.** The command runs one warm-up `check` and then one `check` for
+  each selected probe: every probe for `PROBE=all`, the default, or the one
+  named. Each is a fresh top-level invocation in normal cache mode under the
+  run ID `<run ID>.<probe ID>`, with none of the command's own Make state or
+  inputs, and its output goes to `<run root>/cache-probe/<probe ID>.log`.
+- **The edit.** For a probe with a file the command appends one fixed comment
+  line, after a blank line, for that probe's `check` only. The file MUST be
+  unmodified in Git and end with a newline. Every selected file is checked
+  before the first run, and a modified one is a usage error that runs
+  nothing.
+- **Restoration.** The file's exact bytes are restored when its `check`
+  ends, fails or is interrupted, and the command verifies that Git again
+  holds the file unchanged. An interrupt is forwarded to the running `check`,
+  and the file is restored once that run has ended.
+- **Recovery.** The command keeps no state. A probe that was killed leaves
+  exactly its comment line at the end of its file; the next invocation
+  removes it and says so. A file that holds the line beside other changes is
+  a usage error and is left as found.
+- **Report.** One `[CACHE-PROBE]` line for each run: the probe, the status,
+  the graph wall, the cache-eligible units that ran again and how many there
+  are, the changed file and the run root. A failed or interrupted `check`
+  stops the sequence with a nonzero exit.
+
+Verified by: TH-HARNESS-AC-198
 
 ### 11.7 Network Flow Fixture Materialization Lifecycle
 
@@ -12207,6 +12364,23 @@ the graph consumes inherited authority rather than forwarding it to its units.
 Registration is bounded to 64 simultaneous graphs per unit and fenced atomically
 with cancellation. Late or foreign registrations MUST NOT acquire resources.
 
+Registration completes on acknowledgement (amended 2026-11-29, G106). Each
+side authenticates the other before it sends anything.
+
+- **Hello.** A graph that accepts the channel's owner says so. A graph that
+  rejects the owner hangs up without it.
+- **Answer.** The unit answers a hello with one decision made atomically with
+  cancellation: registered, or cancelled.
+- **Registered.** A graph is registered when the unit has answered
+  registered. Only then may it prepare or acquire anything.
+- **Not registered.** A peer that leaves, stays silent past the handshake
+  bound or says anything else before that answer was never registered. It
+  holds nothing, it is no part of settlement, and its departure is not a
+  failure. A peer still shaking hands counts toward the bound of 64 and does
+  not delay another's registration.
+- **Version.** The channel names its handshake version. A graph of another
+  build fails closed on it.
+
 On cancellation, watchdog expiry, or enclosing wrapper exit, the process owner
 MUST first request cancellation through registered graph contexts and wait for
 their lifecycle settlement. Wrappers remain alive while child graphs stop
@@ -12214,7 +12388,8 @@ admission, settle units and services, publish terminal evidence and finish the
 retained scan. Each graph acknowledges only after its Run lifecycle returns and
 includes whether cleanup succeeded. Failed child cleanup MUST remain a separate
 parent cleanup failure even when the primary result is interruption or timeout.
-Disconnect without acknowledgement is a cleanup failure, not proof of settlement.
+Disconnect of a registered graph without acknowledgement is a cleanup failure,
+not proof of settlement.
 The parent keeps the original interruption/timeout or earlier primary failure
 and reports independent cleanup failure separately.
 
@@ -12977,6 +13152,13 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-190 | REQ-807 | A fixture Go unit whose imported package names repository paths in strings and declares others with a reads directive; a fixture Vitest unit; the real repository's narrowly keyed launcher row | A path that only appears in a string joins no key and a declared path does; a Vitest key holds the package manager's manifests; the real row's key holds fewer than 100 files and no registry, contract or schema | A file joins a key because every unit might read it, or a string literal keys a file. |
 | TH-HARNESS-AC-191 | REQ-807 | A fixture module asked through the package provider under the working tree, with a Go command that records each call: a closure with and without tests, with build tags and in a nested module; the same question asked again unchanged, and after a test file, a data file beside a package, an embedded file, an import, the module manifest and a workspace file changed; files changed within the settle margin; another view; another build environment; two processes that learn at once; effective settings asked the same ways; a Go binary's key with and without kept answers; the runtime binaries of the real repository | Kept answers start no Go command and ready no toolchain while everything they were made from is unchanged, and a change asks again only about what it touches; an answer that reports an error or was made from an unsettled file is not kept; answers under another view or environment are separate, and both survive; neither concurrent process loses an answer; a Go binary's key is the same with and without kept answers; every file of a runtime binary's build closure that the source snapshot holds is an input of a unit that runs the binary, and every Go file among those inputs is in the build closure | A kept answer used after a file it was made from changed, a view or environment that uses another's answers, a key that differs with kept answers, or a build closure and a unit's binary inputs that disagree fails. |
 | TH-HARNESS-AC-192 | REQ-807, REQ-875, REQ-877 | Go, Vitest and operation units over a fixture snapshot with a reads directive that names a file, one that names a Node module, one whose file the selected package already holds and one in code no unit compiles; a change-set over two units that hold one file through different origins; two retained plans whose closures differ; a fake audit plan with three candidates run against units that pass, are refused a file under a path, are refused a file beneath a declared directory, fail with no refusal and fail with a cut refusal list; a dry audit; malformed, unknown, redundant and repeated selections | Every closure member has one origin and the origins add up to the closure; a declared module's imports take its directive as origin; `cache-impact` and the cache explanation state the origin of each changed path and count units by origin; the first two directives are candidates with the files they alone bring, the third is redundant and the fourth unobeyed; a plan that leaves a path out holds the closure without those files and changes no other closure; the dry audit prints the unit count and runs nothing; the run selects the rows of the affected units, leaves the selected paths out and forwards none of its own inputs; a passing unit makes a path unused, a refusal under it makes it needed with its readers counted, a refused unit that follows one left-out path makes that path needed, and anything else is inconclusive and runs again in the next round, which ends when a round decides nothing; the report validates and the command exits `0` | An origin missing or counted twice, a redundant path reported as a candidate, a closure that changes without following the directive, a verdict of unused while a unit failed, a graph started without `RUN`, or a usage error that starts one fails. |
+| TH-HARNESS-AC-193 | Section 10; planner amendment | The current catalog and work-graph owner, compiled as `check`, as `ci` and as `test-slice SUITE=beyond-check` under two host capacities; a service-only scope of that suite; differences that name their aggregates out of tier order, twice, or an unknown aggregate, and one named as an existing target | Every reusable unit of `ci` whose rows or operation `check` lacks is in the slice, including an operation only an unreusable unit needs; the slice selects no row or operation `check` holds and no explicit-only row; both capacities select the same members; the service-only scope is a usage error and each malformed difference a configuration error | A reusable unit of `ci` outside `check` that the slice omits, a member `check` already runs, members that vary with capacity, or an admitted malformed difference fails. |
+| TH-HARNESS-AC-194 | REQ-876; Section 4 | A confined fixture unit whose command swallows a refused read and fails with its own message, and the same command outside the boundary; operation, row, two-owner, oversized and row-less units; a unit log with a named refusal, an unnamed one and a hint; exact-row and exact-operation selections of `test-slice` with and without `READ_BOUNDARY=off`; the input with a suite, an owner's whole slice, the derived suite, an inherited variable, an aggregate and another command; unreusable, state-changing, unknown and malformed operations; release roots and an owner-audit root whose manifests state `off`; a failed and a passing retained run whose unit logs hold boundary lines | The confined unit fails with one hint line and no refusal line, and passes outside the boundary; the hint names the operation, or the first owner's rows up to 16; a named refusal gets no hint and a hint is read back as no refusal; a diagnostic run plans the same graph, confines no unit, has no cache-eligible unit and states `read_boundary=off` with cache mode `off`; every inexact or undeclared use leaves the boundary enforced or is a usage error; each unreusable or unknown operation is a usage error; each root that states `off` is refused; a failed run's explanation repeats its boundary lines under the failure line and a passing run's repeats none | A confined failure with no named file and no hint, a hint counted as a refusal, a diagnostic run that confines, caches or is unmarked, the boundary turned off for an inexact selection or by an inherited variable, an admitted state-changing operation, or admitted diagnostic evidence fails. |
+| TH-HARNESS-AC-195 | Section 3.3; REQ-876 | A fixture module with a command package beside a Git directory that Git rejects, loaded and built by the Go command with no flags, under the pinned environment and under the pinned flags extended by a tool's own; every row of the current catalog compiled with the operations, services and finalizers its units need; the store's build arguments and its Go environment under a caller with Go settings of its own; scanner wrappers started with the pinned flags; the release inventory as an exact confined operation with the pin present and with it removed | With no flags each command fails asking Git; under the pinned flags, alone or extended, each passes with no flag of its own; every unit that runs a command starts with the pinned `GOFLAGS`, Go, operation and Vitest units among them; the store passes `-trimpath` and no VCS argument, and builds under the pinned `GOFLAGS` whatever its caller set; each wrapper's Go commands see the pinned flags followed by its own; the inventory passes confined under the pin and fails without it | A unit that starts without the pinned flags, a tool that replaces them, a store build that repeats or loses the rule, or a pinned environment under which a Go command asks Git fails. |
+| TH-HARNESS-AC-196 | REQ-878 | A run root with no service scope; scopes whose services started at once; a scope whose first attempt failed with its retry scheduled and never made; scopes where an object store took two attempts and a cluster three, with a long multi-line first message and with none; a scope that names another suite and a malformed one; more retried startups than a summary lists; a graph published over a retried, an unretried and an interrupted scope; a run result with the section, a diagnostic boundary mode and contract violations; retained runs explained with and without the section; summaries whose section is empty, lacks its list, names an unknown service or counts one attempt | No section without a second attempt, a scheduled retry that was never made included; otherwise the count, the startups in suite and service order, the first attempt as one bounded line or its status, the scope reference and the omitted count; foreign and malformed scopes are left out; the published summary is valid in all three cases and its status and failure class are unchanged; the status lines are the status line, then one notice, then the violations, and a run with nothing to announce prints the status line alone; the explanation lists each startup and the omitted count, or nothing; each malformed section is rejected | A retried startup missing from the summary, the terminal or the explanation, a notice on a run without one, a section that changes the run's status, or an admitted malformed section fails. |
+| TH-HARNESS-AC-197 | Section 15 nested lifecycle | A unit's lifecycle channel and peers in the same process tree: a graph given a foreign launch, a foreign owner, a duplicated or unknown context field and another handshake version; peers that connect and leave, say something other than hello, or stay silent while another graph registers; a graph that says hello, is answered and then leaves, and one that reports itself unsettled; a peer that says hello after cancellation; two registered graphs under cancellation; child processes that settle normally, under the watchdog, unresolved, abruptly and stalled | Every rejected or departed peer leaves the channel with no registered graph and no error, on every repetition; a silent peer does not delay another's registration; a registered graph that leaves or reports itself unsettled fails the channel; a hello after cancellation is answered cancelled and registers nothing, and a pending peer does not keep the channel from draining; cancellation reaches both registered graphs and the channel drains only when both have settled | A peer that was never registered recorded as a failure, an outcome that varies with timing, a registration that crosses cancellation, or a registered graph's unsettled departure accepted fails. |
+| TH-HARNESS-AC-198 | REQ-879 | The repository's probe registry; a committed fixture checkout with a registry and two probe files; registries that name an untracked, a missing, a non-Go and an outside path, repeat an ID, use a reserved ID or name no probe; a stand-in for Make that records what each check sees and publishes a summary, one that fails a probe's check and one that runs until stopped; a probe file with local, staged and unterminated content; the command signalled during a probe's check, and killed outright | The registry's files are tracked Go files with no probe line; each malformed registry is refused; each probe's file carries the comment line during its own check only; after success, a failed check, a thrown one and an interrupt the tree is byte-identical to the commit and Git reports no change; a modified probe file refuses the command before any check, untouched; each check runs under its own run ID with none of the command's Make state or inputs and its line reports the wall and the units that ran again; a failing check and an interrupt stop the sequence, exit nonzero and stop the check; a killed command's line is removed by the next invocation, and a line beside other changes is refused and left | A probe file left changed, a check that sees another probe's edit or the command's own inputs, a modified file edited, a sequence that continues after a failure, or a leftover line that is not undone fails. |
+| TH-HARNESS-AC-199 | REQ-807 | Every registered schema compiled as generated and by the reference compiler; probe schemas with shared, recursive, mutual and dynamic references compiled together, as a smaller set, reordered and as one schema's own reference closure; a schema that refers to an absent one; the validation helpers given a validator's own schema, a listed schema and an unlisted one; the registry module copied alone with the generated validators; the `ci` plan in normal cache mode | Each generated validator agrees with the reference compiler and names its schema; a validator's module is byte-identical in every set that holds its reference closure; a dangling reference is refused; the helpers report the validator's own schema and reject a schema the caller does not list as unregistered; the registry works without the contract module and loads only the validators it is asked for; no Vitest unit's closure holds the registry, the registry module or the contract facade, and each holds some validators and fewer than a quarter of those registered | A validator whose bytes depend on an unrelated schema, a Vitest key that holds the registry or the facade, or a helper that admits an unlisted schema fails. |
 
 The numerical image cases MUST include transparent pixels, alpha-only differences,
 one-pixel boundaries, and zero/full changed area. Interface fixtures MUST include
@@ -13298,6 +13480,33 @@ run their explicit-only rows. A command whose selection binding names one of
 them asks for those rows explicitly. Every other bound selection, owner slice
 without exact rows, and aggregate drops explicit-only rows. No compiler keeps
 its own list of such selections.
+
+The owner also declares, in `aggregate_differences`, the private selections
+the planner derives (amended 2026-11-29, G102; the owner becomes
+`cartulary.harness_work_graph_owner.v15`). A difference names an `aggregate`
+and the aggregate it lies `beyond`, whose tier is lower. It selects the rows
+and operations of the reusable units in the first aggregate's graph that the
+second aggregate's graph does not hold. A unit whose result can be reused
+runs inside the read boundary (TH-HARNESS-REQ-876), so the difference is the
+confined work the lower aggregate never exercises.
+
+- **Derived, not listed.** The planner compiles both aggregates and takes the
+  difference of the two graphs. A reusable operation that only an unreusable
+  unit of the first aggregate needs is therefore a member, and no file lists
+  the members.
+- **Independent of the invocation.** The members do not depend on host
+  capacity, a shuffle seed or the cache mode.
+- **Bound like any selection.** A command reaches a difference through its
+  selection binding. `harness.suite_beyond_check` is the difference of `ci`
+  and `check`, bound to `test-slice SUITE=beyond-check`.
+- **Never an aggregate's.** No aggregate, policy root or preset holds a
+  difference, and a difference whose name is also an operation or a target,
+  or whose aggregates are not in tier order, is a configuration error.
+- **An empty difference is a usage error.**
+
+A change to unit closures, the read boundary or unit launch MUST pass
+`test-slice SUITE=beyond-check` before it is reported as verified by targeted
+checks, because `check` runs none of those units.
 
 The cache registry became `cartulary.harness_cache_registry.v3` with this
 amendment, v4 with G36 (2026-11-25) and v5 with the read boundary

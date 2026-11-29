@@ -33,7 +33,7 @@ type Request struct {
 
 // selectionControls are public inputs the planner consumes to select work;
 // they are never forwarded to an operation's command.
-var selectionControls = []string{"BROWSER_LANES", "CHECK", "COMPONENT", "DETAIL", "GO_SHUFFLE_SEED", "JSON", "OWNER", "ROWS", "SCOPE", "SUITE"}
+var selectionControls = []string{"BROWSER_LANES", "CHECK", "COMPONENT", "DETAIL", "GO_SHUFFLE_SEED", "JSON", "OPERATION", "OWNER", "READ_BOUNDARY", "ROWS", "SCOPE", "SUITE"}
 
 // command is a request resolved against its public command.
 type command struct {
@@ -108,6 +108,16 @@ func (in *Inputs) resolve(request Request) (command, error) {
 	}
 	if err != nil {
 		return command{}, err
+	}
+	// The boundary is turned off only for an exact selection: the rows or
+	// the operation whose failure is being diagnosed, never a suite, an
+	// owner's whole slice or an aggregate.
+	if inputs[readBoundaryInput].Value == readBoundaryOff {
+		_, rows := inputs["ROWS"]
+		_, operation := inputs["OPERATION"]
+		if request.Kind == "aggregate" || !rows && !operation {
+			return fail("%s=%s needs exact ROWS or an OPERATION", readBoundaryInput, readBoundaryOff)
+		}
 	}
 	if _, ok := inputs["GO_SHUFFLE_SEED"]; ok && !in.goOnly(resolved.selection) {
 		return fail("GO_SHUFFLE_SEED requires a nonempty Go-only selection")
@@ -204,12 +214,73 @@ func (in *Inputs) aggregateSelection(name string) (Selection, error) {
 	return Selection{Rows: rows, Targets: dedupe(in.Owner.AggregatePolicyRoots[name])}, nil
 }
 
+// differenceSelection selects the reusable work one aggregate runs that
+// another does not (G102). A unit whose result can be reused runs inside the
+// read boundary, so the difference of ci and check is the confined work a
+// check never exercises. It is derived from the two aggregates' own graphs:
+// it holds a reusable operation that only an unreusable row needs, and
+// nothing lists its members.
+func (in *Inputs) differenceSelection(difference AggregateDifference, options Options) (Selection, error) {
+	// The difference is of what the aggregates select, whatever this
+	// invocation seeds.
+	options.GoShuffleSeed = ""
+	graphs := map[string]*Graph{}
+	for _, aggregate := range []string{difference.Beyond, difference.Aggregate} {
+		selection, err := in.aggregateSelection(aggregate)
+		if err != nil {
+			return Selection{}, err
+		}
+		if graphs[aggregate], err = Compile(in, selection, options); err != nil {
+			return Selection{}, err
+		}
+	}
+	held := map[string]bool{}
+	for _, unit := range graphs[difference.Beyond].Sorted() {
+		held[unit.ID] = true
+		for _, binding := range unit.RowBindings {
+			held[binding.RowID] = true
+		}
+	}
+	var rows, operations []string
+	for _, unit := range graphs[difference.Aggregate].Sorted() {
+		if unit.CachePolicy == "none" {
+			continue
+		}
+		if operation, ok := cutOperation(unit.ID); ok && !held[unit.ID] {
+			operations = append(operations, operation)
+		}
+		for _, binding := range unit.RowBindings {
+			if !held[binding.RowID] {
+				rows = append(rows, binding.RowID)
+			}
+		}
+	}
+	if len(rows)+len(operations) == 0 {
+		return Selection{}, fmt.Errorf("%w: %s runs no reusable work beyond %s", ErrSelection, difference.Aggregate, difference.Beyond)
+	}
+	return Selection{Rows: dedupe(rows), Targets: dedupe(operations)}, nil
+}
+
+// settle gives a selection its rows and operations when they depend on the
+// compile options; every other selection is returned as it is.
+func (in *Inputs) settle(selection Selection, options Options) (Selection, error) {
+	if selection.difference == nil {
+		return selection, nil
+	}
+	settled, err := in.differenceSelection(*selection.difference, options)
+	settled.Forwarded = selection.Forwarded
+	return settled, err
+}
+
 // commandSelection resolves a command's selection binding: an owner slice
 // (owner_or_suite with OWNER), or the private selection its inputs name.
 func (in *Inputs) commandSelection(entry SurfaceTarget, inputs map[string]resolvedInput) (Selection, error) {
 	binding := entry.SelectionBinding
 	if binding == nil {
 		return Selection{}, fmt.Errorf("%w: %s has no command selection binding", ErrSelection, entry.Name)
+	}
+	if operation, ok := inputs["OPERATION"]; ok && binding.Kind == "owner_or_suite" {
+		return in.operationSelection(operation.Value, entry, inputs)
 	}
 	if owner, ok := inputs["OWNER"]; ok && binding.Kind == "owner_or_suite" {
 		var named []string
@@ -230,6 +301,12 @@ func (in *Inputs) commandSelection(entry SurfaceTarget, inputs map[string]resolv
 	if name == "" {
 		return Selection{}, fmt.Errorf("%w: %s has no selection for %s", ErrSelection, entry.Name, binding.Input)
 	}
+	if difference, ok := in.Owner.AggregateDifferences[name]; ok {
+		if inputs["SCOPE"].Value == "services" {
+			return Selection{}, fmt.Errorf("%w: the selection has no service-only row scope", ErrSelection)
+		}
+		return Selection{difference: &difference, Forwarded: forwardedInputs(entry, inputs)}, nil
+	}
 	rows, operations, err := in.flatten(name, nil)
 	if err != nil {
 		return Selection{}, err
@@ -248,6 +325,20 @@ func (in *Inputs) commandSelection(entry SurfaceTarget, inputs map[string]resolv
 		return Selection{}, err
 	}
 	return Selection{Rows: placed, Targets: operations, Forwarded: forwardedInputs(entry, inputs), BrowserMode: binding.BrowserMode}, nil
+}
+
+// operationSelection selects one reusable operation exactly. Only an
+// operation whose result can be reused is offered: it is a pure check of
+// its inputs, which a command that maintains or changes state is not.
+func (in *Inputs) operationSelection(operation string, entry SurfaceTarget, inputs map[string]resolvedInput) (Selection, error) {
+	_, known := in.Owner.Operations[operation]
+	if policy := in.Owner.PolicyUnits[operation].CachePolicy; !known || policy == "" || policy == "none" {
+		return Selection{}, fmt.Errorf("%w: OPERATION must name a reusable operation", ErrSelection)
+	}
+	if inputs["SCOPE"].Value == "services" {
+		return Selection{}, fmt.Errorf("%w: the selection has no service-only row scope", ErrSelection)
+	}
+	return Selection{Targets: []string{operation}, Forwarded: forwardedInputs(entry, inputs)}, nil
 }
 
 // flatten expands a private selection into its rows and operations.

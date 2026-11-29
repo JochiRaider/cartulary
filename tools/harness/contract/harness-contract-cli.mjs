@@ -5,16 +5,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { secureMkdir, secureWriteFile } from "./artifact-writer.mjs";
 
-import {
-  HarnessConfigError,
-  compactJSONString,
-  generateTestRouteToken,
-  preflightPublicTarget,
-  redactString,
-  redactValue,
-  resolveArtifactIdentityForTarget,
-  validateSchema,
-} from "./harness-contract.mjs";
+import { HarnessConfigError, compactJSONString, generateTestRouteToken, preflightPublicTarget, redactString, redactValue, resolveArtifactIdentityForTarget } from "./harness-contract.mjs";
+import { validateSchema } from "./schema-registry.mjs";
 
 function usage(programName) {
   process.stderr.write(

@@ -178,6 +178,11 @@
         "target": "reads-audit",
         "owner_section": "Section 7.4",
         "reason": "Thin orchestration: an audit run is its own observed graph invocation; the audit command executes no work of its own."
+      },
+      {
+        "target": "cache-probe",
+        "owner_section": "Section 7.4",
+        "reason": "Thin orchestration: each probe is its own observed check invocation; the probe command executes no work of its own."
       }
     ],
     "out_of_scope_targets": [
@@ -547,8 +552,8 @@
         },
         {
           "target": "test-slice",
-          "description": "run exact owner rows or one named suite",
-          "usage": "OWNER=<owner> | SUITE=<suite>"
+          "description": "run exact owner rows, one named suite or one reusable operation",
+          "usage": "OWNER=<owner> | SUITE=<suite> | OPERATION=<operation>"
         },
         {
           "target": "test-stress",
@@ -643,6 +648,11 @@
           "target": "reads-audit",
           "usage": "[RUN=1] [DIRECTIVES=<file>:<path>,... | INPUT=<file>]",
           "description": "say what each reads directive adds to cache keys, and with RUN=1 whether it is still read"
+        },
+        {
+          "target": "cache-probe",
+          "description": "measure a check after each registered no-op change, then restore the changed file",
+          "usage": "[PROBE=all|<probe>]"
         },
         {
           "target": "explain-run",
@@ -3089,6 +3099,15 @@
         "reads-audit"
       ],
       "operation_id": "harness.reads_audit"
+    },
+    "cache-probe": {
+      "type": "node_tool",
+      "prerequisites": [
+        "$(NODE_BIN)"
+      ],
+      "runtime_readiness": "installed_only",
+      "tool_id": "cache-probe",
+      "operation_id": "harness.cache_probe"
     }
   },
   "targets": [
@@ -4233,7 +4252,8 @@
               "backend-store",
               "backend-integration",
               "backend-process",
-              "frontend-unit"
+              "frontend-unit",
+              "beyond-check"
             ]
           },
           {
@@ -4253,6 +4273,40 @@
             "values": [
               "all",
               "services"
+            ]
+          },
+          {
+            "name": "OPERATION",
+            "type": "operation_id",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "READ_BOUNDARY",
+            "type": "enum",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": "enforced",
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv",
+            "values": [
+              "enforced",
+              "off"
             ]
           },
           {
@@ -4335,7 +4389,8 @@
             "kind": "exactly_one",
             "inputs": [
               "OWNER",
-              "SUITE"
+              "SUITE",
+              "OPERATION"
             ]
           },
           {
@@ -4353,7 +4408,8 @@
           "backend-store": "harness.suite_backend_store",
           "backend-integration": "harness.suite_backend_integration",
           "backend-process": "harness.suite_backend_process",
-          "frontend-unit": "harness.suite_frontend_unit"
+          "frontend-unit": "harness.suite_frontend_unit",
+          "beyond-check": "harness.suite_beyond_check"
         }
       }
     },
@@ -9363,6 +9419,106 @@
             "invalid_reason": "usage_error",
             "summary_emission": "value",
             "child_forwarding": "runtime_env"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cache-probe",
+      "backing_scripts": [
+        "tools/harness/diagnostics/cache-probe-cli.mjs",
+        "tools/harness/diagnostics/cache-probe.mjs"
+      ],
+      "output_policy": {
+        "output_class": "summary_with_artifacts",
+        "artifact_policy": "tool_run_summary",
+        "success_budget": {
+          "stdout_lines": 12,
+          "stdout_bytes": 2000,
+          "stderr_lines": 0,
+          "stderr_bytes": 0
+        },
+        "failure_budget": {
+          "stderr_lines": 35,
+          "stderr_bytes": 6000,
+          "excerpt_lines": 25,
+          "excerpt_bytes": 4096
+        },
+        "raw_stream_policy": "never_default",
+        "summary_schema": "cartulary.harness_run_summary.v1"
+      },
+      "command_id": "cartulary.harness.command.cache_probe.v1",
+      "semantic_behaviors": [
+        {
+          "behavior": "scheduler_orchestration",
+          "owner_section": "Section 10"
+        },
+        {
+          "behavior": "evidence_normalization",
+          "owner_section": "Section 8"
+        }
+      ],
+      "target_class": "public",
+      "default_inclusion_sets": [
+        "helper_only"
+      ],
+      "lifecycle_state": "public_active",
+      "family_id": "aggregates_gates",
+      "side_effects": [
+        {
+          "class": "retained_artifacts",
+          "owner_section": "Section 8",
+          "artifact_policy": "tool_run_summary"
+        },
+        {
+          "class": "service_start",
+          "owner_section": "Section 11",
+          "ownership_mode": "harness_owned",
+          "lifecycle_machine": "service lifecycle from Section 11"
+        },
+        {
+          "class": "service_resource_mutation",
+          "owner_section": "Section 11",
+          "ownership_mode": "harness_owned",
+          "resource_families": [
+            "scratch databases",
+            "object buckets or prefixes",
+            "fixture resources",
+            "runtime roots"
+          ],
+          "lifecycle_machine": "fixture and service lifecycle from Section 11"
+        },
+        {
+          "class": "runtime_reset",
+          "owner_section": "Section 12",
+          "predicates_section": "Section 12"
+        },
+        {
+          "class": "authored_source_write",
+          "owner_section": "Section 4",
+          "paths": [
+            "registered probe files, restored after each run"
+          ]
+        }
+      ],
+      "input_contract": {
+        "undeclared_make_command_line": "usage_error",
+        "undeclared_inherited_env": "ignore",
+        "inputs": [
+          {
+            "name": "PROBE",
+            "type": "semantic_text",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": "all",
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
           }
         ]
       }

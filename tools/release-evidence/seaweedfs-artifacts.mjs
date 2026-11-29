@@ -40,7 +40,7 @@ export function seaweedfsRunContext(environment = process.env) {
     throw new Error("SeaweedFS evidence requires explicit current run context");
   }
   const runRoot = path.join(root, runID);
-  const manifest = readSeaweedfsJSON(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v3");
+  const manifest = readSeaweedfsJSON(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
   if (manifest.run_id !== runID) throw new Error("SeaweedFS run identity mismatch");
   return { runRoot, manifest, target };
 }

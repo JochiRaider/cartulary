@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, openSync, readSync, renameSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath, openDirectory } from "../contract/index.mjs";
+import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { openDirectory } from "../contract/secure-directory.mjs";
 export { openDirectory };
 
 // Enumerate an exact retained directory through an anchored, no-link descriptor.

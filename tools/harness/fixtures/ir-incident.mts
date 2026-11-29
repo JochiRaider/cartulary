@@ -20,9 +20,10 @@ import {
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const require = createRequire(import.meta.url);
-const { foundationSchemaValidators } = require(
-  path.join(repoRoot, "tools/harness/contract/generated/foundation-schema-validators.cjs"),
-) as { foundationSchemaValidators: Record<string, (value: unknown) => boolean> };
+// The validator this module uses, named by its own path: a frontend workspace
+// reaches this module, and its cache key holds what the module names. The
+// registry of every validator is not named here (TH-HARNESS-REQ-807).
+const validateManifest = require("../contract/generated/schema-validators/validateCartularyIrFixtureManifestV1.cjs") as (value: unknown) => boolean;
 
 export type IRSource = FileRecord & {
   records: number;
@@ -88,7 +89,7 @@ export async function admitIRCorpus(
   try {
     const raw = readBounded(fixtureRoot, "ir-incident/v1/manifest.json", 1 << 20);
     const decoded = await strictJSON(raw);
-    if (!foundationSchemaValidators["cartulary.ir_fixture_manifest.v1"]?.(decoded))
+    if (!validateManifest(decoded))
       throw new Error("Invalid IR fixture manifest");
     const manifest = decoded as IRManifest;
     const listed = new Map<string, FileRecord>();

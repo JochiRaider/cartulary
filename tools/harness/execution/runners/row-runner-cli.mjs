@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { primaryPublicFailure, publicExitCodeForFailure, publicExitCodeForFailures, redactString } from "../../contract/index.mjs";
+import { primaryPublicFailure, publicExitCodeForFailure, publicExitCodeForFailures } from "../../contract/failure-taxonomy.mjs";
+import { redactString } from "../../contract/harness-contract.mjs";
 import { createLaunchContext } from "../../runtime/launch-context.mjs";
 import { beginActivity } from "../../runtime/local-activity.mjs";
 import { createCommandFailureContext, reportCommandFailure } from "../../runtime/command-failure.mjs";

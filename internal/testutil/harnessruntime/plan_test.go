@@ -58,9 +58,9 @@ func fixturePlan(t *testing.T, units ...*harnessplan.Unit) *harnessplan.Plan {
 	}
 	return &harnessplan.Plan{
 		SchemaID: harnessplan.PlanSchema, Graph: graph,
-		Manifest: harnessplan.Manifest{SchemaID: "cartulary.harness_run_manifest.v3", RunID: "fixture", CommandID: commandID, Target: "test-slice",
+		Manifest: harnessplan.Manifest{SchemaID: "cartulary.harness_run_manifest.v4", RunID: "fixture", CommandID: commandID, Target: "test-slice",
 			DeclaredInputs: map[string]string{}, SourceCommit: strings.Repeat("a", 40), SourceState: "clean", SourceDigest: sourceDigest, ToolchainDigest: d,
-			SystemDigest: snapshot.SnapshotDigest, CapabilitySnapshot: snapshot, GoWorkerBudget: 2, GraphDigest: graph.Digest, CacheMode: "off",
+			SystemDigest: snapshot.SnapshotDigest, CapabilitySnapshot: snapshot, GoWorkerBudget: 2, GraphDigest: graph.Digest, CacheMode: "off", ReadBoundary: "enforced",
 			StartedAt: "2026-10-11T00:00:00Z", Instrumentation: harnessplan.Instrumentation{Mode: "off", PolicyDigest: policyDigest}},
 		InputEnvironment: harnessplan.InputEnvironment{Inherit: []string{"HOME", "PATH", "TMPDIR"}, InheritPrefixes: []string{"LC_"},
 			Clear: []string{"CARTULARY_MAKE_INPUT_SOURCES"}, Forward: map[string]string{}},

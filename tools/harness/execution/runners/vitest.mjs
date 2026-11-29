@@ -1,7 +1,10 @@
 import path from "node:path";
-import { primaryPublicFailure, publicExitCodeForFailure, secureWriteFile, validateSchemaSync } from "../../contract/index.mjs";
+import { secureWriteFile } from "../../contract/artifact-writer.mjs";
+import { primaryPublicFailure, publicExitCodeForFailure } from "../../contract/failure-taxonomy.mjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
+import validateFailureDetails from "../../contract/generated/schema-validators/validateCartularyVitestFailureDetailsV3.cjs";
 import {
-  diagnosticFailure, failureDetailsSchemaID, readVitestJSON,
+  diagnosticFailure, readVitestJSON,
   readVitestEvidence, reconcileVitestReport, selectedVitestObservations, validateVitestRequest, vitestFileKey, vitestObservationKey,
 } from "../../diagnostics/vitest-failure-details.mjs";
 
@@ -55,7 +58,7 @@ export function adaptVitestInvocation(invocation, result) {
   try {
     if (result.commandFailure && result.commandFailure.failure_class !== "interrupted") throw Object.assign(new Error("Vitest invocation failed"), result.commandFailure);
     if (!result.details && interrupted) return invocation.rows.map(cancelled);
-    validateSchemaSync(failureDetailsSchemaID, result.details);
+    assertSchema(validateFailureDetails, result.details);
     const index = reconcileVitestReport(result.details, result.report, invocation.root);
     const completed = new Set(result.details.completed_files.map((file) => JSON.stringify([file.project, file.owner_path])));
     const selected = new Set(invocation.rows.flatMap((row) => row.selectors.map((title) => vitestObservationKey({ project: row.project, owner_path: row.file, title }))));

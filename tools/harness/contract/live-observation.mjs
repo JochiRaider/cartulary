@@ -1,4 +1,4 @@
-import { validateSchemaSync } from "./harness-contract.mjs";
+import { validateSchemaSync } from "./schema-registry.mjs";
 
 export const liveSnapshotSchema = "cartulary.harness_live_snapshot.v3";
 export const runObservationSchema = "cartulary.harness_run_observation.v3";

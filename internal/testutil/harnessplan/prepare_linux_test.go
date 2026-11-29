@@ -701,6 +701,56 @@ func TestPlanPreparation(t *testing.T) {
 		}
 	})
 
+	t.Run("a Vitest unit's key holds the validators its modules import, not the registry of all of them", func(t *testing.T) {
+		// The registry by schema ID names every generated validator, and the
+		// contract facade re-exports it. A module closure that reaches either
+		// holds every validator file, and its unit runs again whenever any
+		// schema changes (G111). The row runners and the modules a frontend
+		// workspace reaches import the validators they use instead.
+		const validators = "tools/harness/contract/generated/schema-validators/"
+		forbidden := []string{
+			"tools/harness/contract/generated/foundation-schema-validators.cjs",
+			"tools/harness/contract/schema-registry.mjs",
+			"tools/harness/contract/index.mjs",
+		}
+		plan, err := Prepare(root, Request{Kind: "aggregate", Target: "ci", Environment: environment(map[string]string{cacheModeInput: "normal"})}, now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		registered := 0
+		for _, input := range plan.SourceInputs {
+			if strings.HasPrefix(input.Path, validators) {
+				registered++
+			}
+		}
+		units := 0
+		for i, unit := range plan.Graph.Sorted() {
+			fact := plan.Cache[i]
+			if !fact.Eligible || *fact.DependencyStrategy != strategyWorkspaces {
+				continue
+			}
+			units++
+			held := 0
+			for _, index := range plan.CacheInputs[*fact.DependencyDigest] {
+				path := plan.SourceInputs[index].Path
+				if slices.Contains(forbidden, path) {
+					t.Errorf("%s (%s) holds %s, and with it every validator", unit.ID, unit.RowBindings[0].RowID, path)
+				}
+				if strings.HasPrefix(path, validators) {
+					held++
+				}
+			}
+			// What the runner and the reached modules validate is a small
+			// part of what is registered.
+			if held == 0 || 4*held > registered {
+				t.Errorf("%s (%s) holds %d of %d validators", unit.ID, unit.RowBindings[0].RowID, held, registered)
+			}
+		}
+		if units < 10 {
+			t.Fatalf("only %d Vitest units of ci have a workspace key", units)
+		}
+	})
+
 	t.Run("the runtime's imposed modes override the command's inputs", func(t *testing.T) {
 		request := command(map[string]string{"OWNER": "harness.command_surface", "ROWS": row, cacheModeInput: "normal"})
 		request.CacheMode, request.InstrumentationMode = "off", "basic"
@@ -710,6 +760,96 @@ func TestPlanPreparation(t *testing.T) {
 		}
 		if plan.Manifest.CacheMode != "off" || plan.Manifest.Instrumentation.Mode != "basic" || plan.Manifest.DeclaredInputs[cacheModeInput] != "normal" {
 			t.Fatalf("manifest modes %s/%s, declared %s", plan.Manifest.CacheMode, plan.Manifest.Instrumentation.Mode, plan.Manifest.DeclaredInputs[cacheModeInput])
+		}
+	})
+
+	t.Run("a diagnostic run outside the boundary confines nothing and uses no cache", func(t *testing.T) {
+		const narrowRow = "harness.command_surface.unit.a_confined_unit_reads_inside_the_checkout_only_w_ab2096bf41"
+		exact := map[string]string{"OWNER": "harness.command_surface", "ROWS": narrowRow, cacheModeInput: "normal"}
+		confined, err := Prepare(root, command(exact), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if confined.Manifest.ReadBoundary != "enforced" || len(confined.ReadBoundary.Units) == 0 || confined.Manifest.CacheMode != "normal" {
+			t.Fatalf("an ordinary run: boundary %s, %d confined units, cache %s", confined.Manifest.ReadBoundary, len(confined.ReadBoundary.Units), confined.Manifest.CacheMode)
+		}
+		exact[readBoundaryInput] = "off"
+		plan, err := Prepare(root, command(exact), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The command asked for the normal cache; the run reads and records
+		// none, and its manifest says which kind of run it is.
+		if plan.Manifest.ReadBoundary != "off" || len(plan.ReadBoundary.Units) != 0 || plan.Manifest.CacheMode != "off" || len(plan.CacheInputs) != 0 {
+			t.Fatalf("a diagnostic run: boundary %s, %d confined units, cache %s, %d closures", plan.Manifest.ReadBoundary, len(plan.ReadBoundary.Units), plan.Manifest.CacheMode, len(plan.CacheInputs))
+		}
+		for _, fact := range plan.Cache {
+			if fact.Eligible {
+				t.Fatalf("%s is cache-eligible in a diagnostic run", fact.UnitID)
+			}
+		}
+		if plan.Manifest.DeclaredInputs[readBoundaryInput] != "off" || plan.Graph.Digest != confined.Graph.Digest {
+			t.Fatalf("the diagnostic run plans other work: declared %q", plan.Manifest.DeclaredInputs[readBoundaryInput])
+		}
+		// A plan that states the boundary off and still confines or caches is
+		// not a plan.
+		plan.Manifest.CacheMode = "normal"
+		if err := plan.validate(); !errors.Is(err, ErrPlan) {
+			t.Fatalf("validate = %v, want ErrPlan", err)
+		}
+	})
+
+	t.Run("one reusable operation is an exact selection", func(t *testing.T) {
+		const inventory = "harness.release_inventory_artifacts"
+		plan, err := Prepare(root, command(map[string]string{"OPERATION": inventory, cacheModeInput: "normal"}), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, confined := plan.ReadBoundary.Units["operation:"+inventory]; !confined {
+			t.Fatalf("confined units = %v", slices.Sorted(maps.Keys(plan.ReadBoundary.Units)))
+		}
+		diagnostic, err := Prepare(root, command(map[string]string{"OPERATION": inventory, readBoundaryInput: "off"}), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, planned := diagnostic.Graph.Units["operation:"+inventory]; !planned || diagnostic.Manifest.ReadBoundary != "off" || len(diagnostic.ReadBoundary.Units) != 0 {
+			t.Fatalf("the diagnostic run of an operation: boundary %s, %d confined units", diagnostic.Manifest.ReadBoundary, len(diagnostic.ReadBoundary.Units))
+		}
+	})
+
+	t.Run("the boundary is turned off only for an exact selection", func(t *testing.T) {
+		off := func(cli map[string]string) map[string]string {
+			cli[readBoundaryInput] = "off"
+			return cli
+		}
+		for name, request := range map[string]Request{
+			"an owner's whole slice":    command(off(map[string]string{"OWNER": "harness.command_surface"})),
+			"a suite":                   command(off(map[string]string{"SUITE": "backend-unit"})),
+			"the derived suite":         command(off(map[string]string{"SUITE": "beyond-check"})),
+			"an operation and an owner": command(map[string]string{"OPERATION": "harness.lint_go_vet", "OWNER": "harness.command_surface"}),
+			"an unreusable operation":   command(map[string]string{"OPERATION": "harness.build_web"}),
+			"a state-changing command":  command(map[string]string{"OPERATION": "harness.db_reset"}),
+			"an unknown operation":      command(map[string]string{"OPERATION": "harness.no_such_operation"}),
+			"a malformed operation":     command(map[string]string{"OPERATION": "lint"}),
+		} {
+			if _, err := Prepare(root, request, now, 42); !errors.Is(err, ErrSelection) {
+				t.Errorf("%s: Prepare = %v, want ErrSelection", name, err)
+			}
+		}
+		// The input is test-slice's alone, and only from the command line.
+		// Make refuses it on any other command; a planner that is handed it
+		// anyway turns nothing off.
+		inherited := command(map[string]string{"OWNER": "harness.command_surface", "ROWS": row})
+		inherited.Environment[readBoundaryInput] = "off"
+		for name, request := range map[string]Request{
+			"an inherited variable": inherited,
+			"an aggregate":          {Kind: "aggregate", Target: "check", Environment: environment(off(map[string]string{}))},
+			"another command":       {Kind: "command", Target: "lint", Environment: environment(off(map[string]string{"CHECK": "go"}))},
+		} {
+			plan, err := Prepare(root, request, now, 42)
+			if err != nil || plan.Manifest.ReadBoundary != "enforced" || plan.Manifest.DeclaredInputs[readBoundaryInput] == "off" {
+				t.Errorf("%s: Prepare = %v, and the boundary is not enforced", name, err)
+			}
 		}
 	})
 

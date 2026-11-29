@@ -16,6 +16,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import Ajv2020 from "ajv/dist/2020.js";
 import { compileStandaloneValidators, validatorFilename } from "../../generated-artifacts/schema-validator-compiler.mjs";
+import { assertSchema, assertSchemaOf } from "../schema-validation.mjs";
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, "..", "..", "..", "..");
@@ -30,6 +31,8 @@ const require = createRequire(import.meta.url);
 const generated = require("../generated/foundation-schema-validators.cjs").foundationSchemaValidators;
 for (const entry of attachments) {
   const baseline = reference.getSchema(entry.schema_id), candidate = generated[entry.schema_id];
+  // A validator names its schema, so a module that imports it needs no registry.
+  assert.equal(candidate.schemaID, entry.schema_id);
   const values = [null, {}, [], true, 0, "", { schema_id: entry.schema_id }, ownerRegistry];
   for (const value of values) {
     const original = JSON.stringify(value);
@@ -74,6 +77,30 @@ const cases = [...probes, ...referenced, ...structural];
 const probeReference = new Ajv2020({ allErrors: true, inlineRefs: true, strict: false, validateFormats: false });
 for (const { schema } of cases) probeReference.addSchema(schema);
 const compiled = compileStandaloneValidators(cases.map(({ schema }) => schema));
+// A validator's code depends on its own schema and the schemas it refers to,
+// and on nothing compiled beside it: the same module comes out of a smaller
+// set, a reordered one and its own reference closure alone. One compiler for
+// every schema numbered what it emitted across all of them, so one schema's
+// change rewrote the others' modules and every cache key that held one.
+const withoutCycle = cases.map(({ schema }) => schema).filter((schema) => !schema.$id.startsWith("probe.mutual."));
+for (const subset of [withoutCycle, [...withoutCycle].reverse(),
+  cases.map(({ schema }) => schema).filter((schema) => ["probe.shared", "probe.shared.left"].includes(schema.$id))]) {
+  const again = compileStandaloneValidators(subset);
+  assert.ok(again.size === subset.length && again.size < compiled.size);
+  for (const [id, source] of again) assert.equal(source, compiled.get(id), `${id}: code depends on unrelated schemas`);
+}
+assert.throws(() => compileStandaloneValidators([{ $id: "probe.dangling", $ref: "probe.absent" }]), /unresolved generated validator: probe\.absent/u);
+// A module validates with the validators it imports: the helpers report the
+// validator's own schema, and admit only the schemas a caller lists.
+{
+  const [recipe, expectations] = ["cartulary.timeline_investigation_recipe.v1", "cartulary.timeline_investigation_expectations.v1"].map((id) => generated[id]);
+  assert.throws(() => assertSchema(recipe, {}), /^Error: cartulary\.timeline_investigation_recipe\.v1 validation failed:\n {2}\S/u);
+  assert.throws(() => assertSchemaOf([recipe, expectations], expectations.schemaID, {}), /cartulary\.timeline_investigation_expectations\.v1 validation failed/u);
+  assert.throws(() => assertSchemaOf([recipe], expectations.schemaID, {}), /^Error: unregistered schema attachment cartulary\.timeline_investigation_expectations\.v1$/u);
+  const fixture = (name) => JSON.parse(readFileSync(path.join(repoRoot, "tools/harness/fixtures/timeline-investigation", name), "utf8"));
+  assertSchema(recipe, fixture("recipe.json"));
+  assertSchemaOf([recipe, expectations], expectations.schemaID, fixture("expectations.json"));
+}
 // A closed CommonJS loader supplies only generated siblings, all in one realm.
 // Loading opposite orders exercises both entry directions of reference cycles.
 for (const ordered of [cases, [...cases].reverse()]) {
@@ -108,10 +135,11 @@ const summaryClosure = ["cartulary.tool_run_summary.v5"].map(validatorFilename);
 try {
   const contractRoot = path.join(scratch, "tools", "harness", "contract");
   mkdirSync(path.join(contractRoot, "generated"), { recursive: true });
+  // The registry by schema ID needs the validators and nothing else of the
+  // contract module.
   for (const relative of [
-    "tools/harness/contract/harness-contract.mjs",
-    "tools/harness/contract/artifact-writer.mjs",
-    "tools/harness/contract/redaction-vocabulary.mjs",
+    "tools/harness/contract/schema-registry.mjs",
+    "tools/harness/contract/schema-validation.mjs",
     "tools/harness/contract/generated/foundation-schema-validators.cjs",
     "tools/harness/contract/generated/schema-validators",
   ]) {
@@ -123,7 +151,7 @@ try {
   const probe = path.join(scratch, "probe.mjs");
   writeFileSync(
     probe,
-    `import { validateSchema, validateSchemaSync } from "./tools/harness/contract/harness-contract.mjs";\n` +
+    `import { validateSchema, validateSchemaSync } from "./tools/harness/contract/schema-registry.mjs";\n` +
       `import { createRequire } from "node:module";\n` +
       `const require = createRequire(import.meta.url);\n` +
       `const zeroCounts = { steps: 0, tests: 0, failed: 0, non_test: 0, non_test_failed: 0, packages: 0 };\n` +

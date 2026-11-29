@@ -20,7 +20,8 @@ cartulary_lint_go_modules() (
       patterns=(./cmd/... ./internal/... ./db/... ./tools/...)
     else
       patterns=(./...)
-      export GOWORK=off GOPROXY=off GOFLAGS=-mod=readonly GOTELEMETRY=off
+      # The unit's pinned GOFLAGS are extended, not replaced.
+      export GOWORK=off GOPROXY=off GOFLAGS="${GOFLAGS:+$GOFLAGS }-mod=readonly" GOTELEMETRY=off
     fi
     if ! package_output="$("$go_bin" list "${patterns[@]}" | "$filter")"; then
       echo "Go lint package discovery failed in $module" >&2

@@ -38,6 +38,10 @@ type Selection struct {
 	// BrowserMode is set when the command runs browser stages in a mode of
 	// its own (snapshot_update).
 	BrowserMode string
+	// difference is set for a selection the planner derives from two
+	// aggregates. Its rows and operations are the difference of two compiled
+	// graphs, so preparation settles them once it knows the compile options.
+	difference *AggregateDifference
 }
 
 // Options are the per-invocation facts compilation depends on.
@@ -114,12 +118,32 @@ func Compile(in *Inputs, selection Selection, options Options) (*Graph, error) {
 	if err := c.waitForProducers(); err != nil {
 		return nil, err
 	}
+	c.pinGoFlags()
 	graph := &Graph{Units: c.units}
 	if err := graph.validate(); err != nil {
 		return nil, err
 	}
 	graph.finalize()
 	return graph, nil
+}
+
+// pinGoFlags gives every unit that runs a command the pinned GOFLAGS (G104).
+// A Go unit already runs under the whole pinned Go environment. Any other
+// unit may start a Go command at any depth, and that command must not ask
+// Git for the checkout's state: Git's directory is in no key, and a confined
+// unit cannot read it. A tool that sets GOFLAGS itself extends this value.
+func (c *compiler) pinGoFlags() {
+	for _, unit := range c.units {
+		if unit.Command.Executable == "" {
+			continue
+		}
+		if unit.Command.Environment == nil {
+			unit.Command.Environment = map[string]string{}
+		}
+		if _, set := unit.Command.Environment["GOFLAGS"]; !set {
+			unit.Command.Environment["GOFLAGS"] = c.options.GoEnvironment["GOFLAGS"]
+		}
+	}
 }
 
 type compiler struct {

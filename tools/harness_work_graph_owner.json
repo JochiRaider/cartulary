@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.harness_work_graph_owner.v14",
+  "schema_id": "cartulary.harness_work_graph_owner.v15",
   "capacity_override_input": "CARTULARY_HARNESS_CAPACITY_OVERRIDE",
   "tier_order": [
     "fast",
@@ -61,6 +61,12 @@
       "harness.suite_browser_support",
       "harness.test_catalog_check"
     ]
+  },
+  "aggregate_differences": {
+    "harness.suite_beyond_check": {
+      "aggregate": "ci",
+      "beyond": "check"
+    }
   },
   "target_members": {
     "harness.suite_backend_unit": [
@@ -3910,6 +3916,18 @@
         ],
         "runtime_readiness": "installed_only",
         "tool_id": "cache-impact"
+      },
+      "kind": "policy"
+    },
+    "harness.cache_probe": {
+      "report_key": "cache-probe",
+      "execution": {
+        "type": "node_tool",
+        "prerequisites": [
+          "$(NODE_BIN)"
+        ],
+        "runtime_readiness": "installed_only",
+        "tool_id": "cache-probe"
       },
       "kind": "policy"
     },

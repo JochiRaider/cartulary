@@ -21,7 +21,7 @@ const PlanSchema = "cartulary.harness_runtime_plan.v12"
 var ErrPlan = errors.New("invalid harness runtime plan")
 
 const (
-	manifestSchema       = "cartulary.harness_run_manifest.v3"
+	manifestSchema       = "cartulary.harness_run_manifest.v4"
 	sourceSnapshotSchema = "cartulary.source_snapshot_digest.v2"
 	// makeInputSources is always cleared and never forwarded: a unit must not
 	// inherit the enclosing Make invocation's input provenance.
@@ -87,7 +87,7 @@ func (p *Plan) LaunchEnvironment(u *Unit) map[string]string {
 	return environment
 }
 
-// Manifest is the run manifest (cartulary.harness_run_manifest.v3).
+// Manifest is the run manifest (cartulary.harness_run_manifest.v4).
 type Manifest struct {
 	SchemaID           string             `json:"schema_id"`
 	RunID              string             `json:"run_id"`
@@ -103,8 +103,12 @@ type Manifest struct {
 	GoWorkerBudget     int64              `json:"go_worker_budget"`
 	GraphDigest        string             `json:"graph_digest"`
 	CacheMode          string             `json:"cache_mode"`
-	StartedAt          string             `json:"started_at"`
-	Instrumentation    Instrumentation    `json:"instrumentation"`
+	// ReadBoundary is "enforced", or "off" for a diagnostic run whose units
+	// read the whole checkout (TH-HARNESS-REQ-876). A run with the boundary
+	// off proves nothing a cache record or an evidence reader may use.
+	ReadBoundary    string          `json:"read_boundary"`
+	StartedAt       string          `json:"started_at"`
+	Instrumentation Instrumentation `json:"instrumentation"`
 }
 
 // Instrumentation is the run's instrumentation mode and policy identity.
@@ -188,7 +192,9 @@ type Invocation struct {
 	CacheInputs  map[string][]int
 	CacheOrigins map[string]ClosureOrigins
 	// ReadBoundary is what each confined unit may read inside the checkout.
+	// Unconfined says the run is a diagnostic one that confines no unit.
 	ReadBoundary ReadBoundary
+	Unconfined   bool
 	StartedAt    time.Time
 	// Projections are the targets a command or aggregate graph reports on
 	// besides the selected command itself.
@@ -215,7 +221,7 @@ func Assemble(in *Inputs, graph *Graph, invocation Invocation) (*Plan, error) {
 			SourceDigest:    semanticDigest(map[string]any{"schema_id": sourceSnapshotSchema, "entries": invocation.SourceInputs}, ""),
 			ToolchainDigest: invocation.ToolchainDigest, SystemDigest: invocation.Snapshot.SnapshotDigest,
 			CapabilitySnapshot: invocation.Snapshot, GoWorkerBudget: invocation.GoWorkerBudget, GraphDigest: graph.Digest,
-			CacheMode: invocation.CacheMode, StartedAt: invocation.StartedAt.UTC().Format(time.RFC3339Nano),
+			CacheMode: invocation.CacheMode, ReadBoundary: readBoundaryMode(invocation.Unconfined), StartedAt: invocation.StartedAt.UTC().Format(time.RFC3339Nano),
 			Instrumentation: Instrumentation{Mode: invocation.InstrumentationMode, PolicyDigest: semanticDigest(policy, "")},
 		},
 		InputEnvironment:           invocation.InputEnvironment,
@@ -275,6 +281,14 @@ func (p *Plan) validate() error {
 	}
 	if !slices.Contains([]string{"normal", "cold", "off"}, m.CacheMode) || !slices.Contains([]string{"off", "basic", "raw"}, m.Instrumentation.Mode) {
 		return fail("unknown cache or instrumentation mode")
+	}
+	if m.ReadBoundary != readBoundaryEnforced && m.ReadBoundary != readBoundaryOff {
+		return fail("unknown read boundary mode")
+	}
+	// A run outside the boundary reuses and records nothing, and confines
+	// no unit.
+	if m.ReadBoundary == readBoundaryOff && (m.CacheMode != "off" || len(p.ReadBoundary.Units) != 0) {
+		return fail("a run outside the read boundary uses the cache or confines a unit")
 	}
 	if m.GoWorkerBudget < 1 || m.GoWorkerBudget > m.CapabilitySnapshot.CPUTokens {
 		return fail("Go worker budget %d is outside 1..%d", m.GoWorkerBudget, m.CapabilitySnapshot.CPUTokens)

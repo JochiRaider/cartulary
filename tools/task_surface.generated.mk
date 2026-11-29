@@ -69,6 +69,7 @@ else
   target-plan \
   cache-impact \
   reads-audit \
+  cache-probe \
   explain-run \
   estimate-refresh \
   test-run-status \
@@ -181,7 +182,7 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'fast verification:' \
 	'  make test-fast                      run the narrower local verification loop' \
 	'  make test-slice' \
-	'                                      OWNER=<owner> | SUITE=<suite> run exact owner rows or one named suite' \
+	'                                      OWNER=<owner> | SUITE=<suite> | OPERATION=<operation> run exact owner rows, one named suite or one reusable operation' \
 	'  make test-stress' \
 	'                                      OWNER=<owner> ROWS=<rows> [REPEAT=10] [LOAD=mixed|cpu|io|none] repeat exact owner rows beside a declared synthetic host load' \
 	'  make otel-conformance               run OpenTelemetry source, boundary, and golden-path conformance checks' \
@@ -213,6 +214,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'                                      RANGE=<revision>..<revision> list the cached units a change would re-run' \
 	'  make reads-audit' \
 	'                                      [RUN=1] [DIRECTIVES=<file>:<path>,... | INPUT=<file>] say what each reads directive adds to cache keys, and with RUN=1 whether it is still read' \
+	'  make cache-probe' \
+	'                                      [PROBE=all|<probe>] measure a check after each registered no-op change, then restore the changed file' \
 	'  make explain-run' \
 	'                                      RESULTS_DIR=<root|run-dir> inspect run summary artifacts' \
 	'  make harness-observability-check' \
@@ -273,8 +276,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
 	'release-measure inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), RELEASE_RESULTS_DIR=result_selector (required)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
-	'test-slice inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), JSON=exact_1_bool (default false), OWNER=owner_id (optional), ROWS=row_ids (optional), VITEST_MAX_WORKERS=positive_integer (default 4), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), SUITE=backend-unit|backend-store|backend-integration|backend-process|frontend-unit (optional), SCOPE=all|services (default all), \
-	  CARTULARY_TEST_SERVICES_MODE=owned|attach (default owned), CARTULARY_TEST_SERVICES_SESSION_FILE=path (optional), BROWSER_LANES=positive_integer (default 4), GO_SHUFFLE_SEED=positive_integer (optional)' \
+	'test-slice inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), JSON=exact_1_bool (default false), OWNER=owner_id (optional), ROWS=row_ids (optional), VITEST_MAX_WORKERS=positive_integer (default 4), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), SUITE=backend-unit|backend-store|backend-integration|backend-process|frontend-unit|beyond-check (optional), SCOPE=all|services \
+	  (default all), OPERATION=operation_id (optional), READ_BOUNDARY=enforced|off (default enforced), CARTULARY_TEST_SERVICES_MODE=owned|attach (default owned), CARTULARY_TEST_SERVICES_SESSION_FILE=path (optional), BROWSER_LANES=positive_integer (default 4), GO_SHUFFLE_SEED=positive_integer (optional)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
 	'test-stress inputs: OWNER=owner_id (required), ROWS=row_ids (required), REPEAT=positive_integer (default 10), LOAD=none|cpu|io|mixed (default mixed), CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), HARNESS_DIAGNOSTICS=off|basic|raw (default off)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
@@ -354,6 +357,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  side effects: none' \
 	'reads-audit inputs: DIRECTIVES=semantic_text (optional), INPUT=path (optional), RUN=exact_1_bool (default false), JSON=exact_1_bool (default false), HARNESS_DIAGNOSTICS=off|basic|raw (default off)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
+	'cache-probe inputs: PROBE=semantic_text (default all)' \
+	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset, authored_source_write' \
 	'explain-run inputs: RESULTS_DIR=result_selector (required), RUN_ID=run_id (optional), TARGET=retained_target_name (optional), DETAIL=summary|children|logs|progress|accounting|performance|fixtures|critical-path|estimates|cache (default summary), JSON=exact_1_bool (default false), COMPARE_RESULTS_DIR=result_selector (optional), COMPARISON=equivalent|instrumentation (optional), FIXTURE_THRESHOLD_MS=positive_integer (default 30000), FIXTURE_TOP=positive_integer (default 5), \
 	  VIEW=units|waits|allocations|host-admission (optional), UNIT_ID=semantic_text (optional), OFFSET=nonnegative_integer (optional), LIMIT=positive_integer (optional)' \
 	'  side effects: none' \
@@ -664,5 +669,8 @@ release:
 
 reads-audit:
 	$(Q)$(call RUN_COMMAND_ENTRY,reads-audit,install,DIRECTIVES="$(DIRECTIVES)" HARNESS_DIAGNOSTICS="$(HARNESS_DIAGNOSTICS)" INPUT="$(INPUT)" JSON="$(JSON)" RUN="$(RUN)")
+
+cache-probe:
+	$(Q)$(call RUN_COMMAND_ENTRY,cache-probe,installed,CARTULARY_TEST_RESULTS_DIR="$(CARTULARY_TEST_RESULTS_DIR)" CARTULARY_TEST_RUN_ID="$(CARTULARY_TEST_RUN_ID)")
 
 endif

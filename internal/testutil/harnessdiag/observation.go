@@ -286,7 +286,7 @@ func sample(s selection) (object, error) {
 		return r, rejected("invocation", "opening", "directory_unavailable")
 	}
 	defer directory.Close()
-	manifest, err := readObject(filepath.Join(s.root, "run-manifest.json"), "cartulary.harness_run_manifest.v3", "manifest", true, false)
+	manifest, err := readObject(filepath.Join(s.root, "run-manifest.json"), "cartulary.harness_run_manifest.v4", "manifest", true, false)
 	if err != nil {
 		return r, err
 	}

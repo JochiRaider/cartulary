@@ -2,7 +2,7 @@ import path from "node:path";
 import { constants } from "node:os";
 import { spawn } from "../workspace/child-process.mjs";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
-import { parseStrictJSON } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { CommandFailure } from "./command-failure.mjs";
 import { parseCleanupDiagnostic, withCleanupDiagnostic } from "./cleanup-diagnostic.mjs";
 
