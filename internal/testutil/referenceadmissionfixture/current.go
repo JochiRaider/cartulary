@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func seedMalformedCurrent(t testing.TB, db *sql.DB, kind string) {
 	t.Helper()
 	read := func(path string) map[string]any {
 		t.Helper()
-		b, err := os.ReadFile("../../../" + path)
+		b, err := os.ReadFile(checkout.Path(t, path))
 		if err != nil {
 			t.Fatal(err)
 		}

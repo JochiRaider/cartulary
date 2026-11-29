@@ -14,6 +14,7 @@ type NormalizationWindow = Window & {
 };
 const policySource = readFileSync(
   new URL(
+    //cartulary:reads tools/frontend_visual_normalization.json
     "../../../../../tools/frontend_visual_normalization.json",
     import.meta.url,
   ),

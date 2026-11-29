@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
@@ -36,7 +37,7 @@ func TestEnterpriseSAMLProductionACS_Integration(t *testing.T) {
 	const entity = origin + "/api/v1/auth/saml/signed-local/metadata"
 	const acs = origin + "/api/v1/auth/saml/signed-local/acs"
 	harness := runtime.StartServer(t, appsupport.ServerOptions{
-		Prefix: "signed-saml", TestRouteMode: httptestx.TestRouteModeDisabled,
+		Prefix: "signed-saml", TestRouteMode: appserver.TestRouteModeDisabled,
 		Env: map[string]string{
 			"CARTULARY__APPLICATION__PUBLIC_ORIGIN":                        origin,
 			"CARTULARY__ENTERPRISE_AUTHENTICATION__CLAIMED":                "true",

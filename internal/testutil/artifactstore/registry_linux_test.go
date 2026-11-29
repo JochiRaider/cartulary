@@ -14,16 +14,13 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-)
 
-const repositoryRoot = "../../.."
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+)
 
 func testWorkspace(t *testing.T, env ...string) *Workspace {
 	t.Helper()
-	root, err := filepath.Abs(repositoryRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Root(t)
 	scratch := t.TempDir()
 	// A Go module cache holds read-only files.
 	t.Cleanup(func() { _ = removeTree(scratch) })
@@ -381,6 +378,7 @@ func TestGeneratedMakeDefaultsMatchProducers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	//cartulary:reads tools/task_surface.runtime.generated.mk
 	data, err := os.ReadFile(filepath.Join(w.Root, "tools/task_surface.runtime.generated.mk"))
 	if err != nil {
 		t.Fatal(err)

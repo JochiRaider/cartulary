@@ -8,7 +8,7 @@ import path from "node:path";
 import { parseStrictJSON, validateSchemaSync } from "../../contract/index.mjs";
 import { borrowRuntime } from "../../runtime/session-client.mjs";
 import { inheritedHostLease } from "../../runtime/host-admission.mjs";
-import { readLocalFile } from "../../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { buildSourceSnapshot } from "../../test-catalog/index.mjs";
 import { hostCapacity } from "../../runtime/harness-binary.mjs";
 import { buildReviewProducer, seedReview, checkReview, recipeEnvironment } from "../review-recipes.mjs";
@@ -42,7 +42,7 @@ export class ReviewAdapter {
     let origin = this.input.origin, actors = {};
     if (this.input.mode === "seeded") {
       origin = this.seeded.attached.CARTULARY_WEB_E2E_PUBLIC_ORIGIN;
-      const accounts = JSON.parse(readLocalFile(path.join(this.seeded.privateDirectory, "access.json"))).accounts;
+      const accounts = JSON.parse(readImmutableLocalFile(path.join(this.seeded.privateDirectory, "access.json"))).accounts;
       actors = { admin: accounts[0], empty: accounts[1], viewer: accounts[2], editor: accounts[3] };
     }
     this.browserResourceRefs = new Set();

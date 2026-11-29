@@ -14,69 +14,70 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	platformws "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	evidenceprojection "github.com/JochiRaider/cartulary/internal/modules/evidence/projectionports"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestAttachPublishesWorkbookWebSocketRefresh_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-attach-websocket-refresh", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-attach-websocket-refresh", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-i-07-incident",
 		"incident_key":  "evidence_lifecycle-i-07",
 		"title":         "Evidence attach websocket refresh",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	timelineData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.timeline.v2", map[string]any{
 		"client_txn_id":                   "txn-evidence_lifecycle-i-07-timeline",
 		"timeline.activity_synopsis_text": "WebSocket evidence count target",
 	})
 	timelineRow := timelineData["row"].(map[string]any)
-	timelineRecordID := appsupport.MustUUID(t, timelineRow["record_id"].(string))
+	timelineRecordID := storesupport.MustUUID(t, timelineRow["record_id"].(string))
 	timelineRowVersion := int64(timelineRow["row_version"].(float64))
 	hostData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.hosts.v1", map[string]any{
 		"client_txn_id":     "txn-evidence_lifecycle-i-07-host",
 		"host.display_name": "Evidence host",
 		"host.hostname":     "EVIDENCE-HOST",
 	})
-	hostRecordID := appsupport.MustUUID(t, hostData["row"].(map[string]any)["record_id"].(string))
+	hostRecordID := storesupport.MustUUID(t, hostData["row"].(map[string]any)["record_id"].(string))
 	hostRowVersion := int64(hostData["row"].(map[string]any)["row_version"].(float64))
 	identityData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.identities.v1", map[string]any{
 		"client_txn_id":         "txn-evidence_lifecycle-i-07-identity",
 		"identity.display_name": "Evidence identity",
 		"identity.email":        "evidence.identity@example.test",
 	})
-	identityRecordID := appsupport.MustUUID(t, identityData["row"].(map[string]any)["record_id"].(string))
+	identityRecordID := storesupport.MustUUID(t, identityData["row"].(map[string]any)["record_id"].(string))
 	identityRowVersion := int64(identityData["row"].(map[string]any)["row_version"].(float64))
 	unaffectedTimelineData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.timeline.v2", map[string]any{
 		"client_txn_id":                   "txn-evidence_lifecycle-i-07-unaffected-timeline",
 		"timeline.activity_synopsis_text": "Unrelated timeline row",
 	})
-	unaffectedTimelineID := appsupport.MustUUID(t, unaffectedTimelineData["row"].(map[string]any)["record_id"].(string))
+	unaffectedTimelineID := storesupport.MustUUID(t, unaffectedTimelineData["row"].(map[string]any)["record_id"].(string))
 	unaffectedHostData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.hosts.v1", map[string]any{
 		"client_txn_id":     "txn-evidence_lifecycle-i-07-unaffected-host",
 		"host.display_name": "Unrelated host",
 		"host.hostname":     "UNRELATED-HOST",
 	})
-	unaffectedHostID := appsupport.MustUUID(t, unaffectedHostData["row"].(map[string]any)["record_id"].(string))
+	unaffectedHostID := storesupport.MustUUID(t, unaffectedHostData["row"].(map[string]any)["record_id"].(string))
 	unaffectedIdentityData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.identities.v1", map[string]any{
 		"client_txn_id":         "txn-evidence_lifecycle-i-07-unaffected-identity",
 		"identity.display_name": "Unrelated identity",
 		"identity.email":        "unrelated.identity@example.test",
 	})
-	unaffectedIdentityID := appsupport.MustUUID(t, unaffectedIdentityData["row"].(map[string]any)["record_id"].(string))
+	unaffectedIdentityID := storesupport.MustUUID(t, unaffectedIdentityData["row"].(map[string]any)["record_id"].(string))
 	unregisteredData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.notes.v1", map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-i-07-unregistered-note",
 		"note.title":    "Unregistered projection subject",
 	})
-	unregisteredRecordID := appsupport.MustUUID(t, unregisteredData["row"].(map[string]any)["record_id"].(string))
+	unregisteredRecordID := storesupport.MustUUID(t, unregisteredData["row"].(map[string]any)["record_id"].(string))
 	evidenceData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.evidence.v1", map[string]any{
 		"client_txn_id":  "txn-evidence_lifecycle-i-07-evidence",
 		"evidence.title": "WebSocket evidence",
 	})
-	evidenceRecordID := appsupport.MustUUID(t, evidenceData["row"].(map[string]any)["record_id"].(string))
+	evidenceRecordID := storesupport.MustUUID(t, evidenceData["row"].(map[string]any)["record_id"].(string))
 	if _, err := harness.DB.ExecContext(context.Background(), `
 INSERT INTO record_links (
     incident_id, src_record_id, dst_record_id, link_type, field_key,

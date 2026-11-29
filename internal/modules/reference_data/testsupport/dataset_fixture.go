@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
@@ -102,8 +103,10 @@ func readDatasetMembers(t testing.TB, root string) (envelope.Manifest, map[strin
 	return m, members
 }
 
-func corpusDatasetMembers(t testing.TB, repositoryRoot, name string) (envelope.Manifest, map[string][]byte) {
+func corpusDatasetMembers(t testing.TB, name string) (envelope.Manifest, map[string][]byte) {
 	t.Helper()
+	repositoryRoot := checkout.Root(t)
+	//cartulary:reads fixtures/reference-packs/dataset-v1/catalog.json
 	raw, err := os.ReadFile(filepath.Join(repositoryRoot, "fixtures/reference-packs/dataset-v1/catalog.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +135,7 @@ func corpusDatasetMembers(t testing.TB, repositoryRoot, name string) (envelope.M
 
 func corpusDatasetFixture(t testing.TB, name, version string, now time.Time, keys *referencepackfixture.SigningContext, metadataVersion int64) datasetFixture {
 	t.Helper()
-	m, members := corpusDatasetMembers(t, "../../..", name)
+	m, members := corpusDatasetMembers(t, name)
 	repository := keys.Repository()
 	m.Repository, m.Version, m.Sequence = &repository, version, 1
 	m.SourceIdentifier = "Synthetic lifecycle derivative of the retained factual " + name + " catalog"

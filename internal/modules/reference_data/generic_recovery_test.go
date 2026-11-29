@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
@@ -54,7 +55,7 @@ func runUnregisteredGenericRecovery(t *testing.T, kind string) {
 	}
 	httptestx.RequireSuccessEnvelope(t, postAction(t, source, admin, prefix+"/disable", "generic-recovery-disable", ""), http.StatusOK)
 	source.Server.Close()
-	restored := runtime.CaptureRestoreServer(t, source, appsupport.ServerOptions{Prefix: "generic-recovery-target", TestRouteMode: httptestx.TestRouteModeDisabled})
+	restored := runtime.CaptureRestoreServer(t, source, appsupport.ServerOptions{Prefix: "generic-recovery-target", TestRouteMode: appserver.TestRouteModeDisabled})
 	restoredStorage, err := referenceassembly.NewRootStorage(restored.Server.Config.Roots.TemporaryWork.Path, restored.Server.Config.Roots.ReferencePackStorage.Path)
 	if err != nil {
 		t.Fatal(err)

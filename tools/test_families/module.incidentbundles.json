@@ -98,7 +98,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra"
+      ]
     },
     {
       "row_id": "module.incidentbundles.integration.extension_portability_matrix_and_atomic_import_1b27fc2d91",
@@ -731,7 +734,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/veris"
+      ]
     },
     {
       "row_id": "module.incidentbundles.integration.windows_event_ids_pack_portability_preserves_ind_d31bf11266",
@@ -763,7 +769,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/windows-synthetic"
+      ]
     },
     {
       "row_id": "module.incidentbundles.unit.catalog_requires_the_composed_revisions_source_p_f5281c6d1f",

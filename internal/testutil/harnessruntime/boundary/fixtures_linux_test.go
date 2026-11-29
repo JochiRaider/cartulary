@@ -18,18 +18,19 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/testfailure"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -47,8 +48,7 @@ func TestNativeBorrowedFixturePhysicalLifecycle(t *testing.T) {
 
 func testNativeFixturePhysicalLifecycle(t *testing.T, variants []string) {
 	t.Helper()
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
+	root := checkout.Root(t)
 	env := map[string]string{}
 	for _, entry := range os.Environ() {
 		k, v, ok := strings.Cut(entry, "=")
@@ -227,7 +227,10 @@ process.stdout.write(JSON.stringify(environment));
 			}
 			lease, err := owner.Broker.Acquire(ctx, harnessfixtures.Request{PostgresIsolation: isolation, Services: []string{"object_store", "postgres"}, Capability: capability, UnitID: "boundary", Affinity: "native-physical", BrowserStage: "webserver-backed", RuntimeProfile: "default"})
 			if err != nil {
-				t.Fatal("acquire", err, harnesssession.DescribeCleanupFailure(err))
+				// The fixture's services start outside this test. Their failure
+				// is the fixture's, in its class and reason, not an assertion.
+				t.Log("acquire", err, harnesssession.DescribeCleanupFailure(err))
+				testfailure.FailAcquisition(t, err)
 			}
 			if variant == "borrowed" {
 				if lease.Record().Ownership != "borrowed" {
@@ -263,7 +266,8 @@ process.stdout.write(JSON.stringify(environment));
 						Capability: capability, UnitID: label, Affinity: "native-physical", BrowserStage: "webserver-backed", RuntimeProfile: "default",
 						Preparation: &harnessfixtures.BrowserPreparation{Target: "browser-e2e-webserver-backed", Label: label, DrainTimeout: fmt.Sprint(topology.Reset["backend_drain_timeout_ms"]), Timeout: fmt.Sprint(resetDeadline)}})
 					if err != nil {
-						t.Fatal("consuming physical preparation", err)
+						t.Log("consuming physical preparation", err)
+						testfailure.FailAcquisition(t, err)
 					}
 					if lease.AllocationRef() != allocationRef {
 						t.Fatal("reuse replaced the allocation")
@@ -318,7 +322,8 @@ process.stdout.write(JSON.stringify(environment));
 					}
 					borrow, err := owner.Acquire(ctx, work.Request)
 					if err != nil {
-						t.Fatal("renderer acquisition", err)
+						t.Log("renderer acquisition", err)
+						testfailure.FailAcquisition(t, err)
 					}
 					var attachment map[string]any
 					readSelectedBoundaryJSON(t, borrow.Environment["CARTULARY_RENDERER_ATTACHMENT"], &attachment)

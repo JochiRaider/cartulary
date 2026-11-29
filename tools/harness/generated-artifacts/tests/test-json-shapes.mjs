@@ -7,6 +7,10 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { validateContractFamilyRegistryShape } from "../check-json-shapes.mjs";
 import { validateSchemaSync } from "../../contract/index.mjs";
+// Run directly, this test launches tools as a user would, so it clears the
+// unit's run context and presentation inputs. An aggregator that imports it
+// keeps its own environment.
+if (process.argv[1] === import.meta.filename) await import("../../test-support/standalone-environment.mjs");
 const root = path.resolve(import.meta.dirname, "../../../..");
 export function registerJSONShapeTests() {
   test("public_timezone_projection_boundary: packaged timezone projection excludes backend-only artifacts", () => {
@@ -73,6 +77,7 @@ export function registerJSONShapeTests() {
       "cartulary.harness_work_graph_owner.v10",
       "cartulary.harness_work_graph_owner.v11",
       "cartulary.harness_cache_registry.v2",
+      "cartulary.harness_cache_registry.v4",
       "cartulary.harness_estimate_audit.v1",
       "cartulary.test_family_manifest.v13",
       "cartulary.postgres_fixture_policy_registry.v6",

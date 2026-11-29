@@ -12,9 +12,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -29,14 +31,14 @@ import (
 //     after the incident closes, and commits nothing; a fresh request on the
 //     deleted Indicator is still 409 record_deleted_use_restore.
 func TestIndicatorRoutesReplayFirstAndConcealVisibility_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "indicator-replay-concealment", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "indicator-replay-concealment", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-indicator-replay-concealment-incident",
 		"incident_key":  "IR-IND-REPLAY-CONCEALMENT",
 		"title":         "Indicator replay and concealment",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	createIndicator := func(txn, domain string) uuid.UUID {
 		t.Helper()
 		row := httptestx.RequireSuccessEnvelope(t, childRouteJSON(t, harness, login, http.MethodPost,
@@ -48,7 +50,7 @@ func TestIndicatorRoutesReplayFirstAndConcealVisibility_Integration(t *testing.T
 				"indicator.display_value":  domain,
 			},
 		), http.StatusCreated)["data"].(map[string]any)["row"].(map[string]any)
-		return appsupport.MustUUID(t, row["record_id"].(string))
+		return storesupport.MustUUID(t, row["record_id"].(string))
 	}
 	indicatorID := createIndicator("txn-replay-indicator", "replay-target.example.test")
 	sourceText := "replay-source.example"
@@ -94,7 +96,7 @@ func TestIndicatorRoutesReplayFirstAndConcealVisibility_Integration(t *testing.T
 	committed := []committedRequest{commit("lifecycle append", lifecyclePath(indicatorID), lifecycleBody("txn-replay-append", 1), http.StatusCreated)}
 	capture := commit("observation capture", observationsBySource(sourceID), captureBody("txn-replay-capture", 1, indicatorID), http.StatusCreated)
 	committed = append(committed, capture)
-	observationID := appsupport.MustUUID(t, capture.receipt["observation"].(map[string]any)["observation_id"].(string))
+	observationID := storesupport.MustUUID(t, capture.receipt["observation"].(map[string]any)["observation_id"].(string))
 	committed = append(committed,
 		commit("observation dismiss", observationAction(observationID, "dismiss"), map[string]any{"client_txn_id": "txn-replay-dismiss", "base_row_version": 1}, http.StatusOK),
 		commit("observation restore", observationAction(observationID, "restore"), map[string]any{"client_txn_id": "txn-replay-restore", "base_row_version": 2}, http.StatusOK),

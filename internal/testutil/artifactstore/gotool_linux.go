@@ -40,6 +40,8 @@ type GoTool struct {
 	Env []string
 	// Wrap, when set, wraps the install command, such as in a run step.
 	Wrap func(command []string) []string
+	// Ready, when set, readies the Go toolchain before the first Go command.
+	Ready func() error
 }
 
 // ID names the producer in key records.
@@ -70,10 +72,18 @@ func (t GoTool) installArgs() []string {
 
 // Key digests the pinned module, its module files, the Go settings and this
 // producer.
-func (t GoTool) Key() (string, error) {
+func (t GoTool) Key() (string, error) { return t.KeptKey("") }
+
+// KeptKey is Key, with the Go command's answers kept in directory.
+func (t GoTool) KeptKey(directory string) (string, error) {
 	if t.Name() == "." || t.Version() == "" {
 		return "", fmt.Errorf("go tool %q is not a pinned path@version", t.Module)
 	}
+	build, err := openGoBuild(t.Root, t.Go, t.Env, t.Ready, directory)
+	if err != nil {
+		return "", err
+	}
+	defer build.packages.Save()
 	names := []string{goToolImplementation}
 	if t.ModuleDir != "" {
 		names = append(names, t.ModuleDir+"/go.mod", t.ModuleDir+"/go.sum")
@@ -82,23 +92,17 @@ func (t GoTool) Key() (string, error) {
 		if path.Base(t.Package) != t.Name() {
 			return "", fmt.Errorf("go tool command %s is not named %s", t.Package, t.Name())
 		}
-		closure, err := goClosure(t.Go, filepath.Join(t.Root, filepath.FromSlash(t.ModuleDir)), t.Package, "", t.Env)
+		closure, err := build.files(t.ModuleDir, t.Package, "")
 		if err != nil {
 			return "", err
 		}
-		for _, file := range closure {
-			names = append(names, t.ModuleDir+"/"+file)
-		}
+		names = append(names, closure...)
 	}
-	inputs := map[string]string{}
-	for _, name := range names {
-		digest, err := fileDigest(filepath.Join(t.Root, filepath.FromSlash(name)))
-		if err != nil {
-			return "", err
-		}
-		inputs[name] = digest
+	inputs, err := build.digests(names)
+	if err != nil {
+		return "", err
 	}
-	settings, err := effectiveGoSettings(t.Go, t.Root, t.Env)
+	settings, err := build.packages.Settings(goSettings)
 	if err != nil {
 		return "", err
 	}
@@ -119,6 +123,11 @@ func (t GoTool) Key() (string, error) {
 
 // Build installs the tool into staging.
 func (t GoTool) Build(staging string) error {
+	if t.Ready != nil {
+		if err := t.Ready(); err != nil {
+			return err
+		}
+	}
 	install := append([]string{t.Go}, t.installArgs()...)
 	if t.Wrap != nil {
 		install = t.Wrap(install)
@@ -135,20 +144,4 @@ func (t GoTool) Build(staging string) error {
 		return fmt.Errorf("installing %s produced no executable %s", t.Module, t.Name())
 	}
 	return nil
-}
-
-// effectiveGoSettings reports the Go settings a build reads, after every
-// configuration source has applied.
-func effectiveGoSettings(goExecutable, dir string, env []string) (map[string]string, error) {
-	command := exec.Command(goExecutable, append([]string{"env", "-json"}, goSettings...)...)
-	command.Dir, command.Env = dir, env
-	output, err := command.Output()
-	if err != nil {
-		return nil, fmt.Errorf("go env: %w", err)
-	}
-	var settings map[string]string
-	if err := json.Unmarshal(output, &settings); err != nil {
-		return nil, err
-	}
-	return settings, nil
 }

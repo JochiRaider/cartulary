@@ -15,16 +15,17 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/lifecyclecontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestEvidenceLifecycleSeparateFromBlob_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "evidence_lifecycle-evidence-lifecycle")
-	evidenceOwner := appsupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	harness := storesupport.StartStore(t, "evidence_lifecycle-evidence-lifecycle")
+	evidenceOwner := workbooksupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "evidence_lifecycle-lifecycle@example.test", DisplayName: "EvidenceLifecycle Lifecycle"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-evidence_lifecycle-lifecycle-incident", "IR-P5-LIFECYCLE", "Evidence lifecycle")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-evidence_lifecycle-lifecycle-incident", "IR-P5-LIFECYCLE", "Evidence lifecycle")
 
 	requested := createEvidenceViaOwner(t, evidenceOwner, actor, incident.ID, `{
 		"client_txn_id":"txn-evidence_lifecycle-lifecycle-requested",
@@ -191,10 +192,10 @@ func requireIllegalLifecyclePatch(t testing.TB, owner evidence.MutationContribut
 // inconsistent_machine_state and commits nothing; a patch to a state that
 // satisfies the bridge is the corrective action.
 func TestEvidenceInconsistentBridgeFailsClosedUntilCorrected_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "evidence_lifecycle-evidence-inconsistent")
-	evidenceOwner := appsupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	harness := storesupport.StartStore(t, "evidence_lifecycle-evidence-inconsistent")
+	evidenceOwner := workbooksupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "evidence-inconsistent@example.test", DisplayName: "Evidence Inconsistent"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-evidence-inconsistent-incident", "IR-EVIDENCE-INCONSISTENT", "Evidence inconsistent bridge")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-evidence-inconsistent-incident", "IR-EVIDENCE-INCONSISTENT", "Evidence inconsistent bridge")
 	created := createEvidenceViaOwner(t, evidenceOwner, actor, incident.ID, `{
 		"client_txn_id":"txn-evidence-inconsistent-create",
 		"evidence.title":"Inconsistent bridge",

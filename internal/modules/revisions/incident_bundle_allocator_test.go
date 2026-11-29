@@ -15,8 +15,8 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 type revisionAllocatorHarness struct {
@@ -313,7 +313,7 @@ func newRevisionAllocatorHarness(t testing.TB, suffix string) revisionAllocatorH
 	}
 	t.Cleanup(db.Close)
 	actor := authstoretest.SeedActor(t, db, authstoretest.ActorAttributes{Email: "revisions-allocator-" + uuid.NewString() + "@example.test", DisplayName: "Revisions Allocator"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		db,
 		actor,

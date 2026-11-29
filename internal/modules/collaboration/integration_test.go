@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -468,7 +469,7 @@ func setupSocketIncidentWithAdminID(t testing.TB, runtime *appsupport.Runtime, p
 	harness := runtime.StartServer(t, appsupport.ServerOptions{
 		Prefix:        prefix,
 		Dependencies:  httpapi.DependencySet{},
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	admin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := incidentscenariotest.CreateIncident(t, harness.Server, admin, map[string]any{

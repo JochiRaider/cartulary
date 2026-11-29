@@ -1786,6 +1786,44 @@
         "internal/platform/harnessruntime/*.go"
       ],
       "production_only": true
+    },
+    {
+      "id": "application-server-importers",
+      "match_kind": "exact",
+      "imports": [
+        "github.com/JochiRaider/cartulary/internal/app/server"
+      ],
+      "scan_paths": [
+        "cmd/**",
+        "internal/app/**",
+        "internal/modules/**",
+        "internal/platform/**"
+      ],
+      "allowed_paths": [
+        "cmd/server/**",
+        "internal/modules/imports/*_test.go",
+        "internal/modules/incidentbundles/*_test.go",
+        "internal/modules/networkflow/*_test.go",
+        "internal/modules/recovery/*_test.go",
+        "internal/modules/reference_data/*_test.go",
+        "internal/modules/reporting/*_test.go"
+      ],
+      "production_only": false
+    },
+    {
+      "id": "platform-no-application-test-composition",
+      "match_kind": "subtree",
+      "imports": [
+        "github.com/JochiRaider/cartulary/internal/testutil/appserver",
+        "github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+      ],
+      "scan_paths": [
+        "internal/platform/**"
+      ],
+      "allowed_paths": [
+        "internal/platform/httpapi/extensiondiscovery/routes_service_test.go"
+      ],
+      "production_only": false
     }
   ],
   "go_import_allowlists": [

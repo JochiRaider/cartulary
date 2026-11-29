@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
 )
 
 // A Go binary's key is its import closure: every non-test source and embedded
@@ -58,7 +60,7 @@ func TestGoBinaryKeyCoversItsImportClosure(t *testing.T) {
 		}
 		return k
 	}
-	closure, err := binary.closure()
+	closure, err := binary.Closure()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,13 +103,13 @@ func TestGoBinaryKeyCoversItsImportClosure(t *testing.T) {
 	}
 }
 
-// The key memo (P6-5) answers a key without running Go or Node while
-// everything those commands read is unchanged, and the key is always the one
-// the commands would give.
-func TestGoBinaryKeyMemo(t *testing.T) {
-	defer func(margin time.Duration) { memoSettleMargin = margin }(memoSettleMargin)
-	memoSettleMargin = -time.Hour // every file counts as settled
-	module, memo := t.TempDir(), t.TempDir()
+// While the Go command's answers are kept (P6-5, G94), a key starts no Go
+// command until something those answers were made from changes, and the key
+// is always the one the commands would give.
+func TestGoBinaryKeyFromKeptAnswers(t *testing.T) {
+	defer func(margin time.Duration) { gopackages.SettleMargin = margin }(gopackages.SettleMargin)
+	gopackages.SettleMargin = -time.Hour // every file counts as settled
+	module, answers := t.TempDir(), t.TempDir()
 	write := func(name, content string) {
 		t.Helper()
 		path := filepath.Join(module, filepath.FromSlash(name))
@@ -118,13 +120,13 @@ func TestGoBinaryKeyMemo(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("go.mod", "module example.test/memo\n\ngo 1.22\n")
+	write("go.mod", "module example.test/kept\n\ngo 1.22\n")
 	write("go.sum", "")
 	write("tools/toolchain_pins.json", `{"go_toolchain":"go1.22","cryptographic_module":{"selector":"fixture"}}`)
 	for _, name := range append([]string{producerImplementation}, receiptWriter...) {
 		write(name, "producer and receipt writer\n")
 	}
-	write("app/main.go", "package main\n\nimport \"example.test/memo/data\"\n\nfunc main() { _ = data.Schema }\n")
+	write("app/main.go", "package main\n\nimport \"example.test/kept/data\"\n\nfunc main() { _ = data.Schema }\n")
 	write("data/data.go", "package data\n\nimport \"embed\"\n\n//go:embed schema\nvar Schema embed.FS\n")
 	write("data/schema/one.sql", "create table one();\n")
 	realGo := os.Getenv("GO")
@@ -134,31 +136,39 @@ func TestGoBinaryKeyMemo(t *testing.T) {
 			t.Fatal("the go command is unavailable:", err)
 		}
 	}
-	// Go and Node record each call, so a memo answer is visible.
+	// The Go command records each call, so a kept answer is visible.
 	calls := filepath.Join(t.TempDir(), "calls")
 	tools := t.TempDir()
 	for name, body := range map[string]string{
-		"go":   "#!/bin/sh\necho go >>" + calls + "\nexec " + realGo + " \"$@\"\n",
-		"node": "#!/bin/sh\necho node >>" + calls + "\necho v0.0.0-fixture\n",
+		"go":   "#!/bin/sh\necho \"$1\" >>" + calls + "\nexec " + realGo + " \"$@\"\n",
+		"node": "#!/bin/sh\necho v0.0.0-fixture\n",
 	} {
 		if err := os.WriteFile(filepath.Join(tools, name), []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	binary := GoBinary{Module: module, Package: "./app", Name: "app", Go: filepath.Join(tools, "go"), Node: filepath.Join(tools, "node"), Env: append(os.Environ(), "GOWORK=off")}
-	ran := func() int {
+	readied := 0
+	binary := GoBinary{Module: module, Package: "./app", Name: "app", Go: filepath.Join(tools, "go"), Node: filepath.Join(tools, "node"),
+		Env: append(os.Environ(), "GOWORK=off"), Ready: func() error { readied++; return nil }}
+	ran := func() []string {
 		data, _ := os.ReadFile(calls)
 		_ = os.Remove(calls)
-		return strings.Count(string(data), "\n")
+		return strings.Fields(string(data))
 	}
-	check := func(label string, b GoBinary, memoized bool) string {
+	// check computes the key from the kept answers and says which Go
+	// commands that started.
+	check := func(label string, b GoBinary, commands ...string) string {
 		t.Helper()
-		got, err := b.MemoKey(memo)
+		readied = 0
+		got, err := b.KeptKey(answers)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if commands := ran(); memoized != (commands == 0) {
-			t.Fatalf("%s: memoized %v, but %d commands ran", label, memoized, commands)
+		if started := ran(); !slices.Equal(started, commands) && !(len(started) == 0 && len(commands) == 0) {
+			t.Fatalf("%s: started %v, want %v", label, started, commands)
+		}
+		if want := min(len(commands), 1); readied != want {
+			t.Fatalf("%s: the toolchain was readied %d times, want %d", label, readied, want)
 		}
 		want, err := b.Key()
 		if err != nil {
@@ -166,35 +176,70 @@ func TestGoBinaryKeyMemo(t *testing.T) {
 		}
 		ran()
 		if got != want {
-			t.Fatalf("%s: the memo key %s differs from the key %s", label, got, want)
+			t.Fatalf("%s: the key from kept answers %s differs from the key %s", label, got, want)
 		}
 		return got
 	}
-	base := check("the first key", binary, false)
-	if check("an unchanged closure", binary, true) != base {
-		t.Fatal("the memo changed the key")
+	// The first key finds the environment files, lists main and then the
+	// package it imports, and asks for the settings.
+	base := check("the first key", binary, "env", "list", "list", "env")
+	if check("an unchanged closure", binary) != base {
+		t.Fatal("kept answers changed the key")
 	}
+	// A test file is part of its package's answer and of no build: the
+	// package is listed again and the key stays.
 	write("data/data_test.go", "package data\n")
-	check("a test file", binary, true)
+	if check("a test file", binary, "list") != base || check("a test file, again", binary) != base {
+		t.Fatal("a test file changed the key")
+	}
+	previous := base
 	for _, change := range []struct {
-		label string
-		apply func()
+		label    string
+		apply    func()
+		commands []string
 	}{
 		{"a source edit", func() {
 			write("data/data.go", "package data\n\nimport \"embed\"\n\n//go:embed schema\nvar Schema embed.FS\n\nconst Edited = 1\n")
-		}},
-		{"a file a build constraint excludes", func() { write("data/other.go", "//go:build ignore\n\npackage data\n") }},
-		{"a new file in an embedded directory", func() { write("data/schema/two.sql", "create table two();\n") }},
-		{"a new embedded subdirectory", func() { write("data/schema/more/three.sql", "create table three();\n") }},
-		{"the module requirement", func() { write("go.sum", "example.test/dependency v1.0.0 h1:x=\n") }},
-		{"a workspace file", func() { write("go.work", "go 1.22\n\nuse .\n") }},
+		}, []string{"list"}},
+		{"a new file in an embedded directory", func() { write("data/schema/two.sql", "create table two();\n") }, []string{"list"}},
+		{"a new embedded subdirectory", func() { write("data/schema/more/three.sql", "create table three();\n") }, []string{"list"}},
+		// The checksums are a key input the Go command's answers about
+		// this checkout's packages do not depend on.
+		{"the module requirement", func() { write("go.sum", "example.test/dependency v1.0.0 h1:x=\n") }, nil},
+		// The manifest can select a toolchain and decides every import.
+		{"the module manifest", func() { write("go.mod", "module example.test/kept\n\ngo 1.23\n") }, []string{"list", "list", "env"}},
 	} {
 		change.apply()
-		check(change.label, binary, false)
-		check(change.label+", again", binary, true)
+		key := check(change.label, binary, change.commands...)
+		if key == previous {
+			t.Fatalf("%s did not change the key", change.label)
+		}
+		if check(change.label+", again", binary) != key {
+			t.Fatalf("%s: the kept answers changed the key", change.label)
+		}
+		previous = key
 	}
+	// A file a build constraint excludes changes its package's answer and
+	// no key.
+	write("data/other.go", "//go:build ignore\n\npackage data\n")
+	if check("a file a build constraint excludes", binary, "list") != previous {
+		t.Fatal("an excluded file changed the key")
+	}
+	// Another build environment has its own answers, and leaves these.
 	other := binary
 	other.Env = append(slices.Clone(binary.Env), "GOFLAGS=-tags=other")
-	check("another build environment", other, false)
-	check("the first environment", binary, true)
+	if check("another build environment", other, "env", "list", "list", "env") == previous {
+		t.Fatal("another build environment kept the key")
+	}
+	check("the first environment", binary)
+	// A workspace file can change where modules resolve, so an environment
+	// that reads one checks every answer against it.
+	workspace := binary
+	workspace.Env = slices.DeleteFunc(slices.Clone(binary.Env), func(entry string) bool { return strings.HasPrefix(entry, "GOWORK=") })
+	workspace.Env = append(workspace.Env, "GOWORK=")
+	check("an environment that reads workspace files", workspace, "env", "list", "list", "env")
+	check("an environment that reads workspace files, again", workspace)
+	write("go.work", "go 1.23\n\nuse .\n")
+	check("a workspace file", workspace, "list", "list", "env")
+	check("a workspace file, again", workspace)
 }

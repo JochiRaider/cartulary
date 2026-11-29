@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/google/uuid"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	norm "github.com/JochiRaider/cartulary/internal/gen/networkflowunicode"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowfixtures"
 )
 
@@ -67,7 +68,7 @@ func runFixtureComparison(t *testing.T, id string, revision int, compare func(*n
 		t.Fatal(err)
 	}
 	summary, err := networkflowfixtures.Run(networkflowfixtures.Config{
-		CorpusRoot:   filepath.Join(RepoRoot(t), "fixtures", "network-flow"),
+		CorpusRoot:   checkout.Path(t, "fixtures/network-flow"),
 		EvidenceRoot: evidenceRoot, FixtureID: id, Revision: revision,
 	}, func(bundle *networkflowfixtures.Bundle) error {
 		outcomes, err := compare(bundle)

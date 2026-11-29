@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -22,7 +23,7 @@ import (
 // encoded slash stays inside its segment; undeclared methods and HEAD are
 // enveloped 405s. Discovery is read-only, so no request commits an effect.
 func TestDiscoveryRouteAdmissionOrder_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "discovery-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "discovery-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
 	// A redirect is never followed, so a 3xx would surface as itself.

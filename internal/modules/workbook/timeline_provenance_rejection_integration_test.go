@@ -11,12 +11,13 @@ import (
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 func TestTimelineClipboardProvenanceRejection_Integration(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-provenance-rejection", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-provenance-rejection", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "provenance-rejection-incident", "incident_key": "PROVENANCE-REJECTION", "title": "Provenance rejection"})
 	incidentID := uuid.MustParse(incident["incident_id"].(string))

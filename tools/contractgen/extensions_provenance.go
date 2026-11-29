@@ -32,6 +32,10 @@ var extensionProducerSources = []string{
 	"tools/toolchain_pins.json",
 }
 
+// The generator records the digests of its own producer sources and of the
+// extension contracts.
+//
+//cartulary:reads go.mod go.sum contracts/extensions/index.json contracts/index.json internal/modules/extensions/registryfacts internal/modules/extensions/schemarefs internal/platform/canonicaljson internal/platform/extensioncodec internal/platform/jobs/jobcontract tools/toolchain_pins.json
 func extensionGeneratorSources(root string, indexed map[string]map[string]any) ([]map[string]any, error) {
 	refs := append([]string(nil), extensionProducerSources...)
 	for path := range indexed {

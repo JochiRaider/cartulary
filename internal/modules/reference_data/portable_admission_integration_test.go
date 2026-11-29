@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs/jobcontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,7 +38,8 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 		t.Fatal(err)
 	}
 	r := &incidentReferences{pool: pool, storage: storage, executions: transactions, verifier: &verificationService{referenceDependencies: &referenceDependencies{lifetime: testVerificationLifetime(t), pool: pool, storage: storage, configuration: Configuration{ClockTrusted: true}, limits: DefaultLimits(), now: time.Now}, operations: manager}}
-	raw, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/portable-input.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-input.v1.json
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-input.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +52,8 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 		Bootstrap  string `json:"bootstrap"`
 		Repository string `json:"repository_id"`
 	}
-	trustBytes, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/signed-container.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/signed-container.v1.json
+	trustBytes, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/signed-container.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

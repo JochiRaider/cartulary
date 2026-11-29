@@ -3,11 +3,14 @@ package entities_test
 import (
 	"context"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"net/http"
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	"github.com/google/uuid"
 
@@ -34,14 +37,14 @@ func TestExplicitMergeRoute_Integration(t *testing.T) {
 	t.Run("claim preparation drift", exerciseMergeClaimPreparationDrift)
 	t.Run("reference dependency protection", exerciseMergeReferenceScope)
 	t.Run("entity route failures enforce authentication csrf visibility role and body precedence", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-entity-route-failure-precedence", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-entity-route-failure-precedence", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-route-precedence-incident",
 			"incident_key":  "IR-ROUTE-PRECEDENCE",
 			"title":         "Entity route failure precedence",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalHostRecordID, "Survivor", "SURVIVOR", "", "")
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.DuplicateHostRecordID, "Loser", "LOSER", "", "")
 		timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.RecordID)
@@ -55,10 +58,10 @@ func TestExplicitMergeRoute_Integration(t *testing.T) {
 		}
 		counts := func() failureCounts {
 			return failureCounts{
-				changeSets:      appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID),
-				mutations:       appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations m JOIN change_sets c ON c.change_set_id = m.change_set_id WHERE c.incident_id = $1`, incidentID),
-				idempotencyRows: appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE scope_key IN ($1, $2, $3)`, entitytest.CanonicalHostRecordID.String(), entitytest.DuplicateHostRecordID.String(), entitytest.HostMentionID.String()),
-				hostProjection:  appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM host_grid_projection WHERE incident_id = $1`, incidentID),
+				changeSets:      storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID),
+				mutations:       storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations m JOIN change_sets c ON c.change_set_id = m.change_set_id WHERE c.incident_id = $1`, incidentID),
+				idempotencyRows: storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE scope_key IN ($1, $2, $3)`, entitytest.CanonicalHostRecordID.String(), entitytest.DuplicateHostRecordID.String(), entitytest.HostMentionID.String()),
+				hostProjection:  storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM host_grid_projection WHERE incident_id = $1`, incidentID),
 			}
 		}
 		before := counts()
@@ -113,7 +116,7 @@ func TestExplicitMergeRoute_Integration(t *testing.T) {
 		}
 
 		otherActor := authflowtest.SeedActor(t, harness.DB, authflowtest.ActorAttributes{Email: "entity_linking-route-precedence-other@example.test", DisplayName: "EntityLinking Route Other"})
-		otherIncident := appsupport.CreateIncidentInStore(t, harness.Pool, otherActor, "txn-entity_linking-route-precedence-hidden-incident", "IR-ROUTE-PRECEDENCE-HIDDEN", "Entity route hidden incident")
+		otherIncident := storesupport.CreateIncidentInStore(t, harness.Pool, otherActor, "txn-entity_linking-route-precedence-hidden-incident", "IR-ROUTE-PRECEDENCE-HIDDEN", "Entity route hidden incident")
 		hiddenLoserID := uuid.New()
 		entitytest.SeedHostRecord(t, harness.DB, otherIncident.ID, otherActor.ID, hiddenLoserID, "Hidden loser", "HIDDEN-LOSER", "", "")
 
@@ -134,7 +137,7 @@ func TestExplicitMergeRoute_Integration(t *testing.T) {
 	})
 
 	t.Run("host merge repoints live fan-out and preserves survivor reuse", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03", TestRouteMode: appserver.TestRouteModeDisabled})
 		appsupport.RequireSchemaTables(t, harness.DB, "entity-resolution", "hosts", "identities", "entity_mentions", "record_tags", "assessments")
 
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
@@ -388,7 +391,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("merge conflict exposes both supplied and current versions", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-version-conflict", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-version-conflict", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-03-version-conflict-incident",
@@ -441,7 +444,7 @@ UPDATE hosts h
 	})
 
 	t.Run("host merge collision uses owner precondition detail shape", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-collision-detail", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-collision-detail", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-03-collision-detail-incident",
@@ -565,7 +568,7 @@ VALUES ($1, 'host', 'fqdn', 'blocked-host.corp.example.test', $2)
 	})
 
 	t.Run("merge authorization re-derives current incident role", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-authz", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-authz", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-03-authz-incident",
@@ -603,7 +606,7 @@ UPDATE incident_memberships
 	})
 
 	t.Run("identity merge preserves loser lineage, raw mention text, and current-state readback", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-identity", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-03-identity", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-03-identity-incident",

@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestRestoreRejectsBypassedReferentialIntegrity_Integration(t *testing.T) {
@@ -95,7 +96,8 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 		}
 	})
 	t.Run("canonical endpoint restore admission", func(t *testing.T) {
-		seed, err := os.ReadFile("../../../fixtures/network-flow-validation/v1/restore.sql")
+		//cartulary:reads fixtures/network-flow-validation/v1/restore.sql
+		seed, err := os.ReadFile(checkout.Path(t, "fixtures/network-flow-validation/v1/restore.sql"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +151,8 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 	})
 
 	t.Run("Network Flow rows keep their table", func(t *testing.T) {
-		seed, err := os.ReadFile("../../../fixtures/network-flow-validation/v1/restore.sql")
+		//cartulary:reads fixtures/network-flow-validation/v1/restore.sql
+		seed, err := os.ReadFile(checkout.Path(t, "fixtures/network-flow-validation/v1/restore.sql"))
 		if err != nil {
 			t.Fatal(err)
 		}

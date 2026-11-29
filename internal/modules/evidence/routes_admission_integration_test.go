@@ -13,10 +13,12 @@ import (
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 // TestEvidenceRouteAdmissionOrder_Integration drives the eight Evidence
@@ -29,17 +31,17 @@ import (
 // an effect.
 func TestEvidenceRouteAdmissionOrder_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	admin, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
-	incidentID := appsupport.MustUUID(t, appsupport.CreateIncident(t, harness.Server, admin, map[string]any{
+	incidentID := storesupport.MustUUID(t, appsupport.CreateIncident(t, harness.Server, admin, map[string]any{
 		"client_txn_id": "txn-evidence-admission-order-incident",
 		"incident_key":  "IR-EVIDENCE-ADMISSION-ORDER",
 		"title":         "Evidence route admission order",
 	})["incident_id"].(string))
 	viewerPassword := "EvidenceAdmissionViewer1!"
 	viewer := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence-admission-viewer@example.test", "Evidence Admission Viewer", viewerPassword, false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
 	viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, base, viewer.Email, viewerPassword, nil)
 	outsiderPassword := "EvidenceAdmissionOutsider1!"
 	outsider := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence-admission-outsider@example.test", "Evidence Admission Outsider", outsiderPassword, false, false, true)

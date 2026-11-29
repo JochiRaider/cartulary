@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestSlidevCanonicalSourceV2(t *testing.T) {
@@ -19,7 +21,8 @@ func TestSlidevCanonicalSourceV2(t *testing.T) {
 	t.Run("click state and layout", testSlidevClickState)
 	// This authored contract vector is also consumed by the real Slidev parser.
 	// It contains synthetic product input, never repository documentation.
-	raw, err := os.ReadFile("../../../contracts/reporting/fixtures/slidev-source.v2.json")
+	//cartulary:reads contracts/reporting/fixtures/slidev-source.v2.json
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reporting/fixtures/slidev-source.v2.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

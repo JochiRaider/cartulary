@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/mutationtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
@@ -20,7 +21,7 @@ import (
 
 func TestIncidentLifecycleCloseReopenAuthorizationReplayAndTransitions_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident-lifecycle-close-reopen", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident-lifecycle-close-reopen", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-incident-lifecycle-create",
@@ -123,7 +124,7 @@ func TestIncidentLifecycleCloseReopenAuthorizationReplayAndTransitions_Integrati
 	}
 	// One minute stays after creation and within the admin session lifetime.
 	closeTime := createdAt.UTC().Truncate(time.Second).Add(time.Minute)
-	httptestx.SetClockFixed(t, harness.Server, closeTime)
+	appserver.SetClockFixed(t, harness.Server, closeTime)
 	closeRequest := map[string]any{
 		"base_incident_version": 1,
 		"client_txn_id":         "txn-lifecycle-close",
@@ -179,7 +180,7 @@ func TestIncidentLifecycleCloseReopenAuthorizationReplayAndTransitions_Integrati
 		"client_txn_id": "txn-lifecycle-second-admin", "user_id": secondAdminID, "role": "admin",
 	})
 	reopenTime := closeTime.Add(time.Minute)
-	httptestx.SetClockFixed(t, harness.Server, reopenTime)
+	appserver.SetClockFixed(t, harness.Server, reopenTime)
 	reopenResponse := lifecycleRequest(t, path+"/reopen", map[string]any{
 		"base_incident_version": 2,
 		"client_txn_id":         "txn-lifecycle-reopen",

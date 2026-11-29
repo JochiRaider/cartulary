@@ -85,6 +85,14 @@
       "allowed_consumers": []
     },
     {
+      "key": "go_runner_build_context",
+      "boundary_group": "test_catalog",
+      "paths": [
+        "tools/harness/test-catalog/go-build-context.mjs"
+      ],
+      "allowed_consumers": []
+    },
+    {
       "key": "go_toolchain_readiness",
       "boundary_group": "readiness",
       "paths": [

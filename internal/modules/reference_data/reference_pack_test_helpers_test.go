@@ -26,8 +26,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
@@ -111,7 +113,7 @@ func startReferencePackServer(t *testing.T, runtime *appsupport.Runtime, prefix 
 	return startReferencePackServerWithEnv(t, runtime, prefix, nil)
 }
 func startReferencePackServerWithEnv(t *testing.T, runtime *appsupport.Runtime, prefix string, env map[string]string, barriers ...*appsupport.ReferencePackVerificationBarrier) *appsupport.ServerHarness {
-	return startReferencePackServerConfigured(t, runtime, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: httptestx.TestRouteModeDisabled, Env: env, ConfigureRuntime: func(o *server.Options) {
+	return startReferencePackServerConfigured(t, runtime, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled, Env: env, ConfigureRuntime: func(o *server.Options) {
 		if len(barriers) > 0 {
 			o.ReferenceDataComposition = barriers[0]
 		}
@@ -142,7 +144,8 @@ func referencePackBundle(t testing.TB, options bundleOptions) []byte {
 			Members map[string]string `json:"members"`
 		} `json:"packs"`
 	}
-	b, err := os.ReadFile("../../../contracts/reference-packs/builtins/release.v3.json")
+	//cartulary:reads contracts/reference-packs/builtins/release.v3.json
+	b, err := os.ReadFile(checkout.Path(t, "contracts/reference-packs/builtins/release.v3.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +411,8 @@ type canonicalProfileFixture struct {
 
 func canonicalProfileFixtureFor(t testing.TB, key string) canonicalProfileFixture {
 	t.Helper()
-	raw, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/profiles/" + strings.ReplaceAll(key, ".", "_") + "_valid.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/profiles
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/profiles/"+strings.ReplaceAll(key, ".", "_")+"_valid.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

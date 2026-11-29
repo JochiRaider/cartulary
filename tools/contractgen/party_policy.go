@@ -171,6 +171,7 @@ func validatePartyFieldRegistry(root string, registry partyFieldRegistry) error 
 }
 
 func validatePartyViewClearability(root string, registry partyFieldRegistry) error {
+	//cartulary:reads contracts/view-schemas/cartulary.view.parties.v1.json
 	raw, err := os.ReadFile(filepath.Join(root, "contracts", "view-schemas", "cartulary.view.parties.v1.json"))
 	if err != nil {
 		return fmt.Errorf("read Party view schema: %w", err)

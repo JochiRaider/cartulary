@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
@@ -21,7 +22,8 @@ type contentFixture struct {
 
 func contentFixtureFor(t *testing.T, key string) contentFixture {
 	t.Helper()
-	raw, err := os.ReadFile("../../../../../contracts/reference-pack-fixtures/fixtures/profiles/" + strings.ReplaceAll(key, ".", "_") + "_valid.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/profiles
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/profiles/"+strings.ReplaceAll(key, ".", "_")+"_valid.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

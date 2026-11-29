@@ -9,10 +9,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestRecoveryProjectionClosure(t *testing.T) {
-	source := filepath.Join("..", "..", "contracts", "recovery")
+	source := checkout.Path(t, "contracts", "recovery")
 	copyInputs := func(t *testing.T) string {
 		t.Helper()
 		base := t.TempDir()
@@ -52,7 +54,7 @@ func TestRecoveryProjectionClosure(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := validateRecoveryContractFamily(filepath.Join("..", "..")); err != nil {
+	if err := validateRecoveryContractFamily(checkout.Root(t)); err != nil {
 		t.Fatal(err)
 	}
 	t.Run("coherently rebound unsupported Graph projection", func(t *testing.T) {

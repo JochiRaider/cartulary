@@ -3,9 +3,11 @@ package harnessplan
 import (
 	"encoding/json"
 	"fmt"
-	"path"
+	"maps"
 	"slices"
 	"strings"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
 )
 
 const producerRegistryPath = "tools/harness_producers.json"
@@ -18,6 +20,7 @@ type binaryProducer struct {
 	Directory     string   `json:"directory"`
 	Target        string   `json:"target"`
 	Package       string   `json:"package"`
+	Tags          string   `json:"tags"`
 	Source        string   `json:"source"`
 	ClientSupport string   `json:"client_support"`
 	Inputs        []string `json:"inputs"`
@@ -31,7 +34,7 @@ type binaryProducer struct {
 // generated from join too. The producer registry and the workspace layout
 // say both; nothing is listed by hand. It returns the binaries' package
 // directories.
-func (p *cachePlanner) binaryInputs(ids []string, set map[int]bool) ([]string, error) {
+func (p *cachePlanner) binaryInputs(ids []string, set members) ([]string, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -52,9 +55,11 @@ func (p *cachePlanner) binaryInputs(ids []string, set map[int]bool) ([]string, e
 		if err := json.Unmarshal([]byte(text), into); err != nil {
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
-		p.under(file, set)
+		p.under(file, set, p.origin(OriginRuntimeBinary, file, ""))
 	}
-	var packages []string
+	// Binaries are grouped by build tags: tags decide which files a package
+	// compiles, so each group is its own question to the Go command.
+	tagged := map[string][]string{}
 	for _, id := range ids {
 		index := slices.IndexFunc(p.in.Topology.RuntimeBinaries, func(binary RuntimeBinary) bool { return binary.ID == id })
 		if index < 0 {
@@ -65,27 +70,24 @@ func (p *cachePlanner) binaryInputs(ids []string, set map[int]bool) ([]string, e
 		if producer < 0 || !strings.HasPrefix(registry.Producers[producer].Package, "./") {
 			return nil, fmt.Errorf("runtime binary %s has no Go binary producer", id)
 		}
-		packages = append(packages, strings.TrimSuffix(strings.TrimPrefix(registry.Producers[producer].Package, "./"), "/"))
+		declared := registry.Producers[producer]
+		tagged[declared.Tags] = append(tagged[declared.Tags], strings.TrimSuffix(strings.TrimPrefix(declared.Package, "./"), "/"))
 	}
-	directories, err := p.packageDirectories(dedupe(packages), false)
-	if err != nil {
-		return nil, err
-	}
-	for _, directory := range directories {
-		p.withoutTests(directory, set)
-		// The nearest module's files, the repository root's included, fix
-		// the dependency versions the binary is built with.
-		for module := directory; ; module = path.Dir(module) {
-			if _, ok := p.index(path.Join(module, "go.mod")); ok {
-				p.under(path.Join(module, "go.mod"), set)
-				p.under(path.Join(module, "go.sum"), set)
-				break
-			}
-			if module == "." {
-				break
-			}
+	var directories []string
+	for _, tags := range slices.Sorted(maps.Keys(tagged)) {
+		packages, err := p.packages.Closure(gopackages.Variant{Tags: tags}, dedupe(tagged[tags]), false)
+		if err != nil {
+			return nil, err
+		}
+		for directory, pkg := range packages {
+			p.goFiles(pkg, set, p.origin(OriginRuntimeBinary, directory, ""))
+			// The nearest module's files, the repository root's included,
+			// fix the dependency versions the binary is built with.
+			p.moduleManifests(directory, set)
+			directories = append(directories, directory)
 		}
 	}
+	directories = dedupe(directories)
 	layoutPaths := map[string]string{}
 	for _, entry := range layout.Directories {
 		layoutPaths[entry.ID] = entry.Path
@@ -102,7 +104,7 @@ func (p *cachePlanner) binaryInputs(ids []string, set map[int]bool) ([]string, e
 		}
 		for _, input := range append(slices.Clone(registry.Producers[source].Inputs), embedded.ClientSupport) {
 			if input != "" {
-				p.under(input, set)
+				p.under(input, set, p.origin(OriginRuntimeBinary, strings.TrimSuffix(input, "/"), ""))
 			}
 		}
 	}

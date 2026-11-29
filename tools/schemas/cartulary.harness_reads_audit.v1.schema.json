@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.harness_reads_audit.v1",
+  "description": "One reads audit: what each reads directive path adds to cache keys and, after an audit run, whether anything still reads what it names (TH-HARNESS-REQ-877).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "run_id",
+    "units",
+    "confined_units",
+    "directives",
+    "counts",
+    "audit_runs"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.harness_reads_audit.v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,90}$"
+    },
+    "units": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "confined_units": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "directives": {
+      "type": "array",
+      "maxItems": 16384,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "path",
+          "files",
+          "finding",
+          "units",
+          "rows",
+          "estimated_work_ms",
+          "added",
+          "unconfined",
+          "verdict",
+          "readers"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "finding": {
+            "enum": [
+              "candidate",
+              "redundant",
+              "unobeyed"
+            ]
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "estimated_work_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "unconfined": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "verdict": {
+            "enum": [
+              "",
+              "unused",
+              "needed",
+              "inconclusive"
+            ]
+          },
+          "readers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate",
+        "redundant",
+        "unobeyed",
+        "unused",
+        "needed",
+        "inconclusive"
+      ],
+      "properties": {
+        "candidate": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "redundant": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "unobeyed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "unused": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "needed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "inconclusive": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      }
+    },
+    "audit_runs": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "status",
+          "units",
+          "rows",
+          "directives",
+          "decided"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "directives": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "decided": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        }
+      }
+    }
+  }
+}

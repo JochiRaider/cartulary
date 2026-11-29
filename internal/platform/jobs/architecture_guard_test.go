@@ -7,21 +7,18 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestRemovedJobsSurfacesRemainAbsent_Architecture(t *testing.T) {
 	t.Parallel()
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve architecture guard location")
-	}
 	// The removed API belongs to Jobs. Inspect its declarations; compilation
 	// rejects callers of absent APIs regardless of import aliases or extraction.
 	// An unrelated owner's identically named method is not a Jobs capability.
-	root := filepath.Dir(currentFile)
+	root := checkout.Path(t, "internal/platform/jobs")
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatal(err)
@@ -146,11 +143,7 @@ var lockTakingJobsCalls = map[string]bool{
 
 func TestNoLockTakingJobsCallInsideOwnerTransaction_Architecture(t *testing.T) {
 	t.Parallel()
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve architecture guard location")
-	}
-	modules := filepath.Join(filepath.Dir(currentFile), "..", "..", "modules")
+	modules := checkout.Path(t, "internal/modules")
 	err := filepath.WalkDir(modules, func(path string, entry os.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err

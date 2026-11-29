@@ -40,7 +40,7 @@ func testCleanupBudgetProjection(t *testing.T) {
 				"schema_id": "cartulary.harness_go_failure_diagnostic.v3",
 				"setup":     nil,
 				"cleanup": []any{map[string]any{
-					"schema_id":     "cartulary.harness_test_failure.v4",
+					"schema_id":     "cartulary.harness_test_failure.v5",
 					"failure_class": "harness", "failure_reason": "cleanup_error",
 					"setup_source": "pgtest", "service": "postgres", "readiness_stage": "delete",
 					"attempt_count": 1, "cleanup_outcome": "failed", "phase": "cleanup", "prior_failure": false,

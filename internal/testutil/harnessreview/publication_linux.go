@@ -173,6 +173,7 @@ func inputPath(repository, file string) (string, error) {
 		return "", failure("input_boundary")
 	}
 	// The restriction is an executable projection, never a Markdown dependency.
+	//cartulary:reads tools/executable_input_policy.json
 	data, err := os.ReadFile(filepath.Join(repository, "tools/executable_input_policy.json"))
 	if err != nil {
 		return "", err

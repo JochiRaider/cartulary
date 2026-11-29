@@ -195,7 +195,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra"
+      ]
     },
     {
       "row_id": "module.reporting.integration.execution_payload_boundary",
@@ -740,7 +743,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/veris"
+      ]
     },
     {
       "row_id": "module.reporting.integration.windows_event_ids_snapshots_retain_their_exact_i_7312056cfb",
@@ -771,7 +777,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/windows-synthetic"
+      ]
     },
     {
       "row_id": "module.reporting.measurement.render_progress",

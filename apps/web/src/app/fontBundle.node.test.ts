@@ -21,6 +21,7 @@ async function loadFontBundleModule(): Promise<FontBundleModule> {
     pathToFileURL(
       path.join(
         repoRoot,
+        //cartulary:reads tools/harness/static-analysis/font-bundle-check-cli.mjs
         "tools/harness/static-analysis/font-bundle-check-cli.mjs",
       ),
     ).href

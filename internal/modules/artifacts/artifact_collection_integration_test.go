@@ -9,16 +9,16 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
 func TestArtifactCollectionMutationContractMatrix(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "artifacts-collection-contract")
+	harness := storesupport.StartStore(t, "artifacts-collection-contract")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "artifact-collection-owner@example.test", DisplayName: "Artifact Collection Owner"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,

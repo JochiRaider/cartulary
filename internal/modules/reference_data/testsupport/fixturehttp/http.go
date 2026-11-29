@@ -12,13 +12,14 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 // ImportPackFixture drives public import and Job observation. Callers own
 // fresh runtime state and explicitly choose activation after this staged import.
-func ImportPackFixture(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, fixture testsupport.PortablePackFixture, transaction string) {
+func ImportPackFixture(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, fixture testsupport.PortablePackFixture, transaction string) {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)

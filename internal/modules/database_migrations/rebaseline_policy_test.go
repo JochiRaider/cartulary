@@ -5,10 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 var (
@@ -18,7 +19,7 @@ var (
 )
 
 func TestProductionDDLCatalogStructuralPolicy(t *testing.T) {
-	root := repositoryRoot(t)
+	root := checkout.Root(t)
 	files, err := filepath.Glob(filepath.Join(root, "db", "migrations", "*.sql"))
 	if err != nil {
 		t.Fatal(err)
@@ -221,15 +222,6 @@ $$;
 -- +goose Down
 DROP FUNCTION public.sample_routine();
 `, searchPath, revoke)
-}
-
-func repositoryRoot(t testing.TB) string {
-	t.Helper()
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve repository root")
-	}
-	return filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", ".."))
 }
 
 func containsString(values []string, want string) bool {

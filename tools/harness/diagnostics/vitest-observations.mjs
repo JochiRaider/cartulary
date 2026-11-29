@@ -1,6 +1,6 @@
 import path from "node:path";
 import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 
 export const failureDetailsSchemaID = "cartulary.vitest_failure_details.v3";
 const maxReportBytes = 16 * 1024 * 1024;
@@ -14,7 +14,7 @@ export function diagnosticFailure(message, reason = "artifact_error") {
 
 export function readVitestJSON(file) {
   try {
-    return parseStrictJSON(readLocalFile(file, { maximum: maxReportBytes, privateFile: false, allowReplacement: true }).toString("utf8"));
+    return parseStrictJSON(readReplacedLocalFile(file, { maximum: maxReportBytes, privateFile: false }).toString("utf8"));
   } catch {
     throw diagnosticFailure("Required Vitest diagnostic input is missing, unsafe, oversized, or malformed");
   }

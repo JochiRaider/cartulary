@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -26,7 +27,7 @@ import (
 
 func TestIncidentCreationBootstrapsCreatorAndWorkbookPreferencesHTTPConformance(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-02", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-02", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	createResp := httptestx.DoJSON(
@@ -253,7 +254,7 @@ func TestIncidentCreationBootstrapsCreatorAndWorkbookPreferencesHTTPConformance(
 
 func TestIncidentCreateReturnsStableLocationHeaderHTTPConformance(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-03", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-03", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	createResp := httptestx.DoJSON(
@@ -277,7 +278,7 @@ func TestIncidentCreateReturnsStableLocationHeaderHTTPConformance(t *testing.T) 
 
 func TestIncidentCreateIdempotencyUsesActorAndNormalizedReplayHTTPConformance(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-04", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-04", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	firstActor, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	firstCreate := httptestx.DoJSON(
@@ -355,7 +356,7 @@ func TestIncidentCreateIdempotencyUsesActorAndNormalizedReplayHTTPConformance(t 
 
 func TestMembershipCreateRequiresOneSelectorClosedRolesAndNoInvitationFieldsHTTPConformance(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-06", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-06", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -463,7 +464,7 @@ func TestMembershipCreateRequiresOneSelectorClosedRolesAndNoInvitationFieldsHTTP
 
 func TestMembershipPatchAndDeleteEnforceBaseVersionAndLastAdminGuardHTTPConformance(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-07", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-u-2-07", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -622,7 +623,7 @@ func requireWorkbookSheetRef(t testing.TB, value any, wantID string) {
 // role gate, the query check and the request body (REQ-01-704), with no
 // committed effect.
 func TestIncidentRouteAdmissionOrder_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "incidents-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "incidents-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
 	incidentID := scenariotest.CreateIncident(t, harness.Server, admin, map[string]any{

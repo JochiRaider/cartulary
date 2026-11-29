@@ -6,9 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
-	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"maps"
 	"os"
 	"os/exec"
@@ -19,6 +16,11 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 )
 
 func canonicalFixture(t *testing.T) (*Plan, []map[string]any) {
@@ -233,11 +235,7 @@ func TestRuntimeCanonicalNodeParity(t *testing.T) {
 	if err := os.WriteFile(file, stream, 0600); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root = filepath.Clean(filepath.Join(root, "../../.."))
+	root := checkout.Root(t)
 	node := os.Getenv("NODE_BIN")
 	if node == "" {
 		t.Fatal("Make must select NODE_BIN")

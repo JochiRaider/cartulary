@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
-	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowfixtures"
@@ -24,10 +25,7 @@ func TestNetworkFlowHistoricalTransferPreservesDiagnosticsAndOtherIncidents_Inte
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := filepath.Abs("../../../fixtures/network-flow")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Path(t, "fixtures/network-flow")
 	summary, err := networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: root, EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-004-rejected-rows", Revision: 9}, func(fixture *networkflowfixtures.Bundle) error {
 		source, err := fixture.Read("source/partial-rejection.csv")
 		if err != nil {
@@ -55,7 +53,7 @@ func TestNetworkFlowHistoricalTransferPreservesDiagnosticsAndOtherIncidents_Inte
 		}
 		runtime := appsupport.StartRuntime(t)
 		start := func(prefix string) *appsupport.ServerHarness {
-			return runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{
+			return runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{
 				"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED":                "true",
 				"CARTULARY__NETWORK_FLOW_ACTIVITY__KEY_RING_MANIFEST_PATH": fixtures.Path("network-flow", "key-rings.json"),
 				"CARTULARY_SECRET_TEST_NETWORK_FLOW_CURSOR":                "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",

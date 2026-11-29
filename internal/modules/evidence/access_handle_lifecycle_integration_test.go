@@ -3,25 +3,28 @@ package evidence_test
 // Evidence access-handle lifecycle contracts.
 import (
 	"context"
-	"github.com/google/uuid"
 	"net/http"
 	"testing"
 
+	"github.com/google/uuid"
+
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestHandleRedeemInvalidatesOnCurrentStateLoss_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-handle-redeem-invalidates", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-handle-redeem-invalidates", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-i-03-incident",
 		"incident_key":  "evidence_lifecycle-i-03",
 		"title":         "Evidence handle invalidation",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	activeLogin := login
 	activeAdminID := adminID
@@ -45,9 +48,9 @@ DELETE FROM incident_memberships
 			"handle_not_found_or_revoked",
 		)
 
-		appsupport.SeedMembershipSQL(t, harness.DB, activeIncidentID, activeAdminID, "admin", activeAdminID)
+		storesupport.SeedMembershipSQL(t, harness.DB, activeIncidentID, activeAdminID, "admin", activeAdminID)
 		otherUser := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence_lifecycle-i-03-other@example.test", "EvidenceLifecycle Other", "EvidenceLifecycleOther1!", false, false, true)
-		appsupport.SeedMembershipSQL(t, harness.DB, activeIncidentID, otherUser.ID, "admin", activeAdminID)
+		storesupport.SeedMembershipSQL(t, harness.DB, activeIncidentID, otherUser.ID, "admin", activeAdminID)
 		otherLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, "evidence_lifecycle-i-03-other@example.test", "EvidenceLifecycleOther1!", nil)
 		httptestx.RequireErrorEnvelope(t,
 			httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+handle["href"].(string), nil, httptestx.WithCookies(otherLogin.Session)),
@@ -98,7 +101,7 @@ DELETE FROM incident_memberships
 				recordID := uuid.New()
 				seedEvidenceRecord(t, harness, activeIncidentID, activeAdminID, recordID)
 				attachData := attachUploadedBlobWithMetadata(t, harness, activeLogin, activeIncidentID, recordID, []byte("evidence_lifecycle invalidation"), "invalidate.txt", "text/plain", "txn-"+recordID.String()+"-blob", "txn-"+recordID.String()+"-attach")
-				objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+				objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 				handle := issueEvidenceHandle(t, harness, activeLogin, recordID, endpoint)
 				scenario.mutate(recordID, objectBlobID)
 				requireEvidenceAccessUnavailableReason(t,

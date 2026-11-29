@@ -3,6 +3,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { validateSchemaSync } from "../../contract/index.mjs";
 
+//cartulary:reads tools/harness/fixtures/timeline-investigation/recipe.json tools/harness/fixtures/timeline-investigation/expectations.json contracts/view-schemas/cartulary.view.timeline.v2.json
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
 export const timelineRecipe = read("./recipe.json");
 export const timelineExpectations = read("./expectations.json");

@@ -22,12 +22,16 @@ type Failure struct {
 	Class  string   `json:"failure_class"`
 	Reason string   `json:"failure_reason"`
 	Refs   []string `json:"artifact_refs,omitempty"`
-	Cause  error    `json:"-"`
+	// Service is the service a suite start failed on, as its validated service
+	// scope names it; empty when the failure concerns no single service.
+	Service string `json:"-"`
+	Cause   error  `json:"-"`
 }
 
 func (f *Failure) Error() string                    { return f.Class + "/" + f.Reason }
 func (f *Failure) Unwrap() error                    { return f.Cause }
 func (f *Failure) HarnessFailure() (string, string) { return f.Class, f.Reason }
+func (f *Failure) FailedService() string            { return f.Service }
 func (f *Failure) ArtifactReferences() []string     { return slices.Clone(f.Refs) }
 func fixtureFailure(err error) error {
 	if err == nil {

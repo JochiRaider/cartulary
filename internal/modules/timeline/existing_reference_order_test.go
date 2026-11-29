@@ -14,6 +14,7 @@ import (
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
@@ -21,7 +22,7 @@ import (
 )
 
 func exerciseTimelineExistingReferenceOrder(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "existing-reference-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "existing-reference-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	incidentText := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "existing-reference-order", "incident_key": "IR-EXISTING-REFERENCE-ORDER", "title": "Existing reference order"})["incident_id"].(string)
 	incident := uuid.MustParse(incidentText)

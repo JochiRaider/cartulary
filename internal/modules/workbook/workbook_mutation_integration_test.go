@@ -13,21 +13,23 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestPartiesSurface_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-parties-surface", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-parties-surface", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-entity_linking-parties-surface-incident",
 		"incident_key":  "IR-ENTITY-LINKING-PARTIES",
 		"title":         "Record relationships parties surface",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	beforeRecords := countIncidentRecords(t, harness, incidentID)
 	beforeProjection := countViewRows(t, harness, adminLogin, incidentID, "cartulary.view.parties.v1")
@@ -66,7 +68,7 @@ func TestPartiesSurface_Integration(t *testing.T) {
 		"party.primary_email": " legal@example.test ",
 	})
 	partyRow := partyData["row"].(map[string]any)
-	partyID := appsupport.MustUUID(t, partyRow["record_id"].(string))
+	partyID := storesupport.MustUUID(t, partyRow["record_id"].(string))
 	requireCellValue(t, partyRow, "party.display_name", "Acme Legal")
 	requireCellValue(t, partyRow, "party.party_kind", "organization")
 
@@ -101,13 +103,13 @@ SELECT status_code, response_json
 			{"field_key": "party.notes", "value": "new current value"},
 		},
 	})
-	changeSetsBeforeReplay := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID)
+	changeSetsBeforeReplay := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID)
 	replayResponse := doWorkbookJSON(t, harness, adminLogin, http.MethodPatch, uuid.Nil, "", partyID, patchRequest)
 	replayData := httptestx.RequireSuccessEnvelope(t, replayResponse, http.StatusOK)["data"].(map[string]any)
 	if !reflect.DeepEqual(replayData, firstPatchData) {
 		t.Fatalf("Party replay data changed with current state: got %#v want %#v", replayData, firstPatchData)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID); got != changeSetsBeforeReplay {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID); got != changeSetsBeforeReplay {
 		t.Fatalf("Party replay appended change set: got %d want %d", got, changeSetsBeforeReplay)
 	}
 	var storedStatusAfter int
@@ -140,21 +142,21 @@ SELECT status_code, response_json
 }
 
 func TestWorkbook_EvidenceMutations(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-evidence-mutations", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-evidence-mutations", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook-evidence-incident",
 		"incident_key":  "IR-WORKBOOK-EVIDENCE",
 		"title":         "Workbook evidence mutations",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	partyData := requireWorkbookCreate(t, harness, adminLogin, incidentID, "cartulary.view.parties.v1", map[string]any{
 		"client_txn_id":      "txn-workbook-evidence-party-create",
 		"party.display_name": "Forensics Vendor",
 		"party.party_kind":   "organization",
 	})
-	partyID := appsupport.MustUUID(t, partyData["row"].(map[string]any)["record_id"].(string))
+	partyID := storesupport.MustUUID(t, partyData["row"].(map[string]any)["record_id"].(string))
 
 	beforeMinimumFailures := countIncidentRecords(t, harness, incidentID)
 	blankEvidence := doWorkbookJSON(t, harness, adminLogin, http.MethodPost, incidentID, "cartulary.view.evidence.v1", uuid.Nil, map[string]any{
@@ -175,13 +177,13 @@ func TestWorkbook_EvidenceMutations(t *testing.T) {
 		"incident_key":  "IR-WORKBOOK-EVIDENCE-OTHER",
 		"title":         "Workbook evidence other incident",
 	})
-	otherIncidentID := appsupport.MustUUID(t, otherIncident["incident_id"].(string))
+	otherIncidentID := storesupport.MustUUID(t, otherIncident["incident_id"].(string))
 	foreignPartyData := requireWorkbookCreate(t, harness, adminLogin, otherIncidentID, "cartulary.view.parties.v1", map[string]any{
 		"client_txn_id":      "txn-workbook-evidence-foreign-party-create",
 		"party.display_name": "Foreign Collector",
 		"party.party_kind":   "person",
 	})
-	foreignPartyID := appsupport.MustUUID(t, foreignPartyData["row"].(map[string]any)["record_id"].(string))
+	foreignPartyID := storesupport.MustUUID(t, foreignPartyData["row"].(map[string]any)["record_id"].(string))
 	deletedPartyID := uuid.New()
 	seedRecordEnvelope(t, harness, incidentID, adminUserID, deletedPartyID, "party")
 	execSeed(t, harness, `
@@ -227,7 +229,7 @@ VALUES ($1, $2, 'Deleted Party', 'person')
 		"evidence.collector_party_id":   partyID.String(),
 	})
 	evidenceRow := evidenceData["row"].(map[string]any)
-	evidenceID := appsupport.MustUUID(t, evidenceRow["record_id"].(string))
+	evidenceID := storesupport.MustUUID(t, evidenceRow["record_id"].(string))
 	requireCellValue(t, evidenceRow, "evidence.title", "Endpoint package")
 	requireCellValue(t, evidenceRow, "evidence.storage_ref", "s3://case/pkg")
 	requireCellValue(t, evidenceRow, "evidence.lifecycle_state", "requested")
@@ -271,14 +273,14 @@ VALUES ($1, $2, 'Deleted Party', 'person')
 }
 
 func TestCoordinationDefaults_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-coordination-defaults", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-coordination-defaults", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-entity_linking-coordination-defaults-incident",
 		"incident_key":  "IR-ENTITY-LINKING-COORD-DEFAULTS",
 		"title":         "Record relationships coordination defaults",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	commBody := map[string]any{"client_txn_id": "txn-entity_linking-comm-defaults-conformance", "comm_log.comm_type": "briefing", "comm_log.audience": "leadership", "comm_log.channel_or_meeting": "Bridge", "comm_log.summary": "Support communication"}
 	commConformanceData := requireWorkbookCreate(t, harness, adminLogin, incidentID, "cartulary.view.comm_log.v1", commBody)
@@ -321,7 +323,7 @@ func TestCoordinationDefaults_Integration(t *testing.T) {
 		"comm_log.summary":            "Initial coordination update",
 	})
 	commRow := commData["row"].(map[string]any)
-	commID := appsupport.MustUUID(t, commRow["record_id"].(string))
+	commID := storesupport.MustUUID(t, commRow["record_id"].(string))
 	requireNonEmptyCellValue(t, commRow, "comm_log.timestamp_utc")
 	requireCollectionItemCount(t, commRow, "comm_log.decision_ids", 0)
 	requireCollectionItemCount(t, commRow, "comm_log.action_task_ids", 0)
@@ -447,14 +449,14 @@ func TestCoordinationDefaults_Integration(t *testing.T) {
 }
 
 func TestCoordinationCollections_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-coordination-mutations", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-coordination-mutations", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook-coordination-incident",
 		"incident_key":  "IR-WORKBOOK-MUTATE",
 		"title":         "Workbook coordination mutations",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	beforePartyFailureRecords := countIncidentRecords(t, harness, incidentID)
 	beforeInvalidPartyState := snapshotWorkbookState(t, harness, adminLogin, incidentID, "cartulary.view.parties.v1")
@@ -475,7 +477,7 @@ func TestCoordinationCollections_Integration(t *testing.T) {
 		"party.primary_email": " legal@example.test ",
 	})
 	partyRow := partyData["row"].(map[string]any)
-	partyID := appsupport.MustUUID(t, partyRow["record_id"].(string))
+	partyID := storesupport.MustUUID(t, partyRow["record_id"].(string))
 	requireCellValue(t, partyRow, "party.display_name", "Acme Legal")
 	requireCellValue(t, partyRow, "party.party_kind", "organization")
 
@@ -496,7 +498,7 @@ func TestCoordinationCollections_Integration(t *testing.T) {
 		"comm_log.attendee_party_ids": collectionActions(addPartyRef(partyID)),
 	})
 	commRow := commData["row"].(map[string]any)
-	commID := appsupport.MustUUID(t, commRow["record_id"].(string))
+	commID := storesupport.MustUUID(t, commRow["record_id"].(string))
 	requireCellValue(t, commRow, "comm_log.comm_type", "briefing")
 	requireCollectionItemCount(t, commRow, "comm_log.decision_ids", 1)
 	requireCollectionItemCount(t, commRow, "comm_log.action_task_ids", 1)
@@ -590,13 +592,13 @@ func TestCoordinationCollections_Integration(t *testing.T) {
 		"incident_key":  "IR-WORKBOOK-MUTATE-OTHER",
 		"title":         "Workbook coordination other incident",
 	})
-	otherIncidentID := appsupport.MustUUID(t, otherIncident["incident_id"].(string))
+	otherIncidentID := storesupport.MustUUID(t, otherIncident["incident_id"].(string))
 	foreignPartyData := requireWorkbookCreate(t, harness, adminLogin, otherIncidentID, "cartulary.view.parties.v1", map[string]any{
 		"client_txn_id":      "txn-workbook-foreign-party-create",
 		"party.display_name": "Foreign Party",
 		"party.party_kind":   "person",
 	})
-	foreignPartyID := appsupport.MustUUID(t, foreignPartyData["row"].(map[string]any)["record_id"].(string))
+	foreignPartyID := storesupport.MustUUID(t, foreignPartyData["row"].(map[string]any)["record_id"].(string))
 	beforeForeignPartyRefState := snapshotWorkbookState(t, harness, adminLogin, incidentID, "cartulary.view.comm_log.v1")
 	beforeForeignPartyRefStateOther := snapshotWorkbookState(t, harness, adminLogin, otherIncidentID, "cartulary.view.parties.v1")
 	foreignPartyRef := doWorkbookJSON(t, harness, adminLogin, http.MethodPatch, uuid.Nil, "", commID, map[string]any{
@@ -655,7 +657,7 @@ func TestCoordinationCollections_Integration(t *testing.T) {
 		"lesson.evidence_refs":      collectionActions(addRecordRef(evidenceID)),
 	})
 	lessonRow := lessonData["row"].(map[string]any)
-	lessonID := appsupport.MustUUID(t, lessonRow["record_id"].(string))
+	lessonID := storesupport.MustUUID(t, lessonRow["record_id"].(string))
 	requireCellValue(t, lessonRow, "lesson.summary", "Preserve VPN logs earlier")
 	requireCellValue(t, lessonRow, "lesson.owner_user_id", adminUserID.String())
 	requireCellValue(t, lessonRow, "lesson.closure_state", "open")
@@ -676,14 +678,14 @@ func TestCoordinationCollections_Integration(t *testing.T) {
 }
 
 func TestWorkbook_NotesTasksAndDecisionsMutations(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-notes-tasks-decisions-mutations", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-notes-tasks-decisions-mutations", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook-required-surfaces-incident",
 		"incident_key":  "IR-WORKBOOK-REQUIRED-MUTATE",
 		"title":         "Workbook required surface mutations",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	beforeNoteFailures := countIncidentRecords(t, harness, incidentID)
 	blankNote := doWorkbookJSON(t, harness, adminLogin, http.MethodPost, incidentID, "cartulary.view.notes.v1", uuid.Nil, map[string]any{
@@ -706,7 +708,7 @@ func TestWorkbook_NotesTasksAndDecisionsMutations(t *testing.T) {
 		"note.tags":     collectionActions(addToken(" Investigation "), addToken("Investigation")),
 	})
 	noteRow := noteData["row"].(map[string]any)
-	noteID := appsupport.MustUUID(t, noteRow["record_id"].(string))
+	noteID := storesupport.MustUUID(t, noteRow["record_id"].(string))
 	requireCellValue(t, noteRow, "note.title", "Analyst note")
 	requireCollectionItemCount(t, noteRow, "note.tags", 1)
 	noteReplay := doWorkbookJSON(t, harness, adminLogin, http.MethodPost, incidentID, "cartulary.view.notes.v1", uuid.Nil, map[string]any{
@@ -736,7 +738,7 @@ func TestWorkbook_NotesTasksAndDecisionsMutations(t *testing.T) {
 		"party.party_kind":   "person",
 	})
 	partyRow := partyData["row"].(map[string]any)
-	partyID := appsupport.MustUUID(t, partyRow["record_id"].(string))
+	partyID := storesupport.MustUUID(t, partyRow["record_id"].(string))
 
 	confidenceSupportRef := doWorkbookJSON(t, harness, adminLogin, http.MethodPost, incidentID, "cartulary.view.decisions.v1", uuid.Nil, map[string]any{
 		"client_txn_id":          "txn-workbook-decision-confidence-rejected",
@@ -786,7 +788,7 @@ func TestWorkbook_NotesTasksAndDecisionsMutations(t *testing.T) {
 		"decision.affected_record_ids": collectionActions(addRecordRef(supportID), addRecordRef(supportID)),
 	})
 	decisionRow := decisionData["row"].(map[string]any)
-	decisionID := appsupport.MustUUID(t, decisionRow["record_id"].(string))
+	decisionID := storesupport.MustUUID(t, decisionRow["record_id"].(string))
 	requireCellValue(t, decisionRow, "decision.status", "proposed")
 	requireCellValue(t, decisionRow, "decision.owner_user_id", adminUserID.String())
 	requireCollectionItemCount(t, decisionRow, "decision.support_refs", 1)
@@ -825,7 +827,7 @@ func TestWorkbook_NotesTasksAndDecisionsMutations(t *testing.T) {
 		"task.requester_party_text": "Incident Commander",
 	})
 	taskRow := taskData["row"].(map[string]any)
-	taskID := appsupport.MustUUID(t, taskRow["record_id"].(string))
+	taskID := storesupport.MustUUID(t, taskRow["record_id"].(string))
 	requireCellValue(t, taskRow, "task.status", "open")
 	requireCellValue(t, taskRow, "task.owner_user_id", adminUserID.String())
 	requireCellValue(t, taskRow, "task.priority", "normal")

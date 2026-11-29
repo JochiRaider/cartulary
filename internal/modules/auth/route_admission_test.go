@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -87,7 +88,7 @@ func TestAuthRouteAdmissionOrder_Integration(t *testing.T) {
 		server, db := startEnterpriseServer(t, runtime, "auth-admission-order")
 		defer db.Close()
 		base := server.HTTP.URL
-		start := httptestx.SetClockFixed(t, server, time.Date(2026, time.November, 19, 9, 0, 0, 0, time.UTC))
+		start := appserver.SetClockFixed(t, server, time.Date(2026, time.November, 19, 9, 0, 0, 0, time.UTC))
 		seedLocalUserFlags(t, db, "admission-admin@example.test", "Admission Admin", "AdmissionAdmin1!", false, true, true)
 		memberID := seedLocalUserFlags(t, db, "admission-member@example.test", "Admission Member", "AdmissionMember1!", false, false, true)
 		seedLocalUser(t, db, "admission-setup@example.test", "Admission Setup", "AdmissionSetup1!", true)
@@ -255,8 +256,8 @@ func TestAuthRouteAdmissionOrder_Integration(t *testing.T) {
 			httptestx.RequireErrorEnvelope(t, send(t, http.MethodPost, "/api/v1/auth/mfa/totp/begin", beginBody, nil, httptestx.WithCookies(member.Session)), http.StatusForbidden, "csrf_verification_failed")
 			// An expired token is rejected with its reason before the route.
 			expiredToken := flowtest.RequireBootstrapLogin(t, http.DefaultClient, base, "admission-setup@example.test", "AdmissionSetup1!")
-			httptestx.SetClockFixed(t, server, start.Add(11*time.Minute))
-			defer httptestx.SetClockFixed(t, server, start)
+			appserver.SetClockFixed(t, server, start.Add(11*time.Minute))
+			defer appserver.SetClockFixed(t, server, start)
 			for _, path := range []string{"/api/v1/auth/mfa/totp/begin", "/api/v1/auth/credential-state"} {
 				method := http.MethodPost
 				if strings.HasSuffix(path, "credential-state") {
@@ -304,8 +305,8 @@ func TestAuthRouteAdmissionOrder_Integration(t *testing.T) {
 
 		t.Run("only session inspection is not qualifying activity", func(t *testing.T) {
 			login := querySessionRow(t, db, memberID)
-			httptestx.SetClockFixed(t, server, start.Add(5*time.Minute))
-			defer httptestx.SetClockFixed(t, server, start)
+			appserver.SetClockFixed(t, server, start.Add(5*time.Minute))
+			defer appserver.SetClockFixed(t, server, start)
 			httptestx.RequireSuccessEnvelope(t, send(t, http.MethodGet, "/api/v1/auth/session", nil, &member), http.StatusOK)
 			if after := querySessionRow(t, db, memberID); !after.lastQualifyingActivityAt.Equal(login.lastQualifyingActivityAt) || !after.idleExpiresAt.Equal(login.idleExpiresAt) {
 				t.Fatalf("session inspection slid idle expiry: before=%v after=%v", login.idleExpiresAt, after.idleExpiresAt)

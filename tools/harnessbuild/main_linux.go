@@ -91,7 +91,7 @@ func produce(store, rootsFile string, controls artifactstore.Controls, ids, args
 		return errors.Join(registryErr, err)
 	}
 	// The Go toolchain is readied once, before the first Go command; a Go
-	// binary whose key and root the store answers runs none.
+	// producer whose key and root the store answers runs none.
 	workspace.GoReady = sync.OnceValue(ensureGoToolchain)
 	if store == "" {
 		if store, err = workspace.Directory("artifact_store"); err != nil {
@@ -131,7 +131,12 @@ func produce(store, rootsFile string, controls artifactstore.Controls, ids, args
 			declarations = append(declarations, d)
 		}
 	}
-	if slices.ContainsFunc(declarations, func(d artifactstore.Declaration) bool { return d.IsGo() && d.Kind != "go_binary" }) {
+	// A producer keyed through the store readies the toolchain before its
+	// own first Go command; the renderer's packaging and the release
+	// inventory start Go from scripts, so they are readied here.
+	if slices.ContainsFunc(declarations, func(d artifactstore.Declaration) bool {
+		return d.Kind == "report_renderer" || d.Kind == "release_inventory"
+	}) {
 		if err := workspace.GoReady(); err != nil {
 			return err
 		}

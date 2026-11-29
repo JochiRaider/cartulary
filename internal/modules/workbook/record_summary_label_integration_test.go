@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -24,7 +25,7 @@ var recordLabelUUIDPattern = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-
 // changed label appears on the referring row's next read. The expected labels
 // are authored here, independently of the label owner.
 func TestRecordRefLabelsServeLinkedRecordSummary_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-record-ref-labels", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-record-ref-labels", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "record-ref-labels-incident",

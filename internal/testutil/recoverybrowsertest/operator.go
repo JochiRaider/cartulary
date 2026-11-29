@@ -19,10 +19,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/childenv"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
-	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
 // The fixture consumes the declared production operator. It never builds a
@@ -102,7 +102,7 @@ func runOperator(ctx context.Context, runtimeEnv map[string]string, args ...stri
 			set[key] = value
 		}
 	}
-	root, err := suiteservices.FindRepoRoot()
+	root, err := checkout.Find()
 	if err != nil {
 		return result, err
 	}

@@ -12,19 +12,19 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/testdeadline"
 )
 
 func TestConcurrentIndicatorFindOrCreateConvergesOnOneActiveIdentity_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "indicators-concurrent-identity")
+	harness := storesupport.StartStore(t, "indicators-concurrent-identity")
 	application := newIndicatorTestApplication(t, harness.DB, revisionsupport.MustAppender(t))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "indicator-concurrency@example.test", DisplayName: "Indicator Concurrency"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-indicator-concurrency-incident", "IR-IND-CONCURRENCY", "Indicator identity convergence")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-indicator-concurrency-incident", "IR-IND-CONCURRENCY", "Indicator identity convergence")
 
 	firstTx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -125,10 +125,10 @@ func TestConcurrentIndicatorCreateReceipts_Integration(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := testdeadline.Context(t)
 			defer cancel()
-			harness := appsupport.StartStore(t, "indicator-create-receipts")
+			harness := storesupport.StartStore(t, "indicator-create-receipts")
 			application := newIndicatorTestApplication(t, harness.DB, revisionsupport.MustAppender(t))
 			actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "create-race@example.test", DisplayName: "Create race"})
-			incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-create-race-incident", "IR-CREATE-RACE", "Create receipts")
+			incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-create-race-incident", "IR-CREATE-RACE", "Create receipts")
 			// Hold identity ownership with an uncommitted participant. Rolling it back
 			// releases both direct requests onto an identity that does not yet exist.
 			gate, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
@@ -231,7 +231,7 @@ func mustCreateRowJSON(t testing.TB, result indicators.CreateResult) []byte {
 	return body
 }
 
-func waitForTransactionLock(t testing.TB, harness *appsupport.StoreHarness, processID uint32) {
+func waitForTransactionLock(t testing.TB, harness *storesupport.StoreHarness, processID uint32) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {

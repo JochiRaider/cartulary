@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/sourcecheck"
 )
 
@@ -77,7 +77,7 @@ func TestRuntimeGoFilesDoNotImportRevisionsSupport(t *testing.T) {
 
 func runtimeGoImportOffenders(t *testing.T, importPathPrefix string) []string {
 	t.Helper()
-	files, err := runtimeImports(os.DirFS(filepath.Join("..", "..", "..")))
+	files, err := runtimeImports(os.DirFS(checkout.Root(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,4 +107,64 @@ func importOffenders(files []sourcecheck.FileImports, prefix string) []string {
 		}
 	}
 	return offenders
+}
+
+// readsDirectiveMarker starts a harness reads directive: the declaration of a
+// repository file that test code, test support or a tool reads at run time.
+// Runtime Go files hold none. What a product binary reads is its
+// configuration, never an input of the test harness.
+const readsDirectiveMarker = "//cartulary:reads"
+
+func TestRuntimeGoFilesHoldNoReadsDirective(t *testing.T) {
+	t.Run("scanner fixtures", func(t *testing.T) {
+		directive := readsDirectiveMarker + " contracts\n"
+		fixture := fstest.MapFS{
+			"cmd/a/main.go":                          {Data: []byte("package main\n\nfunc main() {\n\t" + directive + "}\n")},
+			"internal/platform/x/quoted.go":          {Data: []byte("package x\n\nconst marker = \"" + readsDirectiveMarker + " contracts\"\n")},
+			"internal/platform/x/trailing.go":        {Data: []byte("package x // " + directive)},
+			"internal/modules/x/testsupport/read.go": {Data: []byte("package testsupport\n\n" + directive)},
+			"internal/testutil/read.go":              {Data: []byte("package testutil\n\n" + directive)},
+			"internal/modules/x/read_test.go":        {Data: []byte("package x\n\n" + directive)},
+		}
+		offenders, err := readsDirectiveOffenders(fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Only a directive on its own line in a runtime file counts: not the
+		// marker in a string or after code, and not test code or test support.
+		if got := strings.Join(offenders, "\n"); got != "cmd/a/main.go" {
+			t.Fatalf("offenders: %s", got)
+		}
+	})
+
+	offenders, err := readsDirectiveOffenders(os.DirFS(checkout.Root(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(offenders) > 0 {
+		t.Fatalf("runtime Go files must not declare harness reads; move the reading code to a tool or to test support:\n%s", strings.Join(offenders, "\n"))
+	}
+}
+
+// readsDirectiveOffenders lists the runtime Go files that hold a reads
+// directive, over the same runtime scope as the import guards.
+func readsDirectiveOffenders(source fs.FS) ([]string, error) {
+	files, err := runtimeImports(source)
+	if err != nil {
+		return nil, err
+	}
+	var offenders []string
+	for _, file := range files {
+		data, err := fs.ReadFile(source, file.Path)
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.SplitSeq(string(data), "\n") {
+			if strings.HasPrefix(strings.TrimLeft(line, " \t"), readsDirectiveMarker) {
+				offenders = append(offenders, file.Path)
+				break
+			}
+		}
+	}
+	return offenders, nil
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/imports"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
@@ -62,7 +63,7 @@ func currentExec(t testing.TB, db *sql.DB, query string, args ...any) {
 // (appsupport.ShortJobRecoveryScan); production retry delays and leases stay,
 // which the commit-fault scenarios rely on to stop after one failure.
 func currentImportOptions() appsupport.ServerOptions {
-	return appsupport.ServerOptions{Prefix: "current-import", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{
+	return appsupport.ServerOptions{Prefix: "current-import", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{
 		"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED":                "true",
 		"CARTULARY__NETWORK_FLOW_ACTIVITY__KEY_RING_MANIFEST_PATH": fixtures.Path("network-flow", "key-rings.json"),
 		"CARTULARY_SECRET_TEST_NETWORK_FLOW_CURSOR":                "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",

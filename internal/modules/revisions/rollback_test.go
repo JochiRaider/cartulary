@@ -19,6 +19,7 @@ import (
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -26,7 +27,7 @@ import (
 )
 
 func TestRollbackSelectorUnion_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-05-rollback", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-05-rollback", TestRouteMode: appserver.TestRouteModeDisabled})
 	// Keep mutations after database-created rows and within the session idle window.
 	var clockBase time.Time
 	if err := harness.DB.QueryRow(`SELECT clock_timestamp() + interval '5 minutes'`).Scan(&clockBase); err != nil {
@@ -156,7 +157,7 @@ func TestRollbackSelectorUnion_Unit(t *testing.T) {
 	})
 
 	t.Run("successful single entry rollback and idempotency", func(t *testing.T) {
-		httptestx.SetClockFixed(t, harness.Server, clockBase.Add(1*time.Minute))
+		appserver.SetClockFixed(t, harness.Server, clockBase.Add(1*time.Minute))
 		body := map[string]any{"base_row_version": 2, "client_txn_id": "txn-u-7-05-rollback", "reason": "  rollback reason\n", "target": map[string]any{"kind": "history_entry", "history_entry_ref": historyEntryRef}}
 		success := httptestx.RequireSuccessEnvelope(t, rollbackRecord(t, harness, login, recordID, body), http.StatusOK)["data"].(map[string]any)
 		if success["record_id"] != recordID.String() || success["incident_id"] != incidentID.String() || success["row_version"] != float64(3) {
@@ -209,7 +210,7 @@ func TestRollbackSelectorUnion_Unit(t *testing.T) {
 		history := historyItems(getHistory(t, harness.Server.HTTP.URL, login, left, ""))
 		requireHistoryActions(t, history[0].(map[string]any), "history_entry", "change_set", "row_restore")
 
-		httptestx.SetClockFixed(t, harness.Server, clockBase.Add(7*time.Minute))
+		appserver.SetClockFixed(t, harness.Server, clockBase.Add(7*time.Minute))
 		body := map[string]any{"base_row_version": 2, "client_txn_id": "txn-u-7-05-whole-change-set", "target": map[string]any{"kind": "change_set", "change_set_id": wholeChangeSetID.String()}}
 		success := httptestx.RequireSuccessEnvelope(t, rollbackRecord(t, harness, login, left, body), http.StatusOK)["data"].(map[string]any)
 		if success["row_version"] != float64(3) || success["target_change_set_id"] != wholeChangeSetID.String() {
@@ -281,7 +282,7 @@ UPDATE hosts
 		}
 		beforeRefs := countRows(t, harness.DB, `SELECT COUNT(*) FROM record_history_entry_refs WHERE record_id = $1`, rowRestoreRecordID)
 
-		httptestx.SetClockFixed(t, harness.Server, clockBase.Add(13*time.Minute))
+		appserver.SetClockFixed(t, harness.Server, clockBase.Add(13*time.Minute))
 		body := map[string]any{"base_row_version": 3, "client_txn_id": "txn-u-7-05-row-restore", "target": map[string]any{"kind": "row_restore", "restore_to_revision_no": 2}}
 		success := httptestx.RequireSuccessEnvelope(t, rollbackRecord(t, harness, login, rowRestoreRecordID, body), http.StatusOK)["data"].(map[string]any)
 		if success["row_version"] != float64(4) || success["target_change_set_id"] != rowRestoreChangeSetID.String() {

@@ -11,9 +11,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -21,7 +23,7 @@ func TestHostRollbackRestoresPromotedFields_Integration(t *testing.T) {
 	for _, kind := range []string{"change_set", "row_restore"} {
 		for _, nullable := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/null=%t", kind, nullable), func(t *testing.T) {
-				h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "host-rollback-fields", TestRouteMode: httptestx.TestRouteModeDisabled})
+				h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "host-rollback-fields", TestRouteMode: appserver.TestRouteModeDisabled})
 				login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 				incident := appsupport.CreateIncident(t, h.Server, login, map[string]any{
 					"client_txn_id": "host-rollback-incident", "incident_key": "IR-HOST-ROLLBACK", "title": "Host source restoration",
@@ -104,14 +106,14 @@ SELECT h.location, h.os_platform, h.business_owner, h.criticality, h.containment
 				if !ok || rollbackID == "" {
 					t.Fatalf("missing rollback change set: %#v", rolledBack)
 				}
-				if n := appsupport.QueryCount(t, h.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, recordID); n != 3 {
+				if n := storesupport.QueryCount(t, h.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, recordID); n != 3 {
 					t.Fatalf("revision count = %d, want 3", n)
 				}
 				operation := "rollback"
 				if kind == "row_restore" {
 					operation = "row_restore"
 				}
-				if n := appsupport.QueryCount(t, h.DB, `SELECT COUNT(*) FROM change_set_mutations WHERE change_set_id::text = $1 AND target_kind = 'host' AND target_id = $2 AND operation_kind = $3`, rollbackID, recordID, operation); n != 1 {
+				if n := storesupport.QueryCount(t, h.DB, `SELECT COUNT(*) FROM change_set_mutations WHERE change_set_id::text = $1 AND target_kind = 'host' AND target_id = $2 AND operation_kind = $3`, rollbackID, recordID, operation); n != 1 {
 					t.Fatalf("inverse Host mutation count = %d, want 1", n)
 				}
 				revisionsupport.RequireOneRecordChangeIntentPerRevisionSQL(t, h.DB, rollbackID)

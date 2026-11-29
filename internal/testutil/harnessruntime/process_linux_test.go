@@ -120,6 +120,56 @@ func TestRuntimeProcessLifecycle(t *testing.T) {
 			})
 		}
 	})
+	t.Run("a JavaScript row runner takes its rows from the plan", func(t *testing.T) {
+		root := t.TempDir()
+		// The stand-in Node binary records its arguments and standard input.
+		node := filepath.Join(root, "node")
+		if err := os.WriteFile(node, []byte("#!/bin/sh\nprintf '%s' \"$*\" > \"$FAKE_ARGUMENTS\"\ncat > \"$FAKE_INPUT\"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		p := processRunner{Root: root, Environment: map[string]string{"PATH": "/usr/bin:/bin", "NODE_BIN": node}, KillGrace: 50 * time.Millisecond}
+		run := func(t *testing.T, rows ...rowBinding) (arguments, input string) {
+			t.Helper()
+			scratch := t.TempDir()
+			u := engineUnit("vitest:unit", 1)
+			u.Rows = rows
+			u.Command = command{Executable: "node", Args: []string{"tools/runner-cli.mjs"},
+				Environment: map[string]string{"FAKE_ARGUMENTS": filepath.Join(scratch, "arguments"), "FAKE_INPUT": filepath.Join(scratch, "input")}}
+			if r := p.Execute(context.Background(), executionRequest{Unit: u}); r.Status != "passed" {
+				t.Fatalf("result %+v stderr=%s", r, r.Stderr)
+			}
+			recorded, err := os.ReadFile(filepath.Join(scratch, "arguments"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			received, err := os.ReadFile(filepath.Join(scratch, "input"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(recorded), string(received)
+		}
+		// The unit's bindings are the runner's standard input, as the plan
+		// states them; its command names no row.
+		arguments, input := run(t,
+			rowBinding{ID: "web.fixture.unit.a", Runner: "vitest", Selectors: []string{"scope one", "scope two"}, ProjectID: "browser-unit", File: "apps/web/src/a.test.ts"},
+			rowBinding{ID: "web.fixture.unit.b", Runner: "vitest", Selectors: []string{"scope three"}, ProjectID: "browser-unit", File: "apps/web/src/b.test.ts"})
+		want := `[{"row_id":"web.fixture.unit.a","runner":"vitest","selectors":["scope one","scope two"],"project_id":"browser-unit","file":"apps/web/src/a.test.ts"},` +
+			`{"row_id":"web.fixture.unit.b","runner":"vitest","selectors":["scope three"],"project_id":"browser-unit","file":"apps/web/src/b.test.ts"}]`
+		if arguments != "tools/runner-cli.mjs" || input != want {
+			t.Fatalf("arguments %q\ninput %s\nwant  %s", arguments, input, want)
+		}
+		if _, input := run(t, rowBinding{ID: "harness.fixture.static.a", Runner: "shell", Selectors: []string{"harness.fixture_check"}}); input != `[{"row_id":"harness.fixture.static.a","runner":"shell","selectors":["harness.fixture_check"]}]` {
+			t.Fatalf("shell input %s", input)
+		}
+		// A browser group's bindings state no selection, and a unit without
+		// rows has none: neither is handed anything.
+		if _, input := run(t, rowBinding{ID: "web.fixture.e2e.a", Runner: "playwright"}); input != "" {
+			t.Fatalf("a browser group received %q", input)
+		}
+		if _, input := run(t); input != "" {
+			t.Fatalf("a unit without rows received %q", input)
+		}
+	})
 	t.Run("nested registration ownership fencing and multiple graphs", func(t *testing.T) {
 		s, err := newNestedScope()
 		if err != nil {

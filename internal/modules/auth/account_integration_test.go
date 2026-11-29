@@ -8,6 +8,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -36,7 +37,7 @@ func TestCurrentAccountContracts_Integration(t *testing.T) {
 				t.Fatal(err)
 			}
 			now := authenticated.Add(time.Minute).UTC().Truncate(time.Microsecond)
-			httptestx.SetClockFixed(t, server, now)
+			appserver.SetClockFixed(t, server, now)
 			read := func() map[string]any {
 				response := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+path, nil, httptestx.WithCookies(login.Session))
 				return httptestx.RequireSuccessEnvelope(t, response, http.StatusOK)["data"].(map[string]any)
@@ -134,7 +135,7 @@ func TestCurrentAccountContracts_Integration(t *testing.T) {
 				t.Fatal("no-op receipt missing")
 			}
 			now = now.Add(time.Minute)
-			httptestx.SetClockFixed(t, server, now)
+			appserver.SetClockFixed(t, server, now)
 			material := request("material", 1, changed)
 			result := httptestx.RequireSuccessEnvelope(t, write(material), http.StatusOK)["data"].(map[string]any)
 			want[field], want[version], want["updated_at"] = changed, float64(2), now

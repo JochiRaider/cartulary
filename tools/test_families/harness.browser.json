@@ -2547,10 +2547,8 @@
       "selector": {
         "package": "./internal/testutil/httptestx",
         "tests": [
-          "TestApplyTestRouteModeRejectsMissingAndUnknownModes",
           "TestPollDefaultsToTheTestDeadline",
-          "TestPollKeepsEvidence",
-          "TestServerFatalObserverWritesOneRecord"
+          "TestPollKeepsEvidence"
         ]
       },
       "evidence_class": "unit",
@@ -2699,7 +2697,9 @@
           "TestOwnedObjectStoreCleanupFailureRemainsSecondaryTypedEvidence",
           "TestOwnedObjectStoreDoesNotRetryAuthenticationReadinessFailure",
           "TestOwnedObjectStoreReadinessTimeoutIsTerminalForTheStartedLane",
+          "TestOwnedObjectStoreReplacesAContainerThatAcceptsNoConnection",
           "TestOwnedObjectStoreRetriesOnlyPreReadinessStartupAndUsesFreshReadinessContext",
+          "TestOwnedStoreListenerReadsTheSocketTable",
           "TestSeaweedFSS3AllowedOriginsDefaultAdmitsNoBrowserOrigin",
           "TestStartSharedRejectsMissingAttachment",
           "TestStartSharedUsesAttachEnvWithoutStartingOwnedHarness"
@@ -2728,6 +2728,7 @@
         "package": "./internal/testutil/s3test",
         "tests": [
           "TestAttachedObjectStoreUsesMutationProbeContract",
+          "TestObjectStoreFirstContactEndsAtTheFirstConnection",
           "TestObjectStoreMutationProbeDeadlineRetainsCleanupEvidence",
           "TestObjectStoreMutationProbePreservesPrimaryFailureDuringCleanupFailure",
           "TestObjectStoreMutationProbeRejectsCapabilitiesImmediately",
@@ -3155,6 +3156,32 @@
           "TestSuiteServiceStartupUsesServiceSpecificAttemptTimeouts",
           "TestTerminateSuitePublishesCanonicalCleanupAndIsIdempotent",
           "TestWarmImagesUsesPinnedServiceImages"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "full",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "harness.browser.unit.the_application_test_server_rejects_unknown_test_908a971605",
+      "owner_id": "harness.browser",
+      "family_id": "harness.browser.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.browser.verification.support_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/appserver",
+        "tests": [
+          "TestApplyTestRouteModeRejectsMissingAndUnknownModes",
+          "TestServerFatalObserverWritesOneRecord"
         ]
       },
       "evidence_class": "unit",

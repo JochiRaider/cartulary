@@ -1,6 +1,10 @@
-import { readLocalAppendPrefix, listLocalDirectory } from "../runtime/secure-local-files.mjs";
+import { listLocalDirectory, readAppendedLocalFile } from "../runtime/secure-local-files.mjs";
 import path from "node:path";
 import { parseStrictJSON } from "../contract/index.mjs";
+
+// v3 places each journal under its target: journals/<target>/<producer>.ndjson (G79).
+const journalEventSchemaID = "cartulary.test_services.journal_event.v3";
+const targetName = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/u;
 
 function producerFromFilename(filename) {
   if (!filename.endsWith(".ndjson")) return "";
@@ -11,7 +15,7 @@ function readProducerJournal(file, producerId) {
   // Producers keep appending while other units read the run's journals; a
   // read covers the records present when it opened and drops a trailing
   // incomplete one (G74).
-  const raw = readLocalAppendPrefix(file, { maximum: 64 * 1024 * 1024 }).toString("utf8");
+  const raw = readAppendedLocalFile(file, { maximum: 64 * 1024 * 1024 }).toString("utf8");
   const complete = raw.endsWith("\n");
   const lines = raw.split(/\n/u);
   if (!complete) lines.pop();
@@ -26,7 +30,7 @@ function readProducerJournal(file, producerId) {
     }
     const expectedSequence = events.length + 1;
     if (
-      event.schema_id !== "cartulary.test_services.journal_event.v2" ||
+      event.schema_id !== journalEventSchemaID ||
       event.producer_id !== producerId ||
       event.seq !== expectedSequence ||
       !event.type ||
@@ -43,7 +47,28 @@ function readProducerJournal(file, producerId) {
   return events;
 }
 
-export function loadServiceJournalEvents({ resultsRoot, runId }) {
+function readTargetJournals(suiteRoot, targetRoot, records) {
+  for (const journalEntry of listLocalDirectory(targetRoot, { optional: true })
+    .filter((entry) => entry.isFile() || entry.isSymbolicLink())
+    .sort((left, right) => left.name.localeCompare(right.name))) {
+    const producerId = producerFromFilename(journalEntry.name);
+    if (!producerId) continue;
+    const journalPath = path.join(targetRoot, journalEntry.name);
+    for (const event of readProducerJournal(journalPath, producerId)) {
+      records.push({ event, suiteRoot, journalPath });
+    }
+  }
+}
+
+/**
+ * The service journal records of a run, oldest first. With a target, only
+ * that target's journals are read, so a target summary does not depend on a
+ * journal another target writes; a target that used no service reads nothing.
+ * Without one, every target's journals are read, and a journal outside a
+ * target directory is rejected.
+ */
+export function loadServiceJournalEvents({ resultsRoot, runId, target = "" }) {
+  if (target && !targetName.test(target)) throw new Error("service journal target is not a target name");
   const servicesRoot = path.join(resultsRoot, runId, "_shared", "test-services");
   const records = [];
   for (const suiteEntry of listLocalDirectory(servicesRoot, { optional: true })
@@ -51,15 +76,14 @@ export function loadServiceJournalEvents({ resultsRoot, runId }) {
     .sort((left, right) => left.name.localeCompare(right.name))) {
     const suiteRoot = path.join(servicesRoot, suiteEntry.name);
     const journalsRoot = path.join(suiteRoot, "journals");
-    for (const journalEntry of listLocalDirectory(journalsRoot, { optional: true })
-      .filter((entry) => entry.isFile() || entry.isSymbolicLink())
+    if (target) {
+      readTargetJournals(suiteRoot, path.join(journalsRoot, target), records);
+      continue;
+    }
+    for (const targetEntry of listLocalDirectory(journalsRoot, { optional: true })
       .sort((left, right) => left.name.localeCompare(right.name))) {
-      const producerId = producerFromFilename(journalEntry.name);
-      if (!producerId) continue;
-      const journalPath = path.join(journalsRoot, journalEntry.name);
-      for (const event of readProducerJournal(journalPath, producerId)) {
-        records.push({ event, suiteRoot, journalPath });
-      }
+      if (!targetEntry.isDirectory()) throw new Error(`service journal ${path.join(journalsRoot, targetEntry.name)} is outside a target directory`);
+      readTargetJournals(suiteRoot, path.join(journalsRoot, targetEntry.name), records);
     }
   }
   records.sort(

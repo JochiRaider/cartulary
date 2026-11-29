@@ -15,7 +15,7 @@ import (
 )
 
 // PlanSchema is the runtime plan document the planner writes.
-const PlanSchema = "cartulary.harness_runtime_plan.v10"
+const PlanSchema = "cartulary.harness_runtime_plan.v12"
 
 // ErrPlan reports invocation facts that do not form a valid plan.
 var ErrPlan = errors.New("invalid harness runtime plan")
@@ -53,13 +53,23 @@ type Plan struct {
 	AgingQuantumMS             int64                 `json:"aging_quantum_ms"`
 	// Bindings are private launch state: the runtime binds them when it
 	// starts a unit, and the published plan never carries them.
-	Bindings     map[string]string `json:"-"`
-	Cache        []CacheFact       `json:"cache"`
-	SourceInputs []SourceInput     `json:"source_inputs"`
-	CacheInputs  map[string][]int  `json:"cache_inputs"`
+	Bindings map[string]string `json:"-"`
+	// ReadBoundary is launch state: the runtime confines each unit it names
+	// to its closure and the registered roots. The published plan states a
+	// unit's closure through its cache fact when the cache mode keeps one.
+	ReadBoundary ReadBoundary     `json:"-"`
+	Cache        []CacheFact      `json:"cache"`
+	SourceInputs []SourceInput    `json:"source_inputs"`
+	CacheInputs  map[string][]int `json:"cache_inputs"`
+	// CacheOrigins says, for each dependency closure in CacheInputs, why
+	// each of its files is in it.
+	CacheOrigins map[string]ClosureOrigins `json:"cache_origins"`
 	// binaries maps each runtime binary ID to the environment name that
 	// carries its path.
 	binaries map[string]string
+	// planning is what the plan's closures were computed from, in the
+	// process that prepared it.
+	planning *planningState
 }
 
 // LaunchEnvironment is a unit's command environment with its runtime
@@ -173,10 +183,13 @@ type Invocation struct {
 	Host                  HostProfile
 	// Bindings are the launch bindings: names the runtime resolves to paths
 	// and modes when it starts a unit.
-	Bindings    map[string]string
-	Cache       []CacheFact
-	CacheInputs map[string][]int
-	StartedAt   time.Time
+	Bindings     map[string]string
+	Cache        []CacheFact
+	CacheInputs  map[string][]int
+	CacheOrigins map[string]ClosureOrigins
+	// ReadBoundary is what each confined unit may read inside the checkout.
+	ReadBoundary ReadBoundary
+	StartedAt    time.Time
 	// Projections are the targets a command or aggregate graph reports on
 	// besides the selected command itself.
 	Projections map[string]Projection
@@ -216,6 +229,8 @@ func Assemble(in *Inputs, graph *Graph, invocation Invocation) (*Plan, error) {
 		Cache:                      slices.Clone(invocation.Cache),
 		SourceInputs:               slices.Clone(invocation.SourceInputs),
 		CacheInputs:                maps.Clone(invocation.CacheInputs),
+		CacheOrigins:               maps.Clone(invocation.CacheOrigins),
+		ReadBoundary:               invocation.ReadBoundary,
 		binaries:                   map[string]string{},
 	}
 	maps.Copy(plan.Projections, invocation.Projections)
@@ -225,6 +240,9 @@ func Assemble(in *Inputs, graph *Graph, invocation Invocation) (*Plan, error) {
 	}
 	if plan.CacheInputs == nil {
 		plan.CacheInputs = map[string][]int{}
+	}
+	if plan.CacheOrigins == nil {
+		plan.CacheOrigins = map[string]ClosureOrigins{}
 	}
 	if err := plan.validate(); err != nil {
 		return nil, err
@@ -420,6 +438,25 @@ func (p *Plan) validateCache() error {
 				return fmt.Errorf("%w: cache inputs %s index outside the source snapshot", ErrPlan, digest)
 			}
 			previous = index
+		}
+		// The origins partition the closure: their runs name exactly its
+		// members.
+		origins, ok := p.CacheOrigins[digest]
+		if !ok || origins.Of(len(indices)) == nil || slices.ContainsFunc(origins.Origins, func(origin Origin) bool { return !validOrigin(origin) }) {
+			return fmt.Errorf("%w: cache inputs %s do not state why each file is held", ErrPlan, digest)
+		}
+	}
+	if len(p.CacheOrigins) != len(p.CacheInputs) {
+		return fmt.Errorf("%w: cache origins name a closure the plan does not hold", ErrPlan)
+	}
+	for id, reads := range p.ReadBoundary.Units {
+		if !slices.ContainsFunc(units, func(unit *Unit) bool { return unit.ID == id }) {
+			return fmt.Errorf("%w: read boundary names unknown unit %s", ErrPlan, id)
+		}
+		for _, index := range slices.Concat(reads.Sources, reads.Unkeyed) {
+			if index < 0 || index >= len(p.SourceInputs) {
+				return fmt.Errorf("%w: read boundary of %s reaches outside the source snapshot", ErrPlan, id)
+			}
 		}
 	}
 	for i, fact := range p.Cache {

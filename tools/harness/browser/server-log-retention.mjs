@@ -8,7 +8,7 @@ import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseStrictJSON, redactString } from "../contract/index.mjs";
-import { atomicLocalFile, privateDirectory, readLocalFile } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 
 export const serverGenerationMarker = "server-generation.json";
 export const retainedLogTailBytes = 1048576;
@@ -50,7 +50,7 @@ export function markServerGeneration(logDirectory, { generation, cohort, artifac
 
 function readMarker(logDirectory) {
   let bytes;
-  try { bytes = readLocalFile(path.join(logDirectory, serverGenerationMarker), { maximum: 4096 }); }
+  try { bytes = readImmutableLocalFile(path.join(logDirectory, serverGenerationMarker), { maximum: 4096 }); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
   const marker = parseStrictJSON(bytes.toString("utf8"));
   if (!marker || Array.isArray(marker) || Object.keys(marker).sort().join(",") !== "artifact_directory,cohort,generation" ||

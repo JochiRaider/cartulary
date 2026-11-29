@@ -348,13 +348,14 @@ func (p ProductionOptions) StartSuite(ctx context.Context) (suite *Suite, result
 		if !ok || start["status"] != "failed" || failure["failure_class"] != start["failure_class"] || failure["failure_reason"] != start["failure_reason"] {
 			return nil, artifactFailure(errors.New("startup failure evidence mismatch"))
 		}
+		service, _ := failure["service"].(string)
 		if cleanup, ok := scope["cleanup"].(map[string]any); ok {
 			settlementAttempted = cleanup["physical_settlement"] == "completed" || cleanup["physical_settlement"] == "unresolved"
 			if cleanup["physical_settlement"] == "completed" {
 				if proof, err := p.startupProof(leaseFile, environment); err != nil || !proof.SettledWithoutLease() {
 					class, _ := start["failure_class"].(string)
 					reason, _ := start["failure_reason"].(string)
-					return nil, &Failure{Class: class, Reason: reason, Refs: []string{ref}, Cause: commandErr}
+					return nil, &Failure{Class: class, Reason: reason, Refs: []string{ref}, Service: service, Cause: commandErr}
 				}
 				if err := p.Runtime.RecordResource("managed_suite", leaseFile, "released"); err != nil {
 					return nil, artifactFailure(err)
@@ -372,7 +373,7 @@ func (p ProductionOptions) StartSuite(ctx context.Context) (suite *Suite, result
 		}
 		class, _ := start["failure_class"].(string)
 		reason, _ := start["failure_reason"].(string)
-		return nil, &Failure{Class: class, Reason: reason, Refs: []string{ref}, Cause: commandErr}
+		return nil, &Failure{Class: class, Reason: reason, Refs: []string{ref}, Service: service, Cause: commandErr}
 	}
 	if start["status"] != "ready" || scope["failure"] != nil {
 		return nil, artifactFailure(errors.New("ready evidence mismatch"))

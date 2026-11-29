@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractreferencepackfixtures"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
@@ -21,7 +22,8 @@ import (
 // Only closed executable inputs are opened; prose is never inspected.
 func TestExecutableFixtureContracts_Unit(t *testing.T) {
 	t.Run("runtime isolation", testFixtureProjectionIsolation)
-	root := "../../../../../"
+	root := checkout.Root(t) + "/"
+	//cartulary:reads tools/schemas/cartulary.reference_pack_fixture_manifest.v1.schema.json
 	raw, err := os.ReadFile(root + "tools/schemas/cartulary.reference_pack_fixture_manifest.v1.schema.json")
 	if err != nil {
 		t.Fatal(err)
@@ -216,6 +218,7 @@ func validateOwnerFixtureBinding(t *testing.T, root, id string) {
 	if m["fixture_id"] != id {
 		t.Fatal("owner fixture identity mismatch")
 	}
+	//cartulary:reads tools/test_families
 	raw, err := os.ReadFile(root + "tools/test_families/" + m["owner_id"].(string) + ".json")
 	if err != nil {
 		t.Fatal(err)

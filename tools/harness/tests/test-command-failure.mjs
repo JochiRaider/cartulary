@@ -182,13 +182,35 @@ export function registerCommandFailureTests() {
     // The enclosing operation's digest is not this row's; a row run outside a
     // plan carries none.
     for (const key of ["MAKEFLAGS", "MAKEOVERRIDES", "MFLAGS", "CARTULARY_OPERATION_DIGEST"]) delete env[key];
-    const result = spawnSync(process.execPath, ["tools/harness/execution/runners/row-runner-cli.mjs", "--row-id", rowID], {cwd: root, env, encoding: "utf8", timeout: 10000});
+    // The row runner takes its unit's row bindings on standard input.
+    const bindings = [{ row_id: rowID, runner: "shell", selectors: ["harness.protocol_ts_browser_artifact_reachability"] }];
+    const runRows = (input, args = []) => spawnSync(process.execPath, ["tools/harness/execution/runners/row-runner-cli.mjs", ...args], {cwd: root, env, input, encoding: "utf8", timeout: 10000});
+    const result = runRows(JSON.stringify(bindings));
     assert.equal(result.error, undefined);
     assert.equal(result.status, 11, result.stderr);
     const row = JSON.parse(readFileSync(path.join(runRoot, "rows", `${rowID}.json`)));
     assert.equal(row.failure_reason, "artifact_error");
     assert.deepEqual(readdirSync(runtime.privatePath("child-captures")), []);
     assert.equal(readdirSync(path.join(runtime.root, "detail")).some((name) => name.startsWith("command-failure-")), false);
+    // Anything but one runner's well-formed bindings is a usage error: the
+    // runner names no row on its command line and reads no catalog.
+    const vitest = { row_id: "fixture.web", runner: "vitest", selectors: ["scope title"], project_id: "browser-unit", file: "apps/web/src/fixture.test.ts" };
+    for (const [input, args] of [
+      [JSON.stringify(bindings), ["--row-id", rowID]],
+      ["", []], ["{}", []], ["[]", []],
+      [JSON.stringify([...bindings, ...bindings]), []],
+      [JSON.stringify([...bindings, vitest]), []],
+      [JSON.stringify([{ ...bindings[0], runner: "go" }]), []],
+      [JSON.stringify([{ ...bindings[0], runner: "playwright" }]), []],
+      [JSON.stringify([{ ...bindings[0], selectors: [] }]), []],
+      [JSON.stringify([{ ...bindings[0], file: "apps/web/src/fixture.test.ts" }]), []],
+      [JSON.stringify([{ ...vitest, project_id: "" }]), []],
+      [JSON.stringify([{ row_id: vitest.row_id, runner: "vitest", selectors: vitest.selectors }]), []],
+    ]) {
+      const refused = runRows(input, args);
+      assert.equal(refused.status, 2, `${input} ${args.join(" ")}: ${refused.stderr}`);
+      assert.match(refused.stderr, /^usage: row-runner-cli\.mjs </u);
+    }
   });
 
 }

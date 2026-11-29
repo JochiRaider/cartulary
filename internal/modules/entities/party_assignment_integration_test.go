@@ -18,19 +18,21 @@ import (
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestEntityPartyAssignmentWrites_Integration(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-party-assignment-writes", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-party-assignment-writes", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "assignment-incident", "incident_key": "IR-ASSIGN-WRITE", "title": "Party assignment writes"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	foreign := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "assignment-foreign", "incident_key": "IR-ASSIGN-FOREIGN", "title": "Foreign assignment"})
 	foreignID := foreign["incident_id"].(string)
 	viewer := authflowtest.SeedLocalUserRecord(t, h.DB, "assignment-viewer@example.test", "Assignment viewer", "AssignmentViewer1!", false, false, true)
-	appsupport.SeedMembershipSQL(t, h.DB, incidentID, viewer.ID, "viewer", actor)
+	storesupport.SeedMembershipSQL(t, h.DB, incidentID, viewer.ID, "viewer", actor)
 	viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, h.Server.HTTP.URL, viewer.Email, "AssignmentViewer1!", nil)
 	party := func(incident, label string) string {
 		result := createEntityRow(t, h.Server.HTTP.URL, incident, "cartulary.view.parties.v1", login, map[string]any{"client_txn_id": "assignment-" + label, "party.display_name": label, "party.party_kind": "organization"}, http.StatusCreated)
@@ -65,7 +67,7 @@ func TestEntityPartyAssignmentWrites_Integration(t *testing.T) {
 			if got := row["row_version"].(float64); got != 1 {
 				t.Fatalf("create version %v", got)
 			}
-			count := func(sql string, args ...any) int { return appsupport.QueryCount(t, h.DB, sql, args...) }
+			count := func(sql string, args ...any) int { return storesupport.QueryCount(t, h.DB, sql, args...) }
 			if got := count(`SELECT count(*) FROM change_set_mutations WHERE change_set_id=$1 AND target_kind='record_link'`, created["change_set_id"]); got != 1 {
 				t.Fatalf("create link history count %d", got)
 			}
@@ -159,7 +161,7 @@ func TestEntityPartyAssignmentWrites_Integration(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = tx.Rollback(context.Background()) }()
-			facts, err := (linkfacts.FactReader{}).LoadPartyAssignmentsForRecords(context.Background(), tx, incidentID, []uuid.UUID{appsupport.MustUUID(t, id)})
+			facts, err := (linkfacts.FactReader{}).LoadPartyAssignmentsForRecords(context.Background(), tx, incidentID, []uuid.UUID{storesupport.MustUUID(t, id)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -169,7 +171,7 @@ func TestEntityPartyAssignmentWrites_Integration(t *testing.T) {
 			remove := map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{{"op": "remove_party_ref", "item_ref": "party_ref:" + a}}}
 			removed := send(patch("assignment-remove-"+family, 3, []map[string]any{change(field("observer"), remove)}), http.StatusOK)
 			assertEntityPartyItems(t, partyLabels, removed["row"].(map[string]any), field("observer"), nil)
-			retained, err := (linkfacts.FactReader{}).LoadPartyAssignmentsForRecords(context.Background(), tx, incidentID, []uuid.UUID{appsupport.MustUUID(t, id)})
+			retained, err := (linkfacts.FactReader{}).LoadPartyAssignmentsForRecords(context.Background(), tx, incidentID, []uuid.UUID{storesupport.MustUUID(t, id)})
 			if err != nil || !reflect.DeepEqual(facts, retained) {
 				t.Fatal("source snapshot changed with later removal", err)
 			}

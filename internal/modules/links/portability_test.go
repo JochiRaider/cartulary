@@ -17,8 +17,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestLinksIncidentBundleRejectsUnknownLinkMembersBeforeMutation(t *testing.T) {
@@ -30,9 +30,9 @@ func TestLinksIncidentBundleRejectsUnknownLinkMembersBeforeMutation(t *testing.T
 	if !slices.Contains(descriptor.InvariantIDs, "links_tags.link_tuple_legal") {
 		t.Fatalf("Links source descriptor omits link-tuple invariant: %#v", descriptor.InvariantIDs)
 	}
-	harness := appsupport.StartStore(t, "links-bundle-unknown-member-characterization")
+	harness := storesupport.StartStore(t, "links-bundle-unknown-member-characterization")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "links-bundle-shape@example.test", DisplayName: "Links Bundle Shape", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-bundle-shape-incident", "IR-LINK-BUNDLE", "Links bundle shape")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-bundle-shape-incident", "IR-LINK-BUNDLE", "Links bundle shape")
 	src := uuid.New()
 	dst := uuid.New()
 	for _, recordID := range []uuid.UUID{src, dst} {

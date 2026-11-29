@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"io"
 	"net/http"
 	"os"
@@ -17,6 +16,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -59,7 +62,7 @@ func runBackingStorageMetadataRestore(t *testing.T, pack *recoveryPackFixture, h
 	}
 	runtimeHarness := appsupport.StartRuntime(t)
 	objects := s3test.Start(t)
-	options := appsupport.ServerOptions{Prefix: "backup_restore-i-10-01-metadata", TestRouteMode: httptestx.TestRouteModeDisabled}
+	options := appsupport.ServerOptions{Prefix: "backup_restore-i-10-01-metadata", TestRouteMode: appserver.TestRouteModeDisabled}
 	if pack != nil {
 		bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 		if err := os.WriteFile(bootstrap, pack.Bootstrap, 0600); err != nil {
@@ -563,7 +566,7 @@ func S3StoreForBucket(t testing.TB, harness *appsupport.ServerHarness, objects *
 	cfg.Roots.ObjectStorage.Path = ""
 	cfg.Roots.ObjectStorage.ServiceRef = serviceRef
 	env := objects.EnvForServiceRef(serviceRef, bucket)
-	store, err := appsupport.OpenObjectStore(context.Background(), cfg, env)
+	store, err := storesupport.OpenObjectStore(context.Background(), cfg, env)
 	if err != nil {
 		t.Fatalf("open SeaweedFS object-store adapter for bucket %s: %v", bucket, err)
 	}

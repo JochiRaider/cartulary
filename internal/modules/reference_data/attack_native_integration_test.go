@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
@@ -35,20 +36,20 @@ func runAuthenticATTACKLifecycle(t *testing.T, retained bool) {
 	var keys *referencepackfixture.SigningContext
 	var fixture referencetest.AuthenticATTACKPack
 	if retained {
-		fixture = referencetest.ATTACKRelease(t, "../../..")
+		fixture = referencetest.ATTACKRelease(t)
 	} else {
 		keys, err = referencepackfixture.NewSigningContext("fixture.attack.dataset.v1", "framework.attack")
 		if err != nil {
 			t.Fatal(err)
 		}
-		fixture = referencetest.AuthenticATTACKFixture(t, "../../..", "20.1", now, keys, 3)
+		fixture = referencetest.AuthenticATTACKFixture(t, "20.1", now, keys, 3)
 	}
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err := os.WriteFile(bootstrap, fixture.Bootstrap, 0600); err != nil {
 		t.Fatal(err)
 	}
 	runtime := appsupport.StartRuntime(t)
-	options := appsupport.ServerOptions{Prefix: "authentic-attack", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}}
+	options := appsupport.ServerOptions{Prefix: "authentic-attack", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}}
 	if retained {
 		// The delivered release verifies at its pinned trusted instant (RP-REQ-282).
 		trusted := referencetest.RetainedReleaseClock(t, fixture.ReleaseIssuedAt)
@@ -113,7 +114,7 @@ func runAuthenticATTACKLifecycle(t *testing.T, retained bool) {
 	}
 	upload(fixture.Container, "authentic-replay")
 	if !retained {
-		renewed := referencetest.AuthenticATTACKFixture(t, "../../..", "20.1", now, keys, 4)
+		renewed := referencetest.AuthenticATTACKFixture(t, "20.1", now, keys, 4)
 		upload(renewed.Container, "authentic-renew")
 		if after := consumer.ResolveCurrentPackSet(ctx); after.Error != nil || after.Value.ID != active.Value.ID {
 			t.Fatal("renewal changed immutable selection", after.Error)

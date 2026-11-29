@@ -7,14 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"net/http"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -36,6 +37,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/renderprocess"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -54,7 +56,7 @@ func TestNetworkFlowPaginationRecovery_Integration(t *testing.T) {
 	harness := claimedNetworkFlowServerWithControlsForRouteTest(t, runtime, "network-flow-pagination-recovery", "", controls)
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	start := harness.Server.Clock.Now().Truncate(time.Second)
-	httptestx.SetClockFixed(t, harness.Server, start)
+	appserver.SetClockFixed(t, harness.Server, start)
 
 	incident := scenariotest.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "txn-pagination-incident", "incident_key": "IR-NF-PAGES", "title": "Pagination"})
 	incidentID := uuid.MustParse(incident["incident_id"].(string))
@@ -148,9 +150,9 @@ func TestNetworkFlowPaginationRecovery_Integration(t *testing.T) {
 			if prior := query(route.path, route.initial); !reflect.DeepEqual(prior[route.items], firstItems) {
 				t.Fatal("initial page replay changed rows")
 			}
-			httptestx.SetClockAfter(t, harness.Server, issued, 899*time.Second)
+			appserver.SetClockAfter(t, harness.Server, issued, 899*time.Second)
 			query(route.path, continuation)
-			httptestx.SetClockAfter(t, harness.Server, issued, 900*time.Second)
+			appserver.SetClockAfter(t, harness.Server, issued, 900*time.Second)
 			response := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, root+route.path, continuation, httptestx.WithCookies(readerLogin.Session))
 			body := httptestx.RequireErrorEnvelope(t, response, http.StatusBadRequest, "network_flow_cursor_invalid")
 			details := body["error"].(map[string]any)["details"].(map[string]any)
@@ -174,7 +176,7 @@ func TestNetworkFlowPaginationRecovery_Integration(t *testing.T) {
 
 func TestNetworkFlowRoutesRemainUnclaimedByDefault(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "network-flow-routes-unclaimed", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "network-flow-routes-unclaimed", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-network-flow-routes-unclaimed-incident",
@@ -2203,10 +2205,10 @@ func claimedNetworkFlowServerWithControlsForRouteTest(t testing.TB, runtime *app
 			ModuleOverrides: map[string]any{KeyRingsOverrideKey: rings},
 			Now:             func() time.Time { return now },
 		},
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	}
 	if controls != nil {
-		options.TestRouteMode = httptestx.TestRouteModeHarnessOwned
+		options.TestRouteMode = appserver.TestRouteModeHarnessOwned
 		options.AdditionalRoutes = controls.Contribution().Routes
 	}
 	options.ConfigureRuntime = func(o *server.Options) {

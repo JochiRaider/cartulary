@@ -17,13 +17,12 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/renderprocess"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestReportingInstalledSandboxRenders(t *testing.T) {
-	directory, err := filepath.Abs("../../../build/report-renderer")
-	if err != nil {
-		t.Fatal(err)
-	}
+	//cartulary:reads packages/report-renderer tools/report-renderer pnpm-lock.yaml package.json
+	directory := checkout.Path(t, "build/report-renderer")
 	installation, err := renderprocess.OpenInstallation(directory)
 	if err != nil {
 		t.Fatalf("required build-report-renderer installation: %v", err)
@@ -35,7 +34,8 @@ func TestReportingInstalledSandboxRenders(t *testing.T) {
 			output := "diagram.svg"
 			if operation != "mermaid_svg" {
 				request.Operation = "slidev_pdf"
-				data, err := os.ReadFile("../../../contracts/reporting/fixtures/slidev-source.v2.json")
+				//cartulary:reads contracts/reporting/fixtures/slidev-source.v2.json
+				data, err := os.ReadFile(checkout.Path(t, "contracts/reporting/fixtures/slidev-source.v2.json"))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -315,10 +315,7 @@ func testNativeExternalMermaid(t *testing.T, installation *renderprocess.Install
 func TestReportingRenderStageAdmitsRealSVG(t *testing.T) {
 	// This is cross-language adapter evidence. The native namespace boundary is
 	// covered separately; this test must not be reported as packaged-sandbox proof.
-	repository, err := filepath.Abs("../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	repository := checkout.Root(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Fatal(err)
@@ -328,7 +325,8 @@ func TestReportingRenderStageAdmitsRealSVG(t *testing.T) {
 		"flowchart LR\n  n0001[\"First\"]\n  n0002[\"Second\"]\n  n0003[\"Third\"]\n  n0001 -->|\"Edge A\"| n0002\n  n0001 -->|\"Edge B\"| n0003\n  n0002 -->|\"Edge C\"| n0003\n",
 		"sequenceDiagram\n  participant p0001 as First\n  participant p0002 as Second\n  p0001->>p0002: Message\n",
 	}
-	data, err := os.ReadFile("../../../contracts/reporting/fixtures/mermaid-source.v4.json")
+	//cartulary:reads contracts/reporting/fixtures/mermaid-source.v4.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/reporting/fixtures/mermaid-source.v4.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,15 +356,13 @@ func TestReportingRenderStageAdmitsRealSVG(t *testing.T) {
 }
 
 func TestReportingRenderStageAdmitsRealPDF(t *testing.T) {
-	repository, err := filepath.Abs("../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	repository := checkout.Root(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("../../../contracts/reporting/fixtures/slidev-source.v2.json")
+	//cartulary:reads contracts/reporting/fixtures/slidev-source.v2.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/reporting/fixtures/slidev-source.v2.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,6 +395,7 @@ func exerciseReportingStage(t *testing.T, repository, node string, request rende
 	}
 	work := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	//cartulary:reads packages/report-renderer pnpm-lock.yaml package.json
 	command := exec.CommandContext(ctx, node, filepath.Join(repository, "packages/report-renderer/src/stage-main.ts"))
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {

@@ -12,8 +12,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 type Owners struct {
@@ -43,7 +43,7 @@ func NewOwners(pool dbport.DB, objects objectstore.TypedStore, conflictTokens co
 	}
 	appender := revisionRuntime.Appender()
 	conflictFields := revisionRuntime.ConflictFieldResolver()
-	evidenceOwner := appsupport.NewEvidenceSourceRuntime(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntime(
 		pool,
 		conflictTokens,
 		appender,

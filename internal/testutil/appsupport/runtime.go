@@ -18,9 +18,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
@@ -35,15 +35,15 @@ type Runtime struct {
 
 type ServerHarness struct {
 	configurationEnv          map[string]string
-	Server                    *httptestx.Server
+	Server                    *appserver.Server
 	Database                  *pgtest.TestDatabase
 	DB                        *sql.DB
 	Pool                      *pgxpool.Pool
 	ObjectStore               objectstore.Store
-	Jobs                      *httptestx.JobsCapability
-	Collaboration             *httptestx.CollaborationCapability
-	Revisions                 *httptestx.RevisionsCapability
-	Projections               *httptestx.ProjectionCapability
+	Jobs                      *appserver.JobsCapability
+	Collaboration             *appserver.CollaborationCapability
+	Revisions                 *appserver.RevisionsCapability
+	Projections               *appserver.ProjectionCapability
 	IndicatorSourceText       indicators.SourceTextPort
 	IncidentCreateCommitFault *IncidentCreateCommitFaultCapability
 }
@@ -60,7 +60,7 @@ type ServerOptions struct {
 	Dependencies              httpapi.DependencySet
 	AdditionalRoutes          []httpapi.RouteRegistrar
 	ObjectStore               objectstore.Store
-	TestRouteMode             httptestx.TestRouteMode
+	TestRouteMode             appserver.TestRouteMode
 	IncidentCreateCommitFault bool
 }
 
@@ -87,7 +87,7 @@ func acquireServerFixtures(t testing.TB, options ServerOptions, declaration map[
 		return serverFixtures{}, errors.New("app test server prefix is required")
 	}
 	switch options.TestRouteMode {
-	case httptestx.TestRouteModeDisabled, httptestx.TestRouteModeHarnessOwned, httptestx.TestRouteModeCustomEnv:
+	case appserver.TestRouteModeDisabled, appserver.TestRouteModeHarnessOwned, appserver.TestRouteModeCustomEnv:
 	default:
 		return serverFixtures{}, fmt.Errorf("app test server route mode must be explicit and valid, got %q", options.TestRouteMode)
 	}
@@ -209,7 +209,7 @@ func (r *Runtime) StartServer(t testing.TB, options ServerOptions) *ServerHarnes
 		}
 	}
 
-	server := httptestx.StartServer(t, httptestx.ServerOptions{
+	server := appserver.StartServer(t, appserver.ServerOptions{
 		Loaded:           options.loaded,
 		ConfigureRuntime: options.ConfigureRuntime,
 		Env:              env,
@@ -248,7 +248,7 @@ func openServerPool(t testing.TB, testDB *pgtest.TestDatabase) postgres.Admitted
 func serverHarnessForDatabase(
 	t testing.TB,
 	testDB *pgtest.TestDatabase,
-	server *httptestx.Server,
+	server *appserver.Server,
 	pool *pgxpool.Pool,
 	store objectstore.Store,
 ) *ServerHarness {

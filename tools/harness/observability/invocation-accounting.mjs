@@ -1,17 +1,17 @@
 import path from "node:path";
 import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { receiptDigest } from "./terminal-receipt.mjs";
 
 export function readInvocationAccounting(runRoot, run, receipt, terminalDigest) {
   let value;
-  try { value = parseStrictJSON(readLocalFile(path.join(runRoot, "diagnostics/invocation-accounting.json"), { maximum: 65536 }).toString("utf8")); }
+  try { value = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "diagnostics/invocation-accounting.json"), { maximum: 65536 }).toString("utf8")); }
   catch (error) {
     if (error.code === "ENOENT" && run.manifest.declared_inputs?.HARNESS_ACCOUNTING !== "required") return null;
     throw error;
   }
   validateSchemaSync("cartulary.harness_invocation_accounting.v1", value);
-  const cleanup = parseStrictJSON(readLocalFile(path.join(runRoot, "cleanup-results.json"), { maximum: 16 * 1024 ** 2 }).toString("utf8"));
+  const cleanup = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "cleanup-results.json"), { maximum: 16 * 1024 ** 2 }).toString("utf8"));
   validateSchemaSync("cartulary.harness_cleanup_results.v2", cleanup);
   if (cleanup.run_id !== run.manifest.run_id || cleanup.results.some((result) => result.outcome !== "completed")) throw new Error("accounting cleanup did not settle");
   if (value.metrics.memory_peak_bytes < value.metrics.initial_memory_peak_bytes) throw new Error("accounting memory peak decreased");

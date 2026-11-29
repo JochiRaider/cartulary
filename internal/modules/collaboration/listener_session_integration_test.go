@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 // TestReplayListenerHoldsNoRuntimePoolConnection_Integration covers the
@@ -22,7 +22,7 @@ func TestReplayListenerHoldsNoRuntimePoolConnection_Integration(t *testing.T) {
 	harness := runtime.StartServer(t, appsupport.ServerOptions{
 		Prefix:        "collaboration-replay-listener-session",
 		Dependencies:  httpapi.DependencySet{},
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()

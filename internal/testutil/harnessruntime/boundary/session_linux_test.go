@@ -6,17 +6,16 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // Exercise the retained Node adapter against the installed native owner. Expected
 // authority and state transitions are assertions, never another runtime algorithm.
 func TestStandaloneNativeSession(t *testing.T) {
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
+	root := checkout.Root(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	node := os.Getenv("NODE_BIN")

@@ -132,6 +132,7 @@ func main() {
 }
 
 func loadCatalogMetadata(root string) (catalogMetadata, error) {
+	//cartulary:reads contracts/openapi/cartulary.openapi.yaml
 	content, err := os.ReadFile(filepath.Join(root, "contracts/openapi/cartulary.openapi.yaml"))
 	if err != nil {
 		return catalogMetadata{}, err
@@ -626,6 +627,7 @@ func decodeClosed(path string, target any) error {
 	return nil
 }
 
+//cartulary:reads contracts
 func decodeOpen(path string, target any) error {
 	content, err := os.ReadFile(path)
 	if err != nil {

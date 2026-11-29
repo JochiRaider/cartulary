@@ -11,15 +11,17 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestTimelineClearCellsAuthoritativeBatch_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-cells", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-cells", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "clear-incident", "incident_key": "IR-CLEAR", "title": "Clear cells"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	fields := mutationpolicy.DirectWritableFieldKeys()
 	ids := make([]string, 2)
 	for index := range ids {
@@ -47,7 +49,7 @@ func TestTimelineClearCellsAuthoritativeBatch_Integration(t *testing.T) {
 	}
 	requireChangeSetSource(t, harness, result["change_set_id"].(string), "workbook.bulk_mutations", "clear-all")
 	requireMutationTargets(t, harness, result["change_set_id"].(string), []string{ids[1], ids[0]})
-	if count := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions WHERE change_set_id = $1`, result["change_set_id"]); count != 2 {
+	if count := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions WHERE change_set_id = $1`, result["change_set_id"]); count != 2 {
 		t.Fatalf("multi-field batch created %d revisions, want 2", count)
 	}
 	if replay := requireBulkMutation(t, harness, login, incidentID, timeline.TimelineViewSchemaID, request); !reflect.DeepEqual(replay, result) {
@@ -90,14 +92,14 @@ func TestTimelineClearCellsAuthoritativeBatch_Integration(t *testing.T) {
 }
 
 func TestTimelineClearDateIntent_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-dates", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-dates", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "clear-date-incident", "incident_key": "IR-CLEAR-DATE", "title": "Clear dates"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	response := httptestx.DoJSON(t, http.DefaultClient, http.MethodPut, harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/timeline-time-conversion-profile", map[string]any{"base_profile_version": 1, "enabled": true, "local_offset_minutes": -300, "local_label": "UTC-05"}, httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value))
 	httptestx.RequireSuccessEnvelope(t, response, http.StatusOK)
 	created := requireWorkbookCreate(t, harness, login, incidentID, timeline.TimelineViewSchemaID, map[string]any{"client_txn_id": "clear-date-create", "timeline.activity_utc_text": "2026-09-18T12:00:00Z", "timeline.activity_synopsis_text": "Keep this source"})
-	id := appsupport.MustUUID(t, created["row"].(map[string]any)["record_id"].(string))
+	id := storesupport.MustUUID(t, created["row"].(map[string]any)["record_id"].(string))
 	cleared := requireBulkMutation(t, harness, login, incidentID, timeline.TimelineViewSchemaID, map[string]any{"view_schema_id": timeline.TimelineViewSchemaID, "client_txn_id": "clear-date-utc", "kind": "clear_cells_v1", "field_keys": []string{"timeline.activity_utc_text"}, "targets": []map[string]any{{"record_id": id.String(), "base_row_version": 1}}})
 	row := cleared["rows"].([]any)[0].(map[string]any)
 	requireCellValue(t, row, "timeline.activity_utc_text", nil)
@@ -130,12 +132,12 @@ func TestTimelineClearDateIntent_Integration(t *testing.T) {
 }
 
 func TestTimelineClearCellsConflictsRetainNull_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-conflicts", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-conflicts", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "clear-conflict-incident", "incident_key": "IR-CLEAR-CONFLICT", "title": "Clear conflict"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	created := requireWorkbookCreate(t, harness, login, incidentID, timeline.TimelineViewSchemaID, map[string]any{"client_txn_id": "clear-conflict-create", "timeline.activity_synopsis_text": "Base", "timeline.raw_activity_text": "Source"})
-	id := appsupport.MustUUID(t, created["row"].(map[string]any)["record_id"].(string))
+	id := storesupport.MustUUID(t, created["row"].(map[string]any)["record_id"].(string))
 	requireWorkbookPatch(t, harness, login, id, map[string]any{"view_schema_id": timeline.TimelineViewSchemaID, "base_row_version": 1, "client_txn_id": "clear-conflict-server", "changes": []map[string]any{{"field_key": "timeline.activity_synopsis_text", "value": "Saved"}}})
 	request := map[string]any{"view_schema_id": timeline.TimelineViewSchemaID, "kind": "clear_cells_v1", "client_txn_id": "clear-conflict-mixed", "field_keys": []string{"timeline.activity_synopsis_text", "timeline.raw_activity_text"}, "targets": []map[string]any{{"record_id": id.String(), "base_row_version": 1}}}
 	result := requireBulkMutation(t, harness, login, incidentID, timeline.TimelineViewSchemaID, request)
@@ -161,10 +163,10 @@ func TestTimelineClearCellsConflictsRetainNull_Integration(t *testing.T) {
 }
 
 func TestTimelineClearPreservesRelationshipsAndHistory_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-history", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-clear-history", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "clear-history-incident", "incident_key": "IR-CLEAR-HISTORY", "title": "Clear history"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	pasted := requireClipboardPaste(t, harness, login, incidentID, timeline.TimelineViewSchemaID, map[string]any{"view_schema_id": timeline.TimelineViewSchemaID, "client_txn_id": "clear-history-seed", "clipboard_text": "Source\tHost mention\tKeep tag", "format": "tsv", "header_mode": "none", "start_field_key": "timeline.activity_synopsis_text", "columns": []string{"timeline.activity_synopsis_text", "timeline.host_refs", "timeline.tags"}, "targets": []map[string]any{{"kind": "create"}}}, http.StatusOK)
 	before := pasted["rows"].([]any)[0].(map[string]any)
 	id := before["record_id"].(string)
@@ -215,7 +217,7 @@ func TestTimelineClearPreservesRelationshipsAndHistory_Integration(t *testing.T)
 		t.Fatalf("wrong superseded rejection: %#v", rejected)
 	}
 	requireNoChangeSetForClientTxn(t, harness, "clear-history-superseded-reject")
-	if count := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM records WHERE record_id = $1 AND row_version = 1`, replacement["record_id"]); count != 1 {
+	if count := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM records WHERE record_id = $1 AND row_version = 1`, replacement["record_id"]); count != 1 {
 		t.Fatal("superseded admission partially changed another row")
 	}
 }

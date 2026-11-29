@@ -17,13 +17,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestActiveLinksAndTagsViewsV1Contract(t *testing.T) {
-	harness := appsupport.StartStore(t, "saved_view_query-active-links-tags-v1")
+	harness := storesupport.StartStore(t, "saved_view_query-active-links-tags-v1")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "saved_view_query-views@example.test", DisplayName: "Workbook query Views", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-saved_view_query-active-views-incident", "IR-P8-VIEWS", "Workbook query active view contracts")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-saved_view_query-active-views-incident", "IR-P8-VIEWS", "Workbook query active view contracts")
 	incidentID := incident.ID
 
 	wantLinkColumns := []string{
@@ -99,10 +99,10 @@ VALUES
 		t.Fatalf("soft-delete link fixture: %v", err)
 	}
 	envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: deletedEndpoint, DeletedBy: actor.ID})
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_links_v1 WHERE record_link_id IN ($1, $2)`, activeLinkID, fieldLinkID); got != 2 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_links_v1 WHERE record_link_id IN ($1, $2)`, activeLinkID, fieldLinkID); got != 2 {
 		t.Fatalf("active_record_links_v1 did not expose active unfielded and field-key links, got %d", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_links_v1 WHERE record_link_id IN ($1, $2)`, deletedLinkID, endpointDeletedLinkID); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_links_v1 WHERE record_link_id IN ($1, $2)`, deletedLinkID, endpointDeletedLinkID); got != 0 {
 		t.Fatalf("active_record_links_v1 exposed deleted link or deleted endpoint link, got %d", got)
 	}
 	var fieldKey string
@@ -129,18 +129,18 @@ VALUES
 		t.Fatalf("soft-delete tag fixture: %v", err)
 	}
 	envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: deletedTagEndpoint, DeletedBy: actor.ID})
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_tags_v1 WHERE record_tag_id = $1`, activeTagID); got != 1 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_tags_v1 WHERE record_tag_id = $1`, activeTagID); got != 1 {
 		t.Fatalf("active_record_tags_v1 did not expose active tag, got %d", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_tags_v1 WHERE record_tag_id IN ($1, $2)`, deletedTagID, endpointDeletedTagID); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM active_record_tags_v1 WHERE record_tag_id IN ($1, $2)`, deletedTagID, endpointDeletedTagID); got != 0 {
 		t.Fatalf("active_record_tags_v1 exposed deleted tag or deleted endpoint tag, got %d", got)
 	}
 }
 
 func TestRecordLinkOwnerValidation(t *testing.T) {
-	harness := appsupport.StartStore(t, "saved_view_query-link-owner-validation")
+	harness := storesupport.StartStore(t, "saved_view_query-link-owner-validation")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "saved_view_query-validation@example.test", DisplayName: "Workbook query Validation", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-saved_view_query-link-validation-incident", "IR-P8-VALIDATE", "Workbook query link validation")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-saved_view_query-link-validation-incident", "IR-P8-VALIDATE", "Workbook query link validation")
 	src := uuid.New()
 	dst := uuid.New()
 	replacement := uuid.New()
@@ -150,7 +150,7 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, recordID)
 	}
 	entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, host, "Validation Host", "validation-host", "", "")
-	foreignIncident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-foreign", "IR-LINK-FOREIGN", "Foreign endpoint")
+	foreignIncident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-foreign", "IR-LINK-FOREIGN", "Foreign endpoint")
 	foreign := uuid.New()
 	timelinetest.SeedTimelineRecord(t, harness.DB, foreignIncident.ID, actor.ID, foreign)
 
@@ -344,9 +344,9 @@ type linksReadFailureRow struct{ err error }
 func (row linksReadFailureRow) Scan(...any) error { return row.err }
 
 func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
-	harness := appsupport.StartStore(t, "links-field-aware-characterization")
+	harness := storesupport.StartStore(t, "links-field-aware-characterization")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "links-field-aware@example.test", DisplayName: "Links Field Aware", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-field-aware-incident", "IR-LINK-FIELD", "Links field identity")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-field-aware-incident", "IR-LINK-FIELD", "Links field identity")
 	ctx := context.Background()
 	now := time.Date(2026, time.August, 21, 18, 40, 0, 0, time.UTC)
 	src := uuid.New()

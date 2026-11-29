@@ -31,7 +31,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra"
+      ]
     },
     {
       "row_id": "module.reportcomposition.integration.public_lifecycle_authority",

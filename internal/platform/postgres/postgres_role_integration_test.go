@@ -6,15 +6,15 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"github.com/jackc/pgx/v5/pgconn"
 	"net/url"
 	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/tlstest"
 )
@@ -288,11 +288,8 @@ type privilegeManifestEntry struct {
 
 func assertManifestPrivilegeParity(t testing.TB, migration *sql.DB, runtimeDB *sql.DB, recoveryDB *sql.DB) {
 	t.Helper()
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve manifest path")
-	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(filename), "..", "..", "..", "tools", "schema_object_ownership_manifest.json"))
+	//cartulary:reads tools/schema_object_ownership_manifest.json
+	data, err := os.ReadFile(checkout.Path(t, "tools/schema_object_ownership_manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

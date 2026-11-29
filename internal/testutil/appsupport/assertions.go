@@ -11,8 +11,9 @@ import (
 	"testing"
 
 	viewschematest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
-	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
 func RequireMigrationTables(t testing.TB, testID string, tables ...string) {
@@ -20,7 +21,7 @@ func RequireMigrationTables(t testing.TB, testID string, tables ...string) {
 
 	missing := make([]string, 0)
 	migrationFiles, err := filepath.Glob(
-		filepath.Join(repositoryRoot(), "db", "migrations", "*.sql"),
+		checkout.Path(t, "db/migrations/*.sql"),
 	)
 	if err != nil {
 		t.Fatalf("%s failed to enumerate migrations: %v", testID, err)
@@ -100,7 +101,7 @@ func RequireViewFieldBindingMode(
 func RequireRouteSurface(
 	t testing.TB,
 	testID string,
-	server *httptestx.Server,
+	server *appserver.Server,
 	method string,
 	path string,
 	body any,
@@ -132,14 +133,6 @@ func RequireRouteSurface(
 		)
 	}
 	return resp
-}
-
-func repositoryRoot() string {
-	root, err := suiteservices.FindRepoRoot()
-	if err != nil {
-		panic(err)
-	}
-	return root
 }
 
 func migrationDeclaresTable(contents []string, table string) bool {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 type schemaOwnershipManifest struct {
@@ -39,7 +40,7 @@ type projectionBoundaryManifest struct {
 var migrationCreateTablePattern = regexp.MustCompile(`(?im)\bCREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?:public\.)?([a-z_][a-z0-9_]*)\b`)
 
 func TestProjectionTableOwnershipSetsAreExactlyEqual(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
+	root := checkout.Root(t)
 	bundle, err := Build(&projectionManifestDB{})
 	if err != nil {
 		t.Fatalf("assemble projection adapter: %v", err)
@@ -53,6 +54,7 @@ func TestProjectionTableOwnershipSetsAreExactlyEqual(t *testing.T) {
 	}
 	descriptorTables = sortedUniqueStrings(t, "active descriptor tables", descriptorTables)
 
+	//cartulary:reads tools/backend_module_boundaries.json
 	boundaryData, err := os.ReadFile(filepath.Join(root, "tools", "backend_module_boundaries.json"))
 	if err != nil {
 		t.Fatalf("read backend boundary manifest: %v", err)
@@ -103,6 +105,7 @@ func TestProjectionTableOwnershipSetsAreExactlyEqual(t *testing.T) {
 
 func loadSchemaOwnerPatterns(t testing.TB, root string) []schemaOwnerPattern {
 	t.Helper()
+	//cartulary:reads tools/schema_object_ownership_manifest.json
 	data, err := os.ReadFile(filepath.Join(root, "tools", "schema_object_ownership_manifest.json"))
 	if err != nil {
 		t.Fatalf("read schema ownership manifest: %v", err)

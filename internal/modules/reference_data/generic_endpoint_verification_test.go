@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
@@ -25,7 +26,8 @@ func TestGenericSignedEndpointSemantics_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := "../../.."
+	root := checkout.Root(t)
+	//cartulary:reads fixtures/reference-packs/dataset-v1/catalog.json
 	raw, err := os.ReadFile(filepath.Join(root, "fixtures/reference-packs/dataset-v1/catalog.json"))
 	if err != nil {
 		t.Fatal(err)

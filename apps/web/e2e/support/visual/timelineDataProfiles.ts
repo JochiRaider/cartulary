@@ -8,6 +8,7 @@ type TimelineDataProfile = {
 export const timelineDataProfiles = JSON.parse(
   readFileSync(
     new URL(
+      //cartulary:reads tools/frontend_visual_timeline_profiles.json
       "../../../../../tools/frontend_visual_timeline_profiles.json",
       import.meta.url,
     ),

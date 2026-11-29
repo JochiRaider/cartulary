@@ -6,13 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestResolveResultsRootCanonicalPaths(t *testing.T) {
-	repoRoot, err := FindRepoRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
+	repoRoot := checkout.Root(t)
 
 	t.Run("absolute", func(t *testing.T) {
 		absolute := filepath.Join(t.TempDir(), "results")
@@ -53,10 +52,7 @@ func TestResolveSuiteRuntimeDirRejectsUnsafeRoots(t *testing.T) {
 		if err := os.Chmod(runtimeRoot, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		repository, err := FindRepoRoot()
-		if err != nil {
-			t.Fatal(err)
-		}
+		repository := checkout.Root(t)
 		owner, _ := json.Marshal(map[string]any{"schema_id": "cartulary.harness_suite_runtime_owner.v2", "lease_id": "00000000-0000-4000-8000-000000000001", "run_id": "run-runtime-contract", "owner_uid": os.Getuid(), "created_at": "2026-08-14T00:00:00Z", "repository": repository, "run_root": filepath.Join(resultsRoot, "run-runtime-contract"), "output_roots": []string{}})
 		if err := os.WriteFile(filepath.Join(runtimeRoot, "runtime-owner.json"), []byte(owner), 0o600); err != nil {
 			t.Fatal(err)

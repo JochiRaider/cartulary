@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -22,7 +23,7 @@ import (
 // a restore of an Evidence lifecycle outside the vocabulary, fails with
 // internal_error. Every refusal commits nothing.
 func TestEvidenceBlobLinkAdmission_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-blob-link-admission", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-blob-link-admission", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident, _ := seedRecord(t, harness.DB, harness.Server, login, actor, "IR-BLOB-LINK-ADMISSION")
 	foreign := uuid.MustParse(appsupport.CreateIncident(t, harness.Server, login, map[string]any{

@@ -2,9 +2,10 @@ package timeline_test
 
 import (
 	"context"
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 
 	"github.com/google/uuid"
 
@@ -18,16 +19,16 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	. "github.com/JochiRaider/cartulary/internal/modules/timeline"
 )
 
 // timeline-storage / REQ-02-028..REQ-02-036 / AC-019, AC-020, AC-022.
 func TestBindingMode_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "entity_linking-u-4-01")
+	harness := storesupport.StartStore(t, "entity_linking-u-4-01")
 	timelineStore := newResolutionTimelineCommands(t, harness.DB)
 	projectionRuntime := mustBuildProjectionRuntime(t, harness.DB)
 	revisionComposition := revisionsupport.MustComposition(t)
@@ -45,7 +46,7 @@ func TestBindingMode_Unit(t *testing.T) {
 		t.Fatalf("compose Host/Identity store: %v", err)
 	}
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u401@example.test", DisplayName: "U401"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-01-incident", "IR-U401", "Record relationships timeline-storage")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-01-incident", "IR-U401", "Record relationships timeline-storage")
 
 	viewtest.RequireFieldBindingMode(t, "timeline-storage", viewtest.TimelineViewSchemaID, timelinetest.FieldHostRefs, "mention_origin")
 	viewtest.RequireFieldBindingMode(t, "timeline-storage", viewtest.TimelineViewSchemaID, timelinetest.FieldIdentityRefs, "mention_origin")
@@ -76,13 +77,13 @@ func TestBindingMode_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create mention-origin row: %v", err)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, timelineResult.RecordID); got != 1 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, timelineResult.RecordID); got != 1 {
 		t.Fatalf("expected mention_origin write to create one entity mention, got %d", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM hosts WHERE incident_id = $1`, incident.ID); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM hosts WHERE incident_id = $1`, incident.ID); got != 0 {
 		t.Fatalf("mention_origin write must not synthesize hosts, got %d", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM identities WHERE incident_id = $1`, incident.ID); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM identities WHERE incident_id = $1`, incident.ID); got != 0 {
 		t.Fatalf("mention_origin write must not synthesize identities, got %d", got)
 	}
 
@@ -99,10 +100,10 @@ func TestBindingMode_Unit(t *testing.T) {
 	if entityResult.RecordID == timelineResult.RecordID {
 		t.Fatalf("unexpected shared record id between timeline row and host row: %#v %#v", timelineResult, entityResult)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM hosts WHERE incident_id = $1`, incident.ID); got != 1 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM hosts WHERE incident_id = $1`, incident.ID); got != 1 {
 		t.Fatalf("expected entity_origin write to create one host, got %d", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, entityResult.RecordID); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, entityResult.RecordID); got != 0 {
 		t.Fatalf("entity_origin write must not synthesize mentions, got %d", got)
 	}
 
@@ -119,10 +120,10 @@ func TestBindingMode_Unit(t *testing.T) {
 	if identityResult.RecordID == timelineResult.RecordID || identityResult.RecordID == entityResult.RecordID {
 		t.Fatalf("unexpected shared record id between timeline, host, and identity rows: timeline=%s host=%s identity=%s", timelineResult.RecordID, entityResult.RecordID, identityResult.RecordID)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM identities WHERE incident_id = $1`, incident.ID); got != 1 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM identities WHERE incident_id = $1`, incident.ID); got != 1 {
 		t.Fatalf("expected entity_origin write to create one identity, got %d", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, identityResult.RecordID); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, identityResult.RecordID); got != 0 {
 		t.Fatalf("identity entity_origin write must not synthesize mentions, got %d", got)
 	}
 
@@ -130,10 +131,10 @@ func TestBindingMode_Unit(t *testing.T) {
 
 // timeline-storage / REQ-02-031..REQ-02-032, REQ-02-058 / AC-019, AC-021.
 func TestDuplicateMentionProvenance_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "entity_linking-u-4-02")
+	harness := storesupport.StartStore(t, "entity_linking-u-4-02")
 	store := newResolutionTimelineCommands(t, harness.DB)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u402@example.test", DisplayName: "U402"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-02-incident", "IR-U402", "Record relationships timeline-storage")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-02-incident", "IR-U402", "Record relationships timeline-storage")
 
 	normalizedToken, ok := fieldnorm.NormalizeMentionToken("WS-023")
 	if !ok {
@@ -203,10 +204,10 @@ SELECT entity_mention_id::text, source_record_id::text, raw_text, origin_locator
 }
 
 func TestAttachedEvidenceCreateAndPatch(t *testing.T) {
-	harness := appsupport.StartStore(t, "evidence_lifecycle-attached-evidence")
+	harness := storesupport.StartStore(t, "evidence_lifecycle-attached-evidence")
 	store := newResolutionTimelineCommands(t, harness.DB)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u5attach@example.test", DisplayName: "U5ATTACH"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-evidence_lifecycle-attached-incident", "IR-U5ATTACH", "Evidence attached evidence")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-evidence_lifecycle-attached-incident", "IR-U5ATTACH", "Evidence attached evidence")
 
 	evidenceID := seedTimelineEvidence(t, harness, incident.ID, actor.ID, "Screenshot one", "available")
 	if _, err := harness.DB.Exec(context.Background(), `UPDATE evidence SET lifecycle_state='requested' WHERE record_id=$1`, evidenceID); err != nil {
@@ -230,7 +231,7 @@ func TestAttachedEvidenceCreateAndPatch(t *testing.T) {
 	if got := cells["timeline.evidence_count"].(map[string]any)["value"]; got != 1 {
 		t.Fatalf("screenshot-only create evidence_count got %#v want 1", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE src_record_id = $1 AND dst_record_id = $2 AND link_type = 'attached_evidence' AND field_key = 'timeline.attached_evidence_ids' AND deleted_at IS NULL`, created.RecordID, evidenceID); got != 1 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE src_record_id = $1 AND dst_record_id = $2 AND link_type = 'attached_evidence' AND field_key = 'timeline.attached_evidence_ids' AND deleted_at IS NULL`, created.RecordID, evidenceID); got != 1 {
 		t.Fatalf("expected one attached evidence link, got %d", got)
 	}
 
@@ -301,7 +302,7 @@ func (c *resolutionTimelineCommands) PatchRow(ctx context.Context, actor authn.U
 	})
 }
 
-func seedTimelineEvidence(t testing.TB, harness *appsupport.StoreHarness, incidentID uuid.UUID, actorID uuid.UUID, title string, uploadState string) uuid.UUID {
+func seedTimelineEvidence(t testing.TB, harness *storesupport.StoreHarness, incidentID uuid.UUID, actorID uuid.UUID, title string, uploadState string) uuid.UUID {
 	t.Helper()
 	now := time.Now().UTC()
 	recordID := uuid.New()

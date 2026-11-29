@@ -9,6 +9,7 @@ import { loadSummaryTopologyContext, summaryProjectionChildren } from "../../exe
 import { defaultTaskSurfaceManifestPath } from "../../generated-artifacts/task-surface/model.mjs";
 import { artifactLine, directoryArtifactRef, fileArtifactRef, buildToolRunSummary, machineOutput, normalizeOutputMode, quietLikeOutput, resultLine, slowestTargetRef, terminalArtifactPath, toolSummaryPath, verboseOutput } from "../tool-output.mjs";
 import { resolveResultsRoot, resolveRunId, targetSummarySchemaID, testCoverageBuckets } from "../../contract/test-output-context.mjs";
+import { loadServiceJournalEvents } from "../../services/journal-reader.mjs";
 import { govulncheckArtifactFailure, loadGovulncheckFindingsFile } from "./security-diagnostics.mjs";
 import { createDurationFields, durationFieldsForJSON, janitorialTimingSpans, lifecycleTimingSpans, summarizeTargetTiming, teardownStatus, timingFailuresFromSpans } from "./timing.mjs";
 
@@ -1213,7 +1214,10 @@ export function handleTargetSummary(args) {
     target,
     summary.summaries,
   );
-  const lifecycleSpans = lifecycleTimingSpans(target, summary.targetDir);
+  // One read of this target's service journals feeds the lifecycle, fixture
+  // and janitorial reductions (G79).
+  const journalRecords = loadServiceJournalEvents({ resultsRoot, runId, target });
+  const lifecycleSpans = lifecycleTimingSpans(target, summary.targetDir, journalRecords);
   const schedulerSummary = loadSchedulerSummary(target);
   const schedulerTiming = schedulerTimingFromSummary(schedulerSummary);
   const schedulerAccounting = schedulerAccountingFromSummary(schedulerSummary);
@@ -1369,6 +1373,7 @@ export function handleTargetSummary(args) {
   const ownFixture = summarizeFixtureActivities(target, {
     resultsRoot,
     runId,
+    records: journalRecords,
   });
   const childFixture = combineFixtureSummaries(target, null, childTargets);
   const totalFixture = combineFixtureSummaries(
@@ -1396,7 +1401,7 @@ export function handleTargetSummary(args) {
     ...ownFailureFields,
     slowest_lifecycle_bucket: timing.slowest_lifecycle_bucket,
     timing_failures: timingFailures,
-    janitorial_timing: janitorialTimingSpans(target),
+    janitorial_timing: janitorialTimingSpans(target, journalRecords),
     teardown_status: teardownStatus(
       summary.teardownDurationMs,
       teardownFailures,

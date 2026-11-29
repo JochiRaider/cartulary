@@ -11,6 +11,7 @@ import (
 	"github.com/pquerna/otp/totp"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -37,7 +38,7 @@ func assertTOTPActivationAdmission(t *testing.T, runtime *appsupport.Runtime) {
 			server, db := startServer(t, runtime, "auth-totp-activation-admission")
 			defer db.Close()
 			now := time.Date(2026, time.April, 29, 20, 0, 0, 0, time.UTC)
-			httptestx.SetClockFixed(t, server, now)
+			appserver.SetClockFixed(t, server, now)
 			userID := seedLocalUser(t, db, "activate@example.test", "Activate", "ActivationPassword1!", tc.mode == "bootstrap")
 			var token string
 			wantSessions := 0

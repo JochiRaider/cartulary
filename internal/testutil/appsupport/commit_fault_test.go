@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
@@ -17,28 +18,28 @@ func TestIncidentCreateCommitFaultRequiresValidatedTestRuntimeAdmission(t *testi
 	}
 	if capability, err := newIncidentCreateCommitFaultCapability(
 		validEnv,
-		httptestx.TestRouteModeDisabled,
+		appserver.TestRouteModeDisabled,
 		nil,
 	); err == nil || capability != nil {
 		t.Fatalf("disabled runtime installed fault: capability=%v err=%v", capability, err)
 	}
 	if capability, err := newIncidentCreateCommitFaultCapability(
 		nil,
-		httptestx.TestRouteModeCustomEnv,
+		appserver.TestRouteModeCustomEnv,
 		nil,
 	); err == nil || capability != nil {
 		t.Fatalf("unvalidated custom runtime installed fault: capability=%v err=%v", capability, err)
 	}
 	if capability, err := newIncidentCreateCommitFaultCapability(
 		nil,
-		httptestx.TestRouteModeHarnessOwned,
+		appserver.TestRouteModeHarnessOwned,
 		nil,
 	); err == nil || capability != nil {
 		t.Fatalf("runtime without Postgres installed fault: capability=%v err=%v", capability, err)
 	}
 	capability, err := newIncidentCreateCommitFaultCapability(
 		nil,
-		httptestx.TestRouteModeHarnessOwned,
+		appserver.TestRouteModeHarnessOwned,
 		&pgxpool.Pool{},
 	)
 	if err != nil {

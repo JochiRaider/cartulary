@@ -1,3 +1,4 @@
+//cartulary:reads tools/harness_redaction_manifest.json
 // tools/harness_redaction_manifest.json is the single machine owner of the
 // retained marker, the structured secret-key tokens, the secret CLI flag
 // names, the value rules and the retained-secret scan's vocabulary

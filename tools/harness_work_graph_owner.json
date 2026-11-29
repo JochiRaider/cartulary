@@ -3901,6 +3901,18 @@
       },
       "kind": "artifact"
     },
+    "harness.cache_impact": {
+      "report_key": "cache-impact",
+      "execution": {
+        "type": "node_tool",
+        "prerequisites": [
+          "$(HARNESS_RUNTIME_BIN)"
+        ],
+        "runtime_readiness": "installed_only",
+        "tool_id": "cache-impact"
+      },
+      "kind": "policy"
+    },
     "harness.target_plan": {
       "report_key": "target-plan",
       "execution": {
@@ -3910,6 +3922,18 @@
         ],
         "runtime_readiness": "installed_only",
         "tool_id": "target-plan"
+      },
+      "kind": "policy"
+    },
+    "harness.test_results_prune": {
+      "report_key": "test-results-prune",
+      "execution": {
+        "type": "node_tool",
+        "prerequisites": [
+          "$(HARNESS_RUNTIME_BIN)"
+        ],
+        "runtime_readiness": "installed_only",
+        "tool_id": "test-results-prune"
       },
       "kind": "policy"
     },
@@ -4098,12 +4122,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/readiness/tests/test-check-toolchain-pins.sh"
@@ -4122,12 +4140,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/readiness/tests/test-go-toolchain-readiness.sh"
@@ -4149,12 +4161,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "tools/harness/contract/tests/test-cleanup.mjs"
@@ -4173,12 +4179,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-capacity-failure-contract.sh"
@@ -4197,12 +4197,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/static-analysis/tests/test-lint-shell.sh"
@@ -4222,12 +4216,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/backend/tests/test-check-migrations.sh"
@@ -4246,12 +4234,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/generated-artifacts/tests/test-generate-drift.sh"
@@ -4274,12 +4256,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/generated-artifacts/tests/test-generated-artifact-policy.sh"
@@ -4300,12 +4276,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "--test",
@@ -4325,12 +4295,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/release-evidence/tests/test-release-task-surface.sh"
@@ -4349,12 +4313,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "tools/release-evidence/tests/test-release-readiness-evidence.mjs"
@@ -4402,12 +4360,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "./tools/release-evidence/tests/test-sbom-license-evidence.mjs"
@@ -4430,12 +4382,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "./tools/release-evidence/tests/test-seaweedfs-release-evidence.mjs"
@@ -4458,12 +4404,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/generated-artifacts/tests/test-task-surface-report.sh"
@@ -4482,12 +4422,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "tools/harness/tests/test-make-node-tools.mjs"
@@ -4506,12 +4440,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "tools/harness/generated-artifacts/tests/test-execution-topology.mjs"
@@ -4552,12 +4480,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "--test",
@@ -4582,12 +4504,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "$(NODE_BIN)",
           "--test",
@@ -4627,12 +4543,6 @@
         ],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/browser/tests/test-web-e2e-lifecycle.sh"
@@ -4655,12 +4565,6 @@
         ],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/readiness/tests/test-dev-stack-lifecycle.sh"
@@ -4833,12 +4737,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -4859,12 +4757,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -4885,12 +4777,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -4911,12 +4797,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -4937,12 +4817,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -4963,12 +4837,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -4989,12 +4857,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -5015,12 +4877,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -5041,12 +4897,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -5067,12 +4917,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -5093,12 +4937,6 @@
         "prerequisites": [],
         "command": [
           "env",
-          "-u",
-          "CARTULARY_TEST_TARGET",
-          "-u",
-          "VERBOSE",
-          "-u",
-          "CI_VERBOSE",
           "CARTULARY_OUTPUT_MODE=summary",
           "bash",
           "tools/harness/tests/test-tool-output-real-targets.sh",
@@ -5572,6 +5410,28 @@
         "backing_scripts": [
           "tools/harness/static-analysis/environment-registry.mjs",
           "tools/harness/static-analysis/tests/test-environment-registry.mjs"
+        ]
+      },
+      "kind": "policy"
+    },
+    "harness.reads_audit": {
+      "report_key": "reads-audit",
+      "execution": {
+        "prerequisites": [
+          "$(HARNESS_RUNTIME_BIN)",
+          "$(NODE_BIN)",
+          "$(TEST_SERVICES_BIN)"
+        ],
+        "type": "step_command",
+        "mode": "command",
+        "env": {
+          "MAKE": "$(MAKE)",
+          "NODE_BIN": "$(NODE_BIN)",
+          "TEST_SERVICES_BIN": "$(TEST_SERVICES_BIN)"
+        },
+        "command": [
+          "$(HARNESS_RUNTIME_BIN)",
+          "reads-audit"
         ]
       },
       "kind": "policy"

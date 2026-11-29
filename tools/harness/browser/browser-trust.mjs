@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
-import { atomicLocalFile, privateDirectory, readLocalFile } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -20,7 +20,7 @@ export function browserTrustTool(root) {
 
 export function readBrowserTrustTool(root) {
   const tool = browserTrustTool(root);
-  const bytes = readLocalFile(tool.file, { maximum: tool.pin.bytes });
+  const bytes = readImmutableLocalFile(tool.file, { maximum: tool.pin.bytes });
   if (bytes.length !== tool.pin.bytes || hash(bytes) !== tool.pin.sha256) throw new Error("browser trust tool identity mismatch; run make bootstrap PART=browser");
   return { ...tool, bytes };
 }
@@ -46,7 +46,7 @@ export async function prepareBrowserTrustTool(root) {
 }
 
 export function readBrowserTrustBundle(file) {
-  const bytes = readLocalFile(file, { maximum: 256 * 1024 });
+  const bytes = readImmutableLocalFile(file, { maximum: 256 * 1024 });
   const pem = bytes.toString("utf8");
   const certificates = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/gu) ?? [];
   if (!certificates.length || certificates.length > 8 || pem.replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/gu, "").trim()) throw new Error("invalid browser fixture trust bundle");

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { readLocalFile, listLocalDirectory } from "../runtime/secure-local-files.mjs";
+import { listLocalDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { parseStrictJSON } from "../contract/index.mjs";
 
 import { loadServiceJournalEvents } from "../services/journal-reader.mjs";
@@ -99,12 +99,10 @@ export function loadServiceFixtureEvents({
   runId,
   target = "",
   repoRoot = process.cwd(),
+  records = loadServiceJournalEvents({ resultsRoot, runId, target }),
 } = {}) {
   const events = [];
-  for (const { event, suiteRoot, journalPath } of loadServiceJournalEvents({
-    resultsRoot,
-    runId,
-  })) {
+  for (const { event, suiteRoot, journalPath } of records) {
     if (!fixtureEventTypes.has(event.type)) continue;
     const details = event.details ?? {};
     if (target && details.target !== target) continue;
@@ -358,7 +356,7 @@ function mergeFixtureAggregateList(map, values) {
 }
 
 function readJsonIfExists(filePath) {
-  try { return parseStrictJSON(readLocalFile(filePath, { maximum: 16 * 1024 * 1024, privateFile: false }).toString("utf8")); }
+  try { return parseStrictJSON(readImmutableLocalFile(filePath, { maximum: 16 * 1024 * 1024, privateFile: false }).toString("utf8")); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }
 

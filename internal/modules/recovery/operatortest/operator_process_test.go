@@ -8,8 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"io"
 	"os"
 	"os/exec"
@@ -18,6 +16,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -36,7 +39,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/processlease"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	collabtestprotocol "github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/protocoltest"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
@@ -146,7 +148,7 @@ func TestMVPObjectStoreInitOperatorCreatesConfiguredBucket(t *testing.T) {
 	configFixture := operatorManagedS3Config(t, testDB.DSN, "object_primary", postgres.PurposeRecovery)
 	cfg := loadOperatorConfig(t, configFixture.path)
 	env := mergeOperatorEnv(operatorRecoveryEnv(), s3Harness.EnvForServiceRef("object_primary", bucket))
-	if _, err := appsupport.OpenObjectStore(ctx, cfg, env); err == nil {
+	if _, err := storesupport.OpenObjectStore(ctx, cfg, env); err == nil {
 		t.Fatal("expected object-store setup to fail while configured bucket is missing")
 	} else {
 		adapterErr, ok := objectstore.AsAdapterError(err)
@@ -161,7 +163,7 @@ func TestMVPObjectStoreInitOperatorCreatesConfiguredBucket(t *testing.T) {
 		t.Fatalf("object-store init failed: exit=%d stdout=%s stderr=%s", exitCode, stdout, stderr)
 	}
 
-	store, err := appsupport.OpenObjectStore(ctx, cfg, env)
+	store, err := storesupport.OpenObjectStore(ctx, cfg, env)
 	if err != nil {
 		t.Fatalf("object-store setup failed after init: %v", err)
 	}
@@ -1384,7 +1386,7 @@ func injectedOperatorBinary(t testing.TB) string {
 		t.Fatalf("CARTULARY_OPERATOR_BIN is required; run the owning public Make target")
 	}
 	if !filepath.IsAbs(bin) {
-		bin = filepath.Join(repoRoot(), bin)
+		bin = checkout.Path(t, bin)
 	}
 	info, err := os.Stat(bin)
 	if err != nil {
@@ -1424,7 +1426,7 @@ func runOperatorBinary(t testing.TB, bin string, env map[string]string, args ...
 	ctx, cancel := context.WithTimeout(context.Background(), operatorProcessBound(t))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
-	cmd.Dir = repoRoot()
+	cmd.Dir = checkout.Root(t)
 	cmd.Env = append(os.Environ(), envPairs(env)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -1708,21 +1710,6 @@ func envPairs(env map[string]string) []string {
 		pairs = append(pairs, key+"="+value)
 	}
 	return pairs
-}
-
-func repoRoot() string {
-	_, file, _, _ := runtime.Caller(0)
-	directory := filepath.Dir(file)
-	for {
-		if _, err := os.Stat(filepath.Join(directory, "go.mod")); err == nil {
-			return directory
-		}
-		parent := filepath.Dir(directory)
-		if parent == directory {
-			return "."
-		}
-		directory = parent
-	}
 }
 
 func recoveryBaseFinalizer(t testing.TB) reference_data.ActionFinalizer {

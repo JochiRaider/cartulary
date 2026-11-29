@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/testdeadline"
 )
 
@@ -201,7 +202,8 @@ func sandboxFixtureRuntime(t *testing.T) Runtime {
 	if err != nil {
 		t.Fatal("the Linux renderer sandbox requires bubblewrap")
 	}
-	pinBytes, err := os.ReadFile("../../../tools/toolchain_pins.json")
+	//cartulary:reads tools/toolchain_pins.json
+	pinBytes, err := os.ReadFile(checkout.Path(t, "tools/toolchain_pins.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

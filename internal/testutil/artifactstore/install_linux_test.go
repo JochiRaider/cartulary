@@ -14,6 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func writeExecutable(t *testing.T, name, content string) {
@@ -94,10 +96,7 @@ func staged(t *testing.T, directory string) []string {
 // swaps into place, and is reused while its receipt records the current key.
 func TestNodeRuntimeInstallsFromItsArchive(t *testing.T) {
 	downloadRetryDelay = 0
-	root, err := filepath.Abs(repositoryRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Root(t)
 	archive, err := NodeArchive("9.9.9")
 	if err != nil {
 		t.Fatal(err)
@@ -177,10 +176,7 @@ func TestNodeRuntimeInstallsFromItsArchive(t *testing.T) {
 // An archive without the committed digest is removed and never extracted.
 func TestNodeArchiveIsVerified(t *testing.T) {
 	downloadRetryDelay = 0
-	root, err := filepath.Abs(repositoryRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Root(t)
 	archive, err := NodeArchive("9.9.9")
 	if err != nil {
 		t.Fatal(err)

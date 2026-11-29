@@ -16,6 +16,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
@@ -67,10 +68,7 @@ func testPreparationDeadlines(t *testing.T) {
 			}
 		})
 	})
-	root, err := filepath.Abs("../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Root(t)
 	environment, err := installedEnvironment(root)
 	if err != nil {
 		t.Fatal(err)

@@ -25,7 +25,7 @@ import (
 	timelineprovider "github.com/JochiRaider/cartulary/internal/modules/timeline/projectionprovider"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestRebuildRestoreProjectionsRejectsInvalidRequestBeforeStoreAccess(t *testing.T) {
@@ -71,9 +71,9 @@ func TestRebuildRestoreProjectionsRejectsInvalidRequestBeforeStoreAccess(t *test
 
 func TestTimelineProjectionSourceEnumerationIsDeterministicAndKeysetPaged(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "projection-timeline-source-paging")
+	harness := storesupport.StartStore(t, "projection-timeline-source-paging")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "projection-page@example.test", DisplayName: "Projection Page"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-page-incident", "IR-PROJECTION-PAGE", "Projection paging")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-page-incident", "IR-PROJECTION-PAGE", "Projection paging")
 	recordIDs := []uuid.UUID{
 		uuid.MustParse("10000000-0000-4000-8000-000000000003"),
 		uuid.MustParse("10000000-0000-4000-8000-000000000001"),
@@ -114,9 +114,9 @@ func TestTimelineProjectionSourceEnumerationIsDeterministicAndKeysetPaged(t *tes
 
 func TestPartyProjectionSourceEnumerationIsDeterministicCompleteAndActiveOnly(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "projection-party-source-paging")
+	harness := storesupport.StartStore(t, "projection-party-source-paging")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "party-projection-page@example.test", DisplayName: "Party Projection Page"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,
@@ -124,7 +124,7 @@ func TestPartyProjectionSourceEnumerationIsDeterministicCompleteAndActiveOnly(t 
 		"IR-PARTY-PROJECTION-PAGE",
 		"Party projection paging",
 	)
-	foreignIncident := appsupport.CreateIncidentInStore(
+	foreignIncident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,
@@ -247,9 +247,9 @@ VALUES ($1, $2, 'Foreign Party', 'team')
 
 func TestAssessmentProjectionSourceEnumerationIsDeterministicAndKeysetPaged(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "projection-assessment-source-paging")
+	harness := storesupport.StartStore(t, "projection-assessment-source-paging")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "assessment-projection-page@example.test", DisplayName: "Assessment Projection Page"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,
@@ -343,7 +343,7 @@ func (commitFailTx) Commit(context.Context) error {
 }
 
 func TestRebuildRestoreProjectionsClearsClaimsWhenCommitFails(t *testing.T) {
-	harness := appsupport.StartStore(t, "projection-restore-commit-failure")
+	harness := storesupport.StartStore(t, "projection-restore-commit-failure")
 	failingDB := commitFailDB{DB: harness.DB}
 	rebuilder := projectiontestsupport.MustBuild(t, failingDB).RecoveryPorts().Rebuilder
 	result, err := rebuilder.RebuildRestoreProjections(context.Background(), validProjectionRebuildRequest())
@@ -369,10 +369,10 @@ func TestRebuildRestoreProjectionsClearsClaimsWhenCommitFails(t *testing.T) {
 
 func TestRebuildRestoreProjectionsReportsProviderResultsAndReplacesStaleRows(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "projection-restore-rebuild-result")
+	harness := storesupport.StartStore(t, "projection-restore-rebuild-result")
 	rebuilder := projectiontestsupport.MustBuild(t, harness.DB).RecoveryPorts().Rebuilder
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "projection-restore@example.test", DisplayName: "Projection Restore"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-restore-incident", "IR-PROJECTION-RESTORE", "Projection restore")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-restore-incident", "IR-PROJECTION-RESTORE", "Projection restore")
 	timelineRecordID := uuid.New()
 	timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, timelineRecordID)
 
@@ -459,10 +459,10 @@ SELECT activity_synopsis_text
 
 func TestMaintenanceRebuildReplacesStaleRowsAcrossCompleteCatalog(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "projection-maintenance-rebuild-result")
+	harness := storesupport.StartStore(t, "projection-maintenance-rebuild-result")
 	maintenance := projectiontestsupport.MustBuild(t, harness.DB).MaintenanceRebuilder()
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "projection-maintenance@example.test", DisplayName: "Projection Maintenance"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-maintenance-incident", "IR-PROJECTION-MAINTENANCE", "Projection maintenance")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-maintenance-incident", "IR-PROJECTION-MAINTENANCE", "Projection maintenance")
 	timelineRecordID := uuid.New()
 	timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, timelineRecordID)
 	insertStaleTimelineProjectionRow(t, harness.DB, incident.ID, timelineRecordID)

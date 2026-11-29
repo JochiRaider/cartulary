@@ -1,0 +1,254 @@
+package harnessruntime
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessconfine"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
+)
+
+// readBoundary confines units to what their cache keys hold
+// (TH-HARNESS-REQ-876). A unit it names starts through the harness binary's
+// confine command, which applies the boundary and then becomes the unit, so
+// the unit's process identity, environment and streams are unchanged.
+type readBoundary struct {
+	// launcher is the harness binary.
+	launcher string
+	root     string
+	// units are the confined units; a closure indexes sources.
+	units   map[string]harnessplan.UnitReads
+	sources []string
+	// roots are the registered output and cache roots and this run's results
+	// root, relative to the checkout; a root may hold "*" segments.
+	roots []string
+	// snapshot holds the sources by path, built on the first refusal.
+	snapshot     map[string]bool
+	snapshotOnce sync.Once
+}
+
+// newReadBoundary is the run's boundary, or nil when the plan confines no
+// unit. A plan that confines a unit cannot run where the kernel cannot
+// enforce the boundary: running it unconfined would trade the guarantee away
+// silently.
+func newReadBoundary(plan *harnessplan.Plan, launcher, root, results string) (*readBoundary, error) {
+	if plan == nil || len(plan.ReadBoundary.Units) == 0 {
+		return nil, nil
+	}
+	if err := harnessconfine.Available(); err != nil {
+		return nil, err
+	}
+	boundary := &readBoundary{launcher: launcher, root: root, units: plan.ReadBoundary.Units, roots: slices.Clone(plan.ReadBoundary.Roots)}
+	for _, input := range plan.SourceInputs {
+		boundary.sources = append(boundary.sources, input.Path)
+	}
+	if relative, err := filepath.Rel(root, results); err == nil && filepath.IsLocal(relative) {
+		boundary.roots = append(boundary.roots, relative)
+	}
+	return boundary, nil
+}
+
+// reads are the paths a confined unit may read inside the checkout.
+func (b *readBoundary) reads(unitID string) ([]string, bool) {
+	unit, ok := b.units[unitID]
+	if !ok {
+		return nil, false
+	}
+	reads := make([]string, 0, len(unit.Sources)+len(unit.Unkeyed)+len(b.roots)+1)
+	for _, index := range slices.Concat(unit.Sources, unit.Unkeyed) {
+		reads = append(reads, b.sources[index])
+	}
+	if unit.Git {
+		reads = append(reads, gitMetadata)
+	}
+	for _, root := range b.roots {
+		if !strings.Contains(root, "*") {
+			reads = append(reads, root)
+			continue
+		}
+		// Resolved at each launch: an earlier unit may have made the root.
+		matches, _ := filepath.Glob(filepath.Join(b.root, root))
+		for _, match := range matches {
+			if relative, err := filepath.Rel(b.root, match); err == nil {
+				reads = append(reads, relative)
+			}
+		}
+	}
+	return reads, true
+}
+
+// confine rewrites a unit's command to start inside its boundary and
+// reports whether the unit is confined. The read list travels on an
+// anonymous in-memory file, which leaves nothing behind. It must be the
+// command's first extra file, so call confine before anything else adds
+// one; release the file once the command has started or failed to.
+func (b *readBoundary) confine(cmd *exec.Cmd, unitID string) (release func(), confined bool, err error) {
+	release = func() {}
+	if b == nil {
+		return release, false, nil
+	}
+	reads, ok := b.reads(unitID)
+	if !ok {
+		return release, false, nil
+	}
+	if len(cmd.ExtraFiles) != 0 {
+		return release, false, fmt.Errorf("the read list must be the first inherited descriptor")
+	}
+	list, err := memoryFile("cartulary-read-list", harnessconfine.Boundary{Reads: reads}.Encode())
+	if err != nil {
+		return release, false, err
+	}
+	executable := cmd.Path
+	if !filepath.IsAbs(executable) {
+		executable = filepath.Join(b.root, executable)
+	}
+	cmd.Args = append([]string{b.launcher, harnessconfine.Command, "--root", b.root, "--", executable}, cmd.Args[1:]...)
+	cmd.Path = b.launcher
+	cmd.ExtraFiles = []*os.File{list}
+	return func() { list.Close() }, true, nil
+}
+
+// nodeRefusal is how Node reports a refused open: the kernel's code, the
+// call and the path in quotes.
+var nodeRefusal = regexp.MustCompile(`EACCES: permission denied, [a-z]+ '([^'\\]+)'`)
+
+// rowRefusals is one permission-error line for each file a unit's row runner
+// recorded as refused. A JavaScript row runner keeps a failed test's error in
+// its failure details, beside the unit's logs, and prints none of it, so the
+// unit's own output says nothing about a refused read. The details hold whole
+// stack traces on one line, so only the refused path is taken from them.
+func rowRefusals(runRoot string, u unit) []byte {
+	ids := rowIDs(u)
+	if len(ids) == 0 || runRoot == "" {
+		return nil
+	}
+	file, err := os.Open(filepath.Join(runRoot, "unit-logs", "row-"+ids[0], "vitest-failure-details.json"))
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 8<<20))
+	if err != nil {
+		return nil
+	}
+	var lines []byte
+	for _, match := range nodeRefusal.FindAllSubmatch(data, -1) {
+		lines = fmt.Appendf(lines, "permission denied: %s\n", match[1])
+	}
+	return lines
+}
+
+// held reports whether a path relative to the checkout is a file of the
+// source snapshot.
+func (b *readBoundary) held(relative string) bool {
+	b.snapshotOnce.Do(func() {
+		b.snapshot = make(map[string]bool, len(b.sources))
+		for _, source := range b.sources {
+			b.snapshot[source] = true
+		}
+	})
+	return b.snapshot[relative]
+}
+
+var (
+	refusedLine = regexp.MustCompile(`(?i)permission denied|\bEACCES\b`)
+	refusedPath = regexp.MustCompile(`/[^\s'":,()\\]+`)
+	// relativePath is a token shaped like a path relative to the checkout.
+	relativePath = regexp.MustCompile(`[A-Za-z0-9_.@+-]+(?:/[A-Za-z0-9_.@+-]+)*`)
+)
+
+const (
+	maximumRefusals = 8
+	// gitMetadata is Git's directory, or in a linked worktree the file that
+	// names it.
+	gitMetadata = ".git"
+)
+
+// refusals is one line for a failed confined unit's log when its output
+// reports a permission error, naming the checkout files the error lines
+// mention. The kernel refuses an undeclared read with a permission error,
+// and the tool that met it prints the path as it used it; this line says
+// what that error means here. A path is named when the tool printed it
+// absolute, or relative to the checkout and it is a file of the source
+// snapshot. Paths printed relative to another directory are not resolved.
+func (b *readBoundary) refusals(unitID string, outputs ...[]byte) []byte {
+	var paths []string
+	reported := false
+	prefix := b.root + "/"
+	for _, output := range outputs {
+		for _, line := range bytes.Split(output, []byte("\n")) {
+			if !refusedLine.Match(line) {
+				continue
+			}
+			reported = true
+			for _, match := range refusedPath.FindAll(line, -1) {
+				if relative, ok := strings.CutPrefix(string(match), prefix); ok && !slices.Contains(paths, relative) {
+					paths = append(paths, relative)
+				}
+			}
+			for _, match := range relativePath.FindAllIndex(line, -1) {
+				// A token that continues an absolute path was handled above.
+				if match[0] > 0 && line[match[0]-1] == '/' {
+					continue
+				}
+				if token := string(line[match[0]:match[1]]); b.held(token) && !slices.Contains(paths, token) {
+					paths = append(paths, token)
+				}
+			}
+		}
+	}
+	if !reported {
+		return nil
+	}
+	refused := ""
+	if len(paths) > maximumRefusals {
+		refused = fmt.Sprintf(" refused=%s (and %d more)", strings.Join(paths[:maximumRefusals], ","), len(paths)-maximumRefusals)
+	} else if len(paths) > 0 {
+		refused = " refused=" + strings.Join(paths, ",")
+	}
+	return fmt.Appendf(nil, "\n[READ-BOUNDARY] unit=%s%s: the unit ran confined to the repository files its cache key holds, and its output reports a permission error (TH-HARNESS-REQ-876)\n", unitID, refused)
+}
+
+// Refusal is what a failed confined unit's log says the kernel refused.
+type Refusal struct {
+	// Paths are the checkout files the unit's permission errors name,
+	// relative to the checkout; More says the line left some out.
+	Paths []string
+	More  bool
+}
+
+var refusalLine = regexp.MustCompile(`(?m)^\[READ-BOUNDARY\] unit=(.+?)(?: refused=(\S+)( \(and \d+ more\))?)?: the unit ran confined`)
+
+// Refusals reads the refusal lines of a finished run's unit logs, by unit. A
+// unit whose permission errors named no checkout file has a refusal with no
+// path.
+func Refusals(runRoot string) (map[string]Refusal, error) {
+	refused := map[string]Refusal{}
+	logs, err := filepath.Glob(filepath.Join(runRoot, "unit-logs", "*", "stderr.log"))
+	if err != nil {
+		return nil, err
+	}
+	for _, log := range logs {
+		data, err := os.ReadFile(log)
+		if err != nil {
+			return nil, err
+		}
+		for _, match := range refusalLine.FindAllSubmatch(data, -1) {
+			refusal := refused[string(match[1])]
+			if len(match[2]) != 0 {
+				refusal.Paths = append(refusal.Paths, strings.Split(string(match[2]), ",")...)
+			}
+			refusal.More = refusal.More || len(match[3]) != 0
+			refused[string(match[1])] = refusal
+		}
+	}
+	return refused, nil
+}

@@ -8,12 +8,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
@@ -23,8 +23,7 @@ import (
 // It is excluded from the fixture-free native unit route and never collects
 // qualification observations, pads a workload, or changes sampling policy.
 func TestNativeGraphServiceObservations(t *testing.T) {
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
+	root := checkout.Root(t)
 	// Nested runs retain under this unit's own directory (TH-HARNESS-REQ-874).
 	unit, err := fixtureartifacts.SelectedUnitRoot()
 	if err != nil {

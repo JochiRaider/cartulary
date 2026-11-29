@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"golang.org/x/sys/unix"
 )
@@ -120,10 +121,7 @@ func testCorruptJournalDetail(t *testing.T) {
 
 func testLifecycleGaps(t *testing.T) {
 	t.Run("diagnostic_scope_recovers_orphan_before_pid_publication", func(t *testing.T) {
-		root, err := filepath.Abs("../../..")
-		if err != nil {
-			t.Fatal(err)
-		}
+		root := checkout.Root(t)
 		run := t.TempDir()
 		r, err := NewRuntime(root, run, "orphan-scope", t.TempDir())
 		if err != nil {
@@ -425,10 +423,7 @@ func testLifecycleGaps(t *testing.T) {
 		}
 	})
 	t.Run("native_group_with_inherited_session_settles", func(t *testing.T) {
-		root, err := filepath.Abs("../../..")
-		if err != nil {
-			t.Fatal(err)
-		}
+		root := checkout.Root(t)
 		run := t.TempDir()
 		r, err := NewRuntime(root, run, "native-group", t.TempDir())
 		if err != nil {

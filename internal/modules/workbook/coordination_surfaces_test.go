@@ -26,11 +26,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookroutetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func workbookTestConflictTokens() conflicttokens.ConflictTokenCodec {
@@ -39,10 +42,10 @@ func workbookTestConflictTokens() conflicttokens.ConflictTokenCodec {
 
 func TestCoordinationMinimumDefaultsAndRejection_Unit(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-collaboration-coordination-defaults")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-collaboration-coordination-defaults")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-coordination@example.test", DisplayName: "Collaboration Coordination"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-coordination-incident", "IR-COLLABORATION-COORD", "Workbook inspector collaboration workflow coordination defaults")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-coordination-incident", "IR-COLLABORATION-COORD", "Workbook inspector collaboration workflow coordination defaults")
 
 	// Literal input reaches production admission without a test-side decoder.
 	for _, raw := range []string{`{"client_txn_id":`, `[]`, `null`} {
@@ -177,7 +180,7 @@ func TestCoordinationMinimumDefaultsAndRejection_Unit(t *testing.T) {
 }
 
 func TestRejectedCoordinationCreateEmitsNoRecordChanged_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-collaboration-rejected-create-ws", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-collaboration-rejected-create-ws", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-collaboration-rejected-ws-incident",
@@ -230,7 +233,7 @@ func TestCoordinationSavedViewsRemainAdditive_Unit(t *testing.T) {
 	ctx := context.Background()
 	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{
 		Prefix:        "workbook_interaction-collaboration-coordination-saved-views",
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentResource := scenariotest.CreateIncident(t, harness.Server, login, map[string]any{
@@ -246,7 +249,7 @@ func TestCoordinationSavedViewsRemainAdditive_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct startup store: %v", err)
 	}
-	workbookStore := appsupport.NewWorkbookCatalog(harness.Pool, workbookTestConflictTokens())
+	workbookStore := workbooksupport.NewWorkbookCatalog(harness.Pool, workbookTestConflictTokens())
 
 	for _, viewSchemaID := range []string{
 		artifacts.CommLogViewSchemaID,
@@ -328,10 +331,10 @@ func DefaultQueryMeta(t testing.TB, viewSchemaID string) viewschema.QueryMeta {
 }
 
 func TestCoordinationProjectionSortFilterGroup_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-collaboration-coordination-projections")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-collaboration-coordination-projections")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-projection@example.test", DisplayName: "Collaboration Projection"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-projection-incident", "IR-COLLABORATION-PROJECTION", "Workbook inspector collaboration workflow coordination projections")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-projection-incident", "IR-COLLABORATION-PROJECTION", "Workbook inspector collaboration workflow coordination projections")
 
 	commOneNextReport := time.Date(2026, 5, 20, 9, 0, 0, 0, time.UTC)
 	commOne := mustCreateRow(t, store, actor, incident.ID, artifacts.CommLogViewSchemaID, "txn-workbook_interaction-collaboration-comm-projection-one", map[string]any{"comm_log.timestamp_utc": time.Date(2026, 5, 18, 9, 0, 0, 0, time.UTC),
@@ -474,10 +477,10 @@ func TestCoordinationProjectionSortFilterGroup_Unit(t *testing.T) {
 }
 
 func TestCoordinationDeclaredQueryFieldsAreMapped_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-collaboration-coordination-query-fields")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-collaboration-coordination-query-fields")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-query-fields@example.test", DisplayName: "Collaboration Query Fields"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-query-fields-incident", "IR-COLLABORATION-QUERY-FIELDS", "Workbook inspector collaboration workflow declared query fields")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-query-fields-incident", "IR-COLLABORATION-QUERY-FIELDS", "Workbook inspector collaboration workflow declared query fields")
 
 	mustCreateRow(t, store, actor, incident.ID, artifacts.CommLogViewSchemaID, "txn-workbook_interaction-collaboration-query-fields-comm", map[string]any{"comm_log.comm_type": "briefing",
 		"comm_log.audience":           "Query field audience",
@@ -552,16 +555,16 @@ func TestCoordinationDeclaredQueryFieldsAreMapped_Unit(t *testing.T) {
 }
 
 func TestCoordinationSemanticFilters_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-collaboration-coordination-semantic-filters")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-collaboration-coordination-semantic-filters")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-filters@example.test", DisplayName: "Collaboration Filters"})
 	alternate := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-filters-alt@example.test", DisplayName: "Collaboration Filters Alt"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-filters-incident", "IR-COLLABORATION-FILTERS", "Workbook inspector collaboration workflow semantic filters")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-filters-incident", "IR-COLLABORATION-FILTERS", "Workbook inspector collaboration workflow semantic filters")
 	createOutcome2, err := workbookroutetest.CreateWorkbookRow(store, context.Background(), workbook.CreateCommand{Actor: actor, IncidentID: incident.ID, ViewSchemaID: artifacts.HandoffViewSchemaID, RequestID: "req-workbook_interaction-collaboration-filter-nonmember-owner", Now: Time(0)}, httptestx.JSONReader(t, map[string]any{"client_txn_id": "txn-workbook_interaction-collaboration-filter-nonmember-owner",
 		"handoff.incoming_owner_user_id": alternate.ID,
 		"handoff.current_state_summary":  "Non-member owner must fail"}))
 	requireMutationValidation(t, createOutcome2, err, "handoff.incoming_owner_user_id", "invalid_value")
-	appsupport.SeedMembership(t, harness.DB, incident.ID, alternate.ID, "editor", actor.ID)
+	storesupport.SeedMembership(t, harness.DB, incident.ID, alternate.ID, "editor", actor.ID)
 
 	commPositive := mustCreateRow(t, store, actor, incident.ID, artifacts.CommLogViewSchemaID, "txn-workbook_interaction-collaboration-filter-comm-positive", map[string]any{"comm_log.timestamp_utc": time.Date(2026, 5, 19, 9, 0, 0, 0, time.UTC),
 		"comm_log.comm_type":          "notification",
@@ -652,10 +655,10 @@ func TestCoordinationSemanticFilters_Unit(t *testing.T) {
 }
 
 func TestCoordinationCollectionItemShapes_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-collaboration-coordination-collection-shapes")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-collaboration-coordination-collection-shapes")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-shapes@example.test", DisplayName: "Collaboration Shapes"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-shapes-incident", "IR-COLLABORATION-SHAPES", "Workbook inspector collaboration workflow collection item shapes")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-shapes-incident", "IR-COLLABORATION-SHAPES", "Workbook inspector collaboration workflow collection item shapes")
 
 	partyID := mustCreatePartyFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-collaboration-shapes-party", "Coordination Shape Party")
 	attendeePartyID := mustCreatePartyFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-collaboration-shapes-attendee", "Coordination Shape Attendee")
@@ -697,10 +700,10 @@ func TestCoordinationCollectionItemShapes_Unit(t *testing.T) {
 }
 
 func TestCoordinationDuplicateCoalescing_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-collaboration-coordination-duplicate-coalescing")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-collaboration-coordination-duplicate-coalescing")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-duplicates@example.test", DisplayName: "Collaboration Duplicates"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-duplicates-incident", "IR-COLLABORATION-DUPLICATES", "Workbook inspector collaboration workflow duplicate coalescing")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-duplicates-incident", "IR-COLLABORATION-DUPLICATES", "Workbook inspector collaboration workflow duplicate coalescing")
 
 	partyID := mustCreatePartyFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-collaboration-duplicates-party", "Duplicate Party")
 	decisionID := mustCreateDecision(t, store, actor, incident.ID, "txn-workbook_interaction-collaboration-duplicates-decision", "approved", "Duplicate decision")
@@ -769,10 +772,10 @@ func TestCoordinationDuplicateCoalescing_Unit(t *testing.T) {
 
 func TestCoordinationCollectionsAndValidation_Unit(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-collaboration-coordination-collections")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-collaboration-coordination-collections")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-collections@example.test", DisplayName: "Collaboration Collections"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-collections-incident", "IR-COLLABORATION-COLLECTIONS", "Workbook inspector collaboration workflow coordination collections")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-collections-incident", "IR-COLLABORATION-COLLECTIONS", "Workbook inspector collaboration workflow coordination collections")
 
 	partyID := mustCreatePartyFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-collaboration-party", "Coordination Legal")
 	otherPartyID := mustCreatePartyFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-collaboration-party-other", "Coordination Legal Alternate")
@@ -780,7 +783,7 @@ func TestCoordinationCollectionsAndValidation_Unit(t *testing.T) {
 	taskID := mustCreateTaskFor(t, store, actor, incident.ID, "txn-workbook_interaction-collaboration-task", "Coordinate endpoint logs")
 	evidenceID := mustCreateEvidenceFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-collaboration-evidence", "Coordination evidence")
 
-	otherIncident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-foreign-incident", "IR-COLLABORATION-COLLECTIONS-FOREIGN", "Workbook inspector collaboration workflow foreign incident")
+	otherIncident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-foreign-incident", "IR-COLLABORATION-COLLECTIONS-FOREIGN", "Workbook inspector collaboration workflow foreign incident")
 	foreignEvidenceID := mustCreateEvidenceFor(t, harness.DB, actor, otherIncident.ID, "txn-workbook_interaction-collaboration-foreign-evidence", "Foreign evidence")
 	foreignTaskID := mustCreateTaskFor(t, store, actor, otherIncident.ID, "txn-workbook_interaction-collaboration-foreign-task", "Foreign task")
 	foreignDecisionID := mustCreateDecision(t, store, actor, otherIncident.ID, "txn-workbook_interaction-collaboration-foreign-decision", "approved", "Foreign decision")
@@ -1039,7 +1042,7 @@ type DurableState struct {
 	RiskRefs    int
 }
 
-func countDurableState(t testing.TB, harness *appsupport.StoreHarness, incidentID uuid.UUID) DurableState {
+func countDurableState(t testing.TB, harness *storesupport.StoreHarness, incidentID uuid.UUID) DurableState {
 	t.Helper()
 	var state DurableState
 	if err := harness.DB.QueryRow(context.Background(), `
@@ -1054,7 +1057,7 @@ SELECT
 	return state
 }
 
-func requireDurableState(t testing.TB, harness *appsupport.StoreHarness, incidentID uuid.UUID, want DurableState, context string) {
+func requireDurableState(t testing.TB, harness *storesupport.StoreHarness, incidentID uuid.UUID, want DurableState, context string) {
 	t.Helper()
 	got := countDurableState(t, harness, incidentID)
 	if got != want {
@@ -1099,7 +1102,7 @@ SELECT COUNT(*)
 	return count
 }
 
-func requireArtifactType(t testing.TB, harness *appsupport.StoreHarness, recordID uuid.UUID, artifactType string) {
+func requireArtifactType(t testing.TB, harness *storesupport.StoreHarness, recordID uuid.UUID, artifactType string) {
 	t.Helper()
 	var recordType, gotArtifactType string
 	if err := harness.DB.QueryRow(context.Background(), `
@@ -1133,7 +1136,7 @@ func requireMutationValidation(t testing.TB, outcome workbook.MutationOutcome, e
 	}
 }
 
-func requireInvalidCollectionPatch(t testing.TB, harness *appsupport.StoreHarness, store *workbook.WorkbookContributionCatalog, actor authn.UserRecord, incidentID uuid.UUID, recordID uuid.UUID, viewSchemaID string, fieldKey string, collection map[string]any, context string) {
+func requireInvalidCollectionPatch(t testing.TB, harness *storesupport.StoreHarness, store *workbook.WorkbookContributionCatalog, actor authn.UserRecord, incidentID uuid.UUID, recordID uuid.UUID, viewSchemaID string, fieldKey string, collection map[string]any, context string) {
 	t.Helper()
 	before := countDurableState(t, harness, incidentID)
 	baseVersion := RecordVersion(t, harness.DB, recordID)
@@ -1403,7 +1406,7 @@ func requireRecordOrder(t testing.TB, rows []map[string]any, want []uuid.UUID) {
 	}
 }
 
-func requireManualReferenceLink(t testing.TB, harness *appsupport.StoreHarness, sourceID uuid.UUID, targetID uuid.UUID, fieldKey string, linkType string) {
+func requireManualReferenceLink(t testing.TB, harness *storesupport.StoreHarness, sourceID uuid.UUID, targetID uuid.UUID, fieldKey string, linkType string) {
 	t.Helper()
 	var provenance string
 	var confidence sql.NullInt64
@@ -1423,7 +1426,7 @@ SELECT provenance, confidence
 	}
 }
 
-func countActiveRiskRefs(t testing.TB, harness *appsupport.StoreHarness, handoffID uuid.UUID) int {
+func countActiveRiskRefs(t testing.TB, harness *storesupport.StoreHarness, handoffID uuid.UUID) int {
 	t.Helper()
 	var count int
 	if err := harness.DB.QueryRow(context.Background(), `
@@ -1437,7 +1440,7 @@ SELECT COUNT(*)
 	return count
 }
 
-func countLinksForField(t testing.TB, harness *appsupport.StoreHarness, sourceID uuid.UUID, fieldKey string) int {
+func countLinksForField(t testing.TB, harness *storesupport.StoreHarness, sourceID uuid.UUID, fieldKey string) int {
 	t.Helper()
 	var count int
 	if err := harness.DB.QueryRow(context.Background(), `

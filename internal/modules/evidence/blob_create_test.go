@@ -12,21 +12,23 @@ import (
 	"github.com/google/uuid"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestObjectBlobCreate_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-blob-create-route", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-blob-create-route", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-blob-create-incident",
 		"incident_key":  "evidence_lifecycle-blob-create",
 		"title":         "Evidence blob create",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	issuedAt := time.Now().UTC().Add(time.Minute).Truncate(time.Second)
-	httptestx.SetClockFixed(t, harness.Server, issuedAt)
+	appserver.SetClockFixed(t, harness.Server, issuedAt)
 	validSHA := fmt.Sprintf("%x", sha256.Sum256([]byte("evidence_lifecycle")))
 
 	createURL := harness.Server.HTTP.URL + "/api/v1/object-blobs"
@@ -135,7 +137,7 @@ func TestObjectBlobCreate_Unit(t *testing.T) {
 	}
 
 	viewer := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence_lifecycle-blob-viewer@example.test", "EvidenceLifecycle Blob Viewer", "EvidenceLifecycleBlobViewer1!", false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
 	viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, "evidence_lifecycle-blob-viewer@example.test", "EvidenceLifecycleBlobViewer1!", nil)
 	denied := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, createURL, map[string]any{
 		"incident_id":   incidentID.String(),
@@ -204,14 +206,14 @@ func TestObjectBlobCreate_Unit(t *testing.T) {
 }
 
 func TestBlobCreateSizeCeiling_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-blob-size-ceiling", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-blob-size-ceiling", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-size-incident",
 		"incident_key":  "evidence_lifecycle-size",
 		"title":         "Evidence size ceiling",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	maxCreate := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/object-blobs", map[string]any{
 		"incident_id":   incidentID.String(),
@@ -255,7 +257,7 @@ func TestPreviewPayloadCeiling_Unit(t *testing.T) {
 	)
 	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{
 		Prefix:        "evidence_lifecycle-preview-size",
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 		Env: map[string]string{
 			"CARTULARY__LIMITS__PREVIEWS__MAX_PREVIEWABLE_PAYLOAD_BYTES": "64",
 			"CARTULARY__LIMITS__PREVIEWS__MAX_TEXT_INLINE_BYTES":         "32",
@@ -267,7 +269,7 @@ func TestPreviewPayloadCeiling_Unit(t *testing.T) {
 		"incident_key":  "evidence_lifecycle-preview-size",
 		"title":         "Evidence preview size",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	atLimitRecordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, atLimitRecordID)

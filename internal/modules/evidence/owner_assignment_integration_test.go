@@ -10,20 +10,22 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestEvidenceAccountableOwner_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-accountable-owner", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-accountable-owner", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "owner-incident", "incident_key": "OWNER", "title": "Accountable Evidence"})
 	incidentID := uuid.MustParse(incident["incident_id"].(string))
 	owner := flowtest.SeedLocalUserRecord(t, harness.DB, "owner@example.test", "Assigned owner", "OwnerAssignment1!", false, false, true)
 	inactive := flowtest.SeedLocalUserRecord(t, harness.DB, "inactive-owner@example.test", "Inactive owner", "OwnerAssignment1!", false, false, false)
 	foreign := flowtest.SeedLocalUserRecord(t, harness.DB, "foreign-owner@example.test", "Nonmember", "OwnerAssignment1!", false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, owner.ID, "viewer", adminID)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, inactive.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, owner.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, inactive.ID, "viewer", adminID)
 	const schema = "cartulary.view.evidence.v1"
 	createURL := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/" + schema + "/rows"
 	call := func(method, url string, body map[string]any) *http.Response {

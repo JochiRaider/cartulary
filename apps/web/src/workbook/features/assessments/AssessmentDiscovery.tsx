@@ -17,6 +17,7 @@ import { WorkbookCandidateQueryControl } from "../../components/WorkbookCandidat
 import { WorkbookCandidateSelection } from "../../components/WorkbookCandidateSelection";
 import { secondaryButtonStyle } from "../../components/workbookGridControlStyles";
 import {
+  candidatePagePending,
   useWorkbookCandidateDiscovery,
   WorkbookCandidateAuthorityContext,
 } from "../../hooks/useWorkbookCandidateDiscovery";
@@ -142,6 +143,14 @@ export function AssessmentSupportPicker({
             labels: draft.supportDisplayText ?? {},
           })
         }
+        onKeyDown={(event) => {
+          // The open chooser owns Escape on its trigger too: a quick Escape
+          // closes the chooser and never the draft that holds it.
+          if (event.key !== "Escape" || !staged || disabled) return;
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }}
       >
         Choose support
       </button>
@@ -257,6 +266,7 @@ function CandidateList({
       />
       <WorkbookCandidateSelection
         candidates={page.page?.candidates ?? []}
+        pending={candidatePagePending(page, !disabled)}
         selected={selected.map((recordId) => ({
           recordId,
           displayText: labels[recordId] ?? recordId,

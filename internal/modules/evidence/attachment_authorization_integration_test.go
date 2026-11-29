@@ -3,30 +3,33 @@ package evidence_test
 // Evidence attachment and authorization contracts.
 import (
 	"context"
-	"github.com/google/uuid"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestEvidenceAuthorizationMatrixAC543_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-authorization-matrix-ac543", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-authorization-matrix-ac543", TestRouteMode: appserver.TestRouteModeDisabled})
 	bootstrapLogin, bootstrapAdminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, bootstrapLogin, map[string]any{
 		"client_txn_id": "txn-evidence-ac543-incident",
 		"incident_key":  "evidence-ac543",
 		"title":         "Evidence authorization matrix AC-543",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	uploader := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence-ac543-uploader@example.test", "Evidence AC543 Uploader", "EvidenceAC543Uploader1!", false, true, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, "editor", bootstrapAdminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, "editor", bootstrapAdminID)
 	issuingLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, "evidence-ac543-uploader@example.test", "EvidenceAC543Uploader1!", nil)
 	otherSessionLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, "evidence-ac543-uploader@example.test", "EvidenceAC543Uploader1!", nil)
 
@@ -46,7 +49,7 @@ func TestEvidenceAuthorizationMatrixAC543_Integration(t *testing.T) {
 			"content_type_hint": "text/plain",
 		}, authOptions(login)...)
 		data := httptestx.RequireSuccessEnvelope(t, response, http.StatusCreated)["data"].(map[string]any)
-		blobID := appsupport.MustUUID(t, data["object_blob_id"].(string))
+		blobID := storesupport.MustUUID(t, data["object_blob_id"].(string))
 		target := data["upload_target"].(map[string]any)
 		headers := map[string]string{}
 		for name, value := range target["headers"].(map[string]any) {
@@ -111,7 +114,7 @@ SELECT lease_state
 	}
 	setRole := func(t *testing.T, role string) {
 		t.Helper()
-		appsupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, role, bootstrapAdminID)
+		storesupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, role, bootstrapAdminID)
 	}
 
 	t.Run("authentication precedes opaque token diagnostics", func(t *testing.T) {
@@ -178,7 +181,7 @@ DELETE FROM incident_memberships
 		httptestx.RequireErrorEnvelope(t, put(t, candidate, &issuingLogin, "", true), http.StatusNotFound, "object_upload_not_found_or_revoked")
 		requireLeaseState(t, candidate.blobID, "issued")
 		requireObjectCount(t, candidate, 0)
-		appsupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, "editor", bootstrapAdminID)
+		storesupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, "editor", bootstrapAdminID)
 	})
 	t.Run("closed incident rejects before claim and storage", func(t *testing.T) {
 		candidate := createSlot(t, "closed-incident", issuingLogin)
@@ -218,7 +221,7 @@ UPDATE incidents
 			t.Fatal(err)
 		}
 		httptestx.RequireErrorDetail(t, httptestx.RequireErrorEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, route, body, authOptions(issuingLogin)...), http.StatusConflict, "evidence_attach_rejected"), "reason_code", "blob_not_visible")
-		appsupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, "editor", bootstrapAdminID)
+		storesupport.SeedMembershipSQL(t, harness.DB, incidentID, uploader.ID, "editor", bootstrapAdminID)
 		if _, err := harness.DB.ExecContext(context.Background(), `UPDATE incidents SET status='closed',closed_at=now() WHERE id=$1`, incidentID); err != nil {
 			t.Fatal(err)
 		}
@@ -328,7 +331,7 @@ SELECT request_hash
 func TestAttachRouteContract_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	testDB := runtime.PrepareIsolatedDatabase(t, "evidence_lifecycle-attach-route-contract")
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-attach-route-contract", Database: testDB, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-attach-route-contract", Database: testDB, TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	objectStoreAdmin := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence_lifecycle-object-store-admin@example.test", "EvidenceLifecycle Object Store Admin", "EvidenceLifecycleObjectStoreAdmin1!", false, true, true)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
@@ -336,13 +339,13 @@ func TestAttachRouteContract_Integration(t *testing.T) {
 		"incident_key":  "evidence_lifecycle-attach-route",
 		"title":         "Evidence attach route contract",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	otherIncident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-attach-route-other",
 		"incident_key":  "evidence_lifecycle-attach-route-other",
 		"title":         "Evidence attach route other",
 	})
-	otherIncidentID := appsupport.MustUUID(t, otherIncident["incident_id"].(string))
+	otherIncidentID := storesupport.MustUUID(t, otherIncident["incident_id"].(string))
 
 	recordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
@@ -367,7 +370,7 @@ func TestAttachRouteContract_Integration(t *testing.T) {
 
 	t.Run("viewer cannot attach", func(t *testing.T) {
 		viewer := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence_lifecycle-attach-viewer@example.test", "EvidenceLifecycle Attach Viewer", "EvidenceLifecycleAttachViewer1!", false, false, true)
-		appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
+		storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
 		viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, "evidence_lifecycle-attach-viewer@example.test", "EvidenceLifecycleAttachViewer1!", nil)
 		resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, attachURL, map[string]any{
 			"object_blob_id":   availableBlobID.String(),
@@ -447,7 +450,7 @@ func TestAttachRouteContract_Integration(t *testing.T) {
 		requireObjectStoreDependencyErrorsUseOwnerPublicMapping(
 			t,
 			func(t testing.TB, prefix string, store objectstore.Store) *appsupport.ServerHarness {
-				return runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, Database: testDB, ObjectStore: store, TestRouteMode: httptestx.TestRouteModeDisabled})
+				return runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, Database: testDB, ObjectStore: store, TestRouteMode: appserver.TestRouteModeDisabled})
 			},
 			ObjectStoreDependencyAdmin{
 				email:    objectStoreAdmin.Email,

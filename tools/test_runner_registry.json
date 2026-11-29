@@ -12,6 +12,8 @@
         "tools/contractgen",
         "tools/embedwebassets",
         "tools/objectstoreprobe",
+        "tools/openapi-assemble",
+        "tools/openapi-compatibility",
         "tools/openapi-operation-catalog",
         "tools/reference-pack-modules",
         "tools/testservices"

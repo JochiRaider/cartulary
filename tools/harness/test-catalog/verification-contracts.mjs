@@ -9,6 +9,7 @@ import { inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from ".
 
 const registrySchemaID = "cartulary.verification_registry.v3";
 const contractSchemaID = "cartulary.verification_contract.v3";
+//cartulary:reads contracts/verification
 const registryPath = "contracts/verification/registry.json";
 const contractRootPath = "contracts/verification/owners";
 
@@ -62,6 +63,7 @@ function validateProfile(verification, label) {
 export function loadVerificationContracts(root) {
   const registry = readExecutableRepositoryJSON(root, registryPath);
   validateSchemaSync(registrySchemaID, registry);
+  //cartulary:reads tools/task_surface_owner.json
   const surface = readExecutableRepositoryJSON(root, "tools/task_surface_owner.json");
   const publicTargets = new Set(surface.targets.filter((entry) => entry.target_class === "public" && entry.lifecycle_state === "public_active").map((entry) => entry.name));
 

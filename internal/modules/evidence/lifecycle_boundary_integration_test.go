@@ -9,27 +9,29 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestEvidenceObjectBoundaryAndActiveContent_Integration(t *testing.T) {
 	t.Run("AC-405 object bytes stay outside structured state and loss fails closed", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-i-04-object-boundary", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-i-04-object-boundary", TestRouteMode: appserver.TestRouteModeDisabled})
 		login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 			"client_txn_id": "txn-evidence_lifecycle-i-04-boundary-incident",
 			"incident_key":  "evidence_lifecycle-i-04-boundary",
 			"title":         "Evidence object boundary",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		recordID := uuid.New()
 		seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 
 		marker := "evidence_lifecycle-ac405-marker-" + uuid.NewString() + "-payload"
 		payload := []byte("prefix-" + marker + "-suffix")
 		attachData := attachUploadedBlobWithMetadata(t, harness, login, incidentID, recordID, payload, "boundary.txt", "text/plain", "txn-evidence_lifecycle-i-04-boundary-blob", "txn-evidence_lifecycle-i-04-boundary-attach")
-		objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+		objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 
 		preview := issueEvidenceHandle(t, harness, login, recordID, "preview-handle")
 		if got := string(redeemHandle(t, harness.Server.HTTP.URL+preview["href"].(string), login)); got != string(payload) {
@@ -74,19 +76,19 @@ func TestEvidenceObjectBoundaryAndActiveContent_Integration(t *testing.T) {
 			{name: "svg", contentType: "image/svg+xml", filename: "pretend-raster.png"},
 		} {
 			t.Run(active.name, func(t *testing.T) {
-				harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-i-04-active-" + active.name, TestRouteMode: httptestx.TestRouteModeDisabled})
+				harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-i-04-active-" + active.name, TestRouteMode: appserver.TestRouteModeDisabled})
 				login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 				incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 					"client_txn_id": "txn-evidence_lifecycle-i-04-active-" + active.name + "-incident",
 					"incident_key":  "evidence_lifecycle-i-04-active-" + active.name,
 					"title":         "Evidence active content " + active.name,
 				})
-				incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+				incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 				recordID := uuid.New()
 				seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 				payload := []byte("<script>window.__cartulary_evidence_lifecycle_active_content = true</script>")
 				attachData := attachUploadedBlobWithHints(t, harness, login, incidentID, recordID, payload, active.filename, active.contentType, active.contentType, "txn-evidence_lifecycle-i-04-active-"+active.name+"-blob", "txn-evidence_lifecycle-i-04-active-"+active.name+"-attach")
-				objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+				objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 				requireObservedContentType(t, harness, objectBlobID, active.contentType)
 
 				requireEvidenceAccessUnavailableReason(t,

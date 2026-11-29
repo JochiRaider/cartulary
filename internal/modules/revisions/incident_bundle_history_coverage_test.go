@@ -4,12 +4,12 @@ import (
 	"context"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/google/uuid"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func exerciseEmptyIncidentHistory(t *testing.T) {
@@ -80,7 +80,7 @@ func exerciseIncidentHistoryCoverage(t *testing.T) {
 					mutations, history, want = 2, 2, ""
 				}
 			case "foreign_record_excluded":
-				foreign := appsupport.CreateIncidentInStore(t, h.db, h.actor, "txn-coverage-"+uuid.NewString(), "IR-C-"+uuid.NewString()[:8], "Other coverage incident")
+				foreign := storesupport.CreateIncidentInStore(t, h.db, h.actor, "txn-coverage-"+uuid.NewString(), "IR-C-"+uuid.NewString()[:8], "Other coverage incident")
 				seedRevisionsReferenceHost(t, h, uuid.New(), foreign.ID)
 				want = ""
 			}

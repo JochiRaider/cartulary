@@ -207,3 +207,63 @@ func TestDecodeReadsOnlyWhatEncodeWrites(t *testing.T) {
 		}
 	}
 }
+
+// brokerFailure stands for the fixture broker's typed failure.
+type brokerFailure struct{ class, reason, service string }
+
+func (f brokerFailure) Error() string                    { return f.class + "/" + f.reason }
+func (f brokerFailure) HarnessFailure() (string, string) { return f.class, f.reason }
+func (f brokerFailure) FailedService() string            { return f.service }
+
+// A fixture set that could not be acquired keeps its owner's class and reason
+// where the envelope can state them, and is a fixture error otherwise.
+func TestAcquisitionEnvelopeKeepsTheFixtureClassAndReason(t *testing.T) {
+	for name, test := range map[string]struct {
+		err                    error
+		class, reason, service string
+	}{
+		"readiness timeout":   {brokerFailure{"infra", "service_readiness_timeout", "object_store"}, "infra", "service_readiness_timeout", "object_store"},
+		"start error":         {fmt.Errorf("acquire: %w", brokerFailure{"infra", "service_start_error", "postgres"}), "infra", "service_start_error", "postgres"},
+		"preflight":           {brokerFailure{"infra", "preflight_error", ""}, "infra", "preflight_error", "fixture"},
+		"interrupted":         {brokerFailure{"interrupted", "cancelled_or_interrupted", ""}, "interrupted", "cancelled_or_interrupted", "fixture"},
+		"primary before join": {errors.Join(brokerFailure{"infra", "service_readiness_timeout", "object_store"}, brokerFailure{"harness", "cleanup_error", ""}), "infra", "service_readiness_timeout", "object_store"},
+		"configuration":       {brokerFailure{"config", "configuration_error", ""}, "harness", "fixture_error", "fixture"},
+		"artifact":            {brokerFailure{"artifact", "artifact_error", "browser"}, "harness", "fixture_error", "fixture"},
+		"mismatched pair":     {brokerFailure{"harness", "service_start_error", "postgres"}, "harness", "fixture_error", "postgres"},
+		"untyped":             {errors.New("fixture unavailable"), "harness", "fixture_error", "fixture"},
+		"untyped cancelled":   {fmt.Errorf("acquire: %w", context.Canceled), "interrupted", "cancelled_or_interrupted", "fixture"},
+	} {
+		envelope := AcquisitionEnvelope(test.err)
+		if envelope.FailureClass != test.class || envelope.FailureReason != test.reason || envelope.Service != test.service ||
+			envelope.SetupSource != "harnessfixtures" || envelope.ReadinessStage != "acquire" || envelope.Phase != "setup" {
+			t.Errorf("%s: envelope = %+v", name, envelope)
+		}
+		encoded, err := Encode(envelope)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if decoded, err := Decode([]byte(strings.TrimPrefix(encoded, Marker))); err != nil || !reflect.DeepEqual(decoded, envelope) {
+			t.Errorf("%s: decoded = %+v err=%v", name, decoded, err)
+		}
+	}
+
+	// Only the broker reports the acquire stage, a start or preflight failure,
+	// or a failure of the fixture as a whole, and it reports no other stage.
+	broker := AcquisitionEnvelope(brokerFailure{"infra", "service_start_error", "postgres"})
+	for name, change := range map[string]func(*Envelope){
+		"broker at another stage":     func(e *Envelope) { e.ReadinessStage = "start" },
+		"acquire from another source": func(e *Envelope) { e.SetupSource = "pgtest" },
+		"start error outside infra":   func(e *Envelope) { e.FailureClass = "harness" },
+		"whole fixture, another source": func(e *Envelope) {
+			e.SetupSource, e.ReadinessStage, e.Service, e.FailureReason = "s3test", "start", "fixture", "fixture_error"
+		},
+		"start error, another source": func(e *Envelope) { e.SetupSource, e.ReadinessStage = "s3test", "start" },
+	} {
+		invalid := broker
+		change(&invalid)
+		if invalid.Validate() == nil {
+			t.Errorf("%s must be rejected: %+v", name, invalid)
+		}
+	}
+}

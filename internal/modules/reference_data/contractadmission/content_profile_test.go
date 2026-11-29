@@ -8,6 +8,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestEntraCurrentContractAdmission_Unit(t *testing.T) {
@@ -19,7 +20,8 @@ func TestVERISCurrentContractAdmission_Unit(t *testing.T) {
 func testCurrentContentProfileAdmission(t *testing.T, key, datasetName string) {
 	read := func(path string) []byte {
 		t.Helper()
-		b, e := os.ReadFile("../../../../" + path)
+		//cartulary:reads fixtures/reference-packs/dataset-v1/catalog.json
+		b, e := os.ReadFile(checkout.Path(t, path))
 		if e != nil {
 			t.Fatal(e)
 		}

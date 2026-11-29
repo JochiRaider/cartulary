@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -17,23 +16,23 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/irfixtures"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestIRCorpusCoreImportLifecycle_Integration(t *testing.T) {
-	root, err := filepath.Abs("../../../fixtures")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Path(t, "fixtures")
 	corpus := irfixtures.ForTest(t, root)
 
 	// Admission completes before allocating any application services.
 	runtime := appsupport.StartRuntime(t)
-	h := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "ir-corpus-core", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "ir-corpus-core", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "ir-corpus-incident", "incident_key": "IR-CORPUS", "title": "Supplied IR corpus"})
 	id := incident["incident_id"].(string)
@@ -63,7 +62,7 @@ func TestIRCorpusCoreImportLifecycle_Integration(t *testing.T) {
 // Cleanup is separately qualified by the Imports owner, never a lifecycle setup shortcut.
 func irImportCoreCorpus(t *testing.T, corpus *irfixtures.Corpus, h *appsupport.ServerHarness, login authcookietest.AuthCookies, id string) {
 	t.Helper()
-	usersBefore := appsupport.QueryCount(t, h.DB, `SELECT count(*) FROM users`)
+	usersBefore := storesupport.QueryCount(t, h.DB, `SELECT count(*) FROM users`)
 	response := doImportJSON(t, h.Server.HTTP.URL, login, http.MethodPut, "/api/v1/incidents/"+id+"/timeline-time-conversion-profile", map[string]any{"base_profile_version": 1, "enabled": true, "local_offset_minutes": -240, "local_label": "UTC-04"})
 	httptestx.RequireSuccessEnvelope(t, response, http.StatusOK)
 	views := map[string]string{"hosts.csv": "cartulary.view.hosts.v1", "identities.csv": "cartulary.view.identities.v1", "timeline.csv": "cartulary.view.timeline.v2"}
@@ -248,7 +247,7 @@ func irImportCoreCorpus(t *testing.T, corpus *irfixtures.Corpus, h *appsupport.S
 			t.Fatalf("text created implicit records in %s", view)
 		}
 	}
-	if usersAfter := appsupport.QueryCount(t, h.DB, `SELECT count(*) FROM users`); usersAfter != usersBefore {
+	if usersAfter := storesupport.QueryCount(t, h.DB, `SELECT count(*) FROM users`); usersAfter != usersBefore {
 		t.Fatal("source documentation created authenticated users")
 	}
 }

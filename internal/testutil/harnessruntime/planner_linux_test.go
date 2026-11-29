@@ -13,12 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 )
 
 func TestGoPlannerAdoption(t *testing.T) {
-	root := repositoryRootForPlanner(t)
+	root := checkout.Root(t)
 	node := filepath.Join(t.TempDir(), "node")
 	if err := os.WriteFile(node, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -145,23 +146,4 @@ func TestGoPlannerAdoption(t *testing.T) {
 			t.Fatalf("resident scopes by kind = %v", scopes)
 		}
 	})
-}
-
-// repositoryRootForPlanner walks up from the package directory to the module root.
-func repositoryRootForPlanner(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		if parent := filepath.Dir(dir); parent != dir {
-			dir = parent
-			continue
-		}
-		t.Fatal("module root not found")
-	}
 }

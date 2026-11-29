@@ -14,8 +14,8 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestRevisionsIncidentBundleExactSourceState(t *testing.T) {
@@ -32,7 +32,7 @@ func TestRevisionsIncidentBundleExactSourceState(t *testing.T) {
 		h.snapshot[map[string]string{"records": "record", "hosts": "source"}[table]].(map[string]any)["row_version"] = json.Number("1")
 	}
 	otherActor := authstoretest.SeedActor(t, h.db, authstoretest.ActorAttributes{Email: "revisions-state-" + uuid.NewString() + "@example.test", DisplayName: "Other actor"})
-	foreign := appsupport.CreateIncidentInStore(t, h.db, h.actor, "txn-revisions-state-"+uuid.NewString(), "IR-RS-"+uuid.NewString()[:8], "Other incident")
+	foreign := storesupport.CreateIncidentInStore(t, h.db, h.actor, "txn-revisions-state-"+uuid.NewString(), "IR-RS-"+uuid.NewString()[:8], "Other incident")
 	otherRecord := uuid.New()
 	portableActor, alternateChangeSet := uuid.New(), uuid.New()
 	actors, err := sourceport.NewActorCatalog([]sourceport.ActorDescriptor{{SourceActorID: portableActor.String()}})

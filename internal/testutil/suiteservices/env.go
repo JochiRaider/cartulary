@@ -5,14 +5,16 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime/runevidence"
-	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime/runevidence"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 )
 
 const (
@@ -230,7 +232,7 @@ func resolveSuiteRuntimeRoot(env map[string]string) (string, error) {
 	if stat, ok := info.Sys().(*syscall.Stat_t); ok && int(stat.Uid) != os.Getuid() {
 		return "", fmt.Errorf("suite runtime root must be owned by the current user")
 	}
-	repoRoot, err := FindRepoRoot()
+	repoRoot, err := checkout.Find()
 	if err != nil {
 		return "", err
 	}
@@ -248,7 +250,7 @@ func resolveSuiteRuntimeRoot(env map[string]string) (string, error) {
 }
 
 func validateSuiteRuntimeOwner(root string, env map[string]string) error {
-	repository, err := FindRepoRoot()
+	repository, err := checkout.Find()
 	if err != nil {
 		return err
 	}
@@ -286,10 +288,6 @@ func resultsRootSubdir(resultsRoot string, parts ...string) (string, error) {
 		return "", fmt.Errorf("results artifact path %q escapes results root %q", target, cleanRoot)
 	}
 	return target, nil
-}
-
-func FindRepoRoot() (string, error) {
-	return runevidence.RepositoryRoot()
 }
 
 func ParseBool(value string) (bool, error) {

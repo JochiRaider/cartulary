@@ -16,13 +16,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 func TestRecordHistoryEnvelope_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-01-history-envelope", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-01-history-envelope", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-U701")
 	base := time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC)
@@ -119,7 +121,7 @@ func TestRecordHistoryOpenAPIContract_Unit(t *testing.T) {
 }
 
 func TestHistoryEntryRefStability_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-02-history-ref", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-02-history-ref", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-U702")
 	base := time.Date(2026, 5, 10, 13, 0, 0, 0, time.UTC)
@@ -177,7 +179,7 @@ UPDATE change_set_mutations
 }
 
 func TestRetainedHistoryInvariants_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-07-retained-history", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-07-retained-history", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-U707")
 	base := time.Date(2026, 5, 10, 14, 0, 0, 0, time.UTC)
@@ -347,7 +349,8 @@ func requireNoRetainedHistoryNarrowingSurface(t testing.TB, harness *appsupport.
 		}
 	}
 
-	for _, path := range []string{"../../../configs/dev/config.toml", "../../../internal/platform/config/config.go"} {
+	//cartulary:reads configs/dev/config.toml internal/platform/config/config.go
+	for _, path := range []string{checkout.Path(t, "configs/dev/config.toml"), checkout.Path(t, "internal/platform/config/config.go")} {
 		content, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read operator config surface %s: %v", path, err)
@@ -441,7 +444,7 @@ func requireHistoryOpenAPIParameter(t testing.TB, parameters []any, name string,
 }
 
 func TestHistoryLogicalPageBoundaries_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history-logical-pages", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history-logical-pages", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident, record := seedRecord(t, harness.DB, harness.Server, login, actor, "IR-HISTORY-PAGES")
 	committed := time.Date(2026, 9, 21, 12, 0, 0, 123456000, time.UTC)

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "../../test-support/standalone-environment.mjs";
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

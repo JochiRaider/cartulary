@@ -18,15 +18,15 @@ type AuthenticATTACKPack struct {
 
 // AuthenticATTACKFixture uses immutable canonical generic artifacts derived
 // from the selected source release. Only its fixture envelope is renewed.
-func AuthenticATTACKFixture(t testing.TB, repositoryRoot, sourceVersion string, now time.Time, keys *referencepackfixture.SigningContext, metadataVersion int64) AuthenticATTACKPack {
+func AuthenticATTACKFixture(t testing.TB, sourceVersion string, now time.Time, keys *referencepackfixture.SigningContext, metadataVersion int64) AuthenticATTACKPack {
 	t.Helper()
-	m, members := corpusDatasetMembers(t, repositoryRoot, "attack/"+sourceVersion)
+	m, members := corpusDatasetMembers(t, "attack/"+sourceVersion)
 	if m.SourceVersion != sourceVersion {
 		t.Fatal("authentic source version mismatch")
 	}
 	repository := keys.Repository()
 	m.Repository = &repository
 	f := signDataset(t, "attack", now, keys, metadataVersion, m, members)
-	set := producedSetDigest(t, repositoryRoot, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, dataset.ProfileID)
+	set := producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, dataset.ProfileID)
 	return AuthenticATTACKPack{PortablePackFixture: f.PortablePackFixture, ManifestSHA256: f.ManifestSHA256, PayloadSHA256: f.PayloadSHA256, SetSHA256: set, Objects: *m.Summary.Objects, Relationships: *m.Summary.Relationships}
 }

@@ -12,15 +12,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
 func TestNoteAssociationsPublicPagingAndHistory(t *testing.T) {
 	h, login, actorID, incidentID := ConflictFixture(t, "note-association-public-contract", "IR-NOTE-ASSOCIATION-API")
 	note := CreateNote(t, h, login, incidentID, "association-api-note", "Current note", "Body")
-	noteID := appsupport.MustUUID(t, note["record_id"].(string))
+	noteID := storesupport.MustUUID(t, note["record_id"].(string))
 	prefix := h.Server.HTTP.URL + "/api/v1/records/" + noteID.String()
 	route := prefix + "/note-associations"
 	request := func(method, path string, body any) *http.Response {

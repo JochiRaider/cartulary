@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
@@ -66,17 +67,17 @@ func (tx incidentCreateCommitFaultTx) Commit(ctx context.Context) error {
 
 func newIncidentCreateCommitFaultCapability(
 	env map[string]string,
-	mode httptestx.TestRouteMode,
+	mode appserver.TestRouteMode,
 	db dbport.DB,
 ) (*IncidentCreateCommitFaultCapability, error) {
-	if mode != httptestx.TestRouteModeHarnessOwned && mode != httptestx.TestRouteModeCustomEnv {
+	if mode != appserver.TestRouteModeHarnessOwned && mode != appserver.TestRouteModeCustomEnv {
 		return nil, fmt.Errorf("incident create commit fault requires an admitted test-runtime mode, got %q", mode)
 	}
 	admissionEnv := make(map[string]string, len(env)+3)
 	for key, value := range env {
 		admissionEnv[key] = value
 	}
-	if mode == httptestx.TestRouteModeHarnessOwned {
+	if mode == appserver.TestRouteModeHarnessOwned {
 		admissionEnv[httpapi.TestRoutesEnabledEnv] = "1"
 		admissionEnv[httpapi.TestRuntimeMarkerEnv] = httpapi.TestRuntimeMarkerValue
 		admissionEnv[httpapi.TestRouteTokenEnv] = httptestx.TestRouteToken

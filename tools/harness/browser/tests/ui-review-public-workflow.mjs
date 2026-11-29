@@ -9,7 +9,7 @@ import { failureFromRecord } from "../ui-review/failure.mjs";
 import { repoRoot } from "../ui-review/policy.mjs";
 import { schemaID, validate } from "../ui-review/contract.mjs";
 import { digest } from "../ui-review/input-files.mjs";
-import { readLocalFile } from "../../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { processIdentityAlive } from "../../runtime/host-admission.mjs";
 import { importFixture } from "./ui-review-import-fixture.mjs";
 
@@ -48,7 +48,7 @@ export async function publicWorkflow({ seeded = false, profile = "default", resu
     if (result.status !== "ok" && command === "ui-browser" && value?.action === "diagnostic_snapshot") {
       try {
         const record = readRegistry(locator);
-        const detail = JSON.parse(readLocalFile(path.join(record.runtime.root, "detail", "artifacts", "diagnostic-failure.json"), { maximum: 65536 }));
+        const detail = JSON.parse(readImmutableLocalFile(path.join(record.runtime.root, "detail", "artifacts", "diagnostic-failure.json"), { maximum: 65536 }));
         preserveFailure = true;
         writeFileSync(path.join(privateRoot, "diagnostic-failure.json"), JSON.stringify(detail), {mode:0o600});
         if (detail.operation_id === result.operation_id) diagnostic = JSON.stringify({ stage: detail.stage, cause_name: detail.cause_name, cause_code: detail.cause_code, command: detail.last_command?.command, exit_status: detail.last_command?.status });

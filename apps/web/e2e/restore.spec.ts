@@ -15,7 +15,7 @@ import {
   type BrowserFixtureFailure,
   createGoBrowserFixtureProcess,
   fixtureLifecycleAttachment,
-} from "../../../tools/harness/browser/index.mjs";
+} from "../../../tools/harness/browser/fixture-process.mjs";
 import { test as base, expect } from "./fixtures";
 import { waitForCommittedRowSummary } from "./measurement/timingSupport";
 import { applyCookies, requireCookie } from "./support/auth/browserSession";

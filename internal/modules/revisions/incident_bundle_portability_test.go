@@ -19,8 +19,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 const (
@@ -957,9 +957,9 @@ func TestRevisionsIncidentBundleFailureIsAtomic(t *testing.T) {
 
 func newRevisionsPortabilityHarness(t testing.TB, suffix string) revisionsPortabilityHarness {
 	t.Helper()
-	store := appsupport.StartStore(t, "revisions-portability-"+suffix)
+	store := storesupport.StartStore(t, "revisions-portability-"+suffix)
 	actor := authstoretest.SeedActor(t, store.DB, authstoretest.ActorAttributes{Email: "revisions-portability-" + uuid.NewString() + "@example.test", DisplayName: "Revisions Portability"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		store.DB,
 		actor,

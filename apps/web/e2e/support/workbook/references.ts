@@ -98,6 +98,10 @@ export async function activateCandidateIdentities(
     await candidates.selectOption([...ids]);
     return;
   }
+  // Candidate loading is asynchronous, and the list says so. Wait for it
+  // before reading what is checked: on a list that has not loaded, an empty
+  // snapshot looks like "nothing to clear".
+  await expect(candidates).not.toHaveAttribute("aria-busy", "true");
   if (!ids.length) {
     if (await candidates.getByRole("radio").count())
       throw new Error(

@@ -3,13 +3,12 @@ package database_migrations_test
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 	"testing/fstest"
 
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 type migrationHistoryManifest struct {
@@ -154,11 +153,8 @@ func assertSchemaHashContract(t *testing.T) {
 
 func loadMigrationHistoryManifest(t testing.TB) migrationHistoryManifest {
 	t.Helper()
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve source test path")
-	}
-	manifestBytes, err := os.ReadFile(filepath.Join(filepath.Dir(filename), "..", "..", "..", "tools", "migration_history_manifest.json"))
+	//cartulary:reads tools/migration_history_manifest.json
+	manifestBytes, err := os.ReadFile(checkout.Path(t, "tools/migration_history_manifest.json"))
 	if err != nil {
 		t.Fatalf("read migration history manifest: %v", err)
 	}

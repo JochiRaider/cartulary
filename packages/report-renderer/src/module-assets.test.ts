@@ -18,6 +18,7 @@ it("renderer module admission excludes documentation traversal and symlink targe
   // none is opened, traversed or used as a specification input.
   const policy = JSON.parse(
     await readFile(
+      //cartulary:reads tools/executable_input_policy.json
       new URL("../../../tools/executable_input_policy.json", import.meta.url),
       "utf8",
     ),

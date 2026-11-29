@@ -67,6 +67,8 @@ else
   task-guide \
   author-test-row-id \
   target-plan \
+  cache-impact \
+  reads-audit \
   explain-run \
   estimate-refresh \
   test-run-status \
@@ -89,6 +91,7 @@ else
   ui-review-report \
   ui-review-stop \
   clean \
+  test-results-prune \
   distclean \
   test-run-recover \
   release \
@@ -156,6 +159,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  make format                         format authored Go and frontend sources' \
 	'  make clean' \
 	'                                      CARTULARY_CLEANUP_DRY_RUN=1 preview or remove repo-local build and report artifacts' \
+	'  make test-results-prune' \
+	'                                      CARTULARY_CLEANUP_DRY_RUN=1 preview or remove retained test results past the retention policy' \
 	'  make browser-design-review' \
 	'                                      REVIEW_PROFILE=network_flow_claimed|default start a disposable seeded browser review; Ctrl-C removes owned data' \
 	'  make ui-review' \
@@ -204,6 +209,10 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'                                      FAMILY_ID=<owner.family> CLAIM=<semantic-claim> SELECTOR_KEY=<stable-selector-key> derive a stable semantic test-catalog row ID' \
 	'  make target-plan' \
 	'                                      TARGET=backend-unit explain backend Go execution families; use explain-target for Make targets' \
+	'  make cache-impact' \
+	'                                      RANGE=<revision>..<revision> list the cached units a change would re-run' \
+	'  make reads-audit' \
+	'                                      [RUN=1] [DIRECTIVES=<file>:<path>,... | INPUT=<file>] say what each reads directive adds to cache keys, and with RUN=1 whether it is still read' \
 	'  make explain-run' \
 	'                                      RESULTS_DIR=<root|run-dir> inspect run summary artifacts' \
 	'  make harness-observability-check' \
@@ -341,7 +350,11 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  side effects: none' \
 	'target-plan inputs: TARGET=target_name (required), INPUTS=path (optional), DETAIL=summary|graph|rows|artifacts (default summary), JSON=exact_1_bool (default false)' \
 	'  side effects: none' \
-	'explain-run inputs: RESULTS_DIR=result_selector (required), RUN_ID=run_id (optional), TARGET=retained_target_name (optional), DETAIL=summary|children|logs|progress|accounting|performance|fixtures|critical-path|estimates (default summary), JSON=exact_1_bool (default false), COMPARE_RESULTS_DIR=result_selector (optional), COMPARISON=equivalent|instrumentation (optional), FIXTURE_THRESHOLD_MS=positive_integer (default 30000), FIXTURE_TOP=positive_integer (default 5), \
+	'cache-impact inputs: TARGET=target_name (default check), INPUT=path (optional), RANGE=semantic_text (optional), JSON=exact_1_bool (default false)' \
+	'  side effects: none' \
+	'reads-audit inputs: DIRECTIVES=semantic_text (optional), INPUT=path (optional), RUN=exact_1_bool (default false), JSON=exact_1_bool (default false), HARNESS_DIAGNOSTICS=off|basic|raw (default off)' \
+	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
+	'explain-run inputs: RESULTS_DIR=result_selector (required), RUN_ID=run_id (optional), TARGET=retained_target_name (optional), DETAIL=summary|children|logs|progress|accounting|performance|fixtures|critical-path|estimates|cache (default summary), JSON=exact_1_bool (default false), COMPARE_RESULTS_DIR=result_selector (optional), COMPARISON=equivalent|instrumentation (optional), FIXTURE_THRESHOLD_MS=positive_integer (default 30000), FIXTURE_TOP=positive_integer (default 5), \
 	  VIEW=units|waits|allocations|host-admission (optional), UNIT_ID=semantic_text (optional), OFFSET=nonnegative_integer (optional), LIMIT=positive_integer (optional)' \
 	'  side effects: none' \
 	'estimate-refresh inputs: RESULTS_DIR=path (required)' \
@@ -385,6 +398,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'ui-review-stop inputs: UI_SESSION=path (required)' \
 	'  side effects: retained_artifacts' \
 	'clean inputs: CARTULARY_CLEANUP_DRY_RUN=exact_1_bool (default false)' \
+	'  side effects: destructive_cleanup' \
+	'test-results-prune inputs: CARTULARY_CLEANUP_DRY_RUN=exact_1_bool (default false), CARTULARY_DESTRUCTIVE_CONFIRM=test-results-prune (optional), EVIDENCE_ROOTS_FILE=path (optional)' \
 	'  side effects: destructive_cleanup' \
 	'distclean inputs: CARTULARY_CLEANUP_DRY_RUN=exact_1_bool (default false)' \
 	'  side effects: destructive_cleanup' \
@@ -544,6 +559,12 @@ author-test-row-id:
 target-plan:
 	$(Q)$(call RUN_COMMAND_ENTRY,target-plan,installed,)
 
+cache-impact:
+	$(Q)$(call RUN_COMMAND_ENTRY,cache-impact,installed,)
+
+test-results-prune:
+	$(Q)$(call RUN_COMMAND_ENTRY,test-results-prune,installed,)
+
 explain-run:
 	$(Q)$(call RUN_COMMAND_ENTRY,explain-run,install,)
 
@@ -640,5 +661,8 @@ go-error-declaration-check:
 
 release:
 	$(Q)$(call RUN_COMMAND_ENTRY,release,installed,CARTULARY_TEST_RESULTS_DIR="$(CARTULARY_TEST_RESULTS_DIR)" CARTULARY_TEST_RUN_ID="$(CARTULARY_TEST_RUN_ID)")
+
+reads-audit:
+	$(Q)$(call RUN_COMMAND_ENTRY,reads-audit,install,DIRECTIVES="$(DIRECTIVES)" HARNESS_DIAGNOSTICS="$(HARNESS_DIAGNOSTICS)" INPUT="$(INPUT)" JSON="$(JSON)" RUN="$(RUN)")
 
 endif

@@ -26,6 +26,9 @@ type Request struct {
 	// CacheMode and InstrumentationMode, when set, are imposed by the
 	// runtime's own policy (accounted runs) over the command's inputs.
 	CacheMode, InstrumentationMode string
+	// SuppressedReads are reads directive paths the plan leaves out of every
+	// closure, for the reads audit. The cache mode is then "off".
+	SuppressedReads []Directive
 }
 
 // selectionControls are public inputs the planner consumes to select work;

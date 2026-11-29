@@ -14,10 +14,12 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 // TestRecordRevisionRouteAdmissionOrder_Integration drives the four revisions
@@ -28,13 +30,13 @@ import (
 // both precede query and body validation. No rejected request commits an
 // effect.
 func TestRecordRevisionRouteAdmissionOrder_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "revisions-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "revisions-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	admin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, admin, adminID, "IR-REVISIONS-ADMISSION-ORDER")
 	viewerPassword := "RevisionsAdmissionViewer1!"
 	viewer := flowtest.SeedLocalUserRecord(t, harness.DB, "revisions-admission-viewer@example.test", "Revisions Admission Viewer", viewerPassword, false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
 	viewerLogin := flowtest.LoginLocalUser(t, http.DefaultClient, base, viewer.Email, viewerPassword, nil)
 	outsiderPassword := "RevisionsAdmissionOutsider1!"
 	outsider := flowtest.SeedLocalUserRecord(t, harness.DB, "revisions-admission-outsider@example.test", "Revisions Admission Outsider", outsiderPassword, false, false, true)

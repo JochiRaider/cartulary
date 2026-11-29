@@ -1,12 +1,13 @@
 package appsupport
 
 import (
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	goruntime "runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"

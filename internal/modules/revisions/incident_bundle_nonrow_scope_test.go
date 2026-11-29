@@ -4,16 +4,15 @@ import (
 	"context"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 )
 
 func exerciseNonRowHistoryReferenceScope(t *testing.T) {
 	h := newRevisionsPortabilityHarness(t, "nonrow-references")
 	reference, missingSourceRecord, foreignRecord := uuid.New(), uuid.New(), uuid.New()
-	foreign := appsupport.CreateIncidentInStore(t, h.db, h.actor, "txn-nonrow-"+uuid.NewString(), "IR-NR-"+uuid.NewString()[:8], "Foreign non-row scope")
+	foreign := storesupport.CreateIncidentInStore(t, h.db, h.actor, "txn-nonrow-"+uuid.NewString(), "IR-NR-"+uuid.NewString()[:8], "Foreign non-row scope")
 	seedRevisionsReferenceHost(t, h, reference, h.incidentID)
 	seedRevisionsReferenceHost(t, h, missingSourceRecord, h.incidentID)
 	seedRevisionsReferenceHost(t, h, foreignRecord, foreign.ID)

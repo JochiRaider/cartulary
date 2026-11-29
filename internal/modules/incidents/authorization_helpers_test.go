@@ -9,6 +9,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -31,7 +32,7 @@ type authorizationFixture struct {
 func newAuthorizationAccounts(t testing.TB, prefix string) *authorizationFixture {
 	t.Helper()
 	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{
-		Prefix: prefix, TestRouteMode: httptestx.TestRouteModeDisabled,
+		Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	controller, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	subject, subjectID := loginAuthorizationActor(t, harness, false)

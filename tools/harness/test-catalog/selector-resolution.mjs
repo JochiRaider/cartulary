@@ -437,6 +437,7 @@ const presentationVariables = new Set(["CARTULARY_OUTPUT_MODE", "VERBOSE", "CI_V
 const testScriptPattern = /(?:^|\/)tests\/test-[^/]+\.(?:sh|mjs)$/u;
 
 export function shellCoverageGaps(root, selected) {
+  //cartulary:reads tools/harness_work_graph_owner.json
   const { operations } = readExecutableRepositoryJSON(root, "tools/harness_work_graph_owner.json");
   const gaps = [];
   const cases = new Map();

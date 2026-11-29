@@ -567,21 +567,33 @@ describe("Assessment discovery", () => {
       ...initialAssessmentDraft(requireViewContract(assessmentsViewSchemaId)),
       supportRecordIds: ["a"],
     };
+    // The picker sits inside a draft that closes on Escape.
+    const draftKeyDown = vi.fn();
     render(
-      <AssessmentSupportPicker
-        reader={reader}
-        draft={draft}
-        disabled={false}
-        revision={0}
-        update={update}
-      />,
+      // biome-ignore lint/a11y/noStaticElementInteractions: stands in for the draft's key handler.
+      <div onKeyDown={draftKeyDown}>
+        <AssessmentSupportPicker
+          reader={reader}
+          draft={draft}
+          disabled={false}
+          revision={0}
+          update={update}
+        />
+      </div>,
     );
     const trigger = screen.getByRole("button", { name: "Choose support" });
     fireEvent.click(trigger);
+    // The list says it is still being read until its first page arrives.
+    expect(
+      screen
+        .getByTestId(assessmentCreateControlTestId("support-refs"))
+        .getAttribute("aria-busy"),
+    ).toBe("true");
     await waitFor(() => expectCandidatePageStatus("end of this query"));
     const select = screen.getByTestId(
       assessmentCreateControlTestId("support-refs"),
     );
+    expect(select.hasAttribute("aria-busy")).toBe(false);
     const [first, second] = Array.from(select.querySelectorAll("input"));
     if (!first || !second) throw new Error("Expected two support candidates.");
     fireEvent.click(first);
@@ -589,6 +601,20 @@ describe("Assessment discovery", () => {
     fireEvent.keyDown(select, { key: "Escape" });
     expect(update).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(trigger);
+    expect(draftKeyDown).not.toHaveBeenCalled();
+    // With the chooser open and focus still on its trigger, Escape closes the
+    // chooser and never reaches the draft, even while the list is loading.
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(
+      screen.queryByTestId(assessmentCreateControlTestId("support-refs")),
+    ).toBeNull();
+    expect(draftKeyDown).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+    expect(update).not.toHaveBeenCalled();
+    // With the chooser closed, the trigger leaves Escape to the draft.
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(draftKeyDown).toHaveBeenCalledTimes(1);
     fireEvent.click(trigger);
     await waitFor(() => expectCandidatePageStatus("end of this query"));
     fireEvent.click(

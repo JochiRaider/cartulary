@@ -18,20 +18,21 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookroutetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestPartyReferenceTargetsRequireSameIncidentActiveParties_Integration(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-u-9-11-party-refs")
-	store := appsupport.NewWorkbookCatalog(harness.DB, conflicttest.NewCodec("workbook"))
-	evidenceOwner := appsupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
-	partyOwner := appsupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	harness := storesupport.StartStore(t, "workbook_interaction-u-9-11-party-refs")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, conflicttest.NewCodec("workbook"))
+	evidenceOwner := workbooksupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	partyOwner := workbooksupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u911@example.test", DisplayName: "U911 Party Refs"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-11-incident", "IR-U911", "Workbook inspector party-storage")
-	otherIncident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-11-other-incident", "IR-U911B", "Workbook inspector party-storage Other")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-11-incident", "IR-U911", "Workbook inspector party-storage")
+	otherIncident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-11-other-incident", "IR-U911B", "Workbook inspector party-storage Other")
 
 	activeParty := mustCreatePartyFor(t, partyOwner, actor, incident.ID, "txn-workbook_interaction-u-9-11-active-party", "Active Party")
 	foreignParty := mustCreatePartyFor(t, partyOwner, actor, otherIncident.ID, "txn-workbook_interaction-u-9-11-foreign-party", "Foreign Party")

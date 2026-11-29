@@ -21,10 +21,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 const entityIdentifierCorpusPath = "contracts/entities/identifier-normalization-corpus.v1.json"
@@ -69,14 +71,14 @@ func TestEntityActiveIdentifierClaimsAndConcurrentMatching_Integration(t *testin
 	ctx := context.Background()
 	runtime := appsupport.StartRuntime(t)
 	database := runtime.PrepareIsolatedDatabase(t, "entities-active-identifier-claims")
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "entities-active-identifier-claims", Database: database, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "entities-active-identifier-claims", Database: database, TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-entities-active-claims-incident",
 		"incident_key":  "IR-ENT-CLAIMS",
 		"title":         "Entities active identifier claims",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	hostURL := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() +
 		"/views/" + viewtest.HostsViewSchemaID + "/rows"
@@ -104,7 +106,7 @@ func TestEntityActiveIdentifierClaimsAndConcurrentMatching_Integration(t *testin
 		}
 		statuses = append(statuses, response.StatusCode)
 		data := httptestx.RequireSuccessData(t, response, response.StatusCode)
-		recordIDs = append(recordIDs, appsupport.MustUUID(t, data["row"].(map[string]any)["record_id"].(string)))
+		recordIDs = append(recordIDs, storesupport.MustUUID(t, data["row"].(map[string]any)["record_id"].(string)))
 	}
 	slices.Sort(statuses)
 	if !slices.Equal(statuses, []int{http.StatusOK, http.StatusCreated}) {
@@ -115,7 +117,7 @@ func TestEntityActiveIdentifierClaimsAndConcurrentMatching_Integration(t *testin
 	}
 	hostRecordID := recordIDs[0]
 	requireEntityIdentifierClaim(t, harness.DB, incidentID, "host", "hostname", "concurrent.host", hostRecordID)
-	if got := appsupport.QueryCount(t, harness.DB, `
+	if got := storesupport.QueryCount(t, harness.DB, `
 SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurrent.host'
 `, incidentID); got != 1 {
 		t.Fatalf("concurrent matching host count = %d, want 1", got)
@@ -131,8 +133,8 @@ SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurr
 		"host.display_name": "Opposing right",
 		"host.hostname":     "opposing-right.example",
 	}, http.StatusCreated)
-	leftID := appsupport.MustUUID(t, left["row"].(map[string]any)["record_id"].(string))
-	rightID := appsupport.MustUUID(t, right["row"].(map[string]any)["record_id"].(string))
+	leftID := storesupport.MustUUID(t, left["row"].(map[string]any)["record_id"].(string))
+	rightID := storesupport.MustUUID(t, right["row"].(map[string]any)["record_id"].(string))
 	patchRequests := make([]*http.Request, 0, 2)
 	for index, patch := range []struct {
 		recordID uuid.UUID
@@ -167,8 +169,8 @@ SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurr
 		"identity.email":            "identity-b@example.test",
 		"identity.sam_account_name": "CORP\\IDENTITY-B",
 	}, http.StatusCreated)
-	identityAID := appsupport.MustUUID(t, identityA["row"].(map[string]any)["record_id"].(string))
-	identityBID := appsupport.MustUUID(t, identityB["row"].(map[string]any)["record_id"].(string))
+	identityAID := storesupport.MustUUID(t, identityA["row"].(map[string]any)["record_id"].(string))
+	identityBID := storesupport.MustUUID(t, identityB["row"].(map[string]any)["record_id"].(string))
 
 	sameRecord := createEntityClaimTestRow(t, identityURL, adminLogin, map[string]any{
 		"client_txn_id":             "txn-entities-claims-identity-same-record",
@@ -176,7 +178,7 @@ SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurr
 		"identity.email":            "IDENTITY-A@EXAMPLE.TEST",
 		"identity.sam_account_name": "corp\\identity-a",
 	}, http.StatusOK)
-	if got := appsupport.MustUUID(t, sameRecord["row"].(map[string]any)["record_id"].(string)); got != identityAID {
+	if got := storesupport.MustUUID(t, sameRecord["row"].(map[string]any)["record_id"].(string)); got != identityAID {
 		t.Fatalf("multi-class same-record match = %s, want %s", got, identityAID)
 	}
 
@@ -197,7 +199,7 @@ SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurr
 	if details["reason_code"] != "merge_required" || details["identifier_class"] != "email" {
 		t.Fatalf("cross-record match conflict details = %#v", details)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM identities WHERE incident_id = $1`, incidentID); got != 2 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM identities WHERE incident_id = $1`, incidentID); got != 2 {
 		t.Fatalf("cross-record conflict identity count = %d, want 2", got)
 	}
 	requireEntityIdentifierClaim(t, harness.DB, incidentID, "identity", "email", "identity-a@example.test", identityAID)
@@ -219,8 +221,8 @@ SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurr
 			test.entityType + "." + test.identifierType: test.raw,
 		}, http.StatusCreated)
 		firstRow := first["row"].(map[string]any)
-		id := appsupport.MustUUID(t, firstRow["record_id"].(string))
-		revisionCount := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions WHERE record_id = $1`, id)
+		id := storesupport.MustUUID(t, firstRow["record_id"].(string))
+		revisionCount := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions WHERE record_id = $1`, id)
 		reused := createEntityClaimTestRow(t, url, adminLogin, map[string]any{
 			"client_txn_id":                             "txn-unicode-reuse-" + test.raw,
 			test.entityType + ".display_name":           "Unicode claim owner",
@@ -238,7 +240,7 @@ SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurr
 		editedAt["value"] = createdAt.Truncate(time.Microsecond).Format(time.RFC3339Nano)
 		beforeJSON, _ := json.Marshal(firstRow)
 		afterJSON, _ := json.Marshal(reused["row"])
-		if string(beforeJSON) != string(afterJSON) || appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions WHERE record_id = $1`, id) != revisionCount {
+		if string(beforeJSON) != string(afterJSON) || storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions WHERE record_id = $1`, id) != revisionCount {
 			t.Fatalf("Unicode %s %q reuse changed the existing record or history", test.identifierType, test.raw)
 		}
 		normalized, ok := fieldnorm.NormalizeIdentifier(test.identifierType, test.raw)
@@ -274,7 +276,7 @@ SELECT count(*) FROM hosts WHERE incident_id = $1 AND lower(hostname) = 'concurr
 		"host.display_name": "Merge target host",
 		"host.hostname":     "merge-target.example",
 	}, http.StatusCreated)
-	targetHostID := appsupport.MustUUID(t, targetHost["row"].(map[string]any)["record_id"].(string))
+	targetHostID := storesupport.MustUUID(t, targetHost["row"].(map[string]any)["record_id"].(string))
 	setEntityClaimMergeState(t, migrationDB, hostRecordID, targetHostID, adminUserID, true)
 	requireNoEntityIdentifierClaims(t, harness.DB, hostRecordID)
 	setEntityClaimMergeState(t, migrationDB, hostRecordID, targetHostID, adminUserID, false)

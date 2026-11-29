@@ -8,7 +8,7 @@ import {
   semanticJSONDigest,
   validateSchemaSync,
 } from "../contract/index.mjs";
-import { normalizeRuntimeBinaryEntries } from "../contract/index.mjs";
+import { normalizeRuntimeBinaryEntries } from "../contract/runtime-binary-registry.mjs";
 import { loadPerformanceFixtureSnapshotRegistry } from "../performance-fixture/index.mjs";
 import { loadVerificationContracts } from "./verification-contracts.mjs";
 import { assertSortedUnique, createRowSelectorResolver } from "./selector-resolution.mjs";
@@ -32,7 +32,7 @@ const expectedRunnerDefinitions = Object.freeze({
     runner: "go",
     selector_kind: "go_exact_tests",
     adapter_path: "internal/testutil/harnessrows/events.go",
-    approved_roots: ["cmd", "internal", "referencepacks", "tools/contractgen", "tools/embedwebassets", "tools/objectstoreprobe", "tools/openapi-operation-catalog", "tools/reference-pack-modules", "tools/testservices"],
+    approved_roots: ["cmd", "internal", "referencepacks", "tools/contractgen", "tools/embedwebassets", "tools/objectstoreprobe", "tools/openapi-assemble", "tools/openapi-compatibility", "tools/openapi-operation-catalog", "tools/reference-pack-modules", "tools/testservices"],
   },
   playwright: {
     runner: "playwright",
@@ -118,6 +118,7 @@ function assertExactIDs(entries, expected, label) {
 }
 
 function loadTopologyProfiles(root) {
+  //cartulary:reads tools/execution_topology_manifest.json
   const topologyPath = path.join(root, "tools/execution_topology_manifest.json");
   const topology = readExecutableRepositoryJSON(root, path.relative(root, topologyPath));
   validateSchemaSync("cartulary.execution_topology.v17", topology);
@@ -127,6 +128,7 @@ function loadTopologyProfiles(root) {
     }
     assertExactIDs(topology[key], ids, `${topologyPath}.${key}`);
   }
+  //cartulary:reads tools/scheduler_resource_registry.json
   const resources = readExecutableRepositoryJSON(root, "tools/scheduler_resource_registry.json");
   const knownResources = new Set(resources.resources.map((entry) => entry.name));
   const knownServices = new Set(Object.keys(topology.service_resource_minimums));
@@ -181,6 +183,7 @@ function loadTopologyProfiles(root) {
 }
 
 function loadRunnerRegistry(root) {
+  //cartulary:reads tools/test_runner_registry.json
   const registryPath = path.join(root, "tools/test_runner_registry.json");
   const registry = readExecutableRepositoryJSON(root, path.relative(root, registryPath));
   validateSchemaSync(runnerRegistrySchemaID, registry);
@@ -429,8 +432,9 @@ function attributed(cause, subjects, operation) {
   }
 }
 
-// Metadata closure is shared by full preflight and private row execution. It
-// makes no claim about source-selector resolution or complete catalog success.
+// Metadata closure is what full preflight and every metadata consumer load.
+// It makes no claim about source-selector resolution or complete catalog
+// success.
 function readCatalogDefinition(root) {
   const registryPath = path.join(root, "tools/test_catalog_owner.json");
   const registry = readExecutableRepositoryJSON(root, path.relative(root, registryPath));
@@ -445,6 +449,7 @@ function readCatalogDefinition(root) {
   const runners = loadRunnerRegistry(root);
   const profiles = loadTopologyProfiles(root);
   const fixtureProfiles = loadPerformanceFixtureSnapshotRegistry(root);
+  //cartulary:reads tools/harness_work_graph_owner.json
   const graphOwner = readExecutableRepositoryJSON(root, "tools/harness_work_graph_owner.json");
   if (!(graphOwner.postgres_heavy_packing_target_ms > 0 && graphOwner.postgres_heavy_packing_target_ms <= graphOwner.go_cohort_packing_bound_ms)) {
     throw new Error("postgres_heavy_packing_target_ms must be positive and within the Go packing bound");
@@ -525,6 +530,7 @@ function readCatalogDefinition(root) {
     throw new Error(`${familyRoot} contains an unregistered or missing owner manifest`);
   }
 
+  //cartulary:reads tools/test_catalog_row_migrations.json
   const rowMigrations = readExecutableRepositoryJSON(root, "tools/test_catalog_row_migrations.json");
   validateSchemaSync(rowMigrationSchemaID, rowMigrations);
   const retiredRowIDs = rowMigrations.migrations.map((entry) => entry.retired_row_id);
@@ -658,9 +664,12 @@ export function loadTestCatalog(root) {
   return { ...catalog, summary };
 }
 
-// Public preflight owns full source closure before setup. A private row child
-// rechecks current metadata and its exact selected sources before adapter launch;
-// it never emits a partial catalog with a misleading complete-success summary.
+// Public preflight owns full source closure before setup, and no runner loads
+// the catalog: a row runner takes its rows from the plan. This applies the
+// complete check's metadata closure and selector resolution to chosen rows
+// only, so contract tests can exercise both in a fixture checkout that holds
+// those rows' sources and no others. It never returns a complete-success
+// summary.
 export function loadSelectedTestRows(root, rowIDs) {
   if (!Array.isArray(rowIDs) || rowIDs.length === 0 ||
       rowIDs.some((id) => typeof id !== "string" || id.length === 0) ||

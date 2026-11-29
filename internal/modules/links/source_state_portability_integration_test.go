@@ -17,8 +17,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.T) {
@@ -27,9 +27,9 @@ func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.
 	if err != nil {
 		t.Fatalf("construct Links source port: %v", err)
 	}
-	harness := appsupport.StartStore(t, "links-source-state-round-trip")
+	harness := storesupport.StartStore(t, "links-source-state-round-trip")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "links-source-state@example.test", DisplayName: "Links Source State", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t, harness.DB, actor, "txn-links-source-state-incident", "IR-LINK-SOURCE-STATE", "Links source-state round trip",
 	)
 	sourceID := uuid.MustParse("42000000-0000-0000-0000-000000000001")
@@ -201,7 +201,7 @@ func clonePortableBundle(source portabilitysupport.MapBundle) portabilitysupport
 
 func TestLinksBundleValidationCommitIsolation_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "links-bundle-validation-commit")
+	harness := storesupport.StartStore(t, "links-bundle-validation-commit")
 	first, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		t.Fatal(err)

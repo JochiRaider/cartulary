@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs/jobcontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/google/uuid"
@@ -58,7 +59,8 @@ func NewPortable(t testing.TB) *Portable {
 	}
 	read := func(name string) []byte {
 		t.Helper()
-		data, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/" + name)
+		//cartulary:reads contracts/reference-pack-fixtures/fixtures
+		data, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/"+name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +138,8 @@ func (f *Portable) RequestFor(execution jobs.Execution) reference_data.IncidentR
 func (f *Portable) CohortRequest() reference_data.IncidentReferenceImportRequest {
 	f.T.Helper()
 	read := func(name string) []byte {
-		data, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/" + name)
+		//cartulary:reads contracts/reference-pack-fixtures/fixtures
+		data, err := os.ReadFile(checkout.Path(f.T, "contracts/reference-pack-fixtures/fixtures/"+name))
 		if err != nil {
 			f.T.Fatal(err)
 		}

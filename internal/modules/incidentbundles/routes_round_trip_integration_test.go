@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
-	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 	"io"
 	"maps"
 	"net/http"
@@ -14,6 +12,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 
 	"github.com/google/uuid"
 
@@ -26,14 +27,16 @@ import (
 	timelineroutetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/routetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 func TestIncidentReferenceCatalogSurvivesUnavailablePackRoundTrip_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	t.Run("historical reporting artifacts", func(t *testing.T) { testReportingArtifactRoundTrip(t, runtime) })
-	source := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "reference-catalog-source", TestRouteMode: httptestx.TestRouteModeDisabled})
+	source := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "reference-catalog-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	t.Run("embedded destination verification", func(t *testing.T) {
 		testEmbeddedReferenceDestinationVerification(t, runtime, startIsolatedIncidentBundleServer(t, runtime, "embedded-reference-source"))
 	})
@@ -43,7 +46,8 @@ func TestIncidentReferenceCatalogSurvivesUnavailablePackRoundTrip_Integration(t 
 	incident := scenariotest.CreateIncident(t, source.Server, sourceAdmin, map[string]any{"client_txn_id": "reference-catalog-incident", "incident_key": "REFERENCE-CATALOG", "title": "Portable reference history"})
 	id := incident["incident_id"].(string)
 	container := exportBundleBytes(t, source, sourceAdmin, id, "reference-catalog-export")
-	fixture, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/portable-references.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-references.v1.json
+	fixture, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-references.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +90,7 @@ func runNativeSnapshotRoundTripAt(t *testing.T, fixture roundTripPackFixture, em
 	if referencePackClock != nil {
 		configure = func(o *server.Options) { o.ReferencePackClock = referencePackClock }
 	}
-	source := runtime.StartServer(t, appsupport.ServerOptions{ConfigureRuntime: configure, Prefix: "native-reference-source", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}})
+	source := runtime.StartServer(t, appsupport.ServerOptions{ConfigureRuntime: configure, Prefix: "native-reference-source", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}})
 	target := startIsolatedIncidentBundleServerConfigured(t, runtime, "native-reference-target", map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}, configure)
 	sourceAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, source.Server.HTTP.URL)
 	targetAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, target.Server.HTTP.URL)
@@ -176,7 +180,7 @@ func runNativeSnapshotRoundTripAt(t *testing.T, fixture roundTripPackFixture, em
 
 func TestSupersededTimelineReplacementSurvivesImport_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-supersede-source", TestRouteMode: httptestx.TestRouteModeDisabled})
+	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-supersede-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	targetHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-supersede-target")
 	sourceAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, sourceHarness.Server.HTTP.URL)
 	targetAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, targetHarness.Server.HTTP.URL)
@@ -229,7 +233,7 @@ func TestSupersededTimelineReplacementSurvivesImport_Integration(t *testing.T) {
 
 func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-failure-source", TestRouteMode: httptestx.TestRouteModeDisabled})
+	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-failure-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	targetHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-failure-target")
 	sourceAdmin, sourceAdminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, sourceHarness.Server.HTTP.URL)
 	targetAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, targetHarness.Server.HTTP.URL)

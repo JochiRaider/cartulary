@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import test from "node:test";
 import { resolveRowSelector } from "../../test-support/owner-fixtures.mjs";
 import { createContractTestContext } from "../../tests/contract-test-context.mjs";
-import { assertPostgresCatalogClosure, assertPostgresPolicyFixtures, assertFixtureBuilderClosure, assertSelectorResolutionScope, assertPrivateRowSelection, assertSourceSnapshotIdentity } from "./assertions.mjs";
+import { assertPostgresCatalogClosure, assertPostgresPolicyFixtures, assertFixtureBuilderClosure, assertSelectorResolutionScope, assertSelectedRowResolution, assertSourceSnapshotIdentity } from "./assertions.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 const tiers = ["fast", "standard", "full", "release"];
 function assertGoSelectorBuildContextContract() {
@@ -60,9 +60,9 @@ export function registerCommandSurfaceTests() {
     const context = createContractTestContext(root);
     assertSourceSnapshotIdentity(context);
   });
-  test("private_row_selection_boundary: private row selection preserves metadata closure and exact source checks", async () => {
+  test("selected_row_resolution: resolving selected rows preserves metadata closure and exact source checks", async () => {
     const context = createContractTestContext(root);
-    assertPrivateRowSelection(context);
+    assertSelectedRowResolution(context);
   });
 }
 export function registerEvidenceTests() {

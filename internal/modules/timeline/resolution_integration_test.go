@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
-	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -132,7 +134,7 @@ func TestAutoResolutionEligibility_Integration(t *testing.T) {
 	t.Run("current auto target and alias admission", exerciseTimelineAutoTargetAdmission)
 	for _, entityType := range []string{"host", "identity"} {
 		t.Run("deleted "+entityType+" aliases remain unresolved and explicit targets fail closed", func(t *testing.T) {
-			harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-deleted-alias-" + entityType, TestRouteMode: httptestx.TestRouteModeDisabled})
+			harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-deleted-alias-" + entityType, TestRouteMode: appserver.TestRouteModeDisabled})
 			login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 			incident := createIncident(t, harness.Server, login, map[string]any{
 				"client_txn_id": "txn-deleted-alias-incident", "incident_key": "IR-DELETED-ALIAS", "title": "Deleted alias eligibility",
@@ -205,7 +207,7 @@ func TestAutoResolutionEligibility_Integration(t *testing.T) {
 	}
 
 	t.Run("host alias exact equality auto resolves in the same patch change set", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-host-auto-match", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-host-auto-match", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-host-incident",
@@ -387,7 +389,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("identity alias exact equality derives the identity link type", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-identity-auto-match", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-identity-auto-match", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-identity-incident",
@@ -441,7 +443,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("create route auto resolves eligible host and identity tokens", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-create-auto-match", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-create-auto-match", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-create-incident",
@@ -524,7 +526,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("no-match suppressor and forbidden rewrite tokens remain unresolved", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-unresolved", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-unresolved", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-unresolved-incident",
@@ -629,7 +631,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("competing alias candidates stay unresolved", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-competing", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-competing", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-competing-incident",
@@ -681,7 +683,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("mixed eligible and ineligible tokens stay coupled to one accepted patch", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-mixed", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-mixed", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-mixed-incident",
@@ -748,7 +750,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("authorization precedes lifecycle evaluation and both rejection paths are zero-write", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-security-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-security-order", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-security-incident",
@@ -852,7 +854,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("import create preserves matching tokens as unresolved observations", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-import-ineligible", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-import-ineligible", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-import-incident",
@@ -946,7 +948,7 @@ SELECT COUNT(*)
 	})
 
 	t.Run("Entities fact port filters aliases and conceals invalid targets on the borrowed transaction", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-entities-port", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-entities-port", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-port-incident",
@@ -1028,7 +1030,7 @@ UPDATE hosts
 	})
 
 	t.Run("every transactional participant rolls back auto-resolution as one unit", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-rollback", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-08-rollback", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-08-rollback-incident",
@@ -1200,7 +1202,7 @@ SELECT row_version
 	})
 
 	t.Run("projection rebuild never backfills auto-resolution for previously unresolved tokens", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-08-rebuild", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-08-rebuild", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-08-rebuild-incident",
@@ -1285,7 +1287,7 @@ SELECT COUNT(*)
 func TestManualTimelineConfidenceNull_Integration(t *testing.T) {
 	t.Run("current explicit target admission", exerciseTimelineExplicitTargetAdmission)
 	t.Run("create route add_resolved_ref persists manual host link and replays cleanly", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-09-create-add-resolved-ref", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-09-create-add-resolved-ref", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-09-create-incident",
@@ -1407,7 +1409,7 @@ UPDATE incident_memberships
 	})
 
 	t.Run("add_resolved_ref persists manual host link with null confidence", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-add-resolved-ref", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-add-resolved-ref", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-09-add-incident",
@@ -1550,7 +1552,7 @@ UPDATE incident_memberships
 	})
 
 	t.Run("resolve_item persists manual identity link with null confidence", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-resolve-item", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-resolve-item", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-09-resolve-incident",
@@ -1621,7 +1623,7 @@ UPDATE incident_memberships
 	})
 
 	t.Run("resolve_item without a target is rejected without creating an identity", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-resolve-create", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-resolve-create", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-09-resolve-create-incident",
@@ -1679,7 +1681,7 @@ UPDATE incident_memberships
 	})
 
 	t.Run("client supplied confidence is rejected without side effects", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-reject", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-u-4-09-reject", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := createIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-u-4-09-reject-incident",

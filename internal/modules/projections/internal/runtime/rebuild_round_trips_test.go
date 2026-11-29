@@ -13,8 +13,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 const (
@@ -28,12 +28,12 @@ const (
 // the single-record refresh writes for it.
 func TestIncidentRebuildRoundTripsAreBoundedByPages(t *testing.T) {
 	ctx := t.Context()
-	harness := appsupport.StartStore(t, "projection-rebuild-round-trips")
+	harness := storesupport.StartStore(t, "projection-rebuild-round-trips")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "rebuild-round-trips@example.test", DisplayName: "Rebuild Round Trips"})
 	runtime := projectiontestsupport.MustBuild(t, harness.DB)
 	rebuild := func(records int) int {
 		t.Helper()
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, fmt.Sprintf("txn-rebuild-round-trips-%d", records), fmt.Sprintf("IR-ROUND-TRIPS-%d", records), "Rebuild round trips")
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, fmt.Sprintf("txn-rebuild-round-trips-%d", records), fmt.Sprintf("IR-ROUND-TRIPS-%d", records), "Rebuild round trips")
 		seeded := seedRoundTripIncident(t, harness.DB, incident.ID, actor.ID, records)
 		tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
 		if err != nil {

@@ -18,9 +18,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 // TestEvidenceBlobLockOrder_Integration covers AC-609 (REQ-02-190a,
@@ -28,7 +28,7 @@ import (
 // blocker session pins the Blob; each step waits until PostgreSQL reports the
 // production session blocked (pg_blocking_pids), never on elapsed time.
 func TestEvidenceBlobLockOrder_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-blob-lock-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-blob-lock-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "lock-order-incident", "incident_key": "LOCK-ORDER", "title": "Evidence Blob lock order",

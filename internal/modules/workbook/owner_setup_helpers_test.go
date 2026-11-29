@@ -16,9 +16,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookroutetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func mustCreatePartyFor(t testing.TB, pool dbport.DB, actor authn.UserRecord, incidentID uuid.UUID, clientTxnID string, displayName string) uuid.UUID {
@@ -31,7 +31,7 @@ func mustCreatePartyFor(t testing.TB, pool dbport.DB, actor authn.UserRecord, in
 	if apiErr != nil {
 		t.Fatalf("admit party %s: %#v", clientTxnID, apiErr)
 	}
-	result, err := appsupport.NewPartyOwner(pool, workbookTestConflictTokens()).Create(
+	result, err := workbooksupport.NewPartyOwner(pool, workbookTestConflictTokens()).Create(
 		context.Background(),
 		parties.CreateCommand{
 			ActorUserID: actor.ID, IncidentID: incidentID, Admission: admission, RequestID: "req-" + clientTxnID,
@@ -54,7 +54,7 @@ func mustCreateEvidenceFor(t testing.TB, pool dbport.DB, actor authn.UserRecord,
 	if admissionFailure != nil {
 		t.Fatalf("admit evidence %s: %#v", clientTxnID, admissionFailure)
 	}
-	result, err := appsupport.NewEvidenceMutationOwner(pool, workbookTestConflictTokens()).Create(
+	result, err := workbooksupport.NewEvidenceMutationOwner(pool, workbookTestConflictTokens()).Create(
 		context.Background(),
 		evidence.CreateCommand{
 			ActorUserID: actor.ID, IncidentID: incidentID, Admission: request,

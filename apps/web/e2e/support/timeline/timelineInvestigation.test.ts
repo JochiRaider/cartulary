@@ -181,6 +181,7 @@ describe("Timeline visual scenario admission", () => {
     const normalization = JSON.parse(
       readFileSync(
         new URL(
+          //cartulary:reads tools/frontend_visual_normalization.json
           "../../../../../tools/frontend_visual_normalization.json",
           import.meta.url,
         ),

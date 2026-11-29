@@ -3,29 +3,33 @@ package incidentbundles_test
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupport.Runtime, source *appsupport.ServerHarness) {
 	t.Helper()
 	expected := referencetest.OwnerFixture(t, "portable_destination")
-	vector, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/portable-input.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-input.v1.json
+	vector, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-input.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	references, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/portable-references.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-references.v1.json
+	references, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-references.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

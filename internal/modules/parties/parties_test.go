@@ -19,9 +19,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 type partyTestAttributionResolver struct{}
@@ -51,12 +52,12 @@ func (partyTestAttributionResolver) ResolveImportedSourceActorsTx(context.Contex
 }
 
 func TestPartyExactMatchReuseAndRawTextPreservation_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-u-9-05-parties")
-	evidenceOwner := appsupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
-	partyOwner := appsupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	harness := storesupport.StartStore(t, "workbook_interaction-u-9-05-parties")
+	evidenceOwner := workbooksupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	partyOwner := workbooksupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u905@example.test", DisplayName: "U905 Parties"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-05-incident", "IR-U905", "Workbook inspector party-storage")
-	otherIncident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-05-other-incident", "IR-U905B", "Workbook inspector party-storage Other")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-05-incident", "IR-U905", "Workbook inspector party-storage")
+	otherIncident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-05-other-incident", "IR-U905B", "Workbook inspector party-storage Other")
 
 	createdByEmail, err := createPartyRow(context.Background(), partyOwner, actor, incident.ID, partyCreateRequest{
 		ViewSchemaID: parties.ViewSchemaID,
@@ -544,7 +545,7 @@ func requireCellValue(t testing.TB, row map[string]any, fieldKey string, want an
 	}
 }
 
-func requirePartyCount(t testing.TB, harness *appsupport.StoreHarness, incidentID uuid.UUID, predicate string, want int) {
+func requirePartyCount(t testing.TB, harness *storesupport.StoreHarness, incidentID uuid.UUID, predicate string, want int) {
 	t.Helper()
 	var got int
 	query := "SELECT count(*) FROM parties p JOIN records r ON r.incident_id = p.incident_id AND r.record_id = p.record_id WHERE p.incident_id = $1 AND r.deleted_at IS NULL AND " + predicate
@@ -556,7 +557,7 @@ func requirePartyCount(t testing.TB, harness *appsupport.StoreHarness, incidentI
 	}
 }
 
-func softDeletePartyFor(t testing.TB, harness *appsupport.StoreHarness, actor authn.UserRecord, recordID uuid.UUID, clientTxnID string, deletedAt time.Time) {
+func softDeletePartyFor(t testing.TB, harness *storesupport.StoreHarness, actor authn.UserRecord, recordID uuid.UUID, clientTxnID string, deletedAt time.Time) {
 	t.Helper()
 	revisionComposition := revisionsupport.MustComposition(t)
 	revisionRuntime := revisionComposition.Runtime
@@ -591,7 +592,7 @@ func softDeletePartyFor(t testing.TB, harness *appsupport.StoreHarness, actor au
 	}
 }
 
-func restorePartyFor(t testing.TB, harness *appsupport.StoreHarness, actor authn.UserRecord, recordID uuid.UUID, clientTxnID string) error {
+func restorePartyFor(t testing.TB, harness *storesupport.StoreHarness, actor authn.UserRecord, recordID uuid.UUID, clientTxnID string) error {
 	t.Helper()
 	revisionComposition := revisionsupport.MustComposition(t)
 	projections, err := projectionassembly.Build(harness.DB)

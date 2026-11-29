@@ -9,24 +9,26 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestQuarantineBoundaryPreservesTwoStepAttach_Integration(t *testing.T) {
 	t.Run("quarantine bridges evidence and blocks attach preview and download", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-i-04-quarantine", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-i-04-quarantine", TestRouteMode: appserver.TestRouteModeDisabled})
 		login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 			"client_txn_id": "txn-evidence_lifecycle-i-04-quarantine-incident",
 			"incident_key":  "evidence_lifecycle-i-04-quarantine",
 			"title":         "Evidence quarantine",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		recordID := uuid.New()
 		seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 		attachData := attachUploadedBlobWithMetadata(t, harness, login, incidentID, recordID, []byte("evidence_lifecycle quarantine body"), "quarantine.txt", "text/plain", "txn-evidence_lifecycle-i-04-quarantine-blob", "txn-evidence_lifecycle-i-04-quarantine-attach")
-		objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+		objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 		preview := issueEvidenceHandle(t, harness, login, recordID, "preview-handle")
 		download := issueEvidenceHandle(t, harness, login, recordID, "download-handle")
 		if _, err := harness.DB.ExecContext(context.Background(), `

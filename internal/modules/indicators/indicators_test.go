@@ -13,16 +13,16 @@ import (
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestIndicatorsCanonicalObservationLifecycle_Integration(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-u-9-04-indicators")
+	harness := storesupport.StartStore(t, "workbook_interaction-u-9-04-indicators")
 	storeTime := indicatorTestClock(t, harness.DB)
 	application := newIndicatorTestApplicationAt(t, harness.DB, revisionsupport.MustAppender(t), storeTime)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u904@example.test", DisplayName: "U904 Indicators"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-04-incident", "IR-U904", "Workbook inspector indicator-storage")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-04-incident", "IR-U904", "Workbook inspector indicator-storage")
 	defangedValue := "203(.)0(.)113(.)88"
 	stixPattern := "[ipv4-addr:value = '203.0.113.88']"
 
@@ -125,10 +125,10 @@ SELECT count(*)
 
 func TestNetworkFlowCore02_IndicatorFindOrCreateParticipantRollback(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "network-flow-core02-indicator-participant")
+	harness := storesupport.StartStore(t, "network-flow-core02-indicator-participant")
 	application := newIndicatorTestApplication(t, harness.DB, revisionsupport.MustAppender(t))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "nfc02@example.test", DisplayName: "Network Flow Core 02"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-network-flow-core02-incident", "IR-NFC02", "Network Flow Core 02")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-network-flow-core02-incident", "IR-NFC02", "Network Flow Core 02")
 
 	tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -179,7 +179,7 @@ func TestNetworkFlowCore02_IndicatorFindOrCreateParticipantRollback(t *testing.T
 	requireEntityCount(t, harness, `SELECT count(*) FROM indicators WHERE incident_id = $1 AND indicator_type = 'ipv6_addr'`, incident.ID, 0)
 }
 
-func requireEntityCount(t testing.TB, harness *appsupport.StoreHarness, query string, args ...any) {
+func requireEntityCount(t testing.TB, harness *storesupport.StoreHarness, query string, args ...any) {
 	t.Helper()
 	want := args[len(args)-1].(int)
 	args = args[:len(args)-1]

@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -68,7 +69,7 @@ CREATE TRIGGER block_control_admission BEFORE INSERT ON operator_recovery_journa
 				commandCtx, cancel := context.WithTimeout(ctx, operatorProcessBound(t))
 				defer cancel()
 				cmd := exec.CommandContext(commandCtx, bin, args...)
-				cmd.Dir, cmd.Env = repoRoot(), append(os.Environ(), envPairs(operatorRecoveryEnv())...)
+				cmd.Dir, cmd.Env = checkout.Root(t), append(os.Environ(), envPairs(operatorRecoveryEnv())...)
 				var stdout, stderr bytes.Buffer
 				cmd.Stdout, cmd.Stderr = &stdout, &stderr
 				if err := cmd.Start(); err != nil {

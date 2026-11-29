@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
-	"github.com/JochiRaider/cartulary/internal/platform/openapicompat"
 )
 
 func main() {
@@ -22,15 +20,15 @@ func main() {
 		fmt.Fprintf(os.Stderr, "openapi compatibility failed: resolve root: %v\n", err)
 		os.Exit(1)
 	}
-	var report openapicompat.Report
+	var report Report
 	if *reportOnly {
-		report, err = openapicompat.ReportRepository(absoluteRoot)
+		report, err = ReportRepository(absoluteRoot)
 	} else {
-		report, err = openapicompat.CheckRepository(absoluteRoot)
+		report, err = CheckRepository(absoluteRoot)
 	}
 	if err != nil {
 		if !*reportOnly {
-			if diagnosticReport, reportErr := openapicompat.ReportRepository(absoluteRoot); reportErr == nil {
+			if diagnosticReport, reportErr := ReportRepository(absoluteRoot); reportErr == nil {
 				if payload, encodeErr := json.MarshalIndent(diagnosticReport, "", "  "); encodeErr == nil {
 					payload = append(payload, '\n')
 					if *reportPath != "" {

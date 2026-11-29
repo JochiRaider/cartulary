@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/sourcecheck"
 )
 
@@ -131,7 +132,7 @@ func TestOnlyApprovedGeneratedContractBoundariesImportGeneratedContracts(t *test
 			t.Fatal("stale family accepted")
 		}
 	})
-	root := filepath.Join("..", "..", "..")
+	root := checkout.Root(t)
 	data, err := os.ReadFile(filepath.Join(root, "contracts", "index.json"))
 	if err != nil {
 		t.Fatal(err)

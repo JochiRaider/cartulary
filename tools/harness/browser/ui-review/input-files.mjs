@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { readLocalFile } from "../../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { restrictedExecutableInputRoots } from "../../test-catalog/index.mjs";
 import { repoRoot } from "./policy.mjs";
 import { ReviewFailure } from "./contract.mjs";
@@ -16,6 +16,6 @@ export function inputPath(file, extension) {
   return absolute;
 }
 export function readInput(file, options) {
-  try { return readLocalFile(inputPath(file, options.extension), options); }
+  try { return readImmutableLocalFile(inputPath(file, options.extension), options); }
   catch (cause) { if (cause instanceof ReviewFailure) throw cause; throw new ReviewFailure("unsafe_artifact", { cause }); }
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
@@ -151,7 +152,7 @@ func sourceAdmissionHarness(t *testing.T, overrides map[string]string) (*appsupp
 		})
 	}
 	runtime := appsupport.StartRuntime(t)
-	h := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "target-neutral-source", Env: env, TestRouteMode: httptestx.TestRouteModeDisabled,
+	h := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "target-neutral-source", Env: env, TestRouteMode: appserver.TestRouteModeDisabled,
 		ConfigureRuntime: func(options *server.Options) {
 			options.NetworkFlowComposition = sourceAdmissionDiagnostics{t: t, timing: timing}
 		},
@@ -457,7 +458,7 @@ func assertCrossOwnerTimeoutBeforeCommitUnitOutcome(t *testing.T) {
 			"CARTULARY_SECRET_TEST_NETWORK_FLOW_SAFE_DIGEST":                   "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
 			"CARTULARY__TIMEOUTS__EXTENSIONS__TRANSACTION_PARTICIPANT_SECONDS": "1",
 		},
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 		ConfigureRuntime: func(options *server.Options) {
 			options.NetworkFlowComposition = crossOwnerDeadlineComposition{}
 		},
@@ -567,7 +568,7 @@ func assertIssuedUnitCommitSurvivesAttemptCancellation(t *testing.T) {
 	}
 	hold := unitCommitHoldComposition{entered: make(chan struct{}), once: &sync.Once{}}
 	h := runtime.StartServer(t, appsupport.ServerOptions{
-		Prefix: "imports-issued-unit-commit", Database: database, ObjectStore: durableObjects, TestRouteMode: httptestx.TestRouteModeDisabled,
+		Prefix: "imports-issued-unit-commit", Database: database, ObjectStore: durableObjects, TestRouteMode: appserver.TestRouteModeDisabled,
 		ConfigureRuntime: func(options *server.Options) { options.NetworkFlowComposition = hold },
 	})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)

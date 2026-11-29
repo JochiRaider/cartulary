@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -23,7 +24,7 @@ func assertBootstrapAdmission(t *testing.T, runtime *appsupport.Runtime) {
 		t.Run(fmt.Sprintf("bootstrap overlap with %d predecessor", initial), func(t *testing.T) {
 			server, db := startServer(t, runtime, "auth-bootstrap-overlap")
 			defer db.Close()
-			httptestx.SetClockFixed(t, server, now)
+			appserver.SetClockFixed(t, server, now)
 			userID := seedLocalUser(t, db, "setup@example.test", "Setup", "SetupPassword1!", true)
 			if initial == 1 {
 				flowtest.RequireBootstrapLogin(t, http.DefaultClient, server.HTTP.URL, "setup@example.test", "SetupPassword1!")
@@ -76,7 +77,7 @@ func assertBootstrapAdmission(t *testing.T, runtime *appsupport.Runtime) {
 		t.Run("bootstrap admission after "+tc.name, func(t *testing.T) {
 			server, db := startServer(t, runtime, "auth-bootstrap-authority")
 			defer db.Close()
-			httptestx.SetClockFixed(t, server, now)
+			appserver.SetClockFixed(t, server, now)
 			userID := seedLocalUser(t, db, "setup@example.test", "Setup", "SetupPassword1!", true)
 			flowtest.RequireBootstrapLogin(t, http.DefaultClient, server.HTTP.URL, "setup@example.test", "SetupPassword1!")
 			args := []any{userID}

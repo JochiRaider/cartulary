@@ -7,12 +7,14 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestWorkbookTimelineMutationAdmission_Integration(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-mutation-admission", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-mutation-admission", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	type admissionCase struct {
 		name        string
@@ -63,12 +65,12 @@ func TestWorkbookTimelineMutationAdmission_Integration(t *testing.T) {
 				"incident_key":  fmt.Sprintf("IR-TIMELINE-ADMISSION-%02d", index),
 				"title":         "Timeline mutation admission " + tc.name,
 			})
-			incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+			incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 			seed := requireWorkbookCreate(t, h, login, incidentID, timeline.TimelineViewSchemaID, map[string]any{
 				"client_txn_id":                   fmt.Sprintf("admission-seed-%d", index),
 				"timeline.activity_synopsis_text": "Unchanged seed",
 			})
-			recordID := appsupport.MustUUID(t, seed["row"].(map[string]any)["record_id"].(string))
+			recordID := storesupport.MustUUID(t, seed["row"].(map[string]any)["record_id"].(string))
 			body := map[string]any{"client_txn_id": fmt.Sprintf("admission-rejected-%d", index)}
 			method, expectedField := http.MethodPatch, "changes"
 			if tc.createField != "" {

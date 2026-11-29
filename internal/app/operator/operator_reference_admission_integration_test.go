@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/contractadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	admissionfixture "github.com/JochiRaider/cartulary/internal/testutil/referenceadmissionfixture"
@@ -76,7 +77,8 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 			}
 			defer db.Close()
 			if mode == "unavailable portable" {
-				raw, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/portable-references.v1.json")
+				//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-references.v1.json
+				raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-references.v1.json"))
 				if err != nil {
 					t.Fatal(err)
 				}

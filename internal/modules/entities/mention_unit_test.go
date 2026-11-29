@@ -13,16 +13,16 @@ import (
 	timeline "github.com/JochiRaider/cartulary/internal/modules/timeline"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestCreateFromMention_Unit(t *testing.T) {
 	t.Run("explicit host resolve links the selected mention to the canonical record", func(t *testing.T) {
-		harness := appsupport.StartStore(t, "entity_linking-u-4-03-host-reuse")
+		harness := storesupport.StartStore(t, "entity_linking-u-4-03-host-reuse")
 		mentionStore := newEntityTestTimelineBundle(t, harness.DB).EntityMentionStore
 		actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u403-host@example.test", DisplayName: "U403 Host"})
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-03-host-incident", "IR-U403-H", "Record relationships entity-storage host")
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-03-host-incident", "IR-U403-H", "Record relationships entity-storage host")
 
 		entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 		timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, timelinetest.RecordID)
@@ -62,7 +62,7 @@ func TestCreateFromMention_Unit(t *testing.T) {
 		if sibling.ResolvedRecordID != nil {
 			t.Fatalf("expected sibling mention to remain unresolved, got %#v", sibling)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM hosts WHERE incident_id = $1`, incident.ID); got != 1 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM hosts WHERE incident_id = $1`, incident.ID); got != 1 {
 			t.Fatalf("expected explicit resolve to avoid creating a second host, got %d rows", got)
 		}
 		var (
@@ -83,10 +83,10 @@ SELECT display_name, hostname, host_state
 	})
 
 	t.Run("identity resolve without an explicit target is rejected without creating a stub", func(t *testing.T) {
-		harness := appsupport.StartStore(t, "entity_linking-u-4-03-identity-create")
+		harness := storesupport.StartStore(t, "entity_linking-u-4-03-identity-create")
 		mentionStore := newEntityTestTimelineBundle(t, harness.DB).EntityMentionStore
 		actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u403-identity@example.test", DisplayName: "U403 Identity"})
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-03-identity-incident", "IR-U403-I", "Record relationships entity-storage identity")
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-03-identity-incident", "IR-U403-I", "Record relationships entity-storage identity")
 
 		timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, timelinetest.MixedRecordID)
 		entitytest.SeedMention(t, harness.DB, actor.ID, entitytest.IdentityMentionID, timelinetest.MixedRecordID, timelinetest.FieldIdentityRefs, "identity", "alex.analyst@example.test", "unresolved", nil, nil)
@@ -107,7 +107,7 @@ SELECT display_name, hostname, host_state
 		if mention.ResolvedRecordID != nil {
 			t.Fatalf("expected mention to remain unresolved, got %#v", mention)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM identities WHERE incident_id = $1`, incident.ID); got != 0 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM identities WHERE incident_id = $1`, incident.ID); got != 0 {
 			t.Fatalf("expected missing-target resolve to create no identity rows, got %d", got)
 		}
 	})
@@ -115,13 +115,13 @@ SELECT display_name, hostname, host_state
 
 // entity-storage / REQ-02-039..REQ-02-041 / AC-188..AC-190, AC-224, AC-225.
 func TestDismissRestoreMentionLifecycle_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "entity_linking-u-4-04")
+	harness := storesupport.StartStore(t, "entity_linking-u-4-04")
 	timelineBundle, projections := newEntityTestTimelineComposition(t, harness.DB)
 	mentionStore := timelineBundle.EntityMentionStore
 	timelineFacade := timelineBundle.Facade
 	timelineProjectionStore := projections.RestoreProbeQuery()
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u404@example.test", DisplayName: "U404"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-04-incident", "IR-U404", "Record relationships entity-storage")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-04-incident", "IR-U404", "Record relationships entity-storage")
 
 	entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 	normalizedHostToken, ok := fieldnorm.NormalizeMentionToken("WS-023")
@@ -204,7 +204,7 @@ func TestDismissRestoreMentionLifecycle_Unit(t *testing.T) {
 	if dismissed.ResolvedRecordID != nil || dismissed.ResolvedAt != nil || dismissed.ResolutionMethod != nil {
 		t.Fatalf("expected dismissed mention to clear resolution metadata, got %#v", dismissed)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `
+	if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_links
  WHERE incident_id = $1

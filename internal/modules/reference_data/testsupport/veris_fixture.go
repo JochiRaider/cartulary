@@ -14,15 +14,15 @@ type ProducedVERISPack struct {
 	ReleaseIssuedAt time.Time
 }
 
-func VERISSetDigest(t testing.TB, repositoryRoot string, f ProducedVERISPack) string {
+func VERISSetDigest(t testing.TB, f ProducedVERISPack) string {
 	t.Helper()
-	return producedSetDigest(t, repositoryRoot, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, "cartulary.reference_pack.dataset.v1")
+	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, "cartulary.reference_pack.dataset.v1")
 }
 
 // VERISRelease reads only canonical public artifacts and their JSON descriptor. Upstream source documents and research retention are never test inputs.
-func VERISRelease(t testing.TB, repositoryRoot string) ProducedVERISPack {
+func VERISRelease(t testing.TB) ProducedVERISPack {
 	t.Helper()
-	f, _ := retainedDataset(t, repositoryRoot, "veris", "framework.veris", "cartulary.veris.community", "release", 2491, 2533)
+	f, _ := retainedDataset(t, "veris", "framework.veris", "cartulary.veris.community", "release", 2491, 2533)
 	return ProducedVERISPack(f)
 }
 

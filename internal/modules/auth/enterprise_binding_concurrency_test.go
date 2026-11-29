@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -118,7 +119,7 @@ func assertConcurrentBindingReceipts(t *testing.T, runtime *appsupport.Runtime) 
 	}
 }
 
-func overlapAuthMutationRequests(t *testing.T, db *sql.DB, server *httptestx.Server, login authcookietest.AuthCookies, method, path string, bodies ...map[string]any) []*http.Response {
+func overlapAuthMutationRequests(t *testing.T, db *sql.DB, server *appserver.Server, login authcookietest.AuthCookies, method, path string, bodies ...map[string]any) []*http.Response {
 	t.Helper()
 	requests := make([]*http.Request, 0, len(bodies))
 	for _, body := range bodies {

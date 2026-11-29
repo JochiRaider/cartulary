@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/contractassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 	"github.com/google/uuid"
 )
@@ -20,7 +20,7 @@ func TestWorkbookCreateReplay_Integration(t *testing.T) {
 	response := doWorkbookJSON(t, h, login, http.MethodPost, incidentID, artifacts.NotesViewSchemaID, uuid.Nil, body)
 	created := httptestx.RequireSuccessEnvelope(t, response, http.StatusCreated)["data"].(map[string]any)
 	row := created["row"].(map[string]any)
-	recordID := appsupport.MustUUID(t, row["record_id"].(string))
+	recordID := storesupport.MustUUID(t, row["record_id"].(string))
 	requireCellValue(t, row, "note.title", "Created note")
 	requireCellValue(t, row, "note.body", "Created body")
 	requireWorkbookNoteFields(t, row)
@@ -46,7 +46,7 @@ func TestWorkbookCreateReplay_Integration(t *testing.T) {
 func TestWorkbookPatchReplay_Integration(t *testing.T) {
 	h, login, _, incidentID := ConflictFixture(t, "workbook-patch-replay", "IR-WORKBOOK-PATCH-REPLAY")
 	row := CreateNote(t, h, login, incidentID, "txn-patch-note", "Initial title", "Initial body")
-	recordID := appsupport.MustUUID(t, row["record_id"].(string))
+	recordID := storesupport.MustUUID(t, row["record_id"].(string))
 	body := map[string]any{
 		"view_schema_id": artifacts.NotesViewSchemaID, "base_row_version": 1, "client_txn_id": "txn-patch-replay",
 		"changes": []map[string]any{{"field_key": "note.body", "value": "  Patched body  "}},

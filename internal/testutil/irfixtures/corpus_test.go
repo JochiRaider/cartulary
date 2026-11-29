@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func ownedWorkspace(t *testing.T) string {
@@ -24,10 +26,7 @@ func ownedWorkspace(t *testing.T) string {
 }
 
 func TestIRCorpusExpectations(t *testing.T) {
-	root, err := filepath.Abs("../../../fixtures")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Path(t, "fixtures")
 	c := ForTest(t, root)
 	got, err := BuildExpectations(c)
 	if err != nil {
@@ -74,15 +73,30 @@ func TestIRCorpusAdmission(t *testing.T) {
 		"duplicate member": func(root string) { mutateManifest(t, root, func(m *Manifest) { m.Sources[1] = m.Sources[0] }) },
 		"old revision":     func(root string) { mutateManifest(t, root, func(m *Manifest) { m.Revision = 0 }) },
 	}
+	// copyCorpus copies the admitted corpus versions, which are the row's
+	// declared fixture roots, and nothing beside them.
+	copyCorpus := func(t *testing.T) (workspace, root string) {
+		t.Helper()
+		workspace = ownedWorkspace(t)
+		root = filepath.Join(workspace, "fixtures")
+		for _, name := range []string{"ir-incident/v1", "network-flow-orientation/v1"} {
+			if err := os.CopyFS(filepath.Join(root, name), os.DirFS(checkout.Path(t, "fixtures", name))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return workspace, root
+	}
+	// Each mutation below is rejected for itself only if the copy is
+	// otherwise a complete corpus.
+	t.Run("unchanged copy", func(t *testing.T) {
+		workspace, root := copyCorpus(t)
+		if _, err := Admit(root, filepath.Join(workspace, "inputs")); err != nil {
+			t.Fatalf("an unchanged copy was not admitted: %v", err)
+		}
+	})
 	for name, mutate := range mutations {
 		t.Run(name, func(t *testing.T) {
-			workspace := ownedWorkspace(t)
-			root := filepath.Join(workspace, "fixtures")
-			for _, name := range []string{"ir-incident", "network-flow-orientation"} {
-				if err := os.CopyFS(filepath.Join(root, name), os.DirFS(filepath.Join("../../../fixtures", name))); err != nil {
-					t.Fatal(err)
-				}
-			}
+			workspace, root := copyCorpus(t)
 			mutate(root)
 			destination := filepath.Join(workspace, "inputs")
 			if _, err := Admit(root, destination); err == nil {
@@ -117,10 +131,7 @@ func mutateManifest(t *testing.T, root string, mutate func(*Manifest)) {
 }
 
 func TestIRCorpusSettleRetainsInputsOnlyOnFailure(t *testing.T) {
-	fixtures, err := filepath.Abs("../../../fixtures")
-	if err != nil {
-		t.Fatal(err)
-	}
+	fixtures := checkout.Path(t, "fixtures")
 	for _, failed := range []bool{false, true} {
 		workspace := ownedWorkspace(t)
 		inputs := filepath.Join(workspace, "inputs")

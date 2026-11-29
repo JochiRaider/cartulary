@@ -24,6 +24,7 @@ import (
 	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/jackc/pgx/v5"
@@ -34,14 +35,14 @@ func TestATTACKProductionPackRestoresPinnedHistory_Integration(t *testing.T) {
 	// never signs a substitute. The source verifies and activates at the pinned
 	// trusted instant (RP-REQ-282); the restored server keeps the wall clock,
 	// because restore must not reapply current-time expiry (RP-AC-043).
-	f := referencetest.ATTACKRelease(t, "../../..")
+	f := referencetest.ATTACKRelease(t)
 	trusted := referencetest.RetainedReleaseClock(t, f.ReleaseIssuedAt)
 	runtime := appsupport.StartRuntime(t)
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err := os.WriteFile(bootstrap, f.Bootstrap, 0600); err != nil {
 		t.Fatal(err)
 	}
-	options := appsupport.ServerOptions{Prefix: "attack-production-recovery", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}}
+	options := appsupport.ServerOptions{Prefix: "attack-production-recovery", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}}
 	sourceOptions := options
 	sourceOptions.ConfigureRuntime = func(o *server.Options) { o.ReferencePackClock = trusted }
 	source := runtime.StartServer(t, sourceOptions)
@@ -142,7 +143,7 @@ func TestATTACKProductionPackRestoresPinnedHistory_Integration(t *testing.T) {
 			}
 		}})
 	}
-	restored := runtime.CaptureRestoreServer(t, source, appsupport.ServerOptions{Prefix: "attack-production-restored", TestRouteMode: httptestx.TestRouteModeDisabled, Env: options.Env}, probes...)
+	restored := runtime.CaptureRestoreServer(t, source, appsupport.ServerOptions{Prefix: "attack-production-restored", TestRouteMode: appserver.TestRouteModeDisabled, Env: options.Env}, probes...)
 	for name, value := range snapshot(restored) {
 		if original[name] != value {
 			t.Fatal("restored logical content, anchors, inventory or pin changed", name)

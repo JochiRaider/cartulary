@@ -15,9 +15,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestPartyActiveKeyClaimsBaseline_Integration(t *testing.T) {
@@ -38,14 +40,14 @@ func TestPartyActiveKeyClaimsBaseline_Integration(t *testing.T) {
 func TestPartyConcurrentCreateAndRecoveryClaims_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	database := runtime.PrepareIsolatedDatabase(t, "parties-active-key-claims")
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "parties-active-key-claims", Database: database, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "parties-active-key-claims", Database: database, TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-parties-active-claims-incident",
 		"incident_key":  "IR-PARTY-CLAIMS",
 		"title":         "Party active key claims",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	createURL := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() +
 		"/views/" + parties.ViewSchemaID + "/rows"
 
@@ -78,7 +80,7 @@ func TestPartyConcurrentCreateAndRecoveryClaims_Integration(t *testing.T) {
 		}
 		statuses = append(statuses, response.StatusCode)
 		data := httptestx.RequireSuccessData(t, response, response.StatusCode)
-		recordIDs = append(recordIDs, appsupport.MustUUID(t, data["row"].(map[string]any)["record_id"].(string)))
+		recordIDs = append(recordIDs, storesupport.MustUUID(t, data["row"].(map[string]any)["record_id"].(string)))
 	}
 	slices.Sort(statuses)
 	if !slices.Equal(statuses, []int{http.StatusOK, http.StatusCreated}) || recordIDs[0] != recordIDs[1] {

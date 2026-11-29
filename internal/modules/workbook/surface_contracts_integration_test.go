@@ -14,17 +14,19 @@ import (
 	indicatortest "github.com/JochiRaider/cartulary/internal/modules/indicators/testsupport"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/contractassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 // Each case exercises the same Workbook create/query contract. Only assessment
 // needs a source prerequisite; other domains do not seed each other's records.
 func TestWorkbookSurfaceContracts_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "workbook-surface-contracts", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "workbook-surface-contracts", TestRouteMode: appserver.TestRouteModeDisabled})
 	admin, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	actor := authflowtest.SeedLocalUserRecord(t, harness.DB, "surface-contracts@example.test", "Surface actor", "SurfaceContracts1!", false, false, true)
 	login := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, actor.Email, "SurfaceContracts1!", nil)
@@ -51,8 +53,8 @@ func TestWorkbookSurfaceContracts_Integration(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			incident := appsupport.CreateIncident(t, harness.Server, admin, map[string]any{"client_txn_id": "incident-" + tc.name, "incident_key": "SURFACE-" + tc.name, "title": "Surface " + tc.name})
-			incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
-			appsupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "admin", adminID)
+			incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
+			storesupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "admin", adminID)
 			view := "cartulary.view." + tc.name + ".v1"
 			if tc.name == "timeline" {
 				view = "cartulary.view.timeline.v2"
@@ -88,9 +90,9 @@ func TestWorkbookSurfaceContracts_Integration(t *testing.T) {
 			}
 			workbookscenariotest.RequireChangeSetAttribution(t, harness.DB, first["change_set_id"].(string), actor.ID.String(), source, body["client_txn_id"].(string))
 			before := workbookscenariotest.SnapshotIncidentMutationEffects(t, harness.DB, incidentID.String())
-			sourceBefore := revisionsupport.SnapshotRecords(t, harness.Pool, harness.Revisions.Appender(), appsupport.MustUUID(t, id))
+			sourceBefore := revisionsupport.SnapshotRecords(t, harness.Pool, harness.Revisions.Appender(), storesupport.MustUUID(t, id))
 			query := func() map[string]any {
-				if got := revisionsupport.SnapshotRecords(t, harness.Pool, harness.Revisions.Appender(), appsupport.MustUUID(t, id)); !reflect.DeepEqual(sourceBefore, got) {
+				if got := revisionsupport.SnapshotRecords(t, harness.Pool, harness.Revisions.Appender(), storesupport.MustUUID(t, id)); !reflect.DeepEqual(sourceBefore, got) {
 					t.Fatal("source record changed without an authorized mutation")
 				}
 				envelope := workbookscenariotest.QueryViewEnvelope(t, harness.Server.HTTP.URL, incidentID.String(), view, login)
@@ -155,7 +157,7 @@ func TestWorkbookSurfaceContracts_Integration(t *testing.T) {
 
 func TestWorkbookPatchSurfaceContracts_Integration(t *testing.T) {
 
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "workbook-patch-contracts", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "workbook-patch-contracts", TestRouteMode: appserver.TestRouteModeDisabled})
 	admin, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	actor := authflowtest.SeedLocalUserRecord(t, harness.DB, "patch-contracts@example.test", "Patch actor", "SurfaceContracts1!", false, false, true)
 	login := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, actor.Email, "SurfaceContracts1!", nil)
@@ -176,8 +178,8 @@ func TestWorkbookPatchSurfaceContracts_Integration(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			incident := appsupport.CreateIncident(t, harness.Server, admin, map[string]any{"client_txn_id": "incident-" + tc.name, "incident_key": "PATCH-" + tc.name, "title": "Patch " + tc.name})
-			incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
-			appsupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "editor", adminID)
+			incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
+			storesupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "editor", adminID)
 			view := "cartulary.view." + tc.surface + ".v1"
 			if tc.surface == "timeline" {
 				view = "cartulary.view.timeline.v2"
@@ -186,7 +188,7 @@ func TestWorkbookPatchSurfaceContracts_Integration(t *testing.T) {
 			create["client_txn_id"] = "create"
 			data := requireWorkbookCreate(t, harness, login, incidentID, view, create)
 			createdRow := data["row"].(map[string]any)
-			id := appsupport.MustUUID(t, createdRow["record_id"].(string))
+			id := storesupport.MustUUID(t, createdRow["record_id"].(string))
 			readRow := func() map[string]any {
 				envelope := workbookscenariotest.QueryViewEnvelope(t, harness.Server.HTTP.URL, incidentID.String(), view, login)
 				contractassert.RequireDefaultQueryMeta(t, envelope, view)

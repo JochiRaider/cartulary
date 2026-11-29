@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
@@ -23,7 +24,8 @@ func testPortableContentManifest(t *testing.T) {
 			Version string `json:"pack_version"`
 		} `json:"expected_required_version"`
 	}
-	data, err := os.ReadFile("../../../../../contracts/reference-pack-fixtures/fixtures/portable-content.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-content.v1.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-content.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

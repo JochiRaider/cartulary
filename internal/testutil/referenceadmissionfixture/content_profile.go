@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // seedContentProfile changes only the per-key profile generation in otherwise current
@@ -28,7 +29,7 @@ func seedContentProfile(t testing.TB, db *sql.DB, kind, key, catalogKey, authori
 	}
 	read := func(path string) []byte {
 		t.Helper()
-		b, e := os.ReadFile("../../../" + path)
+		b, e := os.ReadFile(checkout.Path(t, path))
 		if e != nil {
 			t.Fatal(e)
 		}

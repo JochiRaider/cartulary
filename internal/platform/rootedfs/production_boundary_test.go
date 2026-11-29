@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // osFunctionEffects classifies every exported os function: true for a
@@ -117,7 +119,7 @@ func TestOSFunctionEffectClassificationIsComplete_Unit(t *testing.T) {
 }
 
 func TestProductionFilesystemEffectBoundary_Unit(t *testing.T) {
-	repositoryRoot := filepath.Clean(filepath.Join("..", "..", ".."))
+	repositoryRoot := checkout.Root(t)
 	scanRoots := []string{
 		"internal/app/recoveryassembly",
 		"internal/modules/database_migrations",

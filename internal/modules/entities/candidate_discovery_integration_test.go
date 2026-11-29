@@ -10,16 +10,18 @@ import (
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/candidates"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
 func TestEntityCandidateDiscovery_Integration(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-candidate-discovery", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-candidate-discovery", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "candidate-incident", "incident_key": "IR-CANDIDATES", "title": "Candidate discovery"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	for i := 0; i < 105; i++ {
 		entitytest.SeedHostRecord(t, h.DB, incidentID, actor, uuid.New(), fmt.Sprintf("A host %03d", i), fmt.Sprintf("host-%03d", i), "", "")
 	}
@@ -50,7 +52,7 @@ func TestEntityCandidateDiscovery_Integration(t *testing.T) {
 	exec(`UPDATE entity_aliases SET deleted_at=now() WHERE record_id=$1 AND raw_text='retired-alias'`, target)
 	exec(`INSERT INTO entity_preserved_identifiers(incident_id,record_id,entity_type,identifier_type,raw_value,normalized_value,classification,created_by_user_id,deleted_at) VALUES($1,$2,'host','hostname','retired-identifier','retired-identifier','suggestion_only',$3,now())`, incidentID, target, actor)
 	base := h.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/entity-candidates"
-	before := appsupport.QueryCount(t, h.DB, `SELECT count(*) FROM change_sets WHERE incident_id=$1`, incidentID)
+	before := storesupport.QueryCount(t, h.DB, `SELECT count(*) FROM change_sets WHERE incident_id=$1`, incidentID)
 	get := func(query string) map[string]any {
 		t.Helper()
 		resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, base+query, nil, httptestx.WithCookies(login.Session))
@@ -93,13 +95,13 @@ func TestEntityCandidateDiscovery_Integration(t *testing.T) {
 	httptestx.RequireErrorEnvelope(t, resp, http.StatusUnauthorized, "session_required")
 	resp = httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, h.Server.HTTP.URL+"/api/v1/incidents/"+uuid.NewString()+"/entity-candidates?entity_type=host", nil, httptestx.WithCookies(login.Session))
 	httptestx.RequireErrorEnvelope(t, resp, http.StatusNotFound, "incident_not_found")
-	if after := appsupport.QueryCount(t, h.DB, `SELECT count(*) FROM change_sets WHERE incident_id=$1`, incidentID); after != before {
+	if after := storesupport.QueryCount(t, h.DB, `SELECT count(*) FROM change_sets WHERE incident_id=$1`, incidentID); after != before {
 		t.Fatal("discovery mutated revisions")
 	}
 	// Cursor identity and authorization are checked live, independently of mutation permission.
 	other := authflowtest.SeedLocalUserRecord(t, h.DB, "candidate-reader@example.test", "Candidate reader", "CandidatePass1!", false, false, true)
 	otherLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, h.Server.HTTP.URL, other.Email, "CandidatePass1!", nil)
-	otherIncident := appsupport.CreateIncidentInStore(t, h.Pool, other, "candidate-other", "IR-CANDIDATE-OTHER", "Other incident")
+	otherIncident := storesupport.CreateIncidentInStore(t, h.Pool, other, "candidate-other", "IR-CANDIDATE-OTHER", "Other incident")
 	entitytest.SeedHostRecord(t, h.DB, otherIncident.ID, other.ID, uuid.New(), "Elsewhere target", "elsewhere", "", "")
 	if rows := get("?entity_type=host&search=elsewhere")["data"].(map[string]any)["candidates"].([]any); len(rows) != 0 {
 		t.Fatalf("search leaked another incident: %#v", rows)

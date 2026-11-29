@@ -21,6 +21,7 @@ import (
 	timelineadmission "github.com/JochiRaider/cartulary/internal/modules/timeline/admission"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -28,15 +29,17 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 const TimelineView = "cartulary.view.timeline.v2"
 
 func TestTypedLinksAndTags_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "saved_view_query-u-8-01-links-tags")
+	harness := storesupport.StartStore(t, "saved_view_query-u-8-01-links-tags")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "saved_view_query-u801@example.test", DisplayName: "Workbook query U801", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-saved_view_query-u-8-01-incident", "IR-P8-U801", "Workbook query typed links and tags")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-saved_view_query-u-8-01-incident", "IR-P8-U801", "Workbook query typed links and tags")
 	incidentID := incident.ID
 	revisionComposition := revisionsupport.MustComposition(t)
 	projections, err := projectionassembly.Build(harness.DB)
@@ -44,7 +47,7 @@ func TestTypedLinksAndTags_Unit(t *testing.T) {
 		t.Fatalf("compose Projections: %v", err)
 	}
 	conflictTokens := conflicttest.NewCodec("timeline")
-	evidenceOwner := appsupport.NewEvidenceSourceRuntimeForTimeline(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntimeForTimeline(
 		harness.DB,
 		conflictTokens,
 		revisionComposition.Runtime.Appender(),
@@ -144,7 +147,7 @@ VALUES ($1, $2, $3, 'free_text_relation', 'manual', $4, $4)
 		}
 		row := result.Payload["row"].(map[string]any)
 		recordID := result.RecordID
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_tags
  WHERE incident_id = $1
@@ -161,7 +164,7 @@ SELECT COUNT(*)
 		if item["item_ref"] != wantRef || item["item_kind"] != "tag" || item["display_text"] != "Rough" || item["tag_id"] != tagID {
 			t.Fatalf("unexpected tag collection item: got %#v want item_ref=%s tag_id=%s", item, wantRef, tagID)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM change_set_mutations
  WHERE target_kind = 'record_tag'
@@ -202,7 +205,7 @@ SELECT COUNT(*)
 		if items := collectionItems(t, patched, "timeline.tags"); len(items) != 0 {
 			t.Fatalf("remove_tag left active tag items: %#v", items)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM change_set_mutations
  WHERE target_kind = 'record_tag'
@@ -256,7 +259,7 @@ SELECT COUNT(*)
 }
 
 func TestLinkTagProjectionHistoryQuery_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-03-link-tag-atomic", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-03-link-tag-atomic", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-saved_view_query-i-8-03-incident",

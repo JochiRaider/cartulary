@@ -53,7 +53,7 @@ type GoBinary struct {
 	// Wrap, when set, wraps the build command, such as in a run step.
 	Wrap func(command []string) []string
 	// Ready, when set, readies the Go toolchain before the first Go command;
-	// a key the memo answers runs none (P6-5).
+	// a key the kept answers give starts none (P6-5).
 	Ready func() error
 }
 
@@ -90,30 +90,35 @@ func (b GoBinary) run(name string, args []string, env []string) ([]byte, error) 
 	return output, nil
 }
 
-// closure lists the repository files of the package's import closure that a
-// build reads.
-func (b GoBinary) closure() ([]string, error) {
-	return goClosure(b.Go, b.Module, b.Package, b.Tags, b.Env)
-}
-
-// goClosure lists the repository files of a package's import closure that a
-// build reads: every non-test source of each kind Go compiles and every
-// embedded file, under the build's own caches and with modules read-only.
-func goClosure(goExecutable, module, pkg, tags string, env []string) ([]string, error) {
-	detail, err := goClosureDetail(goExecutable, module, pkg, tags, env)
-	return detail.files, err
+// Closure lists the repository files of the package's import closure that a
+// build reads, relative to the module root.
+func (b GoBinary) Closure() ([]string, error) {
+	build, err := openGoBuild(b.Module, b.Go, b.Env, b.Ready, "")
+	if err != nil {
+		return nil, err
+	}
+	return build.files("", b.Package, b.Tags)
 }
 
 // Key digests everything the binary and its receipt depend on.
-func (b GoBinary) Key() (string, error) {
-	if err := b.ready(); err != nil {
-		return "", err
-	}
-	closure, err := b.closure()
+func (b GoBinary) Key() (string, error) { return b.KeptKey("") }
+
+// KeptKey is Key, with the Go command's answers kept in directory: while
+// they hold, the key starts no Go command (P6-5).
+func (b GoBinary) KeptKey(directory string) (string, error) {
+	build, err := openGoBuild(b.Module, b.Go, b.Env, b.Ready, directory)
 	if err != nil {
 		return "", err
 	}
-	effective, err := effectiveGoSettings(b.Go, b.Module, b.Env)
+	defer build.packages.Save()
+	closure, err := build.files("", b.Package, b.Tags)
+	if err != nil {
+		return "", err
+	}
+	if len(closure) == 0 {
+		return "", fmt.Errorf("%s has no repository files", b.Package)
+	}
+	effective, err := build.packages.Settings(goSettings)
 	if err != nil {
 		return "", err
 	}
@@ -121,31 +126,16 @@ func (b GoBinary) Key() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return b.keyFrom(closure, effective, strings.TrimSpace(string(node)), nil)
-}
-
-// keyFrom digests the key's parts: the closure, the effective Go settings,
-// the Node version, and the digest of each input file, taken from known by
-// absolute path when present.
-func (b GoBinary) keyFrom(closure []string, effective map[string]string, nodeVersion string, known map[string]string) (string, error) {
-	if len(closure) == 0 {
-		return "", fmt.Errorf("%s has no repository files", b.Package)
-	}
-	module, err := filepath.Abs(b.Module)
+	inputs, err := build.digests(slices.Concat([]string{"go.mod", "go.sum", producerImplementation}, receiptWriter, closure))
 	if err != nil {
 		return "", err
 	}
-	inputs := map[string]string{}
-	for _, name := range slices.Concat([]string{"go.mod", "go.sum", producerImplementation}, receiptWriter, closure) {
-		file := filepath.Join(module, filepath.FromSlash(name))
-		digest, ok := known[file]
-		if !ok {
-			if digest, err = fileDigest(file); err != nil {
-				return "", err
-			}
-		}
-		inputs[name] = digest
-	}
+	return b.keyFrom(inputs, effective, strings.TrimSpace(string(node)))
+}
+
+// keyFrom digests the key's parts: the digest of each input file, the
+// effective Go settings and the Node version.
+func (b GoBinary) keyFrom(inputs map[string]string, effective map[string]string, nodeVersion string) (string, error) {
 	pins, err := os.ReadFile(filepath.Join(b.Module, "tools/toolchain_pins.json"))
 	if err != nil {
 		return "", err

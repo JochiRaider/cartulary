@@ -2,6 +2,7 @@ package indicators
 
 import (
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 
 	"go/parser"
 	"go/token"
@@ -16,7 +17,7 @@ const indicatorProviderImportPrefix = "github.com/JochiRaider/cartulary/internal
 
 func TestIndicatorProviderImplementationsAreInternal(t *testing.T) {
 	t.Parallel()
-	repoRoot := filepath.Clean(filepath.Join("..", "..", ".."))
+	repoRoot := checkout.Root(t)
 	for _, relativeRoot := range []string{
 		"internal/app",
 		"internal/modules/incidentbundles",

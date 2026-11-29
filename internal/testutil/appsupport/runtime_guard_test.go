@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
@@ -33,7 +33,7 @@ func TestApplicationFixtureAdmission(t *testing.T) {
 			t.Parallel()
 			database := &pgtest.TestDatabase{Name: "borrowed"}
 			store := &admissionStore{}
-			options := ServerOptions{Prefix: "fixture", TestRouteMode: httptestx.TestRouteModeDisabled}
+			options := ServerOptions{Prefix: "fixture", TestRouteMode: appserver.TestRouteModeDisabled}
 			if tc.database {
 				options.Database = database
 			}
@@ -108,7 +108,7 @@ func TestApplicationFixtureAdmission(t *testing.T) {
 	}
 	t.Run("invalid options reject before acquisition", func(t *testing.T) {
 		for _, options := range []ServerOptions{
-			{TestRouteMode: httptestx.TestRouteModeDisabled},
+			{TestRouteMode: appserver.TestRouteModeDisabled},
 			{Prefix: "fixture"},
 			{Prefix: "fixture", TestRouteMode: "unknown"},
 		} {

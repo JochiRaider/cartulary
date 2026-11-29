@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"golang.org/x/sys/unix"
 )
 
@@ -934,7 +935,8 @@ func TestAdmissionChargesEveryRegistryResource(t *testing.T) {
 	if err := second.Release(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "tools", "scheduler_resource_registry.json"))
+	//cartulary:reads tools/scheduler_resource_registry.json
+	data, err := os.ReadFile(checkout.Path(t, "tools", "scheduler_resource_registry.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

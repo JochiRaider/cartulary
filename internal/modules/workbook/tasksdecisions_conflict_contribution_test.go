@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -230,7 +231,7 @@ func createTasksDecisionsConflict(
 	created := requireWorkbookCreate(
 		t, harness, login, incidentID, testCase.viewSchemaID, createBody,
 	)["row"].(map[string]any)
-	recordID := appsupport.MustUUID(t, created["record_id"].(string))
+	recordID := storesupport.MustUUID(t, created["record_id"].(string))
 	conflict := createAtomicConflict(
 		t,
 		harness,

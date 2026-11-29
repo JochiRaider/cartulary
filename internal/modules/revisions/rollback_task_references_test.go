@@ -13,9 +13,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func exerciseTaskInverseReferences(t *testing.T) {
@@ -29,12 +29,12 @@ func exerciseTaskInverseReference(t *testing.T, referenceType string) {
 		for _, targetState := range []string{"active", "deleted", "missing source", "foreign", "wrong type", "null", "lifecycle violation"} {
 			t.Run(kind+"/"+targetState, func(t *testing.T) {
 				ctx := context.Background()
-				h := appsupport.StartStore(t, "task-inverse-reference")
+				h := storesupport.StartStore(t, "task-inverse-reference")
 				actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "task-inverse@example.test", DisplayName: "Task inverse"})
-				incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "task-inverse-incident", "IR-TASK-INVERSE", "Task inverse")
+				incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "task-inverse-incident", "IR-TASK-INVERSE", "Task inverse")
 				targetIncident := incident.ID
 				if targetState == "foreign" {
-					targetIncident = appsupport.CreateIncidentInStore(t, h.DB, actor, "task-inverse-foreign", "IR-TASK-FOREIGN", "Foreign reference").ID
+					targetIncident = storesupport.CreateIncidentInStore(t, h.DB, actor, "task-inverse-foreign", "IR-TASK-FOREIGN", "Foreign reference").ID
 				}
 				id, reference := uuid.New(), uuid.New()
 				var retainedReference any = reference

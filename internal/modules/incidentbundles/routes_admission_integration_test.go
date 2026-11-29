@@ -23,6 +23,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -33,7 +34,7 @@ func TestExportJobIdempotencyAndDescriptor_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	database := runtime.PrepareIsolatedDatabase(t, "extension_profile-incident-bundle-export")
 	retainedRoots := map[string]string{"CARTULARY__ROOTS__REFERENCE_PACK_STORAGE__PATH": t.TempDir()}
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-export", Database: database, Env: retainedRoots, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-export", Database: database, Env: retainedRoots, TestRouteMode: appserver.TestRouteModeDisabled})
 	admin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, admin, map[string]any{
 		"client_txn_id": "txn-incident-bundle-source",
@@ -154,7 +155,7 @@ SELECT status_code, response_json
 			adminID,
 			uuid.MustParse(incidentID),
 			func() *appsupport.ServerHarness {
-				return runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident-bundle-named-runner-recovery", Database: database, ObjectStore: harness.ObjectStore, Env: retainedRoots, TestRouteMode: httptestx.TestRouteModeDisabled, ConfigureRuntime: appsupport.ShortJobRecoveryScan})
+				return runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident-bundle-named-runner-recovery", Database: database, ObjectStore: harness.ObjectStore, Env: retainedRoots, TestRouteMode: appserver.TestRouteModeDisabled, ConfigureRuntime: appsupport.ShortJobRecoveryScan})
 			},
 		)
 	})
@@ -263,7 +264,7 @@ VALUES ($1, 'export', $2, $3, $4, $5, $5)
 }
 
 func TestExportJobAuthorizationReDerivesIncidentMembership_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-export-auth", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-export-auth", TestRouteMode: appserver.TestRouteModeDisabled})
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, admin, map[string]any{
 		"client_txn_id": "txn-incident-bundle-export-auth-source",
@@ -382,7 +383,7 @@ func TestExportJobAuthorizationReDerivesIncidentMembership_Integration(t *testin
 
 func TestImportEnvelopeIdempotencyAndImportedIncidentOpen_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-source", TestRouteMode: httptestx.TestRouteModeDisabled})
+	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	targetHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-target")
 	sourceAdmin, sourceAdminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, sourceHarness.Server.HTTP.URL)
 	targetAdmin, targetAdminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, targetHarness.Server.HTTP.URL)
@@ -778,7 +779,7 @@ UPDATE jobs SET submitted_at = now() - interval '8 days',
 // caller who cannot see the bundle's incident still receives that response
 // before the role gate and the singleton-query check (REQ-01-704).
 func TestIncidentBundleRouteAdmissionOrder_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "incident-bundle-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "incident-bundle-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
 	incident := scenariotest.CreateIncident(t, harness.Server, admin, map[string]any{

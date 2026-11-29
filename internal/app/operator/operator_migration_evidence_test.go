@@ -23,6 +23,7 @@ import (
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
 	"github.com/JochiRaider/cartulary/internal/modules/database_migrations/migrationevidence"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 )
 
@@ -520,21 +521,8 @@ func migrationEvidenceTestDeployment(t testing.TB) configassembly.Loaded {
 
 func migrationEvidenceManifestPathForTest(t *testing.T) string {
 	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("get working directory: %v", err)
-	}
-	for {
-		candidate := filepath.Join(dir, migrationevidence.DefaultManifestPath)
-		if _, err := os.Stat(candidate); err == nil {
-			return candidate
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			t.Fatalf("could not find %s above %s", migrationevidence.DefaultManifestPath, dir)
-		}
-		dir = parent
-	}
+	//cartulary:reads tools/migration_history_manifest.json db/migrations
+	return checkout.Path(t, migrationevidence.DefaultManifestPath)
 }
 
 func migrationEvidenceManifestMaxVersionForTest(t *testing.T, manifestPath string) int64 {

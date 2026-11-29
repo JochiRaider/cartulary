@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"gopkg.in/yaml.v3"
 )
 
@@ -437,7 +437,8 @@ func oversizeFilterBody(count int) string {
 
 func readOpenAPIContract(t testing.TB) map[string]any {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "contracts", "openapi", "cartulary.openapi.yaml")
+	//cartulary:reads contracts/openapi/cartulary.openapi.yaml
+	path := checkout.Path(t, "contracts", "openapi", "cartulary.openapi.yaml")
 	payload, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read OpenAPI contract %s: %v", path, err)

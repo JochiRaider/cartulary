@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -24,7 +25,7 @@ import (
 
 func TestIncidentJobAuthorizationReDerivedAtRequestTime_Unit(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-jobapi-incident-auth", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-jobapi-incident-auth", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-jobapi-incident",
@@ -99,7 +100,7 @@ func TestIncidentJobAuthorizationReDerivedAtRequestTime_Unit(t *testing.T) {
 
 func TestDeploymentJobAuthorizationReDerivedAtRequestTime_Unit(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-jobapi-deployment-auth", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-jobapi-deployment-auth", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	submitterPassword := "SubmitterPassphrase11!"
 	otherPassword := "OtherPassphrase11!"
@@ -181,7 +182,7 @@ func TestDeploymentJobAuthorizationReDerivedAtRequestTime_Unit(t *testing.T) {
 
 func TestExpiredJobReadAndCancelAreMasked_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "jobapi-expired-masking", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "jobapi-expired-masking", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	job, err := createJobAPIFixture(context.Background(), harness.Jobs, jobs.EnqueueParams{
 		JobKind:           "import.discovery_v1",
@@ -230,7 +231,7 @@ UPDATE jobs
 
 func TestDeploymentAdminIncidentMembershipPolicy_Unit(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-jobapi-incident-admin-member-auth", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-jobapi-incident-admin-member-auth", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-jobapi-admin-member-incident",
@@ -342,7 +343,7 @@ func TestDeploymentAdminIncidentMembershipPolicy_Unit(t *testing.T) {
 // still receives the missing job's response (REQ-01-704).
 func TestJobRouteAdmissionOrder_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "jobapi-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "jobapi-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -479,7 +480,7 @@ func jobCancelEffects(t testing.TB, db *sql.DB, jobID string) string {
 
 func createJobAPIFixture(
 	ctx context.Context,
-	capability *httptestx.JobsCapability,
+	capability *appserver.JobsCapability,
 	params jobs.EnqueueParams,
 ) (jobs.Resource, error) {
 	scopeKey := jobs.ScopeKindDeployment

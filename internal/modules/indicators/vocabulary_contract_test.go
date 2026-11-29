@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/vocabulary"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestIndicatorVocabularyMatchesPortableAndOpenAPIContracts(t *testing.T) {
@@ -22,7 +23,8 @@ func TestIndicatorVocabularyMatchesPortableAndOpenAPIContracts(t *testing.T) {
 			t.Fatalf("Core atomic IP classification differs for fixture %q", value)
 		}
 	}
-	root := filepath.Clean(filepath.Join("..", "..", ".."))
+	root := checkout.Root(t)
+	//cartulary:reads contracts/openapi/cartulary.openapi.yaml contracts/incident-bundles
 	openAPI := readIndicatorContractJSON(t, filepath.Join(root, "contracts/openapi/cartulary.openapi.yaml"))
 	indicatorSchema := readIndicatorContractJSON(t, filepath.Join(root, "contracts/incident-bundles/indicators.row.v2.schema.json"))
 	observationSchema := readIndicatorContractJSON(t, filepath.Join(root, "contracts/incident-bundles/indicator_observations.row.v1.schema.json"))

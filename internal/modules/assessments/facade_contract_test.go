@@ -16,13 +16,13 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipants(t *testing.T) {
-	harness := appsupport.StartStore(t, "assessments-facade-transaction")
+	harness := storesupport.StartStore(t, "assessments-facade-transaction")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "assessment-facade@example.test", DisplayName: "Assessment Facade"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,
@@ -97,7 +97,7 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 			if _, err := facade.Create(context.Background(), command); err == nil {
 				t.Fatalf("expected injected %s failure", failure)
 			}
-			if got := appsupport.QueryCount(
+			if got := storesupport.QueryCount(
 				t,
 				harness.DB,
 				`SELECT COUNT(*) FROM assessments WHERE incident_id = $1`,
@@ -105,7 +105,7 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 			); got != 0 {
 				t.Fatalf("%s failure retained %d assessment rows", failure, got)
 			}
-			if got := appsupport.QueryCount(
+			if got := storesupport.QueryCount(
 				t,
 				harness.DB,
 				`SELECT COUNT(*) FROM records WHERE incident_id = $1 AND record_type = 'assessment'`,
@@ -132,7 +132,7 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 		RowVersion:   4,
 	}
 	replayPorts.participantCalls = 0
-	beforeReplay := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID)
+	beforeReplay := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID)
 	result, err := facade.Create(
 		context.Background(),
 		command,
@@ -149,16 +149,16 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 	if replayPorts.participantCalls != 0 {
 		t.Fatalf("replay called %d transactional participants", replayPorts.participantCalls)
 	}
-	if afterReplay := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID); afterReplay != beforeReplay {
+	if afterReplay := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID); afterReplay != beforeReplay {
 		t.Fatalf("replay appended another assessment: %d -> %d", beforeReplay, afterReplay)
 	}
 
 }
 
 func TestAssessmentLiveRowVersionBoundary(t *testing.T) {
-	harness := appsupport.StartStore(t, "assessments-live-row-version")
+	harness := storesupport.StartStore(t, "assessments-live-row-version")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "assessment-row-version@example.test", DisplayName: "Assessment Row Version"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,
@@ -195,7 +195,7 @@ func TestAssessmentLiveRowVersionBoundary(t *testing.T) {
 		{name: "string", value: "1"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			before := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID)
+			before := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID)
 			ports := &assessmentFacadePorts{
 				projectionRowVersion:    test.value,
 				projectionRowVersionSet: true,
@@ -218,7 +218,7 @@ func TestAssessmentLiveRowVersionBoundary(t *testing.T) {
 			if ports.revisionCalls != 0 || ports.idempotencyStoreCalls != 0 {
 				t.Fatalf("invalid row version reached finalization: revision=%d idempotency=%d", ports.revisionCalls, ports.idempotencyStoreCalls)
 			}
-			after := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID)
+			after := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incident.ID)
 			if after != before {
 				t.Fatalf("invalid row version retained assessment effects: before=%d after=%d", before, after)
 			}
@@ -227,9 +227,9 @@ func TestAssessmentLiveRowVersionBoundary(t *testing.T) {
 }
 
 func TestAssessmentFacadeCreateParticipantOrder(t *testing.T) {
-	harness := appsupport.StartStore(t, "assessments-facade-order")
+	harness := storesupport.StartStore(t, "assessments-facade-order")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "assessment-order@example.test", DisplayName: "Assessment Order"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,

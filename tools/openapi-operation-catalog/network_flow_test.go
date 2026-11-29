@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 const networkFlowFixtureRoutes = `{
@@ -176,7 +178,7 @@ func TestNetworkFlowRouteProjection(t *testing.T) {
 	}
 
 	t.Run("the repository contract", func(t *testing.T) {
-		routes, err := loadNetworkFlowRoutes("../..")
+		routes, err := loadNetworkFlowRoutes(checkout.Root(t))
 		if err != nil {
 			t.Fatal(err)
 		}

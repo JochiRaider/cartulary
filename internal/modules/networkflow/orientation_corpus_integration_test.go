@@ -13,13 +13,15 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // Exercise the incident corpus through the actual Imports/Jobs/SQL/query/graph
 // boundaries. Expectations are the independently retained per-observation and
 // per-connection JSON, never output captured from the application.
 func TestOrientationIncidentCorpusService(t *testing.T) {
-	const root = "../../../fixtures/network-flow-orientation/v1"
+	root := checkout.Path(t, "fixtures/network-flow-orientation/v1")
 	var manifest struct {
 		Datasets []struct {
 			Name, CSV, Expected string
@@ -39,7 +41,7 @@ func TestOrientationIncidentCorpusService(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cases []publicationFixtureCase
-	if err := json.Unmarshal(read("../../../fixtures/network-flow/NF-FIX-029-cisco-sna-flow-search/source/cases.json"), &cases); err != nil {
+	if err := json.Unmarshal(read(checkout.Path(t, "fixtures/network-flow/NF-FIX-029-cisco-sna-flow-search/source/cases.json")), &cases); err != nil {
 		t.Fatal(err)
 	}
 	var runtime *publicationFixtureRuntime

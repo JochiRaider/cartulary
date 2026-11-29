@@ -23,11 +23,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/bootstrap"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httpapiextensions"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
@@ -135,7 +135,7 @@ func TestResetDatabaseRestoresBootstrapAndPreservesMigrationMetadata(t *testing.
 	cfg := configtest.LoadFixture(t, []string{"config", "valid.toml"}, env).Deployment()
 
 	ctx := context.Background()
-	runtimePool, err := appsupport.OpenPostgres(ctx, cfg, env)
+	runtimePool, err := storesupport.OpenPostgres(ctx, cfg, env)
 	if err != nil {
 		t.Fatalf("open runtime database: %v", err)
 	}

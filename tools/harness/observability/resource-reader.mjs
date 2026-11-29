@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { readLocalFile, readLocalChunks } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalChunks, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
 
 // Callback state is provisional until this function returns after digest closure.
 // The facade exposes no partial aggregate when validation fails.
 export function readResourceObservations(runRoot, run, consumeObservation, execution = null) {
   let index;
-  try { index = parseStrictJSON(readLocalFile(path.join(runRoot, "diagnostics/resource-index.json"), { maximum: 4 * 1024 ** 2 }).toString("utf8")); }
+  try { index = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "diagnostics/resource-index.json"), { maximum: 4 * 1024 ** 2 }).toString("utf8")); }
   catch (error) { if (error.code === "ENOENT") return { availability: "not_observed", mode: run.manifest.instrumentation.mode }; throw error; }
   validateSchemaSync("cartulary.harness_resource_index.v3", index);
   for (const key of ["run_id", "source_digest", "graph_digest"]) if (index[key] !== run.manifest[key]) throw new Error("resource identity mismatch");
@@ -43,7 +43,7 @@ export function readResourceObservations(runRoot, run, consumeObservation, execu
     if (["process", "container"].includes(record.scope) && record.identity_digest !== roster.get(record.scope_ref).identity_digest) throw new Error("sample start identity mismatch");
     consumeObservation(record, roster);
   };
-  for (const chunk of readLocalChunks(path.join(runRoot, "diagnostics/resource-samples.ndjson"), { maximum: 64 * 1024 ** 2 })) {
+  for (const chunk of readImmutableLocalChunks(path.join(runRoot, "diagnostics/resource-samples.ndjson"), { maximum: 64 * 1024 ** 2 })) {
     hash.update(chunk); bytes += chunk.length; tail += chunk.toString("utf8");
     for (let newline; (newline = tail.indexOf("\n")) >= 0;) { consume(tail.slice(0, newline)); tail = tail.slice(newline + 1); }
     if (Buffer.byteLength(tail) > 65536) throw new Error("resource line too long");

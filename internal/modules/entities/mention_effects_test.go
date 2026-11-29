@@ -17,9 +17,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/versionid"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 type mentionUnusedLinks struct{ mentions.LinkOperationsPort }
@@ -68,9 +68,9 @@ func (w *mentionEffectWitness) ApplyMentionActionEffectsTx(ctx context.Context, 
 func TestMentionCommandEffectsTransaction_Integration(t *testing.T) {
 	for _, failure := range []bool{false, true} {
 		t.Run(map[bool]string{false: "success", true: "effect failure"}[failure], func(t *testing.T) {
-			harness := appsupport.StartStore(t, "mention-effect")
+			harness := storesupport.StartStore(t, "mention-effect")
 			actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "mention-effect@example.test", DisplayName: "Mention effect"})
-			incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "mention-effect-incident", "IR-EFFECT", "Mention effects")
+			incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "mention-effect-incident", "IR-EFFECT", "Mention effects")
 			recordID, mentionID := uuid.New(), uuid.New()
 			timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, recordID)
 			entitytest.SeedMention(t, harness.DB, actor.ID, mentionID, recordID, timelinetest.FieldHostRefs, "host", "raw preserved", "unresolved", nil, nil)
@@ -94,7 +94,7 @@ func TestMentionCommandEffectsTransaction_Integration(t *testing.T) {
 				for _, query := range []string{
 					"SELECT count(*) FROM change_sets", "SELECT count(*) FROM change_set_mutations", "SELECT count(*) FROM record_revisions", "SELECT count(*) FROM route_idempotency",
 				} {
-					result = append(result, appsupport.QueryCount(t, harness.DB, query))
+					result = append(result, storesupport.QueryCount(t, harness.DB, query))
 				}
 				result = append(result, collaborationsupport.CountIntents(t, harness.DB, collaborationsupport.IntentSelector{IncidentID: incident.ID.String()}))
 				return result

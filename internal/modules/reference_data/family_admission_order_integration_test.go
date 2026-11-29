@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 // TestReferencePackFamilyAdmissionOrder_Integration drives the Reference Pack
@@ -41,12 +42,12 @@ func TestReferencePackFamilyAdmissionOrder_Integration(t *testing.T) {
 	setup := flowtest.SeedLocalUserRecord(t, h.DB, "family-order-setup@example.test", "Family order setup", password, true, false, true)
 	bootstrapToken := flowtest.RequireBootstrapLogin(t, http.DefaultClient, base, setup.Email, password)
 	// The expiring caller's socket attaches to an incident it is a member of.
-	incidentID := appsupport.MustUUID(t, appsupport.CreateIncident(t, h.Server, admin, map[string]any{
+	incidentID := storesupport.MustUUID(t, appsupport.CreateIncident(t, h.Server, admin, map[string]any{
 		"client_txn_id": "txn-reference-family-order-incident",
 		"incident_key":  "IR-REFERENCE-FAMILY-ORDER",
 		"title":         "Reference Pack family admission order",
 	})["incident_id"].(string))
-	appsupport.SeedMembershipSQL(t, h.DB, incidentID, expiring.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, h.DB, incidentID, expiring.ID, "viewer", adminID)
 
 	// A redirect is never followed, so a 3xx would surface as itself.
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}

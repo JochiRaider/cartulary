@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 type endpointValidationVectors struct {
@@ -26,7 +27,7 @@ type endpointValidationVectors struct {
 
 func readValidationVectors(t testing.TB, name string, target any) {
 	t.Helper()
-	raw, err := os.ReadFile("../../../fixtures/network-flow-validation/v1/" + name + ".json")
+	raw, err := os.ReadFile(checkout.Path(t, "fixtures/network-flow-validation/v1/"+name+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}

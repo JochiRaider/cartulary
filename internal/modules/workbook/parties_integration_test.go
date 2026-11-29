@@ -9,45 +9,47 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestPartyLinkHelperFieldsPreserveTextIndependently_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-03-party-links", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-03-party-links", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentData := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-i-9-03-incident",
 		"incident_key":  "IR-I903",
 		"title":         "Workbook inspector workbook-interaction party links",
 	})
-	incidentID := appsupport.MustUUID(t, incidentData["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incidentData["incident_id"].(string))
 	otherIncidentData := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-i-9-03-other-incident",
 		"incident_key":  "IR-I903B",
 		"title":         "Workbook inspector workbook-interaction other incident",
 	})
-	otherIncidentID := appsupport.MustUUID(t, otherIncidentData["incident_id"].(string))
+	otherIncidentID := storesupport.MustUUID(t, otherIncidentData["incident_id"].(string))
 
 	partyData := requireWorkbookCreate(t, harness, adminLogin, incidentID, "cartulary.view.parties.v1", map[string]any{
 		"client_txn_id":      "txn-workbook_interaction-i-9-03-party",
 		"party.display_name": "IR Vendor",
 		"party.party_kind":   "organization",
 	})
-	partyID := appsupport.MustUUID(t, partyData["row"].(map[string]any)["record_id"].(string))
+	partyID := storesupport.MustUUID(t, partyData["row"].(map[string]any)["record_id"].(string))
 	otherPartyData := requireWorkbookCreate(t, harness, adminLogin, otherIncidentID, "cartulary.view.parties.v1", map[string]any{
 		"client_txn_id":      "txn-workbook_interaction-i-9-03-other-party",
 		"party.display_name": "Foreign Vendor",
 		"party.party_kind":   "organization",
 	})
-	otherPartyID := appsupport.MustUUID(t, otherPartyData["row"].(map[string]any)["record_id"].(string))
+	otherPartyID := storesupport.MustUUID(t, otherPartyData["row"].(map[string]any)["record_id"].(string))
 	deletedPartyData := requireWorkbookCreate(t, harness, adminLogin, incidentID, "cartulary.view.parties.v1", map[string]any{
 		"client_txn_id":      "txn-workbook_interaction-i-9-03-deleted-party",
 		"party.display_name": "Deleted Vendor",
 		"party.party_kind":   "organization",
 	})
-	deletedPartyID := appsupport.MustUUID(t, deletedPartyData["row"].(map[string]any)["record_id"].(string))
+	deletedPartyID := storesupport.MustUUID(t, deletedPartyData["row"].(map[string]any)["record_id"].(string))
 	deleteDeletedTarget := deleteRecordViaWorkbookRoute(t, harness, adminLogin, deletedPartyID, map[string]any{
 		"base_row_version": 1,
 		"client_txn_id":    "txn-workbook_interaction-i-9-03-delete-target-party",
@@ -61,7 +63,7 @@ func TestPartyLinkHelperFieldsPreserveTextIndependently_Integration(t *testing.T
 		"evidence.source_party_text":    "Raw source label",
 	})
 	evidenceRow := evidenceData["row"].(map[string]any)
-	evidenceID := appsupport.MustUUID(t, evidenceRow["record_id"].(string))
+	evidenceID := storesupport.MustUUID(t, evidenceRow["record_id"].(string))
 	requireCellValue(t, evidenceRow, "evidence.collector_party_id", nil)
 	requireCellValue(t, evidenceRow, "evidence.source_party_id", nil)
 
@@ -141,7 +143,7 @@ func TestPartyLinkHelperFieldsPreserveTextIndependently_Integration(t *testing.T
 		"task.requester_party_text": "Requester raw text",
 	})
 	taskRow := taskData["row"].(map[string]any)
-	taskID := appsupport.MustUUID(t, taskRow["record_id"].(string))
+	taskID := storesupport.MustUUID(t, taskRow["record_id"].(string))
 	linkedRequester := requireWorkbookPatch(t, harness, adminLogin, taskID, map[string]any{
 		"view_schema_id":   "cartulary.view.task_requests.v1",
 		"base_row_version": taskRow["row_version"],
@@ -228,7 +230,7 @@ func TestPartyLinkHelperFieldsPreserveTextIndependently_Integration(t *testing.T
 		"task.requester_party_text": "Requester raw text for ref-only clear",
 	})
 	refOnlyTaskRow := refOnlyTaskData["row"].(map[string]any)
-	refOnlyTaskID := appsupport.MustUUID(t, refOnlyTaskRow["record_id"].(string))
+	refOnlyTaskID := storesupport.MustUUID(t, refOnlyTaskRow["record_id"].(string))
 	linkedRefOnlyRequester := requireWorkbookPatch(t, harness, adminLogin, refOnlyTaskID, map[string]any{
 		"view_schema_id":   "cartulary.view.task_requests.v1",
 		"base_row_version": refOnlyTaskRow["row_version"],
@@ -307,7 +309,7 @@ func TestPartyLinkHelperFieldsPreserveTextIndependently_Integration(t *testing.T
 		"party.display_name": "Collection Party",
 		"party.party_kind":   "team",
 	})
-	collectionPartyID := appsupport.MustUUID(t, collectionPartyData["row"].(map[string]any)["record_id"].(string))
+	collectionPartyID := storesupport.MustUUID(t, collectionPartyData["row"].(map[string]any)["record_id"].(string))
 
 	commData := requireWorkbookCreate(t, harness, adminLogin, incidentID, "cartulary.view.comm_log.v1", map[string]any{
 		"client_txn_id":               "txn-workbook_interaction-i-9-03-comm-preservation",
@@ -317,7 +319,7 @@ func TestPartyLinkHelperFieldsPreserveTextIndependently_Integration(t *testing.T
 		"comm_log.summary":            "Collection party ref preservation",
 	})
 	commRow := commData["row"].(map[string]any)
-	commID := appsupport.MustUUID(t, commRow["record_id"].(string))
+	commID := storesupport.MustUUID(t, commRow["record_id"].(string))
 	for _, fieldKey := range []string{"comm_log.audience_party_ids", "comm_log.attendee_party_ids"} {
 		linkedComm := requireWorkbookPatch(t, harness, adminLogin, commID, map[string]any{
 			"view_schema_id":   "cartulary.view.comm_log.v1",

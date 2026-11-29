@@ -20,19 +20,20 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-task-decision-decisions")
+	harness := storesupport.StartStore(t, "workbook_interaction-task-decision-decisions")
 	codec := conflicttest.NewCodec("workbook")
-	store := appsupport.NewWorkbookCatalog(harness.DB, codec)
-	owner := appsupport.NewTaskDecisionOwner(harness.DB, codec)
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, codec)
+	owner := workbooksupport.NewTaskDecisionOwner(harness.DB, codec)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "task-decision-decision@example.test", DisplayName: "TaskDecision Decision"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-decision-incident", "IR-TASK-DECISION-DECISION", "Workbook inspector task and decision workflow decisions")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-decision-incident", "IR-TASK-DECISION-DECISION", "Workbook inspector task and decision workflow decisions")
 
 	beforeRecords := countRecords(t, harness.DB, incident.ID)
 	minimumRequest := tasksdecisions.CreateRequest{
@@ -292,7 +293,7 @@ func requireSupersessionPublicationRollback(
 				delegate: collaborationsupport.NewRecordChangedAppender(),
 				failOn:   failOn,
 			}
-			failingOwner := appsupport.NewTaskDecisionOwnerWithPublications(pool, codec, failingPublications)
+			failingOwner := workbooksupport.NewTaskDecisionOwnerWithPublications(pool, codec, failingPublications)
 			_, err := supersedeDecision(context.Background(), failingOwner, actor, target, request, "req-"+clientTxnID, testTime(5*time.Hour))
 			if !errors.Is(err, errInjectedSupersessionPublication) {
 				t.Fatalf("supersession publication failure %d = %v; want injected failure", failOn, err)
@@ -367,11 +368,11 @@ SELECT
 
 func TestSupersedeDecisionRejectsInconsistentSourceOrTarget_Unit(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-task-decision-decision-supersede-inconsistent")
+	harness := storesupport.StartStore(t, "workbook_interaction-task-decision-decision-supersede-inconsistent")
 	codec := conflicttest.NewCodec("workbook")
-	owner := appsupport.NewTaskDecisionOwner(harness.DB, codec)
+	owner := workbooksupport.NewTaskDecisionOwner(harness.DB, codec)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "task-decision-decision-supersede-inconsistent@example.test", DisplayName: "TaskDecision Decision Supersede Inconsistent"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-decision-supersede-inconsistent-incident", "IR-TASK-DECISION-DECISION-SUPERSEDE-INCONSISTENT", "Workbook inspector task and decision workflow decision supersede inconsistent")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-decision-supersede-inconsistent-incident", "IR-TASK-DECISION-DECISION-SUPERSEDE-INCONSISTENT", "Workbook inspector task and decision workflow decision supersede inconsistent")
 
 	inconsistentSource := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-inconsistent-source", "proposed", "Inconsistent source")
 	sourceExistingTarget := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-inconsistent-source-existing-target", "proposed", "Existing target")

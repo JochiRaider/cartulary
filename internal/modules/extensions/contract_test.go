@@ -8,7 +8,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/processlease"
 	"github.com/JochiRaider/cartulary/internal/platform/processlifecycle"
 	"github.com/JochiRaider/cartulary/internal/testutil/browserbuild"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 const (
@@ -691,7 +691,7 @@ func waitForLeaseState(t *testing.T, lease *processlease.Lease, want processleas
 }
 
 func TestExtensionBehaviorRouting_Static(t *testing.T) {
-	root := extensionsRepoRoot(t)
+	root := checkout.Root(t)
 	manifest := readExtensionsFamilyManifest(t, root)
 	if manifest.SchemaID != "cartulary.test_family_manifest.v15" || manifest.OwnerID != "module.extensions" {
 		t.Fatalf("unexpected Extensions family identity %q/%q", manifest.SchemaID, manifest.OwnerID)
@@ -900,6 +900,7 @@ func readExtensionsFamilyManifest(t testing.TB, root string) extensionTestFamily
 
 func readTestFamilyManifest(t testing.TB, root string, name string) extensionTestFamilyManifest {
 	t.Helper()
+	//cartulary:reads tools/test_families
 	data, err := os.ReadFile(filepath.Join(root, "tools", "test_families", name))
 	if err != nil {
 		t.Fatalf("read test family manifest %s: %v", name, err)
@@ -928,15 +929,6 @@ func jsonEqual(left, right any) bool {
 	leftJSON, leftErr := json.Marshal(left)
 	rightJSON, rightErr := json.Marshal(right)
 	return leftErr == nil && rightErr == nil && string(leftJSON) == string(rightJSON)
-}
-
-func extensionsRepoRoot(t testing.TB) string {
-	t.Helper()
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve Extensions contract test location")
-	}
-	return filepath.Clean(filepath.Join(filepath.Dir(currentFile), "..", "..", ".."))
 }
 
 func requireExactStrings(t testing.TB, got, want []string, label string) {

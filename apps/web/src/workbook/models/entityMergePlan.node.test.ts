@@ -16,6 +16,7 @@ function fixture(name: string): unknown {
     readFileSync(
       path.resolve(
         path.dirname(fileURLToPath(import.meta.url)),
+        //cartulary:reads contracts/entities/identifier-normalization-corpus.v1.json contracts/entities/merge-planning-corpus.v1.json
         "../../../../../contracts/entities",
         name,
       ),

@@ -7,8 +7,9 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 // REQ-02-109a: a persisted Task whose legal status violates REQ-02-103 is
@@ -16,10 +17,10 @@ import (
 // inconsistent_machine_state and commits nothing; a mutation whose result is
 // legal is the corrective action and commits. A blank blocker counts as absent.
 func TestTaskInconsistentStateFailsClosedUntilCorrected_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-task-decision-task-inconsistent")
-	owner := appsupport.NewTaskDecisionOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	harness := storesupport.StartStore(t, "workbook_interaction-task-decision-task-inconsistent")
+	owner := workbooksupport.NewTaskDecisionOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "task-inconsistent@example.test", DisplayName: "Task Inconsistent"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "task-inconsistent-incident", "IR-TASK-INCONSISTENT", "Task inconsistent state")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "task-inconsistent-incident", "IR-TASK-INCONSISTENT", "Task inconsistent state")
 	for name, blocker := range map[string]any{"null-blocker": nil} {
 		t.Run(name, func(t *testing.T) {
 			task := mustCreateTask(t, owner, actor, incident.ID, "create-"+name, map[string]tasksdecisions.FieldValue{

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.harness_retention_report.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "results_root",
+    "applied",
+    "policy",
+    "roots",
+    "total_bytes",
+    "remove_bytes",
+    "remove_roots",
+    "unknown_pins",
+    "over_budget_by"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.harness_retention_report.v1"
+    },
+    "results_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "applied": {
+      "type": "boolean"
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_id",
+        "maximum_age_days",
+        "maximum_total_bytes",
+        "minimum_recent_per_target"
+      ],
+      "properties": {
+        "schema_id": {
+          "const": "cartulary.harness_retention_policy.v1"
+        },
+        "maximum_age_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum_total_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minimum_recent_per_target": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "roots": {
+      "type": "array",
+      "maxItems": 1000000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "age_days",
+          "bytes",
+          "decision",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "tool",
+              "unrecognized"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "age_days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "decision": {
+            "enum": [
+              "remove",
+              "keep"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "age",
+              "budget",
+              "pinned",
+              "recent",
+              "within_policy",
+              "incomplete",
+              "unrecognized"
+            ]
+          }
+        }
+      }
+    },
+    "total_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "remove_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "remove_roots": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unknown_pins": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "over_budget_by": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

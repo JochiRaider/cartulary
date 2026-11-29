@@ -77,6 +77,7 @@ type Registry struct {
 // ReadRegistry reads and validates the registry under root.
 func ReadRegistry(root string) (Registry, error) {
 	var r Registry
+	//cartulary:reads tools/harness_producers.json
 	data, err := os.ReadFile(filepath.Join(root, RegistryPath))
 	if err != nil {
 		return r, err
@@ -207,6 +208,36 @@ func (d Declaration) validate() error {
 	return nil
 }
 
+// rendererSandboxPackage is the report renderer's confinement launcher.
+const rendererSandboxPackage = "./cmd/render-sandbox"
+
+// GoBuild names one Go package a registered producer builds from the
+// checkout: a ./package in a module directory ("" for the repository root)
+// and its build tags.
+type GoBuild struct {
+	Producer, ModuleDir, Package, Tags string
+}
+
+// GoBuilds lists every Go package the registered producers build and key by
+// its import closure: each Go binary, each Go tool's own command, the
+// web-asset embedder and the report renderer's confinement launcher.
+func (r Registry) GoBuilds() []GoBuild {
+	var builds []GoBuild
+	for _, d := range r.Producers {
+		switch {
+		case d.Kind == "go_binary":
+			builds = append(builds, GoBuild{Producer: d.ID, Package: d.Package, Tags: d.Tags})
+		case d.Kind == "go_tool" && d.Package != "":
+			builds = append(builds, GoBuild{Producer: d.ID, ModuleDir: d.ModuleDir, Package: d.Package})
+		case d.Kind == "embedded_assets":
+			builds = append(builds, GoBuild{Producer: d.ID, Package: embedderPackage})
+		case d.Kind == "report_renderer":
+			builds = append(builds, GoBuild{Producer: d.ID, Package: rendererSandboxPackage})
+		}
+	}
+	return builds
+}
+
 // Lookup returns the declaration named id.
 func (r Registry) Lookup(id string) (Declaration, bool) {
 	index := slices.IndexFunc(r.Producers, func(d Declaration) bool { return d.ID == id })
@@ -221,8 +252,8 @@ func (r Registry) Lookup(id string) (Declaration, bool) {
 type Workspace struct {
 	Root string
 	Env  []string
-	// GoReady, when set, readies the Go toolchain before a Go binary's first
-	// Go command.
+	// GoReady, when set, readies the Go toolchain before a Go producer's
+	// first Go command.
 	GoReady  func() error
 	registry Registry
 	// pinnedGo is the pinned Go environment builds share with tests.
@@ -255,6 +286,7 @@ func OpenWorkspace(root string, env []string) (*Workspace, error) {
 			Path string `json:"path"`
 		} `json:"directories"`
 	}
+	//cartulary:reads tools/workspace_layout.json tools/toolchain_pins.json
 	for name, target := range map[string]any{"tools/workspace_layout.json": &layout, "tools/toolchain_pins.json": &w.pins} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
@@ -453,7 +485,7 @@ func (w *Workspace) Plan(d Declaration) (Producer, map[string]string, error) {
 		for _, name := range EmbeddedAssetNames {
 			views[name] = filepath.Join(filepath.Dir(view), name)
 		}
-		return EmbeddedAssets{Root: w.Root, Source: source, ClientSupport: d.ClientSupport, Go: goExecutable, Env: env}, views, nil
+		return EmbeddedAssets{Root: w.Root, Source: source, ClientSupport: d.ClientSupport, Go: goExecutable, Env: env, Ready: w.GoReady}, views, nil
 	case "go_binary":
 		goExecutable, env, err := w.goEnvironment()
 		if err != nil {
@@ -475,6 +507,7 @@ func (w *Workspace) Plan(d Declaration) (Producer, map[string]string, error) {
 			return nil, nil, err
 		}
 		tool.Env, tool.Wrap = w.step(d, tool.Env)
+		tool.Ready = w.GoReady
 		return tool, map[string]string{tool.Name(): view}, nil
 	case "shellcheck":
 		archive, err := ShellCheckArchive(w.pins.ShellCheckVersion)
@@ -631,13 +664,8 @@ func (w *Workspace) PlanRenderer(d Declaration, store Store, controls Controls) 
 	sandboxEnv, sandboxWrap := w.step(Declaration{Label: "build renderer confinement launcher", Target: d.Target}, env)
 	env, wrap := w.step(d, env)
 	return ReportRenderer{Root: w.Root, Directory: directory, Store: store, Node: node, PNPM: pnpm, NodeRuntime: runtime, Env: env, Wrap: wrap,
-		Controls: controls, Sandbox: GoBinary{Module: w.Root, Package: "./cmd/render-sandbox", Name: "cartulary-render-sandbox",
-			Go: goExecutable, Node: node, Env: sandboxEnv, Wrap: sandboxWrap}}, nil
-}
-
-// IsGo reports whether d builds with the Go toolchain.
-func (d Declaration) IsGo() bool {
-	return slices.Contains([]string{"go_binary", "go_tool", "embedded_assets", "report_renderer", "release_inventory"}, d.Kind)
+		Controls: controls, Sandbox: GoBinary{Module: w.Root, Package: rendererSandboxPackage, Name: "cartulary-render-sandbox",
+			Go: goExecutable, Node: node, Env: sandboxEnv, Wrap: sandboxWrap, Ready: w.GoReady}}, nil
 }
 
 // frontendArtifact resolves the run's sealed frontend artifact of target

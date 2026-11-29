@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/auditassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -27,7 +28,7 @@ func TestIncidentCreatePersistsBootstrapStateAndRollsBackAtomically_Integration(
 	runtime := appsupport.StartRuntime(t)
 
 	t.Run("persists incident membership workbook preferences and audit attribution", func(t *testing.T) {
-		harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-01-persist", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-01-persist", TestRouteMode: appserver.TestRouteModeDisabled})
 
 		adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		createResp := httptestx.DoJSON(
@@ -138,7 +139,7 @@ func TestIncidentCreatePersistsBootstrapStateAndRollsBackAtomically_Integration(
 	t.Run("forced final commit failure rolls back incident create atomically", func(t *testing.T) {
 		harness := runtime.StartServer(t, appsupport.ServerOptions{
 			Prefix:                    "incident_membership-i-2-01-rollback",
-			TestRouteMode:             httptestx.TestRouteModeHarnessOwned,
+			TestRouteMode:             appserver.TestRouteModeHarnessOwned,
 			IncidentCreateCommitFault: true,
 		})
 
@@ -198,7 +199,7 @@ SELECT COUNT(*)
 
 func TestIncidentCreateReplayAndDuplicateKeyConflictUseNormalizedState_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-02", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-02", TestRouteMode: appserver.TestRouteModeDisabled})
 	normalizedIncidentKey := "IR-\u00C9-202"
 
 	adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
@@ -297,7 +298,7 @@ func TestIncidentCreateReplayAndDuplicateKeyConflictUseNormalizedState_Integrati
 
 func TestIncidentPatchPersistsOnlyPromotedFieldsAndAdvancesOnMaterialChange_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-04", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-04", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -314,7 +315,7 @@ func TestIncidentPatchPersistsOnlyPromotedFieldsAndAdvancesOnMaterialChange_Inte
 		t.Fatalf("parse initial updated_at: %v", err)
 	}
 	patchTime := initialTime.Add(time.Second)
-	httptestx.SetClockFixed(t, harness.Server, patchTime)
+	appserver.SetClockFixed(t, harness.Server, patchTime)
 
 	noOpPatch := httptestx.DoJSON(
 		t, http.DefaultClient,
@@ -398,7 +399,7 @@ func TestIncidentPatchPersistsOnlyPromotedFieldsAndAdvancesOnMaterialChange_Inte
 
 func TestMembershipPatchSameRoleReturnsOKWithoutVersionOrMutationArtifact_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-07", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-i-2-07", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	targetUserID := flowtest.SeedActor(t, harness.DB, flowtest.ActorAttributes{Email: "incident_membership-i207-target@example.test", DisplayName: "Incident administration I207 Target"}).ID.String()

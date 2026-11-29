@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // retainedRun writes a minimal passing retained run: its summary, plan,
@@ -31,7 +32,7 @@ func retainedRun(t *testing.T, units []map[string]any, events []map[string]any, 
 		}
 	}
 	write("run-summary.json", map[string]any{"run_id": "fixture-run", "status": "pass"})
-	write("plan.json", map[string]any{"schema_id": "cartulary.harness_runtime_plan.v10", "graph": map[string]any{"units": units},
+	write("plan.json", map[string]any{"schema_id": PlanSchema, "graph": map[string]any{"units": units},
 		"manifest": map[string]any{"run_id": "fixture-run", "target": "check", "source_digest": "sha256:" + strings.Repeat("a", 64)}})
 	var stream []byte
 	for _, event := range events {
@@ -55,7 +56,7 @@ func runner(unit string, interval string, start, end int64) []map[string]any {
 }
 
 func TestObservedEstimates(t *testing.T) {
-	in, err := Load(repositoryRoot(t))
+	in, err := Load(checkout.Root(t))
 	if err != nil {
 		t.Fatal(err)
 	}

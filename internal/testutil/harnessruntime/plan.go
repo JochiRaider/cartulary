@@ -3,6 +3,7 @@ package harnessruntime
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -42,6 +43,8 @@ type rowBinding struct {
 	ID        string   `json:"row_id"`
 	Runner    string   `json:"runner"`
 	Selectors []string `json:"selectors,omitempty"`
+	ProjectID string   `json:"project_id,omitempty"`
+	File      string   `json:"file,omitempty"`
 }
 type unit struct {
 	PostgresIsolation string           `json:"postgres_isolation"`
@@ -86,6 +89,28 @@ func (u unit) goRows() []harnessrows.Row {
 		rows[i] = harnessrows.Row{ID: binding.ID, Selectors: binding.Selectors}
 	}
 	return rows
+}
+
+// runnerRows are the row bindings of a unit the JavaScript row runner
+// executes, as the plan states them: the runtime hands them to the runner at
+// launch, so the runner reads neither the plan nor the catalog
+// (TH-HARNESS-REQ-872). Nil for a Go unit, which the runtime settles itself,
+// and for a unit whose bindings state no selection, such as a browser group.
+func (u unit) runnerRows() []byte {
+	if len(u.Rows) == 0 || u.Command.Executable != "node" {
+		return nil
+	}
+	for _, binding := range u.Rows {
+		if len(binding.Selectors) == 0 {
+			return nil
+		}
+	}
+	// A binding holds strings only, so it always marshals.
+	document, err := json.Marshal(u.Rows)
+	if err != nil {
+		panic(err)
+	}
+	return document
 }
 
 // quiet reports a unit that holds host_activity in exclusive mode: a quiet

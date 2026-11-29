@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestWorkbookCSVStreamedProjectionRetention(t *testing.T) {
@@ -24,7 +26,8 @@ func TestWorkbookCSVStreamedProjectionRetention(t *testing.T) {
 			MaxHeap   uint64 `json:"max_live_heap_growth_bytes"`
 		} `json:"streamed_projection"`
 	}
-	raw, err := os.ReadFile("../../../fixtures/import-preservation/v1/manifest.json")
+	//cartulary:reads fixtures/import-preservation/v1/manifest.json
+	raw, err := os.ReadFile(checkout.Path(t, "fixtures/import-preservation/v1/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +80,7 @@ func TestWorkbookCSVStreamedProjectionRetention(t *testing.T) {
 }
 
 func TestWorkbookCSVInterpretationVectors(t *testing.T) {
-	root := "../../../fixtures/import-preservation/v1"
+	root := checkout.Path(t, "fixtures/import-preservation/v1")
 	raw, err := os.ReadFile(filepath.Join(root, "manifest.json"))
 	if err != nil {
 		t.Fatal(err)

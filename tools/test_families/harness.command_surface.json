@@ -750,7 +750,6 @@
         "tests": [
           "TestDiagnosticsJSONRequiresExactlyOneJSONObject",
           "TestProcessOutputIsRetainedAfterExit",
-          "TestResolveRepoRootHasNoFallback",
           "TestResolveServerCommandRequiresRegularExecutable",
           "TestServerProcessContractDefaults",
           "TestStartServerFinalizesEnvironmentFromInheritedListener",
@@ -770,6 +769,32 @@
       "aggregate_placement": "full",
       "service_dependencies": [],
       "process_isolation": "exclusive",
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "harness.command_surface.unit.a_confined_unit_reads_inside_the_checkout_only_w_ab2096bf41",
+      "owner_id": "harness.command_surface",
+      "family_id": "harness.command_surface.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.command_surface.verification.native_runtime"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/harnessconfine",
+        "tests": [
+          "TestBoundaryConfinesReadsInsideTheCheckout",
+          "TestLauncherNeverStartsAnUnconfinedUnit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
       "postgres_isolation": "none"
     },
     {
@@ -794,7 +819,7 @@
           "TestGeneratedMakeDefaultsMatchProducers",
           "TestGoBinaryBuildsAndReceipts",
           "TestGoBinaryKeyCoversItsImportClosure",
-          "TestGoBinaryKeyMemo",
+          "TestGoBinaryKeyFromKeptAnswers",
           "TestGoBuildsUseThePinnedEnvironment",
           "TestGoToolKey",
           "TestHoldsNamesTheCurrentRoot",
@@ -984,6 +1009,36 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "harness.command_surface.unit.go_package_provider",
+      "owner_id": "harness.command_surface",
+      "family_id": "harness.command_surface.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.command_surface.verification.helper_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/gopackages",
+        "tests": [
+          "TestAnswersAreKeptWhileTheirFilesAreUnchanged",
+          "TestAnswersFromUnsettledFilesAreNotKept",
+          "TestClosureIsWhatTheGoCommandBuilds",
+          "TestSettingsAreKeptWhileTheirFilesAreUnchanged",
+          "TestToolIdentity",
+          "TestWorkingTree"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "harness.command_surface.unit.go_row_runner",
       "owner_id": "harness.command_surface",
       "family_id": "harness.command_surface.unit",
@@ -1050,6 +1105,7 @@
           "TestRuntimeProcessLifecycle",
           "TestRuntimeProducerInterop",
           "TestRuntimePublicationRollback",
+          "TestRuntimeReadBoundary",
           "TestRuntimeRefusedEvaluation",
           "TestRuntimeRequiredPublication",
           "TestRuntimeReservationCoversResidents",
@@ -1064,6 +1120,31 @@
       "status": "active",
       "fixture_capability": "none",
       "aggregate_placement": "full",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "harness.command_surface.unit.reads_audit",
+      "owner_id": "harness.command_surface",
+      "family_id": "harness.command_surface.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.command_surface.verification.helper_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/harnessaudit",
+        "tests": [
+          "TestReadsAudit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
     },
@@ -1153,6 +1234,58 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "harness.command_surface.unit.tests_and_test_support_find_the_repository_check_e78a5c92f2",
+      "owner_id": "harness.command_surface",
+      "family_id": "harness.command_surface.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.command_surface.verification.helper_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/checkout",
+        "tests": [
+          "TestCheckout"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "harness.command_surface.unit.the_retention_plan_removes_only_finished_result_2f67e24d16",
+      "owner_id": "harness.command_surface",
+      "family_id": "harness.command_surface.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.command_surface.verification.native_runtime"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/harnessretention",
+        "tests": [
+          "TestRetentionBudgetRemovesOldestFirst",
+          "TestRetentionInputs",
+          "TestRetentionPlanAndApply"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "harness.command_surface.unit.work_graph_planner",
       "owner_id": "harness.command_surface",
       "family_id": "harness.command_surface.unit",
@@ -1165,12 +1298,15 @@
         "package": "./internal/testutil/harnessplan",
         "tests": [
           "TestBrowserPacking",
+          "TestBuildClosuresEqualTheGoCommandsDependencyList",
           "TestCacheFacts",
+          "TestCacheImpact",
           "TestCapabilityCapture",
           "TestCommandSelection",
           "TestInputResolution",
           "TestObservedEstimates",
           "TestOperationsWaitForTheirProducers",
+          "TestOutputRoots",
           "TestPlanAssembly",
           "TestPlanGrowth",
           "TestPlanPreparation",
@@ -1178,6 +1314,7 @@
           "TestPlannerInputs",
           "TestRowCachePolicy",
           "TestRuntimeBinaryInputs",
+          "TestRuntimeBinaryInputsMatchTheBuildKey",
           "TestSourceSnapshot"
         ]
       },

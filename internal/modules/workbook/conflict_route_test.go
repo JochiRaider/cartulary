@@ -12,22 +12,24 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestGridWriteConcurrencyRoute_Integration(t *testing.T) {
 	harness, login, _, incidentID := ConflictFixture(t, "collaboration-u-6-01-grid-write-concurrency", "IR-COLLABORATION-workbook-storage")
 	note := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-01-create", "Base title", "Base body")
-	recordID := appsupport.MustUUID(t, note["record_id"].(string))
+	recordID := storesupport.MustUUID(t, note["record_id"].(string))
 
 	routeLeft := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-01-route-left-create", "Route left", "Left base body")
-	routeLeftID := appsupport.MustUUID(t, routeLeft["record_id"].(string))
+	routeLeftID := storesupport.MustUUID(t, routeLeft["record_id"].(string))
 	routeRight := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-01-route-right-create", "Route right", "Right base body")
-	routeRightID := appsupport.MustUUID(t, routeRight["record_id"].(string))
+	routeRightID := storesupport.MustUUID(t, routeRight["record_id"].(string))
 	routeBoundPatchBody := map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,
@@ -107,7 +109,7 @@ func TestGridWriteConcurrencyRoute_Integration(t *testing.T) {
 func TestSameFieldConflictHTTP_Integration(t *testing.T) {
 	harness, login, actorID, incidentID := ConflictFixture(t, "collaboration-u-6-02-same-field-http", "IR-COLLABORATION-workbook-storage")
 	note := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-02-create", "Base title", "Base body")
-	recordID := appsupport.MustUUID(t, note["record_id"].(string))
+	recordID := storesupport.MustUUID(t, note["record_id"].(string))
 	requireWorkbookPatch(t, harness, login, recordID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,
@@ -150,7 +152,7 @@ func TestSameFieldConflictHTTP_Integration(t *testing.T) {
 func TestTextCompareMergeDurability_Integration(t *testing.T) {
 	harness, login, _, incidentID := ConflictFixture(t, "collaboration-u-6-03-text-merge-durability", "IR-COLLABORATION-workbook-storage")
 	note := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-03-clean-create", "Merge note", "one\ntwo\nthree")
-	recordID := appsupport.MustUUID(t, note["record_id"].(string))
+	recordID := storesupport.MustUUID(t, note["record_id"].(string))
 	requireWorkbookPatch(t, harness, login, recordID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,
@@ -195,7 +197,7 @@ func TestTextCompareMergeDurability_Integration(t *testing.T) {
 	}
 
 	overlap := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-03-overlap-create", "Overlap note", "one\ntwo")
-	overlapID := appsupport.MustUUID(t, overlap["record_id"].(string))
+	overlapID := storesupport.MustUUID(t, overlap["record_id"].(string))
 	requireWorkbookPatch(t, harness, login, overlapID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,
@@ -221,7 +223,7 @@ func TestTextCompareMergeDurability_Integration(t *testing.T) {
 	renderedLookingClient := "# Title\n<div data-x=\"base\">safe</div>\n&amp; entity stays text\n<entity-chip record_id=\"host-2\">HOST</entity-chip>"
 	renderedLookingSuggestion := "# Title\n<div data-x=\"server\">safe</div>\n&amp; entity stays text\n<entity-chip record_id=\"host-2\">HOST</entity-chip>"
 	rendered := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-03-rendered-create", "Rendered-looking note", renderedLookingBase)
-	renderedID := appsupport.MustUUID(t, rendered["record_id"].(string))
+	renderedID := storesupport.MustUUID(t, rendered["record_id"].(string))
 	requireWorkbookPatch(t, harness, login, renderedID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,
@@ -379,7 +381,7 @@ func TestSourceOwnerConflictContributions_Integration(t *testing.T) {
 		"party.display_name": "Party base",
 		"party.party_kind":   "organization",
 	})["row"].(map[string]any)
-	partyID := appsupport.MustUUID(t, party["record_id"].(string))
+	partyID := storesupport.MustUUID(t, party["record_id"].(string))
 	partyConflict := createAtomicConflict(
 		t,
 		harness,
@@ -404,7 +406,7 @@ func TestSourceOwnerConflictContributions_Integration(t *testing.T) {
 		"party.display_name": "Party keep base",
 		"party.party_kind":   "organization",
 	})["row"].(map[string]any)
-	partyKeepID := appsupport.MustUUID(t, partyKeep["record_id"].(string))
+	partyKeepID := storesupport.MustUUID(t, partyKeep["record_id"].(string))
 	partyKeepConflict := createAtomicConflict(
 		t,
 		harness,
@@ -438,7 +440,7 @@ func TestSourceOwnerConflictContributions_Integration(t *testing.T) {
 		"client_txn_id":  "txn-workbook-source-conflict-evidence-create",
 		"evidence.title": "Evidence base",
 	})["row"].(map[string]any)
-	evidenceID := appsupport.MustUUID(t, evidence["record_id"].(string))
+	evidenceID := storesupport.MustUUID(t, evidence["record_id"].(string))
 	evidenceConflict := createAtomicConflict(
 		t,
 		harness,
@@ -565,14 +567,14 @@ func createAtomicConflict(
 
 func ConflictFixture(t testing.TB, name string, incidentKey string) (*appsupport.ServerHarness, authcookietest.AuthCookies, uuid.UUID, uuid.UUID) {
 	t.Helper()
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: name, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: name, TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-" + incidentKey,
 		"incident_key":  incidentKey,
 		"title":         name,
 	})
-	return harness, login, actorID, appsupport.MustUUID(t, incident["incident_id"].(string))
+	return harness, login, actorID, storesupport.MustUUID(t, incident["incident_id"].(string))
 }
 
 func CreateNote(t testing.TB, harness *appsupport.ServerHarness, login authcookietest.AuthCookies, incidentID uuid.UUID, clientTxnID string, title string, body string) map[string]any {
@@ -588,7 +590,7 @@ func CreateNote(t testing.TB, harness *appsupport.ServerHarness, login authcooki
 func CreateNoteTitleConflict(t testing.TB, harness *appsupport.ServerHarness, login authcookietest.AuthCookies, incidentID uuid.UUID, suffix string, savedValue string, localValue string) (uuid.UUID, map[string]any) {
 	t.Helper()
 	note := CreateNote(t, harness, login, incidentID, "txn-collaboration-u-6-06-"+suffix+"-create", suffix+" base", suffix+" body")
-	recordID := appsupport.MustUUID(t, note["record_id"].(string))
+	recordID := storesupport.MustUUID(t, note["record_id"].(string))
 	requireWorkbookPatch(t, harness, login, recordID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,

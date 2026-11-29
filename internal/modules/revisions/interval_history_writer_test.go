@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
@@ -53,7 +54,7 @@ FROM indicator_state_intervals i WHERE indicator_state_interval_id=$1`, id, enco
 }
 
 func TestCompleteIndicatorIntervalHistory_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "complete-interval-history", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "complete-interval-history", TestRouteMode: appserver.TestRouteModeDisabled})
 	var clockBase time.Time
 	if err := harness.DB.QueryRow(`SELECT clock_timestamp() + interval '5 minutes'`).Scan(&clockBase); err != nil {
 		t.Fatal(err)
@@ -75,7 +76,7 @@ func TestCompleteIndicatorIntervalHistory_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compose Indicator test owner: %v", err)
 	}
-	httptestx.SetClockFixed(t, harness.Server, clockBase)
+	appserver.SetClockFixed(t, harness.Server, clockBase)
 	actor := authn.UserRecord{ID: actorID}
 	indicatorID := seedIndicatorChildRecord(t, harness.DB, incidentID, actorID, "interval")
 	createdAt := clockBase.Add(3 * time.Minute)
@@ -105,7 +106,7 @@ func TestCompleteIndicatorIntervalHistory_Integration(t *testing.T) {
 				"target": map[string]any{"kind": "history_entry", "history_entry_ref": ref},
 			})
 		})
-	httptestx.SetClockFixed(t, harness.Server, createdAt.Add(time.Minute))
+	appserver.SetClockFixed(t, harness.Server, createdAt.Add(time.Minute))
 	rollbackData := httptestx.RequireSuccessData(t, rollbackRecord(t, harness, login, indicatorID, map[string]any{
 		"base_row_version": 2,
 		"client_txn_id":    "txn-i-7-06-interval-create-rollback",

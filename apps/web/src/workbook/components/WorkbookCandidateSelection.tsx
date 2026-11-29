@@ -17,6 +17,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
   maximum,
   disabled,
   concealed = false,
+  pending = false,
   scopeKey = testId,
   onChange,
   removalFallback,
@@ -29,6 +30,8 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
   readonly maximum: number;
   readonly disabled: boolean;
   readonly concealed?: boolean;
+  /** The candidate page is still being read. */
+  readonly pending?: boolean;
   readonly scopeKey?: string;
   readonly removalFallback?: () => HTMLElement | null;
   readonly onChange: (selected: readonly T[]) => void;
@@ -77,6 +80,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
           }
           selectedKeys={selected.map((item) => item.recordId)}
           label={label}
+          busy={pending}
           testId={testId}
           disabled={
             disabled || concealed || !authority.canRead || !candidates.length
@@ -109,6 +113,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
           }}
           candidates={hidden ? [] : candidates}
           label={label}
+          busy={pending}
           testId={testId}
           disabled={
             disabled || concealed || !authority.canRead || !candidates.length

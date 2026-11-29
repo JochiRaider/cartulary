@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func requireColumns(t testing.TB, db dbport.DB, table string, columns ...string) {
@@ -48,7 +48,7 @@ SELECT COUNT(*)
 
 func assertCount(t testing.TB, db dbport.DB, query string, want int, args ...any) {
 	t.Helper()
-	got := appsupport.QueryCount(t, db, query, args...)
+	got := storesupport.QueryCount(t, db, query, args...)
 	if got != want {
 		t.Fatalf("unexpected count: got %d want %d\n%s", got, want, query)
 	}

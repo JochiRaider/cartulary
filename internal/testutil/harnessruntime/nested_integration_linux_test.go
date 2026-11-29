@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
@@ -29,8 +29,7 @@ func TestRuntimeNestedServiceCancellation(t *testing.T) {
 	}
 	clean := true
 	defer func() { settle(clean) }()
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../.."))
+	root := checkout.Root(t)
 	// Nested runs retain under this unit's own directory (TH-HARNESS-REQ-874).
 	unit, err := fixtureartifacts.SelectedUnitRoot()
 	if err != nil {

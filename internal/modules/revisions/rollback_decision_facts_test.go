@@ -14,7 +14,7 @@ import (
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func exerciseDecisionInverseFacts(t *testing.T) {
@@ -33,9 +33,9 @@ func exerciseDecisionInverseFacts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
-			h := appsupport.StartStore(t, "decision-inverse-facts")
+			h := storesupport.StartStore(t, "decision-inverse-facts")
 			actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "decision-inverse@example.test", DisplayName: "Decision inverse"})
-			incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "decision-inverse-incident", "IR-DECISION-INVERSE", "Decision inverse")
+			incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "decision-inverse-incident", "IR-DECISION-INVERSE", "Decision inverse")
 			selected, peer := uuid.New(), uuid.New()
 			now := time.Date(2026, 11, 14, 2, 0, 0, 0, time.UTC)
 			for _, id := range []uuid.UUID{selected, peer} {

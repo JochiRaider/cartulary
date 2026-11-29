@@ -1,12 +1,12 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { executionRecordsDigest } from "../runtime/execution-observations.mjs";
 
 export function readExecutionIndex(runRoot, run) {
   let index;
-  try { index = parseStrictJSON(readLocalFile(path.join(runRoot, "diagnostics/execution-index.json"), { maximum: 24 * 1024 ** 2 }).toString("utf8")); }
+  try { index = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "diagnostics/execution-index.json"), { maximum: 24 * 1024 ** 2 }).toString("utf8")); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
   validateSchemaSync("cartulary.harness_execution_index.v7", index);
   if (run.manifest.instrumentation.mode === "off") throw new Error("execution evidence requires basic diagnostics");
@@ -54,7 +54,7 @@ export function readExecutionIndex(runRoot, run) {
     if (record.kind !== "launch" && launch && record.unit_id !== null && record.unit_id !== launch.unit_id) throw new Error("execution unit and invocation disagree");
     if (record.kind === "lease") {
       if (record.ref !== `lease:${record.lease_ref}` || !/^[A-Za-z0-9_.-]+$/u.test(record.lease_ref)) throw new Error("invalid lease identity");
-      const lease = parseStrictJSON(readLocalFile(path.join(runRoot, "_shared/fixture-leases", `${record.lease_ref}.json`)).toString("utf8"));
+      const lease = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "_shared/fixture-leases", `${record.lease_ref}.json`)).toString("utf8"));
       validateSchemaSync("cartulary.harness_fixture_lease.v5", lease);
       if (lease.lease_id !== record.lease_ref || lease.capability !== record.capability || lease.ownership !== record.ownership) throw new Error("canonical lease identity mismatch");
       if (leaseIDs.has(record.lease_ref)) throw new Error("duplicate execution lease");

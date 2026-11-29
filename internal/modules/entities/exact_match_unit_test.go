@@ -14,7 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestExactMatchPrecedence_Unit(t *testing.T) {
@@ -24,18 +24,18 @@ func TestExactMatchPrecedence_Unit(t *testing.T) {
 		}
 		return value
 	}
-	startFixture := func(t *testing.T, suffix string) (*appsupport.StoreHarness, *hostidentity.Store, authn.UserRecord, uuid.UUID) {
+	startFixture := func(t *testing.T, suffix string) (*storesupport.StoreHarness, *hostidentity.Store, authn.UserRecord, uuid.UUID) {
 		t.Helper()
 
-		harness := appsupport.StartStore(t, "entity_linking-u-4-05-"+suffix)
+		harness := storesupport.StartStore(t, "entity_linking-u-4-05-"+suffix)
 		store := newEntityTestStore(t, harness.DB)
 		actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u405-" + suffix + "@example.test", DisplayName: "U405 " + suffix})
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-05-"+suffix, "IR-U405-"+suffix, "Record relationships entity-storage "+suffix)
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-05-"+suffix, "IR-U405-"+suffix, "Record relationships entity-storage "+suffix)
 		return harness, store, actor, incident.ID
 	}
 	// Command clocks follow the seeded envelopes so revised Hosts and
 	// Identities keep updated_at >= created_at (Core 01 REQ-01-651).
-	afterSeeds := func(t *testing.T, harness *appsupport.StoreHarness, incidentID uuid.UUID) time.Time {
+	afterSeeds := func(t *testing.T, harness *storesupport.StoreHarness, incidentID uuid.UUID) time.Time {
 		t.Helper()
 		var latest time.Time
 		if err := harness.DB.QueryRow(context.Background(), `SELECT max(updated_at) FROM records WHERE incident_id = $1`, incidentID).Scan(&latest); err != nil {
@@ -43,7 +43,7 @@ func TestExactMatchPrecedence_Unit(t *testing.T) {
 		}
 		return latest.UTC().Add(time.Minute)
 	}
-	seedHost := func(t *testing.T, harness *appsupport.StoreHarness, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID, displayName string, aadDeviceID string, fqdn string, hostname string) {
+	seedHost := func(t *testing.T, harness *storesupport.StoreHarness, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID, displayName string, aadDeviceID string, fqdn string, hostname string) {
 		t.Helper()
 
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, recordID, displayName, "seed-hostname", "seed.example.test", "")
@@ -57,7 +57,7 @@ UPDATE hosts
 			t.Fatalf("normalize seeded host identifiers: %v", err)
 		}
 	}
-	seedIdentity := func(t *testing.T, harness *appsupport.StoreHarness, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID, displayName string, aadObjectID string, sid string, upn string, email string, samAccountName string) {
+	seedIdentity := func(t *testing.T, harness *storesupport.StoreHarness, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID, displayName string, aadObjectID string, sid string, upn string, email string, samAccountName string) {
 		t.Helper()
 
 		entitytest.SeedIdentityRecord(t, harness.DB, incidentID, actorID, recordID, displayName, "seed-upn@example.test", "seed-email@example.test", "SEEDSAM")

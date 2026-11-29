@@ -173,6 +173,11 @@
         "target": "ui-review-stop",
         "owner_section": "Section 15.1",
         "reason": "Private diagnostic review retains structural receipts only and never exports transient detail."
+      },
+      {
+        "target": "reads-audit",
+        "owner_section": "Section 7.4",
+        "reason": "Thin orchestration: an audit run is its own observed graph invocation; the audit command executes no work of its own."
       }
     ],
     "out_of_scope_targets": [
@@ -198,6 +203,11 @@
       },
       {
         "target": "build",
+        "owner_section": "Section 4",
+        "reason": "Development, build, cleanup, maintenance, or diagnostic command outside public testing measurement."
+      },
+      {
+        "target": "cache-impact",
         "owner_section": "Section 4",
         "reason": "Development, build, cleanup, maintenance, or diagnostic command outside public testing measurement."
       },
@@ -315,6 +325,11 @@
         "target": "test-evidence-audit",
         "owner_section": "Section 4",
         "reason": "Owner audits validate caller-selected retained evidence; variable evidence partitions do not define a stable execution workload."
+      },
+      {
+        "target": "test-results-prune",
+        "owner_section": "Section 4",
+        "reason": "Development, build, cleanup, maintenance, or diagnostic command outside public testing measurement."
       },
       {
         "target": "test-run-recover",
@@ -477,6 +492,11 @@
           "description": "preview or remove repo-local build and report artifacts"
         },
         {
+          "target": "test-results-prune",
+          "usage": "CARTULARY_CLEANUP_DRY_RUN=1",
+          "description": "preview or remove retained test results past the retention policy"
+        },
+        {
           "target": "browser-design-review",
           "usage": "REVIEW_PROFILE=network_flow_claimed|default",
           "description": "start a disposable seeded browser review; Ctrl-C removes owned data"
@@ -613,6 +633,16 @@
           "target": "target-plan",
           "usage": "TARGET=backend-unit",
           "description": "explain backend Go execution families; use explain-target for Make targets"
+        },
+        {
+          "target": "cache-impact",
+          "usage": "RANGE=<revision>..<revision>",
+          "description": "list the cached units a change would re-run"
+        },
+        {
+          "target": "reads-audit",
+          "usage": "[RUN=1] [DIRECTIVES=<file>:<path>,... | INPUT=<file>]",
+          "description": "say what each reads directive adds to cache keys, and with RUN=1 whether it is still read"
         },
         {
           "target": "explain-run",
@@ -2174,6 +2204,24 @@
       "tool_id": "target-plan",
       "operation_id": "harness.target_plan"
     },
+    "cache-impact": {
+      "type": "node_tool",
+      "prerequisites": [
+        "$(HARNESS_RUNTIME_BIN)"
+      ],
+      "runtime_readiness": "installed_only",
+      "tool_id": "cache-impact",
+      "operation_id": "harness.cache_impact"
+    },
+    "test-results-prune": {
+      "type": "node_tool",
+      "prerequisites": [
+        "$(HARNESS_RUNTIME_BIN)"
+      ],
+      "runtime_readiness": "installed_only",
+      "tool_id": "test-results-prune",
+      "operation_id": "harness.test_results_prune"
+    },
     "explain-run": {
       "type": "node_tool",
       "prerequisites": [],
@@ -3022,6 +3070,25 @@
       "runtime_readiness": "installed_only",
       "tool_id": "release",
       "operation_id": "harness.release"
+    },
+    "reads-audit": {
+      "prerequisites": [
+        "$(HARNESS_RUNTIME_BIN)",
+        "$(NODE_BIN)",
+        "$(TEST_SERVICES_BIN)"
+      ],
+      "type": "step_command",
+      "mode": "command",
+      "env": {
+        "MAKE": "$(MAKE)",
+        "NODE_BIN": "$(NODE_BIN)",
+        "TEST_SERVICES_BIN": "$(TEST_SERVICES_BIN)"
+      },
+      "command": [
+        "$(HARNESS_RUNTIME_BIN)",
+        "reads-audit"
+      ],
+      "operation_id": "harness.reads_audit"
     }
   },
   "targets": [
@@ -5742,8 +5809,8 @@
       "name": "openapi-compatibility-check",
       "backing_scripts": [
         "contracts/openapi-releases/index.json",
-        "internal/platform/openapicompat/compatibility.go",
         "tools/harnessruntime/main.go",
+        "tools/openapi-compatibility/compatibility.go",
         "tools/openapi-compatibility/main.go"
       ],
       "output_policy": {
@@ -9030,6 +9097,277 @@
       }
     },
     {
+      "name": "cache-impact",
+      "backing_scripts": [
+        "tools/harness/diagnostics/cache-impact-cli.mjs"
+      ],
+      "output_policy": {
+        "output_class": "human_summary",
+        "artifact_policy": "none",
+        "success_budget": {
+          "stdout_lines": 120,
+          "stdout_bytes": 8000,
+          "stderr_lines": 0,
+          "stderr_bytes": 0
+        },
+        "failure_budget": {
+          "stderr_lines": 35,
+          "stderr_bytes": 6000,
+          "excerpt_lines": 25,
+          "excerpt_bytes": 4096
+        },
+        "raw_stream_policy": "explicit_detail_only",
+        "summary_schema": null
+      },
+      "command_id": "cartulary.harness.command.cache_impact.v1",
+      "semantic_behaviors": [
+        {
+          "behavior": "diagnostic_synthesis",
+          "owner_section": "Section 4"
+        }
+      ],
+      "target_class": "public",
+      "default_inclusion_sets": [
+        "helper_only"
+      ],
+      "lifecycle_state": "public_active",
+      "family_id": "help_discovery",
+      "side_effects": [
+        {
+          "class": "none",
+          "owner_section": "Section 4"
+        }
+      ],
+      "input_contract": {
+        "undeclared_make_command_line": "usage_error",
+        "undeclared_inherited_env": "ignore",
+        "inputs": [
+          {
+            "name": "TARGET",
+            "type": "target_name",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": "check",
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "INPUT",
+            "type": "path",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "path_token",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "RANGE",
+            "type": "semantic_text",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "JSON",
+            "type": "exact_1_bool",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": false,
+            "empty_string": "false",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reads-audit",
+      "backing_scripts": [
+        "tools/harnessruntime/main.go",
+        "internal/testutil/harnessaudit/audit_linux.go"
+      ],
+      "output_policy": {
+        "output_class": "human_summary",
+        "artifact_policy": "none",
+        "success_budget": {
+          "stdout_lines": 120,
+          "stdout_bytes": 16000,
+          "stderr_lines": 0,
+          "stderr_bytes": 0
+        },
+        "failure_budget": {
+          "stderr_lines": 35,
+          "stderr_bytes": 6000,
+          "excerpt_lines": 25,
+          "excerpt_bytes": 4096
+        },
+        "raw_stream_policy": "explicit_detail_only",
+        "summary_schema": null
+      },
+      "command_id": "cartulary.harness.command.reads_audit.v1",
+      "semantic_behaviors": [
+        {
+          "behavior": "scheduler_orchestration",
+          "owner_section": "Section 10"
+        },
+        {
+          "behavior": "evidence_normalization",
+          "owner_section": "Section 8"
+        },
+        {
+          "behavior": "failure_normalization",
+          "owner_section": "Section 9"
+        }
+      ],
+      "target_class": "public",
+      "default_inclusion_sets": [
+        "helper_only"
+      ],
+      "lifecycle_state": "public_active",
+      "family_id": "test_owner_slices",
+      "side_effects": [
+        {
+          "class": "retained_artifacts",
+          "owner_section": "Section 8",
+          "artifact_policy": "tool_run_summary"
+        },
+        {
+          "class": "service_start",
+          "owner_section": "Section 11",
+          "ownership_mode": "harness_owned",
+          "lifecycle_machine": "service lifecycle from Section 11"
+        },
+        {
+          "class": "service_resource_mutation",
+          "owner_section": "Section 11",
+          "ownership_mode": "harness_owned",
+          "resource_families": [
+            "scratch databases",
+            "object buckets or prefixes",
+            "fixture resources",
+            "runtime roots"
+          ],
+          "lifecycle_machine": "fixture and service lifecycle from Section 11"
+        },
+        {
+          "class": "runtime_reset",
+          "owner_section": "Section 12",
+          "predicates_section": "Section 12"
+        }
+      ],
+      "input_contract": {
+        "undeclared_make_command_line": "usage_error",
+        "undeclared_inherited_env": "ignore",
+        "inputs": [
+          {
+            "name": "DIRECTIVES",
+            "type": "semantic_text",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "runtime_env"
+          },
+          {
+            "name": "INPUT",
+            "type": "path",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "path_token",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "runtime_env"
+          },
+          {
+            "name": "RUN",
+            "type": "exact_1_bool",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": false,
+            "empty_string": "false",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "runtime_env"
+          },
+          {
+            "name": "JSON",
+            "type": "exact_1_bool",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": false,
+            "empty_string": "false",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "runtime_env"
+          },
+          {
+            "name": "HARNESS_DIAGNOSTICS",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "type": "enum",
+            "values": [
+              "off",
+              "basic",
+              "raw"
+            ],
+            "default": "off",
+            "empty_string": "omitted",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "runtime_env"
+          }
+        ]
+      }
+    },
+    {
       "name": "explain-run",
       "backing_scripts": [
         "tools/harness/diagnostics/explain-run-cli.mjs"
@@ -9151,7 +9489,8 @@
               "performance",
               "fixtures",
               "critical-path",
-              "estimates"
+              "estimates",
+              "cache"
             ]
           },
           {
@@ -12149,6 +12488,110 @@
       "backing_scripts": [
         "tools/harness/workspace/cleanup.sh",
         "tools/harness/workspace/admission.sh"
+      ]
+    },
+    {
+      "name": "test-results-prune",
+      "output_policy": {
+        "output_class": "destructive_human",
+        "artifact_policy": "none",
+        "success_budget": {
+          "stdout_lines": 200,
+          "stdout_bytes": 20000,
+          "stderr_lines": 0,
+          "stderr_bytes": 0
+        },
+        "failure_budget": {
+          "stderr_lines": 35,
+          "stderr_bytes": 6000,
+          "excerpt_lines": 25,
+          "excerpt_bytes": 4096
+        },
+        "raw_stream_policy": "human_visible_actions",
+        "summary_schema": null
+      },
+      "command_id": "cartulary.harness.command.test_results_prune.v1",
+      "semantic_behaviors": [
+        {
+          "behavior": "destructive_safety",
+          "owner_section": "Section 13"
+        },
+        {
+          "behavior": "failure_normalization",
+          "owner_section": "Section 9"
+        }
+      ],
+      "target_class": "public",
+      "default_inclusion_sets": [
+        "helper_only"
+      ],
+      "lifecycle_state": "public_active",
+      "family_id": "cleanup",
+      "side_effects": [
+        {
+          "class": "destructive_cleanup",
+          "owner_section": "Section 13",
+          "predicates_section": "Section 13"
+        }
+      ],
+      "input_contract": {
+        "undeclared_make_command_line": "usage_error",
+        "undeclared_inherited_env": "ignore",
+        "inputs": [
+          {
+            "name": "CARTULARY_CLEANUP_DRY_RUN",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line",
+              "environment",
+              "makefile_default"
+            ],
+            "required": false,
+            "type": "exact_1_bool",
+            "default": false,
+            "empty_string": "false",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "CARTULARY_DESTRUCTIVE_CONFIRM",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "type": "enum",
+            "values": [
+              "test-results-prune"
+            ],
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "EVIDENCE_ROOTS_FILE",
+            "type": "path",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "path_token",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          }
+        ]
+      },
+      "backing_scripts": [
+        "tools/harness/workspace/test-results-prune-cli.mjs"
       ]
     },
     {

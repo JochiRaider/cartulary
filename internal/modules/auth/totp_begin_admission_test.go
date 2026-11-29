@@ -14,6 +14,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -116,7 +117,7 @@ func assertTOTPBeginAdmission(t *testing.T, runtime *appsupport.Runtime) {
 	assertTOTPReplacementBegin(t, runtime)
 }
 
-func prepareTOTPBeginActor(t *testing.T, db *sql.DB, server *httptestx.Server, mode string) (string, string) {
+func prepareTOTPBeginActor(t *testing.T, db *sql.DB, server *appserver.Server, mode string) (string, string) {
 	t.Helper()
 	userID := seedLocalUser(t, db, "begin@example.test", "Begin", "BeginPassword1!", mode == "bootstrap")
 	if mode == "bootstrap" {
@@ -132,7 +133,7 @@ func assertTOTPReplacementBegin(t *testing.T, runtime *appsupport.Runtime) {
 			server, db := startServer(t, runtime, "auth-totp-replacement-admission")
 			defer db.Close()
 			now := time.Date(2026, time.April, 29, 21, 0, 0, 0, time.UTC)
-			httptestx.SetClockFixed(t, server, now)
+			appserver.SetClockFixed(t, server, now)
 			secret := "ZILKBF5BZGY567F262KQMFGNYPCBREN3OKX65SN4EMQ7ZDSSMBOA"
 			userID := seedLocalUserWithActiveTOTP(t, db, "replace@example.test", "Replace", "BeginPassword1!", false, false, secret)
 			token := flowtest.LoginLocalUser(t, http.DefaultClient, server.HTTP.URL, "replace@example.test", "BeginPassword1!", nil).Session.Value

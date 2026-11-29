@@ -7,12 +7,13 @@ import (
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestEntityCreateIdempotencyIsActorScoped(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-entity-create-actor-scope", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-entity-create-actor-scope", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	editor := authflowtest.SeedLocalUserRecord(t, harness.DB, "entity_linking-entity-scope-editor@example.test", "Entity Scope Editor", "EntityScopeEditor1!", false, false, true)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -20,8 +21,8 @@ func TestEntityCreateIdempotencyIsActorScoped(t *testing.T) {
 		"incident_key":  "IR-E-ACTOR-SCOPE",
 		"title":         "Entity actor-scoped idempotency",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, editor.ID, "editor", adminUserID)
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, editor.ID, "editor", adminUserID)
 	editorLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, editor.Email, "EntityScopeEditor1!", nil)
 
 	cases := []struct {
@@ -98,7 +99,7 @@ func TestEntityCreateIdempotencyIsActorScoped(t *testing.T) {
 
 			clientTxnID := adminPayload["client_txn_id"].(string)
 			scopeKey := incidentID.String() + ":" + tc.viewSchema
-			if got := appsupport.QueryCount(t, harness.DB, `
+			if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM route_idempotency
  WHERE route_key = $1
@@ -108,7 +109,7 @@ SELECT COUNT(*)
 `, tc.routeKey, adminUserID.String(), editor.ID.String(), scopeKey, clientTxnID); got != 2 {
 				t.Fatalf("expected two actor-scoped %s idempotency rows, got %d", tc.name, got)
 			}
-			if got := appsupport.QueryCount(t, harness.DB, `
+			if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(DISTINCT actor_user_id)
   FROM route_idempotency
  WHERE route_key = $1

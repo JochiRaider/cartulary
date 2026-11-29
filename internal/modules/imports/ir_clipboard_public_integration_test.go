@@ -5,22 +5,20 @@ import (
 	"encoding/csv"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/irfixtures"
 )
 
 func TestIRCorpusPublicClipboardTransactions_Integration(t *testing.T) {
-	root, err := filepath.Abs("../../../fixtures")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Path(t, "fixtures")
 	corpus := irfixtures.ForTest(t, root)
 	original, err := corpus.Records("ir-incident/v1/timeline.tsv", '\t')
 	if err != nil {
@@ -36,7 +34,7 @@ func TestIRCorpusPublicClipboardTransactions_Integration(t *testing.T) {
 			fields = source.FieldKeys
 		}
 	}
-	h := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "ir-clipboard", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "ir-clipboard", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	const view = "cartulary.view.timeline.v2"
 	for _, count := range []int{499, 500, 501, 1500} {

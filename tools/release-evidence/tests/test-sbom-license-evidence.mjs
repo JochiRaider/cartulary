@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "../../harness/test-support/standalone-environment.mjs";
 import assert from "node:assert/strict";
 import "./test-license-inputs.mjs";
 import { spawnSync } from "node:child_process";
@@ -135,7 +136,7 @@ test("release inventory helpers and isolated Go discovery", (t) => {
     cwd: discoveryRoot,
     env: {
       ...process.env,
-      GOFLAGS: "-mod=readonly",
+      GOFLAGS: "-mod=readonly -buildvcs=false",
       GOWORK: "off",
       GOTOOLCHAIN: pins.go_toolchain,
       ...(process.env.GO_CACHE_DIR ? { GOCACHE: process.env.GO_CACHE_DIR } : {}),

@@ -15,17 +15,18 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestArtifactLinkedNoteAtomicity(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "artifacts-linked-note-atomicity")
+	harness := storesupport.StartStore(t, "artifacts-linked-note-atomicity")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "artifact-linked-note-owner@example.test", DisplayName: "Artifact Linked Note Owner"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,
@@ -39,7 +40,7 @@ func TestArtifactLinkedNoteAtomicity(t *testing.T) {
 		conflicttest.NewCodec("artifacts-linked-notes"),
 		revisionsupport.MustAppender(t),
 		conflictFields,
-		appsupport.ArtifactProjectionRows(harness.DB), appsupport.LinkProjectionRows(harness.DB),
+		workbooksupport.ArtifactProjectionRows(harness.DB), workbooksupport.LinkProjectionRows(harness.DB),
 		collaborationsupport.NewRecordChangedAppender(),
 	)
 	if err != nil {
@@ -233,7 +234,7 @@ SELECT count(*)
 
 func seedLinkedNoteSource(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	incidentID uuid.UUID,
 	actorID uuid.UUID,
 	recordType string,
@@ -261,7 +262,7 @@ func seedLinkedNoteSource(
 
 func requireLinkedNoteCount(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	query string,
 	argsAndWant ...any,
 ) {
@@ -272,7 +273,7 @@ func requireLinkedNoteCount(
 	}
 }
 
-func linkedNoteCount(t testing.TB, harness *appsupport.StoreHarness, query string, args ...any) int {
+func linkedNoteCount(t testing.TB, harness *storesupport.StoreHarness, query string, args ...any) int {
 	t.Helper()
 	var count int
 	if err := harness.DB.QueryRow(context.Background(), query, args...).Scan(&count); err != nil {
@@ -283,7 +284,7 @@ func linkedNoteCount(t testing.TB, harness *appsupport.StoreHarness, query strin
 
 func installLinkedNoteFailureTrigger(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	table string,
 	suffix string,
 ) {

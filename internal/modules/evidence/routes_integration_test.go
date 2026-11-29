@@ -7,25 +7,26 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
-	"io"
-	"net/http"
-	"os"
-	"path/filepath"
-	"reflect"
-	"runtime"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestEvidenceOpenAPIIncludesRouteFamily(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(repoRoot(), "contracts", "openapi", "cartulary.openapi.yaml"))
+	//cartulary:reads contracts/openapi/cartulary.openapi.yaml
+	data, err := os.ReadFile(checkout.Path(t, "contracts/openapi/cartulary.openapi.yaml"))
 	if err != nil {
 		t.Fatalf("read openapi contract: %v", err)
 	}
@@ -290,11 +291,6 @@ func redeemHandle(t *testing.T, href string, login authcookietest.AuthCookies) [
 	t.Helper()
 	resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, href, nil, httptestx.WithCookies(login.Session))
 	return httptestx.ReadResponseBody(t, resp, http.StatusOK)
-}
-
-func repoRoot() string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "..")
 }
 
 // Exercise the public admission and observation path; never seed a successful

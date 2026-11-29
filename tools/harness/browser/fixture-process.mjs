@@ -3,7 +3,10 @@ import { ownedProcess, stopOwnedProcess } from "../runtime/owned-process.mjs";
 import { randomUUID } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { redactionMarker, redactString, redactValue, resolveMachineStatePaths, validateSchemaSync } from "../contract/index.mjs";
-import { goRunnerBuildContext } from "../test-catalog/index.mjs";
+// The catalog's whole facade would bring the catalog, the verification
+// contracts and their registries into the closure of everything that imports
+// a browser fixture; the build context needs none of them.
+import { goRunnerBuildContext } from "../test-catalog/go-build-context.mjs";
 
 export { fixtureLifecycleAttachment } from "../contract/browser-fixture-diagnostic.mjs";
 

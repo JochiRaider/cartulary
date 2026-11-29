@@ -1,16 +1,17 @@
-import { operationDefinition, readOperationOwner } from "../operations.mjs";
-
-export function buildShellInvocations(rows, root = process.cwd()) {
-  const owner = readOperationOwner(root);
-  return rows.map((row) => ({
-    command: process.execPath,
-    args: ["tools/harness/execution/operation-runner-cli.mjs", (() => {
-      const id = row.selector.operation_id;
-      operationDefinition(owner, id);
-      return id;
-    })()],
-    rows: [{ row_id: row.row_id, selectors: [row.selector.operation_id] }],
-  }));
+// A shell row selects one operation, which its binding names. Planning
+// resolved the operation; the operation runner loads its definition.
+export function buildShellInvocations(rows) {
+  return rows.map((row) => {
+    const [operation] = row.selectors;
+    if (row.selectors.length !== 1 || !/^harness\.[a-z][a-z0-9_]*$/u.test(operation)) {
+      throw new Error(`shell row ${row.row_id} has no canonical operation`);
+    }
+    return {
+      command: process.execPath,
+      args: ["tools/harness/execution/operation-runner-cli.mjs", operation],
+      rows: [{ row_id: row.row_id, selectors: [operation] }],
+    };
+  });
 }
 
 export function adaptShellInvocation(invocation, result) {

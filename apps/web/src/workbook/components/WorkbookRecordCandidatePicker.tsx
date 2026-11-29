@@ -19,6 +19,7 @@ export function WorkbookRecordCandidatePicker({
   onSelect,
   selectedRecordId,
   focusTargetRef,
+  busy = false,
   testId,
 }: {
   readonly candidates: readonly WorkbookRecordCandidate[];
@@ -28,6 +29,8 @@ export function WorkbookRecordCandidatePicker({
   readonly onSelect: (recordId: string) => void;
   readonly selectedRecordId: string | null;
   readonly focusTargetRef?: Ref<HTMLInputElement>;
+  /** The candidates are still being read; exposed as aria-busy. */
+  readonly busy?: boolean;
   readonly testId: string;
 }) {
   const name = useId();
@@ -39,6 +42,7 @@ export function WorkbookRecordCandidatePicker({
   return (
     <fieldset
       aria-label={label}
+      aria-busy={busy ? true : undefined}
       data-testid={testId}
       data-workbook-single-candidates
       disabled={disabled}

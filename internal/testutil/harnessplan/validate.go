@@ -244,6 +244,17 @@ func (in *Inputs) validate() error {
 				return fail(cacheRegistryPath, "%s binds unknown operation %s", source, id)
 			}
 		}
+		for i, exception := range profile.RowExceptions {
+			if i > 0 && profile.RowExceptions[i-1].RowID >= exception.RowID {
+				return fail(cacheRegistryPath, "%s: row exceptions must be sorted by row and unique", source)
+			}
+			if row := in.row(exception.RowID); row.RowID == "" || !slices.Contains(profile.RunnerTypes, row.Runner) {
+				return fail(cacheRegistryPath, "%s: row exception %s is not a cataloged row of the profile's runner", source, exception.RowID)
+			}
+			if _, known := rowExceptionReasons[exception.Reason]; !known {
+				return fail(cacheRegistryPath, "%s: row exception %s gives unknown reason %q", source, exception.RowID, exception.Reason)
+			}
+		}
 		for _, key := range append(slices.Clone(profile.OperationIDs), profile.RunnerTypes...) {
 			if other, ok := bound[key]; ok {
 				return fail(cacheRegistryPath, "%s and %s both bind %s", source, other, key)

@@ -16,7 +16,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 )
@@ -34,7 +36,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	var keys *referencepackfixture.SigningContext
 	var a referencetest.ProducedVERISPack
 	if realRelease {
-		a = referencetest.VERISRelease(t, "../../..")
+		a = referencetest.VERISRelease(t)
 	} else {
 		keys, err = referencepackfixture.NewSigningContext("fixture.veris.dataset.v1", "framework.veris")
 		if err != nil {
@@ -47,7 +49,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 		t.Fatal(err)
 	}
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "veris-online", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "veris-online", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}})
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	storage, err := referenceassembly.NewRootStorage(harness.Server.Config.Roots.TemporaryWork.Path, harness.Server.Config.Roots.ReferencePackStorage.Path)
 	if err != nil {
@@ -95,7 +97,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	if selected.Error != nil || len(selected.Value.Members) != 4 {
 		t.Fatal("VERIS plus Base set", selected.Error)
 	}
-	if selected.Value.ID != "rpset_"+referencetest.VERISSetDigest(t, "../../..", a) {
+	if selected.Value.ID != "rpset_"+referencetest.VERISSetDigest(t, a) {
 		t.Fatal("independent exact-set identity")
 	}
 	t.Logf("VERIS A exact set=%s", selected.Value.ID)
@@ -185,7 +187,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	upload(b, "veris-import-b")
 	activate(b, "veris-activate-b")
 	current := consumer.ResolveCurrentPackSet(ctx)
-	if current.Error != nil || current.Value.ID != "rpset_"+referencetest.VERISSetDigest(t, "../../..", b) || current.Value.ID == selected.Value.ID {
+	if current.Error != nil || current.Value.ID != "rpset_"+referencetest.VERISSetDigest(t, b) || current.Value.ID == selected.Value.ID {
 		t.Fatal("synthetic B identity", current.Error)
 	}
 	oldID := ""
@@ -211,7 +213,8 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	if after := consumer.ResolveCurrentPackSet(ctx); after.Error != nil || after.Value.ID != current.Value.ID {
 		t.Fatal("renewal changed current set")
 	}
-	checkBytes, err := os.ReadFile("../../../contracts/reference-packs/checks.v1.json")
+	//cartulary:reads contracts/reference-packs/checks.v1.json
+	checkBytes, err := os.ReadFile(checkout.Path(t, "contracts/reference-packs/checks.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

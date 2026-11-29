@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"io"
 	"maps"
 	"os"
@@ -16,6 +15,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessaccount"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
@@ -69,6 +71,10 @@ type RunOptions struct {
 	// binds one of them, while other units reuse results as their cache mode
 	// allows (TH-HARNESS-REQ-871).
 	FreshRows []string
+	// SuppressedReads are reads directive paths the plan leaves out of every
+	// closure and so of every read boundary (the reads audit). Such a run
+	// neither reads nor records the cache.
+	SuppressedReads []harnessplan.Directive
 }
 
 // RunWithOptions is Run with in-process launch options.
@@ -144,7 +150,7 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 	if env["CARTULARY_TEST_RUN_ID"] == "" {
 		runcontext.Context{RunID: fmt.Sprintf("%s-p%d", time.Now().UTC().Format("20060102T150405000Z"), os.Getpid())}.Apply(env)
 	}
-	plan, err := prepare(root, args, env, mode, imposedCacheMode)
+	plan, err := prepare(root, args, env, mode, imposedCacheMode, options.SuppressedReads)
 	if err != nil {
 		var lifecycle *failure
 		if errors.As(err, &lifecycle) && lifecycle.Reason == "cleanup_error" {
@@ -361,7 +367,12 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 	for name, projection := range plan.facts.Projections {
 		commands[name] = projection.CommandID
 	}
-	processes := processRunner{Root: root, Environment: child, Commands: commands, RegisterSecret: runtime.RegisterSecret, RetireProducers: runtime.RetireDetailProducers, FailureScope: func(identity map[string]any) (failureScope, error) {
+	boundary, err := newReadBoundary(plan.source, binary, root, results)
+	if err != nil {
+		fmt.Fprintf(stderr, "[READ-BOUNDARY] unavailable: %v; cache-eligible units run inside a Landlock read boundary (Linux 5.13 or later, Landlock enabled)\n", err)
+		return nil, 4, failed("config", "configuration_error")
+	}
+	processes := processRunner{Root: root, Environment: child, Commands: commands, Boundary: boundary, RegisterSecret: runtime.RegisterSecret, RetireProducers: runtime.RetireDetailProducers, FailureScope: func(identity map[string]any) (failureScope, error) {
 		return createFailureScope(runtime.Directory, identity)
 	}, Observe: diagnostics.execution.launch}
 	var parent *string

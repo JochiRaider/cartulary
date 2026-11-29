@@ -1,12 +1,15 @@
 package harnessplan
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
 )
 
 // The row runner's closure (G36, TH-HARNESS-REQ-807 amended 2026-11-25). A
@@ -24,11 +27,45 @@ var (
 	moduleDynamic  = regexp.MustCompile(`\bimport\(\s*["']([^"']+)["']\s*\)`)
 	moduleRequire  = regexp.MustCompile(`\brequire\w*\(\s*["']([^"']+)["']\s*[,)]`)
 	moduleComputed = regexp.MustCompile(`\bimport\(\s*[^"'\s)]`)
+	// moduleNamed is a string literal, inside a computed import's argument,
+	// shaped like the repository path of a module.
+	moduleNamed    = regexp.MustCompile(`["']([A-Za-z0-9_.@+-]+(?:/[A-Za-z0-9_.@+-]+)+\.[cm]?[jt]s)["']`)
 	modulePatterns = []*regexp.Regexp{moduleFrom, moduleBare, moduleDynamic, moduleRequire}
 )
 
+// computedImports reads a module's computed dynamic imports. An import whose
+// argument holds exactly one string literal, shaped like a module's
+// repository path, names that module: the argument only locates the
+// repository root. Any other computed import leaves the closure unknown.
+func computedImports(source string) (named []string, unknown bool) {
+	for _, start := range moduleComputed.FindAllStringIndex(source, -1) {
+		open := strings.IndexByte(source[start[0]:], '(') + start[0]
+		depth, end := 0, -1
+		for i := open; i < len(source) && end < 0; i++ {
+			switch source[i] {
+			case '(':
+				depth++
+			case ')':
+				if depth--; depth == 0 {
+					end = i
+				}
+			}
+		}
+		if end < 0 {
+			return nil, true
+		}
+		argument := source[open+1 : end]
+		literals := moduleNamed.FindAllStringSubmatch(argument, -1)
+		if len(literals) != 1 || strings.Count(argument, `"`)+strings.Count(argument, "'")+strings.Count(argument, "`") != 2 {
+			return nil, true
+		}
+		named = append(named, literals[0][1])
+	}
+	return named, false
+}
+
 type runnerClosure struct {
-	set map[int]bool
+	set members
 	err error
 }
 
@@ -39,7 +76,7 @@ type moduleSet = runnerClosure
 // computed dynamic import in a module not declared external, is an error, so
 // the caller falls back to the broad closure rather than reuse a result on an
 // incomplete key.
-func (p *cachePlanner) runnerClosure(profile *CacheProfile) (map[int]bool, error) {
+func (p *cachePlanner) runnerClosure(profile *CacheProfile) (members, error) {
 	if known, ok := p.runners[profile.ProfileID]; ok {
 		return known.set, known.err
 	}
@@ -48,57 +85,59 @@ func (p *cachePlanner) runnerClosure(profile *CacheProfile) (map[int]bool, error
 	return set, err
 }
 
-func (p *cachePlanner) resolveRunner(inputs *UnitInputs) (map[int]bool, error) {
-	set := map[int]bool{}
-	directories, err := p.packageDirectories(inputs.RunnerPackages, false)
+func (p *cachePlanner) resolveRunner(inputs *UnitInputs) (members, error) {
+	set := members{}
+	packages, err := p.packages.Closure(gopackages.Variant{}, inputs.RunnerPackages, false)
 	if err != nil {
 		return nil, err
 	}
-	for _, directory := range directories {
-		p.withoutTests(directory, set)
+	for _, directory := range slices.Sorted(maps.Keys(packages)) {
+		p.goFiles(packages[directory], set, p.origin(OriginRunner, directory, ""))
 	}
-	modules, err := p.moduleClosure(inputs.RunnerEntries, inputs.RunnerExternalImports)
-	if err != nil {
-		return nil, err
+	for _, entry := range inputs.RunnerEntries {
+		modules, err := p.moduleClosure(entry, inputs.RunnerExternalImports)
+		if err != nil {
+			return nil, err
+		}
+		set.merge(modules, p.origin(OriginRunner, entry, ""))
 	}
-	maps.Copy(set, modules)
 	return set, nil
 }
 
-// moduleClosure is the closure of Node entry modules: each entry and every
+// moduleClosure is the closure of one Node entry module: the entry and every
 // repository module it reaches through a relative static import, re-export,
-// literal dynamic import or literal require. Each entry's closure is computed
-// once.
-func (p *cachePlanner) moduleClosure(entries, externals []string) (map[int]bool, error) {
-	set := map[int]bool{}
-	for _, entry := range entries {
-		known, ok := p.modules[entry]
-		if !ok {
-			known.set, known.err = p.resolveModules(entry, externals)
-			p.modules[entry] = known
-		}
-		if known.err != nil {
-			return nil, known.err
-		}
-		maps.Copy(set, known.set)
+// literal dynamic import or literal require, computed once. A module in it
+// is only reached, so the caller says why it asked; what a module of the
+// closure declares it reads keeps its directive as its source.
+func (p *cachePlanner) moduleClosure(entry string, externals []string) (members, error) {
+	known, ok := p.modules[entry]
+	if !ok {
+		known.set, known.err = p.resolveModules(entry, externals)
+		p.modules[entry] = known
 	}
-	return set, nil
+	return known.set, known.err
 }
 
-func (p *cachePlanner) resolveModules(entry string, externals []string) (map[int]bool, error) {
-	set := map[int]bool{}
-	pending := []string{entry}
+// pendingModule is a module to follow with the origin it was reached under.
+type pendingModule struct {
+	module string
+	from   originID
+}
+
+func (p *cachePlanner) resolveModules(entry string, externals []string) (members, error) {
+	set := members{}
+	pending := []pendingModule{{module: entry, from: reached}}
 	for len(pending) != 0 {
-		module := pending[0]
+		module, from := pending[0].module, pending[0].from
 		pending = pending[1:]
 		index, ok := p.index(module)
 		if !ok {
 			return nil, fmt.Errorf("module %s is not in the source snapshot", module)
 		}
-		if set[index] {
+		if _, held := set[index]; held {
 			continue
 		}
-		set[index] = true
+		set[index] = from
 		scan, err := p.moduleScan(index)
 		if err != nil {
 			return nil, err
@@ -106,70 +145,200 @@ func (p *cachePlanner) resolveModules(entry string, externals []string) (map[int
 		if scan.Computed && !slices.Contains(externals, module) {
 			return nil, fmt.Errorf("module %s has a computed import", module)
 		}
+		for _, named := range scan.Named {
+			if target, ok := p.index(named); !ok || p.source[target].Kind != "file" {
+				return nil, fmt.Errorf("module %s imports %s, which is not in the source snapshot", module, named)
+			}
+			pending = append(pending, pendingModule{module: named, from: from})
+		}
+		// What a module declares it reads joins its closure; a declared
+		// module is followed like an imported one, under its directive.
+		declared, err := p.declare(module, scan.Reads, set)
+		if err != nil {
+			return nil, err
+		}
+		pending = append(pending, declared...)
 		for _, specifier := range scan.Specifiers {
 			resolved, ok := p.resolveModule(path.Join(path.Dir(module), specifier))
 			if !ok {
 				return nil, fmt.Errorf("module %s imports unresolvable %s", module, specifier)
 			}
-			pending = append(pending, resolved)
+			pending = append(pending, pendingModule{module: resolved, from: from})
 		}
 	}
 	return set, nil
 }
 
-// goPathLiteral is a Go string literal shaped like a repository-relative path.
-var goPathLiteral = regexp.MustCompile(`"([A-Za-z0-9_.@+-]+(?:/[A-Za-z0-9_.@+-]+)+)"`)
+// readsDirective is a reads directive in Go, JavaScript or TypeScript source:
+// a line comment that names repository paths the code beside it reads when
+// it runs.
+//
+//	//cartulary:reads fixtures/network-flow tools/toolchain_pins.json
+var readsDirective = regexp.MustCompile(`(?m)^[ \t]*//cartulary:reads[ \t]+(\S.*?)[ \t]*$`)
 
-// namedInputs adds the repository files a Go closure's code names by a string
-// literal, because a test or its support may read or launch them; a named
-// Node module brings its module closure. Only exact snapshot files count: a
-// named directory is left to the profile's unit inputs. A named module whose
-// closure cannot be resolved makes the closure broad.
-func (p *cachePlanner) namedInputs(inputs *UnitInputs, set map[int]bool) error {
-	var files []int
-	for index := range set {
-		if strings.HasSuffix(p.source[index].Path, ".go") {
-			files = append(files, index)
+// errDeclaration reports a reads directive that names nothing in the source
+// snapshot.
+var errDeclaration = errors.New("a reads directive names no source input")
+
+// declaredInputs adds what the Go code a unit compiles declares it reads
+// (D57). A directive sits beside the reading code, so a helper package's
+// inputs reach every unit that compiles the helper, and no row repeats them.
+// Each path is relative to the repository root and names a snapshot file, or
+// a directory with everything beneath it. A declared Node module brings its
+// module closure, since code that starts a module depends on what the module
+// imports; a module whose closure cannot be resolved makes the closure broad.
+func (p *cachePlanner) declaredInputs(sources []int, inputs *UnitInputs, set members) error {
+	slices.Sort(sources)
+	var modules []pendingModule
+	for _, index := range slices.Compact(sources) {
+		reads, err := p.goReads(index)
+		if err != nil {
+			return err
 		}
-	}
-	slices.Sort(files)
-	var modules []string
-	for _, index := range files {
-		literals, ok := p.literals[index]
-		if !ok {
-			candidates, err := p.goLiterals(index)
-			if err != nil {
-				return err
-			}
-			for _, candidate := range candidates {
-				if target, ok := p.index(candidate); ok && p.source[target].Kind == "file" {
-					literals = append(literals, candidate)
-				}
-			}
-			p.literals[index] = literals
+		declared, err := p.declare(p.source[index].Path, reads, set)
+		if err != nil {
+			return err
 		}
-		for _, literal := range literals {
-			target, _ := p.index(literal)
-			set[target] = true
-			if strings.HasSuffix(literal, ".mjs") || strings.HasSuffix(literal, ".js") || strings.HasSuffix(literal, ".cjs") {
-				modules = append(modules, literal)
-			}
+		modules = append(modules, declared...)
+	}
+	for _, declared := range modules {
+		closure, err := p.moduleClosure(declared.module, inputs.RunnerExternalImports)
+		if err != nil {
+			return err
 		}
+		set.merge(closure, declared.from)
 	}
-	named, err := p.moduleClosure(dedupe(modules), inputs.RunnerExternalImports)
-	if err != nil {
-		return err
-	}
-	maps.Copy(set, named)
 	return nil
 }
 
-// resolveModule finds a module the way Node resolves a relative specifier:
-// the exact file, or the file with a JavaScript extension.
+// declare adds what one file's reads directives name to set and returns the
+// Node modules among them, each under its directive, whose closures the
+// caller adds. A path that names nothing in the snapshot is an authoring
+// error. A path the plan suppresses is checked and then left out, which is
+// how the reads audit asks what a directive adds.
+func (p *cachePlanner) declare(file string, reads []string, set members) ([]pendingModule, error) {
+	var modules []pendingModule
+	for _, read := range reads {
+		from := p.origin(OriginReadsDirective, strings.TrimSuffix(read, "/"), file)
+		held := members{}
+		if safeRelative(read) {
+			p.under(read, held, from)
+		}
+		if len(held) == 0 {
+			return nil, fmt.Errorf("%w: %s: //cartulary:reads %s", errDeclaration, file, read)
+		}
+		directive := Directive{File: file, Path: read}
+		if p.suppressed[directive] {
+			continue
+		}
+		if p.obeyed != nil {
+			p.obeyed[directive] = true
+		}
+		set.merge(held, reached)
+		if target, ok := p.index(read); ok && p.source[target].Kind == "file" && nodeModule(read) {
+			modules = append(modules, pendingModule{module: read, from: from})
+		}
+	}
+	return modules, nil
+}
+
+// nodeModule reports whether a path names a JavaScript or TypeScript module
+// by its extension.
+func nodeModule(name string) bool {
+	return slices.ContainsFunc([]string{".mjs", ".js", ".cjs", ".jsx", ".mts", ".ts", ".cts", ".tsx"}, func(extension string) bool { return strings.HasSuffix(name, extension) })
+}
+
+// workspaceReach is what the files of one frontend workspace reach outside
+// every workspace: the repository modules they import by a relative path or
+// name by their repository path, with those modules' closures, and what
+// their reads directives name. A workspace's own files and its declared
+// workspace dependencies are already whole in the closure, and installed
+// packages are bound by the lockfile, so only what leaves the workspaces is
+// followed. A computed import inside a workspace is not followed: it loads
+// the workspace's own code or an installed package.
+func (p *cachePlanner) workspaceReach(root string, externals []string) (members, error) {
+	if known, ok := p.reaches[root]; ok {
+		return known.set, known.err
+	}
+	set, err := p.resolveReach(root, externals)
+	if p.reaches == nil {
+		p.reaches = map[string]runnerClosure{}
+	}
+	p.reaches[root] = runnerClosure{set: set, err: err}
+	return set, err
+}
+
+func (p *cachePlanner) resolveReach(root string, externals []string) (members, error) {
+	outside := func(target string) bool {
+		if strings.HasPrefix(target, "../") {
+			return false
+		}
+		for _, workspace := range p.workspaces {
+			if strings.HasPrefix(target, workspace.root+"/") {
+				return false
+			}
+		}
+		return true
+	}
+	set := members{}
+	var modules []pendingModule
+	for _, index := range p.rangeOf(root + "/") {
+		file := p.source[index].Path
+		if p.source[index].Kind != "file" || !nodeModule(file) {
+			continue
+		}
+		scan, err := p.moduleScan(index)
+		if err != nil {
+			return nil, err
+		}
+		for _, specifier := range scan.Specifiers {
+			target := path.Join(path.Dir(file), specifier)
+			if !outside(target) {
+				continue
+			}
+			resolved, ok := p.resolveModule(target)
+			if !ok {
+				return nil, fmt.Errorf("%s imports unresolvable %s", file, specifier)
+			}
+			modules = append(modules, pendingModule{module: resolved, from: reached})
+		}
+		for _, named := range scan.Named {
+			if _, ok := p.index(named); ok && outside(named) {
+				modules = append(modules, pendingModule{module: named, from: reached})
+			}
+		}
+		declared, err := p.declare(file, scan.Reads, set)
+		if err != nil {
+			return nil, err
+		}
+		modules = append(modules, declared...)
+	}
+	for _, module := range modules {
+		closure, err := p.moduleClosure(module.module, externals)
+		if err != nil {
+			return nil, err
+		}
+		set.merge(closure, module.from)
+	}
+	return set, nil
+}
+
+// resolveModule finds a module the way Node and the TypeScript bundler
+// resolve a relative specifier: the exact file, or the file with a
+// JavaScript or TypeScript extension, or a directory's index.
 func (p *cachePlanner) resolveModule(candidate string) (string, bool) {
-	for _, suffix := range []string{"", ".mjs", ".js", ".cjs", "/index.mjs", "/index.js"} {
+	for _, suffix := range []string{"", ".mjs", ".js", ".cjs", "/index.mjs", "/index.js", ".ts", ".tsx", ".mts", "/index.ts", "/index.tsx"} {
 		if index, ok := p.index(candidate + suffix); ok && p.source[index].Kind == "file" {
 			return candidate + suffix, true
+		}
+	}
+	// A TypeScript module is imported by the name of the JavaScript it
+	// compiles to.
+	for compiled, source := range map[string]string{".mjs": ".mts", ".js": ".ts", ".cjs": ".cts"} {
+		if name, ok := strings.CutSuffix(candidate, compiled); ok {
+			if index, ok := p.index(name + source); ok && p.source[index].Kind == "file" {
+				return name + source, true
+			}
 		}
 	}
 	return "", false

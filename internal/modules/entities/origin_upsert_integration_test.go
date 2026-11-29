@@ -15,25 +15,27 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/auditassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/contractassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestEntityOriginUpsert_Integration(t *testing.T) {
 	t.Run("host create covers direct create, preserved exact-match reuse, alias-only non-reuse, and conflict handling", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-host", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-host", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-02-host-incident",
 			"incident_key":  "IR-I402-H",
 			"title":         "Record relationships entity-resolution host create",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 		hostCreate := httptestx.DoJSON(t, http.DefaultClient,
 			http.MethodPost,
@@ -56,7 +58,7 @@ func TestEntityOriginUpsert_Integration(t *testing.T) {
 		)
 		hostCreateData := httptestx.RequireSuccessData(t, hostCreate, http.StatusCreated)
 		hostRow := hostCreateData["row"].(map[string]any)
-		hostRecordID := appsupport.MustUUID(t, hostRow["record_id"].(string))
+		hostRecordID := storesupport.MustUUID(t, hostRow["record_id"].(string))
 
 		var (
 			hostState        string
@@ -100,7 +102,7 @@ SELECT
 		if displayName != "Gateway record" || hostname != "GATEWAY-01" || !aadDeviceID.Valid || aadDeviceID.String != "AAD-DEVICE-GATEWAY-01" || !fqdn.Valid || fqdn.String != "gateway-01.corp.example" || suggestionAliasN != 1 {
 			t.Fatalf("unexpected created host state: display=%q hostname=%q aad=%v fqdn=%v aliases=%d", displayName, hostname, aadDeviceID, fqdn, suggestionAliasN)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, hostRecordID); got != 0 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, hostRecordID); got != 0 {
 			t.Fatalf("entity-origin host create must not synthesize mentions, got %d rows", got)
 		}
 
@@ -120,7 +122,7 @@ SELECT
 			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		)
 		hostReuseData := httptestx.RequireSuccessData(t, hostReuse, http.StatusOK)
-		if got := appsupport.MustUUID(t, hostReuseData["row"].(map[string]any)["record_id"].(string)); got != hostRecordID {
+		if got := storesupport.MustUUID(t, hostReuseData["row"].(map[string]any)["record_id"].(string)); got != hostRecordID {
 			t.Fatalf("expected preserved exact-match reuse to return the original host record, got %#v", hostReuseData)
 		}
 		if state, mergedInto, rowVersion, restoredFQDN := entitytest.LookupHostState(t, harness.DB, hostRecordID); state != "stub" || mergedInto != nil || rowVersion != 2 || restoredFQDN != "gateway-01.corp.example" {
@@ -138,7 +140,7 @@ SELECT
 			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		)
 		aliasOnlyData := httptestx.RequireSuccessData(t, aliasOnly, http.StatusCreated)
-		if got := appsupport.MustUUID(t, aliasOnlyData["row"].(map[string]any)["record_id"].(string)); got == hostRecordID {
+		if got := storesupport.MustUUID(t, aliasOnlyData["row"].(map[string]any)["record_id"].(string)); got == hostRecordID {
 			t.Fatalf("expected alias-only create to remain suggestion-only, got %#v", aliasOnlyData)
 		}
 
@@ -182,20 +184,20 @@ SELECT
 		if len(candidateIDs) != 2 {
 			t.Fatalf("expected two conflict candidates, got %#v", details)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, hostRecordID); got != 0 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, hostRecordID); got != 0 {
 			t.Fatalf("conflicted host create must not synthesize mentions, got %d rows", got)
 		}
 	})
 
 	t.Run("identity create covers direct create, preserved exact-match reuse, alias-only non-reuse, and conflict handling", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-identity", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-identity", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-02-identity-incident",
 			"incident_key":  "IR-I402-I",
 			"title":         "Record relationships entity-resolution identity create",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 		identityCreate := httptestx.DoJSON(t, http.DefaultClient,
 			http.MethodPost,
@@ -218,7 +220,7 @@ SELECT
 			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		)
 		identityCreateData := httptestx.RequireSuccessData(t, identityCreate, http.StatusCreated)
-		identityRecordID := appsupport.MustUUID(t, identityCreateData["row"].(map[string]any)["record_id"].(string))
+		identityRecordID := storesupport.MustUUID(t, identityCreateData["row"].(map[string]any)["record_id"].(string))
 
 		var (
 			identityState   string
@@ -264,7 +266,7 @@ SELECT
 		if displayName != "Alex Analyst" || !aadObjectID.Valid || aadObjectID.String != "AAD-OBJECT-ALEX-01" || !sid.Valid || sid.String != "S-1-5-21-401" || !email.Valid || email.String != "alex.analyst@example.test" || !samAccountName.Valid || samAccountName.String != "ALEXA" || suggestionCount != 1 {
 			t.Fatalf("unexpected created identity state: display=%q aad=%v sid=%v email=%v sam=%v aliases=%d", displayName, aadObjectID, sid, email, samAccountName, suggestionCount)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, identityRecordID); got != 0 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, identityRecordID); got != 0 {
 			t.Fatalf("entity-origin identity create must not synthesize mentions, got %d rows", got)
 		}
 
@@ -285,10 +287,10 @@ SELECT
 			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		)
 		identityReuseData := httptestx.RequireSuccessData(t, identityReuse, http.StatusOK)
-		if got := appsupport.MustUUID(t, identityReuseData["row"].(map[string]any)["record_id"].(string)); got != identityRecordID {
+		if got := storesupport.MustUUID(t, identityReuseData["row"].(map[string]any)["record_id"].(string)); got != identityRecordID {
 			t.Fatalf("expected preserved exact-match reuse to return the original identity record, got %#v", identityReuseData)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM identities
  WHERE incident_id = $1
@@ -310,7 +312,7 @@ SELECT COUNT(*)
 			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		)
 		aliasOnlyData := httptestx.RequireSuccessData(t, aliasOnly, http.StatusCreated)
-		if got := appsupport.MustUUID(t, aliasOnlyData["row"].(map[string]any)["record_id"].(string)); got == identityRecordID {
+		if got := storesupport.MustUUID(t, aliasOnlyData["row"].(map[string]any)["record_id"].(string)); got == identityRecordID {
 			t.Fatalf("expected alias-only identity create to remain suggestion-only, got %#v", aliasOnlyData)
 		}
 
@@ -353,20 +355,20 @@ SELECT COUNT(*)
 		if got := len(details["candidate_record_ids"].([]any)); got != 2 {
 			t.Fatalf("expected two identity conflict candidates, got %#v", details)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, identityRecordID); got != 0 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, identityRecordID); got != 0 {
 			t.Fatalf("conflicted identity create must not synthesize mentions, got %d rows", got)
 		}
 	})
 
 	t.Run("create routes emit history, round-trip current-state query reads, and re-derive live authorization", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-query-auth", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-query-auth", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-02-query-auth-incident",
 			"incident_key":  "IR-I402-Q",
 			"title":         "Record relationships entity-resolution query and auth",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		viewLogin := adminLogin
 
 		hostPayload := map[string]any{
@@ -388,7 +390,7 @@ SELECT COUNT(*)
 			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		)
 		hostData := httptestx.RequireSuccessData(t, hostResp, http.StatusCreated)
-		hostRecordID := appsupport.MustUUID(t, hostData["row"].(map[string]any)["record_id"].(string))
+		hostRecordID := storesupport.MustUUID(t, hostData["row"].(map[string]any)["record_id"].(string))
 		hostChangeSet := asserttest.LookupChangeSet(t, asserttest.SQLDatabase(harness.DB), hostData["change_set_id"].(string))
 		auditassert.RequireMutationAttribution(t, auditassert.MutationAttribution{
 			ActorUserID: hostChangeSet.ActorUserID,
@@ -421,7 +423,7 @@ SELECT COUNT(*)
 			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		)
 		identityData := httptestx.RequireSuccessData(t, identityResp, http.StatusCreated)
-		identityRecordID := appsupport.MustUUID(t, identityData["row"].(map[string]any)["record_id"].(string))
+		identityRecordID := storesupport.MustUUID(t, identityData["row"].(map[string]any)["record_id"].(string))
 		identityChangeSet := asserttest.LookupChangeSet(t, asserttest.SQLDatabase(harness.DB), identityData["change_set_id"].(string))
 		auditassert.RequireMutationAttribution(t, auditassert.MutationAttribution{
 			ActorUserID: identityChangeSet.ActorUserID,
@@ -553,14 +555,14 @@ UPDATE incident_memberships
 	})
 
 	t.Run("ordinary patch partitions remain complete while create-only identifiers reject without effects", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-create-only-cutover", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-02-create-only-cutover", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity-linking-create-only-incident",
 			"incident_key":  "IR-CREATE-ONLY-CUTOVER",
 			"title":         "Entities create-only contract cutover",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		login := adminLogin
 
 		party := createEntityRow(t, harness.Server.HTTP.URL, incidentID.String(), "cartulary.view.parties.v1", login, map[string]any{
@@ -632,7 +634,7 @@ UPDATE incident_memberships
 			t.Run(tc.name, func(t *testing.T) {
 				created := createEntityRow(t, harness.Server.HTTP.URL, incidentID.String(), tc.viewSchemaID, login, tc.createPayload, http.StatusCreated)
 				row := created["row"].(map[string]any)
-				recordID := appsupport.MustUUID(t, row["record_id"].(string))
+				recordID := storesupport.MustUUID(t, row["record_id"].(string))
 				cells := row["cells"].(map[string]any)
 				if len(cells) != 18 || len(row) != 4 {
 					t.Fatalf("%s create row must expose exactly 18 cells and root technical members, got %#v", tc.name, row)
@@ -658,11 +660,11 @@ UPDATE incident_memberships
 				}
 				snapshot := func() patchSnapshot {
 					return patchSnapshot{
-						recordVersion:     appsupport.QueryCount(t, harness.DB, `SELECT row_version FROM records WHERE record_id = $1`, recordID),
-						sourceVersion:     appsupport.QueryCount(t, harness.DB, `SELECT row_version FROM `+tc.sourceTable+` WHERE record_id = $1`, recordID),
-						projectionVersion: appsupport.QueryCount(t, harness.DB, `SELECT row_version FROM `+tc.projectionTable+` WHERE record_id = $1`, recordID),
-						revisions:         appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, recordID),
-						mutations:         appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations WHERE target_id = $1`, recordID.String()),
+						recordVersion:     storesupport.QueryCount(t, harness.DB, `SELECT row_version FROM records WHERE record_id = $1`, recordID),
+						sourceVersion:     storesupport.QueryCount(t, harness.DB, `SELECT row_version FROM `+tc.sourceTable+` WHERE record_id = $1`, recordID),
+						projectionVersion: storesupport.QueryCount(t, harness.DB, `SELECT row_version FROM `+tc.projectionTable+` WHERE record_id = $1`, recordID),
+						revisions:         storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, recordID),
+						mutations:         storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations WHERE target_id = $1`, recordID.String()),
 						collaboration: collaborationsupport.CountIntents(t, harness.DB, collaborationsupport.IntentSelector{
 							SourceRecordID: recordID.String(),
 						}),
@@ -697,7 +699,7 @@ UPDATE incident_memberships
 					afterPatch.revisions != beforePatch.revisions+1 || afterPatch.mutations <= beforePatch.mutations || afterPatch.collaboration != beforePatch.collaboration+1 {
 					t.Fatalf("%s exact patch effects mismatch: before=%#v after=%#v", tc.name, beforePatch, afterPatch)
 				}
-				if got := appsupport.QueryCount(t, harness.DB, `
+				if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM route_idempotency
  WHERE route_key = 'workbook.records.patch'
@@ -732,7 +734,7 @@ SELECT COUNT(*)
 						if afterReject := snapshot(); afterReject != beforeReject {
 							t.Fatalf("%s rejection must have zero durable effects: before=%#v after=%#v", fieldKey, beforeReject, afterReject)
 						}
-						if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE route_key = 'workbook.records.patch' AND actor_user_id = $1 AND scope_key = $2 AND client_txn_id = $3`, adminUserID, recordID.String(), clientTxnID); got != 0 {
+						if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE route_key = 'workbook.records.patch' AND actor_user_id = $1 AND scope_key = $2 AND client_txn_id = $3`, adminUserID, recordID.String(), clientTxnID); got != 0 {
 							t.Fatalf("%s rejection must not persist idempotency, got %d", fieldKey, got)
 						}
 						current := workbookscenariotest.FindRow(t, workbookscenariotest.QueryViewRows(t, harness.Server.HTTP.URL, incidentID.String(), tc.viewSchemaID, login), recordID.String())

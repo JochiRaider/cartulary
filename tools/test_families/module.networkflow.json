@@ -1081,7 +1081,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.approved_mapping_apply_rejects_forbidden_variant_c2e96f179f",
@@ -1148,7 +1151,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.audit_fixture_compares_publication_binding_and_g_5d2f1cd15b",
@@ -1184,7 +1190,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.bounded_graph_contributor_pipeline",
@@ -1248,7 +1257,10 @@
       "service_dependencies": [
         "postgres"
       ],
-      "postgres_isolation": "shared"
+      "postgres_isolation": "shared",
+      "fixture_input_roots": [
+        "fixtures/network-flow-validation/v1"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.contributor_fixture_compares_exact_graph_vertex_91ea7945d2",
@@ -1317,7 +1329,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.direction_evidence_storage",
@@ -1606,7 +1621,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.indicator_mismatch_fixture_compares_authorizatio_eb91e61505",
@@ -1642,7 +1660,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.interface_fixture_compares_nullable_fields_dupli_7b4e71f923",
@@ -1676,7 +1697,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.large_limits_fixture_compares_valid_imported_row_470de5552b",
@@ -2045,7 +2069,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.privacy_fixture_compares_real_preview_diagnostic_a0f7197388",
@@ -2150,7 +2177,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.resource_change_intent_replay_and_privacy_f1a2b3c4d5",
@@ -2483,7 +2513,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.stale_graph_fixture_compares_soft_deletion_contr_5ee08e6e49",
@@ -2517,7 +2550,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.integration.statement_triggers_tie_rows_to_their_table_and_c_8c58ee8db3",
@@ -3031,7 +3067,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.approved_mapping_variants_reject_malformed_membe_c346d73f00",
@@ -3114,7 +3153,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow-validation/v1"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.canonical_fixture_compares_exact_bytes_unicode_a_a519d58721",
@@ -3139,7 +3181,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.cisco_flow_search_profile_admits_compact_timesta_3d18779db0",
@@ -3248,7 +3293,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.current_cursor_digest_lifecycle",
@@ -3300,7 +3348,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow-validation/v1"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.fixture_admission_and_materialization_preserve_i_7c4b8b432a",
@@ -3437,7 +3488,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.mapping_candidate_admission_rejects_aliases_and_3f0f806bc6",
@@ -3812,7 +3866,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.network_flow_selector_covers_every_network_flow_13fc533c41",
@@ -4339,7 +4396,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.orientation_corpus",
@@ -4472,7 +4532,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.query_authoring_admission",
@@ -4658,7 +4721,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.unit.timestamp_profile_exact_grammar_precision_and_zo_2f4a52432b",
@@ -4762,7 +4828,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6",

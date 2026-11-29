@@ -9,8 +9,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
@@ -95,7 +95,7 @@ func TestWorkbookLocatorBoundedWindowAndOrdinaryCursor_Integration(t *testing.T)
 	}
 
 	// Cursor positions remain values, even after their predecessor no longer occupies that position.
-	requireWorkbookPatch(t, h, login, appsupport.MustUUID(t, ids[2]), map[string]any{"view_schema_id": artifacts.NotesViewSchemaID, "base_row_version": 1, "client_txn_id": "move-predecessor", "changes": []map[string]any{{"field_key": "note.title", "value": "AAA"}}})
+	requireWorkbookPatch(t, h, login, storesupport.MustUUID(t, ids[2]), map[string]any{"view_schema_id": artifacts.NotesViewSchemaID, "base_row_version": 1, "client_txn_id": "move-predecessor", "changes": []map[string]any{{"field_key": "note.title", "value": "AAA"}}})
 	afterMove := request("/query", map[string]any{"sort": sort, "cursor_token": cursor})["data"].(map[string]any)["rows"].([]any)
 	if afterMove[0].(map[string]any)["record_id"] != ids[3] {
 		t.Fatal("cursor replay looked up the moved predecessor")

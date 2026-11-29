@@ -8,6 +8,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -18,7 +19,7 @@ func TestWorkerDatabaseBarriersAreInstanceScoped_Integration(t *testing.T) {
 	first := startReferencePackServerWithEnv(t, runtime, "reference-worker-first", nil, firstBarrier)
 	second := startReferencePackServerConfigured(t, runtime, appsupport.ServerOptions{
 		Prefix:           "reference-worker-second",
-		TestRouteMode:    httptestx.TestRouteModeDisabled,
+		TestRouteMode:    appserver.TestRouteModeDisabled,
 		ConfigureRuntime: func(o *server.Options) { o.ReferenceDataComposition = secondBarrier },
 	})
 	firstAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, first.Server.HTTP.URL)

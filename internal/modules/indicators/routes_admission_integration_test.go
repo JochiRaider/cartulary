@@ -14,9 +14,11 @@ import (
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -28,17 +30,17 @@ import (
 // Visibility precedes the role gate, and both precede query and body
 // validation. No rejected request commits an effect.
 func TestIndicatorRouteAdmissionOrder_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "indicator-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "indicator-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	admin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
-	incidentID := appsupport.MustUUID(t, appsupport.CreateIncident(t, harness.Server, admin, map[string]any{
+	incidentID := storesupport.MustUUID(t, appsupport.CreateIncident(t, harness.Server, admin, map[string]any{
 		"client_txn_id": "txn-indicator-admission-order-incident",
 		"incident_key":  "IR-IND-ADMISSION-ORDER",
 		"title":         "Indicator route admission order",
 	})["incident_id"].(string))
 	viewerPassword := "IndicatorAdmissionViewer1!"
 	viewer := flowtest.SeedLocalUserRecord(t, harness.DB, "indicator-admission-viewer@example.test", "Indicator Admission Viewer", viewerPassword, false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
 	viewerLogin := flowtest.LoginLocalUser(t, http.DefaultClient, base, viewer.Email, viewerPassword, nil)
 	outsiderPassword := "IndicatorAdmissionOutsider1!"
 	outsider := flowtest.SeedLocalUserRecord(t, harness.DB, "indicator-admission-outsider@example.test", "Indicator Admission Outsider", outsiderPassword, false, false, true)

@@ -87,3 +87,7 @@ func WithHeader(key string, value string) func(*http.Request) {
 		req.Header.Set(key, value)
 	}
 }
+
+// TestRouteToken is the token a harness-owned test server accepts on its test
+// routes; a client sends it in the test-route token header.
+const TestRouteToken = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"

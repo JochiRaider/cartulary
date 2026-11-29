@@ -8,6 +8,7 @@ export function WorkbookMultiCandidatePicker({
   selectedKeys,
   label,
   disabled,
+  busy = false,
   testId,
   focusTargetRef,
   onToggle,
@@ -21,6 +22,8 @@ export function WorkbookMultiCandidatePicker({
   readonly selectedKeys: readonly string[];
   readonly label: string;
   readonly disabled: boolean;
+  /** The candidates are still being read; exposed as aria-busy. */
+  readonly busy?: boolean;
   readonly testId?: string;
   readonly focusTargetRef?: Ref<HTMLInputElement>;
   readonly onToggle: (key: string, checked: boolean) => void;
@@ -31,6 +34,7 @@ export function WorkbookMultiCandidatePicker({
   return (
     <fieldset
       aria-label={label}
+      aria-busy={busy ? true : undefined}
       data-testid={testId}
       data-workbook-multi-candidates
       disabled={disabled}

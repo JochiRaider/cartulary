@@ -3,13 +3,13 @@ package projectionassembly
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"reflect"
 	"sort"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 type projectionManifestDB struct {
@@ -56,7 +56,7 @@ type projectionProviderManifestCapability struct {
 }
 
 func TestProjectionProviderManifestMirrorsCodeBackedRegistry(t *testing.T) {
-	manifestFile := filepath.Join("..", "..", "..", "contracts", "projection-providers", "index.json")
+	manifestFile := checkout.Path(t, "contracts", "projection-providers", "index.json")
 	data, err := os.ReadFile(manifestFile)
 	if err != nil {
 		t.Fatalf("read projection provider manifest: %v", err)

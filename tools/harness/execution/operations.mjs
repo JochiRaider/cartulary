@@ -7,6 +7,7 @@ import { producerBindings, producerInvocation, readProducerRegistry, splitProduc
 
 /** Operation definitions belong to the graph owner, independently of command names. */
 export function readOperationOwner(root) {
+  //cartulary:reads tools/harness_work_graph_owner.json
   const owner = JSON.parse(readFileSync(path.join(root, "tools/harness_work_graph_owner.json"), "utf8"));
   for (const [id, operation] of Object.entries(owner.operations ?? {})) {
     operationDefinition(owner, id);

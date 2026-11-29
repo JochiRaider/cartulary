@@ -164,6 +164,7 @@ function contractJobSuccessCodes(): string[] {
       else collect(member);
     }
   };
+  //cartulary:reads contracts/extensions/fragments contracts/jobs/base.v2.json
   const fragments = path.join(repositoryRoot, "contracts/extensions/fragments");
   for (const file of [
     path.join(repositoryRoot, "contracts/jobs/base.v2.json"),

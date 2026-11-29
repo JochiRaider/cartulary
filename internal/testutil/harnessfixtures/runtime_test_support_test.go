@@ -21,7 +21,7 @@ func runtimeFixture(t *testing.T) (*harnesssession.Runtime, string, string) {
 	}
 	t.Cleanup(func() {
 		if err := runtime.Close(); err != nil {
-			t.Error(err)
+			t.Errorf("%v: %v", err, harnesssession.DescribeCleanupFailure(err))
 		}
 	})
 	return runtime, root, run

@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { borrowRuntime } from "../runtime/session-client.mjs";
-import { atomicLocalFile, openDirectory, readLocalFile, removePrivateTree } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, openDirectory, removePrivateTree, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { readBrowserAcquisition } from "./browser-acquisition.mjs";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
@@ -48,7 +48,7 @@ function stateFile(name) {
 
 export function readBrowserState(name) {
   const file = stateFile(name);
-  try { return readLocalFile(file, { maximum: 1048576 }).toString("utf8"); }
+  try { return readReplacedLocalFile(file, { maximum: 1048576 }).toString("utf8"); }
   catch (error) {
     if (error.code === "ENOENT") return null;
     throw new Error("browser private state is unreadable");

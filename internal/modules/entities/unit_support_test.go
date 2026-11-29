@@ -15,9 +15,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func newEntityTestTimelineBundle(t testing.TB, pool dbport.DB) *timelineassembly.Bundle {
@@ -34,7 +34,7 @@ func newEntityTestTimelineComposition(t testing.TB, pool dbport.DB) (*timelineas
 		t.Fatalf("compose Projections: %v", err)
 	}
 	conflictTokens := conflicttest.NewCodec("timeline")
-	evidenceOwner := appsupport.NewEvidenceSourceRuntimeForTimeline(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntimeForTimeline(
 		pool,
 		conflictTokens,
 		revisionComposition.Runtime.Appender(),

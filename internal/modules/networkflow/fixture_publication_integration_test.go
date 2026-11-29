@@ -21,10 +21,12 @@ import (
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	hc "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowfixtures"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
@@ -115,7 +117,7 @@ func startPublicationFixture(t *testing.T, input publicationFixtureCase, source 
 	}
 	h := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{
 		Prefix: "nf-fixture-publication", Env: environment,
-		TestRouteMode:    httptestx.TestRouteModeHarnessOwned,
+		TestRouteMode:    appserver.TestRouteModeHarnessOwned,
 		AdditionalRoutes: controls.Contribution().Routes,
 		ConfigureRuntime: func(o *server.Options) {
 			o.NetworkFlowComposition = publicationComposition{Controls: controls, now: now, source: sourceChange, configure: configure}
@@ -139,7 +141,7 @@ func startPublicationFixture(t *testing.T, input publicationFixtureCase, source 
 		VALUES ($1,'IR-NF-FIXTURE','ir-nf-fixture','Network Flow fixture','active',$2,$2,$3,$3)`, incidentID, actorID, now); err != nil {
 		t.Fatal(err)
 	}
-	appsupport.SeedMembershipSQL(t, h.DB, incidentID, actorID, "admin", actorID)
+	storesupport.SeedMembershipSQL(t, h.DB, incidentID, actorID, "admin", actorID)
 	runtime.addSource(input, source)
 	return runtime
 }

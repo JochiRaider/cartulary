@@ -15,18 +15,19 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/workbookassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestCoordinationSourceAtomicCreation(t *testing.T) {
 	ctx := context.Background()
-	h := appsupport.StartStore(t, "coordination-source-atomic")
+	h := storesupport.StartStore(t, "coordination-source-atomic")
 	actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "coordination@example.test", DisplayName: "Coordination Author"})
-	incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "coordination-incident", "IR-CCA", "Coordination")
-	facade, err := workbookassembly.NewArtifactMutationContribution(h.DB, conflicttest.NewCodec("coordination"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), appsupport.ArtifactProjectionRows(h.DB), appsupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
+	incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "coordination-incident", "IR-CCA", "Coordination")
+	facade, err := workbookassembly.NewArtifactMutationContribution(h.DB, conflicttest.NewCodec("coordination"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), workbooksupport.ArtifactProjectionRows(h.DB), workbooksupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		}
 	})
 	t.Run("invalid foreign deleted and unsupported source fail atomically", func(t *testing.T) {
-		foreign := appsupport.CreateIncidentInStore(t, h.DB, actor, "coordination-foreign", "IR-CCA-FOREIGN", "Foreign")
+		foreign := storesupport.CreateIncidentInStore(t, h.DB, actor, "coordination-foreign", "IR-CCA-FOREIGN", "Foreign")
 		foreignSource := seedLinkedNoteSource(t, h, foreign.ID, actor.ID, "timeline_event", now)
 		deleted := seedLinkedNoteSource(t, h, incident.ID, actor.ID, "timeline_event", now)
 		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, deleted, now, actor.ID); err != nil {

@@ -24,13 +24,14 @@ import (
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-i-7-06-indicator-child-rollback", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-i-7-06-indicator-child-rollback", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, _ := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-I706")
 	var clockBase time.Time
@@ -38,7 +39,7 @@ func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	applicationNow := clockBase
-	httptestx.SetClockFixed(t, harness.Server, applicationNow)
+	appserver.SetClockFixed(t, harness.Server, applicationNow)
 	application, err := indicators.NewApplication(indicators.ApplicationDependencies{
 		ReferencePacks:  referencefixture.IndicatorRegistry{},
 		Postgres:        harness.Pool,
@@ -116,7 +117,7 @@ func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
 		// The jump stays below the 45 s socket heartbeat timeout, measured from the
 		// fixed clock the socket connected under.
 		rolledBackAt := createdAt.Add(10 * time.Second)
-		httptestx.SetClockFixed(t, harness.Server, rolledBackAt)
+		appserver.SetClockFixed(t, harness.Server, rolledBackAt)
 		body := map[string]any{
 			"base_row_version": 2,
 			"client_txn_id":    "txn-i-7-06-observation-create-rollback",
@@ -170,7 +171,7 @@ func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
 		indicatorID := seedIndicatorChildRecord(t, harness.DB, incidentID, actorID, "resolve")
 		createdAt := clockBase.Add(3 * time.Minute)
 		applicationNow = createdAt
-		httptestx.SetClockFixed(t, harness.Server, applicationNow)
+		appserver.SetClockFixed(t, harness.Server, applicationNow)
 		created, err := application.CreateIndicatorObservation(context.Background(), actor.ID, indicatorChildObservationParams(
 			incidentID, sourceID, "timeline.activity_synopsis_text", nil, "txn-i-7-06-observation-unresolved",
 		))
@@ -195,7 +196,7 @@ func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
 			_ = historyItemForChangeSetTarget(t, harness, login, recordID, changeSetID, "indicator_observation", observation.ObservationID.String())
 		}
 		ref := historyEntryRefForTarget(t, harness, login, indicatorID, "indicator_observation", observation.ObservationID.String())
-		httptestx.SetClockFixed(t, harness.Server, createdAt.Add(2*time.Minute))
+		appserver.SetClockFixed(t, harness.Server, createdAt.Add(2*time.Minute))
 		payload := httptestx.RequireSuccessEnvelope(t, rollbackRecord(t, harness, login, indicatorID, map[string]any{
 			"base_row_version": 2,
 			"client_txn_id":    "txn-i-7-06-observation-resolve-rollback",
@@ -220,7 +221,7 @@ func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
 		newIndicatorID := seedIndicatorChildRecord(t, harness.DB, incidentID, actorID, "reresolve-new")
 		createdAt := clockBase.Add(6 * time.Minute)
 		applicationNow = createdAt
-		httptestx.SetClockFixed(t, harness.Server, applicationNow)
+		appserver.SetClockFixed(t, harness.Server, applicationNow)
 		created, err := application.CreateIndicatorObservation(context.Background(), actor.ID, indicatorChildObservationParams(
 			incidentID, sourceID, "timeline.activity_synopsis_text", &oldIndicatorID, "txn-i-7-06-observation-reresolve-create",
 		))
@@ -248,7 +249,7 @@ func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
 			t.Fatal("re-resolution did not move active aggregate effects to the new Indicator")
 		}
 		ref := historyEntryRefForTarget(t, harness, login, newIndicatorID, "indicator_observation", observation.ObservationID.String())
-		httptestx.SetClockFixed(t, harness.Server, createdAt.Add(2*time.Minute))
+		appserver.SetClockFixed(t, harness.Server, createdAt.Add(2*time.Minute))
 		payload := httptestx.RequireSuccessEnvelope(t, rollbackRecord(t, harness, login, newIndicatorID, map[string]any{
 			"base_row_version": 2,
 			"client_txn_id":    "txn-i-7-06-observation-reresolve-rollback",

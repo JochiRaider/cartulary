@@ -19,6 +19,15 @@ function writable(directory: string): void {
     if (entry.isDirectory()) writable(path.join(directory, entry.name));
 }
 
+// Copies the admitted corpus versions, the row's declared fixture roots, and
+// nothing beside them.
+function copyCorpus(root: string, destination: string) {
+  for (const version of ["ir-incident/v1", "network-flow-orientation/v1"])
+    cpSync(path.join(root, version), path.join(destination, version), {
+      recursive: true,
+    });
+}
+
 it("IR fixture admission verifies the shared originals and dependencies before browser setup", async () => {
   const root = fileURLToPath(new URL("../../../../fixtures/", import.meta.url));
   const workspace = mkdtempSync(path.join(tmpdir(), "cartulary-ir-admission-"));
@@ -44,16 +53,18 @@ it("IR fixture admission verifies the shared originals and dependencies before b
       "network-flow-orientation/v1/day2.csv",
     ]) {
       const fixtures = path.join(workspace, "changed");
-      for (const owner of ["ir-incident", "network-flow-orientation"])
-        cpSync(path.join(root, owner), path.join(fixtures, owner), {
-          recursive: true,
-        });
+      copyCorpus(root, fixtures);
       writeFileSync(path.join(fixtures, member), "tampered");
       const destination = path.join(workspace, "rejected");
       await expect(admitIRCorpus(destination, fixtures)).rejects.toThrow();
       expect(existsSync(destination)).toBe(false);
       rmSync(fixtures, { recursive: true });
     }
+    // Each tampered copy above is rejected for its change only if an
+    // unchanged copy is a complete corpus.
+    const unchanged = path.join(workspace, "unchanged");
+    copyCorpus(root, unchanged);
+    await admitIRCorpus(path.join(workspace, "copied"), unchanged);
   } finally {
     writable(workspace);
     rmSync(workspace, { recursive: true });

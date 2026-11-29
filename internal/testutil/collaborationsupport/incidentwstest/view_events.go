@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 
 	platformws "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	collabtestprotocol "github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/protocoltest"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 type ExtensionResourceChangeExpectation struct {
@@ -27,7 +27,7 @@ type ExtensionResourceChangeExpectation struct {
 
 func ConnectViewSocket(
 	t testing.TB,
-	server *httptestx.Server,
+	server *appserver.Server,
 	incidentID string,
 	viewSchemaID string,
 	sessionToken string,
@@ -54,7 +54,7 @@ func ConnectViewSocket(
 
 func ConnectExtensionWorkspaceSocket(
 	t testing.TB,
-	server *httptestx.Server,
+	server *appserver.Server,
 	incidentID string,
 	extensionProfileID string,
 	workspaceKey string,

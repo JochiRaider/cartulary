@@ -3,9 +3,10 @@ package recovery
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestPublicRouteAbsenceStaticInventory_Unit(t *testing.T) {
@@ -18,10 +19,10 @@ func TestPublicRouteAbsenceStaticInventory_Unit(t *testing.T) {
 		"/ws/v1/restore-verifications",
 	}
 	scanRoots := []string{
-		filepath.Join(repoRoot(), "cmd", "server"),
-		filepath.Join(repoRoot(), "internal", "app"),
-		filepath.Join(repoRoot(), "internal", "modules"),
-		filepath.Join(repoRoot(), "internal", "platform", "httpapi"),
+		checkout.Path(t, "cmd/server"),
+		checkout.Path(t, "internal/app"),
+		checkout.Path(t, "internal/modules"),
+		checkout.Path(t, "internal/platform/httpapi"),
 	}
 	for _, root := range scanRoots {
 		root := root
@@ -49,9 +50,4 @@ func TestPublicRouteAbsenceStaticInventory_Unit(t *testing.T) {
 			t.Fatalf("scan route inventory root %s: %v", root, err)
 		}
 	}
-}
-
-func repoRoot() string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "..")
 }

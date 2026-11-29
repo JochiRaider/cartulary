@@ -4,9 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestFieldResolverCatalogRejectsDuplicateMissingAndInvalidProviders(t *testing.T) {
@@ -85,11 +86,7 @@ func TestFieldResolverCatalogIsImmutableAndFailClosed(t *testing.T) {
 
 func TestConflictWindowProductionSourcesDoNotReadGlobalViewSchemaRegistry(t *testing.T) {
 	t.Parallel()
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve current source path")
-	}
-	directory := filepath.Dir(currentFile)
+	directory := checkout.Path(t, "internal/modules/revisions/conflicts")
 	targets := []string{
 		filepath.Join(directory, "field_resolver.go"),
 		filepath.Join(directory, "revision_window_reader.go"),

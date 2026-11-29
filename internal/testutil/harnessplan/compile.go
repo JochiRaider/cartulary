@@ -22,6 +22,10 @@ var ErrSelection = errors.New("invalid harness selection")
 // allocates exactly the cluster the plan accounts for.
 const clusterKeyEnvironment = "CARTULARY_POSTGRES_CLUSTER_KEY"
 
+// rowRunner is the JavaScript row runner, which runs Vitest and shell rows.
+// It takes no arguments: the runtime hands it its unit's row bindings.
+const rowRunner = "tools/harness/execution/runners/row-runner-cli.mjs"
+
 // Selection names what to compile: catalog rows and operations or private
 // target unions. Preparation resolves public commands, owner slices and
 // command inputs into this form.
@@ -434,19 +438,17 @@ func (c *compiler) operation(id string, stack []string) (string, error) {
 		}
 	}
 	if rows := c.shellRows[id]; len(rows) != 0 {
-		ids := make([]string, len(rows))
-		for i, row := range rows {
+		for _, row := range rows {
 			if row.ResourceProfileID != policy.ResourceProfileID {
 				return "", fmt.Errorf("%w: shell row %s resource profile %s disagrees with operation %s policy %s", ErrSelection, row.RowID, row.ResourceProfileID, id, policy.ResourceProfileID)
 			}
-			ids[i] = row.RowID
-			unit.RowBindings = append(unit.RowBindings, RowBinding{RowID: row.RowID, Runner: RunnerShell})
+			unit.RowBindings = append(unit.RowBindings, RowBinding{RowID: row.RowID, Runner: RunnerShell, Selectors: []string{id}})
 			unit.EvidenceOutputs = append(unit.EvidenceOutputs, "rows/"+row.RowID+".json")
 		}
 		if len(rows) == 1 {
 			unit.OwnerID = rows[0].OwnerID
 		}
-		unit.Command.Args = []string{"tools/harness/execution/runners/row-runner-cli.mjs", "--row-ids", strings.Join(ids, ",")}
+		unit.Command.Args = []string{rowRunner}
 	}
 	c.lock(unit, policy.ResourceProfileID)
 	c.units[unitID] = unit
@@ -548,7 +550,9 @@ type contract struct {
 	Race                  bool
 	// Alone is set for rows that need a process of their own: process
 	// isolation, a managed process, an explicit execution context, or
-	// measurement, which is exempt from the packing bound.
+	// measurement, which is exempt from the packing bound. A row exception
+	// is also alone, so its key and its place outside the boundary do not
+	// become those of the rows it would share a unit with.
 	Alone string
 }
 
@@ -584,7 +588,7 @@ func (c *compiler) contract(row *Row) (contract, error) {
 	if context, ok := c.in.Owner.RowExecutionContexts[row.RowID]; ok {
 		result.CPUTokens, result.CachePolicy, result.Race, result.Alone = context.CPUTokens, context.CachePolicy, context.GoRace, row.RowID
 	}
-	if row.ProcessIsolation == "exclusive" || row.FixtureCapability == "managed_process" || row.EvidenceClass == "measurement" {
+	if row.ProcessIsolation == "exclusive" || row.FixtureCapability == "managed_process" || row.EvidenceClass == "measurement" || c.in.Cache.exceptionRow(row.RowID) {
 		result.Alone = row.RowID
 	}
 	return result, nil
@@ -787,20 +791,24 @@ func (c *compiler) runnerUnit(id string, stack []string) (string, error) {
 		ServiceDependencies: contract.ServiceDependencies, PostgresIsolation: contract.PostgresIsolation, CachePolicy: contract.CachePolicy,
 		TimeoutMS: c.timeout(contract.ResourceProfileID), RuntimeBinaryIDs: contract.RuntimeBinaryIDs,
 		FailurePolicy: FailurePolicy{BlockDescendants: true}, EstimatedWorkMS: policy.StartupMS + work + policy.CleanupMS,
-		Command: Command{Executable: "node", Args: []string{"tools/harness/execution/runners/row-runner-cli.mjs", "--row-ids", strings.Join(rowIDs, ",")}, Environment: environment},
+		Command: Command{Executable: "node", Args: []string{rowRunner}, Environment: environment},
 	}
-	selectors := map[string][]string{}
 	if contract.Runner == RunnerGo {
 		if unit.Command, err = c.goCommand(contract, rows, claims["cpu"], environment); err != nil {
 			return "", err
 		}
-		for _, row := range rows {
-			selectors[row.RowID] = slices.Clone(row.Selector.Tests)
-		}
 	}
-	for _, row := range rowIDs {
-		unit.RowBindings = append(unit.RowBindings, RowBinding{RowID: row, Runner: contract.Runner, Selectors: selectors[row]})
-		unit.EvidenceOutputs = append(unit.EvidenceOutputs, "rows/"+row+".json")
+	for _, rowID := range rowIDs {
+		row := c.rows[rowID]
+		binding := RowBinding{RowID: rowID, Runner: contract.Runner}
+		switch contract.Runner {
+		case RunnerGo:
+			binding.Selectors = slices.Clone(row.Selector.Tests)
+		case RunnerVitest:
+			binding.Selectors, binding.ProjectID, binding.File = slices.Clone(row.Selector.Titles), row.Selector.ProjectID, row.Selector.File
+		}
+		unit.RowBindings = append(unit.RowBindings, binding)
+		unit.EvidenceOutputs = append(unit.EvidenceOutputs, "rows/"+rowID+".json")
 	}
 	c.lock(unit, contract.ResourceProfileID)
 	c.units[id] = unit

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -20,6 +19,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/listquery"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestAdministrativeAuditHTTPListContractIsScopeCorrectAndNormalized(t *testing.T) {
@@ -228,11 +228,7 @@ func TestAdministrativeAuditRawProjectionPairMustMatch(t *testing.T) {
 }
 
 func TestProductionAuditWritesUseAdministrativeAuditBoundary(t *testing.T) {
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve current test path")
-	}
-	root := filepath.Clean(filepath.Join(filepath.Dir(currentFile), "..", "..", ".."))
+	root := checkout.Root(t)
 	internalRoot := filepath.Join(root, "internal")
 	writes := []string{"INSERT INTO deployment_admin_audit_events", "INSERT INTO administrative_audit_projections"}
 	owner, err := os.ReadFile(filepath.Join(root, "internal", "platform", "administrativeaudit", "audit.go"))

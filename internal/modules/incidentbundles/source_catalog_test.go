@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 	"os"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -617,7 +618,8 @@ func assertSavedViewsCatalogProjection(t *testing.T, descriptors []sourceport.De
 
 func readContractJSON(t *testing.T, name string, target any) {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "contracts", "incident-bundles", name)
+	//cartulary:reads contracts/incident-bundles
+	path := checkout.Path(t, "contracts", "incident-bundles", name)
 	payload, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)

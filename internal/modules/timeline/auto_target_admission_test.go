@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -24,7 +25,7 @@ import (
 )
 
 func exerciseTimelineAutoTargetAdmission(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-auto-admission", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-auto-admission", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	data := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "admission-incident", "incident_key": "IR-AUTO-ADMIT", "title": "Auto target admission"})
 	incident := uuid.MustParse(data["incident_id"].(string))

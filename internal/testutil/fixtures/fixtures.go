@@ -3,12 +3,21 @@ package fixtures
 import (
 	"os"
 	"path/filepath"
-	"runtime"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
+// Dir is the directory of the shared fixture files, which lie beside this
+// file. Every unit that compiles this package may read them, and its cache
+// key holds them. It panics outside a checkout.
+//
+//cartulary:reads internal/testutil/fixtures
 func Dir() string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Dir(file)
+	root, err := checkout.Find()
+	if err != nil {
+		panic(err)
+	}
+	return checkout.Join(root, "internal/testutil/fixtures")
 }
 
 func Path(parts ...string) string {

@@ -17,6 +17,7 @@ describe("Incident membership audit query", () => {
     const owner = JSON.parse(
       readFileSync(
         new URL(
+          //cartulary:reads contracts/openapi-source/owners/module.incidents/openapi.json
           "../../../../contracts/openapi-source/owners/module.incidents/openapi.json",
           import.meta.url,
         ),

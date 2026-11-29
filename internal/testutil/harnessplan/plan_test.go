@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 )
 
 func TestPlanAssembly(t *testing.T) {
-	inputs, err := Load(repositoryRoot(t))
+	inputs, err := Load(checkout.Root(t))
 	if err != nil {
 		t.Fatal(err)
 	}

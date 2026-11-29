@@ -19,19 +19,20 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func exerciseContextualNoteSourceLock(t *testing.T) {
-	h := appsupport.StartStore(t, "context-note-source-lock")
+	h := storesupport.StartStore(t, "context-note-source-lock")
 	actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "note-source-lock@example.test", DisplayName: "Note source lock"})
-	incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "note-source-lock-incident", "IR-NOTE-SOURCE-LOCK", "Note source lock")
+	incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "note-source-lock-incident", "IR-NOTE-SOURCE-LOCK", "Note source lock")
 	source := uuid.New()
 	entitytest.SeedHostRecord(t, h.DB, incident.ID, actor.ID, source, "Context host", "context-host-lock", "", "")
-	facade, err := workbookassembly.NewArtifactMutationContribution(h.DB, conflicttest.NewCodec("context-note-source-lock"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), appsupport.ArtifactProjectionRows(h.DB), appsupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
+	facade, err := workbookassembly.NewArtifactMutationContribution(h.DB, conflicttest.NewCodec("context-note-source-lock"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), workbooksupport.ArtifactProjectionRows(h.DB), workbooksupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,16 +206,16 @@ func (row noteSourceGateRow) Scan(dest ...any) error {
 }
 
 func exerciseContextualNoteWriterOverlap(t *testing.T) {
-	h := appsupport.StartStore(t, "context-note-overlap")
+	h := storesupport.StartStore(t, "context-note-overlap")
 	actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "note-overlap@example.test", DisplayName: "Note overlap"})
-	incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "note-overlap-incident", "IR-NOTE-OVERLAP", "Note overlap")
+	incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "note-overlap-incident", "IR-NOTE-OVERLAP", "Note overlap")
 	source := uuid.New()
 	entitytest.SeedHostRecord(t, h.DB, incident.ID, actor.ID, source, "Shared context", "shared-context", "", "")
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	release := make(chan struct{})
 	db := &noteSourceGateDB{DB: h.DB, source: source, begun: make(chan int32, 2), arrived: make(chan int32, 2), release: release}
-	facade, err := workbookassembly.NewArtifactMutationContribution(db, conflicttest.NewCodec("context-note-overlap"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), appsupport.ArtifactProjectionRows(h.DB), appsupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
+	facade, err := workbookassembly.NewArtifactMutationContribution(db, conflicttest.NewCodec("context-note-overlap"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), workbooksupport.ArtifactProjectionRows(h.DB), workbooksupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -36,6 +36,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/workbookprobe"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
@@ -643,8 +644,12 @@ func stringAt(value map[string]any, path ...string) (string, error) {
 }
 
 func targetConfig(root string, origin string, runtimeEnv map[string]string) (configassembly.Loaded, error) {
+	repository, err := checkout.Find()
+	if err != nil {
+		return configassembly.Loaded{}, err
+	}
 	env := map[string]string{
-		"CARTULARY__SNAPSHOT_REPORTING__RUNTIME_RECEIPT_PATH":         filepath.Clean(fixtures.Path("../../..", "build/report-renderer/installation.json")),
+		"CARTULARY__SNAPSHOT_REPORTING__RUNTIME_RECEIPT_PATH":         checkout.Join(repository, "build/report-renderer/installation.json"),
 		"CARTULARY__APPLICATION__PUBLIC_ORIGIN":                       origin,
 		"CARTULARY__ROOTS__DATABASE_STORAGE__PATH":                    filepath.Join(root, "database-storage"),
 		"CARTULARY__ROOTS__OBJECT_STORAGE__PATH":                      filepath.Join(root, "object-storage"),

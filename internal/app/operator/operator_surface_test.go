@@ -7,18 +7,15 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestOperatorExportedSurfaceIsCompositionOnly(t *testing.T) {
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve operator package path")
-	}
-	operatorDir := filepath.Dir(currentFile)
+	operatorDir := checkout.Path(t, "internal/app/operator")
 	assertOperatorExportedSurface(t, operatorDir, []string{"RunOperatorCLIContext"})
 	assertOperatorExportedSurface(
 		t,

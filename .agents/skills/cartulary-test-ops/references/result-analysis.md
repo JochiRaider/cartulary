@@ -17,6 +17,12 @@ current closure through recency alone. A passing targeted selection can complete
 ordinary change verification; report its selected scope without claiming a full
 owner/check/release pass. A cache hit is not fresh execution or a timing sample.
 
+To see why units of a run missed the cache, compare its plan with an earlier
+run's: `make explain-run RESULTS_DIR=<run-dir> DETAIL=cache
+COMPARE_RESULTS_DIR=<earlier-run-dir>`. It names each miss's cause and the
+changed paths. The earlier run must have planned with the cache on. To see what
+a change would re-run before running it, use `make cache-impact`.
+
 Before treating an apparently missing projection as missing execution, inspect
 the exact retained target summaries and compare the current plan's complete
 projection membership. Older diagnostic plans could omit a visual child that
@@ -32,10 +38,14 @@ unperformed audit or relax source, graph, command, row, cleanup or scan admissio
 | `STACK_TRACE_ERROR` without original cause | Cause unresolved; do not invent an assertion, race, or timeout. |
 | Playwright per-test timeout | Preserve its product-assertion classification; do not apply the Vitest rule. |
 | Readiness failure before execution | Investigate current-run infrastructure/setup diagnostics, not an unexecuted assertion. |
+| Object-store readiness failure | Read `extensions["cartulary.object_store_readiness"]` in the suite's `service-scope.json`. `store_contact=never` with `store_listener=absent` means the store never listened; `never` with `present` means the published port did not reach it; `made` means the store answered and its probes then failed. `cleanup_outcome` is the probe object only; the container is `lane_cleanup_outcome`. A replaced container shows as `object_store.startup.retry_count` above zero, with the reason in the first attempt's `message`. |
 | Consuming-cohort preparation/reset failure | Follow the canonical cohort, lease and phase evidence. Selected cases that never started are unexecuted; an absent runner report alone does not prove preparation failed. |
 | Product failure plus cleanup failure | Preserve primary failure and report cleanup separately. |
 | Dependency-skipped rows | Missing execution caused by a failed dependency, not additional independent root failures. |
 | Pass summary while command still runs | Later finalization/retained scanning can still fail. |
+| `[READ-BOUNDARY] unit=… refused=…` in a unit log, or a permission error on a repository file | The unit ran confined to the files its cache key holds and read one it does not hold. The input is undeclared; the file's permissions are not the cause. Declare it beside the reading code with a `//cartulary:reads <repository path>` line comment (Go, JavaScript or TypeScript), or with the row's `fixture_input_roots` for a fixture corpus only that row reads. A row that reads the whole checkout is registered as a `whole_repository` row exception in `tools/harness_cache_registry.json`. |
+| A Go build error that repeats a permission error after the input was declared | Go's package index memoized the refusal. Change the modification time of the named file, then rerun. |
+| `harnessconfine:` line and exit code 125 | The confine launcher could not apply the boundary or start the unit; the unit did not run. |
 
 Use existing normalization rather than regex classification. If a schema lacks
 an exit-code field, report unavailable unless an existing owning normalization

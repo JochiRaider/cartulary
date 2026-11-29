@@ -6,17 +6,19 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	extensiondeadline "github.com/JochiRaider/cartulary/internal/modules/extensions/deadline"
-	"github.com/JochiRaider/cartulary/internal/platform/jobs/jobcontract"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	extensiondeadline "github.com/JochiRaider/cartulary/internal/modules/extensions/deadline"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/jobcontract"
+
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/extensionstore"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/google/uuid"
@@ -507,7 +509,8 @@ func newCanonicalCoordinatorFixture(t *testing.T, name string) canonicalCoordina
 	}
 	t.Cleanup(pool.Close)
 	var vector signedCoordinatorVector
-	data, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/signed-container.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/signed-container.v1.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/signed-container.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

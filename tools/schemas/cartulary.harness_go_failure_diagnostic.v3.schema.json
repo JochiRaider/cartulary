@@ -20,7 +20,7 @@
         {
           "allOf": [
             {
-              "$ref": "cartulary.harness_test_failure.v4"
+              "$ref": "cartulary.harness_test_failure.v5"
             },
             {
               "properties": {
@@ -39,7 +39,7 @@
       "items": {
         "allOf": [
           {
-            "$ref": "cartulary.harness_test_failure.v4"
+            "$ref": "cartulary.harness_test_failure.v5"
           },
           {
             "properties": {

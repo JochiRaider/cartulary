@@ -18,6 +18,7 @@ function assertSortedUnique(values, label) {
 }
 
 export function validatePostgresFixturePolicy(root, rows) {
+  //cartulary:reads tools/postgres_fixture_policy_registry.json
   const relative = "tools/postgres_fixture_policy_registry.json";
   const policyPath = path.resolve(root, relative);
   const registry = readExecutableRepositoryJSON(root, relative);

@@ -6,11 +6,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	extensiondeadline "github.com/JochiRaider/cartulary/internal/modules/extensions/deadline"
 	"io"
 	"os"
 	"strings"
 	"testing"
+
+	extensiondeadline "github.com/JochiRaider/cartulary/internal/modules/extensions/deadline"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 )
@@ -51,7 +53,8 @@ func testPortableInputAdmission(t *testing.T) {
 	t.Run("dependency scheduling", testPortableVerificationOrder)
 	t.Run("shared parent execution deadline", testPortableExecutionDeadline)
 	t.Helper()
-	raw, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/portable-input.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-input.v1.json
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-input.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

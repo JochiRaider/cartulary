@@ -26,14 +26,16 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestSavedViewCreateDefaults_Unit(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-savedviews-u-8-02", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-savedviews-u-8-02", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-u-8-02-incident",
@@ -367,7 +369,7 @@ func TestSavedViewCreateDefaults_Unit(t *testing.T) {
 
 func TestSavedViewCreateEvolvesAdditiveHiddenFields_Unit(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-savedviews-layout-evolution-u-8-02", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-savedviews-layout-evolution-u-8-02", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-layout-evolution-incident",
@@ -434,7 +436,7 @@ func TestSavedViewSystemFixtureRouteUnavailableByDefault_Unit(t *testing.T) {
 		"layout_json":    map[string]any{},
 	}
 
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "savedviews-system-fixture-unregistered", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "savedviews-system-fixture-unregistered", TestRouteMode: appserver.TestRouteModeDisabled})
 	unregisteredResp := httptestx.DoJSON(
 		t, http.DefaultClient,
 		http.MethodPost,
@@ -450,7 +452,7 @@ func TestSavedViewSystemFixtureRoute_Unit(t *testing.T) {
 	harness := runtime.StartServer(t, appsupport.ServerOptions{
 		Prefix:           "savedviews-system-fixture",
 		AdditionalRoutes: []httpapi.RouteRegistrar{savedviews.RegisterTestRoutes()},
-		TestRouteMode:    httptestx.TestRouteModeHarnessOwned,
+		TestRouteMode:    appserver.TestRouteModeHarnessOwned,
 	})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -592,7 +594,7 @@ func TestSavedViewPatchContract_Unit(t *testing.T) {
 
 	incidentID := incident.Incident.ID
 	owner := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "saved_view_query-u804-owner@example.test", DisplayName: "SavedViewQuery U804 Owner"})
-	appsupport.CreateMembershipInStore(
+	storesupport.CreateMembershipInStore(
 		t, harness.DB, admin, incidentID, owner,
 		"txn-saved_view_query-u-8-04-owner-membership", "viewer",
 	)
@@ -694,7 +696,7 @@ func TestSavedViewPatchContract_Unit(t *testing.T) {
 
 func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-savedviews-i-8-01", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-savedviews-i-8-01", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-i-8-01-incident",
@@ -702,7 +704,7 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 		"title":         "Workbook query saved-view lifecycle",
 	})
 	incidentID := incident["incident_id"].(string)
-	incidentUUID := appsupport.MustUUID(t, incidentID)
+	incidentUUID := storesupport.MustUUID(t, incidentID)
 	adminUUID := adminID
 
 	ownerID := flowtest.SeedLocalUserFlags(t, harness.DB, "saved_view_query-i801-owner@example.test", "SavedViewQuery I801 Owner", "SavedViewQueryI801Owner1!", false, false, true)
@@ -714,8 +716,8 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 
 	timelineOne := timelineroutetest.CreateRow(t, harness.Server, adminLogin, incidentID, map[string]any{"client_txn_id": "txn-saved_view_query-i-8-01-row-one", "timeline.activity_synopsis_text": "Saved-view delete keeps records"})
 	timelineTwo := timelineroutetest.CreateRow(t, harness.Server, adminLogin, incidentID, map[string]any{"client_txn_id": "txn-saved_view_query-i-8-01-row-two", "timeline.activity_synopsis_text": "Saved-view delete keeps linked records"})
-	recordOneID := appsupport.MustUUID(t, timelineOne["row"].(map[string]any)["record_id"].(string))
-	recordTwoID := appsupport.MustUUID(t, timelineTwo["row"].(map[string]any)["record_id"].(string))
+	recordOneID := storesupport.MustUUID(t, timelineOne["row"].(map[string]any)["record_id"].(string))
+	recordTwoID := storesupport.MustUUID(t, timelineTwo["row"].(map[string]any)["record_id"].(string))
 	linktest.SeedRecordLink(t, harness.DB, incidentUUID, adminUUID, uuid.MustParse("00000000-0000-0000-0000-000000008151"), recordOneID, recordTwoID, "references_record", "manual", nil)
 	linktest.SeedRecordTag(t, harness.DB, incidentUUID, adminUUID, uuid.MustParse("00000000-0000-0000-0000-000000008152"), recordOneID, "saved-view-filter")
 	evidenceResp := httptestx.DoJSON(
@@ -729,7 +731,7 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 	httptestx.RequireSuccessEnvelope(t, evidenceResp, http.StatusCreated)
 
 	beforeCounts := savedViewUnderlyingCounts(t, harness.DB, incidentID)
-	httptestx.SetClockFixed(t, harness.Server, time.Date(2026, 5, 14, 15, 0, 0, 0, time.UTC))
+	appserver.SetClockFixed(t, harness.Server, time.Date(2026, 5, 14, 15, 0, 0, 0, time.UTC))
 	created := createSavedViewHTTP(t, harness.Server.HTTP.URL, incidentID, ownerLogin.Session, ownerLogin.CSRF, map[string]any{
 		"view_schema_id": timeline.TimelineViewSchemaID,
 		"display_name":   "  Owner private  ",
@@ -741,7 +743,7 @@ func TestSavedViewLifecyclePersistence_Integration(t *testing.T) {
 	requireCanonicalQueryJSON(t, created["query_json"].(map[string]any), nil)
 	requireDefaultLayoutJSON(t, created["layout_json"].(map[string]any))
 
-	httptestx.SetClockFixed(t, harness.Server, time.Date(2026, 5, 14, 15, 5, 0, 0, time.UTC))
+	appserver.SetClockFixed(t, harness.Server, time.Date(2026, 5, 14, 15, 5, 0, 0, time.UTC))
 	patched := patchSavedViewHTTP(t, harness.Server.HTTP.URL, incidentID, created["saved_view_id"].(string), ownerLogin.Session, ownerLogin.CSRF, map[string]any{
 		"base_saved_view_version": int64FromResource(t, created, "saved_view_version"),
 		"display_name":            " Shared triage ",

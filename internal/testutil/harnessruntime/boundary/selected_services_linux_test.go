@@ -7,13 +7,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
@@ -21,8 +21,7 @@ import (
 // Exercise installed selection and service ownership with exact existing rows.
 // Docker unavailability is a setup failure, never a skipped assurance boundary.
 func TestNativeSelectedServiceLifecycle(t *testing.T) {
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
+	root := checkout.Root(t)
 	// Nested runs retain under this unit's own directory (TH-HARNESS-REQ-874).
 	unit, err := fixtureartifacts.SelectedUnitRoot()
 	if err != nil {

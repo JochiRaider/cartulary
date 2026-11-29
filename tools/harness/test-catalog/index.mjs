@@ -1,6 +1,5 @@
 export {
   loadTestCatalog,
-  loadSelectedTestRows,
   validateFixtureProfile,
   validateTestCatalog,
 } from "./test-catalog.mjs";

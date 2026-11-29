@@ -11,7 +11,7 @@ import test from "node:test";
 import { acquireHostAdmission, inheritedHostLease, processIdentityAlive } from "../../runtime/host-admission.mjs";
 import { runPrivateCapturedProcess } from "../../runtime/private-child-process.mjs";
 import { hostCapacity } from "../../runtime/harness-binary.mjs";
-import { atomicLocalFile, privateDirectory, readLocalFile } from "../../runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { ReviewBrowser } from "../ui-review/browser.mjs";
 import { schemaID, validate, ReviewFailure, failureMappings, limits } from "../ui-review/contract.mjs";
 import { inputPath } from "../ui-review/input-files.mjs";
@@ -95,14 +95,14 @@ test("private local reads reject links, permissive files and changed publication
   const root = mkdtempSync(path.join(os.tmpdir(), "cartulary-private-files-"));
   try {
     const file = path.join(root, "value.json"); atomicLocalFile(file, "first");
-    assert.equal(readLocalFile(file).toString(), "first");
+    assert.equal(readImmutableLocalFile(file).toString(), "first");
     assert.throws(() => atomicLocalFile(file, "overwrite"));
-    atomicLocalFile(file, "next", { replace: true }); assert.equal(readLocalFile(file).toString(), "next");
-    chmodSync(file, 0o644); assert.throws(() => readLocalFile(file)); chmodSync(file, 0o600);
-    const alias = path.join(root, "alias.json"); linkSync(file, alias); assert.throws(() => readLocalFile(file)); rmSync(alias);
-    symlinkSync(file, alias); assert.throws(() => readLocalFile(alias)); assert.throws(() => atomicLocalFile(alias, "bad", { replace: true }));
-    const linkedDirectory = path.join(root, "linked"); symlinkSync(root, linkedDirectory); assert.throws(() => readLocalFile(path.join(linkedDirectory, "value.json")));
-    assert.throws(() => readLocalFile(file, { maximum: 3 }));
+    atomicLocalFile(file, "next", { replace: true }); assert.equal(readImmutableLocalFile(file).toString(), "next");
+    chmodSync(file, 0o644); assert.throws(() => readImmutableLocalFile(file)); chmodSync(file, 0o600);
+    const alias = path.join(root, "alias.json"); linkSync(file, alias); assert.throws(() => readImmutableLocalFile(file)); rmSync(alias);
+    symlinkSync(file, alias); assert.throws(() => readImmutableLocalFile(alias)); assert.throws(() => atomicLocalFile(alias, "bad", { replace: true }));
+    const linkedDirectory = path.join(root, "linked"); symlinkSync(root, linkedDirectory); assert.throws(() => readImmutableLocalFile(path.join(linkedDirectory, "value.json")));
+    assert.throws(() => readImmutableLocalFile(file, { maximum: 3 }));
     assert.throws(() => inputPath("README.md", ".json"));
     assert.throws(() => inputPath("neutral.markdown", ".json"));
   } finally { rmSync(root, { recursive: true, force: true }); }
@@ -253,7 +253,7 @@ test("controller death is recovered from exact ownership and retains a failed te
     assert.ok(output.includes("UI review ready"));
     const locator = path.join(root, "death/ui-review/session.json"); const identity = JSON.parse(readFileSync(locator));
     const registry = path.join(os.tmpdir(), `cartulary-ui-review-${process.getuid()}`, `${identity.session_id.slice(9)}.json`);
-    const record = JSON.parse(readLocalFile(registry));
+    const record = JSON.parse(readImmutableLocalFile(registry));
     process.kill(record.process.pid, "SIGKILL");
     assert.equal(await ended, 2);
     const final = JSON.parse(readFileSync(locator)); assert.equal(final.state, "failed"); assert.ok(final.terminal_receipt);
@@ -283,7 +283,7 @@ for (const death of ["parent", "both"]) test(`${death} supervisor death permits 
     assert.equal(JSON.parse(control("ui-review-status").stdout).state, "ready");
     const identity = JSON.parse(readFileSync(locator));
     const registry = path.join(os.tmpdir(), `cartulary-ui-review-${process.getuid()}`, `${identity.session_id.slice(9)}.json`);
-    record = JSON.parse(readLocalFile(registry));
+    record = JSON.parse(readImmutableLocalFile(registry));
     const parent = Number(readFileSync(`/proc/${record.process.pid}/stat`, "utf8").split(") ").at(-1).split(" ")[1]);
     if (death === "both") { process.kill(parent, "SIGSTOP"); process.kill(record.process.pid, "SIGKILL"); }
     process.kill(parent, "SIGKILL"); await ended;

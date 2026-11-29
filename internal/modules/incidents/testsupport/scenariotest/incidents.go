@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
-func CreateIncident(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, body map[string]any) map[string]any {
+func CreateIncident(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, body map[string]any) map[string]any {
 	t.Helper()
 
 	resp := httptestx.DoJSON(
@@ -23,7 +24,7 @@ func CreateIncident(t testing.TB, server *httptestx.Server, actor authcookietest
 	return httptestx.RequireSuccessEnvelope(t, resp, http.StatusCreated)["data"].(map[string]any)
 }
 
-func PatchIncident(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, incidentID string, body map[string]any) map[string]any {
+func PatchIncident(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, incidentID string, body map[string]any) map[string]any {
 	t.Helper()
 
 	resp := httptestx.DoJSON(
@@ -37,7 +38,7 @@ func PatchIncident(t testing.TB, server *httptestx.Server, actor authcookietest.
 	return httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)["data"].(map[string]any)
 }
 
-func CreateMembership(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, incidentID string, body map[string]any) map[string]any {
+func CreateMembership(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, incidentID string, body map[string]any) map[string]any {
 	t.Helper()
 
 	resp := httptestx.DoJSON(
@@ -51,7 +52,7 @@ func CreateMembership(t testing.TB, server *httptestx.Server, actor authcookiete
 	return httptestx.RequireSuccessEnvelope(t, resp, http.StatusCreated)["data"].(map[string]any)
 }
 
-func PatchMembership(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, incidentID string, userID string, body map[string]any) map[string]any {
+func PatchMembership(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, incidentID string, userID string, body map[string]any) map[string]any {
 	t.Helper()
 
 	resp := httptestx.DoJSON(
@@ -65,7 +66,7 @@ func PatchMembership(t testing.TB, server *httptestx.Server, actor authcookietes
 	return httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)["data"].(map[string]any)
 }
 
-func DeleteMembership(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, incidentID string, userID string, body map[string]any) {
+func DeleteMembership(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, incidentID string, userID string, body map[string]any) {
 	t.Helper()
 
 	resp := httptestx.DoJSON(
@@ -79,7 +80,7 @@ func DeleteMembership(t testing.TB, server *httptestx.Server, actor authcookiete
 	httptestx.RequireNoContent(t, resp)
 }
 
-func CreateMembershipForUser(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, incidentID string, userID string, email string, role string) {
+func CreateMembershipForUser(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, incidentID string, userID string, email string, role string) {
 	t.Helper()
 
 	created := CreateMembership(t, server, actor, incidentID, map[string]any{
@@ -92,7 +93,7 @@ func CreateMembershipForUser(t testing.TB, server *httptestx.Server, actor authc
 	}
 }
 
-func UpdateMembershipRole(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, incidentID string, userID string, baseVersion int, role string) {
+func UpdateMembershipRole(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, incidentID string, userID string, baseVersion int, role string) {
 	t.Helper()
 
 	PatchMembership(t, server, actor, incidentID, userID, map[string]any{
@@ -101,7 +102,7 @@ func UpdateMembershipRole(t testing.TB, server *httptestx.Server, actor authcook
 	})
 }
 
-func DeleteMembershipVersion(t testing.TB, server *httptestx.Server, actor authcookietest.AuthCookies, incidentID string, userID string, baseVersion int64) {
+func DeleteMembershipVersion(t testing.TB, server *appserver.Server, actor authcookietest.AuthCookies, incidentID string, userID string, baseVersion int64) {
 	t.Helper()
 
 	DeleteMembership(t, server, actor, incidentID, userID, map[string]any{

@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
@@ -282,7 +284,8 @@ func runCanonicalProfileConsumer(t *testing.T, packKey string) {
 			continue
 		}
 		t.Run(name+" maximum identity", func(t *testing.T) {
-			data, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/profiles/" + name + "_boundary.v1.json")
+			//cartulary:reads contracts/reference-pack-fixtures/fixtures/profiles
+			data, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/profiles/"+name+"_boundary.v1.json"))
 			if err != nil {
 				t.Fatal(err)
 			}

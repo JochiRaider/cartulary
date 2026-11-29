@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -63,11 +63,11 @@ func TestCollectionReviewRouteResolve_Integration(t *testing.T) {
 		}},
 		{fieldKey: "comm_log.audience_party_ids", viewSchemaID: "cartulary.view.comm_log.v1", itemKind: "party_ref", valueKey: "party_id", arrange: func(t *testing.T) collectionReviewInput {
 			baseRow := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "txn-" + strings.ReplaceAll("comm_log.audience_party_ids", ".", "-") + "-base-party", "party.display_name": "base party", "party.party_kind": "person"})["row"].(map[string]any)
-			base := appsupport.MustUUID(t, baseRow["record_id"].(string))
+			base := storesupport.MustUUID(t, baseRow["record_id"].(string))
 			serverRow := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "txn-" + strings.ReplaceAll("comm_log.audience_party_ids", ".", "-") + "-server-party", "party.display_name": "server party", "party.party_kind": "person"})["row"].(map[string]any)
-			server := appsupport.MustUUID(t, serverRow["record_id"].(string))
+			server := storesupport.MustUUID(t, serverRow["record_id"].(string))
 			clientRow := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "txn-" + strings.ReplaceAll("comm_log.audience_party_ids", ".", "-") + "-client-party", "party.display_name": "client party", "party.party_kind": "person"})["row"].(map[string]any)
-			client := appsupport.MustUUID(t, clientRow["record_id"].(string))
+			client := storesupport.MustUUID(t, clientRow["record_id"].(string))
 			return collectionReviewInput{
 				create:        map[string]any{"comm_log.comm_type": "briefing", "comm_log.audience": "leadership", "comm_log.channel_or_meeting": "Bridge", "comm_log.summary": "Coordination update", "comm_log.audience_party_ids": collectionActions(addPartyRef(base))},
 				serverActions: collectionActions(addPartyRef(server)), clientActions: collectionActions(addPartyRef(client)),
@@ -76,11 +76,11 @@ func TestCollectionReviewRouteResolve_Integration(t *testing.T) {
 		}},
 		{fieldKey: "comm_log.attendee_party_ids", viewSchemaID: "cartulary.view.comm_log.v1", itemKind: "party_ref", valueKey: "party_id", arrange: func(t *testing.T) collectionReviewInput {
 			baseRow := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "txn-" + strings.ReplaceAll("comm_log.attendee_party_ids", ".", "-") + "-base-party", "party.display_name": "base party", "party.party_kind": "person"})["row"].(map[string]any)
-			base := appsupport.MustUUID(t, baseRow["record_id"].(string))
+			base := storesupport.MustUUID(t, baseRow["record_id"].(string))
 			serverRow := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "txn-" + strings.ReplaceAll("comm_log.attendee_party_ids", ".", "-") + "-server-party", "party.display_name": "server party", "party.party_kind": "person"})["row"].(map[string]any)
-			server := appsupport.MustUUID(t, serverRow["record_id"].(string))
+			server := storesupport.MustUUID(t, serverRow["record_id"].(string))
 			clientRow := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "txn-" + strings.ReplaceAll("comm_log.attendee_party_ids", ".", "-") + "-client-party", "party.display_name": "client party", "party.party_kind": "person"})["row"].(map[string]any)
-			client := appsupport.MustUUID(t, clientRow["record_id"].(string))
+			client := storesupport.MustUUID(t, clientRow["record_id"].(string))
 			return collectionReviewInput{
 				create:        map[string]any{"comm_log.comm_type": "briefing", "comm_log.audience": "leadership", "comm_log.channel_or_meeting": "Bridge", "comm_log.summary": "Coordination update", "comm_log.attendee_party_ids": collectionActions(addPartyRef(base))},
 				serverActions: collectionActions(addPartyRef(server)), clientActions: collectionActions(addPartyRef(client)),
@@ -206,7 +206,7 @@ func TestCollectionReviewRouteResolve_Integration(t *testing.T) {
 			txn := "txn-review-" + strings.NewReplacer(".", "-", "_", "-").Replace(tc.fieldKey)
 			input.create["client_txn_id"] = txn + "-create"
 			baseRow := requireWorkbookCreate(t, harness, login, incidentID, tc.viewSchemaID, input.create)["row"].(map[string]any)
-			recordID := appsupport.MustUUID(t, baseRow["record_id"].(string))
+			recordID := storesupport.MustUUID(t, baseRow["record_id"].(string))
 			baseVersion := int64(baseRow["row_version"].(float64))
 			requireCollectionReviewValue(t, cellMapValue(t, baseRow, tc.fieldKey), tc.itemKind, tc.valueKey, []string{input.baseValue})
 			requireLinkedRecordLabels(t, labels, cellMapValue(t, baseRow, tc.fieldKey))
@@ -344,7 +344,7 @@ func TestCollectionReviewUnavailableLinkedRecordLabel_Integration(t *testing.T) 
 			create := tc.create(base)
 			create["client_txn_id"] = txn + "-create"
 			baseRow := requireWorkbookCreate(t, harness, login, incidentID, tc.viewSchemaID, create)["row"].(map[string]any)
-			recordID := appsupport.MustUUID(t, baseRow["record_id"].(string))
+			recordID := storesupport.MustUUID(t, baseRow["record_id"].(string))
 			baseVersion := int64(baseRow["row_version"].(float64))
 			requireWorkbookPatch(t, harness, login, recordID, map[string]any{
 				"view_schema_id": tc.viewSchemaID, "base_row_version": baseVersion, "client_txn_id": txn + "-server",
@@ -407,7 +407,7 @@ func requireCollectionReviewValue(t testing.TB, value map[string]any, itemKind, 
 func TestCollectionMalformedActions_Integration(t *testing.T) {
 	harness, login, _, incidentID := ConflictFixture(t, "workbook-collection-malformed", "IR-WORKBOOK-COLLECTION-MALFORMED")
 	row := CreateNote(t, harness, login, incidentID, "txn-malformed-note", "Malformed collection", "Body")
-	recordID := appsupport.MustUUID(t, row["record_id"].(string))
+	recordID := storesupport.MustUUID(t, row["record_id"].(string))
 	for _, tc := range []struct {
 		name    string
 		payload any

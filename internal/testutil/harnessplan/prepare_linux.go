@@ -19,6 +19,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/goenv"
+	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
 )
 
 // Files preparation reads besides the planning inputs.
@@ -65,6 +66,12 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 	cacheMode := value(cacheModeInput, "normal")
 	if request.CacheMode != "" {
 		cacheMode = request.CacheMode
+	}
+	// A plan that leaves a reads directive out runs its units inside a
+	// narrower boundary to learn whether the directive is needed. Its
+	// results are evidence about the directive, never cache records.
+	if len(request.SuppressedReads) != 0 {
+		cacheMode = "off"
 	}
 	instrumentation := value(instrumentationModeInput, "off")
 	if request.InstrumentationMode != "" {
@@ -129,32 +136,83 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 	}
 	toolchainSum := sha256.Sum256(pins)
 	toolchainDigest := "sha256:" + hex.EncodeToString(toolchainSum[:])
-	var cache []CacheFact
-	var cacheInputs map[string][]int
+	// Closures are computed in every cache mode: they decide what a unit
+	// may read as well as what its key holds.
+	context := CacheContext{
+		ToolchainDigest: toolchainDigest, Platform: runtime.GOOS + "/" + runtime.GOARCH,
+		FIPSSelector: goEnvironment["GOFIPS140"], GoDebug: request.Environment["GODEBUG"], GoToolchain: goEnvironment["GOTOOLCHAIN"],
+		Go: goTool(request.Environment, goEnvironment), Suppressed: request.SuppressedReads,
+	}
+	cache, found, err := cacheFacts(root, in, graph, source.Inputs, context, source.Memoized)
+	if err != nil {
+		return nil, err
+	}
+	roots, err := outputRoots(root)
+	if err != nil {
+		return nil, err
+	}
+	boundary := readBoundary(in, graph, cache, found.inputs, found.unkeyed, roots)
+	cacheInputs, cacheOrigins := found.inputs, found.origins
 	if cacheMode == "off" {
 		reason := "mode_off"
+		cache, cacheInputs, cacheOrigins = nil, nil, nil
 		for _, unit := range graph.Sorted() {
 			cache = append(cache, CacheFact{UnitID: unit.ID, Reason: &reason})
 		}
-	} else {
-		environment := request.Environment
-		cache, cacheInputs, err = CacheFacts(root, in, graph, source.Inputs, CacheContext{
-			ToolchainDigest: toolchainDigest, Platform: runtime.GOOS + "/" + runtime.GOARCH,
-			FIPSSelector: goEnvironment["GOFIPS140"], GoDebug: environment["GODEBUG"], GoToolchain: goEnvironment["GOTOOLCHAIN"],
-		}, source.Memoized)
-		if err != nil {
-			return nil, err
-		}
 	}
-	return Assemble(in, graph, Invocation{
+	plan, err := Assemble(in, graph, Invocation{
 		RunID: runID, CommandID: resolved.entry.CommandID, Target: request.Target,
 		DeclaredInputs: declared, InputEnvironment: environment, BrowserLaneLimit: int(lanes),
 		Snapshot: snapshot, GoWorkerBudget: budget,
 		SourceInputs: source.Inputs, SourceCommit: source.Commit, SourceState: source.State,
 		ToolchainDigest: toolchainDigest, CacheMode: cacheMode,
 		InstrumentationMode: instrumentation, InstrumentationPolicy: policy,
-		Host: DetectHostProfile(), Bindings: bindings, Cache: cache, CacheInputs: cacheInputs, StartedAt: now, Projections: projections,
+		Host: DetectHostProfile(), Bindings: bindings, Cache: cache, CacheInputs: cacheInputs, CacheOrigins: cacheOrigins, ReadBoundary: boundary, StartedAt: now, Projections: projections,
 	})
+	if err != nil {
+		return nil, err
+	}
+	plan.planning = &planningState{root: root, in: in, context: context, memoize: source.Memoized}
+	return plan, nil
+}
+
+// goToolEnvironment are the caller's variables the Go command needs beside the
+// pinned Go environment: where programs, the user's caches and module
+// sources are found.
+var goToolEnvironment = []string{
+	"HOME", "PATH", "GOPATH", "GOPROXY", "GONOPROXY", "GONOSUMDB", "GONOSUMCHECK", "GOPRIVATE", "GOSUMDB", "GOINSECURE", "GOVCS",
+	"XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+}
+
+// goTool is the Go command as Go units run it: the bound executable, the
+// caches the run names, and the pinned Go environment last, so that a
+// caller's own Go settings never change what a package is built from.
+func goTool(environment, pinned map[string]string) gopackages.Tool {
+	executable := environment["GO"]
+	if executable == "" {
+		for _, directory := range filepath.SplitList(environment["PATH"]) {
+			candidate := filepath.Join(directory, "go")
+			if info, err := os.Stat(candidate); filepath.IsAbs(directory) && err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+				executable = candidate
+				break
+			}
+		}
+	}
+	var entries []string
+	for _, name := range goToolEnvironment {
+		if value, ok := environment[name]; ok {
+			entries = append(entries, name+"="+value)
+		}
+	}
+	for name, variable := range map[string]string{"GOCACHE": "GO_CACHE_DIR", "GOMODCACHE": "GO_MOD_CACHE_DIR", "GOTMPDIR": "GO_TMP_DIR"} {
+		if directory := environment[variable]; directory != "" {
+			entries = append(entries, name+"="+directory)
+		}
+	}
+	slices.Sort(entries)
+	// The Go command finds its own root, as a Go unit's does.
+	entries = append(append(entries, goenv.Entries(pinned)...), "GOROOT=")
+	return gopackages.Tool{Executable: executable, Environment: entries}
 }
 
 // commandInputs are the command's declared input values for the manifest

@@ -50,6 +50,9 @@ type processRunner struct {
 	NestedSettlement time.Duration
 	RegisterSecret   func(string) error
 	RetireProducers  func(harnesssession.ProcessProof) error
+	// Boundary confines the units it names to their cache keys' inputs; nil
+	// confines none.
+	Boundary *readBoundary
 }
 type boundedTail struct {
 	bytes []byte
@@ -256,6 +259,23 @@ func (p *processRunner) Execute(ctx context.Context, request executionRequest) (
 	}
 	cmd := exec.Command(executable, u.Command.Args...)
 	cmd.Dir = p.Root
+	releaseReads, confined, err := p.Boundary.confine(cmd, u.ID)
+	if err != nil {
+		fail(failed("infra", "service_start_error"))
+		return
+	}
+	defer releaseReads()
+	// The JavaScript row runner takes its rows from the plan: the unit's
+	// bindings are its standard input.
+	if bindings := u.runnerRows(); bindings != nil {
+		input, err := memoryFile("cartulary-row-bindings", bindings)
+		if err != nil {
+			fail(failed("infra", "service_start_error"))
+			return
+		}
+		defer input.Close()
+		cmd.Stdin = input
+	}
 	nested, err := newNestedScope()
 	if err != nil {
 		fail(failed("harness", "scheduler_accounting_error"))
@@ -476,6 +496,9 @@ func (p *processRunner) Execute(ctx context.Context, request executionRequest) (
 			outcome = "failed"
 		}
 	}
+	if confined && result.Status != "passed" && !cancelled && !timedOut {
+		result.Stderr = append(result.Stderr, p.Boundary.refusals(u.ID, result.Stdout, result.Stderr, rowRefusals(unitRunRoot(p.Root, environment), u))...)
+	}
 	if u.Kind == "lifecycle" && result.Status != "passed" && !cancelled && !timedOut {
 		childExit := result.ExitCode
 		fail(retainedLifecycleFailure(u, p.Root, environment))
@@ -542,17 +565,28 @@ func classifyProcessFailure(u unit, code int, stdout, stderr []byte) *failure {
 	}
 	return failed("product", "test_assertion_failure")
 }
+
+// unitRunRoot is the run root a unit's environment names, or "" when it
+// names none.
+func unitRunRoot(root string, environment map[string]string) string {
+	results, run := environment["CARTULARY_TEST_RESULTS_DIR"], environment["CARTULARY_TEST_RUN_ID"]
+	if results == "" || run == "" {
+		return ""
+	}
+	if filepath.IsAbs(results) {
+		return filepath.Join(results, run)
+	}
+	return filepath.Join(root, results, run)
+}
+
 func retainedLifecycleFailure(u unit, root string, environment map[string]string) *failure {
 	for _, name := range u.Evidence {
 		if !strings.HasSuffix(name, ".attempt.json") {
 			continue
 		}
-		if !safeRelative(name) || environment["CARTULARY_TEST_RESULTS_DIR"] == "" || environment["CARTULARY_TEST_RUN_ID"] == "" {
+		run := unitRunRoot(root, environment)
+		if !safeRelative(name) || run == "" {
 			break
-		}
-		run := filepath.Join(root, environment["CARTULARY_TEST_RESULTS_DIR"], environment["CARTULARY_TEST_RUN_ID"])
-		if filepath.IsAbs(environment["CARTULARY_TEST_RESULTS_DIR"]) {
-			run = filepath.Join(environment["CARTULARY_TEST_RESULTS_DIR"], environment["CARTULARY_TEST_RUN_ID"])
 		}
 		bytes, err := harnesslocal.ReadFile(filepath.Join(run, name), 1024*1024, false)
 		if err != nil {

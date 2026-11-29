@@ -25,6 +25,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
@@ -395,7 +396,7 @@ func runNetworkFlowScalingCase(t *testing.T, tc networkFlowScalingCase, evidence
 	}
 	probe := &networkFlowScalingProbe{}
 	h := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{
-		Prefix: "network-flow-scaling", Env: env, TestRouteMode: httptestx.TestRouteModeDisabled,
+		Prefix: "network-flow-scaling", Env: env, TestRouteMode: appserver.TestRouteModeDisabled,
 		ConfigureRuntime: func(options *server.Options) { options.NetworkFlowComposition = probe },
 	})
 	recordNetworkFlowScalingSettings(t, h.DB, evidence, evidenceMu)

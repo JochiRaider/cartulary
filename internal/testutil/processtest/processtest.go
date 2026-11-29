@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/childenv"
 	"github.com/JochiRaider/cartulary/internal/testutil/diagnosticstest"
-	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	tlstest "github.com/JochiRaider/cartulary/internal/testutil/tlstest/transport"
 	"github.com/JochiRaider/cartulary/internal/testutil/wstest"
 )
@@ -135,7 +135,7 @@ func StartServer(t testing.TB, options ServerOptions) *Server {
 	finalEnv[httpListenFDEnv] = "3"
 
 	command := serverCommand(t)
-	repoRoot, err := resolveRepoRoot()
+	repoRoot, err := checkout.Find()
 	if err != nil {
 		t.Fatalf("resolve repository root: %v", err)
 	}
@@ -174,10 +174,6 @@ func StartServer(t testing.TB, options ServerOptions) *Server {
 	t.Cleanup(func() { server.Stop(t) })
 
 	return server
-}
-
-func resolveRepoRoot() (string, error) {
-	return suiteservices.FindRepoRoot()
 }
 
 func cloneEnv(source map[string]string) map[string]string {

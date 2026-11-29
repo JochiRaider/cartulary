@@ -11,27 +11,29 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestObjectUploadAttachWorkbookProjection_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-upload-attach-projection", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-upload-attach-projection", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-i-01-incident",
 		"incident_key":  "evidence_lifecycle-i-01",
 		"title":         "Evidence upload attach projection",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	timelineData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.timeline.v2", map[string]any{
 		"client_txn_id":                   "txn-evidence_lifecycle-i-01-timeline",
 		"timeline.activity_synopsis_text": "Endpoint screenshot received",
 	})
 	timelineRow := timelineData["row"].(map[string]any)
-	timelineRecordID := appsupport.MustUUID(t, timelineRow["record_id"].(string))
+	timelineRecordID := storesupport.MustUUID(t, timelineRow["record_id"].(string))
 	timelineRowVersion := int(timelineRow["row_version"].(float64))
 	requireTimelineEvidenceProjection(t, harness, login, incidentID, timelineRecordID, 0, false)
 	evidenceData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.evidence.v1", map[string]any{
@@ -39,7 +41,7 @@ func TestObjectUploadAttachWorkbookProjection_Integration(t *testing.T) {
 		"evidence.title":                "Endpoint screenshot",
 		"evidence.collector_party_text": "IR collector",
 	})
-	evidenceRecordID := appsupport.MustUUID(t, evidenceData["row"].(map[string]any)["record_id"].(string))
+	evidenceRecordID := storesupport.MustUUID(t, evidenceData["row"].(map[string]any)["record_id"].(string))
 	requireEvidenceProjectionLinkedCount(t, harness, login, incidentID, evidenceRecordID, 0)
 	requireHTTPWorkbookPatch(t, harness, login, timelineRecordID, map[string]any{
 		"view_schema_id":   "cartulary.view.timeline.v2",
@@ -69,7 +71,7 @@ func TestObjectUploadAttachWorkbookProjection_Integration(t *testing.T) {
 		"timeline.activity_synopsis_text": "Second Evidence link",
 	})
 	secondTimelineRow := secondTimelineData["row"].(map[string]any)
-	secondTimelineRecordID := appsupport.MustUUID(t, secondTimelineRow["record_id"].(string))
+	secondTimelineRecordID := storesupport.MustUUID(t, secondTimelineRow["record_id"].(string))
 	requireHTTPWorkbookPatch(t, harness, login, secondTimelineRecordID, map[string]any{
 		"view_schema_id":   "cartulary.view.timeline.v2",
 		"base_row_version": 1,
@@ -176,28 +178,28 @@ func TestObjectUploadAttachWorkbookProjection_Integration(t *testing.T) {
 }
 
 func TestAttachedEvidenceProjectionRebuild_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-projection-rebuild", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-projection-rebuild", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-projection-incident",
 		"incident_key":  "evidence_lifecycle-projection",
 		"title":         "Evidence projection rebuild",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	timelineData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.timeline.v2", map[string]any{
 		"client_txn_id":                   "txn-evidence_lifecycle-projection-timeline",
 		"timeline.activity_synopsis_text": "Projection rebuild row",
 	})
 	timelineRow := timelineData["row"].(map[string]any)
-	timelineRecordID := appsupport.MustUUID(t, timelineRow["record_id"].(string))
+	timelineRecordID := storesupport.MustUUID(t, timelineRow["record_id"].(string))
 	timelineRowVersion := int(timelineRow["row_version"].(float64))
 
 	evidenceData := requireHTTPWorkbookCreate(t, harness, login, incidentID, "cartulary.view.evidence.v1", map[string]any{
 		"client_txn_id":  "txn-evidence_lifecycle-projection-evidence",
 		"evidence.title": "Projection evidence",
 	})
-	evidenceRecordID := appsupport.MustUUID(t, evidenceData["row"].(map[string]any)["record_id"].(string))
+	evidenceRecordID := storesupport.MustUUID(t, evidenceData["row"].(map[string]any)["record_id"].(string))
 	attachUploadedBlobWithMetadata(t, harness, login, incidentID, evidenceRecordID, []byte("evidence_lifecycle projection rebuild"), "projection.txt", "text/plain", "txn-evidence_lifecycle-projection-blob", "txn-evidence_lifecycle-projection-attach")
 	var (
 		evidenceLifecycleState string

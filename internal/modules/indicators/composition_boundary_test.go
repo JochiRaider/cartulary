@@ -9,12 +9,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestIndicatorCompositionUsesInjectedCapabilities(t *testing.T) {
 	t.Helper()
 
-	repoRoot := filepath.Clean(filepath.Join("..", "..", ".."))
+	repoRoot := checkout.Root(t)
 	internalRoot := filepath.Join(repoRoot, "internal")
 	indicatorRootImport := indicatorsRepoImportPrefix + "internal/modules/indicators"
 	peerConstructors := map[string]map[string]struct{}{

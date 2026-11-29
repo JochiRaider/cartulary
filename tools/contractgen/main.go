@@ -218,6 +218,7 @@ func collectArtifacts(root, familyDir string) ([]artifact, error) {
 		}
 	}
 
+	//cartulary:reads contracts
 	baseDir := filepath.Join(root, "contracts", familyDir)
 	contractRoot, err := os.OpenRoot(baseDir)
 	if err != nil {

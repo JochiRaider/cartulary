@@ -15,20 +15,22 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestObjectUploadAtomicEvidenceCreate_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-atomic-initial-blob-create", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-atomic-initial-blob-create", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence-atomic-create-incident",
 		"incident_key":  "evidence-atomic-create",
 		"title":         "Evidence atomic initial blob create",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	payload := []byte("atomic evidence object")
 	sum := sha256.Sum256(payload)
 
@@ -66,7 +68,7 @@ func TestObjectUploadAtomicEvidenceCreate_Integration(t *testing.T) {
 		t.Fatalf("generic create response exposed sibling object_blob_id: %#v", createData)
 	}
 	row := createData["row"].(map[string]any)
-	recordID := appsupport.MustUUID(t, row["record_id"].(string))
+	recordID := storesupport.MustUUID(t, row["record_id"].(string))
 	cells := row["cells"].(map[string]any)
 	if lifecycle := cells["evidence.lifecycle_state"].(map[string]any)["value"]; lifecycle != "requested" {
 		t.Fatalf("blob-backed create lifecycle = %#v, want requested", lifecycle)
@@ -267,14 +269,14 @@ SELECT count(*)
 }
 
 func TestObjectUploadCapabilityRoute_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-object-upload-capability", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-object-upload-capability", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-upload-capability-incident",
 		"incident_key":  "evidence_lifecycle-upload-capability",
 		"title":         "Evidence upload capability",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	createSlot := func(t *testing.T, txn string) map[string]any {
 		t.Helper()
@@ -338,7 +340,7 @@ func TestObjectUploadCapabilityRoute_Integration(t *testing.T) {
 	httptestx.RequireErrorDetail(t, lengthlessBody, "reason_code", "content_length_required")
 
 	wrongStateData := createSlot(t, "txn-evidence_lifecycle-upload-capability-wrong-state")
-	wrongStateBlobID := appsupport.MustUUID(t, wrongStateData["object_blob_id"].(string))
+	wrongStateBlobID := storesupport.MustUUID(t, wrongStateData["object_blob_id"].(string))
 	blobfixture.Move(t, harness.Pool, wrongStateBlobID, "available")
 	wrongStateTarget := wrongStateData["upload_target"].(map[string]any)
 	wrongStateResp := putUpload(t, wrongStateTarget["href"].(string), "hello")
@@ -355,17 +357,17 @@ func TestObjectUploadCapabilityRoute_Integration(t *testing.T) {
 }
 
 func TestExpiredSlotReplay_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-expired-slot-replay", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-expired-slot-replay", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-expired-slot-incident",
 		"incident_key":  "evidence_lifecycle-expired-slot",
 		"title":         "Evidence expired slot replay",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	issuedAt := time.Now().UTC().Add(time.Minute).Truncate(time.Second)
-	httptestx.SetClockFixed(t, harness.Server, issuedAt)
+	appserver.SetClockFixed(t, harness.Server, issuedAt)
 	createBody := map[string]any{
 		"incident_id":       incidentID.String(),
 		"client_txn_id":     "txn-evidence_lifecycle-expired-slot",
@@ -380,7 +382,7 @@ func TestExpiredSlotReplay_Integration(t *testing.T) {
 
 	replayAt := issuedAt.Add(61 * time.Minute)
 	extendSessionForClockJump(t, harness, adminID, replayAt.Add(30*time.Minute))
-	httptestx.SetClockFixed(t, harness.Server, replayAt)
+	appserver.SetClockFixed(t, harness.Server, replayAt)
 	replayResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/object-blobs", createBody, authOptions(login)...)
 	replayData := httptestx.RequireSuccessEnvelope(t, replayResp, http.StatusOK)["data"].(map[string]any)
 	for _, key := range []string{"object_blob_id", "target_expires_at", "pending_expires_at"} {
@@ -427,7 +429,7 @@ func TestExpiredSlotReplay_Integration(t *testing.T) {
 	putObject(t, harness.Server.HTTP.URL, freshTarget["href"].(string), []byte(strings.Repeat("x", 17)), "text/plain", login)
 	finalizeAt := replayAt.Add(61 * time.Minute)
 	extendSessionForClockJump(t, harness, adminID, finalizeAt.Add(48*time.Hour))
-	httptestx.SetClockFixed(t, harness.Server, finalizeAt)
+	appserver.SetClockFixed(t, harness.Server, finalizeAt)
 	verifyUploadedBlob(t, harness, login, freshData["object_blob_id"], "verify-expired-target", "succeeded")
 	createRoute := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/cartulary.view.evidence.v1/rows"
 	completed := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, createRoute, map[string]any{"client_txn_id": "txn-expired-target-completed", "evidence.initial_object_blob_id": freshData["object_blob_id"]}, authOptions(login)...)
@@ -440,7 +442,7 @@ func TestExpiredSlotReplay_Integration(t *testing.T) {
 	putObject(t, harness.Server.HTTP.URL, pendingData["upload_target"].(map[string]any)["href"].(string), []byte(strings.Repeat("x", 17)), "text/plain", login)
 	verifyUploadedBlob(t, harness, login, pendingData["object_blob_id"], "verify-pending-expiry", "succeeded")
 	extendSessionForClockJump(t, harness, adminID, finalizeAt.Add(48*time.Hour))
-	httptestx.SetClockFixed(t, harness.Server, finalizeAt.Add(25*time.Hour))
+	appserver.SetClockFixed(t, harness.Server, finalizeAt.Add(25*time.Hour))
 	expiredFinalize := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, createRoute, map[string]any{"client_txn_id": "txn-pending-deadline-finalize", "evidence.initial_object_blob_id": pendingData["object_blob_id"]}, authOptions(login)...)
 	httptestx.RequireErrorDetail(t, httptestx.RequireErrorEnvelope(t, expiredFinalize, http.StatusConflict, "evidence_attach_rejected"), "reason_code", "blob_failed")
 	var associations int

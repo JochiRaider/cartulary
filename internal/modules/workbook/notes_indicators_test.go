@@ -35,10 +35,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookroutetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 type typedNilProjectionQueryCatalog struct{}
@@ -48,13 +49,13 @@ func (*typedNilProjectionQueryCatalog) WorkbookQueryProvider(string) (workbook.Q
 }
 
 func TestLinkedNotesCreateContextualArtifactLinks_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-u-9-03-notes")
+	harness := storesupport.StartStore(t, "workbook_interaction-u-9-03-notes")
 	revisionComposition := revisionsupport.MustComposition(t)
 	appender := revisionComposition.Runtime.Appender()
 	timelineBundle, projections := newWorkbookTimelineComposition(t, harness.DB, appender, revisionComposition.Runtime.ConflictFieldResolver(), revisionComposition.RecordChanges)
 	store, artifactOwner := newCatalogBackedWorkbookCatalog(t, harness.DB, timelineBundle, projections, appender, revisionComposition.RecordChanges)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u903@example.test", DisplayName: "U903 Notes"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-03-incident", "IR-U903", "Workbook inspector workbook-storage")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-03-incident", "IR-U903", "Workbook inspector workbook-storage")
 	sourceRecordID := uuid.New()
 	timelinetest.SeedTimelineRecord(t, harness.DB, incident.ID, actor.ID, sourceRecordID)
 
@@ -151,7 +152,7 @@ SELECT count(*)
 }
 
 func TestNotesAndIndicatorsQueryThroughWorkbookProjections_Integration(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-i-9-02-notes-indicators")
+	harness := storesupport.StartStore(t, "workbook_interaction-i-9-02-notes-indicators")
 	revisionComposition := revisionsupport.MustComposition(t)
 	appender := revisionComposition.Runtime.Appender()
 	timelineBundle, projections := newWorkbookTimelineComposition(t, harness.DB, appender, revisionComposition.Runtime.ConflictFieldResolver(), revisionComposition.RecordChanges)
@@ -172,7 +173,7 @@ func TestNotesAndIndicatorsQueryThroughWorkbookProjections_Integration(t *testin
 		t.Fatalf("compose Indicator test owner: %v", err)
 	}
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "i902@example.test", DisplayName: "I902 Projection"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-incident", "IR-I902", "Workbook inspector workbook-interaction")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-incident", "IR-I902", "Workbook inspector workbook-interaction")
 
 	createOutcome1, err := workbookroutetest.CreateWorkbookRow(workbookStore, context.Background(), workbook.CreateCommand{Actor: actor, IncidentID: incident.ID, ViewSchemaID: artifacts.NotesViewSchemaID, RequestID: "req-workbook_interaction-i-9-02-note", Now: time.Date(2026, 5, 17, 16, 0, 0, 0, time.UTC)}, httptestx.JSONReader(t, map[string]any{"client_txn_id": "txn-workbook_interaction-i-9-02-note",
 		"note.title": "Projection-backed note",
@@ -217,14 +218,14 @@ func TestNotesAndIndicatorsQueryThroughWorkbookProjections_Integration(t *testin
 }
 
 func TestAssessmentsQueryThroughWorkbookProjections_Integration(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-i-9-02-assessments")
+	harness := storesupport.StartStore(t, "workbook_interaction-i-9-02-assessments")
 	revisionComposition := revisionsupport.MustComposition(t)
 	appender := revisionComposition.Runtime.Appender()
 	timelineBundle, projections := newWorkbookTimelineComposition(t, harness.DB, appender, revisionComposition.Runtime.ConflictFieldResolver(), revisionComposition.RecordChanges)
 	workbookStore, _ := newCatalogBackedWorkbookCatalog(t, harness.DB, timelineBundle, projections, appender, revisionComposition.RecordChanges)
-	assessmentOwner := appsupport.NewAssessmentOwner(harness.DB)
+	assessmentOwner := workbooksupport.NewAssessmentOwner(harness.DB)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "i902-assessments@example.test", DisplayName: "I902 Assessments"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-assessment-incident", "IR-I902-ASSESS", "Workbook inspector workbook-interaction assessments")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-assessment-incident", "IR-I902-ASSESS", "Workbook inspector workbook-interaction assessments")
 
 	hostID := uuid.New()
 	supportID := uuid.New()
@@ -279,13 +280,13 @@ func TestAssessmentsQueryThroughWorkbookProjections_Integration(t *testing.T) {
 }
 
 func TestTaskRequestsAndDecisionsQueryThroughWorkbookProjections_Integration(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-i-9-02-tasks-decisions")
+	harness := storesupport.StartStore(t, "workbook_interaction-i-9-02-tasks-decisions")
 	revisionComposition := revisionsupport.MustComposition(t)
 	appender := revisionComposition.Runtime.Appender()
 	timelineBundle, projections := newWorkbookTimelineComposition(t, harness.DB, appender, revisionComposition.Runtime.ConflictFieldResolver(), revisionComposition.RecordChanges)
 	workbookStore, _ := newCatalogBackedWorkbookCatalog(t, harness.DB, timelineBundle, projections, appender, revisionComposition.RecordChanges)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "i902-tasks-decisions@example.test", DisplayName: "I902 Tasks Decisions"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-task-decision-incident", "IR-I902-TD", "Workbook inspector workbook-interaction tasks decisions")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-task-decision-incident", "IR-I902-TD", "Workbook inspector workbook-interaction tasks decisions")
 
 	supportID := mustCreateEvidenceFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-i-9-02-decision-support", "workbook-interaction decision support")
 	affectedID := mustCreateEvidenceFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-i-9-02-decision-affected", "workbook-interaction affected record")
@@ -355,14 +356,14 @@ func TestTaskRequestsAndDecisionsQueryThroughWorkbookProjections_Integration(t *
 
 func TestWorkbookHotProjectionTablesRebuild_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-i-9-02-hot-projections")
+	harness := storesupport.StartStore(t, "workbook_interaction-i-9-02-hot-projections")
 	revisionComposition := revisionsupport.MustComposition(t)
 	appender := revisionComposition.Runtime.Appender()
 	timelineBundle, projections := newWorkbookTimelineComposition(t, harness.DB, appender, revisionComposition.Runtime.ConflictFieldResolver(), revisionComposition.RecordChanges)
 	workbookStore, _ := newCatalogBackedWorkbookCatalog(t, harness.DB, timelineBundle, projections, appender, revisionComposition.RecordChanges)
 	projectionRebuilder := projections.ImportRebuilder()
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "i902-hot-projections@example.test", DisplayName: "I902 Hot Projections"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-hot-incident", "IR-I902-HOT", "Workbook inspector workbook-interaction hot projections")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-hot-incident", "IR-I902-HOT", "Workbook inspector workbook-interaction hot projections")
 
 	requireScalarCount(t, harness, `
 SELECT count(*)
@@ -430,13 +431,13 @@ SELECT count(*)
 }
 
 func TestCoordinationSurfacesQueryThroughWorkbookProjections_Integration(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-i-9-02-coordination")
+	harness := storesupport.StartStore(t, "workbook_interaction-i-9-02-coordination")
 	revisionComposition := revisionsupport.MustComposition(t)
 	appender := revisionComposition.Runtime.Appender()
 	timelineBundle, projections := newWorkbookTimelineComposition(t, harness.DB, appender, revisionComposition.Runtime.ConflictFieldResolver(), revisionComposition.RecordChanges)
 	workbookStore, _ := newCatalogBackedWorkbookCatalog(t, harness.DB, timelineBundle, projections, appender, revisionComposition.RecordChanges)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "i902-coordination@example.test", DisplayName: "I902 Coordination"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-coordination-incident", "IR-I902-COORD", "Workbook inspector workbook-interaction coordination")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-i-9-02-coordination-incident", "IR-I902-COORD", "Workbook inspector workbook-interaction coordination")
 
 	partyID := mustCreatePartyFor(t, harness.DB, actor, incident.ID, "txn-workbook_interaction-i-9-02-coordination-party", "Projection coordination party")
 	taskID := mustCreateTaskFor(t, workbookStore, actor, incident.ID, "txn-workbook_interaction-i-9-02-coordination-task", "Projection coordination task")
@@ -579,7 +580,7 @@ func newCatalogBackedWorkbookCatalog(
 	t.Helper()
 	conflictTokens := workbookTestConflictTokens()
 	conflictFields := revisionsupport.MustConflictFieldResolver(t)
-	evidenceOwner := appsupport.NewEvidenceSourceRuntime(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntime(
 		pool,
 		conflictTokens,
 		appender,
@@ -712,7 +713,7 @@ func newWorkbookTimelineComposition(
 		t.Fatalf("compose projection runtime: %v", err)
 	}
 	conflictTokens := workbookTestConflictTokens()
-	evidenceOwner := appsupport.NewEvidenceSourceRuntimeForTimeline(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntimeForTimeline(
 		pool,
 		conflictTokens,
 		appender,
@@ -771,26 +772,26 @@ type HotProjectionSourceState struct {
 	RecordRevisions int
 }
 
-func snapshotHotProjectionSourceState(t testing.TB, harness *appsupport.StoreHarness, incidentID uuid.UUID) HotProjectionSourceState {
+func snapshotHotProjectionSourceState(t testing.TB, harness *storesupport.StoreHarness, incidentID uuid.UUID) HotProjectionSourceState {
 	t.Helper()
 	return HotProjectionSourceState{
-		Records:         appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM records WHERE incident_id = $1`, incidentID),
-		Artifacts:       appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM artifacts WHERE incident_id = $1`, incidentID),
-		Evidence:        appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM evidence WHERE incident_id = $1`, incidentID),
-		Parties:         appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM parties WHERE incident_id = $1`, incidentID),
-		ChangeSets:      appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID),
-		RecordRevisions: appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions rr JOIN records r ON r.record_id = rr.record_id WHERE r.incident_id = $1`, incidentID),
+		Records:         storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM records WHERE incident_id = $1`, incidentID),
+		Artifacts:       storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM artifacts WHERE incident_id = $1`, incidentID),
+		Evidence:        storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM evidence WHERE incident_id = $1`, incidentID),
+		Parties:         storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM parties WHERE incident_id = $1`, incidentID),
+		ChangeSets:      storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID),
+		RecordRevisions: storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions rr JOIN records r ON r.record_id = rr.record_id WHERE r.incident_id = $1`, incidentID),
 	}
 }
 
-func execProjectionSQL(t testing.TB, harness *appsupport.StoreHarness, query string, args ...any) {
+func execProjectionSQL(t testing.TB, harness *storesupport.StoreHarness, query string, args ...any) {
 	t.Helper()
 	if _, err := harness.DB.Exec(context.Background(), query, args...); err != nil {
 		t.Fatalf("exec projection sql: %v", err)
 	}
 }
 
-func requireScalarCount(t testing.TB, harness *appsupport.StoreHarness, query string, args ...any) {
+func requireScalarCount(t testing.TB, harness *storesupport.StoreHarness, query string, args ...any) {
 	t.Helper()
 	want := args[len(args)-1].(int)
 	args = args[:len(args)-1]

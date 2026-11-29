@@ -7,15 +7,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
-	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
@@ -23,13 +24,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 )
 
-func observationRoot() string {
-	_, f, _, _ := runtime.Caller(0)
-	return filepath.Clean(filepath.Join(filepath.Dir(f), "../../.."))
-}
 func observationFixture(t *testing.T) (*Plan, *harnesssession.Runtime, string, map[string]any) {
 	t.Helper()
-	root := observationRoot()
+	root := checkout.Root(t)
 	policy, err := readInstrumentationPolicy(root)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +45,7 @@ func observationFixture(t *testing.T) (*Plan, *harnesssession.Runtime, string, m
 	}
 	t.Cleanup(func() {
 		if err := r.Close(); err != nil {
-			t.Error(err)
+			t.Errorf("%v: %v", err, harnesssession.DescribeCleanupFailure(err))
 		}
 	})
 	return plan, r, run, policy
@@ -446,7 +443,7 @@ func TestRuntimeObservations(t *testing.T) {
 	})
 	t.Run("collector_forced_death_drains", func(t *testing.T) {
 		p, r, run, policy := observationFixture(t)
-		c := newCollector(filepath.Join(observationRoot(), ".cache/cartulary/toolbin/cartulary-harness"), run, filepath.Join(t.TempDir(), "admission"), r, p, policy, monotonicNS(), nil)
+		c := newCollector(checkout.Path(t, ".cache/cartulary/toolbin/cartulary-harness"), run, filepath.Join(t.TempDir(), "admission"), r, p, policy, monotonicNS(), nil)
 		t.Cleanup(func() {
 			if err := c.stop(); err != nil {
 				t.Errorf("settle collector fixture: %v", err)

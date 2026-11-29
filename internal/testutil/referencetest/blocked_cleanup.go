@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -24,7 +25,8 @@ import (
 // Only the supplied production fatal process sink can complete this scenario.
 func BlockedImportCleanup(t testing.TB, lifetime *reference_data.VerificationLifetime) {
 	t.Helper()
-	raw, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/signed-container.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/signed-container.v1.json
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/signed-container.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

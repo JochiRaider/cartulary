@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { loadSelectedTestRows, targetForCatalogRow } from "../../test-catalog/index.mjs";
 import { primaryPublicFailure, publicExitCodeForFailure, publicExitCodeForFailures, redactString } from "../../contract/index.mjs";
 import { createLaunchContext } from "../../runtime/launch-context.mjs";
 import { beginActivity } from "../../runtime/local-activity.mjs";
@@ -16,21 +16,43 @@ import { adaptVitestInvocationFile, buildVitestInvocations, vitestInvocationFail
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 function usage() {
-  return "usage: row-runner-cli.mjs --row-id <row-id> | --row-ids <row-id,...>";
+  return "usage: row-runner-cli.mjs < <the unit's row bindings>";
 }
 
-function parseArgs(argv) {
-  if (argv.length !== 2 || !new Set(["--row-id", "--row-ids"]).has(argv[0]) || !argv[1]) {
-    throw new Error(usage());
-  }
-  const rowIDs = argv[1].split(",");
-  if (rowIDs.some((rowID) => !rowID) || new Set(rowIDs).size !== rowIDs.length) {
-    throw new Error(usage());
-  }
-  return rowIDs.sort();
+// The runner takes its rows from the plan (TH-HARNESS-REQ-872). The harness
+// runtime hands it its unit's row bindings on standard input, as the plan
+// states them: each names its row and what the row selects. The runner reads
+// neither the plan nor the test catalog; planning resolved every selector.
+const maximumBindingsBytes = 16 * 1024 * 1024;
+const bindingMembers = { vitest: ["file", "project_id", "row_id", "runner", "selectors"], shell: ["row_id", "runner", "selectors"] };
+
+function text(value) {
+  return typeof value === "string" && value !== "";
 }
 
-
+function readBindings(argv) {
+  if (argv.length !== 0) throw new Error(usage());
+  let rows;
+  try {
+    const input = readFileSync(0);
+    if (input.length > maximumBindingsBytes) throw new Error("oversized");
+    rows = JSON.parse(input.toString("utf8"));
+  } catch {
+    throw new Error(usage());
+  }
+  if (!Array.isArray(rows) || !rows.length) throw new Error(usage());
+  const members = bindingMembers[rows[0]?.runner];
+  for (const row of rows) {
+    if (!members || row === null || typeof row !== "object" || row.runner !== rows[0].runner ||
+      JSON.stringify(Object.keys(row).sort()) !== JSON.stringify(members) || !text(row.row_id) ||
+      !Array.isArray(row.selectors) || !row.selectors.length || !row.selectors.every(text) ||
+      row.runner === "vitest" && !(text(row.project_id) && text(row.file))) {
+      throw new Error(usage());
+    }
+  }
+  if (new Set(rows.map((row) => row.row_id)).size !== rows.length) throw new Error(usage());
+  return rows.sort((a, b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0);
+}
 
 function runRoot() {
   const resultsDir = process.env.CARTULARY_TEST_RESULTS_DIR;
@@ -74,28 +96,20 @@ async function execute(invocation, producer) {
   } };
 }
 
+// The rows are of one runner, Vitest or shell. Go rows run under the harness
+// runtime's Go row runner and Playwright rows under a browser group.
 function invocationsForRows(rows) {
-  const runners = new Set(rows.map((row) => row.runner));
-  if (runners.size !== 1) throw new Error("row runner unit must contain one runner kind");
-  const runner = rows[0].runner;
-  // Go rows run under the harness runtime's Go row runner (TH-HARNESS-REQ-872).
-  if (runner === "vitest") {
+  if (rows[0].runner === "vitest") {
     return {
       invocations: buildVitestInvocations(root, rows, runRoot()),
       adapt: adaptVitestInvocationFile,
     };
   }
-  if (runner === "shell") {
-    if (rows.length !== 1) throw new Error("shell units execute exactly one row");
-    const row = rows[0];
-    const targetName = targetForCatalogRow(row);
-    const shellRow = { ...row, target_name: targetName };
-    return {
-      invocations: buildShellInvocations([shellRow]),
-      adapt: adaptShellInvocation,
-    };
-  }
-  throw new Error(`row runner does not execute ${runner} rows`);
+  if (rows.length !== 1) throw new Error("shell units execute exactly one row");
+  return {
+    invocations: buildShellInvocations(rows),
+    adapt: adaptShellInvocation,
+  };
 }
 
 function canonicalFailure(result) {
@@ -135,11 +149,7 @@ function canonicalFailure(result) {
 }
 
 async function main() {
-  const rowIDs = parseArgs(process.argv.slice(2));
-  const rows = loadSelectedTestRows(root, rowIDs);
-  if (rows.some((row) => row.runner === "playwright")) {
-    throw new Error("Playwright rows must execute through a browser group unit");
-  }
+  const rows = readBindings(process.argv.slice(2));
   const { invocations, adapt } = invocationsForRows(rows);
   const startedAt = new Date().toISOString();
   const started = Date.now();

@@ -22,6 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -32,7 +33,7 @@ import (
 
 func TestExtensionImportUploadEarlyFailCreatesNoDurableRows(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-early-fail", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-early-fail", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-import-early-fail-incident",
@@ -67,7 +68,7 @@ func TestExtensionImportUploadEarlyFailCreatesNoDurableRows(t *testing.T) {
 
 func TestUploadMetadataNonObjectCreatesNoDurableRows_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-metadata-non-object", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-metadata-non-object", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 
 	resp := postImportUpload(t, harness.Server.HTTP.URL, adminLogin, `[]`, "host,summary\nhost-1,alpha\n", "input.csv", false)
@@ -82,7 +83,7 @@ func TestUploadMetadataNonObjectCreatesNoDurableRows_Integration(t *testing.T) {
 
 func TestExtensionImportUploadExactReplayAndReadResources(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-replay", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-replay", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-import-replay-incident",
@@ -185,7 +186,7 @@ SELECT source_stream_ref, source_content_sha256, source_bytes
 
 func TestXLSXDiscoveryUsesBoundedUsedRange_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-xlsx-discovery", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-xlsx-discovery", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-import-xlsx-incident",
@@ -237,7 +238,7 @@ func TestXLSXDiscoveryUsesBoundedUsedRange_Integration(t *testing.T) {
 
 func TestXLSXOperatorRegionCreatesDurableExactReplay_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-xlsx-operator-region", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-xlsx-operator-region", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-imports-region-incident",
@@ -378,7 +379,7 @@ UPDATE import_source_streams
 
 func TestSelectionLifecycleEnforcesOverlapAndRetainsSkippedMapping_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-selection-lifecycle", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-selection-lifecycle", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-imports-selection-lifecycle-incident",
@@ -629,7 +630,7 @@ UPDATE import_units
 
 func TestFreshSessionIsTheOnlyExplicitReimportWorkflow_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-fresh-session-reimport", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-fresh-session-reimport", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-imports-fresh-session-incident",
@@ -714,7 +715,7 @@ func TestFreshSessionIsTheOnlyExplicitReimportWorkflow_Integration(t *testing.T)
 
 func TestMappingSelectApplyCreatesTimelineRows_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-apply", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-apply", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-import-apply-incident",
@@ -971,7 +972,7 @@ SELECT COUNT(*)
 
 func TestTimelineOwnerUnitRollsBackWhenJournalFails_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-timeline-owner-rollback", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-timeline-owner-rollback", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-import-timeline-rollback-incident",
@@ -1253,7 +1254,7 @@ UPDATE import_units
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			runtime := appsupport.StartRuntime(t)
-			options := appsupport.ServerOptions{Prefix: "imports-transaction-current-" + strings.ReplaceAll(testCase.name, " ", "-"), TestRouteMode: httptestx.TestRouteModeDisabled}
+			options := appsupport.ServerOptions{Prefix: "imports-transaction-current-" + strings.ReplaceAll(testCase.name, " ", "-"), TestRouteMode: appserver.TestRouteModeDisabled}
 			if testCase.analytical {
 				options.Env = map[string]string{
 					"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED":                "true",
@@ -1496,7 +1497,7 @@ END;
 			if err != nil {
 				t.Fatalf("create durable import recovery object store: %v", err)
 			}
-			first := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-recovery-first-" + slug, Database: database, ObjectStore: durableObjects, TestRouteMode: httptestx.TestRouteModeDisabled})
+			first := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-recovery-first-" + slug, Database: database, ObjectStore: durableObjects, TestRouteMode: appserver.TestRouteModeDisabled})
 			adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, first.Server.HTTP.URL)
 			incident := scenariotest.CreateIncident(t, first.Server, adminLogin, map[string]any{
 				"client_txn_id": "txn-imports-recovery-incident-" + slug,
@@ -1625,7 +1626,7 @@ SELECT s.session_status, u.unit_status, j.status
 				time.Sleep(delay)
 			}
 
-			second := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-recovery-second-" + slug, Database: database, ObjectStore: durableObjects, TestRouteMode: httptestx.TestRouteModeDisabled, ConfigureRuntime: appsupport.ShortJobRecoveryScan})
+			second := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-recovery-second-" + slug, Database: database, ObjectStore: durableObjects, TestRouteMode: appserver.TestRouteModeDisabled, ConfigureRuntime: appsupport.ShortJobRecoveryScan})
 			deadline := time.Now().Add(10 * time.Second)
 			var recoveredJobStatus string
 			for time.Now().Before(deadline) {
@@ -1681,7 +1682,7 @@ SELECT COUNT(*)
 
 func TestTargetRegistryAndEntityOwnerFacade_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-target-registry-host", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-target-registry-host", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-import-target-host-incident",
@@ -1812,7 +1813,7 @@ func TestNetworkFlowImportMappingAndApplyCreatesOneAtomicTable(t *testing.T) {
 			"CARTULARY_SECRET_TEST_NETWORK_FLOW_CURSOR":                "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
 			"CARTULARY_SECRET_TEST_NETWORK_FLOW_SAFE_DIGEST":           "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
 		},
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -2067,7 +2068,7 @@ func TestNetworkFlowOwnerErrorsTranslateToSafeImportsFailures_Integration(t *tes
 			"CARTULARY_SECRET_TEST_NETWORK_FLOW_CURSOR":                "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
 			"CARTULARY_SECRET_TEST_NETWORK_FLOW_SAFE_DIGEST":           "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
 		},
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -2199,7 +2200,7 @@ SELECT COUNT(*)
 
 func TestCancellationAfterCommittedUnitDerivesPartialApplication_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-partial-cancellation", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-partial-cancellation", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-imports-partial-cancel-incident",
@@ -2530,7 +2531,7 @@ SELECT activity.pid,
 
 func TestImportsEvidenceCreateParity_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-evidence-owner-facade", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-import-evidence-owner-facade", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-extension_profile-import-evidence-owner-incident",

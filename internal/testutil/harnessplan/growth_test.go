@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // TestPlanGrowth bounds the serialized size of every unit of the ci graph
@@ -12,7 +14,7 @@ import (
 // their selected Go tests and its dependency edges. Two compiles of the same
 // inputs are byte-identical.
 func TestPlanGrowth(t *testing.T) {
-	inputs, err := Load(repositoryRoot(t))
+	inputs, err := Load(checkout.Root(t))
 	if err != nil {
 		t.Fatal(err)
 	}

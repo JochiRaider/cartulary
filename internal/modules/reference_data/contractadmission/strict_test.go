@@ -8,12 +8,14 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestRetainedArtifactsClosedAdmission_Unit(t *testing.T) {
 	read := func(path string) []byte {
 		t.Helper()
-		b, err := os.ReadFile("../../../../" + path)
+		//cartulary:reads contracts/reference-packs/builtins/release.v3.json
+		b, err := os.ReadFile(checkout.Path(t, path))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +134,8 @@ func TestRetainedArtifactsClosedAdmission_Unit(t *testing.T) {
 
 func currentBaseMembers(t testing.TB) []packformat.SetMember {
 	t.Helper()
-	raw, err := os.ReadFile("../../../../contracts/reference-packs/builtins/release.v3.json")
+	//cartulary:reads contracts/reference-packs/builtins/release.v3.json
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-packs/builtins/release.v3.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

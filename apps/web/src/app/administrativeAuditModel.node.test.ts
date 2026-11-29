@@ -14,6 +14,7 @@ describe("Administrative audit exact query", () => {
     const document = JSON.parse(
       readFileSync(
         new URL(
+          //cartulary:reads contracts/openapi-source/owners/module.auth/openapi.json
           "../../../../contracts/openapi-source/owners/module.auth/openapi.json",
           import.meta.url,
         ),

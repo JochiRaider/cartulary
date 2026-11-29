@@ -17,6 +17,7 @@ import (
 // It shares no extraction/projection code with the source producer or JS witness.
 func checkEntraBaseline(repositoryRoot string, manifest packformat.Manifest, payload []byte) error {
 	read := func(name string, value any) error {
+		//cartulary:reads contracts/reference-pack-producers/entra-app-ids
 		b, err := os.ReadFile(filepath.Join(repositoryRoot, "contracts/reference-pack-producers/entra-app-ids", name))
 		if err != nil {
 			return err

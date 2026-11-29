@@ -30,6 +30,7 @@ type graphObservation struct {
 }
 
 func readInstrumentationPolicy(root string) (map[string]any, error) {
+	//cartulary:reads tools/harness_instrumentation_policy.json
 	b, err := os.ReadFile(filepath.Join(root, "tools/harness_instrumentation_policy.json"))
 	if err != nil {
 		return nil, err

@@ -1,6 +1,7 @@
 import { registerCommandSurfaceTests as registerCommandSurfaceCommandSurfaceTests } from "../command-surface/tests/test-contracts.mjs";
 import { registerCommandSurfaceTests as registerTestCatalogCommandSurfaceTests } from "../test-catalog/tests/test-contracts.mjs";
 import "../contract/tests/test-cleanup.mjs";
+import "../workspace/tests/test-test-results-prune.mjs";
 import { registerRunStatusCommandTests } from "../diagnostics/tests/run-observation-cases.mjs";
 import { registerFrontendProducerGraphTests } from "./test-frontend-producer-graph.mjs";
 import { registerFrontendProducerLifecycleTests } from "./test-frontend-producer-lifecycle.mjs";

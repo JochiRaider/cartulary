@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
@@ -22,7 +22,7 @@ func exerciseHostIdentityScalarConflicts(t *testing.T) {
 				field := tc.kind + ".display_name"
 				prefix := tc.kind + "-" + mode
 				row := requireWorkbookCreate(t, h, login, incident, tc.view, map[string]any{"client_txn_id": prefix + "-create", field: "Original", tc.identifier: prefix + "@example.test"})["row"].(map[string]any)
-				id := appsupport.MustUUID(t, row["record_id"].(string))
+				id := storesupport.MustUUID(t, row["record_id"].(string))
 				patch := func(base int, txn, key string, value any) map[string]any {
 					return map[string]any{"view_schema_id": tc.view, "base_row_version": base, "client_txn_id": prefix + txn, "changes": []map[string]any{{"field_key": key, "value": value}}}
 				}

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"github.com/JochiRaider/cartulary/referencepacks/format/dataset"
 )
@@ -24,13 +25,15 @@ type ProducedWindowsPack struct {
 	ReleaseIssuedAt time.Time
 }
 
-func WindowsSetDigest(t testing.TB, repositoryRoot string, f ProducedWindowsPack) string {
+func WindowsSetDigest(t testing.TB, f ProducedWindowsPack) string {
 	t.Helper()
-	return producedSetDigest(t, repositoryRoot, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, dataset.ProfileID)
+	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, dataset.ProfileID)
 }
 
-func producedSetDigest(t testing.TB, repositoryRoot string, f PortablePackFixture, manifestSHA, payloadSHA, profile string) string {
+func producedSetDigest(t testing.TB, f PortablePackFixture, manifestSHA, payloadSHA, profile string) string {
 	t.Helper()
+	repositoryRoot := checkout.Root(t)
+	//cartulary:reads contracts/reference-packs/builtins/release.v3.json
 	b, e := os.ReadFile(filepath.Join(repositoryRoot, "contracts/reference-packs/builtins/release.v3.json"))
 	if e != nil {
 		t.Fatal(e)
@@ -71,7 +74,7 @@ func WindowsFixture(t testing.TB, version string, now time.Time, keys *reference
 	t.Helper()
 	members := map[string][]byte{}
 	for _, name := range []string{dataset.DescriptorPath, dataset.ObjectsPath, dataset.RelationshipsPath, "notices/fixture.txt"} {
-		raw, err := os.ReadFile(filepath.Join("../../..", "fixtures/reference-packs/dataset-v1/windows-synthetic", name))
+		raw, err := os.ReadFile(checkout.Path(t, "fixtures/reference-packs/dataset-v1/windows-synthetic", name))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -32,6 +32,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
@@ -1042,7 +1043,7 @@ func runTerminateSuite(args []string, env map[string]string, deps dependencies) 
 		return 1
 	}
 	if recoveryOutput != "" {
-		repository, err := suiteservices.FindRepoRoot()
+		repository, err := checkout.Find()
 		if err == nil {
 			err = harnesssession.ClaimRecoveryOutput(repository, recoveryOutput, leaseEnv[suiteservices.SuiteRuntimeRootEnv], lease.RunID, leaseEnv[suiteservices.SuiteRuntimeLeaseIDEnv])
 		}
@@ -1844,8 +1845,10 @@ func startObjectStoreServiceWith(ctx context.Context, env map[string]string,
 	if err == nil {
 		probeBucket, err = probe(ctx, harness)
 		if err != nil {
+			// The store is not published yet: it is abandoned like any lane
+			// that failed before publication, with no graceful stop.
 			cleanupCtx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
-			closeErr := harness.Close(cleanupCtx)
+			closeErr := harness.Abandon(cleanupCtx)
 			cancel()
 			if closeErr == nil {
 				err = errors.Join(err, settlePartialSuite(ctx, suiteservices.ServiceObjectStore))
@@ -1935,6 +1938,10 @@ func recordServiceStartupAttempt(env map[string]string, service string, event te
 	if event.Err != nil {
 		if service == suiteservices.ServicePostgres {
 			details["message"] = "postgres startup attempt failed"
+		} else if diagnostic, bounded := s3test.ReadinessDiagnosticText(event.Err); bounded {
+			// A replaced container leaves no failure behind it; its attempt
+			// record is where the reason for the replacement is kept.
+			details["message"] = diagnostic
 		} else {
 			details["message"] = suiteservices.SanitizeDiagnosticText(event.Err.Error())
 		}

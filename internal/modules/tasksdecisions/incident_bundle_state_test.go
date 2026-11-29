@@ -15,7 +15,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestIncidentBundleTasksDecisionsExactSourceState(t *testing.T) {
@@ -37,7 +37,7 @@ func TestIncidentBundleTasksDecisionsExactSourceState(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := authstoretest.SeedActor(t, harness.db, authstoretest.ActorAttributes{Email: "td-state-" + uuid.NewString() + "@example.test", DisplayName: "Other owner"})
-	foreign := appsupport.CreateIncidentInStore(t, harness.db, harness.actor, "txn-td-state-foreign", "TD-STATE-FOREIGN", "Foreign source state")
+	foreign := storesupport.CreateIncidentInStore(t, harness.db, harness.actor, "txn-td-state-foreign", "TD-STATE-FOREIGN", "Foreign source state")
 	foreignTask, foreignDecision := uuid.New(), uuid.New()
 	seedEnvelopeForIncident(t, harness, foreign.ID, foreignTask, "task_request", now)
 	seedEnvelopeForIncident(t, harness, foreign.ID, foreignDecision, "decision", now)

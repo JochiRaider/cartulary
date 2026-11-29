@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
@@ -16,7 +17,8 @@ func TestPortableRetentionClosedShapeAndCatalogBinding_Unit(t *testing.T) {
 	testAttemptResultBoundary(t)
 	t.Run("frozen portable verification context", testPortableVerificationContext)
 	t.Run("embedded content and exact requirements", testPortableContentManifest)
-	fixture, err := os.ReadFile("../../../../../contracts/reference-pack-fixtures/fixtures/portable-references.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-references.v1.json
+	fixture, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-references.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

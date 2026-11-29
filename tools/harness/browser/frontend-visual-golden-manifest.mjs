@@ -12,7 +12,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { listLocalDirectory, readLocalFile } from "../runtime/secure-local-files.mjs";
+import { listLocalDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { loadVisualRendererProfile } from "./visual-renderer-profile.mjs";
 
 export const goldenManifestSchemaID =
@@ -30,7 +30,7 @@ function normalizePath(value) {
 }
 
 function sha256File(file) {
-  return createHash("sha256").update(readLocalFile(file, { maximum: 64 * 1024 * 1024, privateFile: false })).digest("hex");
+  return createHash("sha256").update(readImmutableLocalFile(file, { maximum: 64 * 1024 * 1024, privateFile: false })).digest("hex");
 }
 
 function committedPNGs(directory) {

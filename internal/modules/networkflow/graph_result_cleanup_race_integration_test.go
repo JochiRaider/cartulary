@@ -13,10 +13,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection/postgresresult"
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/graphfixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestNetworkFlowGraphCleanupPublicationAndAdmissionRaces_Integration(t *testing.T) {
@@ -29,7 +29,7 @@ func TestNetworkFlowGraphCleanupPublicationAndAdmissionRaces_Integration(t *test
 	}
 	t.Cleanup(pool.Close)
 	actor := authstoretest.SeedActor(t, pool, authstoretest.ActorAttributes{Email: "network-flow-cleanup-races@example.test", DisplayName: "Cleanup Race Tester"})
-	incident := appsupport.CreateIncidentInStore(t, pool, actor, "txn-network-flow-cleanup-races", "IR-NFCLEANRACE", "Network Flow cleanup races")
+	incident := storesupport.CreateIncidentInStore(t, pool, actor, "txn-network-flow-cleanup-races", "IR-NFCLEANRACE", "Network Flow cleanup races")
 	store := NewStore(pool, DefaultEffectiveLimits(), WithResourceIntentAppender(networkflowsupport.NewResourceIntentAppender()))
 	now := time.Date(2026, 8, 16, 18, 0, 0, 0, time.UTC)
 

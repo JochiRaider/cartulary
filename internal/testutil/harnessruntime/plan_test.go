@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 )
 
@@ -29,7 +30,8 @@ func fixturePlan(t *testing.T, units ...*harnessplan.Unit) *harnessplan.Plan {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policyBytes, err := os.ReadFile("../../../tools/harness_instrumentation_policy.json")
+	//cartulary:reads tools/harness_instrumentation_policy.json
+	policyBytes, err := os.ReadFile(checkout.Path(t, "tools/harness_instrumentation_policy.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +71,7 @@ func fixturePlan(t *testing.T, units ...*harnessplan.Unit) *harnessplan.Plan {
 		Capacities: map[string]int64{"cpu": 2, "memory_mb": 100, "process": 4, "io": 2, "postgres": 1, "postgres_generation": 1, "postgres_heavy": 1, "object_store": 1,
 			"port_lane": 1, "browser_stack": 1, "browser_lane": 1, "service_stack": 1, "volume": 1},
 		AgingQuantumMS: 1000, Bindings: map[string]string{"NODE_BIN": "/private/node"},
-		Cache: cache, SourceInputs: sourceInputs, CacheInputs: map[string][]int{},
+		Cache: cache, SourceInputs: sourceInputs, CacheInputs: map[string][]int{}, CacheOrigins: map[string]harnessplan.ClosureOrigins{},
 	}
 }
 

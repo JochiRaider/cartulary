@@ -19,8 +19,10 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/irfixtures"
@@ -32,10 +34,7 @@ import (
 // reconstruction behind its readiness gate, is qualified by
 // TestRestoredNetworkFlowClaimBoundary_Process; this test covers transfer.
 func TestNetworkFlowIncidentTransferThroughPublicOperations_Integration(t *testing.T) {
-	fixtureRoot, err := filepath.Abs("../../../fixtures")
-	if err != nil {
-		t.Fatal(err)
-	}
+	fixtureRoot := checkout.Path(t, "fixtures")
 	corpus := irfixtures.ForTest(t, fixtureRoot)
 	runtime := appsupport.StartRuntime(t)
 	flowEnvironment := func(key byte, claimed bool) map[string]string {
@@ -53,7 +52,7 @@ func TestNetworkFlowIncidentTransferThroughPublicOperations_Integration(t *testi
 	}
 	reads := newMemberReadLog()
 	start := func(prefix string, key byte, claimed bool, observe func(string, string, string, string)) *appsupport.ServerHarness {
-		return runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: httptestx.TestRouteModeDisabled, Env: flowEnvironment(key, claimed), ConfigureRuntime: func(options *server.Options) {
+		return runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled, Env: flowEnvironment(key, claimed), ConfigureRuntime: func(options *server.Options) {
 			options.ReportingTemplatePacks = irReportTemplates(t)
 			options.ObserveIncidentBundleMemberReads = observe
 		}})

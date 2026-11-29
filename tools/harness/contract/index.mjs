@@ -62,4 +62,7 @@ export {
 export { browserFixtureDiagnostic } from "./browser-fixture-diagnostic.mjs";
 export { maximumPhasesPerUnit, phases as instrumentationPhases, signals as instrumentationSignals } from "./generated/instrumentation-definitions.mjs";
 
-export { normalizeRuntimeBinaryEntries } from "./runtime-binary-registry.mjs";
+// The runtime-binary registry is not re-exported here. It reads the
+// execution topology, and this facade is imported by the row runners and by
+// code the frontend workspace reaches: everything it re-exports joins their
+// cache keys. Its two users import ./runtime-binary-registry.mjs themselves.

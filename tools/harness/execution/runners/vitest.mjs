@@ -5,18 +5,20 @@ import {
   readVitestEvidence, reconcileVitestReport, selectedVitestObservations, validateVitestRequest, vitestFileKey, vitestObservationKey,
 } from "../../diagnostics/vitest-failure-details.mjs";
 
+// The rows are a unit's Vitest row bindings: each names its project, its
+// file and the exact full titles it selects. Planning formed the cohort; the
+// runner only requires that it is one project.
 export function buildVitestInvocations(root, rows, runRoot) {
-  if (!rows.length || new Set(rows.map((row) => row.selector.project_id)).size !== 1 ||
-    rows.length > 1 && rows.some((row) => row.process_isolation === "exclusive" || row.fixture_capability === "managed_process")) throw new Error("Vitest unit must be one compatible project cohort");
+  if (!rows.length || new Set(rows.map((row) => row.project_id)).size !== 1) throw new Error("Vitest unit must be one compatible project cohort");
   const sortedRows = [...rows].sort((a, b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0);
   const files = new Map();
   for (const row of sortedRows) {
-    const file = files.get(row.selector.file) ?? { file: row.selector.file, rows: [] };
-    // Rows carry exact full titles; the runner selects them by exact name.
-    file.rows.push({ row_id: row.row_id, selectors: row.selector.titles });
+    const file = files.get(row.file) ?? { file: row.file, rows: [] };
+    // The runner selects the titles by exact name.
+    file.rows.push({ row_id: row.row_id, selectors: row.selectors });
     files.set(file.file, file);
   }
-  const request = { schema_id: "cartulary.vitest_invocation.v1", project: rows[0].selector.project_id,
+  const request = { schema_id: "cartulary.vitest_invocation.v1", project: rows[0].project_id,
     files: [...files.values()].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0), publish_rows: true };
   validateVitestRequest(request);
   const directory = path.join(runRoot, "unit-logs", `row-${sortedRows[0].row_id}`);

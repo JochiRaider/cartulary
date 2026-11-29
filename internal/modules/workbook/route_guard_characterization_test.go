@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestWorkbookRouteAuthentication_Integration(t *testing.T) {
@@ -94,11 +95,11 @@ func TestWorkbookRouteMutationCSRF_Integration(t *testing.T) {
 func TestWorkbookClosedIncidentWrites_Integration(t *testing.T) {
 	harness, adminLogin, _, incidentID := ConflictFixture(t, "workbook-closed-writes", "IR-WORKBOOK-CLOSED")
 	note := CreateNote(t, harness, adminLogin, incidentID, "txn-closed-note", "Closed note", "Closed body")
-	recordID := appsupport.MustUUID(t, note["record_id"].(string))
+	recordID := storesupport.MustUUID(t, note["record_id"].(string))
 	// History and a soft-deleted record exist before the close, so rollback and
 	// restore below reach the lifecycle check rather than a precondition.
 	historyNote := CreateNote(t, harness, adminLogin, incidentID, "txn-closed-history-note", "History note", "History body")
-	historyID := appsupport.MustUUID(t, historyNote["record_id"].(string))
+	historyID := storesupport.MustUUID(t, historyNote["record_id"].(string))
 	requireWorkbookPatch(t, harness, adminLogin, historyID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,
@@ -106,7 +107,7 @@ func TestWorkbookClosedIncidentWrites_Integration(t *testing.T) {
 		"changes":          []map[string]any{{"field_key": "note.title", "value": "History note revised"}},
 	})
 	deletedNote := CreateNote(t, harness, adminLogin, incidentID, "txn-closed-deleted-note", "Deleted note", "Deleted body")
-	deletedID := appsupport.MustUUID(t, deletedNote["record_id"].(string))
+	deletedID := storesupport.MustUUID(t, deletedNote["record_id"].(string))
 	deleted := httptestx.RequireSuccessEnvelope(t, doWorkbookJSON(t, harness, adminLogin, http.MethodDelete, uuid.Nil, "", deletedID, map[string]any{
 		"base_row_version": 1,
 		"client_txn_id":    "txn-closed-delete-before-close",
@@ -182,7 +183,7 @@ func TestWorkbookConflictSecurityPrecedence_Integration(t *testing.T) {
 	harness, adminLogin, adminUserID, incidentID := ConflictFixture(t, "workbook-conflict-guards", "IR-WORKBOOK-CONFLICT-GUARDS")
 
 	note := CreateNote(t, harness, adminLogin, incidentID, "txn-workbook_interaction-conflict-guard-create", "Conflict guard", "Conflict guard body")
-	recordID := appsupport.MustUUID(t, note["record_id"].(string))
+	recordID := storesupport.MustUUID(t, note["record_id"].(string))
 	requireWorkbookPatch(t, harness, adminLogin, recordID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
 		"base_row_version": 1,
@@ -214,22 +215,22 @@ func TestWorkbookConflictSecurityPrecedence_Integration(t *testing.T) {
 	invalidTokenURL := harness.Server.HTTP.URL + "/api/v1/records/" + recordID.String() + "/conflicts/not-a-token/resolve"
 
 	viewer := authflowtest.SeedLocalUserRecord(t, harness.DB, "workbook_interaction-conflict-viewer@example.test", "Workbook inspector Conflict Viewer", "WorkbookInteractionConflictViewer1!", false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminUserID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminUserID)
 	viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, viewer.Email, "WorkbookInteractionConflictViewer1!", nil)
 	nonMember := authflowtest.SeedLocalUserRecord(t, harness.DB, "workbook_interaction-conflict-nonmember@example.test", "Workbook inspector Conflict Nonmember", "WorkbookInteractionConflictNonmember1!", false, false, true)
 	nonMemberLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, nonMember.Email, "WorkbookInteractionConflictNonmember1!", nil)
 
 	otherNote := CreateNote(t, harness, adminLogin, incidentID, "txn-workbook_interaction-conflict-guard-other-record", "Other record", "Other body")
-	otherRecordID := appsupport.MustUUID(t, otherNote["record_id"].(string))
+	otherRecordID := storesupport.MustUUID(t, otherNote["record_id"].(string))
 	wrongRecordURL := harness.Server.HTTP.URL + "/api/v1/records/" + otherRecordID.String() + "/conflicts/" + conflictToken + "/resolve"
 	otherIncident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-conflict-guard-other-incident",
 		"incident_key":  "IR-WORKBOOK-INTERACTION-CONFLICT-OTHER",
 		"title":         "Workbook inspector conflict other incident",
 	})
-	otherIncidentID := appsupport.MustUUID(t, otherIncident["incident_id"].(string))
+	otherIncidentID := storesupport.MustUUID(t, otherIncident["incident_id"].(string))
 	otherIncidentNote := CreateNote(t, harness, adminLogin, otherIncidentID, "txn-workbook_interaction-conflict-guard-cross-incident-record", "Cross incident record", "Cross incident body")
-	otherIncidentRecordID := appsupport.MustUUID(t, otherIncidentNote["record_id"].(string))
+	otherIncidentRecordID := storesupport.MustUUID(t, otherIncidentNote["record_id"].(string))
 	crossIncidentURL := harness.Server.HTTP.URL + "/api/v1/records/" + otherIncidentRecordID.String() + "/conflicts/" + conflictToken + "/resolve"
 	missingRecordURL := harness.Server.HTTP.URL + "/api/v1/records/00000000-0000-4000-8000-000000009999/conflicts/not-a-token/resolve"
 
@@ -302,10 +303,10 @@ func TestWorkbookCurrentMembership_Integration(t *testing.T) {
 	harness, adminLogin, adminUserID, incidentID := ConflictFixture(t, "workbook-current-membership", "IR-WORKBOOK-CURRENT-MEMBERSHIP")
 
 	editor := authflowtest.SeedLocalUserRecord(t, harness.DB, "collaboration-shared-editor@example.test", "Collaboration Shared Editor", "CollaborationSharedEditor1!", false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, editor.ID, "editor", adminUserID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, editor.ID, "editor", adminUserID)
 	editorLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, editor.Email, "CollaborationSharedEditor1!", nil)
 	authRow := CreateNote(t, harness, adminLogin, incidentID, "txn-collaboration-support-auth-create", "Authorization row", "Authorization body")
-	authRecordID := appsupport.MustUUID(t, authRow["record_id"].(string))
+	authRecordID := storesupport.MustUUID(t, authRow["record_id"].(string))
 
 	beforeResp := doWorkbookJSON(t, harness, editorLogin, http.MethodPatch, uuid.Nil, "", authRecordID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
@@ -318,10 +319,10 @@ func TestWorkbookCurrentMembership_Integration(t *testing.T) {
 	})
 	httptestx.RequireSuccessEnvelope(t, beforeResp, http.StatusOK)
 
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, editor.ID, "viewer", adminUserID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, editor.ID, "viewer", adminUserID)
 
 	afterRow := CreateNote(t, harness, adminLogin, incidentID, "txn-collaboration-support-auth-after-create", "Authorization after row", "Authorization body")
-	afterRecordID := appsupport.MustUUID(t, afterRow["record_id"].(string))
+	afterRecordID := storesupport.MustUUID(t, afterRow["record_id"].(string))
 	beforeAfterRespState := snapshotWorkbookState(t, harness, adminLogin, incidentID, artifacts.NotesViewSchemaID)
 	afterResp := doWorkbookJSON(t, harness, editorLogin, http.MethodPatch, uuid.Nil, "", afterRecordID, map[string]any{
 		"view_schema_id":   artifacts.NotesViewSchemaID,
@@ -341,7 +342,7 @@ func TestWorkbookCurrentMembership_Integration(t *testing.T) {
 	// demoted viewer receives the route's authorization failure; only a
 	// reviewer or admin reaches record_deleted_use_restore.
 	deletedNote := CreateNote(t, harness, adminLogin, incidentID, "txn-current-membership-supersede-deleted-create", "Deleted supersede target", "Deleted body")
-	deletedID := appsupport.MustUUID(t, deletedNote["record_id"].(string))
+	deletedID := storesupport.MustUUID(t, deletedNote["record_id"].(string))
 	httptestx.RequireSuccessEnvelope(t, doWorkbookJSON(t, harness, adminLogin, http.MethodDelete, uuid.Nil, "", deletedID, map[string]any{
 		"base_row_version": 1,
 		"client_txn_id":    "txn-current-membership-supersede-deleted-delete",
@@ -393,7 +394,7 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 	recordID := note["record_id"].(string)
 	viewerPassword := "WorkbookAdmissionViewer1!"
 	viewer := authflowtest.SeedLocalUserRecord(t, harness.DB, "workbook-admission-viewer@example.test", "Workbook Admission Viewer", viewerPassword, false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
 	viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, base, viewer.Email, viewerPassword, nil)
 	outsiderPassword := "WorkbookAdmissionOutsider1!"
 	outsider := authflowtest.SeedLocalUserRecord(t, harness.DB, "workbook-admission-outsider@example.test", "Workbook Admission Outsider", outsiderPassword, false, false, true)

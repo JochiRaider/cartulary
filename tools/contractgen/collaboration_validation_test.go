@@ -13,6 +13,7 @@ func TestCollaborationContractRejectsCompatibilityAndInvalidResultShapes(t *test
 	}
 	load := func(relativePath string) map[string]any {
 		t.Helper()
+		//cartulary:reads contracts/collaboration
 		raw, err := os.ReadFile(filepath.Join(root, "contracts", "collaboration", filepath.FromSlash(relativePath)))
 		if err != nil {
 			t.Fatalf("read %s: %v", relativePath, err)

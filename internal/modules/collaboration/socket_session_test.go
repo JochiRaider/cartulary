@@ -15,6 +15,7 @@ import (
 	incidentscenariotest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
@@ -287,7 +288,7 @@ func TestIncidentSocketRereadsSessionExpiryBeforeRevoking_Integration(t *testing
 	sessionID := sessionIDForCookie(t, harness, adminID.String())
 	connectExpiry := querySessionTiming(t, harness, sessionID).SessionExpiresAt
 	// Connect 30 seconds before the session would expire, on a fixed clock.
-	connectedAt := httptestx.SetClockFixed(t, harness.Server, connectExpiry.Add(-30*time.Second))
+	connectedAt := appserver.SetClockFixed(t, harness.Server, connectExpiry.Add(-30*time.Second))
 	client := incidentwstest.ConnectAndHello(t, harness.Server.HTTP.URL, incidentID, incidentwstest.ConnectOptions{
 		SessionToken:     admin.Session.Value,
 		ClientInstanceID: "collaboration-socket-session-reread",
@@ -305,7 +306,7 @@ func TestIncidentSocketRereadsSessionExpiryBeforeRevoking_Integration(t *testing
 
 	// Past the expiry it saw at connect time, the socket re-reads the session,
 	// finds it live and keeps serving: its next message is the heartbeat ping.
-	httptestx.AdvanceClock(t, harness.Server, 31*time.Second)
+	appserver.AdvanceClock(t, harness.Server, 31*time.Second)
 	message, err := client.AwaitNextMessage(5 * time.Second)
 	if err != nil {
 		t.Fatalf("socket ended after its connect-time expiry %s although HTTP activity extended the session to %s: %v", connectExpiry, extended.SessionExpiresAt, err)
@@ -318,7 +319,7 @@ func TestIncidentSocketRereadsSessionExpiryBeforeRevoking_Integration(t *testing
 	}
 
 	// Once the extended session really expires, the socket revokes it.
-	httptestx.AdvanceClock(t, harness.Server, 30*time.Minute)
+	appserver.AdvanceClock(t, harness.Server, 30*time.Minute)
 	incidentwstest.ExpectSessionRevoked(t, client, "session_expired")
 	if expired := querySessionTiming(t, harness, sessionID); expired.RevokeReasonCode != "session_expired" {
 		t.Fatalf("really expired session revoke_reason_code = %q want session_expired", expired.RevokeReasonCode)
@@ -401,7 +402,7 @@ func setupSocketIncident(t testing.TB, runtime *appsupport.Runtime, prefix strin
 	harness := runtime.StartServer(t, appsupport.ServerOptions{
 		Prefix:        prefix,
 		Dependencies:  httpapi.DependencySet{},
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := incidentscenariotest.CreateIncident(t, harness.Server, admin, map[string]any{

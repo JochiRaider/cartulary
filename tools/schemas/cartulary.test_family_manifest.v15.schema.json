@@ -34,7 +34,7 @@
       "properties": {
         "package": {
           "type": "string",
-          "pattern": "^(?:\\./(?:internal|cmd|referencepacks)/[A-Za-z0-9._@+/-]+|\\./tools/(?:contractgen|embedwebassets|objectstoreprobe|openapi-operation-catalog|reference-pack-modules|testservices))$"
+          "pattern": "^(?:\\./(?:internal|cmd|referencepacks)/[A-Za-z0-9._@+/-]+|\\./tools/(?:contractgen|embedwebassets|objectstoreprobe|openapi-assemble|openapi-compatibility|openapi-operation-catalog|reference-pack-modules|testservices))$"
         },
         "tests": {
           "type": "array",

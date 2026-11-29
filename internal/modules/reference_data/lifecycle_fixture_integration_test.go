@@ -16,6 +16,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractreferencepackfixtures"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -55,7 +56,8 @@ func TestCanonicalLifecycleFixtureManifests_Integration(t *testing.T) {
 		Schema string                 `json:"schema_id"`
 		Steps  []lifecycleFixtureStep `json:"steps"`
 	}
-	raw, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/lifecycle.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/lifecycle.v1.json
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/lifecycle.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +110,7 @@ func TestCanonicalLifecycleFixtureManifests_Integration(t *testing.T) {
 					if *step.Input != "contracts/reference-pack-fixtures/fixtures/admission/equivalent_tar.v1.json" {
 						t.Fatal("unknown lifecycle input")
 					}
-					raw, e := os.ReadFile("../../../" + *step.Input)
+					raw, e := os.ReadFile(checkout.Path(t, *step.Input))
 					if e != nil {
 						t.Fatal(e)
 					}

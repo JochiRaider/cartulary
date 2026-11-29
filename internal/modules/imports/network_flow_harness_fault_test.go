@@ -3,11 +3,13 @@ package imports_test
 import (
 	"context"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/testutil/networkflowsupport"
-	"github.com/google/uuid"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	"github.com/JochiRaider/cartulary/internal/testutil/networkflowsupport"
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
@@ -30,11 +32,11 @@ func assertNetworkFlowImportFaultConsumers(t *testing.T) {
 			"CARTULARY_SECRET_TEST_NETWORK_FLOW_CURSOR":                "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
 			"CARTULARY_SECRET_TEST_NETWORK_FLOW_SAFE_DIGEST":           "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
 		},
-		TestRouteMode:    httptestx.TestRouteModeHarnessOwned,
+		TestRouteMode:    appserver.TestRouteModeHarnessOwned,
 		AdditionalRoutes: controls.Contribution().Routes,
 		ConfigureRuntime: func(o *server.Options) { o.NetworkFlowComposition = controls },
 	})
-	httptestx.SetClockFixed(t, h.Server, time.Now())
+	appserver.SetClockFixed(t, h.Server, time.Now())
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "fault-incident", "incident_key": "IR-NF-FAULTS", "title": "Fault controls"})["incident_id"].(string)
 	const csv = "Source IP Address,Destination IP Address,Source Port,Destination Port,Protocol,Bytes,Packets,Flow Start Time,Flow End Time,Input Interface,Output Interface\n192.0.2.10,192.0.2.20,443,51515,TCP,1234,12,2026-07-10T12:00:00Z,2026-07-10T12:00:05Z,,\n"

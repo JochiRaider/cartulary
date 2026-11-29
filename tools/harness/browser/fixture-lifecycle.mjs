@@ -3,7 +3,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { borrowRuntime } from "../runtime/session-client.mjs";
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
 import { acquireProcess } from "./acquire-process.mjs";
 import { CommandFailure } from "../runtime/command-failure.mjs";
@@ -46,7 +46,7 @@ export async function fixtureLifecycle(operation, args, environment = process.en
         environment.CARTULARY_TEST_TARGET, "reset-boundary", `${args[0]}.attempt.json`);
       let attempt;
       try {
-        attempt = parseStrictJSON(readLocalFile(file, { maximum: 1048576 }).toString());
+        attempt = parseStrictJSON(readReplacedLocalFile(file, { maximum: 1048576 }).toString());
         validateSchemaSync("cartulary.browser_reset_attempt.v2", attempt);
         if (attempt.reset_id !== args[0] || attempt.status !== "fail") throw new Error("reset outcome mismatch");
       } catch {
@@ -64,16 +64,16 @@ export async function fixtureLifecycle(operation, args, environment = process.en
     return {};
   }
   if (operation === "validate" && args.length === 1) {
-    const attached = parseStrictJSON(readLocalFile(args[0], { maximum: 1048576 }).toString());
+    const attached = parseStrictJSON(readReplacedLocalFile(args[0], { maximum: 1048576 }).toString());
     if (!attached || Array.isArray(attached) || Object.entries(attached).some(([key,value]) => !/^[A-Z][A-Z0-9_]*$/u.test(key) || typeof value !== "string")) throw new Error("invalid stack environment");
     const file = attached.CARTULARY_WEB_E2E_STACK_JSON_FILE;
     const suite = environment.CARTULARY_TEST_SUITE_ID, session = environment.CARTULARY_BROWSER_SESSION_GROUP;
     if (![suite,session].every((value) => typeof value === "string" && /^[A-Za-z0-9_.-]+$/u.test(value) && value !== "." && value !== "..")) throw new Error("invalid stack identity");
     const expected = path.join(environment.CARTULARY_TEST_RESULTS_DIR,environment.CARTULARY_TEST_RUN_ID,"_shared/test-services",suite,"browser-sessions",session,"stack-v8.json");
     if (file !== expected) throw new Error("foreign stack attachment");
-    const stack = parseStrictJSON(readLocalFile(file, { maximum: 1048576 }).toString());
+    const stack = parseStrictJSON(readReplacedLocalFile(file, { maximum: 1048576 }).toString());
     validateSchemaSync("cartulary.web_e2e_stack.v8", stack);
-    const admission = parseStrictJSON(readLocalFile(path.join(path.dirname(file), "service-admission.json"), { maximum: 1048576 }).toString());
+    const admission = parseStrictJSON(readImmutableLocalFile(path.join(path.dirname(file), "service-admission.json"), { maximum: 1048576 }).toString());
     validateSchemaSync("cartulary.test_services.browser_admission.v2", admission);
     if ([stack,admission].some((value) => value.suite_id !== suite || value.browser_session_id !== session)) throw new Error("stack identity mismatch");
     // Trust admission is needed by the physical renderer before a group runs

@@ -4,18 +4,15 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
-	"path/filepath"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/tabularingest"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/irfixtures"
 )
 
 func TestIRCorpusClipboardBoundaries(t *testing.T) {
-	root, err := filepath.Abs("../../../fixtures")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := checkout.Path(t, "fixtures")
 	corpus := irfixtures.ForTest(t, root)
 
 	rows, err := corpus.Records("ir-incident/v1/timeline.tsv", '\t')

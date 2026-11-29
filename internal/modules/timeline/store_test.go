@@ -24,10 +24,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestCreateCommitsAndAssignsIdentity_Unit(t *testing.T) {
@@ -933,7 +933,7 @@ func newEventTimelineCommandsWithProjectionFailure(t testing.TB, pool dbport.DB,
 	appender := revisionComposition.Runtime.Appender()
 	projections := mustBuildProjectionRuntime(t, pool)
 	conflictTokens := conflicttest.NewCodec("timeline-query")
-	evidenceOwner := appsupport.NewEvidenceSourceRuntimeForTimeline(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntimeForTimeline(
 		pool,
 		conflictTokens,
 		appender,

@@ -29,6 +29,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -128,7 +129,7 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	harness := runtime.StartServer(t, appsupport.ServerOptions{
 		Prefix:        "history_revision-delete-restore-source-matrix",
-		TestRouteMode: httptestx.TestRouteModeDisabled,
+		TestRouteMode: appserver.TestRouteModeDisabled,
 	})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, hostID := seedRecord(
@@ -549,7 +550,7 @@ func mustRevisionProviderContributions(t testing.TB) []revisions.ProviderContrib
 }
 
 func TestSoftDeleteRoutePreconditions_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-03-delete", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-03-delete", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-U703")
 	seedHostProjection(t, harness.DB, incidentID, recordID)
@@ -558,7 +559,7 @@ func TestSoftDeleteRoutePreconditions_Unit(t *testing.T) {
 	if err := harness.DB.QueryRow(`SELECT clock_timestamp() + interval '5 minutes'`).Scan(&clockBase); err != nil {
 		t.Fatal(err)
 	}
-	httptestx.SetClockFixed(t, harness.Server, clockBase)
+	appserver.SetClockFixed(t, harness.Server, clockBase)
 	body := map[string]any{"base_row_version": 1, "client_txn_id": "txn-u-7-03-delete", "reason": " \r\n\t "}
 
 	setMembershipRole(t, harness.DB, incidentID, actorID, "viewer")
@@ -640,7 +641,7 @@ func TestSoftDeleteRoutePreconditions_Unit(t *testing.T) {
 }
 
 func TestSourceOwnerTransitionValidation_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "source-owner-transition-validation", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "source-owner-transition-validation", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident, host := seedRecord(t, harness.DB, harness.Server, login, actor, "IR-OWNER-TRANSITION")
 	seedHostProjection(t, harness.DB, incident, host)
@@ -781,7 +782,7 @@ func requirePartyDeleteReferencesAfterLockWait(t *testing.T, harness *appsupport
 }
 
 func TestRestoreTombstonePreconditions_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-04-restore", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-04-restore", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-U704")
 	seedHostProjection(t, harness.DB, incidentID, recordID)
@@ -790,7 +791,7 @@ func TestRestoreTombstonePreconditions_Unit(t *testing.T) {
 	if err := harness.DB.QueryRow(`SELECT clock_timestamp() + interval '5 minutes'`).Scan(&clockBase); err != nil {
 		t.Fatal(err)
 	}
-	httptestx.SetClockFixed(t, harness.Server, clockBase)
+	appserver.SetClockFixed(t, harness.Server, clockBase)
 	deletePayload := httptestx.RequireSuccessEnvelope(t, deleteRecord(t, harness, login, recordID, map[string]any{"base_row_version": 1, "client_txn_id": "txn-u-7-04-delete"}), http.StatusOK)["data"].(map[string]any)
 	tombstoneVersion := int64(deletePayload["row_version"].(float64))
 	if got := countRows(t, harness.DB, `SELECT COUNT(*) FROM entity_active_identifier_claims WHERE record_id = $1`, recordID); got != 0 {
@@ -822,7 +823,7 @@ func TestRestoreTombstonePreconditions_Unit(t *testing.T) {
 	stale := restoreRecord(t, harness, login, recordID, map[string]any{"base_row_version": tombstoneVersion - 1, "client_txn_id": "txn-u-7-04-stale"})
 	httptestx.RequireErrorEnvelope(t, stale, http.StatusConflict, "row_version_conflict")
 
-	httptestx.SetClockFixed(t, harness.Server, clockBase.Add(time.Minute))
+	appserver.SetClockFixed(t, harness.Server, clockBase.Add(time.Minute))
 	success := httptestx.RequireSuccessEnvelope(t, restoreRecord(t, harness, login, recordID, map[string]any{"base_row_version": tombstoneVersion, "client_txn_id": "txn-u-7-04-restore", "reason": nil}), http.StatusOK)["data"].(map[string]any)
 	if success["deleted"] != false || success["deleted_at"] != nil || success["deleted_by_user_id"] != nil || success["row_version"] != float64(tombstoneVersion+1) {
 		t.Fatalf("unexpected restore success payload: %#v", success)

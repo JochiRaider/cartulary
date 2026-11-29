@@ -38,6 +38,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -665,7 +666,7 @@ VALUES ($1, 1, 'record_tag', $2, 'create', NULL, $3, ARRAY[$4::uuid], ARRAY[$4::
 	}
 }
 
-func postExport(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, body map[string]any) *http.Response {
+func postExport(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, body map[string]any) *http.Response {
 	t.Helper()
 	return httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/incident-bundles/export", body,
 		httptestx.WithCookies(login.Session, login.CSRF),
@@ -673,7 +674,7 @@ func postExport(t testing.TB, server *httptestx.Server, login authcookietest.Aut
 	)
 }
 
-func postImport(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, metadata string, file []byte, filename string) *http.Response {
+func postImport(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, metadata string, file []byte, filename string) *http.Response {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -718,17 +719,17 @@ func incidentBundleJobPoll(login authcookietest.AuthCookies) httptestx.PollOptio
 	return httptestx.PollOptions{Interval: 25 * time.Millisecond, Request: []func(*http.Request){httptestx.WithCookies(login.Session)}}
 }
 
-func waitJob(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, jobID string) map[string]any {
+func waitJob(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, jobID string) map[string]any {
 	t.Helper()
 	return httptestx.PollJob(t, server.HTTP.URL, jobID, incidentBundleJobPoll(login), "succeeded")
 }
 
-func waitJobWithStatus(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, jobID string, wantStatus string) map[string]any {
+func waitJobWithStatus(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, jobID string, wantStatus string) map[string]any {
 	t.Helper()
 	return httptestx.PollJob(t, server.HTTP.URL, jobID, incidentBundleJobPoll(login), wantStatus)
 }
 
-func waitFailedJob(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, jobID string) map[string]any {
+func waitFailedJob(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, jobID string) map[string]any {
 	t.Helper()
 	return httptestx.PollJob(t, server.HTTP.URL, jobID, incidentBundleJobPoll(login), "failed")
 }
@@ -1038,7 +1039,7 @@ func rewriteZipMembers(t testing.TB, bundle []byte, transform func(path string, 
 	return buf.Bytes()
 }
 
-func postRollback(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, recordID string, body map[string]any) *http.Response {
+func postRollback(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, recordID string, body map[string]any) *http.Response {
 	t.Helper()
 	return httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/records/"+recordID+"/rollback", body,
 		httptestx.WithCookies(login.Session, login.CSRF),
@@ -1046,10 +1047,10 @@ func postRollback(t testing.TB, server *httptestx.Server, login authcookietest.A
 	)
 }
 
-func getRecordHistoryItems(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, recordID string) []any {
+func getRecordHistoryItems(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, recordID string) []any {
 	return getRecordHistoryPages(t, server, login, recordID, 100)
 }
-func getRecordHistoryPages(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, recordID string, limit int) []any {
+func getRecordHistoryPages(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, recordID string, limit int) []any {
 	t.Helper()
 	query := fmt.Sprintf("?limit=%d", limit)
 	var result []any
@@ -1173,7 +1174,7 @@ func startIsolatedIncidentBundleServerConfigured(t testing.TB, runtime *appsuppo
 		ConfigureRuntime: configure,
 		Prefix:           prefix,
 		Env:              extraEnv,
-		TestRouteMode:    httptestx.TestRouteModeDisabled,
+		TestRouteMode:    appserver.TestRouteModeDisabled,
 	})
 }
 
@@ -1195,7 +1196,7 @@ func stringScalar(t testing.TB, db *sql.DB, query string, args ...any) string {
 	return value
 }
 
-func exportedBundleTestPath(t testing.TB, server *httptestx.Server, rawReference string) string {
+func exportedBundleTestPath(t testing.TB, server *appserver.Server, rawReference string) string {
 	t.Helper()
 	reference, err := incidentbundles.ParseBundleStorageRef(rawReference)
 	if err != nil {
@@ -1207,7 +1208,7 @@ func exportedBundleTestPath(t testing.TB, server *httptestx.Server, rawReference
 	return filepath.Join(server.Config.Roots.ExportOutputs.Path, filepath.FromSlash(reference.String()))
 }
 
-func stagedBundleTestPath(t testing.TB, server *httptestx.Server, rawReference string) string {
+func stagedBundleTestPath(t testing.TB, server *appserver.Server, rawReference string) string {
 	t.Helper()
 	reference, err := incidentbundles.ParseBundleStagingRef(rawReference)
 	if err != nil {
@@ -1246,7 +1247,7 @@ func exportBundleBytes(t testing.TB, harness *appsupport.ServerHarness, login au
 	return bundleBytes
 }
 
-func importBundleAndWait(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, bundle []byte, clientTxnID string) map[string]any {
+func importBundleAndWait(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, bundle []byte, clientTxnID string) map[string]any {
 	t.Helper()
 	resp := postImport(t, server, login, `{"client_txn_id":"`+clientTxnID+`"}`, bundle, "bundle.zip")
 	job := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)
@@ -1324,7 +1325,7 @@ func requireFailedJobReason(t testing.TB, job map[string]any, wantCode string, w
 	}
 }
 
-func requireTimelineQueryRow(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, incidentID string, recordID string) map[string]any {
+func requireTimelineQueryRow(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, incidentID string, recordID string) map[string]any {
 	t.Helper()
 	resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/views/"+timeline.TimelineViewSchemaID+"/query", map[string]any{}, httptestx.WithCookies(login.Session))
 	rows := httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)["data"].(map[string]any)["rows"].([]any)
@@ -1569,7 +1570,7 @@ func snapshotEnvelopeDurability(t testing.TB, db *sql.DB) envelopeDurability {
 	}
 }
 
-func assertNoIncidentBundleStaging(t testing.TB, server *httptestx.Server) {
+func assertNoIncidentBundleStaging(t testing.TB, server *appserver.Server) {
 	t.Helper()
 	stagingDir := filepath.Join(server.Config.Roots.TemporaryWork.Path, "incident-bundles", "imports")
 	deadline := time.Now().Add(30 * time.Second)
@@ -1607,7 +1608,7 @@ func fileUploadPart(name string, filename string, contentType string, body []byt
 	return uploadPart{Name: name, Filename: filename, ContentType: contentType, Body: body}
 }
 
-func newImportEnvelopeRequest(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies, parts []uploadPart) *http.Request {
+func newImportEnvelopeRequest(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, parts []uploadPart) *http.Request {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)

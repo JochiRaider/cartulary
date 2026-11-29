@@ -7,12 +7,12 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractnetworkflow"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // reasonConstructors names each semantic failure constructor's error code and
@@ -69,11 +69,7 @@ func assertEmittedReasonCodesRegistered(t *testing.T) {
 			}
 		}
 	}
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve the Network Flow package")
-	}
-	directory := filepath.Dir(currentFile)
+	directory := checkout.Path(t, "internal/modules/networkflow")
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		t.Fatal(err)

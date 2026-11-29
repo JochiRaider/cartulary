@@ -61,6 +61,7 @@ async function allocatePort() {
 const vectors = JSON.parse(
   await readFile(
     new URL(
+      //cartulary:reads contracts/reporting/fixtures/mermaid-source.v4.json
       "../../../contracts/reporting/fixtures/mermaid-source.v4.json",
       import.meta.url,
     ),

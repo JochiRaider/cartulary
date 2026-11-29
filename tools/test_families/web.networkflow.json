@@ -54,7 +54,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/network-flow"
+      ]
     },
     {
       "row_id": "web.networkflow.regression.analytical_import_dispatch",

@@ -3,14 +3,14 @@ import { createHash } from "node:crypto";
 import { closeSync, fchmodSync, fstatSync, mkdtempSync } from "node:fs";
 import path from "node:path";
 import { CommandFailure } from "../harness/runtime/command-failure.mjs";
-import { atomicLocalFile, openDirectory, readLocalChunks, removePrivateTree, privateDirectory } from "../harness/runtime/secure-local-files.mjs";
+import { atomicLocalFile, openDirectory, removePrivateTree, privateDirectory, readImmutableLocalChunks } from "../harness/runtime/secure-local-files.mjs";
 import { validatePackageReceipt } from "./package-identity.mjs";
 
 export const packageFileLimit = 64 * 1024 * 1024 * 1024;
 
 export function hashPackageFile(file) {
   const hash = createHash("sha256");
-  for (const chunk of readLocalChunks(file, { maximum: packageFileLimit, privateFile: false })) hash.update(chunk);
+  for (const chunk of readImmutableLocalChunks(file, { maximum: packageFileLimit, privateFile: false })) hash.update(chunk);
   return hash.digest("hex");
 }
 
@@ -35,7 +35,7 @@ export function publishPackageArchive(directory, manifestDigest, source) {
   let digest;
   function* bytes() {
     const hash = createHash("sha256");
-    for (const chunk of readLocalChunks(source, { maximum: packageFileLimit, privateFile: false })) {
+    for (const chunk of readImmutableLocalChunks(source, { maximum: packageFileLimit, privateFile: false })) {
       hash.update(chunk); yield chunk;
     }
     digest = hash.digest("hex");
@@ -62,7 +62,7 @@ export function withVerifiedPackageArchive(directory, receipt, workspaceRoot, co
     const snapshot = path.join(stage, "package.tar");
     function* bytes() {
       const hash = createHash("sha256");
-      for (const chunk of readLocalChunks(path.join(directory, receipt.archive), { maximum: packageFileLimit, privateFile: false })) {
+      for (const chunk of readImmutableLocalChunks(path.join(directory, receipt.archive), { maximum: packageFileLimit, privateFile: false })) {
         hash.update(chunk); yield chunk;
       }
       assert.equal(hash.digest("hex"), receipt.archive_sha256, "package archive digest mismatch");

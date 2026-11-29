@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
 	platformpostgres "github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -171,7 +171,8 @@ func assertManifestAccessClass(t testing.TB, entry schemaObjectManifestEntry) {
 
 func assertRecoveryCardinality(t testing.TB, manifest schemaObjectManifest) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(repositoryRoot(t), "contracts", "recovery", "fixtures", "recovery-state-catalog.v3.json"))
+	//cartulary:reads contracts/recovery/fixtures/recovery-state-catalog.v3.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts", "recovery", "fixtures", "recovery-state-catalog.v3.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +393,8 @@ ORDER BY relation.relname, constraint_row.conname
 
 func loadSchemaObjectManifest(t testing.TB) schemaObjectManifest {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(repositoryRoot(t), "tools", "schema_object_ownership_manifest.json"))
+	//cartulary:reads tools/schema_object_ownership_manifest.json
+	data, err := os.ReadFile(checkout.Path(t, "tools/schema_object_ownership_manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

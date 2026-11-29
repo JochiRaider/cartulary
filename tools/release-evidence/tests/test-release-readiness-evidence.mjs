@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "../../harness/test-support/standalone-environment.mjs";
 
 import assert from "node:assert/strict";
 import "./test-release-evidence.mjs";

@@ -8,7 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
 )
 
 func TestCacheFacts(t *testing.T) {
@@ -16,10 +19,14 @@ func TestCacheFacts(t *testing.T) {
 	files := map[string]string{
 		"go.mod":                            "module example.com/m\n\ngo 1.27\n",
 		"a/a.go":                            "package a\n\nimport (\n\t\"fmt\"\n\t\"example.com/m/b\"\n)\n\nvar _ = fmt.Sprint(b.B)\n",
-		"a/a_test.go":                       "//go:build never\n\npackage a\n\nimport _ \"example.com/m/t\"\n",
+		"a/a_test.go":                       "package a\n\nimport _ \"example.com/m/t\"\n",
+		"a/a_never.go":                      "//go:build never\n\npackage a\n\nimport _ \"example.com/m/c\"\n",
+		"b/b_never.go":                      "//go:build never\n\npackage b\n\nimport _ \"example.com/m/c\"\n",
+		"b/data/unread.txt":                 "unread\n",
+		"b/sub/sub.go":                      "package sub\n",
 		"a/testdata/input.txt":              "data\n",
 		"b/b.go":                            "package b\n\nconst B = 1\n",
-		"b/launch.go":                       "package b\n\nconst (\n\tlaunched = \"tools/launch/entry.mjs\"\n\tabsent   = \"tools/launch/absent.mjs\"\n\tdir      = \"tools/launch\"\n\tread     = \"configs2/read.json\"\n)\n",
+		"b/launch.go":                       "package b\n\n// A path in a string declares nothing; the directive does.\n//\n//cartulary:reads tools/launch/entry.mjs configs2/read.json\nconst (\n\tlaunched = \"tools/launch/entry.mjs\"\n\tnamed    = \"tools/other.json\"\n)\n",
 		"tools/launch/entry.mjs":            "import { d } from \"./dep.mjs\";\n",
 		"tools/launch/dep.mjs":              "export const d = 1;\n",
 		"tools/launch/unused.mjs":           "export {};\n",
@@ -108,17 +115,20 @@ func TestCacheFacts(t *testing.T) {
 
 	unitAware := CacheProfile{ProfileID: "test_rows", Policy: "content_addressed", DependencyStrategy: "unit_aware",
 		InputRoots: []string{"a", "b", "c", "go.mod", "t"}, RunnerTypes: []string{RunnerGo},
-		UnitInputs: &UnitInputs{Paths: []string{"configs", "contracts", "go.mod"}, Prefixes: []string{"tools/harness"},
-			RunnerPackages: []string{"r"}, ServicePaths: []string{"tools/testservices"}}}
+		UnitInputs: &UnitInputs{RunnerPackages: []string{"r"}, ServicePaths: []string{"tools/testservices"}}}
 	frontend := CacheProfile{ProfileID: "vitest_rows", Policy: "content_addressed", DependencyStrategy: "unit_aware",
 		InputRoots: []string{"apps", "packages", "scripts"}, RunnerTypes: []string{RunnerVitest},
-		UnitInputs: &UnitInputs{Paths: []string{"pnpm-workspace.yaml"}, Prefixes: []string{}, RunnerEntries: []string{"tools/runner/cli.mjs"}}}
+		UnitInputs: &UnitInputs{RunnerEntries: []string{"tools/runner/cli.mjs"}}}
 	broad := CacheProfile{ProfileID: "build", Policy: "content_addressed", DependencyStrategy: "broad", InputRoots: []string{"b", "go.mod"}, OperationIDs: []string{"harness.build"}}
 	scan := CacheProfile{ProfileID: "scan", Policy: "content_addressed", DependencyStrategy: "broad", InputRoots: []string{"go.mod"}, OperationIDs: []string{"harness.scan"}, RequiresVulnerabilityDatabaseRevision: true}
 	in := &Inputs{
-		Cache: CacheRegistry{Profiles: []CacheProfile{unitAware, frontend, broad, scan}},
+		GoModules: GoModules{Modules: []GoModule{{Root: "nested", ModulePath: "example.com/m/nested", Version: "v0.1.0"}}},
+		Cache:     CacheRegistry{Profiles: []CacheProfile{unitAware, frontend, broad, scan}},
 		Catalog: Catalog{
-			Owners: []CatalogOwner{{OwnerID: "module.probe_owner", ManifestPath: "tools/test_families/owner.json"}},
+			// Both owners have a manifest in the snapshot. No closure below
+			// holds it: a unit's bindings carry what its rows select.
+			Owners: []CatalogOwner{{OwnerID: "module.probe_owner", ManifestPath: "tools/test_families/owner.json"},
+				{OwnerID: "web.probe", ManifestPath: "tools/test_families/owner.json"}},
 			Rows: []Row{{RowID: "module.probe_owner.unit.a", OwnerID: "module.probe_owner", Runner: RunnerGo,
 				Selector: Selector{Package: "./a", Tests: []string{"TestA"}}, FixtureInputRoots: []string{"fixtures/case"}},
 				{RowID: "module.probe_owner.unit.nested", OwnerID: "module.probe_owner", Runner: RunnerGo,
@@ -138,7 +148,7 @@ func TestCacheFacts(t *testing.T) {
 		for _, unit := range units {
 			graph.Units[unit.ID] = unit
 		}
-		return CacheFacts(root, in, graph, snapshot(), CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64"}, false)
+		return CacheFacts(root, in, graph, snapshot(), CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: processGoTool(t)}, false)
 	}
 	paths := func(source []SourceInput, indices []int) []string {
 		var result []string
@@ -158,11 +168,17 @@ func TestCacheFacts(t *testing.T) {
 			t.Fatalf("fact = %+v", fact)
 		}
 		got := paths(snapshot(), inputs[*fact.DependencyDigest])
-		// Files the Go code names by a literal path join the closure, and a
-		// named Node module brings its module closure; a named directory or
-		// an absent file does not.
-		want := []string{"a/a.go", "a/a_test.go", "a/testdata/input.txt", "b/b.go", "b/launch.go", "configs/app.json", "configs2/read.json", "contracts/probe-owner/case.json",
-			"fixtures/case/input.json", "go.mod", "r/r.go", "s/s.go", "t/t.go", "tools/harness_helpers.json", "tools/launch/dep.mjs", "tools/launch/entry.mjs", "tools/test_families/owner.json"}
+		// A selected package brings everything beneath its directory. An
+		// imported one brings the files the Go command compiles for it: not
+		// a file its build constraints exclude, a data file it does not
+		// embed, or a package beneath it that nothing imports. Imports come
+		// from compiled files only, so the excluded files' import of c
+		// brings nothing, and the selected package's test brings t. The
+		// imported package declares a Node module, which brings its module
+		// closure, and a file; a path that only appears in a string, a file
+		// no code declares, and the owner's catalog manifest stay out.
+		want := []string{"a/a.go", "a/a_never.go", "a/a_test.go", "a/testdata/input.txt", "b/b.go", "b/launch.go", "configs2/read.json",
+			"fixtures/case/input.json", "go.mod", "r/r.go", "s/s.go", "t/t.go", "tools/launch/dep.mjs", "tools/launch/entry.mjs"}
 		if !slices.Equal(got, want) {
 			t.Fatalf("closure = %v\nwant      %v", got, want)
 		}
@@ -208,10 +224,67 @@ func TestCacheFacts(t *testing.T) {
 		}
 	})
 
+	t.Run("a Vitest unit follows imports that leave the workspaces, and reads directives", func(t *testing.T) {
+		vitest := func(row string) *Unit {
+			return &Unit{ID: "vitest:" + row, CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: row, Runner: RunnerVitest}},
+				EvidenceOutputs: []string{"rows/" + row + ".json"}, SemanticDigest: "sha256:" + digest(row)}
+		}
+		created := []string{"packages/lib/src/reach.test.ts", "tools/reach/helper.mjs", "tools/reach/dep.mjs", "tools/reach/unused.mjs", "tools/reach/data/table.json"}
+		defer func() {
+			for _, name := range created {
+				_ = os.Remove(filepath.Join(root, name))
+			}
+		}()
+		// A test imports a harness module by a path that leaves its
+		// workspace and declares a registry it reads; the harness module
+		// declares its data directory. An import that stays inside the
+		// workspace, or reaches another workspace, is not followed.
+		reach := "import { helper } from \"../../../tools/reach/helper.mjs\";\nimport local from \"./local\";\nimport other from \"../../other/src/other\";\n" +
+			"const table = read(\n  //cartulary:reads tools/other.json\n  \"../../../tools/other.json\",\n);\n"
+		write("packages/lib/src/reach.test.ts", reach)
+		write("tools/reach/helper.mjs", "import \"./dep.mjs\";\n//cartulary:reads tools/reach/data\nexport const helper = 1;\n")
+		write("tools/reach/dep.mjs", "export {};\n")
+		write("tools/reach/unused.mjs", "export {};\n")
+		write("tools/reach/data/table.json", "{}\n")
+		// The workspace that declares lib as a dependency reaches the same.
+		for _, row := range []string{"web.probe.unit.lib", "web.probe.unit.web"} {
+			got, inputs, err := facts(vitest(row))
+			if err != nil || *got[0].DependencyStrategy != strategyWorkspaces {
+				t.Fatalf("%s fact = %+v, %v", row, got, err)
+			}
+			closure := paths(snapshot(), inputs[*got[0].DependencyDigest])
+			for _, member := range []string{"tools/reach/helper.mjs", "tools/reach/dep.mjs", "tools/reach/data/table.json", "tools/other.json"} {
+				if !slices.Contains(closure, member) {
+					t.Errorf("%s closure lacks %s", row, member)
+				}
+			}
+			if slices.Contains(closure, "tools/reach/unused.mjs") || slices.Contains(closure, "packages/other/src/other.ts") {
+				t.Errorf("%s closure followed more than the imports that leave the workspaces: %v", row, closure)
+			}
+		}
+		// An import that leaves the workspaces and cannot be resolved leaves
+		// the closure unknown.
+		write("packages/lib/src/reach.test.ts", "import absent from \"../../../tools/reach/absent.mjs\";\n")
+		if got, _, err := facts(vitest("web.probe.unit.lib")); err != nil || *got[0].DependencyStrategy != strategyBroadFallback {
+			t.Fatalf("an unresolvable import: %+v, %v", got, err)
+		}
+		// A directive that names nothing fails planning, in a workspace file
+		// and in a module the workspace reaches.
+		write("packages/lib/src/reach.test.ts", "//cartulary:reads tools/reach/absent.json\n")
+		if _, _, err := facts(vitest("web.probe.unit.lib")); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "packages/lib/src/reach.test.ts") {
+			t.Fatalf("a directive in a workspace file that names nothing: %v", err)
+		}
+		write("packages/lib/src/reach.test.ts", reach)
+		write("tools/reach/helper.mjs", "//cartulary:reads tools/reach/absent\nexport const helper = 1;\n")
+		if _, _, err := facts(vitest("web.probe.unit.lib")); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "tools/reach/helper.mjs") {
+			t.Fatalf("a directive in a reached module that names nothing: %v", err)
+		}
+	})
+
 	t.Run("a closure digest is the semantic digest of its document", func(t *testing.T) {
 		source := snapshot()
 		planner := &cachePlanner{source: source, entries: map[int][]byte{}}
-		set := map[int]bool{0: true, 2: true}
+		set := members{0: reached, 2: reached}
 		metadata := map[string]any{"packages": []string{"a"}}
 		got := planner.digest(strategyGoPackages, metadata, set)
 		want := semanticDigest(map[string]any{"strategy": strategyGoPackages, "metadata": metadata, "entries": []SourceInput{source[0], source[2]}}, "")
@@ -318,6 +391,267 @@ func TestCacheFacts(t *testing.T) {
 		}
 	})
 
+	t.Run("a reads directive joins the closure of every unit that compiles the file", func(t *testing.T) {
+		created := []string{"b/reads.go", "b/b_test.go", "a/reads_test.go", "configs3/declared.json"}
+		defer func() {
+			for _, name := range created {
+				_ = os.Remove(filepath.Join(root, name))
+			}
+		}()
+		write("configs3/declared.json", "{}\n")
+		// A helper package declares a file and a directory. Its own test
+		// declares another file, which an importer never compiles. The
+		// selected package's test declares a Node module, which brings its
+		// module closure. A comment that only resembles a directive is none.
+		write("b/reads.go", "package b\n\n//cartulary:reads configs3/declared.json fixtures/other\nconst declared = true\n\n// cartulary:reads tools/other.json\nconst note = \"//cartulary:reads tools/other.json\"\n")
+		write("b/b_test.go", "package b\n\n//cartulary:reads tools/other.json\n")
+		write("a/reads_test.go", "package a\n\n\t//cartulary:reads tools/runner/cli.mjs\nvar _ = 0\n")
+		declared, inputs, err := facts(goUnit)
+		if err != nil || *declared[0].DependencyStrategy != strategyGoPackages {
+			t.Fatalf("fact = %+v, %v", declared, err)
+		}
+		got := paths(snapshot(), inputs[*declared[0].DependencyDigest])
+		for _, member := range []string{"configs3/declared.json", "fixtures/other/input.json", "tools/runner/cli.mjs", "tools/runner/lib/a.mjs", "tools/runner/gen/one.cjs"} {
+			if !slices.Contains(got, member) {
+				t.Errorf("closure lacks the declared input %s", member)
+			}
+		}
+		if slices.Contains(got, "tools/other.json") {
+			t.Error("a directive in an imported package's test, in a string or after a space joined the closure")
+		}
+		// A directive that names nothing in the snapshot fails planning and
+		// names the file: it is an authoring error, not missing knowledge.
+		for _, read := range []string{"configs3/absent.json", "../outside", "/etc/hostname", "configs3/"} {
+			write("b/reads.go", "package b\n\n//cartulary:reads "+read+"\n")
+			if _, _, err := facts(goUnit); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "b/reads.go") || !strings.Contains(err.Error(), read) {
+				t.Errorf("directive %q: %v", read, err)
+			}
+		}
+	})
+
+	t.Run("every closure member has one origin, and the origins add up to the closure", func(t *testing.T) {
+		context := CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: processGoTool(t)}
+		vitestUnit := &Unit{ID: "vitest:web", CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: "web.probe.unit.web", Runner: RunnerVitest}},
+			EvidenceOutputs: []string{"rows/web.probe.unit.web.json"}, SemanticDigest: "sha256:" + digest("vitest:web")}
+		graph := &Graph{Units: map[string]*Unit{goUnit.ID: goUnit, buildUnit.ID: buildUnit, vitestUnit.ID: vitestUnit}}
+		source := snapshot()
+		computed, found, err := cacheFacts(root, in, graph, source, context, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		origins := map[string]map[string]Origin{}
+		for _, fact := range computed {
+			closure, recorded := found.inputs[*fact.DependencyDigest], found.origins[*fact.DependencyDigest]
+			positions := recorded.Of(len(closure))
+			if positions == nil {
+				t.Fatalf("%s: the origins do not partition the closure: %+v over %d members", fact.UnitID, recorded.Runs, len(closure))
+			}
+			total := 0
+			for _, run := range recorded.Runs {
+				total += run[1]
+			}
+			if total != len(closure) || slices.ContainsFunc(recorded.Origins, func(origin Origin) bool { return !validOrigin(origin) }) {
+				t.Fatalf("%s: origin totals %d over %d members: %+v", fact.UnitID, total, len(closure), recorded.Origins)
+			}
+			origins[fact.UnitID] = map[string]Origin{}
+			for member, index := range closure {
+				origins[fact.UnitID][source[index].Path] = recorded.Origins[positions[member]]
+			}
+		}
+		for file, want := range map[string]Origin{
+			"a/a.go":                   {Kind: OriginSelectedPackage, Path: "a"},
+			"a/testdata/input.txt":     {Kind: OriginSelectedPackage, Path: "a"},
+			"b/b.go":                   {Kind: OriginImportedPackage, Path: "b"},
+			"go.mod":                   {Kind: OriginModuleFiles, Path: "."},
+			"r/r.go":                   {Kind: OriginRunner, Path: "r"},
+			"fixtures/case/input.json": {Kind: OriginFixtureRoot, Path: "fixtures/case"},
+			// A directive's path, and what a declared module imports.
+			"configs2/read.json":     {Kind: OriginReadsDirective, Path: "configs2/read.json", File: "b/launch.go"},
+			"tools/launch/entry.mjs": {Kind: OriginReadsDirective, Path: "tools/launch/entry.mjs", File: "b/launch.go"},
+			"tools/launch/dep.mjs":   {Kind: OriginReadsDirective, Path: "tools/launch/entry.mjs", File: "b/launch.go"},
+		} {
+			if got := origins[goUnit.ID][file]; got != want {
+				t.Errorf("origin of %s = %+v, want %+v", file, got, want)
+			}
+		}
+		if got := origins[buildUnit.ID]["b/b.go"]; got != (Origin{Kind: OriginRegisteredRoot, Path: "b"}) {
+			t.Errorf("origin of a registered root's file = %+v", got)
+		}
+		for file, want := range map[string]Origin{
+			"apps/web/src/a.test.ts": {Kind: OriginWorkspace, Path: "apps/web"},
+			"pnpm-workspace.yaml":    {Kind: OriginPackageManager, Path: "pnpm-workspace.yaml"},
+			"tools/runner/lib/a.mjs": {Kind: OriginRunner, Path: "tools/runner/cli.mjs"},
+		} {
+			if got := origins[vitestUnit.ID][file]; got != want {
+				t.Errorf("origin of %s = %+v, want %+v", file, got, want)
+			}
+		}
+	})
+
+	t.Run("leaving a directive path out says what it adds", func(t *testing.T) {
+		// One path a selected package already holds, and one in code no unit
+		// compiles.
+		write("a/held_test.go", "package a\n\n//cartulary:reads a/testdata/input.txt\n")
+		write("c/c.go", "package c\n\n//cartulary:reads configs/app.json\n")
+		defer write("c/c.go", files["c/c.go"])
+		defer os.Remove(filepath.Join(root, "a/held_test.go"))
+		context := CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: processGoTool(t)}
+		source := snapshot()
+		graph := &Graph{Units: map[string]*Unit{goUnit.ID: goUnit, buildUnit.ID: buildUnit}}
+		// The same row in a unit whose result is never reused: it runs
+		// outside the boundary, and no key holds what it follows.
+		uncached := &Unit{ID: "go:uncached", CachePolicy: "none", RowBindings: goUnit.RowBindings, EvidenceOutputs: goUnit.EvidenceOutputs}
+		audited := &Graph{Units: map[string]*Unit{goUnit.ID: goUnit, buildUnit.ID: buildUnit, uncached.ID: uncached}}
+		plan := &Plan{Graph: audited, SourceInputs: source, planning: &planningState{root: root, in: in, context: context}}
+		effects, err := plan.ReadsEffects()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[Directive]DirectiveEffect{}
+		for _, effect := range effects {
+			got[effect.Directive] = effect
+		}
+		// The module the directive names brings the module it imports, so
+		// leaving it out removes both.
+		module := got[Directive{File: "b/launch.go", Path: "tools/launch/entry.mjs"}]
+		if module.Finding != FindingCandidate || module.Units != 1 || module.Added != 2 || module.Files != 1 || !slices.Equal(module.RowIDs, []string{"module.probe_owner.unit.a"}) || module.Rows != 1 || module.Unconfined != 1 {
+			t.Errorf("a declared module = %+v", module)
+		}
+		if file := got[Directive{File: "b/launch.go", Path: "configs2/read.json"}]; file.Finding != FindingCandidate || file.Units != 1 || file.Added != 1 {
+			t.Errorf("a declared file = %+v", file)
+		}
+		if held := got[Directive{File: "a/held_test.go", Path: "a/testdata/input.txt"}]; held.Finding != FindingRedundant || held.Units != 0 || held.Added != 0 || held.Files != 1 || held.Unconfined != 0 {
+			t.Errorf("a path the closure already holds = %+v", held)
+		}
+		if stray := got[Directive{File: "c/c.go", Path: "configs/app.json"}]; stray.Finding != FindingUnobeyed || stray.Units != 0 {
+			t.Errorf("a directive no unit follows = %+v", stray)
+		}
+		// A plan that leaves the path out is what an audit run confines its
+		// units to: the closure without the files the path alone brought.
+		suppressed := context
+		suppressed.Suppressed = []Directive{{File: "b/launch.go", Path: "tools/launch/entry.mjs"}}
+		full, _, err := CacheFacts(root, in, graph, source, context, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		narrowed, inputs, err := CacheFacts(root, in, graph, source, suppressed, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held := paths(source, inputs[*narrowed[0].DependencyDigest])
+		if *narrowed[0].DependencyDigest == *full[0].DependencyDigest || slices.Contains(held, "tools/launch/entry.mjs") || slices.Contains(held, "tools/launch/dep.mjs") || !slices.Contains(held, "configs2/read.json") {
+			t.Fatalf("the narrowed closure = %v", held)
+		}
+		if *narrowed[1].DependencyDigest != *full[1].DependencyDigest {
+			t.Fatal("leaving a directive out changed a closure that does not follow it")
+		}
+		// A plan that was not prepared in this process cannot be audited.
+		if _, err := (&Plan{Graph: graph, SourceInputs: source}).ReadsEffects(); !errors.Is(err, ErrPlan) {
+			t.Fatalf("a foreign plan: %v", err)
+		}
+	})
+
+	t.Run("answers of the Go command are kept while the files they came from are unchanged", func(t *testing.T) {
+		kept := func(tool gopackages.Tool) ([]CacheFact, map[string][]int) {
+			t.Helper()
+			result, inputs, err := CacheFacts(root, in, &Graph{Units: map[string]*Unit{goUnit.ID: goUnit}}, snapshot(),
+				CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: tool}, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result, inputs
+		}
+		// The same tool, refused its first command: a plan it serves started
+		// none.
+		working := processGoTool(t)
+		absent := working
+		absent.Ready = func() error { return errors.New("no Go command may start") }
+		first, _ := kept(working)
+		if *first[0].DependencyStrategy != strategyGoPackages {
+			t.Fatalf("fact = %+v", first[0])
+		}
+		// With every answer kept, no Go command is started.
+		if again, _ := kept(absent); *again[0].InputDigest != *first[0].InputDigest {
+			t.Fatalf("a kept answer changed the key or was not used: %+v", again[0])
+		}
+		// A data file in a package that embeds nothing changes no answer.
+		write("b/data/unread.txt", "changed\n")
+		defer write("b/data/unread.txt", files["b/data/unread.txt"])
+		if again, _ := kept(absent); *again[0].DependencyStrategy != strategyGoPackages {
+			t.Fatal("an unrelated file discarded a kept answer")
+		}
+		// A changed Go file discards its package's answer: without a Go
+		// command the closure is unknown, and with one it follows the file.
+		write("b/b.go", "package b\n\nimport _ \"example.com/m/c\"\n\nconst B = 1\n")
+		defer write("b/b.go", files["b/b.go"])
+		if stale, _ := kept(absent); *stale[0].DependencyStrategy != strategyBroadFallback {
+			t.Fatal("a kept answer was used for changed files")
+		}
+		followed, inputs := kept(working)
+		if got := paths(snapshot(), inputs[*followed[0].DependencyDigest]); *followed[0].DependencyStrategy != strategyGoPackages || !slices.Contains(got, "c/c.go") {
+			t.Fatalf("the new import was not followed: %v", got)
+		}
+		if again, _ := kept(absent); *again[0].InputDigest != *followed[0].InputDigest {
+			t.Fatal("the followed answer was not kept")
+		}
+		// A tool with another build environment has its own answers.
+		other := absent
+		other.Environment = append(slices.Clone(absent.Environment), "GOFLAGS=-tags=another")
+		if foreign, _ := kept(other); *foreign[0].DependencyStrategy != strategyBroadFallback {
+			t.Fatal("an answer made in another build environment was used")
+		}
+	})
+
+	t.Run("a computed import that names a module by its repository path resolves to it", func(t *testing.T) {
+		row := "web.probe.unit.lib"
+		vitestUnit := &Unit{ID: "vitest:" + row, CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: row, Runner: RunnerVitest}},
+			EvidenceOutputs: []string{"rows/" + row + ".json"}, SemanticDigest: "sha256:" + digest(row)}
+		defer write("tools/runner/late.mjs", files["tools/runner/late.mjs"])
+		for name, test := range map[string]struct {
+			module string
+			named  bool
+		}{
+			"the repository path in a located root": {"const m = await import(\n  pathToFileURL(path.join(root, \"tools/runner/unused.mjs\")).href,\n);\n", true},
+			"a path outside the snapshot":           {"const m = await import(pathToFileURL(path.join(root, \"tools/runner/absent.mjs\")).href);\n", false},
+			"two literals":                          {"const m = await import(path.join(pick ? \"tools/runner/unused.mjs\" : \"tools/runner/b.mjs\"));\n", false},
+			"a literal that is not a module's path": {"const m = await import(resolve(\"some-package/entry\"));\n", false},
+			"an argument that never closes":         {"const m = await import(pathToFileURL(\"tools/runner/unused.mjs\"\n", false},
+		} {
+			write("tools/runner/late.mjs", test.module)
+			got, inputs, err := facts(vitestUnit)
+			if err != nil {
+				t.Fatal(name, err)
+			}
+			if !test.named {
+				if *got[0].DependencyStrategy != strategyBroadFallback {
+					t.Fatalf("%s: fact = %+v", name, got[0])
+				}
+				continue
+			}
+			if *got[0].DependencyStrategy != strategyWorkspaces || !slices.Contains(paths(snapshot(), inputs[*got[0].DependencyDigest]), "tools/runner/unused.mjs") {
+				t.Fatalf("%s: fact = %+v", name, got[0])
+			}
+		}
+	})
+
+	t.Run("a module imported by its compiled name resolves to its TypeScript source", func(t *testing.T) {
+		row := "web.probe.unit.lib"
+		vitestUnit := &Unit{ID: "vitest:" + row, CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: row, Runner: RunnerVitest}},
+			EvidenceOutputs: []string{"rows/" + row + ".json"}, SemanticDigest: "sha256:" + digest(row)}
+		write("tools/runner/late.mjs", "import { typed } from \"./typed.mjs\";\n")
+		defer write("tools/runner/late.mjs", files["tools/runner/late.mjs"])
+		unresolved, _, err := facts(vitestUnit)
+		if err != nil || *unresolved[0].DependencyStrategy != strategyBroadFallback {
+			t.Fatalf("an import with no source: %+v, %v", unresolved, err)
+		}
+		write("tools/runner/typed.mts", "export const typed: number = 1;\n")
+		defer os.Remove(filepath.Join(root, "tools/runner/typed.mts"))
+		resolved, inputs, err := facts(vitestUnit)
+		if err != nil || *resolved[0].DependencyStrategy != strategyWorkspaces || !slices.Contains(paths(snapshot(), inputs[*resolved[0].DependencyDigest]), "tools/runner/typed.mts") {
+			t.Fatalf("TypeScript source: %+v, %v", resolved, err)
+		}
+	})
+
 	t.Run("a Go runner package change changes Go keys only", func(t *testing.T) {
 		row := "web.probe.unit.lib"
 		vitestUnit := &Unit{ID: "vitest:" + row, CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: row, Runner: RunnerVitest}},
@@ -341,7 +675,7 @@ func TestCacheFacts(t *testing.T) {
 		memoized := func() ([]CacheFact, map[string][]int) {
 			t.Helper()
 			result, inputs, err := CacheFacts(root, in, &Graph{Units: map[string]*Unit{vitestUnit.ID: vitestUnit}}, snapshot(),
-				CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64"}, true)
+				CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: processGoTool(t)}, true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -383,6 +717,96 @@ func TestCacheFacts(t *testing.T) {
 		}
 	})
 
+	t.Run("the read boundary is each eligible unit's closure, and a row exception widens or lifts it", func(t *testing.T) {
+		boundary := func(units ...*Unit) (ReadBoundary, []CacheFact, map[string][]int) {
+			t.Helper()
+			graph := &Graph{Units: map[string]*Unit{}}
+			for _, unit := range units {
+				graph.Units[unit.ID] = unit
+			}
+			computed, found, err := cacheFacts(root, in, graph, snapshot(), CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: processGoTool(t)}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return readBoundary(in, graph, computed, found.inputs, found.unkeyed, []string{"build"}), computed, found.inputs
+		}
+		// An imported package's test file is readable, because the Go
+		// command reads it to load the package, and stays out of the key.
+		_, unchanged, _ := boundary(goUnit)
+		write("b/b_test.go", "package b\n")
+		loaded, added, inputs := boundary(goUnit)
+		// So is a file its build constraints exclude.
+		if got := paths(snapshot(), loaded.Units[goUnit.ID].Unkeyed); !slices.Equal(got, []string{"b/b_never.go", "b/b_test.go"}) ||
+			slices.Contains(paths(snapshot(), inputs[*added[0].DependencyDigest]), "b/b_test.go") || *added[0].InputDigest != *unchanged[0].InputDigest {
+			t.Fatalf("unkeyed reads = %v, key kept = %t", got, *added[0].InputDigest == *unchanged[0].InputDigest)
+		}
+		if err := os.Remove(filepath.Join(root, "b/b_test.go")); err != nil {
+			t.Fatal(err)
+		}
+		confined, narrow, inputs := boundary(goUnit, buildUnit)
+		if !slices.Equal(confined.Roots, []string{"build"}) || len(confined.Units) != 2 || confined.Units[goUnit.ID].Git ||
+			!slices.Equal(confined.Units[goUnit.ID].Sources, inputs[*narrow[0].DependencyDigest]) ||
+			!slices.Equal(paths(snapshot(), confined.Units[buildUnit.ID].Sources), []string{"b/b.go", "b/b_never.go", "b/data/unread.txt", "b/launch.go", "b/sub/sub.go", "go.mod"}) {
+			t.Fatalf("boundary = %+v", confined)
+		}
+		defer func() { in.Cache.Profiles[0].RowExceptions = nil }()
+
+		// A reason decides the key and the boundary. A whole-repository row
+		// is keyed on the whole snapshot, confined to it, and may read Git's
+		// metadata. A process-inspection row is keyed on the whole snapshot
+		// and runs outside the boundary. A kernel-sandbox row runs outside
+		// it on its narrow key.
+		keys := map[string]string{}
+		for reason, want := range map[string]struct{ confined, git, snapshot bool }{
+			reasonKernelSandbox: {}, reasonProcessInspection: {snapshot: true}, reasonWholeRepository: {confined: true, git: true, snapshot: true},
+		} {
+			in.Cache.Profiles[0].RowExceptions = []RowException{{RowID: "module.probe_owner.unit.a", Reason: reason}}
+			got, facts, inputs := boundary(goUnit, buildUnit)
+			reads, confined := got.Units[goUnit.ID]
+			if confined != want.confined || reads.Git != want.git || got.Units[buildUnit.ID].Git {
+				t.Fatalf("%s: boundary = %+v", reason, got.Units)
+			}
+			if confined && !slices.Equal(reads.Sources, inputs[*facts[0].DependencyDigest]) {
+				t.Fatalf("%s: the unit is not confined to its closure", reason)
+			}
+			wantStrategy, wantFiles := strategyGoPackages, len(inputs[*narrow[0].DependencyDigest])
+			if want.snapshot {
+				wantStrategy, wantFiles = strategyBroadFallback, len(snapshot())
+			}
+			if !facts[0].Eligible || *facts[0].DependencyStrategy != wantStrategy || len(inputs[*facts[0].DependencyDigest]) != wantFiles {
+				t.Fatalf("%s: fact = %+v with %d files", reason, facts[0], len(inputs[*facts[0].DependencyDigest]))
+			}
+			keys[reason] = *facts[0].InputDigest
+		}
+		if keys[reasonKernelSandbox] != *narrow[0].InputDigest || keys[reasonProcessInspection] == keys[reasonWholeRepository] ||
+			keys[reasonProcessInspection] == *narrow[0].InputDigest || keys[reasonWholeRepository] == *narrow[0].InputDigest {
+			t.Fatalf("row-exception keys = %v, narrow %s", keys, *narrow[0].InputDigest)
+		}
+		// Any file of the snapshot changes a whole-snapshot key, also one
+		// outside the profile's registered roots.
+		in.Cache.Profiles[0].RowExceptions = []RowException{{RowID: "module.probe_owner.unit.a", Reason: reasonWholeRepository}}
+		write("configs/app.json", "{\"changed\":true}\n")
+		defer write("configs/app.json", files["configs/app.json"])
+		_, changed, _ := boundary(goUnit, buildUnit)
+		if *changed[0].InputDigest == keys[reasonWholeRepository] {
+			t.Fatal("a change outside the registered roots kept a whole-snapshot key")
+		}
+
+		// The registered roots reached for different reasons are different
+		// closure identities, also when one planner resolves both.
+		in.Cache.Profiles[0].RowExceptions = nil
+		unknown := &Unit{ID: "go:unknown", CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: "module.probe_owner.unit.absent", Runner: RunnerGo}},
+			EvidenceOutputs: []string{"rows/module.probe_owner.unit.absent.json"}, SemanticDigest: "sha256:" + digest("go:unknown")}
+		fallback, inputs, err := facts(unknown, buildUnit)
+		if err != nil || *fallback[0].DependencyStrategy != strategyBroadFallback || *fallback[1].DependencyStrategy != strategyBroad {
+			t.Fatalf("fallback facts: %+v, %v", fallback, err)
+		}
+		if got := paths(snapshot(), inputs[*fallback[0].DependencyDigest]); !slices.Equal(got, []string{"a/a.go", "a/a_never.go", "a/a_test.go", "a/testdata/input.txt",
+			"b/b.go", "b/b_never.go", "b/data/unread.txt", "b/launch.go", "b/sub/sub.go", "c/c.go", "go.mod", "t/t.go"}) {
+			t.Fatalf("fallback closure = %v", got)
+		}
+	})
+
 	t.Run("eligibility follows policy, outputs and freshness", func(t *testing.T) {
 		policyNone := &Unit{ID: "operation:harness.none", CachePolicy: "none"}
 		noOutputs := &Unit{ID: "operation:harness.build", CachePolicy: "content_addressed", EvidenceOutputs: []string{"unit-results/x.json"}}
@@ -396,7 +820,7 @@ func TestCacheFacts(t *testing.T) {
 		}
 		built, inputs, err := facts(buildUnit)
 		if err != nil || !built[0].Eligible || *built[0].DependencyStrategy != strategyBroad ||
-			!slices.Equal(paths(snapshot(), inputs[*built[0].DependencyDigest]), []string{"b/b.go", "b/launch.go", "go.mod"}) {
+			!slices.Equal(paths(snapshot(), inputs[*built[0].DependencyDigest]), []string{"b/b.go", "b/b_never.go", "b/data/unread.txt", "b/launch.go", "b/sub/sub.go", "go.mod"}) {
 			t.Fatalf("broad operation fact = %+v, %v", built, err)
 		}
 		if _, _, err := facts(&Unit{ID: "operation:harness.unbound", CachePolicy: "same_run", ArtifactOutputs: artifact}); !errors.Is(err, ErrInput) {

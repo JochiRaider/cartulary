@@ -239,7 +239,7 @@
       "type": "object",
       "properties": {
         "cartulary.object_store_readiness": {
-          "$ref": "cartulary.object_store_readiness_diagnostic.v1"
+          "$ref": "cartulary.object_store_readiness_diagnostic.v2"
         },
         "cartulary.postgres_readiness": {
           "$ref": "cartulary.postgres_readiness_diagnostic.v6"

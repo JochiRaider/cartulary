@@ -76,7 +76,14 @@ export function removePrivateTree(directory) {
   } catch (error) { if (renamed) error.cleanupPath = cleanupPath; if (renamed || error.code !== "ENOENT") throw error; }
   finally { if (leaf !== undefined) closeSync(leaf); if (parent !== undefined) closeSync(parent); }
 }
-export function readLocalFile(file, { maximum = 65536, privateFile = true, allowReplacement = false } = {}) {
+// Read discipline follows the artifact's write discipline (TH-HARNESS-REQ-289).
+// A reader names the one its artifact declares; there is no default.
+//   immutable: written once. Any change during the read fails.
+//   replaced:  its writer replaces it by rename. A read sees the complete old
+//              or the complete new document, and a replacement during the
+//              read leaves the opened one intact.
+//   appended:  append-only. A read covers the bytes present when it opened.
+function readWholeLocalFile(file, { maximum = 65536, privateFile = true } = {}, allowReplacement) {
   assertMachineEvidencePath(file);
   const parent = openDirectory(path.dirname(file));
   let descriptor;
@@ -92,18 +99,25 @@ export function readLocalFile(file, { maximum = 65536, privateFile = true, allow
       offset += count;
     }
     const after = fstatSync(descriptor);
-    // Atomic replacement unlinks the old inode but an already-open descriptor
-    // still identifies complete bytes. Only opt-in mutable diagnostics admit
-    // that case; immutable evidence keeps its link/ctime checks.
-    const replaced = allowReplacement && after.nlink === 0;
-    if (offset !== before.size || before.size !== after.size || before.mtimeMs !== after.mtimeMs || (!replaced && before.ctimeMs !== after.ctimeMs) || before.ino !== after.ino || before.dev !== after.dev || before.mode !== after.mode || before.uid !== after.uid || (!replaced && after.nlink !== 1)) throw new Error("changed local file");
+    // Atomic replacement unlinks the old inode, but an already-open descriptor
+    // still identifies complete bytes. A replaced artifact admits the link
+    // transitions 1 to 1, 1 to 0 and 0 to 0, and its change time may move
+    // while it still has one link: a rename updates the change time before it
+    // drops the link (TH-HARNESS-REQ-289). An immutable artifact keeps its
+    // change time and its single link.
+    const links = allowReplacement ? after.nlink <= before.nlink : after.nlink === 1;
+    if (offset !== before.size || before.size !== after.size || before.mtimeMs !== after.mtimeMs || (!allowReplacement && before.ctimeMs !== after.ctimeMs) || before.ino !== after.ino || before.dev !== after.dev || before.mode !== after.mode || before.uid !== after.uid || !links) throw new Error("changed local file");
     return bytes.subarray(0, offset);
   } finally { if (descriptor !== undefined) closeSync(descriptor); closeSync(parent); }
 }
-// readLocalAppendPrefix reads an append-only file as it stood when opened:
+/** Read an artifact that is written once; any change during the read fails. */
+export function readImmutableLocalFile(file, options) { return readWholeLocalFile(file, options, false); }
+/** Read an artifact its writer replaces by rename: the complete old or the complete new document. */
+export function readReplacedLocalFile(file, options) { return readWholeLocalFile(file, options, true); }
+// readAppendedLocalFile reads an append-only artifact as it stood when opened:
 // the bytes present then, which another process's later appends do not
 // change. Truncation, replacement and identity or permission changes fail.
-export function readLocalAppendPrefix(file, { maximum, privateFile = true }) {
+export function readAppendedLocalFile(file, { maximum, privateFile = true }) {
   assertMachineEvidencePath(file);
   const parent = openDirectory(path.dirname(file));
   let descriptor;
@@ -123,7 +137,8 @@ export function readLocalAppendPrefix(file, { maximum, privateFile = true }) {
     return bytes;
   } finally { if (descriptor !== undefined) closeSync(descriptor); closeSync(parent); }
 }
-export function* readLocalChunks(file, { maximum, privateFile = true, chunkBytes = 65536 }) {
+/** Stream an immutable artifact; any change during the read fails. */
+export function* readImmutableLocalChunks(file, { maximum, privateFile = true, chunkBytes = 65536 }) {
   assertMachineEvidencePath(file);
   const parent = openDirectory(path.dirname(file)); let descriptor;
   try {
@@ -159,7 +174,7 @@ export function atomicLocalFile(file, bytes, { replace = false, maximumReplaceme
     if (replace) {
       // Only this private directory's owner may replace a previously published
       // locator. Validate the old inode before replacement; never follow it.
-      try { readLocalFile(file, { maximum: maximumReplacementBytes }); } catch (error) { if (error.code !== "ENOENT") throw error; }
+      try { readReplacedLocalFile(file, { maximum: maximumReplacementBytes }); } catch (error) { if (error.code !== "ENOENT") throw error; }
       renameSync(temporary, destination); exists = false;
     } else {
       linkSync(temporary, destination); unlinkSync(temporary); exists = false;

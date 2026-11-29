@@ -30,8 +30,29 @@ function invoke(args, { root = repoRoot, environment = process.env } = {}) {
  */
 export function planInvocation(args, options = {}) {
   const plan = invoke(["plan", ...args], options);
-  validateSchemaSync("cartulary.harness_runtime_plan.v10", plan);
+  validateSchemaSync("cartulary.harness_runtime_plan.v12", plan);
   return plan;
+}
+
+/**
+ * The cache-impact report the Go planner computes for graph arguments and
+ * change-set arguments under environment: which cached units each change-set
+ * would re-run. Nothing is launched or published.
+ */
+export function impactInvocation(args, options = {}) {
+  const report = invoke(["cache-impact", ...args], options);
+  validateSchemaSync("cartulary.harness_cache_impact.v2", report);
+  return report;
+}
+
+/**
+ * The retention report for the registered results root: what the authored
+ * retention policy removes, and with apply, what it removed.
+ */
+export function retentionInvocation({ apply = false, evidenceRoots = "" } = {}, options = {}) {
+  const report = invoke(["retention", ...(apply ? ["--apply"] : []), ...(evidenceRoots ? ["--evidence-roots", evidenceRoots] : [])], options);
+  validateSchemaSync("cartulary.harness_retention_report.v1", report);
+  return report;
 }
 
 /** The host's capability snapshot, the scheduler capacities it maps to and the host profile. */

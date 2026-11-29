@@ -1,9 +1,11 @@
 package s3test
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/testcontainersx"
 	testcontainers "github.com/testcontainers/testcontainers-go"
+	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
@@ -37,13 +40,21 @@ type StartOptions struct {
 
 type startupOperations struct {
 	container func(context.Context, testcontainers.GenericContainerRequest) (testcontainers.Container, error)
+	// contact ends a startup attempt: the container has started when its
+	// endpoint first accepts a connection. ready is the readiness window of the
+	// started lane, which no replacement follows.
+	contact   func(context.Context, *Harness) error
 	ready     func(context.Context, *Harness) error
 	preflight func(context.Context) (string, error)
 	sleep     func(context.Context, time.Duration) error
 }
 
 func defaultStartupOperations() startupOperations {
-	return startupOperations{container: testcontainersx.GenericContainer, ready: func(ctx context.Context, h *Harness) error { return h.WaitReady(ctx) }}
+	return startupOperations{
+		container: testcontainersx.GenericContainer,
+		contact:   func(ctx context.Context, h *Harness) error { return h.WaitFirstContact(ctx) },
+		ready:     func(ctx context.Context, h *Harness) error { return h.WaitReady(ctx) },
+	}
 }
 
 func StartOwned(ctx context.Context, options StartOptions) (*OwnedStore, error) {
@@ -51,13 +62,24 @@ func StartOwned(ctx context.Context, options StartOptions) (*OwnedStore, error) 
 }
 
 func (h *OwnedStore) Close(ctx context.Context) error {
+	return h.closeWith(ctx)
+}
+
+// Abandon closes a lane that failed before it was published. Nothing in it is
+// worth a graceful stop, and a store that never answered may not honor one
+// within the cleanup bound, which would leave the container unsettled.
+func (h *OwnedStore) Abandon(ctx context.Context) error {
+	return h.closeWith(ctx, testcontainers.StopTimeout(0))
+}
+
+func (h *OwnedStore) closeWith(ctx context.Context, options ...testcontainers.TerminateOption) error {
 	if h == nil {
 		return nil
 	}
 	h.closeOnce.Do(func() {
 		h.closeErr = h.Fixture.Close(ctx)
 		if h.Container != nil {
-			h.closeErr = errors.Join(h.closeErr, h.Container.Terminate(ctx))
+			h.closeErr = errors.Join(h.closeErr, h.Container.Terminate(ctx, options...))
 		}
 		if h.closeErr == nil && h.tlsDirectory != "" {
 			h.closeErr = os.RemoveAll(h.tlsDirectory)
@@ -114,7 +136,7 @@ func startOwned(ctx context.Context, options StartOptions, ops startupOperations
 	if err := ops.ready(ctx, harness.Fixture); err != nil {
 		attachOwnedContainerDiagnostic(err, harness)
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		cleanupErr := harness.Close(cleanupCtx)
+		cleanupErr := harness.Abandon(cleanupCtx)
 		cancel()
 		if cleanupErr == nil && harness.Container != nil && options.Settled != nil {
 			cleanupErr = options.Settled(harness)
@@ -166,12 +188,15 @@ func startOwnedAttempt(ctx context.Context, req testcontainers.ContainerRequest,
 		if retErr == nil {
 			return
 		}
+		// The container's facts are read while it still exists.
+		attachOwnedContainerDiagnostic(retErr, harness)
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		cleanupErr := harness.Close(cleanupCtx)
+		cleanupErr := harness.Abandon(cleanupCtx)
 		cancel()
 		if cleanupErr == nil && (harness.Container != nil || (intentRecorded && !providerCalled)) && options.Settled != nil {
 			cleanupErr = options.Settled(harness)
 		}
+		setOwnedLaneCleanupOutcome(retErr, cleanupErr)
 		partial = nil
 		if cleanupErr != nil {
 			partial = harness
@@ -224,6 +249,9 @@ func startOwnedAttempt(ctx context.Context, req testcontainers.ContainerRequest,
 		return nil, fmt.Errorf("resolve object-store mapped port: %w", err)
 	}
 	harness.Fixture.Endpoint = host + ":" + port.Port()
+	if err := ops.contact(ctx, harness.Fixture); err != nil {
+		return nil, fmt.Errorf("wait for object-store first contact: %w", err)
+	}
 	return harness, nil
 }
 
@@ -236,7 +264,12 @@ func attachOwnedContainerDiagnostic(err error, harness *OwnedStore) {
 	if !errors.As(err, &readinessErr) || harness == nil || harness.Container == nil {
 		return
 	}
-	inspectCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	// Each fact has its own bound, so a container too stuck to answer one
+	// question does not cost the other its answer.
+	listenerCtx, cancelListener := context.WithTimeout(context.Background(), ownedStoreInspectionTimeout)
+	readinessErr.StoreListener = ownedStoreListener(listenerCtx, harness.Container)
+	cancelListener()
+	inspectCtx, cancel := context.WithTimeout(context.Background(), ownedStoreInspectionTimeout)
 	defer cancel()
 	state, inspectErr := harness.Container.State(inspectCtx)
 	if inspectErr != nil || state == nil {
@@ -256,6 +289,66 @@ func attachOwnedContainerDiagnostic(err error, harness *OwnedStore) {
 	oomKilled := state.OOMKilled
 	readinessErr.ExitCode = &exitCode
 	readinessErr.OOMKilled = &oomKilled
+}
+
+const ownedStoreInspectionTimeout = 2 * time.Second
+
+// ownedStoreListener reports whether a socket listens on the store's port
+// inside the container. With the contact fact it tells a store that never
+// listened from a published port that did not reach it. It reads the kernel's
+// socket table, so it needs no client in the image and opens no connection of
+// its own.
+//
+// The container library waits for the command's output without a deadline, and
+// the container asked may be the one that is stuck. The read therefore runs
+// beside the bound: when the bound ends first the fact is unavailable, and the
+// read ends when the abandoned container is removed.
+func ownedStoreListener(ctx context.Context, container testcontainers.Container) string {
+	answer := make(chan string, 1)
+	go func() {
+		code, output, err := container.Exec(ctx, []string{"/bin/sh", "-c", "cat /proc/net/tcp /proc/net/tcp6 2>/dev/null; true"}, tcexec.Multiplexed())
+		if err != nil || code != 0 || output == nil {
+			answer <- "unavailable"
+			return
+		}
+		answer <- listenerInSocketTable(io.LimitReader(output, 1<<20), seaweedFSS3ListenPort)
+	}()
+	select {
+	case listener := <-answer:
+		return listener
+	case <-ctx.Done():
+		return "unavailable"
+	}
+}
+
+// listenerInSocketTable reads /proc/net/tcp and /proc/net/tcp6 text. A row is
+// a listener on port when its local address ends with the port and its state
+// is TCP_LISTEN. Text without a table header is not a socket table.
+func listenerInSocketTable(table io.Reader, port int) string {
+	suffix := fmt.Sprintf(":%04X", port)
+	headers, listening := 0, false
+	scanner := bufio.NewScanner(table)
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) < 4 {
+			continue
+		}
+		if fields[0] == "sl" {
+			headers++
+			continue
+		}
+		if strings.HasSuffix(strings.ToUpper(fields[1]), suffix) && strings.EqualFold(fields[3], "0A") {
+			listening = true
+		}
+	}
+	switch {
+	case scanner.Err() != nil || headers == 0:
+		return "unavailable"
+	case listening:
+		return "present"
+	default:
+		return "absent"
+	}
 }
 
 // BootstrapProbeBucket creates a broker-owned namespace and proves the exact

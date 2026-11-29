@@ -15,19 +15,20 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookroutetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestOptionalStandardizedSurfacesCatalogBehavior_Unit(t *testing.T) {
 	requireOptionalSurfaceResources(t)
 
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-optional-surfaces-store")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-optional-surfaces-store")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "optional-surfaces@example.test", DisplayName: "Optional Surfaces"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-optional-incident", "IR-OPTIONAL", "Workbook inspector optional surfaces")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-optional-incident", "IR-OPTIONAL", "Workbook inspector optional surfaces")
 
 	before := countOptionalSurfaceDurableState(t, harness.DB, incident.ID)
 	createOutcome1, err := workbookroutetest.CreateWorkbookRow(store, ctx, workbook.CreateCommand{Actor: actor, IncidentID: incident.ID, ViewSchemaID: artifacts.FindingsViewSchemaID, RequestID: "req-workbook_interaction-optional-finding-reject", Now: Time(0)}, httptestx.JSONReader(t, map[string]any{"client_txn_id": "txn-workbook_interaction-optional-finding-reject",
@@ -110,10 +111,10 @@ func TestOptionalStandardizedSurfacesCatalogBehavior_Unit(t *testing.T) {
 }
 
 func TestOptionalStandardizedSurfacesProjectionQueryBehavior_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-optional-surfaces-query")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-optional-surfaces-query")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "optional-query@example.test", DisplayName: "Optional Query"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-optional-query-incident", "IR-OPTIONAL-QUERY", "Workbook inspector optional query behavior")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-optional-query-incident", "IR-OPTIONAL-QUERY", "Workbook inspector optional query behavior")
 
 	finding := mustCreateRow(t, store, actor, incident.ID, artifacts.FindingsViewSchemaID, "txn-workbook_interaction-optional-query-finding-high", map[string]any{"finding.statement": "Confirmed malware execution",
 		"finding.kind":             "hypothesis",
@@ -153,10 +154,10 @@ func TestOptionalStandardizedSurfacesProjectionQueryBehavior_Unit(t *testing.T) 
 }
 
 func TestFindingsConfidenceBandBoundaries_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-optional-findings-confidence-boundaries")
-	store := appsupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
+	harness := storesupport.StartStore(t, "workbook_interaction-optional-findings-confidence-boundaries")
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, workbookTestConflictTokens())
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "optional-boundaries@example.test", DisplayName: "Optional Boundaries"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-optional-boundaries-incident", "IR-OPTIONAL-BAND", "Workbook inspector optional finding confidence bands")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-optional-boundaries-incident", "IR-OPTIONAL-BAND", "Workbook inspector optional finding confidence bands")
 
 	createdByBand := map[string][]uuid.UUID{}
 	for index, tc := range []struct {

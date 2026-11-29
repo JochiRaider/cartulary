@@ -114,7 +114,7 @@ export function buildCompleteEvidence({ runID, target = "test-slice", identity, 
   const projectionInputs = structuredClone(projections ?? { [target]: { command_id: commandID, unit_ids: selected.map((unit) => unit.unit_id) } });
   const fixture = buildReaderEvidence({ runID, target, commandID, units: selected, projections: projectionInputs, outcomes });
   const { manifest, summary, files } = fixture;
-  const graph = { schema_id: "cartulary.harness_work_graph.v10", units: selected, graph_digest: hash({ units: selected }) };
+  const graph = { schema_id: "cartulary.harness_work_graph.v11", units: selected, graph_digest: hash({ units: selected }) };
   delete manifest.capability_snapshot.snapshot_digest;
   manifest.capability_snapshot.snapshot_digest = hash(manifest.capability_snapshot);
   Object.assign(manifest, { declared_inputs: structuredClone(declaredInputs), cache_mode: cacheMode, started_at: startedAt,
@@ -122,11 +122,11 @@ export function buildCompleteEvidence({ runID, target = "test-slice", identity, 
     toolchain_digest: sourceInputs.find((input) => input.path === "tools/toolchain_pins.json").byte_digest,
     system_digest: manifest.capability_snapshot.snapshot_digest, graph_digest: graph.graph_digest,
     instrumentation: { mode: "off", policy_digest: hash(JSON.parse(policyBytes)) } });
-  const plan = { schema_id: "cartulary.harness_runtime_plan.v10", graph, manifest: structuredClone(manifest), projections: projectionInputs,
+  const plan = { schema_id: "cartulary.harness_runtime_plan.v12", graph, manifest: structuredClone(manifest), projections: projectionInputs,
     capacities: structuredClone(summary.resource_pressure.resolved_capacity), aging_quantum_ms: 1000,
     cache: selected.map((unit) => ({ unit_id: unit.unit_id, eligible: false, reason: "mode_off", profile_id: null, policy: null,
       input_digest: null, dependency_strategy: null, vulnerability_database_revision: null, dependency_digest: null })),
-    source_inputs: sourceInputs, cache_inputs: {}, host_profile: host, instrumentation_policy_bytes: policyBytes,
+    source_inputs: sourceInputs, cache_inputs: {}, cache_origins: {}, host_profile: host, instrumentation_policy_bytes: policyBytes,
     browser_lane_limit: 1 };
   files["plan.json"] = plan;
   files["cleanup-results.json"] = buildCleanupResults(runID, selected);

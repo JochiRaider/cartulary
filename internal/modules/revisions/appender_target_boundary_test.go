@@ -10,16 +10,16 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 func exerciseAppenderTargetBoundaries(t *testing.T) {
-	h := appsupport.StartStore(t, "append-target-boundary")
+	h := storesupport.StartStore(t, "append-target-boundary")
 	actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "append-target@example.test", DisplayName: "Append target"})
-	incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "append-target-incident", "IR-TARGET", "Append target")
+	incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "append-target-incident", "IR-TARGET", "Append target")
 	record := uuid.New()
 	entitytest.SeedHostRecord(t, h.DB, incident.ID, actor.ID, record, "Boundary Host", "boundary-host", "", "")
 	appender := revisionsupport.MustComposition(t).Runtime.Appender()

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/tabularingest"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestSharedTabularIngestParsesMapsAndGroupsBatch(t *testing.T) {
@@ -85,7 +86,8 @@ func TestSharedTabularIngestParsesMapsAndGroupsBatch(t *testing.T) {
 
 func assertClipboardCorpus(t *testing.T) {
 	t.Helper()
-	data, err := os.ReadFile("../../../contracts/tabularingest/clipboard.v1.json")
+	//cartulary:reads contracts/tabularingest/clipboard.v1.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/tabularingest/clipboard.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

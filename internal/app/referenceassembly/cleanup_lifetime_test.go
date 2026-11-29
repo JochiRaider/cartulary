@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,7 +69,8 @@ func (w interruptedWorkspace) Close(ctx context.Context) error {
 }
 
 func TestImportProbeSupervisedRootedCleanup_Unit(t *testing.T) {
-	raw, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/signed-container.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/signed-container.v1.json
+	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/signed-container.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

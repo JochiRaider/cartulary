@@ -350,8 +350,8 @@ child.on("error",()=>process.exit(12));child.on("close",()=>process.exit(12));
         CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID: runtime.leaseID,
         CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID: runtime.runID,
       });
-      const execute = (args,extra={}) => {
-        const result=spawnSync(process.execPath,args,{cwd:root,env:{...environment,...extra},encoding:"utf8",timeout:10000,maxBuffer:1048576});
+      const execute = (args,extra={},input=undefined) => {
+        const result=spawnSync(process.execPath,args,{cwd:root,env:{...environment,...extra},input,encoding:"utf8",timeout:10000,maxBuffer:1048576});
         assert.equal(result.error,undefined);return {...result,exit_code:result.status};
       };
       if (scenario === "snapshot-caller") {
@@ -380,7 +380,8 @@ child.on("error",()=>process.exit(12));child.on("close",()=>process.exit(12));
         fs.mkdirSync(wrapperRun, { recursive: true, mode: 0o700 });
         wrapperRuntime = createRuntime({ repoRoot: root, runRoot: wrapperRun, runID: "wrapper-run", scratchRoot: path.join(fixture, "scratch") });
         const rowID = "package.protocol_ts.boundary_support.browser_bundle_excludes_protected_audit_and_revi_13733d4a6b";
-        const outcome = await execute(["tools/harness/execution/runners/row-runner-cli.mjs", "--row-id", rowID], {
+        // The row runner takes its unit's row bindings on standard input.
+        const outcome = await execute(["tools/harness/execution/runners/row-runner-cli.mjs"], {
           CARTULARY_TEST_RESULTS_DIR: wrapperResults,
           CARTULARY_TEST_RUN_ID: "wrapper-run",
           CARTULARY_TEST_TARGET: "harness.protocol_ts_browser_artifact_reachability",
@@ -388,7 +389,7 @@ child.on("error",()=>process.exit(12));child.on("close",()=>process.exit(12));
           CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID: wrapperRuntime.leaseID,
           CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID: wrapperRuntime.runID,
           CARTULARY_OUTPUT_MODE: "summary",
-        });
+        }, JSON.stringify([{ row_id: rowID, runner: "shell", selectors: ["harness.protocol_ts_browser_artifact_reachability"] }]));
         assert.equal(outcome.exit_code, 11, JSON.stringify(outcome));
         assert.match(outcome.stderr, /cleanup_error/u, "row adapter retains the bounded secondary release failure");
         assert.ok(!outcome.stderr.includes(fixture));

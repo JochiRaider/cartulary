@@ -5,28 +5,31 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/google/uuid"
 	"io"
 	"net/http"
 	"sync/atomic"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestEvidenceHandles_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-evidence-handles", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-evidence-handles", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-entity_linking-handles-incident",
 		"incident_key":  "entity_linking-handles",
 		"title":         "Record relationships evidence handles",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	recordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 	payload := []byte("handle body")
@@ -90,7 +93,7 @@ func TestEvidenceHandles_Integration(t *testing.T) {
 			"client_txn_id": "txn-evidence-metadata-other-incident",
 			"incident_key":  "evidence-metadata-other", "title": "Other incident",
 		})
-		otherID := appsupport.MustUUID(t, otherIncident["incident_id"].(string))
+		otherID := storesupport.MustUUID(t, otherIncident["incident_id"].(string))
 		foreignRecord := uuid.New()
 		seedEvidenceRecord(t, harness, otherID, adminID, foreignRecord)
 		beforeState = readOnlyState()
@@ -179,14 +182,14 @@ DELETE FROM incident_memberships
 }
 
 func TestEvidenceHandleIssuanceReportsRegisteredUnavailableReasons(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-evidence-handle-issue-reasons", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-evidence-handle-issue-reasons", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-entity_linking-handle-issue-reasons-incident",
 		"incident_key":  "entity_linking-handle-issue-reasons",
 		"title":         "Record relationships handle issue reasons",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	scenarios := []struct {
 		name       string
@@ -254,14 +257,14 @@ func TestEvidenceHandleIssuanceReportsRegisteredUnavailableReasons(t *testing.T)
 }
 
 func TestEvidenceHandleRedemptionReportsRegisteredUnavailableReasons(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-evidence-handle-redeem-reasons", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-evidence-handle-redeem-reasons", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-entity_linking-handle-redeem-reasons-incident",
 		"incident_key":  "entity_linking-handle-redeem-reasons",
 		"title":         "Record relationships handle redeem reasons",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	scenarios := []struct {
 		name       string
@@ -318,7 +321,7 @@ func TestEvidenceHandleRedemptionReportsRegisteredUnavailableReasons(t *testing.
 				recordID := uuid.New()
 				seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 				attachData := attachUploadedBlob(t, harness, login, incidentID, recordID, []byte("redeem body"), "txn-"+recordID.String()+"-blob", "txn-"+recordID.String()+"-attach")
-				objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+				objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 
 				issueResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/evidence-records/"+recordID.String()+"/"+endpoint, map[string]any{}, authOptions(login)...)
 				issueData := httptestx.RequireSuccessEnvelope(t, issueResp, http.StatusOK)["data"].(map[string]any)
@@ -339,19 +342,19 @@ func TestDownloadHandleBlobMissingDoesNotConsumeHandle_Integration(t *testing.T)
 	}
 	t.Cleanup(func() { _ = base.Close() })
 	store := &firstReadFailureStore{FilesystemStore: base}
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-download-handle-no-byte-failure", ObjectStore: store, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-download-handle-no-byte-failure", ObjectStore: store, TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-entity_linking-download-no-byte-incident",
 		"incident_key":  "entity_linking-download-no-byte",
 		"title":         "Record relationships download no-byte failure",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	recordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 	payload := []byte("download retry body")
 	attachData := attachUploadedBlob(t, harness, login, incidentID, recordID, payload, "txn-entity_linking-download-no-byte-blob", "txn-entity_linking-download-no-byte-attach")
-	objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+	objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 	originalStorageKey := blobStorageKey(t, harness, objectBlobID)
 
 	downloadResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/evidence-records/"+recordID.String()+"/download-handle", map[string]any{}, authOptions(login)...)

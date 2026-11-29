@@ -10,16 +10,17 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestDecisionTerminalTransitionMatrix_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-task-decision-decision-terminal-matrix")
+	harness := storesupport.StartStore(t, "workbook_interaction-task-decision-decision-terminal-matrix")
 	codec := conflicttest.NewCodec("workbook")
-	owner := appsupport.NewTaskDecisionOwner(harness.DB, codec)
+	owner := workbooksupport.NewTaskDecisionOwner(harness.DB, codec)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "task-decision-decision-terminal@example.test", DisplayName: "TaskDecision Decision Terminal"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-decision-terminal-incident", "IR-TASK-DECISION-DECISION-TERMINAL", "Workbook inspector task and decision workflow decision terminal matrix")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-decision-terminal-incident", "IR-TASK-DECISION-DECISION-TERMINAL", "Workbook inspector task and decision workflow decision terminal matrix")
 
 	for _, from := range []string{"rejected", "executed", "superseded"} {
 		for _, to := range []string{"proposed", "approved", "rejected", "executed", "superseded"} {

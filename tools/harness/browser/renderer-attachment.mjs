@@ -1,5 +1,5 @@
 import { parseStrictJSON, validateSchemaSync, readRetainedArtifactBytes } from "../contract/index.mjs";
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { admittedBrowserTrust } from "./browser-trust.mjs";
 import path from "node:path";
 import { canonicalJSONString } from "../contract/index.mjs";
@@ -7,7 +7,7 @@ import { canonicalJSONString } from "../contract/index.mjs";
 export function readRendererAttachment(environment) {
   const file = environment.CARTULARY_RENDERER_ATTACHMENT;
   if (!file) throw new Error("native renderer borrow attachment required");
-  const attachment = parseStrictJSON(readLocalFile(file, { maximum: 1048576 }).toString());
+  const attachment = parseStrictJSON(readImmutableLocalFile(file, { maximum: 1048576 }).toString());
   validateSchemaSync("cartulary.harness_renderer_attachment.v1", attachment);
   if (!path.isAbsolute(file) || file !== path.join(environment.CARTULARY_HARNESS_SUITE_RUNTIME_ROOT ?? "", "renderers",attachment.allocation_id,`borrow-${attachment.borrow_id}.json`) ||
       attachment.attestation_ref !== `_shared/renderers/${attachment.allocation_id}/renderer-profile-attestation.json` ||

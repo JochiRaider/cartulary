@@ -13,21 +13,23 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	platformws "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestRowWireFamilies_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-u-8-10-row-wire", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-u-8-10-row-wire", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-u-8-10-incident",
 		"incident_key":  "IR-SAVED-VIEW-QUERY-ROW-WIRE",
 		"title":         "Workbook query row wire",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	recordID := seedNoteArtifact(t, harness, incidentID, actorID, "Visible title", nil)
 
 	notesQueryURL := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/cartulary.view.notes.v1/query"
@@ -68,7 +70,7 @@ func TestRowWireFamilies_Unit(t *testing.T) {
 		"timeline.activity_utc_text":      "2026-05-16T12:00:00Z",
 	})
 	timelineRow := timelineCreated["row"].(map[string]any)
-	timelineRecordID := appsupport.MustUUID(t, timelineRow["record_id"].(string))
+	timelineRecordID := storesupport.MustUUID(t, timelineRow["record_id"].(string))
 	timelineQueryURL := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/cartulary.view.timeline.v2/query"
 	timelineRows := responseRows(queryWorkbook(t, harness, adminLogin, timelineQueryURL, map[string]any{}))
 	var queriedTimelineRow map[string]any
@@ -100,7 +102,7 @@ func TestRowWireFamilies_Unit(t *testing.T) {
 		"evidence.collector_party_id": nil,
 	})
 	patchEvidenceRow := patchEvidenceCreated["row"].(map[string]any)
-	patchEvidenceRecordID := appsupport.MustUUID(t, patchEvidenceRow["record_id"].(string))
+	patchEvidenceRecordID := storesupport.MustUUID(t, patchEvidenceRow["record_id"].(string))
 	collaborationsupport.AwaitIncidentStreamIdle(t, harness.DB, incidentID.String(), 5*time.Second)
 	socket := incidentwstest.ConnectViewSocket(t, harness.Server, incidentID.String(), "cartulary.view.evidence.v1", adminLogin.Session.Value)
 	defer socket.Close(1000, "test_complete")
@@ -141,21 +143,21 @@ func TestRowWireFamilies_Unit(t *testing.T) {
 }
 
 func TestRecordChangedSparsePatchPayloads_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-ac368-sparse-patches", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-ac368-sparse-patches", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-ac368-incident",
 		"incident_key":  "IR-SAVED-VIEW-QUERY-AC368",
 		"title":         "Workbook query sparse patch coverage",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	partyData := requireWorkbookCreate(t, harness, adminLogin, incidentID, "cartulary.view.parties.v1", map[string]any{
 		"client_txn_id":      "txn-saved_view_query-ac368-party",
 		"party.display_name": "Sparse Patch Party",
 		"party.party_kind":   "team",
 	})
-	partyID := appsupport.MustUUID(t, partyData["row"].(map[string]any)["record_id"].(string))
+	partyID := storesupport.MustUUID(t, partyData["row"].(map[string]any)["record_id"].(string))
 
 	collaborationsupport.AwaitIncidentStreamIdle(t, harness.DB, incidentID.String(), 5*time.Second)
 	socket := incidentwstest.ConnectViewSocket(t, harness.Server, incidentID.String(), "cartulary.view.evidence.v1", adminLogin.Session.Value)
@@ -171,7 +173,7 @@ func TestRecordChangedSparsePatchPayloads_Unit(t *testing.T) {
 		"evidence.source_party_id":      partyID.String(),
 	})
 	evidenceRow := evidenceData["row"].(map[string]any)
-	evidenceID := appsupport.MustUUID(t, evidenceRow["record_id"].(string))
+	evidenceID := storesupport.MustUUID(t, evidenceRow["record_id"].(string))
 	incidentwstest.RequireRecordChangedEvent(t, socket, evidenceID, 1)
 	clearedCollector := requireWorkbookPatch(t, harness, adminLogin, evidenceID, map[string]any{
 		"view_schema_id":   "cartulary.view.evidence.v1",
@@ -193,7 +195,7 @@ func TestRecordChangedSparsePatchPayloads_Unit(t *testing.T) {
 		"task.requester_party_id":   partyID.String(),
 	})
 	taskRow := taskData["row"].(map[string]any)
-	taskID := appsupport.MustUUID(t, taskRow["record_id"].(string))
+	taskID := storesupport.MustUUID(t, taskRow["record_id"].(string))
 	incidentwstest.RequireRecordChangedEvent(t, socket, taskID, 1)
 	clearedRequester := requireWorkbookPatch(t, harness, adminLogin, taskID, map[string]any{
 		"view_schema_id":   "cartulary.view.task_requests.v1",
@@ -213,7 +215,7 @@ func TestRecordChangedSparsePatchPayloads_Unit(t *testing.T) {
 		"note.body":     "Collection patch body remains unchanged",
 	})
 	noteRow := noteData["row"].(map[string]any)
-	noteID := appsupport.MustUUID(t, noteRow["record_id"].(string))
+	noteID := storesupport.MustUUID(t, noteRow["record_id"].(string))
 	incidentwstest.RequireRecordChangedEvent(t, socket, noteID, 1)
 	patchedNote := requireWorkbookPatch(t, harness, adminLogin, noteID, map[string]any{
 		"view_schema_id":   "cartulary.view.notes.v1",
@@ -240,7 +242,7 @@ func TestRecordChangedSparsePatchPayloads_Unit(t *testing.T) {
 		"comm_log.channel_or_meeting": "Bridge",
 		"comm_log.summary":            "Grouped sparse patch source",
 	})
-	commID := appsupport.MustUUID(t, commData["row"].(map[string]any)["record_id"].(string))
+	commID := storesupport.MustUUID(t, commData["row"].(map[string]any)["record_id"].(string))
 	commQueryURL := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/views/cartulary.view.comm_log.v1/query"
 	groupedRows := responseRows(queryWorkbook(t, harness, adminLogin, commQueryURL, map[string]any{
 		"group_by": "comm_log.comm_type",
@@ -345,14 +347,14 @@ func findRowByID(t testing.TB, rows []map[string]any, recordID uuid.UUID) map[st
 }
 
 func TestLiveAuthorizedCursorPagination_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-04-cursor", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-04-cursor", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-i-8-04-incident",
 		"incident_key":  "IR-SAVED-VIEW-QUERY-INTEGRATION",
 		"title":         "Workbook query cursor",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	hostA := uuid.New()
 	hostC := uuid.New()
 	seedHostForPaging(t, harness, incidentID, adminUserID, hostA, "Alpha")
@@ -404,7 +406,7 @@ func TestLiveAuthorizedCursorPagination_Integration(t *testing.T) {
 		"incident_key":  "IR-SAVED-VIEW-QUERY-INTEGRATION-OTHER",
 		"title":         "Workbook query cursor other",
 	})
-	otherIncidentID := appsupport.MustUUID(t, otherIncident["incident_id"].(string))
+	otherIncidentID := storesupport.MustUUID(t, otherIncident["incident_id"].(string))
 	otherRoute := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/incidents/"+otherIncidentID.String()+"/views/"+entitycontract.HostsViewSchemaID+"/query", map[string]any{
 		"cursor_token": cursor,
 		"sort":         sortByName,
@@ -416,14 +418,14 @@ func TestLiveAuthorizedCursorPagination_Integration(t *testing.T) {
 }
 
 func TestCursorContinuationRechecksAuthorization_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-04-cursor-auth", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-04-cursor-auth", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-i-8-04-auth-incident",
 		"incident_key":  "IR-SAVED-VIEW-QUERY-INTEGRATION-AUTH",
 		"title":         "Workbook query cursor auth",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	seedHostForPaging(t, harness, incidentID, adminUserID, uuid.New(), "Alpha")
 	seedHostForPaging(t, harness, incidentID, adminUserID, uuid.New(), "Bravo")
 
@@ -448,14 +450,14 @@ UPDATE user_sessions
 }
 
 func TestCursorContinuationRechecksMembership_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-04-cursor-membership", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-i-8-04-cursor-membership", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-i-8-04-membership-incident",
 		"incident_key":  "IR-SAVED-VIEW-QUERY-INTEGRATION-MEMBER",
 		"title":         "Workbook query cursor membership",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	seedHostForPaging(t, harness, incidentID, adminUserID, uuid.New(), "Alpha")
 	seedHostForPaging(t, harness, incidentID, adminUserID, uuid.New(), "Bravo")
 
@@ -473,14 +475,14 @@ func TestCursorContinuationRechecksMembership_Integration(t *testing.T) {
 }
 
 func TestNotesFullTextExactSearch(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-ac185-notes", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-ac185-notes", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-ac185-incident",
 		"incident_key":  "IR-SAVED-VIEW-QUERY-AC185",
 		"title":         "Workbook query AC185",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	alpha := seedNoteArtifact(t, harness, incidentID, actorID, "Alpha Delta", ptrString("Responder contained shell"))
 	bravo := seedNoteArtifact(t, harness, incidentID, actorID, "Bravo Alpha", ptrString("Shell token appears earlier alphabetically"))
@@ -540,14 +542,14 @@ func TestNotesFullTextExactSearch(t *testing.T) {
 }
 
 func TestPrefixAndNullLastOrdering(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-e-8-04-prefix-null-last", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "saved_view_query-e-8-04-prefix-null-last", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-saved_view_query-e-8-04-prefix-incident",
 		"incident_key":  "IR-SAVED-VIEW-QUERY-BROWSER-PREFIX",
 		"title":         "Workbook query prefix",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	alpha := uuid.New()
 	infix := uuid.New()

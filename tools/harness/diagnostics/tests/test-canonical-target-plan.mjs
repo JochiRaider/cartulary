@@ -40,8 +40,8 @@ function stubPlanner(rows) {
   const plan = (args, options) => {
     calls.push({ args, options });
     return {
-      schema_id: "cartulary.harness_runtime_plan.v10",
-      graph: { schema_id: "cartulary.harness_work_graph.v10", graph_digest: digest("d"), units: [operation, runner] },
+      schema_id: "cartulary.harness_runtime_plan.v12",
+      graph: { schema_id: "cartulary.harness_work_graph.v11", graph_digest: digest("d"), units: [operation, runner] },
       manifest: { capability_snapshot: { cpu_tokens: 4, postgres_lanes: 2, snapshot_digest: digest("e") }, go_worker_budget: 3 },
       projections: {
         "test-slice": { command_id: "cartulary.harness.command.test_slice.v5", unit_ids: [operation.unit_id, runner.unit_id] },

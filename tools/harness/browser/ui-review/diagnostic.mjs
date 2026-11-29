@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { chromium } from "playwright";
 import { acquireHostAdmission } from "../../runtime/host-admission.mjs";
-import { atomicLocalFile, privateDirectory, readLocalFile, removePrivateTree } from "../../runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, removePrivateTree, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { resolvePlaywrightPackages } from "../../readiness/playwright-packages.mjs";
 import { parseStrictJSON } from "../../contract/index.mjs";
 import { diagnosticProcessScope, diagnosticProcesses, stopDiagnosticProcesses, bindDiagnosticProcess } from "./diagnostic-processes.mjs";
@@ -162,7 +162,7 @@ export async function diagnosticSnapshot({ owner, runtime, dependencies, operati
     stage = "snapshot";
     const result = await run("snapshot");
     if (typeof result.snapshot?.file !== "string" || path.resolve(directory, result.snapshot.file) !== snapshotFile) throw new ReviewFailure("target_unavailable");
-    const snapshot = new TextDecoder("utf-8", { fatal: true }).decode(readLocalFile(snapshotFile, { maximum: limits.snapshot }));
+    const snapshot = new TextDecoder("utf-8", { fatal: true }).decode(readImmutableLocalFile(snapshotFile, { maximum: limits.snapshot }));
     if (!snapshot.trim()) throw new ReviewFailure("target_unavailable");
     stage = "detach";
     const detached = await run("detach"); attached = false;

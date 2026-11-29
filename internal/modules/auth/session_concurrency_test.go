@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -24,7 +25,7 @@ func assertConcurrentSessionLimit(t *testing.T, runtime *appsupport.Runtime) {
 			base := time.Date(2026, time.April, 29, 18, 30, 0, 0, time.UTC)
 			oldIDs := make([]string, 0, initial)
 			for index := 0; index < initial; index++ {
-				httptestx.SetClockFixed(t, server, base.Add(time.Duration(index)*time.Minute))
+				appserver.SetClockFixed(t, server, base.Add(time.Duration(index)*time.Minute))
 				flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "overlap@example.test", "OverlapPassword1!", nil)
 				var id string
 				if err := db.QueryRowContext(t.Context(), `SELECT id::text FROM user_sessions WHERE user_id::text=$1 ORDER BY authenticated_at DESC LIMIT 1`, userID).Scan(&id); err != nil {
@@ -32,7 +33,7 @@ func assertConcurrentSessionLimit(t *testing.T, runtime *appsupport.Runtime) {
 				}
 				oldIDs = append(oldIDs, id)
 			}
-			httptestx.SetClockFixed(t, server, base.Add(10*time.Minute))
+			appserver.SetClockFixed(t, server, base.Add(10*time.Minute))
 			requests := make([]*http.Request, 2)
 			for index := range requests {
 				request, err := http.NewRequest(http.MethodPost, server.HTTP.URL+"/api/v1/auth/login", bytes.NewBufferString(`{"username":"overlap@example.test","password":"OverlapPassword1!"}`))

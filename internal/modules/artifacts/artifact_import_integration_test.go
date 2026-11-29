@@ -15,15 +15,15 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestArtifactImportCreateFacadeContract(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "artifacts-import-create-contract")
+	harness := storesupport.StartStore(t, "artifacts-import-create-contract")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "artifact-import-owner@example.test", DisplayName: "Artifact Import Owner"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,

@@ -1,6 +1,6 @@
 import { readlinkSync, watch } from "node:fs";
 import path from "node:path";
-import { readLocalFile } from "./secure-local-files.mjs";
+import { readReplacedLocalFile } from "./secure-local-files.mjs";
 import { acquireHostAdmission, processIdentity, processIdentityAlive } from "./host-admission.mjs";
 
 // Admission storage and worker-thread liveness belong to the runtime owner.
@@ -10,7 +10,7 @@ export function createObservationGate({ capacities, root }) {
   const close = () => { watcher?.close(); watcher = null; clearTimeout(timer); };
   function quiet() {
     try {
-      const state = JSON.parse(readLocalFile(path.join(root, "state.json"), { maximum: 4 * 1024 ** 2, allowReplacement: true }));
+      const state = JSON.parse(readReplacedLocalFile(path.join(root, "state.json"), { maximum: 4 * 1024 ** 2 }));
       return state.leases.some((lease) => lease.mode === "exclusive" && !lease.released && processIdentityAlive(lease.process));
     } catch (error) { return error.code !== "ENOENT"; }
   }

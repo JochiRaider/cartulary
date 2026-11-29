@@ -20,14 +20,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestPartyAssignmentSnapshotSource(t *testing.T) {
-	harness := appsupport.StartStore(t, "party-assignment-source")
+	harness := storesupport.StartStore(t, "party-assignment-source")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "assignment-source@example.test", DisplayName: "Assignment source", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "assignment-source-incident", "IR-ASSIGNMENT", "Assignment snapshot isolation")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "assignment-source-incident", "IR-ASSIGNMENT", "Assignment snapshot isolation")
 	testPartyAssignmentFacts(t, harness.DB, incident.ID, actor.ID)
 	testCollectionTargetLocking(t, harness.DB, incident.ID, actor.ID)
 	testFreshLinkEndpointLocks(t, harness.DB, incident.ID, actor.ID)
@@ -37,7 +38,7 @@ func testPartyAssignmentFacts(t *testing.T, db dbport.DB, incident, actor uuid.U
 	t.Run("state version contract", testPartyAssignmentStateContract)
 	ctx := context.Background()
 	now := time.Date(2026, 10, 15, 12, 0, 0, 123456000, time.UTC)
-	owner := appsupport.NewPartyOwner(db, conflicttest.NewCodec("assignment-source"))
+	owner := workbooksupport.NewPartyOwner(db, conflicttest.NewCodec("assignment-source"))
 	admission, apiErr := parties.AdmitCreateJSON(strings.NewReader(`{"client_txn_id":"assignment-party","party.display_name":"Assignment party","party.party_kind":"organization"}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)

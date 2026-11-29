@@ -11,13 +11,14 @@ import (
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
 )
 
 func exerciseTimelineEnvelopeSourceOrder(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-lock-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-lock-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	data := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "lock-order-incident", "incident_key": "IR-LOCK-ORDER", "title": "Timeline lock ordering"})
 	incident, source := uuid.MustParse(data["incident_id"].(string)), uuid.New()

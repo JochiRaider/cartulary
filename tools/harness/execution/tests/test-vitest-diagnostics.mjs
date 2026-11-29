@@ -247,9 +247,9 @@ describe('right', () => { test('same name', () => expect(2).toBe(2)); });`);
   const groupedConfig = path.join(groupedFixture, "vite.config.mjs");
   writeFileSync(groupedConfig, `export default ${JSON.stringify({ root: groupedFixture, test: { name: "harness-node", include: [path.relative(groupedFixture, firstFile), path.relative(groupedFixture, secondFile)], environment: "node" } })};`);
   const groupedRows = [
-    // Rows author exact full titles (suite components included).
-    ...["one", "two"].map((title) => ({ row_id: `fixture.${title}`, runner: "vitest", fixture_capability: "none", selector: { file: relative(firstFile), project_id: "harness-node", titles: [`scope ${title}`] } })),
-    { row_id: "fixture.independent", runner: "vitest", fixture_capability: "none", selector: { file: relative(secondFile), project_id: "harness-node", titles: ["scope independent"] } },
+    // Row bindings carry exact full titles (suite components included).
+    ...["one", "two"].map((title) => ({ row_id: `fixture.${title}`, runner: "vitest", file: relative(firstFile), project_id: "harness-node", selectors: [`scope ${title}`] })),
+    { row_id: "fixture.independent", runner: "vitest", file: relative(secondFile), project_id: "harness-node", selectors: ["scope independent"] },
   ];
   for (const reverse of [false, true]) {
     const [grouped] = buildVitestInvocations(root, groupedRows, path.join(output, `cohort-${reverse}`));
@@ -264,8 +264,7 @@ describe('right', () => { test('same name', () => expect(2).toBe(2)); });`);
     assert.equal(observed.completed_files.length, 2);
     assert.equal(observed.observations.filter((item) => item.status === "passed").length, 3);
   }
-  assert.throws(() => buildVitestInvocations(root, [groupedRows[0], { ...groupedRows[1], process_isolation: "exclusive" }], output), /compatible project/u);
-  assert.throws(() => buildVitestInvocations(root, [groupedRows[0], { ...groupedRows[1], selector: { ...groupedRows[1].selector, project_id: "browser-unit" } }], output), /compatible project/u);
+  assert.throws(() => buildVitestInvocations(root, [groupedRows[0], { ...groupedRows[1], project_id: "browser-unit" }], output), /compatible project/u);
   assert.throws(() => buildVitestInvocations(root, [groupedRows[0], { ...groupedRows[0], row_id: "overlap" }], output), /overlapping/u);
 
   const passFile = path.join(fixture, "pass.test.mjs"), secondPassFile = path.join(fixture, "second-pass.test.mjs"), loadFile = path.join(fixture, "load.test.mjs"), teardownFile = path.join(fixture, "teardown.test.mjs"), unhandledFile = path.join(fixture, "unhandled.test.mjs");

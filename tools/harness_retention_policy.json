@@ -1,0 +1,6 @@
+{
+  "schema_id": "cartulary.harness_retention_policy.v1",
+  "maximum_age_days": 14,
+  "maximum_total_bytes": 32212254720,
+  "minimum_recent_per_target": 5
+}

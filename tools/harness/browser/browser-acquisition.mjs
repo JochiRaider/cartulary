@@ -9,7 +9,7 @@ import { createSecureWriteStream, parseStrictJSON, validateSchemaSync } from "..
 import { CommandFailure, publishCommandFailure, readCommandFailure } from "../runtime/command-failure.mjs";
 import { drainOwnedProcess, inspectOwnedProcess, ownedProcess, stopOwnedProcess } from "../runtime/owned-process.mjs";
 import { parseCleanupDiagnostic, withCleanupDiagnostic } from "../runtime/cleanup-diagnostic.mjs";
-import { atomicLocalFile, privateDirectory, readLocalFile, removePrivateFile, removePrivateTree } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, removePrivateFile, removePrivateTree, readImmutableLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { borrowRuntime, runtimeEnvironment, runtimeHandleEnvironment } from "../runtime/session-client.mjs";
 import { suiteAttachmentEnvironment } from "../services/suite-attachment.mjs";
 import { retainServerGeneration } from "./server-log-retention.mjs";
@@ -18,7 +18,7 @@ import { runContextEnvironment } from "../contract/run-context.mjs";
 const schemaID = "cartulary.browser_acquisition.v2";
 const bytes = (value) => `${JSON.stringify(value)}\n`;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-const read = (file) => parseStrictJSON(readLocalFile(file, { maximum: 1048576 }).toString());
+const read = (file) => parseStrictJSON(readImmutableLocalFile(file, { maximum: 1048576 }).toString());
 const invalid = (cause) => new CommandFailure("invalid browser acquisition ownership", { failure_class: "artifact", failure_reason: "artifact_error" }, { cause });
 
 function inside(parent, child) {
@@ -42,7 +42,7 @@ export function createBrowserAcquisition({ runtime, sessionRoot, leaseFile, suit
   inside(runtime.root, sessionRoot);
   inside(sessionRoot, leaseFile);
   inside(runtime.root, suiteLease);
-  const suiteBytes = readLocalFile(suiteLease, { maximum: 1048576 });
+  const suiteBytes = readReplacedLocalFile(suiteLease, { maximum: 1048576 });
   const suite = suiteProof(suiteBytes, runtime.runID);
   const file = path.join(sessionRoot, "acquisition", "owner.json");
   const value = { schema_id: schemaID, attempt_id: randomUUID(), run_id: runtime.runID,
@@ -83,7 +83,7 @@ function resourceFile(file, name) { return path.join(path.dirname(file), name); 
 
 function declareRecoveryFiles(file, files, environment = process.env) {
   const owner = readBrowserAcquisition(file);
-  const suite = suiteProof(readLocalFile(owner.suite_lease, { maximum: 1048576 }), owner.run_id);
+  const suite = suiteProof(readReplacedLocalFile(owner.suite_lease, { maximum: 1048576 }), owner.run_id);
   const runtime = borrowRuntime({ repoRoot: path.resolve(import.meta.dirname, "../../.."), runRoot: suite.run_root,
     environment: childEnvironment(environment, { pass: runtimeEnvironment,
       set: runtimeHandleEnvironment({ root: owner.runtime_root, leaseID: owner.runtime_lease_id, runID: owner.run_id }) }) });
@@ -305,7 +305,7 @@ function validateOwnedServiceRetirement(owner, binding, files) {
   const physical = new Map();
   for (const file of files) {
     inside(owner.runtime_root, file);
-    const parent = suiteProof(readLocalFile(file, { maximum: 1048576 }), owner.run_id);
+    const parent = suiteProof(readReplacedLocalFile(file, { maximum: 1048576 }), owner.run_id);
     if (parent.mode !== "owned" || parent.ownership_mode !== "owned" || parent.cleanup_state !== "not_started" || parent.run_root !== binding.run_root) throw invalid();
     for (const resource of parent.resources) {
       if (resource.kind !== "container" || !resource.container_id || !["postgres", "object_store"].includes(resource.service) ||
@@ -336,7 +336,7 @@ async function settle({ file, runtime, root, environment = {}, producerActive = 
   try {
     const owner = readBrowserAcquisition(file, runtime);
     if (receipt(file)) return { state: "released" };
-    const suiteBytes = readLocalFile(owner.suite_lease, { maximum: 1048576 });
+    const suiteBytes = readReplacedLocalFile(owner.suite_lease, { maximum: 1048576 });
     if (digest(suiteBytes) !== owner.suite_digest) throw invalid();
     const suite = suiteProof(suiteBytes, owner.run_id);
     if (suite.suite_id !== owner.suite_id) throw invalid();

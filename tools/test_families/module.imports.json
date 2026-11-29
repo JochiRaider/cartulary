@@ -2017,7 +2017,10 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/import-preservation/v1"
+      ]
     },
     {
       "row_id": "module.imports.unit.xlsx_locator_security_and_formula_index_41d0b577ac",

@@ -50,6 +50,7 @@ func Parse(pins []byte) (map[string]string, error) {
 
 // Read returns the pinned Go environment of the checkout at root.
 func Read(root string) (map[string]string, error) {
+	//cartulary:reads tools/toolchain_pins.json
 	pins, err := os.ReadFile(filepath.Join(root, PinsPath))
 	if err != nil {
 		return nil, err

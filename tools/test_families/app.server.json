@@ -42,6 +42,33 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "app.server.integration.a_lock_wait_snapshot_names_blocked_and_blocking_1075885871",
+      "owner_id": "app.server",
+      "family_id": "app.server.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "app.server.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/httptestx",
+        "tests": [
+          "TestLockWaitSnapshotNamesBlockedAndBlockingSessions"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "app.server.integration.all_optional_profiles_unclaimed_publish_quiescen_fb3409e200",
       "owner_id": "app.server",
       "family_id": "app.server.integration",
@@ -322,10 +349,9 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/testutil/httptestx",
+        "package": "./internal/testutil/appserver",
         "tests": [
           "TestHarnessBootsServerAndAssertsEnvelopes",
-          "TestLockWaitSnapshotNamesBlockedAndBlockingSessions",
           "TestStartServerHonorsTestRouteMode",
           "TestStartServerRecordsLifecycleFatal"
         ]
@@ -558,7 +584,11 @@
       "service_dependencies": [
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra",
+        "fixtures/reference-packs/dataset-v1/veris"
+      ]
     },
     {
       "row_id": "app.server.integration.required_bootstrap_failures_for_missing_unreadab_4ca79573fd",

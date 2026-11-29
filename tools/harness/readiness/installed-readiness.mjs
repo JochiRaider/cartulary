@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
 import { CommandFailure } from "../runtime/command-failure.mjs";
-import { atomicLocalFile, privateDirectory, readLocalFile, removePrivateFile } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, removePrivateFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 
 import { resolvePlaywrightPackages } from "./playwright-packages.mjs";
 import { loadVisualRendererProfile, verifyRendererImage } from "../browser/index.mjs";
@@ -55,7 +55,7 @@ export function publishFrontendInstallation(root = repoRoot) {
 }
 export function validateFrontendInstallation(root = repoRoot) {
   return probe("frontend_dependencies", "frontend_install", () => {
-    const actual = parseStrictJSON(readLocalFile(receiptFile(root), { maximum: 4096 }).toString());
+    const actual = parseStrictJSON(readReplacedLocalFile(receiptFile(root), { maximum: 4096 }).toString());
     validateSchemaSync("cartulary.frontend_installation.v1", actual);
     const expected = frontendInstallationIdentity(root);
     if (Object.keys(actual).sort().join(",") !== Object.keys(expected).sort().join(",") || Object.entries(expected).some(([key, value]) => actual[key] !== value)) {

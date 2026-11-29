@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
@@ -96,7 +97,8 @@ func TestOfflineTUFRequiresBothRootThresholdsAndRejectsExtraSignatures_Unit(t *t
 
 func trustVectors(t *testing.T) []trustVector {
 	t.Helper()
-	data, err := os.ReadFile("../../../../../contracts/reference-pack-fixtures/fixtures/tuf.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/tuf.v1.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/tuf.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

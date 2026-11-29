@@ -768,6 +768,7 @@ func TestValidateViewSchemaIndexRejectsStaleArtifactPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	//cartulary:reads contracts/view-inspector/index.json
 	registryBytes, err := os.ReadFile(filepath.Join(ownerRoot, "contracts", "view-inspector", "index.json"))
 	if err != nil {
 		t.Fatal(err)

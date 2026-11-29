@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { readFileSync, readdirSync } from "node:fs";
 import { acquireHostAdmission, processIdentity } from "../../runtime/host-admission.mjs";
-import { atomicLocalFile, readLocalFile, removePrivateTree } from "../../runtime/secure-local-files.mjs";
+import { atomicLocalFile, removePrivateTree, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { ArtifactStore } from "./artifact-store.mjs";
 import { ownedProcess, stopOwnedProcess } from "./ownership.mjs";
 import { workClaims } from "./work-policy.mjs";
@@ -102,7 +102,7 @@ if (process.argv[2] === "--worker") {
       const signal = new AbortController().signal;
       const store = new ArtifactStore({ ...job.identity, signal, privatePath: (...parts) => path.join(job.root, ...parts), capacity: job.capacity, index: job.index });
       const owner = await import(job.command === "ui-capture" ? "./capture.mjs" : job.command === "ui-analyze" ? "./analysis.mjs" : "./report.mjs");
-      const result = await owner.execute({ ...job.identity, store, observation: job.observation, readStage: (name) => readLocalFile(path.join(job.root, "inputs", name), { maximum: limits.png }) }, job.request, job.operationID);
+      const result = await owner.execute({ ...job.identity, store, observation: job.observation, readStage: (name) => readImmutableLocalFile(path.join(job.root, "inputs", name), { maximum: limits.png }) }, job.request, job.operationID);
       reply({ result, store: store.workResult(), peakBytes: process.resourceUsage().maxRSS * 1024 });
     } catch (error) { reply({ error: error instanceof ReviewFailure ? error.diagnostic : "analysis_failed", cleanup: Boolean(error.cleanupFailures?.length) }); }
   });

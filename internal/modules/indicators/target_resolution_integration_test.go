@@ -14,19 +14,19 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestIndicatorTargetRoleFailuresAreAtomic_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "indicator-target-role-resolution")
+	harness := storesupport.StartStore(t, "indicator-target-role-resolution")
 	commandTime := indicatorTestClock(t, harness.DB)
 	application := newIndicatorTestApplicationAt(t, harness.DB, revisionsupport.MustAppender(t), commandTime)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "indicator-target-role@example.test", DisplayName: "Indicator Target Role"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-target-role-incident", "IR-IND-TARGET-ROLE", "Indicator target roles")
-	foreignIncident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-target-role-foreign-incident", "IR-IND-TARGET-FOREIGN", "Foreign Indicator target roles")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-target-role-incident", "IR-IND-TARGET-ROLE", "Indicator target roles")
+	foreignIncident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-target-role-foreign-incident", "IR-IND-TARGET-FOREIGN", "Foreign Indicator target roles")
 	now := commandTime.Add(time.Hour)
 
 	mainIndicator := createTargetRoleIndicator(t, application, actor.ID, incident.ID, "main-target.example", "main")

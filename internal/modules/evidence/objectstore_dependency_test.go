@@ -15,9 +15,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 type ObjectStoreDependencyAdmin struct {
@@ -54,7 +56,7 @@ func requireObjectStoreDependencyErrorsUseOwnerPublicMapping(
 			"incident_key":  "object-store-upload",
 			"title":         "Object-store upload outage",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 		resp := uploadThroughFreshBlobSlot(t, harness, login, incidentID, "txn-object-store-upload-blob")
 		body := httptestx.RequireErrorEnvelope(t, resp, http.StatusServiceUnavailable, "object_store_unavailable")
@@ -98,7 +100,7 @@ func requireObjectStoreDependencyErrorsUseOwnerPublicMapping(
 			"incident_key":  "object-store-upload-access",
 			"title":         "Object-store upload access rejection",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 		resp := uploadThroughFreshBlobSlot(t, harness, login, incidentID, "txn-object-store-upload-access-blob")
 		body := httptestx.RequireErrorEnvelope(t, resp, http.StatusServiceUnavailable, "object_store_access_rejected")
@@ -132,7 +134,7 @@ func requireObjectStoreDependencyErrorsUseOwnerPublicMapping(
 			"incident_key":  "object-key-upload-binding",
 			"title":         "Object key upload binding",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		// The server issues a genuine capability bound to the key it generated.
 		// A key that changed afterwards no longer matches that binding, so Core 04
 		// Table 2-B gate 7 rejects the upload before any object-store work.
@@ -175,7 +177,7 @@ SELECT b.upload_state, l.lease_state
 			"incident_key":  "object-store-issue-failures",
 			"title":         "Object-store handle issuance failures",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		recordID := uuid.New()
 		seedEvidenceRecord(t, harness, incidentID, admin.userID, recordID)
 		objectBlobID := linkSeededBlobWithCanonicalStorageKey(t, harness, incidentID, admin.userID, recordID, "available", "available")
@@ -268,7 +270,7 @@ SELECT b.upload_state, l.lease_state
 			"incident_key":  "object-store-preview",
 			"title":         "Object-store preview outage",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		recordID := uuid.New()
 		seedEvidenceRecord(t, harness, incidentID, admin.userID, recordID)
 		linkSeededBlobWithCanonicalStorageKey(t, harness, incidentID, admin.userID, recordID, "available", "available")
@@ -302,11 +304,11 @@ SELECT b.upload_state, l.lease_state
 			"incident_key":  "object-key-issue",
 			"title":         "Object key issue",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		recordID := uuid.New()
 		seedEvidenceRecord(t, harness, incidentID, admin.userID, recordID)
 		attachData := attachUploadedBlob(t, harness, login, incidentID, recordID, []byte("invalid key issue"), "txn-object-key-issue-blob", "txn-object-key-issue-attach")
-		objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+		objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 		malformedKey := "objects/not-canonical"
 		updateBlobStorageKey(t, harness, objectBlobID, malformedKey)
 		recordingStore.resetCounts()
@@ -332,11 +334,11 @@ SELECT b.upload_state, l.lease_state
 			"incident_key":  "object-key-redeem",
 			"title":         "Object key redeem",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		recordID := uuid.New()
 		seedEvidenceRecord(t, harness, incidentID, admin.userID, recordID)
 		attachData := attachUploadedBlob(t, harness, login, incidentID, recordID, []byte("invalid key redeem"), "txn-object-key-redeem-blob", "txn-object-key-redeem-attach")
-		objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+		objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 		handle := issueEvidenceHandle(t, harness, login, recordID, "download-handle")
 		mismatchedKey, err := blobref.ObjectBlobStorageKey(incidentID, uuid.New(), uuid.New())
 		if err != nil {
@@ -355,14 +357,14 @@ SELECT b.upload_state, l.lease_state
 }
 
 func TestPublicEvidenceResponsesDoNotLeakObjectStoreIdentifiers(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-redaction", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-redaction", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence-redaction-incident",
 		"incident_key":  "evidence-redaction",
 		"title":         "Evidence redaction",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	recordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 
@@ -379,7 +381,7 @@ func TestPublicEvidenceResponsesDoNotLeakObjectStoreIdentifiers(t *testing.T) {
 		"txn-evidence-redaction-blob",
 		"txn-evidence-redaction-attach",
 	)
-	objectBlobID := appsupport.MustUUID(t, attachData["object_blob_id"].(string))
+	objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 	storageKey := blobStorageKey(t, harness, objectBlobID)
 	forbidden := []string{
 		storageKey,
@@ -404,7 +406,7 @@ func TestPublicEvidenceResponsesDoNotLeakObjectStoreIdentifiers(t *testing.T) {
 		"content_type_hint": "text/plain",
 	}, authOptions(login)...)
 	createData := httptestx.RequireSuccessEnvelope(t, createResp, http.StatusCreated)["data"].(map[string]any)
-	extraBlobID := appsupport.MustUUID(t, createData["object_blob_id"].(string))
+	extraBlobID := storesupport.MustUUID(t, createData["object_blob_id"].(string))
 	forbidden = append(forbidden, blobStorageKey(t, harness, extraBlobID))
 	requireNoPublicEvidenceLeak(t, "blob create response", createData, forbidden)
 
@@ -443,7 +445,7 @@ func createFreshBlobSlot(t *testing.T, harness *appsupport.ServerHarness, login 
 	if !ok || !strings.HasPrefix(href, "/api/v1/object-uploads/upl_") || strings.Contains(href, "://") {
 		t.Fatalf("blob create returned non-opaque upload target: %#v", uploadTarget)
 	}
-	return appsupport.MustUUID(t, createData["object_blob_id"].(string)), href
+	return storesupport.MustUUID(t, createData["object_blob_id"].(string)), href
 }
 
 // putThroughUploadTarget PUTs four text bytes through an issued upload target.

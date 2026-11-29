@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func seedRevisionsReferenceHost(t testing.TB, h revisionsPortabilityHarness, recordID, incidentID uuid.UUID) {
@@ -32,7 +32,7 @@ func exerciseHistoricalLinksReferenceScope(t *testing.T) {
 	t.Helper()
 	h := newRevisionsPortabilityHarness(t, "historical-links-scope")
 	destination, foreignRecord := uuid.New(), uuid.New()
-	foreign := appsupport.CreateIncidentInStore(t, h.db, h.actor, "txn-history-scope-"+uuid.NewString(), "IR-HS-"+uuid.NewString()[:8], "Foreign history scope")
+	foreign := storesupport.CreateIncidentInStore(t, h.db, h.actor, "txn-history-scope-"+uuid.NewString(), "IR-HS-"+uuid.NewString()[:8], "Foreign history scope")
 	seedRevisionsReferenceHost(t, h, destination, h.incidentID)
 	seedRevisionsReferenceHost(t, h, foreignRecord, foreign.ID)
 	base := func(kind string) portabilitysupport.MapBundle {

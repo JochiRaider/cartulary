@@ -25,10 +25,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 type tasksDecisionsImportHarness struct {
@@ -45,7 +46,7 @@ func TestTasksDecisionsImportOwnerReferenceMatrix(t *testing.T) {
 	nonmember := seedTasksDecisionsImportUser(t, harness, true, false)
 	inactiveMember := seedTasksDecisionsImportUser(t, harness, false, true)
 	foreignMember := seedTasksDecisionsImportUser(t, harness, true, false)
-	foreignIncident := appsupport.CreateIncidentInStore(
+	foreignIncident := storesupport.CreateIncidentInStore(
 		t,
 		harness.db,
 		harness.actor,
@@ -175,9 +176,9 @@ func TestTasksDecisionsImportReplayAndAtomicity(t *testing.T) {
 
 func newTasksDecisionsImportHarness(t testing.TB, suffix string) tasksDecisionsImportHarness {
 	t.Helper()
-	storeHarness := appsupport.StartStore(t, "tasks-decisions-import-"+suffix)
+	storeHarness := storesupport.StartStore(t, "tasks-decisions-import-"+suffix)
 	actor := authstoretest.SeedActor(t, storeHarness.DB, authstoretest.ActorAttributes{Email: "tasks-decisions-import-" + uuid.NewString() + "@example.test", DisplayName: "Tasks Decisions Import"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		storeHarness.DB,
 		actor,
@@ -193,7 +194,7 @@ func newTasksDecisionsImportHarness(t testing.TB, suffix string) tasksDecisionsI
 		t.Fatalf("compose Projections: %v", err)
 	}
 	conflictTokens := conflicttest.NewCodec("tasks-decisions-import")
-	evidenceOwner := appsupport.NewEvidenceSourceRuntimeForTimeline(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntimeForTimeline(
 		storeHarness.DB,
 		conflictTokens,
 		appender,

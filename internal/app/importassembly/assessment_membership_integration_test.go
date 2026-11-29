@@ -14,20 +14,21 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestAssessmentAssessorMembershipContract_Integration(t *testing.T) {
 	harness := newTasksDecisionsImportHarness(t, "assessment-membership")
-	assessmentOwner := appsupport.NewAssessmentOwner(harness.db)
+	assessmentOwner := workbooksupport.NewAssessmentOwner(harness.db)
 	hostID := uuid.New()
 	seedAssessmentMembershipHost(t, harness, hostID)
 	member := seedTasksDecisionsImportUser(t, harness, true, true)
 	nonmember := seedTasksDecisionsImportUser(t, harness, true, false)
 	inactiveMember := seedTasksDecisionsImportUser(t, harness, false, true)
 	foreignMember := seedTasksDecisionsImportUser(t, harness, true, false)
-	foreignIncident := appsupport.CreateIncidentInStore(
+	foreignIncident := storesupport.CreateIncidentInStore(
 		t,
 		harness.db,
 		harness.actor,

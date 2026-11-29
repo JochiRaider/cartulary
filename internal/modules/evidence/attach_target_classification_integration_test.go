@@ -13,9 +13,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -33,14 +35,14 @@ import (
 // publication, and a non-member cannot tell a deleted record from a missing
 // one (REQ-01-704).
 func TestEvidenceAttachClassifiesItsTargetRecord_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-attach-target", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence-attach-target", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence-attach-target-incident",
 		"incident_key":  "IR-EVIDENCE-ATTACH-TARGET",
 		"title":         "Evidence attach target classification",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	attach := func(caller authcookietest.AuthCookies, recordID uuid.UUID, blobID any, base int, txn string) *http.Response {
 		t.Helper()
 		return httptestx.DoJSON(t, http.DefaultClient, http.MethodPost,
@@ -126,7 +128,7 @@ func TestEvidenceAttachClassifiesItsTargetRecord_Integration(t *testing.T) {
 	// returns its receipt over a quarantined Blob, while a fresh request and a
 	// divergent reuse of the key are still rejected.
 	quarantine := evidence.NewBlobQuarantinerForTest(t, harness.Pool)
-	if err := quarantine(context.Background(), adminID, appsupport.MustUUID(t, liveBlob.(string))); err != nil {
+	if err := quarantine(context.Background(), adminID, storesupport.MustUUID(t, liveBlob.(string))); err != nil {
 		t.Fatalf("quarantine live committed Blob: %v", err)
 	}
 	requireReplay("replay after quarantine", liveCommittedID, liveBlob, "attach-target-live-committed", liveCommitted)
@@ -155,7 +157,7 @@ func TestEvidenceAttachClassifiesItsTargetRecord_Integration(t *testing.T) {
 		harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/cartulary.view.notes.v1/rows",
 		map[string]any{"client_txn_id": "attach-target-note", "note.title": "Not Evidence"}, authOptions(login)...,
 	), http.StatusCreated)["data"].(map[string]any)["row"].(map[string]any)
-	noteID := appsupport.MustUUID(t, note["record_id"].(string))
+	noteID := storesupport.MustUUID(t, note["record_id"].(string))
 	requireRejected("live non-Evidence record", http.StatusNotFound, "evidence_record_not_found", func() *http.Response {
 		return attach(login, noteID, freshBlob, 1, "attach-target-note-live")
 	})

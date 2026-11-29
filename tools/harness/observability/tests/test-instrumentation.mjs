@@ -12,7 +12,7 @@ import { actualCriticalPath, intervalUnion } from "../../evidence-accounting/ind
 import { reduceCanonicalUnitIntervals } from "../../evidence-accounting/index.mjs";
 import { resourceProjection } from "../resource-projection.mjs";
 import { readResourceObservations } from "../resource-reader.mjs";
-import { atomicLocalFile, readLocalChunks, readLocalFile } from "../../runtime/secure-local-files.mjs";
+import { atomicLocalFile, readImmutableLocalChunks, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { otlpProjection } from "../otlp-projection.mjs";
 import { validateCanonicalRun } from "../canonical-evidence.mjs";
 import { performanceExplanation, loadRetainedObservability, resolveExactRunDir } from "../observability.mjs";
@@ -65,10 +65,10 @@ test("machine evidence rejects documentation paths before any filesystem access"
     // Hostile tokens only; no documentation fixture is created or inspected.
     const forbiddenDirectory = "docs";
     for (const file of [path.join("/unavailable", forbiddenDirectory, "evidence.json"), "/unavailable/README", "/unavailable/evidence.md", "/unavailable/evidence.markdown"]) {
-      assert.throws(() => readLocalFile(file), /documentation/u);
+      assert.throws(() => readImmutableLocalFile(file), /documentation/u);
       assert.throws(() => resolveExactRunDir(file), /documentation/u);
       assert.throws(() => headersFromFile(file), /documentation/u);
-      assert.throws(() => [...readLocalChunks(file, { maximum: 8 })], /documentation/u);
+      assert.throws(() => [...readImmutableLocalChunks(file, { maximum: 8 })], /documentation/u);
       await assert.rejects(validateCanonicalRun(file), /documentation/u);
     }
   } finally {
@@ -647,7 +647,7 @@ test("fixture explanation preserves JSON filters, exact invocation and secure re
   persistEvidence(path.join(parent, "retained-run"), buildCompleteEvidence({ runID: "retained-run", identity: loadFixtureIdentity() }));
   const ambiguous = spawnSync(process.execPath, [script, "--results-dir", parent, "--detail", "fixtures", "--json"], { encoding: "utf8" });
   assert.notEqual(ambiguous.status, 0, "a results parent cannot implicitly select its newest run");
-  const journals = path.join(dir, "_shared", "test-services", "fixture", "journals");
+  const journals = path.join(dir, "_shared", "test-services", "fixture", "journals", "fixture-target");
   fs.mkdirSync(journals, { recursive: true, mode: 0o700 });
   const journal = path.join(journals, "example.ndjson");
   writeFileSync(journal, '{"seq":1,"seq":2}\n', { mode: 0o600 });

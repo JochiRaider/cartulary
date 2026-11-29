@@ -54,6 +54,7 @@ func load(root string) (basics, error) {
 			Name string `json:"name"`
 		} `json:"global_inputs"`
 	}
+	//cartulary:reads tools/harness_environment_registry.json tools/task_surface_manifest.json
 	for path, into := range map[string]any{"tools/harness_environment_registry.json": &registry, "tools/task_surface_manifest.json": &surface} {
 		data, err := os.ReadFile(filepath.Join(root, path))
 		if err != nil {

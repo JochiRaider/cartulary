@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
@@ -17,7 +18,7 @@ import (
 
 func TestSnapshotAdmissionAndCancellationDoNotWaitForSourceCapture_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-reporting-async-capture", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-reporting-async-capture", TestRouteMode: appserver.TestRouteModeDisabled})
 	actor, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, actor, map[string]any{"incident_key": "IR-ASYNC-SNAPSHOT", "title": "Async capture", "client_txn_id": "async-incident"})
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -148,7 +149,7 @@ func TestSnapshotCurrentExecutionAuthority_Integration(t *testing.T) {
 	for _, phase := range []string{"before retained input after restore", "during source capture"} {
 		for _, fault := range []string{"membership removed", "actor inactive", "viewer role"} {
 			t.Run(phase+"/"+fault, func(t *testing.T) {
-				harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "snapshot-authority", TestRouteMode: httptestx.TestRouteModeDisabled})
+				harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "snapshot-authority", TestRouteMode: appserver.TestRouteModeDisabled})
 				defer harness.Server.Close()
 				actor, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 				incident := scenariotest.CreateIncident(t, harness.Server, actor, map[string]any{"incident_key": "IR-SNAPSHOT-AUTHORITY", "title": "Snapshot authority", "client_txn_id": "authority-incident"})
@@ -193,7 +194,7 @@ func TestSnapshotCurrentExecutionAuthority_Integration(t *testing.T) {
 					if _, err := harness.Pool.Exec(ctx, `UPDATE jobs SET handler_next_attempt_at=clock_timestamp()+interval '1 hour' WHERE job_id=$1`, id); err != nil {
 						t.Fatal(err)
 					}
-					harness = runtime.CaptureRestoreServer(t, harness, appsupport.ServerOptions{Prefix: "snapshot-authority-restored", TestRouteMode: httptestx.TestRouteModeDisabled})
+					harness = runtime.CaptureRestoreServer(t, harness, appsupport.ServerOptions{Prefix: "snapshot-authority-restored", TestRouteMode: appserver.TestRouteModeDisabled})
 					defer harness.Server.Close()
 				}
 				// These bounded fixture mutations must complete while late capture is

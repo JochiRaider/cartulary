@@ -2,9 +2,6 @@ package reporting_test
 
 import (
 	"encoding/json"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
-	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
-	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,6 +9,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
@@ -36,7 +38,7 @@ func TestCompositionPreviewDelegatesToReportingAndRemainsInternalDraft_Integrati
 		t.Fatal(err)
 	}
 	fixture := referencetest.EntraFixture(t, "fixture-a", time.Now().UTC(), keys, 3)
-	fixtureSetSHA256 := referencetest.EntraSetDigest(t, "../../..", fixture)
+	fixtureSetSHA256 := referencetest.EntraSetDigest(t, fixture)
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err = os.WriteFile(bootstrap, fixture.Bootstrap, 0600); err != nil {
 		t.Fatal(err)
@@ -44,7 +46,7 @@ func TestCompositionPreviewDelegatesToReportingAndRemainsInternalDraft_Integrati
 	var manager *jobs.Manager
 	var transactions *jobs.TransactionService
 	var runner *jobs.Runner
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension-profile-reporting-composition-preview", Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}, TestRouteMode: httptestx.TestRouteModeDisabled, ConfigureRuntime: func(options *server.Options) {
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension-profile-reporting-composition-preview", Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}, TestRouteMode: appserver.TestRouteModeDisabled, ConfigureRuntime: func(options *server.Options) {
 		options.ReportingTemplatePacks = templates
 		observeJobs := options.ObserveJobs
 		options.ObserveJobs = func(m *jobs.Manager, txs *jobs.TransactionService, r *jobs.Runner, pool *pgxpool.Pool) {

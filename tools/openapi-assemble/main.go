@@ -5,8 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-
-	"github.com/JochiRaider/cartulary/internal/platform/openapiassembly"
 )
 
 func main() {
@@ -17,17 +15,17 @@ func main() {
 	if *check == *write {
 		fatal(errors.New("exactly one of --check or --write is required"))
 	}
-	output, target, err := openapiassembly.Assemble(*manifestPath)
+	output, target, err := Assemble(*manifestPath)
 	if err != nil {
 		fatal(err)
 	}
 	if *check {
-		if err := openapiassembly.CheckTarget(target, output); err != nil {
+		if err := CheckTarget(target, output); err != nil {
 			fatal(err)
 		}
 		return
 	}
-	if err := openapiassembly.WriteTargetAtomically(target, output); err != nil {
+	if err := WriteTargetAtomically(target, output); err != nil {
 		fatal(err)
 	}
 }

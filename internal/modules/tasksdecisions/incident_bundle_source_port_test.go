@@ -22,8 +22,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 const (
@@ -300,7 +300,7 @@ func TestIncidentBundleTasksDecisionsRejectsReferencesOutsideIncident(t *testing
 	now := taskDecisionPortableTime()
 	taskID := uuid.New()
 	seedTaskDecisionEnvelope(t, harness, taskID, "task_request", now)
-	foreign := appsupport.CreateIncidentInStore(
+	foreign := storesupport.CreateIncidentInStore(
 		t,
 		harness.db,
 		harness.actor,
@@ -441,9 +441,9 @@ func TestIncidentBundleTasksDecisionsDiagnosticsAreSafe(t *testing.T) {
 
 func newTasksDecisionsPortabilityHarness(t testing.TB, suffix string) tasksDecisionsPortabilityHarness {
 	t.Helper()
-	storeHarness := appsupport.StartStore(t, "tasks-decisions-portability-"+suffix)
+	storeHarness := storesupport.StartStore(t, "tasks-decisions-portability-"+suffix)
 	actor := authstoretest.SeedActor(t, storeHarness.DB, authstoretest.ActorAttributes{Email: "tasks-decisions-portability-" + uuid.NewString() + "@example.test", DisplayName: "Tasks Decisions Portability"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		storeHarness.DB,
 		actor,

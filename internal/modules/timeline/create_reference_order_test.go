@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
@@ -20,7 +21,7 @@ import (
 )
 
 func exerciseTimelineCreateReferenceOrder(t *testing.T) {
-	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-create-reference-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "timeline-create-reference-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 	incidentText := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "create-reference-order", "incident_key": "IR-CREATE-REFERENCE-ORDER", "title": "Create reference ordering"})["incident_id"].(string)
 	incident := uuid.MustParse(incidentText)

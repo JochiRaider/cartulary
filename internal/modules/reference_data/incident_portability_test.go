@@ -7,10 +7,12 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestIncidentBundleReferenceCatalogValidation_Unit(t *testing.T) {
-	valid, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/portable-references.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-references.v1.json
+	valid, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-references.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,13 +3,15 @@ package goenv
 import (
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // The pinned Go environment is the declared settings with the pinned
 // toolchain and cryptographic module; the repository's pins declare it with
 // cgo disabled.
 func TestPinnedEnvironment(t *testing.T) {
-	environment, err := Read("../../..")
+	environment, err := Read(checkout.Root(t))
 	if err != nil {
 		t.Fatal(err)
 	}

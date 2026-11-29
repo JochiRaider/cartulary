@@ -17,14 +17,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore/s3transport"
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
 )
 
 func TestApplicationFixturesAreIndependent_Integration(t *testing.T) {
 	runtime := StartRuntime(t)
-	first := runtime.StartServer(t, ServerOptions{Prefix: "fixture-first", TestRouteMode: httptestx.TestRouteModeDisabled})
+	first := runtime.StartServer(t, ServerOptions{Prefix: "fixture-first", TestRouteMode: appserver.TestRouteModeDisabled})
 	if _, err := first.DB.Exec("CREATE TABLE fixture_probe (value text); INSERT INTO fixture_probe VALUES ('first')"); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestApplicationFixturesAreIndependent_Integration(t *testing.T) {
 	var secondDatabase, secondBucket string
 	if !t.Run("independent live application", func(t *testing.T) {
 		second := runtime.StartServer(t, ServerOptions{
-			Prefix: "fixture-second", TestRouteMode: httptestx.TestRouteModeDisabled,
+			Prefix: "fixture-second", TestRouteMode: appserver.TestRouteModeDisabled,
 			ConfigureRuntime: func(options *server.Options) { secondBucket = options.Env[objectstore.BucketEnv] },
 		})
 		secondDatabase = second.Database.Name
@@ -89,7 +89,7 @@ func TestApplicationBorrowedFixturesSurviveFailureAndRestart_Integration(t *test
 			t.Error(err)
 		}
 	})
-	options := ServerOptions{Prefix: "fixture-restart", Database: database, ObjectStore: store, TestRouteMode: httptestx.TestRouteModeDisabled}
+	options := ServerOptions{Prefix: "fixture-restart", Database: database, ObjectStore: store, TestRouteMode: appserver.TestRouteModeDisabled}
 	startupErr := errors.New("fixture startup rejected")
 	var failedPool *pgxpool.Pool
 	failedScope := &startupFailureScope{TB: t}

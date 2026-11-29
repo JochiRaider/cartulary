@@ -7,15 +7,15 @@ import (
 	"github.com/google/uuid"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestTimelineFixtureObservesDefaultView_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "timeline_fixture_default")
+	harness := storesupport.StartStore(t, "timeline_fixture_default")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "fixture-default@example.test", DisplayName: "Fixture default"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-FIXTURE-DEFAULT", "Fixture default")
-	appsupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-FIXTURE-OTHER", "Unrelated default")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-FIXTURE-DEFAULT", "Fixture default")
+	storesupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-FIXTURE-OTHER", "Unrelated default")
 	profile := profileForTest(t)
 	expected, err := semanticExpectations(profile)
 	if err != nil {

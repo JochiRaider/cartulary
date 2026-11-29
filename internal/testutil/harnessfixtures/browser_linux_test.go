@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 )
@@ -131,8 +132,7 @@ func TestFixtureBrowserAdapter(t *testing.T) {
 	if node == "" {
 		t.Fatal("Make-owned Node binding required")
 	}
-	cwd, _ := os.Getwd()
-	root := filepath.Clean(filepath.Join(cwd, "../../.."))
+	root := checkout.Root(t)
 	t.Run("closed_cleanup_detail_survives_browser_failure_without_reclassification", func(t *testing.T) {
 		primary := errors.New("private transport sentinel")
 		for index, data := range []string{

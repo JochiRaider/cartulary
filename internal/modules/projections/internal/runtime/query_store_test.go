@@ -32,11 +32,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookroutetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestAssessmentFixtureMutationSQLTransaction(t *testing.T) {
@@ -102,16 +103,16 @@ SELECT COUNT(*) FROM assessment_grid_projection WHERE record_id = $1
 
 func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "projection-query-load-row-parity")
+	harness := storesupport.StartStore(t, "projection-query-load-row-parity")
 	projectionCatalog := projectiontestsupport.MustBuild(t, harness.DB)
-	workbookStore := appsupport.NewWorkbookCatalog(
+	workbookStore := workbooksupport.NewWorkbookCatalog(
 		harness.DB,
 		conflicttest.NewCodec("workbook"),
 	)
-	assessmentOwner := appsupport.NewAssessmentOwner(harness.DB)
-	partyOwner := appsupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	assessmentOwner := workbooksupport.NewAssessmentOwner(harness.DB)
+	partyOwner := workbooksupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "projection-parity@example.test", DisplayName: "Projection Parity"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-parity-incident", "IR-PROJECTION-PARITY", "Projection parity")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-projection-parity-incident", "IR-PROJECTION-PARITY", "Projection parity")
 
 	hostID := uuid.New()
 	supportID := uuid.New()
@@ -162,7 +163,7 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 	if admissionFailure != nil {
 		t.Fatalf("admit Evidence projection parity row: %#v", admissionFailure)
 	}
-	evidenceResult, err := appsupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook")).Create(
+	evidenceResult, err := workbooksupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook")).Create(
 		ctx,
 		evidence.CreateCommand{
 			ActorUserID: actor.ID, IncidentID: incident.ID, Admission: evidenceRequest,

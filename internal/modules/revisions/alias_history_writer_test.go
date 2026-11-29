@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -57,7 +58,7 @@ func exerciseAliasWriterLifecycle(t *testing.T, h *appsupport.ServerHarness, log
 				schema = "cartulary.view.identities.v1"
 			}
 			createAt := clockBase.Add(10*time.Minute + 789*time.Nanosecond)
-			httptestx.SetClockFixed(t, h.Server, createAt)
+			appserver.SetClockFixed(t, h.Server, createAt)
 			body := map[string]any{"client_txn_id": "alias-history-create-" + kind, kind + ".display_name": "Alias History " + kind, kind + ".aliases": map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{{"op": "add_alias", "alias_text": "  Initial   Alias  "}}}}
 			if kind == "host" {
 				body["host.hostname"] = "alias-history-host"
@@ -83,18 +84,18 @@ func exerciseAliasWriterLifecycle(t *testing.T, h *appsupport.ServerHarness, log
 				httptestx.RequireSuccessData(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPatch, h.Server.HTTP.URL+"/api/v1/records/"+recordID.String(), map[string]any{"view_schema_id": schema, "base_row_version": version, "client_txn_id": txn, "changes": []map[string]any{{"field_key": kind + ".aliases", "action_payload": map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{action}}}}}, httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value)), http.StatusOK)
 			}
 			addAt := createAt.Add(time.Minute)
-			httptestx.SetClockFixed(t, h.Server, addAt)
+			appserver.SetClockFixed(t, h.Server, addAt)
 			patch(1, "alias-history-add-"+kind, map[string]any{"op": "add_alias", "alias_text": "Added Alias"})
 			addedID := lookup("Added Alias")
 			requireAliasHistory(t, h.DB, changeSet("alias-history-add-"+kind), "create", addedID, nil, expectedAliasHistory(addedID, incidentID, recordID, actorID, kind, "Added Alias", addAt))
 			deleteAt := addAt.Add(time.Minute)
-			httptestx.SetClockFixed(t, h.Server, deleteAt)
+			appserver.SetClockFixed(t, h.Server, deleteAt)
 			patch(2, "alias-history-delete-"+kind, map[string]any{"op": "remove_alias", "item_ref": "entity_alias:" + initialID.String()})
 			deleted := maps.Clone(initial)
 			deleted["deleted_at"] = deleteAt.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)
 			deleteChangeSet := changeSet("alias-history-delete-" + kind)
 			requireAliasHistory(t, h.DB, deleteChangeSet, "delete", initialID, initial, deleted)
-			httptestx.SetClockFixed(t, h.Server, deleteAt.Add(time.Minute))
+			appserver.SetClockFixed(t, h.Server, deleteAt.Add(time.Minute))
 			requireNonRowCurrentness(t, h.DB, incidentID, recordID, initialID, "entity_aliases", "entity_alias_id", map[string]map[string]any{
 				"text":     {"raw_text": "Changed Alias", "normalized_text": "Changed Alias"},
 				"creation": {"created_at": createAt.Add(-time.Second).UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)},

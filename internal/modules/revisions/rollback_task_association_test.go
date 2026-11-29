@@ -13,21 +13,22 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func exerciseTaskInverseAssociation(t *testing.T) {
 	for _, scenario := range []string{"matching", "mismatch", "clear", "hidden endpoint", "wrong type", "multiple", "no bindings", "whole set"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := context.Background()
-			h := appsupport.StartStore(t, "task-inverse-association")
+			h := storesupport.StartStore(t, "task-inverse-association")
 			allocateHistoryOrderAtStatementEnd(t, h.DB)
 			actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "task-association@example.test", DisplayName: "Task association"})
-			incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "task-association-incident", "IR-TASK-ASSOCIATION", "Task association")
-			owner := appsupport.NewTaskDecisionOwner(h.DB, conflicttest.NewCodec("task-association"))
+			incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "task-association-incident", "IR-TASK-ASSOCIATION", "Task association")
+			owner := workbooksupport.NewTaskDecisionOwner(h.DB, conflicttest.NewCodec("task-association"))
 			now := time.Now().UTC().Truncate(time.Microsecond)
 			text := func(value string) tasksdecisions.FieldValue { return tasksdecisions.FieldValue{Text: &value} }
 			create := func(view, txn string, values map[string]tasksdecisions.FieldValue) tasksdecisions.MutationResult {

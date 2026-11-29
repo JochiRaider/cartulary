@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/goenv"
 )
 
@@ -96,7 +97,7 @@ func TestGoBinaryBuildsAndReceipts(t *testing.T) {
 // keys like one started from a shell (D26: cgo disabled). Binaries trim their
 // source paths (D27).
 func TestGoBuildsUseThePinnedEnvironment(t *testing.T) {
-	pinned, err := goenv.Read(repositoryRoot)
+	pinned, err := goenv.Read(checkout.Root(t))
 	if err != nil {
 		t.Fatal(err)
 	}

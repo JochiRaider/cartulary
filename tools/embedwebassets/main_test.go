@@ -10,18 +10,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestWriteClientBuildContractsBindsExactStaticMapping(t *testing.T) {
 	t.Run("final Extensions integrity package", func(t *testing.T) {
-		root, err := filepath.Abs(filepath.Join("..", ".."))
-		if err != nil {
-			t.Fatal(err)
-		}
+		root := checkout.Root(t)
 		source := t.TempDir()
 		output := t.TempDir()
 		mustWriteFile(t, filepath.Join(source, "assets", "app.js"), "console.log(1)")
 		mustWriteFile(t, filepath.Join(source, "index.html"), "<html><head></head><body></body></html>")
+		//cartulary:reads contracts/extensions/build/client-support.json
 		args := []string{"--source-dir", source, "--source-index", filepath.Join(source, "index.html"), "--output", filepath.Join(output, "assets.zip"), "--asset-manifest", filepath.Join(output, "manifest.json"), "--client-support-source", filepath.Join(root, "contracts/extensions/build/client-support.json"), "--client-support-registry", filepath.Join(output, "support.json"), "--registry-integrity", filepath.Join(output, "integrity.json"), "--registry-integrity-digest", filepath.Join(output, "integrity.sha256"), "--repository-root", root, "--bootstrap-template", filepath.Join(output, "bootstrap.json")}
 		if err := run(args); err != nil {
 			t.Fatal(err)

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "../test-support/standalone-environment.mjs";
 
 import { loadExecutionTopology } from "../generated-artifacts/execution-topology.mjs";
 import assert from "node:assert/strict";
@@ -46,6 +47,15 @@ assert.deepEqual(buildMakeNodeToolInvocation("target-plan", {
   TARGET: "check", DETAIL: "logs", JSON: "", TASK_SURFACE_MANIFEST: "/unavailable/internal-override.json",
   CARTULARY_MAKE_INPUT_SOURCES: "TARGET=cli DETAIL=env JSON=unset",
 }).args, ["--target", "check", "--view", "summary"], "dispatch honors canonical selector sources and ignores inherited internal overrides");
+assert.deepEqual(buildMakeNodeToolInvocation("cache-impact", {
+  HOME: process.env.HOME,
+  RANGE: "HEAD~3..HEAD", JSON: "1", CARTULARY_MAKE_INPUT_SOURCES: "RANGE=cli JSON=cli",
+}).args, ["--target", "check", "--range", "HEAD~3..HEAD", "--json"], "cache impact defaults its target and forwards the change-set selector");
+assert.deepEqual(buildMakeNodeToolInvocation("test-results-prune", {
+  HOME: process.env.HOME,
+  CARTULARY_CLEANUP_DRY_RUN: "1", CARTULARY_DESTRUCTIVE_CONFIRM: "test-results-prune", EVIDENCE_ROOTS_FILE: "evidence/release.json",
+  CARTULARY_MAKE_INPUT_SOURCES: "CARTULARY_CLEANUP_DRY_RUN=cli CARTULARY_DESTRUCTIVE_CONFIRM=cli EVIDENCE_ROOTS_FILE=cli",
+}).args, ["--dry-run", "--confirm", "test-results-prune", "--evidence-roots", "evidence/release.json"], "retention forwards its preview, confirmation and evidence roots");
 assert.deepEqual(buildMakeNodeToolInvocation("task-guide", {
   HOME: process.env.HOME,
   OWNER: "module.networkflow", JSON: "", CARTULARY_MAKE_INPUT_SOURCES: "OWNER=cli JSON=unset",

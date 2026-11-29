@@ -274,6 +274,7 @@ func checkExtensionJobPolicyGeneration(t *testing.T, root string) {
 		})
 	}
 	t.Run("base selected terminal contract", func(t *testing.T) {
+		//cartulary:reads contracts/jobs/base.v2.json
 		raw, err := os.ReadFile(filepath.Join(root, "contracts/jobs/base.v2.json"))
 		if err != nil {
 			t.Fatal(err)

@@ -8,10 +8,10 @@ import (
 	"time"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/graphfixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,7 +32,7 @@ func TestReportingGraphSourceRetainsSelectedInput_Integration(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	actor := authstoretest.SeedActor(t, pool, authstoretest.ActorAttributes{Email: "frozen-graph-input@example.test", DisplayName: "Frozen Graph Input"})
-	incident := appsupport.CreateIncidentInStore(t, pool, actor, "txn-frozen-graph", "IR-FROZENGRAPH", "Frozen Graph Input")
+	incident := storesupport.CreateIncidentInStore(t, pool, actor, "txn-frozen-graph", "IR-FROZENGRAPH", "Frozen Graph Input")
 	incidentID := incident.ID
 	store := NewStore(pool, DefaultEffectiveLimits(), WithResourceIntentAppender(networkflowsupport.NewResourceIntentAppender()))
 	now := time.Date(2026, 8, 15, 21, 0, 0, 0, time.UTC)

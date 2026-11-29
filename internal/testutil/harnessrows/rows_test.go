@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/testfailure"
 )
 
 type event map[string]any
@@ -38,6 +40,13 @@ func only(t *testing.T, rows []Row, events ...any) Outcome {
 	return result.Outcomes[0]
 }
 
+// seededAcquisitionFailure stands for the fixture broker's typed failure.
+type seededAcquisitionFailure struct{ class, reason, service string }
+
+func (f seededAcquisitionFailure) Error() string                    { return f.class + "/" + f.reason }
+func (f seededAcquisitionFailure) HarnessFailure() (string, string) { return f.class, f.reason }
+func (f seededAcquisitionFailure) FailedService() string            { return f.service }
+
 func markerOutput(test string, envelope any) event {
 	encoded, _ := json.Marshal(envelope)
 	return event{"Action": "output", "Test": test, "Output": "CARTULARY_HARNESS_TEST_FAILURE=" + string(encoded) + "\n"}
@@ -50,7 +59,7 @@ func with(base map[string]any, changes map[string]any) map[string]any {
 }
 
 var readiness = map[string]any{
-	"schema_id": "cartulary.harness_test_failure.v4", "failure_class": "infra", "failure_reason": "service_readiness_timeout",
+	"schema_id": testfailure.SchemaID, "failure_class": "infra", "failure_reason": "service_readiness_timeout",
 	"setup_source": "s3test", "service": "object_store", "readiness_stage": "put", "attempt_count": 25,
 	"cleanup_outcome": "completed", "phase": "setup", "prior_failure": false,
 }
@@ -146,6 +155,14 @@ func TestGoRowOutcomes(t *testing.T) {
 		duplicate := only(t, rowA, markerOutput("TestA", readiness), markerOutput("TestA/readiness", readiness), event{"Action": "fail", "Test": "TestA"})
 		if duplicate.FailureReason != "service_readiness_timeout" || !reflect.DeepEqual(duplicate.Diagnostic, o.Diagnostic) {
 			t.Fatalf("duplicate %+v", duplicate)
+		}
+		// A self-test whose fixture set could not be acquired reports the
+		// fixture's failure, seeded here as the broker types it.
+		acquisition := testfailure.AcquisitionEnvelope(fmt.Errorf("acquire: %w", seededAcquisitionFailure{class: "infra", reason: "service_readiness_timeout", service: "object_store"}))
+		acquired := only(t, rowA, markerOutput("TestA/failed_cleanup", acquisition), event{"Action": "fail", "Test": "TestA/failed_cleanup"}, event{"Action": "fail", "Test": "TestA", "Elapsed": 130})
+		if acquired.TerminalState != "infrastructure_failed" || acquired.FailureClass != "infra" || acquired.FailureReason != "service_readiness_timeout" || acquired.ExitCode != 3 ||
+			acquired.Diagnostic.Setup.SetupSource != "harnessfixtures" || acquired.Diagnostic.Setup.Service != "object_store" {
+			t.Fatalf("acquisition %+v", acquired)
 		}
 		conflicting := only(t, rowA, markerOutput("TestA", readiness), markerOutput("TestA/readiness", with(readiness, map[string]any{"cleanup_outcome": "failed"})), event{"Action": "fail", "Test": "TestA"})
 		if conflicting.FailureReason != "scheduler_accounting_error" || conflicting.ExitCode != 11 || conflicting.Diagnostic != nil {

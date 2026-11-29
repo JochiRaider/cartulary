@@ -13,7 +13,33 @@ make task-guide DETAIL=rows OWNER=<discovered-owner> JSON=1
 make target-plan TARGET=<target> DETAIL=rows JSON=1
 make target-plan TARGET=<target> INPUTS=<selection-json-file> DETAIL=rows JSON=1
 make target-plan JSON=1 TARGET=<target>
+make cache-impact
+make cache-impact RANGE=<revision>..<revision> JSON=1
+make reads-audit
+make reads-audit RUN=1 DIRECTIVES=<file>:<path>
 ```
+
+`make test-results-prune` previews which retained results the retention policy
+would remove; it removes them only with
+`CARTULARY_DESTRUCTIVE_CONFIRM=test-results-prune` on the command line. A run
+named in `.cartulary/test-results.pins` is kept. Removal needs the same
+authorization as any other destructive command.
+
+`cache-impact` lists the cached units of `check` (or `TARGET=<target>`) that the
+working tree's changes would re-run, with their estimated work; `RANGE` replays
+each commit of a range and `INPUT=<file>` takes a list of paths. It runs nothing.
+It also says why the units hold what changed: an `origin` line names the
+package, runner, fixture or reads directive behind the changed paths.
+
+`reads-audit` says what each `//cartulary:reads` path adds to cache keys. Alone
+it only plans: a path is `unobeyed` (no confined unit runs the code that
+carries it), `redundant` (it changes no closure) or a `candidate`, with the
+units it widens. `RUN=1` runs those units once with the selected paths left
+out: `unused` means every unit passed without the path, `needed` that a unit
+was refused a file under it, and `inconclusive` that a unit failed for another
+reason. Without `DIRECTIVES` it runs every candidate, which costs about as much
+as a `check`. It is an explicit maintenance command; a finding fails nothing
+and is not a reason to remove a directive without reading the code beside it.
 
 For `target-plan`, put the planned target's selection in an `INPUTS` JSON object,
 for example `{"SUITE":"visual"}` or `{"OWNER":"harness.browser","ROWS":"<row-id>"}`.

@@ -1,10 +1,11 @@
 package incidentbundles_test
 
 import (
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"testing"
 	"time"
+
+	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 )
 
 func TestVERISProducedPackSurvivesBundleRoundTrip_Integration(t *testing.T) {
@@ -22,7 +23,7 @@ func TestVERISProducedPackSurvivesBundleRoundTrip_Integration(t *testing.T) {
 	}{{"allowed", "fixture-a", true}, {"restricted-fixture", "fixture-restricted", false}} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := referencetest.VERISFixture(t, tc.version, time.Now().UTC(), keys, 3)
-			runNativeSnapshotRoundTrip(t, roundTripPackFixture{f.PortablePackFixture, referencetest.VERISSetDigest(t, "../../..", f)}, tc.embed)
+			runNativeSnapshotRoundTrip(t, roundTripPackFixture{f.PortablePackFixture, referencetest.VERISSetDigest(t, f)}, tc.embed)
 		})
 	}
 }

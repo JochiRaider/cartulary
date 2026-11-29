@@ -14,23 +14,27 @@ import (
 // machine state; the memo is never an input to a key.
 const scanMemoPath = GraphCacheDirectory + "/source-scans.json"
 
-const scanMemoSchemaID = "cartulary.harness_source_scan_memo.v1"
+const scanMemoSchemaID = "cartulary.harness_source_scan_memo.v5"
 
 // scannerIdentity names the scanning rules a memo entry was made with, so a
 // change to any pattern discards every entry.
 var scannerIdentity = func() string {
 	sum := sha256.Sum256([]byte(strings.Join([]string{
 		scanMemoSchemaID, moduleFrom.String(), moduleBare.String(), moduleDynamic.String(),
-		moduleRequire.String(), moduleComputed.String(), goPathLiteral.String(),
+		moduleRequire.String(), moduleComputed.String(), moduleNamed.String(), readsDirective.String(),
 	}, "\x00")))
 	return hex.EncodeToString(sum[:])
 }()
 
 // moduleScan is what a Node module's text says about its imports: whether it
-// has a computed dynamic import, and its relative specifiers in pattern order.
+// has a computed dynamic import that names no module, its relative specifiers
+// in pattern order, and the repository paths its computed imports name.
 type moduleScan struct {
 	Computed   bool     `json:"computed"`
 	Specifiers []string `json:"specifiers"`
+	Named      []string `json:"named"`
+	// Reads are the paths the module's reads directives name.
+	Reads []string `json:"reads"`
 }
 
 // sourceScans memoizes each scan by the scanned file's content digest. The
@@ -40,10 +44,10 @@ type sourceScans struct {
 	SchemaID string                `json:"schema_id"`
 	Scanner  string                `json:"scanner"`
 	Modules  map[string]moduleScan `json:"modules"`
-	// Literals are a Go file's path-shaped string literals, before they are
+	// Reads are the paths a Go file's reads directives name, before they are
 	// matched against the snapshot.
-	Literals map[string][]string `json:"literals"`
-	changed  bool
+	Reads   map[string][]string `json:"reads"`
+	changed bool
 	// kept says the memo is read and written; otherwise it lives for one plan.
 	kept bool
 }
@@ -51,7 +55,7 @@ type sourceScans struct {
 // loadSourceScans reads the memo when the checkout keeps one. A missing,
 // unreadable or foreign memo is empty.
 func loadSourceScans(root string, kept bool) *sourceScans {
-	empty := &sourceScans{SchemaID: scanMemoSchemaID, Scanner: scannerIdentity, Modules: map[string]moduleScan{}, Literals: map[string][]string{}, kept: kept}
+	empty := &sourceScans{SchemaID: scanMemoSchemaID, Scanner: scannerIdentity, Modules: map[string]moduleScan{}, Reads: map[string][]string{}, kept: kept}
 	if !kept {
 		return empty
 	}
@@ -60,7 +64,7 @@ func loadSourceScans(root string, kept bool) *sourceScans {
 		return empty
 	}
 	var memo sourceScans
-	if json.Unmarshal(data, &memo) != nil || memo.SchemaID != scanMemoSchemaID || memo.Scanner != scannerIdentity || memo.Modules == nil || memo.Literals == nil {
+	if json.Unmarshal(data, &memo) != nil || memo.SchemaID != scanMemoSchemaID || memo.Scanner != scannerIdentity || memo.Modules == nil || memo.Reads == nil {
 		return empty
 	}
 	memo.kept = true
@@ -83,9 +87,9 @@ func (m *sourceScans) save(root string, source []SourceInput) {
 			delete(m.Modules, digest)
 		}
 	}
-	for digest := range m.Literals {
+	for digest := range m.Reads {
 		if !current[digest] {
-			delete(m.Literals, digest)
+			delete(m.Reads, digest)
 		}
 	}
 	data, err := json.Marshal(m)
@@ -109,7 +113,13 @@ func (p *cachePlanner) moduleScan(index int) (moduleScan, error) {
 	if err != nil {
 		return moduleScan{}, err
 	}
-	scan := moduleScan{Computed: moduleComputed.MatchString(source), Specifiers: []string{}}
+	scan := moduleScan{Specifiers: []string{}, Reads: []string{}}
+	if scan.Named, scan.Computed = computedImports(source); scan.Named == nil {
+		scan.Named = []string{}
+	}
+	for _, match := range readsDirective.FindAllStringSubmatch(source, -1) {
+		scan.Reads = append(scan.Reads, strings.Fields(match[1])...)
+	}
 	for _, pattern := range modulePatterns {
 		for _, match := range pattern.FindAllStringSubmatch(source, -1) {
 			if specifier := match[1]; strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
@@ -121,21 +131,21 @@ func (p *cachePlanner) moduleScan(index int) (moduleScan, error) {
 	return scan, nil
 }
 
-// goLiterals returns a snapshot Go file's path-shaped string literals, from
+// goReads returns the paths a snapshot Go file's reads directives name, from
 // the memo when its content was scanned before.
-func (p *cachePlanner) goLiterals(index int) ([]string, error) {
+func (p *cachePlanner) goReads(index int) ([]string, error) {
 	digest := p.source[index].ByteDigest
-	if literals, ok := p.scans.Literals[digest]; ok {
-		return literals, nil
+	if reads, ok := p.scans.Reads[digest]; ok {
+		return reads, nil
 	}
 	source, err := p.text(p.source[index].Path)
 	if err != nil {
 		return nil, err
 	}
-	literals := []string{}
-	for _, match := range goPathLiteral.FindAllStringSubmatch(source, -1) {
-		literals = append(literals, match[1])
+	reads := []string{}
+	for _, match := range readsDirective.FindAllStringSubmatch(source, -1) {
+		reads = append(reads, strings.Fields(match[1])...)
 	}
-	p.scans.Literals[digest], p.scans.changed = literals, true
-	return literals, nil
+	p.scans.Reads[digest], p.scans.changed = reads, true
+	return reads, nil
 }

@@ -11,6 +11,10 @@ import test from "node:test";
 import { renderLayout, validateLayout } from "../../workspace/layout.mjs";
 import { ownedProcess, stopOwnedProcess } from "../../runtime/owned-process.mjs";
 import { createRuntime } from "../../runtime/session-client.mjs";
+// Run directly, this test launches tools as a user would, so it clears the
+// unit's run context and presentation inputs. An aggregator that imports it
+// keeps its own environment.
+if (process.argv[1] === import.meta.filename) await import("../../test-support/standalone-environment.mjs");
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const fixtureEnvironment = (overrides = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, LC_ALL: "C", GIT_OPTIONAL_LOCKS: "0", ...overrides });

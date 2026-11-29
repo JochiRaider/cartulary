@@ -408,6 +408,7 @@ func (p *Production) retireIdleStacks(ctx context.Context, retirement Retirement
 // which admission assigns, to these claims.
 func (p *Production) physicalClaims() (map[string]map[string]int64, error) {
 	p.physicalOnce.Do(func() {
+		//cartulary:reads tools/execution_topology_manifest.json
 		bytes, err := os.ReadFile(filepath.Join(p.Options.Root, "tools/execution_topology_manifest.json"))
 		if err != nil {
 			p.physicalErr = err

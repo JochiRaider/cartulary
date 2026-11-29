@@ -9,13 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/google/uuid"
 )
 
 // The oracle was calculated with Python csv/ipaddress, independently of this
 // parser and graph composer. It includes every endpoint and every contributor.
 func TestOrientationCorpus(t *testing.T) {
-	const root = "../../../fixtures/network-flow-orientation/v1"
+	root := checkout.Path(t, "fixtures/network-flow-orientation/v1")
 	var manifest struct {
 		Datasets []struct {
 			Name         string `json:"name"`

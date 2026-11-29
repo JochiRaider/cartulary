@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -315,7 +316,8 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 		At         time.Time `json:"verification_time"`
 		Expiry     time.Time `json:"expected_valid_until"`
 	}
-	data, err := os.ReadFile("../../../contracts/reference-pack-fixtures/fixtures/signed-container.v1.json")
+	//cartulary:reads contracts/reference-pack-fixtures/fixtures/signed-container.v1.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/signed-container.v1.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

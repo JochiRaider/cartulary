@@ -18,6 +18,7 @@ const thisFile = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(thisFile), "../../../..");
 const manifestPath = path.join(
   repoRoot,
+  //cartulary:reads tools/frontend_source_ownership.json
   "tools/frontend_source_ownership.json",
 );
 

@@ -19,23 +19,25 @@ import (
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestAssessmentsCreateAndProjection(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "assessments-create", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "assessments-create", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-assessments-create-incident",
 		"incident_key":  "IR-ASSESS-CREATE",
 		"title":         "Assessments create",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	hostID := uuid.New()
 	supportID := uuid.MustParse("10000000-0000-4000-8000-000000000001")
@@ -68,7 +70,7 @@ func TestAssessmentsCreateAndProjection(t *testing.T) {
 	create := postAssessment(t, harness, adminLogin, incidentID, body)
 	data := httptestx.RequireSuccessData(t, create, http.StatusCreated)
 	row := data["row"].(map[string]any)
-	recordID := appsupport.MustUUID(t, row["record_id"].(string))
+	recordID := storesupport.MustUUID(t, row["record_id"].(string))
 	cells := row["cells"].(map[string]any)
 
 	requireCellValue(t, cells, "assessment.subject_ref", hostID.String())
@@ -110,15 +112,15 @@ func TestAssessmentsCreateAndProjection(t *testing.T) {
 	if hostLink.Provenance != "manual" || hostLink.Confidence != nil {
 		t.Fatalf("unexpected heterogeneous support link metadata: %#v", hostLink)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `
+	if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM change_set_mutations
  WHERE change_set_id = $1
    AND target_kind = 'record_link'
-`, appsupport.MustUUID(t, data["change_set_id"].(string))); got != 2 {
+`, storesupport.MustUUID(t, data["change_set_id"].(string))); got != 2 {
 		t.Fatalf("assessment support link mutations = %d, want 2", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM records WHERE record_id = $1 AND record_type = 'assessment'`, recordID); got != 1 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM records WHERE record_id = $1 AND record_type = 'assessment'`, recordID); got != 1 {
 		t.Fatalf("expected one assessment record envelope, got %d", got)
 	}
 	if got := collaborationsupport.CountIntents(t, harness.DB, collaborationsupport.IntentSelector{IncidentID: incidentID.String()}); got != intentsBeforeCreate+1 {
@@ -425,14 +427,14 @@ UNION SELECT a.pid FROM pg_stat_activity a JOIN blocked b ON b.pid=ANY(pg_blocki
 }
 
 func TestAssessmentsAppendOnlyFiltersAndValidation(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "assessments-filters", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "assessments-filters", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-assessments-filters-incident",
 		"incident_key":  "IR-ASSESS-FILTERS",
 		"title":         "Assessments filters",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	hostID := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, hostID, "Assessment history host", "assess-history", "", "")
 	otherIncident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -440,7 +442,7 @@ func TestAssessmentsAppendOnlyFiltersAndValidation(t *testing.T) {
 		"incident_key":  "IR-ASSESS-OTHER",
 		"title":         "Assessments other incident",
 	})
-	otherIncidentID := appsupport.MustUUID(t, otherIncident["incident_id"].(string))
+	otherIncidentID := storesupport.MustUUID(t, otherIncident["incident_id"].(string))
 	otherHostID := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, otherIncidentID, adminUserID, otherHostID, "Other assessment host", "assess-other", "", "")
 
@@ -481,7 +483,7 @@ func TestAssessmentsAppendOnlyFiltersAndValidation(t *testing.T) {
 			t.Fatalf("unexpected default sort at %d: got %#v want %s", idx, rows[idx]["record_id"], want)
 		}
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1 AND subject_record_id = $2`, incidentID, hostID); got != 5 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1 AND subject_record_id = $2`, incidentID, hostID); got != 5 {
 		t.Fatalf("expected append-only assessment history, got %d rows", got)
 	}
 
@@ -543,10 +545,10 @@ func TestAssessmentsAppendOnlyFiltersAndValidation(t *testing.T) {
 			body: withAssessmentField(validAssessmentBody("txn-assessments-bad-assessor", hostID, "host", "confirmed"), "assessment.assessor", uuid.New().String()),
 		},
 	} {
-		before := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incidentID)
+		before := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incidentID)
 		resp := postAssessment(t, harness, adminLogin, incidentID, tc.body)
 		httptestx.RequireErrorEnvelope(t, resp, http.StatusBadRequest, "invalid_mutation_payload")
-		if after := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incidentID); after != before {
+		if after := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incidentID); after != before {
 			t.Fatalf("%s left partial assessment rows: before=%d after=%d", tc.name, before, after)
 		}
 	}
@@ -630,14 +632,14 @@ type assessmentDurableState struct {
 func loadAssessmentDurableState(t testing.TB, harness *appsupport.ServerHarness, incidentID uuid.UUID) assessmentDurableState {
 	t.Helper()
 	return assessmentDurableState{
-		records:      appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM records WHERE incident_id = $1 AND record_type = 'assessment'`, incidentID),
-		sourceRows:   appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incidentID),
-		links:        appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE incident_id = $1 AND src_record_id IN (SELECT record_id FROM records WHERE incident_id = $1 AND record_type = 'assessment')`, incidentID),
-		projections:  appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessment_grid_projection WHERE incident_id = $1`, incidentID),
-		changeSets:   appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1 AND source = 'assessments.rows.create'`, incidentID),
-		mutations:    appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations m JOIN change_sets c ON c.change_set_id = m.change_set_id WHERE c.incident_id = $1 AND c.source = 'assessments.rows.create'`, incidentID),
-		revisions:    appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions rr JOIN records r ON r.record_id = rr.record_id WHERE r.incident_id = $1 AND r.record_type = 'assessment'`, incidentID),
-		idempotency:  appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE route_key = 'assessments.rows.create' AND scope_key = $1`, incidentID.String()+":"+assessments.AssessmentsViewSchemaID),
+		records:      storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM records WHERE incident_id = $1 AND record_type = 'assessment'`, incidentID),
+		sourceRows:   storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessments WHERE incident_id = $1`, incidentID),
+		links:        storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE incident_id = $1 AND src_record_id IN (SELECT record_id FROM records WHERE incident_id = $1 AND record_type = 'assessment')`, incidentID),
+		projections:  storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM assessment_grid_projection WHERE incident_id = $1`, incidentID),
+		changeSets:   storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1 AND source = 'assessments.rows.create'`, incidentID),
+		mutations:    storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations m JOIN change_sets c ON c.change_set_id = m.change_set_id WHERE c.incident_id = $1 AND c.source = 'assessments.rows.create'`, incidentID),
+		revisions:    storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions rr JOIN records r ON r.record_id = rr.record_id WHERE r.incident_id = $1 AND r.record_type = 'assessment'`, incidentID),
+		idempotency:  storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM route_idempotency WHERE route_key = 'assessments.rows.create' AND scope_key = $1`, incidentID.String()+":"+assessments.AssessmentsViewSchemaID),
 		publications: collaborationsupport.CountIntents(t, harness.DB, collaborationsupport.IntentSelector{IncidentID: incidentID.String()}),
 	}
 }

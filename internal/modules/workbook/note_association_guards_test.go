@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
@@ -32,11 +33,11 @@ func TestNoteAssociationHTTPGuardsAndEffects(t *testing.T) {
 		}
 	}
 	note := CreateNote(t, h, admin, incidentID, "guards-note", "Current Note", "Body")
-	noteID := appsupport.MustUUID(t, note["record_id"].(string))
+	noteID := storesupport.MustUUID(t, note["record_id"].(string))
 	otherIDs := []uuid.UUID{}
 	for i := 0; i < 4; i++ {
 		other := CreateNote(t, h, admin, incidentID, fmt.Sprintf("guards-other-%d", i), "Other Note", "Body")
-		otherIDs = append(otherIDs, appsupport.MustUUID(t, other["record_id"].(string)))
+		otherIDs = append(otherIDs, storesupport.MustUUID(t, other["record_id"].(string)))
 	}
 	routeFor := func(id uuid.UUID) string {
 		return h.Server.HTTP.URL + "/api/v1/records/" + id.String() + "/note-associations"
@@ -97,7 +98,7 @@ func TestNoteAssociationHTTPGuardsAndEffects(t *testing.T) {
 		password := "AssociationGuardPassword1!"
 		user := authflowtest.SeedLocalUserRecord(t, h.DB, "note-guard-"+name+"@example.test", name, password, false, deploymentAdmin, true)
 		if role != "" {
-			appsupport.SeedMembershipSQL(t, h.DB, incidentID, user.ID, role, adminID)
+			storesupport.SeedMembershipSQL(t, h.DB, incidentID, user.ID, role, adminID)
 		}
 		return actor{user.ID, authflowtest.LoginLocalUser(t, http.DefaultClient, h.Server.HTTP.URL, user.Email, password, nil)}
 	}
@@ -175,7 +176,7 @@ func TestNoteAssociationHTTPGuardsAndEffects(t *testing.T) {
 	viewerPage := success(http.MethodGet, route+"?kind=related_note&limit=1", nil, cookie(viewer.login)...)
 	exec(`DELETE FROM incident_memberships WHERE incident_id=$1 AND user_id=$2`, incidentID, viewer.id)
 	reject("HC11/revoked-between-pages", http.MethodGet, route+"?kind=related_note&cursor_token="+url.QueryEscape(viewerPage["next_cursor_token"].(string)), nil, 404, "incident_not_found", empty, cookie(viewer.login)...)
-	appsupport.SeedMembershipSQL(t, h.DB, incidentID, viewer.id, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, h.DB, incidentID, viewer.id, "viewer", adminID)
 	// An incoming related Note is readable, but cannot be removed by this Note.
 	success(http.MethodPost, routeFor(otherIDs[3]), payload("guards-incoming", version(otherIDs[3]), noteID), cookie(admin)...)
 	items := success(http.MethodGet, route+"?kind=related_note", nil, cookie(admin)...)["items"].([]any)

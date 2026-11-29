@@ -26,7 +26,7 @@ import {
 import { independentGoModules, validateIndependentGoModule } from "../harness/test-catalog/go-modules.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { runPrivateCapturedProcess } from "../harness/runtime/private-child-process.mjs";
-import { atomicLocalFile, privateDirectory, readLocalFile, removePrivateTree } from "../harness/runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, removePrivateTree, readImmutableLocalFile } from "../harness/runtime/secure-local-files.mjs";
 import { CommandFailure, reportCommandFailure } from "../harness/runtime/command-failure.mjs";
 import { enforcePrivateProcessUmask } from "../harness/runtime/private-process.mjs";
 
@@ -145,7 +145,7 @@ export async function runInventoryCommand(ctx, label, command, args, options = {
         { failure_class: "harness", failure_reason: "tool_diagnostic_failure" });
     }
     // The capture's stdout property is a diagnostic tail, never a complete scanner stream.
-    const stdout = new TextDecoder("utf-8", { fatal: true }).decode(readLocalFile(result.stdoutPath, { maximum: 256 * 1024 * 1024 }));
+    const stdout = new TextDecoder("utf-8", { fatal: true }).decode(readImmutableLocalFile(result.stdoutPath, { maximum: 256 * 1024 * 1024 }));
     return { stdout };
   } catch (error) { primary = error; throw error; }
   finally {
@@ -159,10 +159,14 @@ async function runOutput(ctx, label, command, args, options = {}) {
   return result.stdout.trim();
 }
 
+// The inventory's Go commands change no module file and stamp no VCS state.
+// What the checkout's Git directory holds is not an input of the inventory,
+// and a unit confined to its inputs cannot read it: without the second flag
+// `go list -deps` of a command package fails where Git's status is refused.
 function goReadOnlyEnv() {
   return Object.fromEntries(
     Object.entries({
-      GOFLAGS: "-mod=readonly",
+      GOFLAGS: "-mod=readonly -buildvcs=false",
       GOWORK: "off",
       GOCACHE: process.env.GO_CACHE_DIR,
       GOMODCACHE: process.env.GO_MOD_CACHE_DIR,

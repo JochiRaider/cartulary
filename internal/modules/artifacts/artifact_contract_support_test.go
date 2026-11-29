@@ -19,9 +19,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func importTextFields(entries ...string) []ownerfacade.ImportFieldValue {
@@ -38,7 +39,7 @@ func importTextFields(entries ...string) []ownerfacade.ImportFieldValue {
 
 func seedArtifactContractRecord(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	incidentID uuid.UUID,
 	actorID uuid.UUID,
 	recordType string,
@@ -64,7 +65,7 @@ func seedArtifactContractRecord(
 	return recordID
 }
 
-func artifactContractCount(t testing.TB, harness *appsupport.StoreHarness, query string, args ...any) int {
+func artifactContractCount(t testing.TB, harness *storesupport.StoreHarness, query string, args ...any) int {
 	t.Helper()
 	var count int
 	if err := harness.DB.QueryRow(context.Background(), query, args...).Scan(&count); err != nil {
@@ -75,7 +76,7 @@ func artifactContractCount(t testing.TB, harness *appsupport.StoreHarness, query
 
 func requireArtifactRecordChangedIntent(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	result artifacts.MutationResult,
 	actorID uuid.UUID,
 ) {
@@ -133,7 +134,7 @@ func jsonStringSlice(t testing.TB, raw any) []string {
 
 func requireArtifactText(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	query string,
 	recordID uuid.UUID,
 	want string,
@@ -150,7 +151,7 @@ func requireArtifactText(
 
 func requireArtifactTimestamp(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	recordID uuid.UUID,
 	want time.Time,
 ) {
@@ -166,7 +167,7 @@ func requireArtifactTimestamp(
 
 func requireCount(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	query string,
 	argsAndWant ...any,
 ) {
@@ -311,7 +312,7 @@ func artifactImportDependencies(database dbport.DB, appender *revisions.Appender
 	return artifacts.ImportDependencies{
 		RecordEnvelopes: records.NewStore(),
 		ActiveUsers:     artifactImportActiveUserLookup{},
-		Projections:     appsupport.ArtifactProjectionRows(database),
+		Projections:     workbooksupport.ArtifactProjectionRows(database),
 		Revisions:       appender,
 		Collaboration:   collaborationsupport.NewRecordChangedAppender(),
 	}
@@ -351,8 +352,8 @@ func mustArtifactMutationFacade(
 		codec,
 		revisionsupport.MustAppender(t),
 		mustConflictFieldResolver(t),
-		appsupport.ArtifactProjectionRows(pool),
-		appsupport.LinkProjectionRows(pool),
+		workbooksupport.ArtifactProjectionRows(pool),
+		workbooksupport.LinkProjectionRows(pool),
 		collaborationsupport.NewRecordChangedAppender(),
 	)
 	if err != nil {

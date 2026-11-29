@@ -60,7 +60,11 @@
       "service_dependencies": [
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra",
+        "fixtures/reference-packs/dataset-v1/veris"
+      ]
     },
     {
       "row_id": "app.operator.process.collaboration_requeue_v2_process_contract_4ce8fef4eb",

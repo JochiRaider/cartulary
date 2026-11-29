@@ -1,7 +1,7 @@
 import path from "node:path";
 import { repoRoot, validateSchemaSync, assertMachineEvidencePath, assertRetainedArtifactFile } from "../contract/index.mjs";
 import { compareRunMetadata } from "./run-comparison.mjs";
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { resourceProjection } from "./resource-projection.mjs";
 import { analyzePerformance } from "./performance-analysis.mjs";
@@ -59,7 +59,7 @@ function immutableFacts(value, seen = new WeakMap()) {
 function readEnvelope(runDir, run) {
   let envelope, bytes;
   try {
-    bytes = readLocalFile(path.join(runDir, "diagnostics/invocation-envelope.json"), { maximum: 65536 });
+    bytes = readImmutableLocalFile(path.join(runDir, "diagnostics/invocation-envelope.json"), { maximum: 65536 });
     envelope = parseStrictJSON(bytes.toString("utf8"), "invocation envelope");
   } catch (error) { if (error.code === "ENOENT") return null; throw error; }
   validateSchemaSync("cartulary.harness_invocation_envelope.v2", envelope);
@@ -77,7 +77,7 @@ function readEnvelope(runDir, run) {
 function readPostgresCheckpoints(runDir, run) {
   let value;
   try {
-    value = parseStrictJSON(readLocalFile(path.join(runDir, "diagnostics/postgres-checkpoints.json"), { maximum: 2 * 1024 * 1024 }).toString("utf8"), "PostgreSQL checkpoint diagnostics");
+    value = parseStrictJSON(readImmutableLocalFile(path.join(runDir, "diagnostics/postgres-checkpoints.json"), { maximum: 2 * 1024 * 1024 }).toString("utf8"), "PostgreSQL checkpoint diagnostics");
   } catch (error) { if (error.code === "ENOENT") return null; throw error; }
   validateSchemaSync("cartulary.harness_postgres_checkpoints.v2", value);
   if (run.manifest.instrumentation.mode === "off") throw new Error("checkpoint diagnostics require basic mode");

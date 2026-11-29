@@ -40,6 +40,8 @@ type EmbeddedAssets struct {
 	Root, Source, ClientSupport string
 	Go                          string
 	Env                         []string
+	// Ready, when set, readies the Go toolchain before the first Go command.
+	Ready func() error
 }
 
 // ID names the producer in key records.
@@ -71,22 +73,28 @@ func treeDigests(directory string) (map[string]string, error) {
 
 // Key digests the bundle, the client support source, the embedder and the
 // Go settings.
-func (e EmbeddedAssets) Key() (string, error) {
+func (e EmbeddedAssets) Key() (string, error) { return e.KeptKey("") }
+
+// KeptKey is Key, with the Go command's answers kept in directory.
+func (e EmbeddedAssets) KeptKey(directory string) (string, error) {
 	bundle, err := treeDigests(e.Source)
 	if err != nil {
 		return "", err
 	}
-	closure, err := goClosure(e.Go, e.Root, embedderPackage, "", e.Env)
+	build, err := openGoBuild(e.Root, e.Go, e.Env, e.Ready, directory)
 	if err != nil {
 		return "", err
 	}
-	inputs := map[string]string{}
-	for _, name := range slices.Concat([]string{"go.mod", "go.sum", embeddedAssetsImplementation, e.ClientSupport}, closure) {
-		if inputs[name], err = fileDigest(filepath.Join(e.Root, filepath.FromSlash(name))); err != nil {
-			return "", err
-		}
+	defer build.packages.Save()
+	closure, err := build.files("", embedderPackage, "")
+	if err != nil {
+		return "", err
 	}
-	settings, err := effectiveGoSettings(e.Go, e.Root, e.Env)
+	inputs, err := build.digests(slices.Concat([]string{"go.mod", "go.sum", embeddedAssetsImplementation, e.ClientSupport}, closure))
+	if err != nil {
+		return "", err
+	}
+	settings, err := build.packages.Settings(goSettings)
 	if err != nil {
 		return "", err
 	}
@@ -104,6 +112,11 @@ func (e EmbeddedAssets) Key() (string, error) {
 // Build runs the embedder on the bundle and writes its outputs to staging;
 // its scratch stays outside staging.
 func (e EmbeddedAssets) Build(staging string) error {
+	if e.Ready != nil {
+		if err := e.Ready(); err != nil {
+			return err
+		}
+	}
 	scratch, err := os.MkdirTemp(environmentValue(e.Env, "GOTMPDIR"), "embedded-assets-")
 	if err != nil {
 		return err

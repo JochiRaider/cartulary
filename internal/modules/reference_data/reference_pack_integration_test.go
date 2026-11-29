@@ -6,8 +6,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
-	evidenceflow "github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/flowtest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"io"
 	"net/http"
 	"os"
@@ -16,6 +14,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	evidenceflow "github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
@@ -343,7 +345,7 @@ func TestMinimumDisconnectedBundleSeededExactly_Integration(t *testing.T) {
 			Env: map[string]string{
 				"CARTULARY__REFERENCE_PACK__CLAIMED": "false",
 			},
-			TestRouteMode: httptestx.TestRouteModeDisabled,
+			TestRouteMode: appserver.TestRouteModeDisabled,
 		})
 		if got := queryCount(t, unclaimed.DB, `SELECT count(*) FROM reference_pack_versions`); got != 3 {
 			t.Fatalf("unclaimed Reference Pack profile seeded %d pack rows", got)

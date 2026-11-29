@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/contractassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -24,7 +25,7 @@ func uuidPointer(value uuid.UUID) *uuid.UUID {
 	return &value
 }
 
-func createIncident(t testing.TB, server *httptestx.Server, admin authcookietest.AuthCookies, body map[string]any) map[string]any {
+func createIncident(t testing.TB, server *appserver.Server, admin authcookietest.AuthCookies, body map[string]any) map[string]any {
 	t.Helper()
 
 	resp := httptestx.DoJSON(t, http.DefaultClient,

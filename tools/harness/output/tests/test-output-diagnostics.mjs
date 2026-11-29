@@ -7,6 +7,7 @@ import { buildEvidenceUnit, buildReaderEvidence, persistEvidence } from '../../o
 import { outputContext, targetSummary, stepSummary, instant } from './summary-fixtures.mjs';
 import { spawn } from 'node:child_process';
 import { loadServiceJournalEvents } from '../../services/journal-reader.mjs';
+import { readImmutableLocalFile, readReplacedLocalFile } from '../../runtime/secure-local-files.mjs';
 import { validFindings, malformedFindings, startupFailure } from './diagnostic-fixtures.mjs';
 function assertExit(result, status = 0) { assert.equal(result.status, status, result.output); return result.output; }
 const resolveArtifact = (ref) => path.isAbsolute(ref) ? ref : path.join(repoRoot, ref);
@@ -109,9 +110,9 @@ test('missing run and summary-group evidence exits with artifact failure', (t) =
 });
 test('service journals are read while another process appends to them', async (t) => {
     const c = outputContext(t);
-    const record = (seq) => JSON.stringify({ schema_id: 'cartulary.test_services.journal_event.v2', producer_id: 'fixture-append', seq, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'other', bucket: 'service_wait', label: 'append', start_time: instant(1000), end_time: instant(2000), duration_ms: 1, status: 'pass' } }) + '\n';
+    const record = (seq) => JSON.stringify({ schema_id: 'cartulary.test_services.journal_event.v3', producer_id: 'fixture-append', seq, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'other', bucket: 'service_wait', label: 'append', start_time: instant(1000), end_time: instant(2000), duration_ms: 1, status: 'pass' } }) + '\n';
     const initial = 5000;
-    const file = c.write('_shared/test-services/suite/journals/fixture-append.ndjson', Array.from({ length: initial }, (_, i) => record(i + 1)).join(''));
+    const file = c.write('_shared/test-services/suite/journals/other/fixture-append.ndjson', Array.from({ length: initial }, (_, i) => record(i + 1)).join(''));
     // Another unit's fixture appends complete records while this process reads.
     const appender = spawn(process.execPath, ['-e', `const fs = require('node:fs'); const [file, first, template] = process.argv.slice(1); let seq = Number(first);
         const pause = new Int32Array(new SharedArrayBuffer(4)); const end = Date.now() + 1500;
@@ -129,11 +130,61 @@ test('service journals are read while another process appends to them', async (t
     assert.ok(reads > 0);
     assert.ok(loadServiceJournalEvents({ resultsRoot: c.root, runId: 'run' }).length > initial, 'the appender wrote nothing');
 });
+test('a replaced artifact is read whole while another process replaces it', async (t) => {
+    const c = outputContext(t);
+    const document = (generation) => JSON.stringify({ generation, padding: 'x'.repeat(8192) });
+    const file = c.write('state/lease.json', document(0));
+    // Another process replaces the artifact by rename, as a lease or session writer does.
+    const writer = spawn(process.execPath, ['-e', `const fs = require('node:fs'); const [file, template] = process.argv.slice(1);
+        const pause = new Int32Array(new SharedArrayBuffer(4)); const end = Date.now() + 1500;
+        for (let generation = 1; Date.now() < end; generation += 1) {
+          fs.writeFileSync(file + '.next', template.replace('"generation":0', '"generation":' + generation), { mode: 0o600 });
+          fs.renameSync(file + '.next', file); Atomics.wait(pause, 0, 0, 0.1);
+        }`, file, document(0)], { stdio: 'ignore' });
+    const exited = new Promise((resolve) => writer.on('exit', resolve));
+    t.after(() => writer.kill());
+    let reads = 0;
+    let latest = 0;
+    while (writer.exitCode === null && reads < 100000) {
+        const value = JSON.parse(readReplacedLocalFile(file, { maximum: 65536 }).toString('utf8'));
+        assert.equal(value.padding.length, 8192, 'a read returns one complete document');
+        assert.ok(value.generation >= latest, 'a later read never returns an older document');
+        latest = value.generation;
+        reads++;
+        if (reads % 50 === 0) await new Promise((resolve) => setImmediate(resolve));
+    }
+    await exited;
+    assert.ok(reads >= 100 && latest > 0, `${reads} reads, generation ${latest}`);
+    // Once the writer stops, both readers return the same document, and both refuse an unsafe file.
+    assert.equal(JSON.parse(readImmutableLocalFile(file, { maximum: 65536 }).toString('utf8')).generation, JSON.parse(readReplacedLocalFile(file, { maximum: 65536 }).toString('utf8')).generation);
+    fs.chmodSync(file, 0o644);
+    assert.throws(() => readReplacedLocalFile(file, { maximum: 65536 }), /unsafe local file/u);
+    assert.throws(() => readImmutableLocalFile(file, { maximum: 65536 }), /unsafe local file/u);
+    fs.chmodSync(file, 0o600);
+    assert.throws(() => readReplacedLocalFile(file, { maximum: 16 }), /unsafe local file/u);
+});
+test('a target summary reads only its own target\'s service journals', (t) => {
+    const c = outputContext(t);
+    c.write('own/pass/step-summary.json', stepSummary({ target: 'own' }));
+    const span = (target, producer) => JSON.stringify({ schema_id: 'cartulary.test_services.journal_event.v3', producer_id: producer, seq: 1, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target, bucket: 'service_wait', label: 'start', start_time: instant(1000), end_time: instant(2000), duration_ms: 1000, status: 'pass' } }) + '\n';
+    c.write('_shared/test-services/suite/journals/own/fixture-own.ndjson', span('own', 'fixture-own'));
+    // Another target's journal is corrupt, and one more predates target directories.
+    c.write('_shared/test-services/suite/journals/other/fixture-other.ndjson', '{"seq":1,"seq":2}\n');
+    assert.equal(loadServiceJournalEvents({ resultsRoot: c.root, runId: 'run', target: 'own' }).length, 1);
+    assert.equal(loadServiceJournalEvents({ resultsRoot: c.root, runId: 'run', target: 'unused' }).length, 0, 'a target that used no service reads nothing');
+    assertExit(c.output(['target-summary', 'own', 'pass']));
+    assert.equal(c.read('own/target-summary.json').status, 'pass');
+    assert.throws(() => loadServiceJournalEvents({ resultsRoot: c.root, runId: 'run', target: 'other' }), /malformed completed service journal record/u);
+    assert.throws(() => loadServiceJournalEvents({ resultsRoot: c.root, runId: 'run' }), /malformed completed service journal record/u, 'a whole-run read still reads every target');
+    assert.throws(() => loadServiceJournalEvents({ resultsRoot: c.root, runId: 'run', target: '../other' }), /not a target name/u);
+    c.write('_shared/test-services/flat/journals/fixture-flat.ndjson', span('own', 'fixture-flat'));
+    assert.equal(loadServiceJournalEvents({ resultsRoot: c.root, runId: 'run', target: 'own' }).length, 1, 'a journal outside a target directory belongs to no target');
+});
 test('failed infrastructure timing rejects otherwise passing tests; scheduled retry remains nonterminal', (t) => {
     const c = outputContext(t);
     c.write('infra/pass/step-summary.json', stepSummary({ target: 'infra' }));
-    const event = { schema_id: 'cartulary.test_services.journal_event.v2', producer_id: 'fixture-infra', seq: 1, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'infra', bucket: 'service_wait', label: 'test-services start object-store', start_time: instant(1000), end_time: instant(2000), duration_ms: 1000, status: 'fail' } };
-    c.write('_shared/test-services/suite/journals/fixture-infra.ndjson', JSON.stringify(event) + '\n');
+    const event = { schema_id: 'cartulary.test_services.journal_event.v3', producer_id: 'fixture-infra', seq: 1, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'infra', bucket: 'service_wait', label: 'test-services start object-store', start_time: instant(1000), end_time: instant(2000), duration_ms: 1000, status: 'fail' } };
+    c.write('_shared/test-services/suite/journals/infra/fixture-infra.ndjson', JSON.stringify(event) + '\n');
     assertExit(c.output(['target-summary', 'infra', 'pass']));
     let s = c.read('infra/target-summary.json');
     assert.equal(s.failure_class, 'infra');
@@ -141,7 +192,7 @@ test('failed infrastructure timing rejects otherwise passing tests; scheduled re
     assert.equal(s.failures[0].kind, 'timing');
     assert.match(s.failure_headline, /tests passed/);
     event.details = { ...event.details, target: 'retry', startup_attempt: true, attempt: 1, max_attempts: 2, retryable: true, retry_scheduled: true, retry_blocked_by_context: false };
-    c.write('_shared/test-services/suite/journals/fixture-infra.ndjson', JSON.stringify(event) + '\n');
+    c.write('_shared/test-services/suite/journals/retry/fixture-infra.ndjson', JSON.stringify(event) + '\n');
     assertExit(c.output(['target-summary', 'retry', 'pass']));
     s = c.read('retry/target-summary.json');
     assert.equal(s.status, 'pass');
@@ -301,7 +352,7 @@ test('canonical reader diagnostics use the shared fixture and reject unknown gen
 test('owned and service cleanup observations publish the disjoint teardown window and failure', (t) => {
  const c=outputContext(t);const target='browser-e2e-webserver-backed';
  for(const [start,end,label] of [[0,1100,'owned'],[500,1500,'overlap'],[1800,2100,'remove-root']]) assertExit(c.output(['timing-span'],{CARTULARY_TEST_TARGET:target,CARTULARY_TIMING_BUCKET:'teardown',CARTULARY_TIMING_LABEL:label,CARTULARY_TIMING_START_TIME:instant(start),CARTULARY_TIMING_END_TIME:instant(end),CARTULARY_TIMING_DURATION_MS:String(end-start)}));
- c.write('_shared/test-services/suite/journals/fixture-cleanup.ndjson',JSON.stringify({schema_id:'cartulary.test_services.journal_event.v2',producer_id:'fixture-cleanup',seq:1,type:'timing-span',timestamp:instant(1800),pid:100,details:{target,bucket:'teardown',label:'failed service cleanup',start_time:instant(1100),end_time:instant(1800),duration_ms:700,status:'fail'}})+'\n');
+ c.write(`_shared/test-services/suite/journals/${target}/fixture-cleanup.ndjson`,JSON.stringify({schema_id:'cartulary.test_services.journal_event.v3',producer_id:'fixture-cleanup',seq:1,type:'timing-span',timestamp:instant(1800),pid:100,details:{target,bucket:'teardown',label:'failed service cleanup',start_time:instant(1100),end_time:instant(1800),duration_ms:700,status:'fail'}})+'\n');
  assertExit(c.output(['target-summary',target,'pass']));const s=c.read(`${target}/target-summary.json`);const timing=c.read(`${target}/target-timing.json`);
  assert.equal(s.status,'fail');assert.equal(s.failure_class,'artifact');assert.equal(s.failure_classes.artifact,1);assert.equal(s.own.counts.non_test_failed,1);assert.equal(s.totals.teardown_status,'fail');assert.equal(s.totals.teardown_failures[0].label,'failed service cleanup');assert.equal(s.totals.timing_failures[0].bucket,'teardown');
  for(const key of ['wall_duration_ms','critical_path_wall_duration_ms','teardown_duration_ms'])assert.equal(s.totals[key],2100);

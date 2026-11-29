@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"reflect"
 	"strings"
 	"testing"
@@ -25,6 +24,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/workbook/startup/bootstrapport"
 	workbookstartuppostgres "github.com/JochiRaider/cartulary/internal/modules/workbook/startup/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestStoreCreateIncidentCommitsBootstrapAdminAndWorkbookPreferences_Unit(t *testing.T) {
@@ -335,7 +335,7 @@ func TestTerminalMutationCommitResultsUseCommittedAuditEventIdentity_Unit(t *tes
 		t, harness.Incidents, admin,
 		"txn-terminal-effect-create", "IR-TERMINAL-EFFECT", "Terminal effect identity",
 	).Incident
-	membership := appsupport.CreateMembershipInStore(
+	membership := storesupport.CreateMembershipInStore(
 		t,
 		harness.DB,
 		admin,
@@ -782,7 +782,7 @@ func TestStoreMembershipPatchAndDeleteRejectStaleBaseVersion_Unit(t *testing.T) 
 		"txn-incident_membership-u-2-07-incident", "IR-U207", "Incident administration incident-storage",
 	)
 
-	membershipResult := appsupport.CreateMembershipInStore(
+	membershipResult := storesupport.CreateMembershipInStore(
 		t,
 		harness.DB,
 		admin,
@@ -865,7 +865,7 @@ func TestStoreMembershipPatchAndDeleteRejectStaleBaseVersion_Unit(t *testing.T) 
 		t.Fatalf("locked no-op lookup changed membership fields: got=%#v want=%#v", noOp, createdMembership)
 	}
 	updater := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "membership-updater@example.test", DisplayName: "Different updater"})
-	appsupport.CreateMembershipInStore(t, harness.DB, admin, incidentResult.Incident.ID, updater, "membership-updater", "admin")
+	storesupport.CreateMembershipInStore(t, harness.DB, admin, incidentResult.Incident.ID, updater, "membership-updater", "admin")
 	updated, changed, err := store.UpdateMembership(t.Context(), updater, incidentResult.Incident.ID, target.ID,
 		admissiontest.MembershipPatch(t, admissiontest.MembershipPatchInput{BaseMembershipVersion: createdMembership.MembershipVersion, Role: "reviewer"}), "membership-distinct-updater")
 	if err != nil || !changed {

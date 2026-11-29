@@ -14,22 +14,24 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 // indicator-resolution / REQ-02-027, REQ-02-056..REQ-02-057, REQ-02-072..REQ-02-082 / AC-017, AC-077..AC-079.
 func TestIndicatorsRoute_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-07-indicators", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-07-indicators", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-entity_linking-i-4-07-incident",
 		"incident_key":  "IR-I407",
 		"title":         "Record relationships indicator route",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	example := indicatortest.PrimaryExample()
 	payload := map[string]any{
 		"client_txn_id":              "txn-entity_linking-i-4-07-create",
@@ -122,7 +124,7 @@ func TestIndicatorsRoute_Integration(t *testing.T) {
 	if queried["record_id"] != row["record_id"] {
 		t.Fatalf("indicator route readback mismatch: %#v", queried)
 	}
-	recordID := appsupport.MustUUID(t, row["record_id"].(string))
+	recordID := storesupport.MustUUID(t, row["record_id"].(string))
 	application := newIndicatorTestApplication(t, harness.Pool, harness.Revisions.Appender())
 	timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.RecordID)
 	timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.SiblingRecordID)
@@ -133,7 +135,7 @@ func TestIndicatorsRoute_Integration(t *testing.T) {
 		{id: timelinetest.RecordID.String(), field: timelinetest.FieldSourceText},
 		{id: timelinetest.SiblingRecordID.String(), field: timelinetest.FieldSummary},
 	} {
-		sourceID := appsupport.MustUUID(t, sourceRecordID.id)
+		sourceID := storesupport.MustUUID(t, sourceRecordID.id)
 		if _, err := application.CreateIndicatorObservation(context.Background(), adminUserID, manualObservationParams(
 			incidentID, sourceID, sourceRecordID.field, &recordID,
 			"txn-entity-linking-route-observation-"+string(rune('1'+index)),
@@ -217,7 +219,7 @@ func TestIndicatorsRoute_Integration(t *testing.T) {
 	normalizedPayload["client_txn_id"] = "txn-closed-fresh-create"
 	httptestx.RequireErrorEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, createURL, normalizedPayload, httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value)), http.StatusConflict, "incident_closed")
 
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, adminUserID, "viewer", adminUserID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, adminUserID, "viewer", adminUserID)
 	httptestx.RequireErrorEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, createURL, payload, httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value)), http.StatusForbidden, "authorization_denied")
 	if _, err := harness.DB.ExecContext(context.Background(), `DELETE FROM incident_memberships WHERE incident_id = $1 AND user_id = $2`, incidentID, adminUserID); err != nil {
 		t.Fatal(err)

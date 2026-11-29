@@ -22,19 +22,20 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookroutetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestAssessmentsAppendOnlyStatesAndBands_Unit(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-assessments-u-9-06")
-	workbookStore := appsupport.NewWorkbookCatalog(harness.DB, conflicttest.NewCodec("workbook"))
-	assessmentOwner := appsupport.NewAssessmentOwner(harness.DB)
+	harness := storesupport.StartStore(t, "workbook_interaction-assessments-u-9-06")
+	workbookStore := workbooksupport.NewWorkbookCatalog(harness.DB, conflicttest.NewCodec("workbook"))
+	assessmentOwner := workbooksupport.NewAssessmentOwner(harness.DB)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "workbook_interaction-u906@example.test", DisplayName: "Workbook inspector U906"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-06-incident", "IR-WORKBOOK-INTERACTION-assessment-storage", "Workbook inspector assessment-storage assessments")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-06-incident", "IR-WORKBOOK-INTERACTION-assessment-storage", "Workbook inspector assessment-storage assessments")
 
 	hostID := uuid.New()
 	identityID := uuid.New()
@@ -227,13 +228,13 @@ func TestAssessmentsAppendOnlyStatesAndBands_Unit(t *testing.T) {
 
 func TestRelationshipConfidenceRejectedAndManualLinksRemainNull_Unit(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-assessments-u-9-12")
-	workbookStore := appsupport.NewWorkbookCatalog(harness.DB, conflicttest.NewCodec("workbook"))
-	assessmentOwner := appsupport.NewAssessmentOwner(harness.DB)
-	partyOwner := appsupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
-	evidenceOwner := appsupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	harness := storesupport.StartStore(t, "workbook_interaction-assessments-u-9-12")
+	workbookStore := workbooksupport.NewWorkbookCatalog(harness.DB, conflicttest.NewCodec("workbook"))
+	assessmentOwner := workbooksupport.NewAssessmentOwner(harness.DB)
+	partyOwner := workbooksupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	evidenceOwner := workbooksupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "workbook_interaction-u912@example.test", DisplayName: "Workbook inspector U912"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-12-incident", "IR-WORKBOOK-INTERACTION-assessment-storage", "Workbook inspector assessment-storage assessment links")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-u-9-12-incident", "IR-WORKBOOK-INTERACTION-assessment-storage", "Workbook inspector assessment-storage assessment links")
 	hostID := uuid.New()
 	supportID := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, hostID, "Workbook inspector assessment support host", "workbook_interaction-assessment-support", "", "")
@@ -490,7 +491,7 @@ func assessmentQueryMeta(t testing.TB) viewschema.QueryMeta {
 	return schema.DefaultQueryMeta()
 }
 
-func queryCount(t testing.TB, harness *appsupport.StoreHarness, query string, args ...any) int {
+func queryCount(t testing.TB, harness *storesupport.StoreHarness, query string, args ...any) int {
 	t.Helper()
 	var got int
 	if err := harness.DB.QueryRow(context.Background(), query, args...).Scan(&got); err != nil {
@@ -499,7 +500,7 @@ func queryCount(t testing.TB, harness *appsupport.StoreHarness, query string, ar
 	return got
 }
 
-func requireManualLinkConfidenceNull(t testing.TB, harness *appsupport.StoreHarness, incidentID uuid.UUID, sourceID uuid.UUID, targetID uuid.UUID, linkType string) {
+func requireManualLinkConfidenceNull(t testing.TB, harness *storesupport.StoreHarness, incidentID uuid.UUID, sourceID uuid.UUID, targetID uuid.UUID, linkType string) {
 	t.Helper()
 	link := linktest.LookupActiveLink(t, harness.DB, incidentID, sourceID, targetID, linkType)
 	if link.Provenance != "manual" || link.Confidence != nil {

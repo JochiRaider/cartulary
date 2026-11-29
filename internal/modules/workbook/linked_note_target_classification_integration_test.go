@@ -10,9 +10,9 @@ import (
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -43,7 +43,7 @@ func TestLinkedNoteCreationClassifiesItsSourceRecord_Integration(t *testing.T) {
 		t.Helper()
 		return effects{
 			history: workbookscenariotest.SnapshotIncidentMutationEffects(t, harness.DB, incidentID.String()),
-			links:   appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_links WHERE incident_id = $1`, incidentID),
+			links:   storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_links WHERE incident_id = $1`, incidentID),
 		}
 	}
 	requireRejected := func(name string, status int, code string, send func() *http.Response) map[string]any {
@@ -79,11 +79,11 @@ func TestLinkedNoteCreationClassifiesItsSourceRecord_Integration(t *testing.T) {
 		row := requireWorkbookCreate(t, harness, login, incidentID, "cartulary.view.hosts.v1", map[string]any{
 			"client_txn_id": txn, "host.display_name": "Linked source " + hostname, "host.hostname": hostname,
 		})["row"].(map[string]any)
-		return appsupport.MustUUID(t, row["record_id"].(string))
+		return storesupport.MustUUID(t, row["record_id"].(string))
 	}
 	deleteRecord := func(recordID uuid.UUID, txn string) {
 		t.Helper()
-		version := appsupport.QueryCount(t, harness.DB, `SELECT row_version FROM records WHERE record_id = $1`, recordID)
+		version := storesupport.QueryCount(t, harness.DB, `SELECT row_version FROM records WHERE record_id = $1`, recordID)
 		httptestx.RequireSuccessEnvelope(t, deleteRecordViaWorkbookRoute(t, harness, login, recordID, map[string]any{
 			"base_row_version": version, "client_txn_id": txn,
 		}), http.StatusOK)
@@ -109,7 +109,7 @@ func TestLinkedNoteCreationClassifiesItsSourceRecord_Integration(t *testing.T) {
 	// The deleted state precedes the record type: a Note cannot hold linked
 	// Notes, yet a deleted Note must still be restored first.
 	note := CreateNote(t, harness, login, incidentID, "ln-note-create", "Unlinkable Note", "Unlinkable body")
-	noteID := appsupport.MustUUID(t, note["record_id"].(string))
+	noteID := storesupport.MustUUID(t, note["record_id"].(string))
 	requireRejected("live unsupported type", http.StatusNotFound, "incident_not_found", func() *http.Response {
 		return createLinked(login, noteID, "ln-note-live")
 	})

@@ -16,16 +16,16 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestArtifactPatchEnvelopeOutcomes(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "artifacts-patch-envelope-outcomes")
+	harness := storesupport.StartStore(t, "artifacts-patch-envelope-outcomes")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "artifact-envelope-owner@example.test", DisplayName: "Artifact Envelope Owner"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,

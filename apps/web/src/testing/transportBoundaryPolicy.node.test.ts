@@ -148,6 +148,7 @@ describe("frontend transport boundary policy", () => {
       readFileSync(
         path.resolve(
           webSourceDirectory,
+          //cartulary:reads tools/frontend_source_ownership.json
           "../../../tools/frontend_source_ownership.json",
         ),
         "utf8",

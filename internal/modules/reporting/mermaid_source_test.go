@@ -7,11 +7,14 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestMermaidSourceCanonicalGrammar(t *testing.T) {
 	testDiagramDirection(t)
-	data, err := os.ReadFile("../../../contracts/reporting/fixtures/mermaid-source.v4.json")
+	//cartulary:reads contracts/reporting/fixtures/mermaid-source.v4.json
+	data, err := os.ReadFile(checkout.Path(t, "contracts/reporting/fixtures/mermaid-source.v4.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 type FixtureManifest struct {
@@ -609,7 +610,7 @@ func AssertTrimASCIISpaceOnly(t *testing.T) {
 
 func AssertFrozenFixtureCorpus(t *testing.T) {
 	t.Helper()
-	root := RepoRoot(t)
+	root := checkout.Root(t)
 	fixtureRoot := filepath.Join(root, "fixtures", "network-flow")
 	manifests := ReadFixtureManifests(t)
 	seen := map[string]struct{}{}
@@ -640,7 +641,7 @@ func AssertFrozenFixtureCorpus(t *testing.T) {
 
 func ReadFixtureManifests(t *testing.T) []FixtureManifest {
 	t.Helper()
-	root := filepath.Join(RepoRoot(t), "fixtures", "network-flow")
+	root := checkout.Path(t, "fixtures/network-flow")
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatalf("read fixture root: %v", err)
@@ -706,7 +707,7 @@ func ReadManifest(t *testing.T, path string) FixtureManifest {
 
 func ReadFile(t *testing.T, relative string) []byte {
 	t.Helper()
-	return ReadAbsoluteFile(t, filepath.Join(RepoRoot(t), filepath.FromSlash(relative)))
+	return ReadAbsoluteFile(t, checkout.Path(t, relative))
 }
 
 func ReadAbsoluteFile(t *testing.T, path string) []byte {
@@ -716,24 +717,6 @@ func ReadAbsoluteFile(t *testing.T, path string) []byte {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return data
-}
-
-func RepoRoot(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			t.Fatalf("could not find repo root from %s", dir)
-		}
-		dir = parent
-	}
 }
 
 func IncidentID() uuid.UUID {

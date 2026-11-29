@@ -178,13 +178,6 @@ func TestResolveServerCommandRequiresRegularExecutable(t *testing.T) {
 	}
 }
 
-func TestResolveRepoRootHasNoFallback(t *testing.T) {
-	t.Chdir(t.TempDir())
-	if root, err := resolveRepoRoot(); err == nil {
-		t.Fatalf("resolveRepoRoot unexpectedly returned fallback %q", root)
-	}
-}
-
 func TestWaitForExitIsRepeatableAndBroadcast(t *testing.T) {
 	server := StartServer(t, ServerOptions{Env: configureHelperProcess(t, "exit-error")})
 

@@ -168,7 +168,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/attack"
+      ]
     },
     {
       "row_id": "module.recovery.integration.capture_target_admission_shares_the_inventory_sn_b9c5f3460d",
@@ -258,7 +261,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/entra"
+      ]
     },
     {
       "row_id": "module.recovery.integration.evidence_inventory_closure_9f2714ac10",
@@ -410,7 +416,10 @@
       "service_dependencies": [
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/network-flow-validation/v1"
+      ]
     },
     {
       "row_id": "module.recovery.integration.restore_candidate_uses_object_store_backup_lates_c2cf211fbd",
@@ -709,7 +718,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/veris"
+      ]
     },
     {
       "row_id": "module.recovery.integration.windows_event_ids_recovery_restores_independentl_0983448cb7",
@@ -738,7 +750,10 @@
         "object_store",
         "postgres"
       ],
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/windows-synthetic"
+      ]
     },
     {
       "row_id": "module.recovery.process.canonical_operator_process_evidence_maps_the_imp_9808fdd4e9",

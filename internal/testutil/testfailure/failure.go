@@ -2,6 +2,7 @@ package testfailure
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +12,7 @@ import (
 )
 
 const (
-	SchemaID = "cartulary.harness_test_failure.v4"
+	SchemaID = "cartulary.harness_test_failure.v5"
 	Marker   = "CARTULARY_HARNESS_TEST_FAILURE="
 )
 
@@ -58,17 +59,27 @@ func (e Envelope) Validate() error {
 	if !member(e.FailureClass, "harness", "infra", "interrupted") {
 		return fmt.Errorf("invalid test failure class")
 	}
-	if !member(e.FailureReason, "cancelled_or_interrupted", "cleanup_error", "fixture_error", "service_readiness_timeout") {
+	if !member(e.FailureReason, "cancelled_or_interrupted", "cleanup_error", "fixture_error", "preflight_error", "service_readiness_timeout", "service_start_error") {
 		return fmt.Errorf("invalid test failure reason")
 	}
-	if !member(e.SetupSource, "appsupport", "pgtest", "s3test") {
+	if !member(e.SetupSource, "appsupport", "harnessfixtures", "pgtest", "s3test") {
 		return fmt.Errorf("invalid test failure setup source")
 	}
-	if !member(e.Service, "object_store", "postgres") {
+	if !member(e.Service, "fixture", "object_store", "postgres") {
 		return fmt.Errorf("invalid test failure service")
 	}
-	if !member(e.ReadinessStage, "attach", "capability", "create_bucket", "delete", "dependency_guard", "head", "not_found", "put", "start") {
+	if !member(e.ReadinessStage, "acquire", "attach", "capability", "create_bucket", "delete", "dependency_guard", "head", "not_found", "put", "start") {
 		return fmt.Errorf("invalid test failure readiness stage")
+	}
+	// The fixture broker acquires a fixture set whose services start in their
+	// own process, so only it reports a start or preflight failure, a failure
+	// of the fixture as a whole, or the acquire stage; and it reports no other.
+	if broker := e.SetupSource == "harnessfixtures"; broker != (e.ReadinessStage == "acquire") ||
+		(!broker && (e.Service == "fixture" || member(e.FailureReason, "preflight_error", "service_start_error"))) {
+		return fmt.Errorf("invalid test failure setup source for its stage, service or reason")
+	}
+	if member(e.FailureReason, "preflight_error", "service_start_error") && e.FailureClass != "infra" {
+		return fmt.Errorf("invalid test failure class for its reason")
 	}
 	if e.AttemptCount < 0 || e.AttemptCount > 1000 {
 		return fmt.Errorf("invalid test failure attempt count")
@@ -157,6 +168,39 @@ func Fail(t testing.TB, e Envelope) {
 		t.Fatalf("invalid harness test failure envelope: %v", err)
 	}
 	t.Fatal(encoded)
+}
+
+// AcquisitionEnvelope describes a fixture set its broker could not acquire, in
+// the class and reason the broker reported. A harness self-test that acquires
+// real fixtures is otherwise recorded as a product assertion when a service
+// does not start. The envelope expresses the infrastructure and interruption
+// failures; any other acquisition failure is a fixture error, as it is for
+// every other setup source.
+func AcquisitionEnvelope(err error) Envelope {
+	class, reason := "harness", "fixture_error"
+	var typed interface{ HarnessFailure() (string, string) }
+	switch {
+	case errors.As(err, &typed):
+		reported, detail := typed.HarnessFailure()
+		if (reported == "infra" && member(detail, "preflight_error", "service_readiness_timeout", "service_start_error")) ||
+			(reported == "interrupted" && detail == "cancelled_or_interrupted") {
+			class, reason = reported, detail
+		}
+	case errors.Is(err, context.Canceled):
+		class, reason = "interrupted", "cancelled_or_interrupted"
+	}
+	service := "fixture"
+	var named interface{ FailedService() string }
+	if errors.As(err, &named) && member(named.FailedService(), "object_store", "postgres") {
+		service = named.FailedService()
+	}
+	return NewEnvelope(class, reason, "harnessfixtures", service, "acquire", 0, "not_required")
+}
+
+// FailAcquisition ends a test whose fixture set could not be acquired.
+func FailAcquisition(t testing.TB, err error) {
+	t.Helper()
+	Fail(t, AcquisitionEnvelope(err))
 }
 
 // CleanupFailure records normalized cleanup evidence independently of an

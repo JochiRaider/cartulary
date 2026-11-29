@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -120,7 +121,7 @@ func TestReferencePackFamilyAuthorization_Integration(t *testing.T) {
 			if claimed {
 				h = startReferencePackServerWithEnv(t, runtime, "reference-family-auth", map[string]string{"CARTULARY__REFERENCE_PACK__CLAIMED": "true", "CARTULARY__IMPORT__CLAIMED": "false"})
 			} else {
-				h = runtime.StartServer(t, appsupport.ServerOptions{Prefix: "reference-family-unclaimed", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACK__CLAIMED": "false", "CARTULARY__IMPORT__CLAIMED": "true"}})
+				h = runtime.StartServer(t, appsupport.ServerOptions{Prefix: "reference-family-unclaimed", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACK__CLAIMED": "false", "CARTULARY__IMPORT__CLAIMED": "true"}})
 			}
 			admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 			created := httptestx.DoJSON(t, http.DefaultClient, "POST", h.Server.HTTP.URL+"/api/v1/users", map[string]any{

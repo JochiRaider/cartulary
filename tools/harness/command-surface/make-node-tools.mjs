@@ -171,12 +171,36 @@ const makeNodeTools = {
       return args;
     },
   },
+  "cache-impact": {
+    inputs: ["TARGET", "INPUT", "RANGE", "JSON"],
+    script: "./tools/harness/diagnostics/cache-impact-cli.mjs",
+    usage: "usage: make cache-impact [TARGET=<command>] [INPUT=<paths-file> | RANGE=<revision>..<revision>] [JSON=1]",
+    buildArgs(env) {
+      const args = ["--target", value(env, "TARGET") || "check"];
+      optionalFlag(args, env, "INPUT", "--input");
+      optionalFlag(args, env, "RANGE", "--range");
+      jsonFlag(args, env);
+      return args;
+    },
+  },
+  "test-results-prune": {
+    inputs: ["CARTULARY_CLEANUP_DRY_RUN", "CARTULARY_DESTRUCTIVE_CONFIRM", "EVIDENCE_ROOTS_FILE"],
+    script: "./tools/harness/workspace/test-results-prune-cli.mjs",
+    usage: "usage: make test-results-prune [CARTULARY_CLEANUP_DRY_RUN=1] [CARTULARY_DESTRUCTIVE_CONFIRM=test-results-prune] [EVIDENCE_ROOTS_FILE=<path>]",
+    buildArgs(env) {
+      const args = [];
+      if (value(env, "CARTULARY_CLEANUP_DRY_RUN") === "1") args.push("--dry-run");
+      optionalFlag(args, env, "CARTULARY_DESTRUCTIVE_CONFIRM", "--confirm");
+      optionalFlag(args, env, "EVIDENCE_ROOTS_FILE", "--evidence-roots");
+      return args;
+    },
+  },
   "explain-run": {
     inputs: ["DETAIL", "RUN_ID", "TARGET", "JSON", "COMPARE_RESULTS_DIR", "COMPARISON", "FIXTURE_THRESHOLD_MS", "FIXTURE_TOP", "VIEW", "UNIT_ID", "OFFSET", "LIMIT"],
     script: "./tools/harness/diagnostics/explain-run-cli.mjs",
     resultDir: { mode: "required", flag: "--results-dir" },
     usage:
-      "usage: make explain-run RESULTS_DIR=<root|run-dir> [RUN_ID=<id>] [TARGET=<target>] [DETAIL=summary|children|logs|progress|accounting|performance|fixtures|critical-path] [JSON=1] [COMPARE_RESULTS_DIR=<exact-run-dir> COMPARISON=equivalent|instrumentation]",
+      "usage: make explain-run RESULTS_DIR=<root|run-dir> [RUN_ID=<id>] [TARGET=<target>] [DETAIL=summary|children|logs|progress|accounting|performance|fixtures|critical-path|estimates|cache] [JSON=1] [COMPARE_RESULTS_DIR=<exact-run-dir> COMPARISON=equivalent|instrumentation]",
     buildArgs(env) {
       const args = ["--detail", value(env, "DETAIL") || "summary"];
       if (value(env, "JSON") === "1") args.push("--json");

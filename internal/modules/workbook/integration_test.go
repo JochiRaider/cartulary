@@ -11,35 +11,37 @@ import (
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	platformws "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 const TimelineViewSchemaID = "cartulary.view.timeline.v2"
 
 func TestConcurrentEditsResolverPath_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "collaboration-i-6-03-concurrent-resolver", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "collaboration-i-6-03-concurrent-resolver", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-collaboration-i-6-03-incident",
 		"incident_key":  "IR-COLLABORATION-workbook-interaction",
 		"title":         "Collaboration workbook-interaction concurrent resolver path",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	firstUser := authflowtest.SeedLocalUserRecord(t, harness.DB, "collaboration-i-6-03-first@example.test", "Collaboration First", "CollaborationFirstPass1!", false, false, true)
 	secondUser := authflowtest.SeedLocalUserRecord(t, harness.DB, "collaboration-i-6-03-second@example.test", "Collaboration Second", "CollaborationSecondPass1!", false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, firstUser.ID, "editor", adminUserID)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, secondUser.ID, "editor", adminUserID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, firstUser.ID, "editor", adminUserID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, secondUser.ID, "editor", adminUserID)
 	firstLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, firstUser.Email, "CollaborationFirstPass1!", nil)
 	secondLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, secondUser.Email, "CollaborationSecondPass1!", nil)
 
 	differentRow := CreateTimelineRow(t, harness, firstLogin, incidentID, "txn-collaboration-i-6-03-different-create", "Different base")
-	differentID := appsupport.MustUUID(t, differentRow["record_id"].(string))
+	differentID := storesupport.MustUUID(t, differentRow["record_id"].(string))
 	summaryPatch := requireWorkbookPatch(t, harness, firstLogin, differentID, map[string]any{
 		"view_schema_id":   TimelineViewSchemaID,
 		"base_row_version": 1,
@@ -67,14 +69,14 @@ func TestConcurrentEditsResolverPath_Integration(t *testing.T) {
 	}
 
 	keepRow := CreateTimelineRow(t, harness, firstLogin, incidentID, "txn-collaboration-i-6-03-keep-create", "Keep base")
-	keepID := appsupport.MustUUID(t, keepRow["record_id"].(string))
+	keepID := storesupport.MustUUID(t, keepRow["record_id"].(string))
 	keepConflict := CreateTimelineSameFieldConflict(t, harness, firstLogin, secondLogin, keepID, "keep", "Keep saved", "Keep local")
 	if token, ok := keepConflict["conflict_token"].(string); !ok || token == "" {
 		t.Fatalf("test received empty timeline conflict token: %q", keepConflict["conflict_token"])
 	}
 	RequireConflictValues(t, keepConflict, keepID, "Keep base", "Keep saved", "Keep local")
-	beforeClearChanges := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID)
-	beforeClearRevisions := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, keepID)
+	beforeClearChanges := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID)
+	beforeClearRevisions := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, keepID)
 	keepData := ResolveConflict(t, harness, secondLogin, keepID, keepConflict["conflict_token"].(string), map[string]any{
 		"conflict_token":  keepConflict["conflict_token"].(string),
 		"resolution_kind": "keep_saved",
@@ -82,11 +84,11 @@ func TestConcurrentEditsResolverPath_Integration(t *testing.T) {
 	})
 	RequireNoChangeSet(t, keepData)
 	requireCellValue(t, keepData["row"].(map[string]any), "timeline.activity_synopsis_text", "Keep saved")
-	RequireCount(t, "keep_saved change_sets", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeClearChanges)
-	RequireCount(t, "keep_saved revisions", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, keepID), beforeClearRevisions)
+	RequireCount(t, "keep_saved change_sets", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeClearChanges)
+	RequireCount(t, "keep_saved revisions", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, keepID), beforeClearRevisions)
 
 	useRow := CreateTimelineRow(t, harness, firstLogin, incidentID, "txn-collaboration-i-6-03-use-create", "Use base")
-	useID := appsupport.MustUUID(t, useRow["record_id"].(string))
+	useID := storesupport.MustUUID(t, useRow["record_id"].(string))
 	useConflict := CreateTimelineSameFieldConflict(t, harness, firstLogin, secondLogin, useID, "use", "Use saved", "Use local")
 	collaborationsupport.AwaitIncidentStreamIdle(t, harness.DB, incidentID.String(), 5*time.Second)
 	socket := incidentwstest.ConnectAndHello(t, harness.Server.HTTP.URL, incidentID.String(), incidentwstest.ConnectOptions{
@@ -98,8 +100,8 @@ func TestConcurrentEditsResolverPath_Integration(t *testing.T) {
 		},
 	})
 	defer socket.Close(websocket.StatusNormalClosure, "test_complete")
-	beforeUseChanges := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID)
-	beforeUseRevisions := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, useID)
+	beforeUseChanges := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID)
+	beforeUseRevisions := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, useID)
 	useData := ResolveConflict(t, harness, secondLogin, useID, useConflict["conflict_token"].(string), map[string]any{
 		"conflict_token":  useConflict["conflict_token"].(string),
 		"resolution_kind": "use_unsaved",
@@ -107,8 +109,8 @@ func TestConcurrentEditsResolverPath_Integration(t *testing.T) {
 		"resolved_value":  "Use local",
 	})
 	requireCellValue(t, useData["row"].(map[string]any), "timeline.activity_synopsis_text", "Use local")
-	RequireCount(t, "use_unsaved change_sets", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeUseChanges+1)
-	RequireCount(t, "use_unsaved revisions", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, useID), beforeUseRevisions+1)
+	RequireCount(t, "use_unsaved change_sets", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeUseChanges+1)
+	RequireCount(t, "use_unsaved revisions", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, useID), beforeUseRevisions+1)
 	workbookscenariotest.RequireChangeSetAttribution(t, harness.DB, useData["change_set_id"].(string), secondUser.ID.String(), "timeline.records.conflicts.resolve", "txn-collaboration-i-6-03-use-resolve")
 	incidentwstest.RequireRecordChangedEvent(t, socket, useID, int64(useData["row"].(map[string]any)["row_version"].(float64)))
 	ResolveConflict(t, harness, secondLogin, useID, useConflict["conflict_token"].(string), map[string]any{
@@ -117,16 +119,16 @@ func TestConcurrentEditsResolverPath_Integration(t *testing.T) {
 		"client_txn_id":   "txn-collaboration-i-6-03-use-resolve",
 		"resolved_value":  "Use local",
 	})
-	RequireCount(t, "use_unsaved replay change_sets", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeUseChanges+1)
-	RequireCount(t, "use_unsaved replay revisions", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, useID), beforeUseRevisions+1)
+	RequireCount(t, "use_unsaved replay change_sets", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeUseChanges+1)
+	RequireCount(t, "use_unsaved replay revisions", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, useID), beforeUseRevisions+1)
 
 	mergedRow := CreateTimelineRow(t, harness, firstLogin, incidentID, "txn-collaboration-i-6-03-merged-create", "Merged base")
-	mergedID := appsupport.MustUUID(t, mergedRow["record_id"].(string))
+	mergedID := storesupport.MustUUID(t, mergedRow["record_id"].(string))
 	incidentwstest.RequireRecordChangedEvent(t, socket, mergedID, 1)
 	mergedConflict := CreateTimelineSameFieldConflict(t, harness, firstLogin, secondLogin, mergedID, "merged", "Merged saved", "Merged local")
 	incidentwstest.RequireRecordChangedEvent(t, socket, mergedID, 2)
-	beforeMergedChanges := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID)
-	beforeMergedRevisions := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, mergedID)
+	beforeMergedChanges := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID)
+	beforeMergedRevisions := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, mergedID)
 	mergedData := ResolveConflict(t, harness, secondLogin, mergedID, mergedConflict["conflict_token"].(string), map[string]any{
 		"conflict_token":  mergedConflict["conflict_token"].(string),
 		"resolution_kind": "merged_value",
@@ -134,8 +136,8 @@ func TestConcurrentEditsResolverPath_Integration(t *testing.T) {
 		"resolved_value":  "Merged final",
 	})
 	requireCellValue(t, mergedData["row"].(map[string]any), "timeline.activity_synopsis_text", "Merged final")
-	RequireCount(t, "merged_value change_sets", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeMergedChanges+1)
-	RequireCount(t, "merged_value revisions", appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, mergedID), beforeMergedRevisions+1)
+	RequireCount(t, "merged_value change_sets", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE incident_id = $1`, incidentID), beforeMergedChanges+1)
+	RequireCount(t, "merged_value revisions", storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id = $1`, mergedID), beforeMergedRevisions+1)
 	workbookscenariotest.RequireChangeSetAttribution(t, harness.DB, mergedData["change_set_id"].(string), secondUser.ID.String(), "timeline.records.conflicts.resolve", "txn-collaboration-i-6-03-merged-resolve")
 	incidentwstest.RequireRecordChangedEvent(t, socket, mergedID, int64(mergedData["row"].(map[string]any)["row_version"].(float64)))
 }

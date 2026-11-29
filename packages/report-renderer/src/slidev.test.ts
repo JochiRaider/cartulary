@@ -16,6 +16,7 @@ it("Slidev parses canonical Reporting source without implicit or blank slides", 
   const fixture = JSON.parse(
     await readFile(
       new URL(
+        //cartulary:reads contracts/reporting/fixtures/slidev-source.v2.json
         "../../../contracts/reporting/fixtures/slidev-source.v2.json",
         import.meta.url,
       ),

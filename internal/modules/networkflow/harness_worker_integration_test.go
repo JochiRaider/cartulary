@@ -12,6 +12,7 @@ import (
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	hc "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
@@ -20,7 +21,7 @@ import (
 func assertNetworkFlowWorkerFaultConsumers(t *testing.T) {
 	controls := hc.NewControls()
 	h := claimedNetworkFlowServerWithControlsForRouteTest(t, appsupport.StartRuntime(t), "network-flow-worker-faults", "", controls)
-	httptestx.SetClockFixed(t, h.Server, time.Now())
+	appserver.SetClockFixed(t, h.Server, time.Now())
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
 
 	incidentText := scenariotest.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "worker-fault-incident", "incident_key": "IR-NF-WORKER-FAULTS", "title": "Worker faults"})["incident_id"].(string)
@@ -75,7 +76,7 @@ func assertNetworkFlowWorkerFaultConsumers(t *testing.T) {
 					if resource["graph_view"].(map[string]any)["selected_result_binding"] != nil {
 						t.Fatal("failed attempt published selected result")
 					}
-					httptestx.SetClockFixed(t, h.Server, h.Server.Clock.Now().Add(time.Minute))
+					appserver.SetClockFixed(t, h.Server, h.Server.Clock.Now().Add(time.Minute))
 				}
 				waitForNetworkFlowJob(t, h.Server.HTTP.URL, login, job, want)
 				if _, pending := controls.Faults.ConsumeNetworkFlowFault(boundary); pending {

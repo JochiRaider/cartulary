@@ -3,5 +3,5 @@ export { browserAcquisitionLaunchArguments, createAcquisitionLaunch, recordAcqui
 export { validateFrontendAttachment } from "../browser/browser-session-evidence.mjs";
 export { createRowSelectorResolver, playwrightSelection, resolveRowSelector } from "../test-catalog/selector-resolution.mjs";
 export { discoverRunnerSources, sourceExclusionPolicy } from "../test-catalog/source-discovery.mjs";
-export { loadCatalogMetadata } from "../test-catalog/test-catalog.mjs";
+export { loadCatalogMetadata, loadSelectedTestRows } from "../test-catalog/test-catalog.mjs";
 export { validatePostgresFixturePolicy } from "../test-catalog/postgres-fixture-policy.mjs";

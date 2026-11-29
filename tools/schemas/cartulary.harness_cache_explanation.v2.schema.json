@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.harness_cache_explanation.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "run_id",
+    "reference_run_id",
+    "target",
+    "cache",
+    "causes",
+    "paths",
+    "paths_omitted",
+    "origins",
+    "origins_omitted",
+    "units",
+    "units_omitted"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.harness_cache_explanation.v2"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hit",
+        "miss",
+        "bypass"
+      ],
+      "properties": {
+        "hit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "miss": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bypass": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "causes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inputs",
+        "closure_metadata",
+        "toolchain",
+        "unit",
+        "other",
+        "same_key",
+        "new_unit",
+        "reference_ineligible"
+      ],
+      "properties": {
+        "inputs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "closure_metadata": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "toolchain": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "other": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "same_key": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_unit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reference_ineligible": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "paths": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "change",
+          "units"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "change": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ]
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "paths_omitted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "origins": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "path",
+          "file",
+          "units"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "fixture_root",
+              "imported_package",
+              "module_files",
+              "package_manager",
+              "reads_directive",
+              "registered_root",
+              "runner",
+              "runtime_binary",
+              "selected_package",
+              "service_path",
+              "snapshot",
+              "workspace",
+              "workspace_import"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "origins_omitted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "units": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id",
+          "rows",
+          "first_row",
+          "estimated_work_ms",
+          "causes",
+          "paths",
+          "paths_omitted"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_row": {
+            "type": "string"
+          },
+          "estimated_work_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "causes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "inputs",
+                "closure_metadata",
+                "toolchain",
+                "unit",
+                "other",
+                "same_key",
+                "new_unit",
+                "reference_ineligible"
+              ]
+            }
+          },
+          "paths": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "change",
+                "origin"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "change": {
+                  "enum": [
+                    "added",
+                    "changed",
+                    "removed"
+                  ]
+                },
+                "origin": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "path",
+                    "file"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "fixture_root",
+                        "imported_package",
+                        "module_files",
+                        "package_manager",
+                        "reads_directive",
+                        "registered_root",
+                        "runner",
+                        "runtime_binary",
+                        "selected_package",
+                        "service_path",
+                        "snapshot",
+                        "workspace",
+                        "workspace_import"
+                      ]
+                    },
+                    "path": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "file": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "paths_omitted": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "units_omitted": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

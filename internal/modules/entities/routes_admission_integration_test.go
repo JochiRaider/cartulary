@@ -16,10 +16,12 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 // TestEntityRouteAdmissionOrder_Integration drives the three entity
@@ -30,10 +32,10 @@ import (
 // Visibility precedes the role gate, and both precede query and body
 // validation. No rejected request commits an effect.
 func TestEntityRouteAdmissionOrder_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "entities-admission-order", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "entities-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	admin, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
-	incidentID := appsupport.MustUUID(t, appsupport.CreateIncident(t, harness.Server, admin, map[string]any{
+	incidentID := storesupport.MustUUID(t, appsupport.CreateIncident(t, harness.Server, admin, map[string]any{
 		"client_txn_id": "txn-entities-admission-order-incident",
 		"incident_key":  "IR-ENTITIES-ADMISSION-ORDER",
 		"title":         "Entity route admission order",
@@ -44,7 +46,7 @@ func TestEntityRouteAdmissionOrder_Integration(t *testing.T) {
 	entitytest.SeedMention(t, harness.DB, adminID, entitytest.HostMentionID, timelinetest.RecordID, timelinetest.FieldHostRefs, "host", "SURVIVOR", "unresolved", nil, nil)
 	viewerPassword := "EntitiesAdmissionViewer1!"
 	viewer := authflowtest.SeedLocalUserRecord(t, harness.DB, "entities-admission-viewer@example.test", "Entities Admission Viewer", viewerPassword, false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", adminID)
 	viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, base, viewer.Email, viewerPassword, nil)
 	outsiderPassword := "EntitiesAdmissionOutsider1!"
 	outsider := authflowtest.SeedLocalUserRecord(t, harness.DB, "entities-admission-outsider@example.test", "Entities Admission Outsider", outsiderPassword, false, false, true)

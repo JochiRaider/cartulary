@@ -4,17 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
+	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
-	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/google/uuid"
 )
 
 type historySeed struct {
@@ -30,14 +31,14 @@ type historySeed struct {
 	RowVersion  int64
 }
 
-func seedRecord(t testing.TB, db *sql.DB, server *httptestx.Server, login authcookietest.AuthCookies, actorID uuid.UUID, incidentKey string) (uuid.UUID, uuid.UUID) {
+func seedRecord(t testing.TB, db *sql.DB, server *appserver.Server, login authcookietest.AuthCookies, actorID uuid.UUID, incidentKey string) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 	incident := appsupport.CreateIncident(t, server, login, map[string]any{
 		"client_txn_id": "txn-" + strings.ToLower(strings.ReplaceAll(incidentKey, "-", "")),
 		"incident_key":  incidentKey,
 		"title":         "History " + incidentKey,
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	recordID := uuid.New()
 	entitytest.SeedHostRecord(t, db, incidentID, actorID, recordID, "History Host", "history_revision-host", "", "")
 	return incidentID, recordID

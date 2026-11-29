@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http/httptrace"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -20,6 +21,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore/s3transport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/testfailure"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -31,7 +33,9 @@ import (
 const (
 	seaweedFSS3Image                 = "docker.io/chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d"
 	seaweedFSS3Port                  = "8333/tcp"
+	seaweedFSS3ListenPort            = 8333
 	objectStorePortMappingTimeout    = 30 * time.Second
+	objectStoreFirstContactTimeout   = 30 * time.Second
 	objectStoreHealthPollInterval    = 500 * time.Millisecond
 	objectStoreClientReadyTimeout    = 120 * time.Second
 	objectStoreClientAttemptTimeout  = 5 * time.Second
@@ -63,6 +67,10 @@ type Harness struct {
 	counter     uint64
 	attached    bool
 	probeBucket string
+	// contacted records that a readiness probe obtained a connection to the
+	// endpoint. A proxy that accepts for a published port cannot complete the
+	// store's TLS handshake, so this is contact with the store itself.
+	contacted atomic.Bool
 
 	packageBucketMu sync.Mutex
 	packageBuckets  map[string]*packageBucket
@@ -94,10 +102,13 @@ type s3ReadinessClient struct {
 }
 
 type objectStoreReadinessConfig struct {
-	Phase           string
-	ReadyTimeout    time.Duration
-	PollInterval    time.Duration
-	AttemptTimeout  time.Duration
+	Phase          string
+	ReadyTimeout   time.Duration
+	PollInterval   time.Duration
+	AttemptTimeout time.Duration
+	// ContactOnly ends the wait at the first connection the client obtains,
+	// whatever the store then answers. It mutates nothing.
+	ContactOnly     bool
 	CreateNamespace bool
 	ListFirst       bool
 	Bucket          string
@@ -122,6 +133,19 @@ func Start(t testing.TB) *Harness {
 	}
 
 	return harness
+}
+
+// WaitFirstContact waits until the client obtains a connection to the store's
+// endpoint. An owned container has started only then: a port mapping exists
+// as soon as Docker publishes it, whether or not the store ever listens.
+func (h *Harness) WaitFirstContact(ctx context.Context) error {
+	return h.waitForObjectStoreReadiness(ctx, objectStoreReadinessConfig{
+		Phase:          "first_contact",
+		ReadyTimeout:   objectStoreFirstContactTimeout,
+		PollInterval:   objectStoreHealthPollInterval,
+		AttemptTimeout: objectStoreClientAttemptTimeout,
+		ContactOnly:    true,
+	})
 }
 
 func (h *Harness) WaitReady(ctx context.Context) error {
@@ -149,14 +173,27 @@ type objectStoreReadinessError struct {
 	Attempts        int
 	AttemptTimeouts int
 	Elapsed         time.Duration
-	CleanupOutcome  string
-	CauseCounts     map[string]int
-	ContainerState  string
-	HealthState     string
-	ExitCode        *int
-	OOMKilled       *bool
-	LastErr         error
-	DeadlineExpired bool
+	// CleanupOutcome is the probe object and namespace only. An owned lane's
+	// container is LaneCleanupOutcome, so neither is read as the other.
+	CleanupOutcome     string
+	LaneCleanupOutcome string
+	CauseCounts        map[string]int
+	StoreContacted     bool
+	StoreListener      string
+	ContainerState     string
+	HealthState        string
+	ExitCode           *int
+	OOMKilled          *bool
+	LastErr            error
+	DeadlineExpired    bool
+}
+
+// RetryForbidden reports whether a startup attempt that ended with this
+// failure may be replaced. Only a container that accepted no connection within
+// the first-contact bound is: once a store has answered, its failures are its
+// own and a second container would hide them.
+func (e *objectStoreReadinessError) RetryForbidden() bool {
+	return e == nil || e.Phase != "first_contact" || !e.DeadlineExpired
 }
 
 func (e *objectStoreReadinessError) Error() string {
@@ -176,7 +213,7 @@ func ReadinessDiagnosticFromError(err error) (suiteservices.ObjectStoreReadiness
 		return suiteservices.ObjectStoreReadinessDiagnostic{}, false
 	}
 	diagnostic := suiteservices.ObjectStoreReadinessDiagnostic{
-		SchemaID:            "cartulary.object_store_readiness_diagnostic.v1",
+		SchemaID:            suiteservices.ObjectStoreReadinessDiagnosticSchema,
 		Phase:               normalizedReadinessPhase(readinessErr.Phase),
 		Stage:               normalizedDiagnosticReadinessStage(readinessErr.Stage),
 		Outcome:             normalizedReadinessOutcome(readinessErr),
@@ -185,10 +222,16 @@ func ReadinessDiagnosticFromError(err error) (suiteservices.ObjectStoreReadiness
 		ElapsedMS:           max(readinessErr.Elapsed.Milliseconds(), 0),
 		CleanupOutcome:      normalizedDiagnosticCleanupOutcome(readinessErr.CleanupOutcome),
 		CauseCounts:         cloneCauseCounts(readinessErr.CauseCounts),
+		StoreContact:        "never",
+		LaneCleanupOutcome:  readinessErr.LaneCleanupOutcome,
 		ContainerState:      readinessErr.ContainerState,
 		HealthState:         readinessErr.HealthState,
+		StoreListener:       readinessErr.StoreListener,
 		ExitCode:            readinessErr.ExitCode,
 		OOMKilled:           readinessErr.OOMKilled,
+	}
+	if readinessErr.StoreContacted {
+		diagnostic.StoreContact = "made"
 	}
 	if len(diagnostic.CauseCounts) == 0 {
 		diagnostic.CauseCounts = map[string]int{classifyObjectStoreReadinessCause(readinessErr.LastErr): diagnostic.AttemptCount}
@@ -210,20 +253,32 @@ func ReadinessDiagnosticText(err error) (string, bool) {
 		causes = append(causes, fmt.Sprintf("%s:%d", cause, count))
 	}
 	sort.Strings(causes)
-	return fmt.Sprintf(
-		"object-store readiness failed: phase=%s stage=%s outcome=%s attempts=%d cause_counts=%s cleanup=%s",
+	message := fmt.Sprintf(
+		"object-store readiness failed: phase=%s stage=%s outcome=%s attempts=%d cause_counts=%s contact=%s cleanup=%s",
 		diagnostic.Phase,
 		diagnostic.Stage,
 		diagnostic.Outcome,
 		diagnostic.AttemptCount,
 		strings.Join(causes, ","),
+		diagnostic.StoreContact,
 		diagnostic.CleanupOutcome,
-	), true
+	)
+	// The owned-lane facts follow only when the lane retained them.
+	for _, fact := range []struct{ name, value string }{
+		{"listener", diagnostic.StoreListener},
+		{"container", diagnostic.ContainerState},
+		{"lane_cleanup", diagnostic.LaneCleanupOutcome},
+	} {
+		if fact.value != "" {
+			message += " " + fact.name + "=" + fact.value
+		}
+	}
+	return message, true
 }
 
 func normalizedReadinessPhase(phase string) string {
 	switch phase {
-	case "initial_lane", "broker_namespace", "package_admission":
+	case "first_contact", "initial_lane", "broker_namespace", "package_admission":
 		return phase
 	default:
 		return "initial_lane"
@@ -285,16 +340,21 @@ func (e *objectStoreReadinessError) Unwrap() error {
 	return e.LastErr
 }
 
-func isRetryableObjectStoreStartupFailure(_ error) bool {
-	// Readiness polling is the terminal phase of a started lane. Only failures
-	// before this phase may cause StartWithRetry to create a replacement lane.
-	return false
+// isRetryableObjectStoreStartupFailure admits one readiness failure to the
+// startup retry: no contact within the bound. Readiness polling after first
+// contact is the terminal phase of a started lane and never reaches here.
+func isRetryableObjectStoreStartupFailure(err error) bool {
+	var readinessErr *objectStoreReadinessError
+	return errors.As(err, &readinessErr) && !readinessErr.RetryForbidden()
 }
 
 func (h *Harness) waitForObjectStoreReadiness(ctx context.Context, config objectStoreReadinessConfig) error {
 	startedAt := time.Now()
 	readyCtx, cancel := context.WithTimeout(ctx, config.ReadyTimeout)
 	defer cancel()
+	readyCtx = httptrace.WithClientTrace(readyCtx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { h.contacted.Store(true) },
+	})
 
 	waitPoll := h.ops.waitPoll
 	if waitPoll == nil {
@@ -318,14 +378,20 @@ func (h *Harness) waitForObjectStoreReadiness(ctx context.Context, config object
 		attempts++
 		attemptCtx, attemptCancel := context.WithTimeout(readyCtx, config.AttemptTimeout)
 		client, err := h.operations().readinessClient(attemptCtx, h)
-		if err != nil {
+		switch {
+		case err != nil:
 			lastFailure = &objectStoreProbeFailure{Stage: "list", CleanupOutcome: "not_needed", Cause: err}
-		} else {
+		case config.ContactOnly:
+			lastFailure = h.runObjectStoreContactProbe(attemptCtx, client)
+		default:
 			lastFailure = runObjectStoreMutationProbe(attemptCtx, client, config)
 		}
 		attemptCtxErr := attemptCtx.Err()
 		attemptCancel()
 		if lastFailure == nil {
+			// An answer is contact, whether or not the client reported the
+			// connection behind it.
+			h.contacted.Store(true)
 			return nil
 		}
 		attemptTimedOut := errors.Is(attemptCtxErr, context.DeadlineExceeded) ||
@@ -349,7 +415,7 @@ func (h *Harness) waitForObjectStoreReadiness(ctx context.Context, config object
 			}
 		}
 		if outcome != "" {
-			return newObjectStoreReadinessError(config.Phase, lastFailure, attempts, attemptTimeouts, time.Since(startedAt), causeCounts, outcome)
+			return h.newObjectStoreReadinessError(config.Phase, lastFailure, attempts, attemptTimeouts, time.Since(startedAt), causeCounts, outcome)
 		}
 
 		if err := waitPoll(readyCtx); err != nil {
@@ -358,12 +424,12 @@ func (h *Harness) waitForObjectStoreReadiness(ctx context.Context, config object
 				outcome = "deadline_expired"
 			}
 			lastFailure.Cause = errors.Join(lastFailure.Cause, err)
-			return newObjectStoreReadinessError(config.Phase, lastFailure, attempts, attemptTimeouts, time.Since(startedAt), causeCounts, outcome)
+			return h.newObjectStoreReadinessError(config.Phase, lastFailure, attempts, attemptTimeouts, time.Since(startedAt), causeCounts, outcome)
 		}
 	}
 }
 
-func newObjectStoreReadinessError(
+func (h *Harness) newObjectStoreReadinessError(
 	phase string,
 	failure *objectStoreProbeFailure,
 	attempts int,
@@ -386,6 +452,9 @@ func newObjectStoreReadinessError(
 		CauseCounts:     cloneCauseCounts(causeCounts),
 		LastErr:         failure.Cause,
 		DeadlineExpired: outcome == "deadline_expired",
+		// Contact is the lane's history, not this window's: an owned lane
+		// reaches its readiness window only after first contact.
+		StoreContacted: h.contacted.Load(),
 	}
 }
 
@@ -416,15 +485,30 @@ func classifyObjectStoreReadinessCause(err error) string {
 	return "unknown_transient"
 }
 
+// setOwnedLaneCleanupOutcome records whether the failed lane's container was
+// terminated and settled. The probe's own cleanup outcome stays as the probe
+// left it: a lane that never created a probe object has none to clean.
 func setOwnedLaneCleanupOutcome(err error, cleanupErr error) {
 	var readinessErr *objectStoreReadinessError
 	if !errors.As(err, &readinessErr) {
 		return
 	}
-	readinessErr.CleanupOutcome = "completed"
+	readinessErr.LaneCleanupOutcome = "completed"
 	if cleanupErr != nil {
-		readinessErr.CleanupOutcome = "failed"
+		readinessErr.LaneCleanupOutcome = "failed"
 	}
+}
+
+// runObjectStoreContactProbe asks the store one question and reports contact
+// when the client obtained a connection for it, whatever the answer was. A
+// store that answers with an error has started; the readiness window judges
+// the answer.
+func (h *Harness) runObjectStoreContactProbe(ctx context.Context, client objectStoreReadinessClient) *objectStoreProbeFailure {
+	err := client.ListBuckets(ctx)
+	if err == nil || h.contacted.Load() {
+		return nil
+	}
+	return &objectStoreProbeFailure{Stage: "list", CleanupOutcome: "not_needed", Cause: err}
 }
 
 func runObjectStoreMutationProbe(ctx context.Context, client objectStoreReadinessClient, config objectStoreReadinessConfig) (failure *objectStoreProbeFailure) {
@@ -1087,7 +1171,7 @@ func repoRelativePath(path string) string {
 	if path == "" {
 		return ""
 	}
-	root, err := suiteservices.FindRepoRoot()
+	root, err := checkout.Find()
 	if err != nil {
 		return filepath.ToSlash(path)
 	}

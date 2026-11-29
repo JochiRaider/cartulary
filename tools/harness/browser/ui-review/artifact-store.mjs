@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { atomicLocalFile, privateDirectory, readLocalFile, removePrivateTree } from "../../runtime/secure-local-files.mjs";
+import { atomicLocalFile, privateDirectory, removePrivateTree, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { parseStrictJSON } from "../../contract/index.mjs";
 import { freeze } from "./immutable.mjs";
 import { canonicalComparison } from "./canonical-import.mjs";
@@ -91,7 +91,7 @@ export class ArtifactStore {
     for (const parent of bundle.parents) {
       const stored = this.#bundles.get(parent.bundle_id);
       if (parent.session_id !== this.#sessionID || parent.bundle_id === bundle.bundle_id || !stored || parent.sha256 !== stored.sha256) throw new ReviewFailure("invalid_artifact");
-      const bytes = readLocalFile(path.join(stored.root, "bundle.json"), { maximum: limits.component });
+      const bytes = readImmutableLocalFile(path.join(stored.root, "bundle.json"), { maximum: limits.component });
       if (digest(bytes) !== parent.sha256) throw new ReviewFailure("invalid_artifact");
       if (parent === bundle.parents[0]) {
         const left = JSON.parse(bytes);
@@ -144,7 +144,7 @@ export class ArtifactStore {
     this.#check(); const identity = this.#bundles.get(id);
     if (!identity) throw new ReviewFailure("invalid_request");
     try {
-      const bytes = readLocalFile(path.join(identity.root, "bundle.json"), { maximum: limits.component });
+      const bytes = readImmutableLocalFile(path.join(identity.root, "bundle.json"), { maximum: limits.component });
       if (digest(bytes) !== identity.sha256) throw new ReviewFailure("invalid_artifact");
       const bundle = validate("bundle", parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
       if (bundle.bundle_id !== id) throw new ReviewFailure("invalid_artifact");
@@ -176,7 +176,7 @@ export class ArtifactStore {
     const storageKey = `report-${key}`, cached = this.#reports.get(key);
     if (cached) {
       for (const ref of cached.files) {
-        const bytes = readLocalFile(path.join(cached.root, ref.path), { maximum: ref.bytes });
+        const bytes = readImmutableLocalFile(path.join(cached.root, ref.path), { maximum: ref.bytes });
         if (bytes.length !== ref.bytes || digest(bytes) !== ref.sha256) throw new ReviewFailure("invalid_artifact");
       }
       return { bundle_id: id, private_refs: [{ kind: "report", absolute_path: path.join(cached.root, "index.html") }] };
@@ -184,7 +184,7 @@ export class ArtifactStore {
     const files = await render(entry);
     if (!files.has("index.html") || files.get("index.html").length > limits.report) throw new ReviewFailure("observation_limit");
     const record = await this.#publish("reports", storageKey, files, "index.html", (root) => {
-      for (const [name, bytes] of files) if (name !== "index.html" && digest(readLocalFile(path.join(root, name), { maximum: bytes.length })) !== (bytes instanceof FilePayload ? bytes.sha256 : digest(bytes))) throw new ReviewFailure("invalid_artifact");
+      for (const [name, bytes] of files) if (name !== "index.html" && digest(readImmutableLocalFile(path.join(root, name), { maximum: bytes.length })) !== (bytes instanceof FilePayload ? bytes.sha256 : digest(bytes))) throw new ReviewFailure("invalid_artifact");
     });
     this.#reports.set(key, record);
     return { bundle_id: id, private_refs: [{ kind: "report", absolute_path: path.join(record.root, "index.html") }] };

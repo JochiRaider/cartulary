@@ -3,11 +3,11 @@ package performancefixture
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 type keyVectors struct {
@@ -22,7 +22,8 @@ type keyVectors struct {
 
 func TestSnapshotKeyMatchesCrossLanguageVectors(t *testing.T) {
 	t.Parallel()
-	body, err := os.ReadFile(filepath.Join("..", "..", "..", "tools", "performance_fixture_snapshot_key_vectors.json"))
+	//cartulary:reads tools/performance_fixture_snapshot_key_vectors.json
+	body, err := os.ReadFile(checkout.Path(t, "tools/performance_fixture_snapshot_key_vectors.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

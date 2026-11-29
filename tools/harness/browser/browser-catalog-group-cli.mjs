@@ -29,7 +29,7 @@ import { runPrivateCapturedProcess } from "../runtime/private-child-process.mjs"
 import { enforcePrivateProcessUmask } from "../runtime/private-process.mjs";
 import { loadTestCatalog, playwrightLeafTitle, playwrightSelection } from "../test-catalog/index.mjs";
 import { resolveBrowserBatchPartition } from "./browser-batch-manifest.mjs";
-import { readLocalFile, removePrivateFile, removePrivateTree } from "../runtime/secure-local-files.mjs";
+import { removePrivateFile, removePrivateTree, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { publishRowResult } from "../execution/runners/row-results.mjs";
 import { browserCohort, playwrightFailureArguments } from "./browser-cohorts.mjs";
 import { attachmentAssignments } from "./browser-session-evidence.mjs";
@@ -148,8 +148,8 @@ function executionTarget(group) {
 }
 
 function readPlaywrightReport(reportPath) {
-  return parseStrictJSON(readLocalFile(reportPath, {
-    maximum: playwrightReportMaximumBytes, privateFile: false, allowReplacement: true,
+  return parseStrictJSON(readReplacedLocalFile(reportPath, {
+    maximum: playwrightReportMaximumBytes, privateFile: false,
   }).toString("utf8"));
 }
 

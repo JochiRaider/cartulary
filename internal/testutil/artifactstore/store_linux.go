@@ -149,17 +149,18 @@ func (s Store) Holds(p Producer, name, path string) bool {
 	return false
 }
 
-// memoKeyer is a producer whose key can come from a memo of what its
-// commands report, kept in the store (P6-5).
-type memoKeyer interface {
-	MemoKey(directory string) (string, error)
+// keptKeyer is a producer whose key asks the Go command and can take its
+// kept answers instead (P6-5). The package provider owns the answers and
+// their validity; the store only says where they are kept.
+type keptKeyer interface {
+	KeptKey(directory string) (string, error)
 }
 
-// key is p's key, through its memo unless the caller disables or overrides
-// the store.
+// key is p's key, from the Go command's kept answers unless the caller
+// disables or overrides the store.
 func (s Store) key(p Producer, controls Controls) (string, error) {
-	if memo, ok := p.(memoKeyer); ok && !controls.Disable && !controls.Force {
-		return memo.MemoKey(s.path("memo"))
+	if kept, ok := p.(keptKeyer); ok && !controls.Disable && !controls.Force {
+		return kept.KeptKey(s.path("go-command"))
 	}
 	return p.Key()
 }
@@ -408,13 +409,6 @@ func current(view string, mode fs.FileMode, digest string) bool {
 // at most limit entries in all, so a build never waits on a long sweep.
 func (s Store) Collect(now time.Time, maxAge time.Duration, limit int) (int, error) {
 	removed := 0
-	// A memo unused for maxAge goes; a used one is touched.
-	memos, _ := filepath.Glob(s.path("memo", "*", "*.json"))
-	for _, name := range memos {
-		if info, err := os.Stat(name); err == nil && now.Sub(info.ModTime()) > maxAge && removed < limit && os.Remove(name) == nil {
-			removed++
-		}
-	}
 	referenced := map[string]bool{}
 	records, _ := filepath.Glob(s.path("keys", "*", "*.json"))
 	for _, name := range records {

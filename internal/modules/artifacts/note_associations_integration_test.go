@@ -22,10 +22,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 type associationEvidenceRows interface {
@@ -83,20 +84,20 @@ func TestNoteAssociationResource(t *testing.T) {
 	t.Run("contextual source deletion admission", exerciseContextualNoteSourceLock)
 	t.Run("contextual writers share source", exerciseContextualNoteWriterOverlap)
 	ctx := context.Background()
-	h := appsupport.StartStore(t, "note-association-resource")
+	h := storesupport.StartStore(t, "note-association-resource")
 	actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "note-association@example.test", DisplayName: "Notes owner"})
-	incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "association-incident", "IR-NOTE-ASSOCIATION", "Associations")
+	incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "association-incident", "IR-NOTE-ASSOCIATION", "Associations")
 	observedDB := &associationConnectionObserver{DB: h.DB}
 	t.Cleanup(func() {
 		if escaped := observedDB.escaped.Load(); escaped != 0 {
 			t.Errorf("%d pool reads escaped an open mutation transaction", escaped)
 		}
 	})
-	f, err := workbookassembly.NewArtifactMutationContribution(observedDB, conflicttest.NewCodec("associations"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), appsupport.ArtifactProjectionRows(h.DB), appsupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
+	f, err := workbookassembly.NewArtifactMutationContribution(observedDB, conflicttest.NewCodec("associations"), revisionsupport.MustAppender(t), revisionsupport.MustConflictFieldResolver(t), workbooksupport.ArtifactProjectionRows(h.DB), workbooksupport.LinkProjectionRows(h.DB), collaborationsupport.NewRecordChangedAppender())
 	if err != nil {
 		t.Fatal(err)
 	}
-	o, err := artifacts.NewNoteAssociations(f, admission.NewChecker(h.DB), links.NewStore(), associationTestRows{appsupport.EvidenceProjectionRows(h.DB)})
+	o, err := artifacts.NewNoteAssociations(f, admission.NewChecker(h.DB), links.NewStore(), associationTestRows{workbooksupport.EvidenceProjectionRows(h.DB)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +190,7 @@ func TestNoteAssociationResource(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = evidenceTx.Rollback(ctx) }()
-	if err := appsupport.EvidenceProjectionRows(h.DB).RefreshEvidenceTx(ctx, evidenceTx, evidence); err != nil {
+	if err := workbooksupport.EvidenceProjectionRows(h.DB).RefreshEvidenceTx(ctx, evidenceTx, evidence); err != nil {
 		t.Fatal(err)
 	}
 	if err := evidenceTx.Commit(ctx); err != nil {
@@ -224,7 +225,7 @@ func TestNoteAssociationResource(t *testing.T) {
 		t.Fatal("stale version accepted")
 	}
 
-	foreignIncident := appsupport.CreateIncidentInStore(t, h.DB, actor, "association-foreign", "IR-NOTE-FOREIGN", "Foreign")
+	foreignIncident := storesupport.CreateIncidentInStore(t, h.DB, actor, "association-foreign", "IR-NOTE-FOREIGN", "Foreign")
 	foreign := seedLinkedNoteSource(t, h, foreignIncident.ID, actor.ID, "host", now)
 	deleted := seedLinkedNoteSource(t, h, incident.ID, actor.ID, "host", now)
 	if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, deleted, now, actor.ID); err != nil {
@@ -241,16 +242,16 @@ func TestNoteAssociationResource(t *testing.T) {
 	if _, err := o.Apply(ctx, command(artifacts.NoteAssociationSource, result.RowVersion, "duplicate-source", add(source))); !errors.Is(err, artifacts.ErrClientTxnConflict) {
 		t.Fatalf("divergent replay: %v", err)
 	}
-	appsupport.RequireLinksPortableRoundTrip(t, h.DB, incident.ID, actor.ID)
+	workbooksupport.RequireLinksPortableRoundTrip(t, h.DB, incident.ID, actor.ID)
 	projectionTx, err := h.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = projectionTx.Rollback(ctx) }()
-	if err := appsupport.ArtifactProjectionRows(h.DB).RefreshArtifactTx(ctx, projectionTx, note.RecordID); err != nil {
+	if err := workbooksupport.ArtifactProjectionRows(h.DB).RefreshArtifactTx(ctx, projectionTx, note.RecordID); err != nil {
 		t.Fatal(err)
 	}
-	rebuilt, err := appsupport.ArtifactProjectionRows(h.DB).LoadArtifactTx(ctx, projectionTx, artifacts.NotesViewSchemaID, note.RecordID)
+	rebuilt, err := workbooksupport.ArtifactProjectionRows(h.DB).LoadArtifactTx(ctx, projectionTx, artifacts.NotesViewSchemaID, note.RecordID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +307,7 @@ func TestNoteAssociationResource(t *testing.T) {
 		t.Fatalf("revoked page read: %v", err)
 	}
 	t.Run("paging counts only eligible counterparts", func(t *testing.T) {
-		pagingIncident := appsupport.CreateIncidentInStore(t, h.DB, actor, "association-paging", "IR-NOTE-PAGING", "Paging")
+		pagingIncident := storesupport.CreateIncidentInStore(t, h.DB, actor, "association-paging", "IR-NOTE-PAGING", "Paging")
 		createArtifact := func(view, txn string, fields map[string]any) uuid.UUID {
 			t.Helper()
 			created, err := f.Create(ctx, artifacts.CreateCommand{ActorUserID: actor.ID, IncidentID: pagingIncident.ID, Admission: mustArtifactCreateAdmission(t, view, txn, fields, nil), RequestID: txn, Now: now})

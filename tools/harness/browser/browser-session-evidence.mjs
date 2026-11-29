@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { readBootClock } from "../runtime/boot-clock.mjs";
 import { createHash } from "node:crypto";
 import {
@@ -287,7 +287,7 @@ function writeServiceAdmission() {
   const serviceLease = process.env.CARTULARY_TEST_SERVICES_BINDING_LEASE || path.join(privateRoot,"test-services",identityEnv("CARTULARY_TEST_SUITE_ID"),"service-lease.json");
   const relative=path.relative(privateRoot,serviceLease);
   if (!path.isAbsolute(serviceLease) || relative.startsWith("..") || !relative) throw new Error("service binding escapes native owner");
-  const activeLease = JSON.parse(readLocalFile(serviceLease, {maximum:1048576}));
+  const activeLease = JSON.parse(readReplacedLocalFile(serviceLease, {maximum:1048576}));
   if (
     activeLease.schema_id !== "cartulary.test_services.lease.v3" ||
     activeLease.suite_id !== scope.suite_id ||

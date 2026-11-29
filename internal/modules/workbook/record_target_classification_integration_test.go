@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 // TestWorkbookRecordTargetClassification_Integration verifies AC-614's first
@@ -47,9 +47,9 @@ func TestWorkbookRecordTargetClassification_Integration(t *testing.T) {
 	snapshot := func(recordID uuid.UUID) effects {
 		t.Helper()
 		return effects{
-			changeSets: appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID),
-			receipts:   appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, recordID.String()),
-			version:    appsupport.QueryCount(t, harness.DB, `SELECT COALESCE(max(row_version), 0) FROM records WHERE record_id = $1`, recordID),
+			changeSets: storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID),
+			receipts:   storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, recordID.String()),
+			version:    storesupport.QueryCount(t, harness.DB, `SELECT COALESCE(max(row_version), 0) FROM records WHERE record_id = $1`, recordID),
 		}
 	}
 	// requireRejected sends the request and requires the error envelope with no
@@ -107,7 +107,7 @@ func TestWorkbookRecordTargetClassification_Integration(t *testing.T) {
 				body[key] = value
 			}
 			created := requireWorkbookCreate(t, harness, login, incidentID, owner.view, body)["row"].(map[string]any)
-			recordID := appsupport.MustUUID(t, created["record_id"].(string))
+			recordID := storesupport.MustUUID(t, created["record_id"].(string))
 			requireWorkbookPatch(t, harness, login, recordID, map[string]any{
 				"view_schema_id": owner.view, "base_row_version": 1, "client_txn_id": prefix + "-saved",
 				"changes": []map[string]any{{"field_key": owner.field, "value": "Saved " + owner.name}},
@@ -146,7 +146,7 @@ func TestWorkbookRecordTargetClassification_Integration(t *testing.T) {
 			"client_txn_id": "rtc-indicator-create", "indicator.indicator_type": "domain_name",
 			"indicator.value_kind": "atomic", "indicator.display_value": "classification.example.test",
 		})["row"].(map[string]any)
-		indicatorID := appsupport.MustUUID(t, indicator["record_id"].(string))
+		indicatorID := storesupport.MustUUID(t, indicator["record_id"].(string))
 		requireRejected(t, "live indicator patch", indicatorID, http.StatusNotFound, "incident_not_found", func() *http.Response {
 			return patch(indicatorID, "cartulary.view.indicators.v1", "indicator.display_value", 1, "rtc-indicator-live")
 		})
@@ -184,7 +184,7 @@ func TestWorkbookRecordTargetClassification_Integration(t *testing.T) {
 	}
 	t.Run("deleted precedes the incident lifecycle and a stale version", func(t *testing.T) {
 		live := CreateNote(t, harness, login, incidentID, "rtc-closed-live", "Live before close", "Live body")
-		liveID := appsupport.MustUUID(t, live["record_id"].(string))
+		liveID := storesupport.MustUUID(t, live["record_id"].(string))
 		if _, err := harness.DB.ExecContext(context.Background(), `UPDATE incidents SET status = 'closed', closed_at = now() WHERE id = $1`, incidentID); err != nil {
 			t.Fatalf("close incident: %v", err)
 		}

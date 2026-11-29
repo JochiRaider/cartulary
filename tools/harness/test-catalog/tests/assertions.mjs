@@ -5,8 +5,8 @@ import fs, { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, read
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createRowSelectorResolver, discoverRunnerSources, playwrightSelection, validatePostgresFixturePolicy } from "../../test-support/owner-fixtures.mjs";
-import { buildSourceSnapshot, loadSelectedTestRows, loadTestCatalog } from "../index.mjs";
+import { createRowSelectorResolver, discoverRunnerSources, loadSelectedTestRows, playwrightSelection, validatePostgresFixturePolicy } from "../../test-support/owner-fixtures.mjs";
+import { buildSourceSnapshot, loadTestCatalog } from "../index.mjs";
 import { HarnessConfigError } from "../../contract/index.mjs";
 export function assertSourceSnapshotIdentity() {
   const root = mkdtempSync(path.join(tmpdir(), "cartulary-source-identity."));
@@ -148,13 +148,13 @@ export function assertSourceSnapshotIdentity() {
     rmSync(root, { recursive: true, force: true });
   }
 }
-export function assertPrivateRowSelection(context) {
+export function assertSelectedRowResolution(context) {
   const catalog = context.catalog;
   const selected = ["go", "vitest", "shell"].map((runner) => catalog.rows.find((row) => row.runner === runner));
   assert.deepEqual(loadSelectedTestRows(context.root, selected.map((row) => row.row_id).reverse()), [...selected].sort((left, right) => left.row_id < right.row_id ? -1 : 1));
   // All metadata is real and complete. Only the selected Go source exists, so
-  // full preflight must fail while a private selected-source recheck can pass.
-  const fixture = mkdtempSync(path.join(tmpdir(), "cartulary-private-row-selection."));
+  // full preflight must fail while resolving the selected rows can pass.
+  const fixture = mkdtempSync(path.join(tmpdir(), "cartulary-selected-row-resolution."));
   const copy = (relative) => {
     const destination = path.join(fixture, relative);
     mkdirSync(path.dirname(destination), { recursive: true });
@@ -257,7 +257,7 @@ export function assertPrivateRowSelection(context) {
     write(familyPath, family);
     assert.throws(() => load([row.row_id, overlapping.row_id]), /selector overlaps/u);
     overlapping.selector = oldSelector;
-    // Unselected malformed metadata remains a hard failure at the child boundary.
+    // Malformed metadata of a row outside the selection remains a hard failure.
     overlapping.runtime_profile_id = "unknown_profile";
     write(familyPath, family);
     assert.throws(() => load(), /runtime_profile_id/u);

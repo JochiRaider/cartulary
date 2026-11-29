@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { borrowRuntime } from "./session-client.mjs";
-import { atomicLocalFile, readLocalFile } from "./secure-local-files.mjs";
+import { atomicLocalFile, readImmutableLocalFile, readReplacedLocalFile } from "./secure-local-files.mjs";
 import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
 
 export const executionEnabledKey = "CARTULARY_HARNESS_EXECUTION_ENABLED";
@@ -27,7 +27,7 @@ function channel(repoRoot, environment) {
 // without a shared append stream, daemon, lock recovery or unbounded directory.
 export function executionObservation({ repoRoot, environment }, initial) {
   let file, root, limits, processProof;
-  const open = () => readLocalFile(path.join(root, "open"), { maximum: 8 }).toString("utf8") === "1\n";
+  const open = () => readReplacedLocalFile(path.join(root, "open"), { maximum: 8 }).toString("utf8") === "1\n";
   const write = (record, proof) => {
     if (!file) return;
     try {
@@ -40,7 +40,7 @@ export function executionObservation({ repoRoot, environment }, initial) {
   try {
     if (environment[executionEnabledKey] !== "1") return { update() {} };
     root = channel(repoRoot, environment);
-    limits = parseStrictJSON(readLocalFile(path.join(root, "limits.json")).toString("utf8"));
+    limits = parseStrictJSON(readImmutableLocalFile(path.join(root, "limits.json")).toString("utf8"));
     if (!Number.isInteger(limits.maximum_execution_records) || limits.maximum_execution_records < 1 || limits.maximum_execution_records > 4096 || limits.maximum_record_bytes !== 65536) throw new Error("invalid execution limits");
     if (!open()) return { update() {} };
     const beginning = encodeObservation(initial, limits.maximum_record_bytes);
@@ -62,8 +62,8 @@ export function resumeExecutionObservation({ repoRoot, environment }, token) {
     try {
       if (environment[executionEnabledKey] !== "1" || !/^slot-[0-9]{1,4}$/u.test(token?.slot) || token.ref !== record.ref) return;
       const root = channel(repoRoot, environment), file = path.join(root, token.slot);
-      if (readLocalFile(path.join(root, "open")).toString("utf8") !== "1\n") return;
-      const previous = parseStrictJSON(readLocalFile(file).toString("utf8"));
+      if (readReplacedLocalFile(path.join(root, "open")).toString("utf8") !== "1\n") return;
+      const previous = parseStrictJSON(readReplacedLocalFile(file).toString("utf8"));
       if (previous.ref !== token.ref || previous.outcome !== "incomplete") return;
       atomicLocalFile(file, encodeObservation(record, 65536), { replace: true, maximumReplacementBytes: 65536 });
     } catch { /* Preserve the incomplete beginning on optional publication loss. */ }

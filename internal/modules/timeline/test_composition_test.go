@@ -7,8 +7,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/timelineassembly"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func newTestTimelineBundle(
@@ -29,7 +29,7 @@ func newTestTimelineComposition(
 	t.Helper()
 	revisionComposition := revisionsupport.MustComposition(t)
 	projections := mustBuildProjectionRuntime(t, pool)
-	evidenceOwner := appsupport.NewEvidenceSourceRuntimeForTimeline(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntimeForTimeline(
 		pool,
 		conflictTokens,
 		revisionComposition.Runtime.Appender(),

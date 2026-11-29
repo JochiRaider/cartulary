@@ -12,20 +12,22 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestHandleIssueEmptyBodyNonIdempotent_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-handle-issue", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-handle-issue", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-handle-issue-incident",
 		"incident_key":  "evidence_lifecycle-handle-issue",
 		"title":         "Evidence handle issue",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	recordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 	payload := []byte("evidence_lifecycle handle issue")
@@ -53,7 +55,7 @@ func TestHandleIssueEmptyBodyNonIdempotent_Unit(t *testing.T) {
 	}
 
 	issuedAt := time.Now().UTC().Add(time.Minute).Truncate(time.Second)
-	httptestx.SetClockFixed(t, harness.Server, issuedAt)
+	appserver.SetClockFixed(t, harness.Server, issuedAt)
 	firstPreview := issueEvidenceHandle(t, harness, login, recordID, "preview-handle")
 	secondPreview := issueEvidenceHandle(t, harness, login, recordID, "preview-handle")
 	firstDownload := issueEvidenceHandle(t, harness, login, recordID, "download-handle")
@@ -84,14 +86,14 @@ func TestHandleIssueEmptyBodyNonIdempotent_Unit(t *testing.T) {
 }
 
 func TestDownloadDispositionFallback_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-disposition", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-disposition", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-disposition-incident",
 		"incident_key":  "evidence_lifecycle-disposition",
 		"title":         "Evidence disposition",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	sanitizedRecordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, sanitizedRecordID)
@@ -124,14 +126,14 @@ func TestDownloadDispositionFallback_Unit(t *testing.T) {
 }
 
 func TestSanitizeFilenameRemovesNUL_Unit(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-disposition-nul", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-disposition-nul", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-evidence_lifecycle-disposition-nul-incident",
 		"incident_key":  "evidence_lifecycle-disposition-nul",
 		"title":         "Evidence disposition NUL",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	recordID := uuid.New()
 	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)

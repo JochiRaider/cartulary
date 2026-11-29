@@ -29,6 +29,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/routetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -38,7 +39,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/lifecyclecontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestCreatePatchReplayAndRollback_Integration(t *testing.T) {
@@ -1900,10 +1903,10 @@ func TestTimelineTimeConversionProfile(t *testing.T) {
 	})
 }
 
-func startServer(t testing.TB, runtime *appsupport.Runtime, prefix string) (*httptestx.Server, *sql.DB, *appsupport.ServerHarness) {
+func startServer(t testing.TB, runtime *appsupport.Runtime, prefix string) (*appserver.Server, *sql.DB, *appsupport.ServerHarness) {
 	t.Helper()
 
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled})
 	return harness.Server, harness.DB, harness
 }
 
@@ -1923,7 +1926,7 @@ func timelineFacadeWithCollaboratorMutation(t testing.TB, harness *appsupport.Se
 
 	projections := mustBuildProjectionRuntime(t, harness.Pool)
 	conflictTokens := conflicttest.NewCodec("timeline")
-	evidenceOwner := appsupport.NewEvidenceSourceRuntimeForTimeline(
+	evidenceOwner := workbooksupport.NewEvidenceSourceRuntimeForTimeline(
 		harness.Pool,
 		conflictTokens,
 		harness.Revisions.Appender(),
@@ -1964,25 +1967,25 @@ func loadTimelineTestUser(t testing.TB, harness *appsupport.ServerHarness, userI
 	return user
 }
 
-func createIncident(t testing.TB, server *httptestx.Server, admin authcookietest.AuthCookies, body map[string]any) map[string]any {
+func createIncident(t testing.TB, server *appserver.Server, admin authcookietest.AuthCookies, body map[string]any) map[string]any {
 	t.Helper()
 
 	return incidentscenariotest.CreateIncident(t, server, admin, body)
 }
 
-func createTimelineRow(t testing.TB, server *httptestx.Server, incidentID string, admin authcookietest.AuthCookies, body map[string]any) map[string]any {
+func createTimelineRow(t testing.TB, server *appserver.Server, incidentID string, admin authcookietest.AuthCookies, body map[string]any) map[string]any {
 	t.Helper()
 
 	return routetest.CreateRow(t, server, admin, incidentID, body)
 }
 
-func createMembership(t testing.TB, server *httptestx.Server, incidentID string, userID string, email string, role string, admin authcookietest.AuthCookies) {
+func createMembership(t testing.TB, server *appserver.Server, incidentID string, userID string, email string, role string, admin authcookietest.AuthCookies) {
 	t.Helper()
 
 	incidentscenariotest.CreateMembershipForUser(t, server, admin, incidentID, userID, email, role)
 }
 
-func updateMembershipRole(t testing.TB, server *httptestx.Server, incidentID string, userID string, baseVersion int, role string, admin authcookietest.AuthCookies) {
+func updateMembershipRole(t testing.TB, server *appserver.Server, incidentID string, userID string, baseVersion int, role string, admin authcookietest.AuthCookies) {
 	t.Helper()
 
 	incidentscenariotest.UpdateMembershipRole(t, server, admin, incidentID, userID, baseVersion, role)
@@ -2029,13 +2032,13 @@ func requireRejectedMutationStable(t testing.TB, db *sql.DB, incidentID string, 
 	return body
 }
 
-func queryTimelineEnvelope(t testing.TB, server *httptestx.Server, incidentID string, login authcookietest.AuthCookies) map[string]any {
+func queryTimelineEnvelope(t testing.TB, server *appserver.Server, incidentID string, login authcookietest.AuthCookies) map[string]any {
 	t.Helper()
 
 	return workbookscenariotest.QueryViewEnvelope(t, server.HTTP.URL, incidentID, timeline.TimelineViewSchemaID, login)
 }
 
-func queryTimelineRows(t testing.TB, server *httptestx.Server, incidentID string, login authcookietest.AuthCookies) []map[string]any {
+func queryTimelineRows(t testing.TB, server *appserver.Server, incidentID string, login authcookietest.AuthCookies) []map[string]any {
 	t.Helper()
 
 	return workbookscenariotest.QueryViewRows(t, server.HTTP.URL, incidentID, timeline.TimelineViewSchemaID, login)
@@ -2050,7 +2053,7 @@ func findRow(t testing.TB, rows []map[string]any, recordID string) map[string]an
 func mustUUID(t testing.TB, raw string) uuid.UUID {
 	t.Helper()
 
-	return appsupport.MustUUID(t, raw)
+	return storesupport.MustUUID(t, raw)
 }
 
 func queryCount(t testing.TB, db *sql.DB, query string, args ...any) int {

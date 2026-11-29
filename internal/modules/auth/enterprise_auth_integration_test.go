@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/auditassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -230,13 +231,13 @@ func TestEnterpriseAuthProviderOIDC_Integration(t *testing.T) {
 	requireNoSessionCookie(t, mismatchResp)
 
 	issuedAt := time.Now().UTC().Truncate(time.Microsecond)
-	httptestx.SetClockFixed(t, server, issuedAt)
+	appserver.SetClockFixed(t, server, issuedAt)
 	expiredBegin := beginEnterpriseAuth(t, server, "corp-oidc")
 	if !expiredBegin.expiresAt.After(issuedAt) || expiredBegin.expiresAt.After(issuedAt.Add(10*time.Minute)) {
 		t.Fatal("enterprise transaction expiry must be positive and no later than ten minutes after creation")
 	}
 	expiredURL := parseEnterpriseRedirect(t, expiredBegin.redirectURL)
-	httptestx.SetClockFixed(t, server, expiredBegin.expiresAt)
+	appserver.SetClockFixed(t, server, expiredBegin.expiresAt)
 	expiredResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, oidcCallbackURL(server, "corp-oidc", expiredURL.Query().Get("state"), expiredURL.Query().Get("nonce"), "valid-code", "Subject-Exact-001"), nil, httptestx.WithCookies(expiredBegin.cookie))
 	requireErrorReason(t, expiredResp, http.StatusConflict, "enterprise_auth_transaction_rejected", "expired")
 	requireNoSessionCookie(t, expiredResp)
@@ -463,13 +464,13 @@ func TestEnterpriseSAMLACS_Integration(t *testing.T) {
 	requireNoSessionCookie(t, providerMismatchResp)
 
 	issuedAt := time.Now().UTC().Truncate(time.Microsecond)
-	httptestx.SetClockFixed(t, server, issuedAt)
+	appserver.SetClockFixed(t, server, issuedAt)
 	expiredBegin := beginEnterpriseAuth(t, server, "corp-saml")
 	if !expiredBegin.expiresAt.After(issuedAt) || expiredBegin.expiresAt.After(issuedAt.Add(10*time.Minute)) {
 		t.Fatal("enterprise transaction expiry must be positive and no later than ten minutes after creation")
 	}
 	expiredURL := parseEnterpriseRedirect(t, expiredBegin.redirectURL)
-	httptestx.SetClockFixed(t, server, expiredBegin.expiresAt)
+	appserver.SetClockFixed(t, server, expiredBegin.expiresAt)
 	expiredACS := doForm(t, server.HTTP.URL+"/api/v1/auth/saml/corp-saml/acs", url.Values{
 		"RelayState":   []string{expiredURL.Query().Get("RelayState")},
 		"SAMLResponse": []string{assertion},
@@ -1019,12 +1020,12 @@ RETURNING id::text
 	return bindingID
 }
 
-func beginEnterpriseAuth(t testing.TB, server *httptestx.Server, providerKey string) enterpriseBeginResult {
+func beginEnterpriseAuth(t testing.TB, server *appserver.Server, providerKey string) enterpriseBeginResult {
 	t.Helper()
 	return beginEnterpriseAuthWithBody(t, server, providerKey, map[string]any{})
 }
 
-func beginEnterpriseAuthWithBody(t testing.TB, server *httptestx.Server, providerKey string, body map[string]any) enterpriseBeginResult {
+func beginEnterpriseAuthWithBody(t testing.TB, server *appserver.Server, providerKey string, body map[string]any) enterpriseBeginResult {
 	t.Helper()
 	resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/auth/providers/"+providerKey+"/begin", body)
 	responseBody := httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)
@@ -1049,7 +1050,7 @@ func parseEnterpriseRedirect(t testing.TB, rawURL string) *url.URL {
 	return parsed
 }
 
-func oidcCallbackURL(server *httptestx.Server, providerKey string, state string, nonce string, code string, subject string) string {
+func oidcCallbackURL(server *appserver.Server, providerKey string, state string, nonce string, code string, subject string) string {
 	query := url.Values{}
 	if state != "" {
 		query.Set("state", state)

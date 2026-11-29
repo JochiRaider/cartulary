@@ -19,6 +19,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/bootstrap"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
@@ -95,11 +96,12 @@ func Build(
 		return BuildArtifact{}, fmt.Errorf("open performance fixture template: %w", err)
 	}
 	closePool := func() { pool.Close() }
-	repoRoot, err := suiteservices.FindRepoRoot()
+	repoRoot, err := checkout.Find()
 	if err != nil {
 		closePool()
 		return BuildArtifact{}, fmt.Errorf("resolve performance fixture repository root: %w", err)
 	}
+	//cartulary:reads configs/dev/bootstrap-admin.json
 	bootstrapManifest := filepath.Join(repoRoot, "configs", "dev", "bootstrap-admin.json")
 	if err := bootstrap.Preflight(ctx, bootstrap.Settings{ManifestPath: bootstrapManifest}, pool); err != nil {
 		closePool()

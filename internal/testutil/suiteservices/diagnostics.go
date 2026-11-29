@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -113,8 +114,16 @@ type ServiceScope struct {
 	Extensions          map[string]any       `json:"extensions,omitempty"`
 }
 
-const ObjectStoreReadinessExtensionKey = "cartulary.object_store_readiness"
+const (
+	ObjectStoreReadinessExtensionKey     = "cartulary.object_store_readiness"
+	ObjectStoreReadinessDiagnosticSchema = "cartulary.object_store_readiness_diagnostic.v2"
+)
 
+// ObjectStoreReadinessDiagnostic is the bounded evidence of an object-store
+// readiness failure. CleanupOutcome is the probe object and namespace;
+// LaneCleanupOutcome is an owned lane's container. StoreContact says whether
+// the client ever obtained a connection to the endpoint, and StoreListener
+// whether a socket listened on the store's port inside an owned container.
 type ObjectStoreReadinessDiagnostic struct {
 	SchemaID            string         `json:"schema_id"`
 	Phase               string         `json:"phase"`
@@ -125,8 +134,11 @@ type ObjectStoreReadinessDiagnostic struct {
 	ElapsedMS           int64          `json:"elapsed_ms"`
 	CleanupOutcome      string         `json:"cleanup_outcome"`
 	CauseCounts         map[string]int `json:"cause_counts"`
+	StoreContact        string         `json:"store_contact"`
+	LaneCleanupOutcome  string         `json:"lane_cleanup_outcome,omitempty"`
 	ContainerState      string         `json:"container_state,omitempty"`
 	HealthState         string         `json:"health_state,omitempty"`
+	StoreListener       string         `json:"store_listener,omitempty"`
 	ExitCode            *int           `json:"exit_code,omitempty"`
 	OOMKilled           *bool          `json:"oom_killed,omitempty"`
 }
@@ -299,6 +311,27 @@ var journalState = struct {
 
 var producerIdentity = currentProducerIdentity()
 
+// journalEventSchema identifies a journal record. v3 places each journal
+// under its target: journals/<target>/<producer>.ndjson (G79).
+const journalEventSchema = "cartulary.test_services.journal_event.v3"
+
+// journalDefaultTarget holds the events of a producer that names no target.
+const journalDefaultTarget = "test-services"
+
+var journalTargetName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$`)
+
+// journalTarget names the target an event belongs to: the one the event
+// states, else the producer's own. A target summary reads only its own
+// target's journals, so another target's journal cannot fail it.
+func journalTarget(env map[string]string, event Event) string {
+	for _, candidate := range []string{stringDetail(event.Details, "target"), LookupEnvValue(env, TargetEnv)} {
+		if candidate = strings.TrimSpace(candidate); journalTargetName.MatchString(candidate) {
+			return candidate
+		}
+	}
+	return journalDefaultTarget
+}
+
 func RecordEvent(env map[string]string, event Event) error {
 	suiteDir, ok, err := ResolveSuiteArtifactDir(env)
 	if err != nil || !ok {
@@ -314,11 +347,11 @@ func RecordEvent(env map[string]string, event Event) error {
 	if event.PID == 0 {
 		event.PID = os.Getpid()
 	}
-	event.SchemaID = "cartulary.test_services.journal_event.v2"
+	event.SchemaID = journalEventSchema
 	event.ProducerID = producerIdentity
 	event = sanitizeEvent(event)
 
-	journalDir := filepath.Join(suiteDir, "journals")
+	journalDir := filepath.Join(suiteDir, "journals", journalTarget(env, event))
 	if err := os.MkdirAll(journalDir, 0o700); err != nil {
 		return fmt.Errorf("create suite-service journal dir: %w", err)
 	}
@@ -651,15 +684,16 @@ func objectStoreReadinessDiagnosticDetail(details map[string]any) (ObjectStoreRe
 	if err := decoder.Decode(&diagnostic); err != nil || ensureJSONEOF(decoder) != nil {
 		return ObjectStoreReadinessDiagnostic{}, true, errors.New("diagnostic is not a closed object")
 	}
-	if diagnostic.SchemaID != "cartulary.object_store_readiness_diagnostic.v1" ||
+	if diagnostic.SchemaID != ObjectStoreReadinessDiagnosticSchema ||
 		diagnostic.AttemptCount < 1 || diagnostic.AttemptCount > 10000 ||
 		diagnostic.AttemptTimeoutCount < 0 || diagnostic.AttemptTimeoutCount > 10000 ||
 		diagnostic.AttemptTimeoutCount > diagnostic.AttemptCount || diagnostic.ElapsedMS < 0 ||
 		diagnostic.ElapsedMS > 600000 ||
-		!memberOf(diagnostic.Phase, "initial_lane", "broker_namespace", "package_admission") ||
+		!memberOf(diagnostic.Phase, "first_contact", "initial_lane", "broker_namespace", "package_admission") ||
 		!memberOf(diagnostic.Stage, "list", "create_namespace", "put", "head", "delete", "delete_verify") ||
 		!memberOf(diagnostic.Outcome, "deadline_expired", "capability_rejected", "cancelled", "unavailable") ||
 		!memberOf(diagnostic.CleanupOutcome, "not_needed", "completed", "failed") ||
+		!memberOf(diagnostic.StoreContact, "made", "never") ||
 		len(diagnostic.CauseCounts) == 0 || len(diagnostic.CauseCounts) > 7 {
 		return ObjectStoreReadinessDiagnostic{}, true, errors.New("diagnostic fields are outside their closed bounds")
 	}
@@ -681,6 +715,17 @@ func objectStoreReadinessDiagnosticDetail(details map[string]any) (ObjectStoreRe
 	}
 	if diagnostic.HealthState != "" && !memberOf(diagnostic.HealthState, "healthy", "unhealthy", "starting", "none", "unavailable") {
 		return ObjectStoreReadinessDiagnostic{}, true, errors.New("diagnostic health_state is not recognized")
+	}
+	if diagnostic.LaneCleanupOutcome != "" && !memberOf(diagnostic.LaneCleanupOutcome, "completed", "failed") {
+		return ObjectStoreReadinessDiagnostic{}, true, errors.New("diagnostic lane_cleanup_outcome is not recognized")
+	}
+	if diagnostic.StoreListener != "" && !memberOf(diagnostic.StoreListener, "present", "absent", "unavailable") {
+		return ObjectStoreReadinessDiagnostic{}, true, errors.New("diagnostic store_listener is not recognized")
+	}
+	// A first-contact wait ends at contact and mutates nothing, so a failure of
+	// that phase can state neither.
+	if diagnostic.Phase == "first_contact" && (diagnostic.StoreContact != "never" || diagnostic.Stage != "list" || diagnostic.CleanupOutcome != "not_needed") {
+		return ObjectStoreReadinessDiagnostic{}, true, errors.New("diagnostic first_contact fields contradict the phase")
 	}
 	return diagnostic, true, nil
 }
@@ -724,10 +769,25 @@ func lastJournalSequence(path string, producerID string) (uint64, error) {
 
 func errorsIsNotExist(err error) bool { return err != nil && os.IsNotExist(err) }
 
+// readJournalEvents reads every target's journals of a suite. A journal that
+// sits outside a target directory comes from a session older than per-target
+// journals; it is rejected, never skipped, so no resource record is lost.
 func readJournalEvents(suiteDir string) ([]Event, error) {
-	paths, err := filepath.Glob(filepath.Join(suiteDir, "journals", "*.ndjson"))
-	if err != nil {
+	root := filepath.Join(suiteDir, "journals")
+	targets, err := os.ReadDir(root)
+	if err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("list suite-service journals: %w", err)
+	}
+	var paths []string
+	for _, target := range targets {
+		if !target.IsDir() {
+			return nil, fmt.Errorf("suite-service journal %s is outside a target directory; recreate the test-services session", filepath.Join(root, target.Name()))
+		}
+		journals, err := filepath.Glob(filepath.Join(root, target.Name(), "*.ndjson"))
+		if err != nil {
+			return nil, fmt.Errorf("list suite-service journals: %w", err)
+		}
+		paths = append(paths, journals...)
 	}
 	sort.Strings(paths)
 	events := make([]Event, 0)
@@ -796,7 +856,7 @@ func readJournal(path string, producerID string) ([]Event, error) {
 			return nil, fmt.Errorf("decode completed suite-service journal record %s: %w", path, err)
 		}
 		expected := uint64(len(events) + 1)
-		if event.SchemaID != "cartulary.test_services.journal_event.v2" || event.ProducerID != producerID || event.Sequence != expected {
+		if event.SchemaID != journalEventSchema || event.ProducerID != producerID || event.Sequence != expected {
 			return nil, fmt.Errorf("suite-service journal %s has invalid producer identity or sequence: got %s/%d, want %s/%d", path, event.ProducerID, event.Sequence, producerID, expected)
 		}
 		if event.Type == "" || event.PID < 1 {

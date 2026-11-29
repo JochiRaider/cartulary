@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -129,7 +130,7 @@ func assertFrozenReportingResumption(t *testing.T, capture *appsupport.CurrentCa
 	started := time.Now()
 	restarted := capture.RestoreServer(t, appsupport.ServerOptions{
 		Prefix: "frozen-reporting-source-unclaimed",
-		Env:    map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: httptestx.TestRouteModeDisabled,
+		Env:    map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: appserver.TestRouteModeDisabled,
 		ConfigureRuntime: func(options *server.Options) {
 			options.Now = func() time.Time { return retryAt.Add(time.Since(started)) }
 		},
@@ -207,7 +208,7 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 			late := fault == "revoked during release" || fault == "revoked during preview" || fault == "preparation changed during release"
 			var runner *jobs.Runner
 			target := deferred.RestoreServer(t, appsupport.ServerOptions{
-				Prefix: "frozen-reporting-rejection", Env: map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: httptestx.TestRouteModeDisabled,
+				Prefix: "frozen-reporting-rejection", Env: map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: appserver.TestRouteModeDisabled,
 				ConfigureRuntime: func(options *server.Options) {
 					observeTargetRunner(options, &runner)
 					options.Now = func() time.Time { return time.Now().UTC().Add(time.Hour) }
@@ -348,7 +349,7 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 				}
 				beforeJournal := journal(target)
 				target.Server.Close()
-				again := runtime.CaptureRestoreServer(t, target, appsupport.ServerOptions{Prefix: "retained-failure-journal", Env: map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: httptestx.TestRouteModeDisabled, ConfigureRuntime: func(options *server.Options) {
+				again := runtime.CaptureRestoreServer(t, target, appsupport.ServerOptions{Prefix: "retained-failure-journal", Env: map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: appserver.TestRouteModeDisabled, ConfigureRuntime: func(options *server.Options) {
 					options.Now = func() time.Time { return time.Now().UTC().Add(time.Hour) }
 				}})
 				defer again.Server.Close()
@@ -392,7 +393,7 @@ func assertFrozenReportingInputCorruption(t *testing.T, deferred *appsupport.Cur
 			renderer := &restoredReportingRuntime{started: make(chan struct{}, len(ids)), resume: resume}
 			var runner *jobs.Runner
 			target := deferred.RestoreServer(t, appsupport.ServerOptions{
-				Prefix: "frozen-reporting-corruption", Env: map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: httptestx.TestRouteModeDisabled,
+				Prefix: "frozen-reporting-corruption", Env: map[string]string{"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED": "false"}, TestRouteMode: appserver.TestRouteModeDisabled,
 				ConfigureRuntime: func(options *server.Options) {
 					observeTargetRunner(options, &runner)
 					options.Now = func() time.Time { return time.Now().UTC().Add(time.Hour) }

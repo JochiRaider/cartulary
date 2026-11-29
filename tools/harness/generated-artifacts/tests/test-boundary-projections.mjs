@@ -130,8 +130,8 @@ export function registerBoundariesTests() {
   });
   test("current_schema_presence: current harness schemas are present", async () => {
     for (const schema of [
-      "cartulary.harness_work_graph.v10.schema.json",
-      "cartulary.harness_runtime_plan.v10.schema.json",
+      "cartulary.harness_work_graph.v11.schema.json",
+      "cartulary.harness_runtime_plan.v12.schema.json",
       "cartulary.harness_run_manifest.v3.schema.json",
       "cartulary.harness_unit_event.v5.schema.json",
       "cartulary.harness_run_summary.v1.schema.json",
@@ -144,6 +144,8 @@ export function registerBoundariesTests() {
       "cartulary.harness_execution_context.v2.schema.json",
       "cartulary.harness_execution_context.v3.schema.json",
       "cartulary.harness_work_graph.v8.schema.json",
+      "cartulary.harness_work_graph.v10.schema.json",
+      "cartulary.harness_runtime_plan.v10.schema.json",
       "cartulary.harness_runtime_plan.v7.schema.json",
       "cartulary.harness_runtime_plan.v8.schema.json",
       "cartulary.harness_preparation_diagnostic.v1.schema.json",

@@ -13,7 +13,7 @@ import (
 )
 
 // GraphSchema is the work-graph document the planner writes.
-const GraphSchema = "cartulary.harness_work_graph.v10"
+const GraphSchema = "cartulary.harness_work_graph.v11"
 
 // Graph is a compiled work graph: units keyed by ID, every need resolved
 // inside the graph.
@@ -220,13 +220,21 @@ const (
 	ScopeAttached = "attached"
 )
 
-// RowBinding binds a catalog row to the unit that produces its evidence.
+// RowBinding binds a catalog row to the unit that produces its evidence and
+// says what the row selects there, so a row runner takes its rows from the
+// plan and never reads the catalog.
 type RowBinding struct {
 	RowID  string `json:"row_id"`
 	Runner string `json:"runner"`
-	// Selectors are a Go row's exact top-level tests: the runtime attributes
-	// the unit's test events to its rows by them.
+	// Selectors are the exact names the row selects, in its runner's terms:
+	// a Go row's top-level tests, a Vitest row's full titles, a shell row's
+	// one operation. Results are attributed to rows by them. A Playwright
+	// binding has none: a browser group is never reused and takes its
+	// selection from the catalog.
 	Selectors []string `json:"selectors,omitempty"`
+	// ProjectID and File locate a Vitest row's titles.
+	ProjectID string `json:"project_id,omitempty"`
+	File      string `json:"file,omitempty"`
 }
 
 // FailurePolicy says whether a unit's failure blocks the units that need it.

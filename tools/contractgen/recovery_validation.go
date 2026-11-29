@@ -704,6 +704,7 @@ func validateRecoveryCatalog(root string, catalog map[string]any) ([]string, err
 }
 
 func authoredMigrationTableNames(root string) ([]string, error) {
+	//cartulary:reads db/migrations
 	migrationRoot := filepath.Join(root, "db", "migrations")
 	entries, err := os.ReadDir(migrationRoot)
 	if err != nil {

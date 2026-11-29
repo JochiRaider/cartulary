@@ -405,6 +405,7 @@
           "TestProducerJournalIsBoundedAndRejectsCompletedCorruption",
           "TestProducerJournalRejectsSequenceGapsAndDuplicates",
           "TestProducerJournalRejectsSymlinkDestination",
+          "TestProducerJournalsSitUnderTheirTarget",
           "TestRecordLifecycleEventRejectsDuplicateChildAndTerminalMutation",
           "TestRecordLifecycleEventTracksConcurrentChildrenAndIllegalTransitions",
           "TestRecordLifecycleFailureEventWritesFailureFields",
@@ -440,6 +441,7 @@
       "selector": {
         "package": "./internal/testutil/testfailure",
         "tests": [
+          "TestAcquisitionEnvelopeKeepsTheFixtureClassAndReason",
           "TestDecodeReadsOnlyWhatEncodeWrites",
           "TestEncodeProducesBoundedMarkerWithoutDiagnosticText",
           "TestEnvelopeRejectsUnregisteredValues"

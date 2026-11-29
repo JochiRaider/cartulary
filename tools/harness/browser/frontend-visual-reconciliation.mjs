@@ -1,4 +1,4 @@
-import { readLocalFile, listLocalDirectory } from "../runtime/secure-local-files.mjs";
+import { listLocalDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { validateSchemaSync } from "../contract/index.mjs";
 import { playwrightLeafTitle } from "../test-catalog/index.mjs";
 import { createHash } from "node:crypto";
@@ -40,11 +40,11 @@ function repoRelative(root, value) {
 }
 
 function readJSON(file) {
-  return JSON.parse(readLocalFile(file, { maximum: 64 * 1024 * 1024, privateFile: false }).toString("utf8"));
+  return JSON.parse(readImmutableLocalFile(file, { maximum: 64 * 1024 * 1024, privateFile: false }).toString("utf8"));
 }
 
 function sha256File(file) {
-  return createHash("sha256").update(readLocalFile(file, { maximum: 64 * 1024 * 1024, privateFile: false })).digest("hex");
+  return createHash("sha256").update(readImmutableLocalFile(file, { maximum: 64 * 1024 * 1024, privateFile: false })).digest("hex");
 }
 
 function uniqueSorted(values) {

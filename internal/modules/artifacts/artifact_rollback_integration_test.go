@@ -16,15 +16,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestArtifactRollbackProviderExecutionMatrix(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "artifacts-rollback-execution")
+	harness := storesupport.StartStore(t, "artifacts-rollback-execution")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "artifact-rollback-owner@example.test", DisplayName: "Artifact Rollback Owner"})
 	childActor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "artifact-child-owner@example.test", DisplayName: "Artifact Child Owner"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,

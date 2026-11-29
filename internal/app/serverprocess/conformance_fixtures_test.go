@@ -20,9 +20,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -69,7 +71,7 @@ type conformanceEnv struct {
 func startConformanceEnv(t *testing.T, prefix string, incidentKey string) *conformanceEnv {
 	t.Helper()
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-" + incidentKey,
@@ -81,7 +83,7 @@ func startConformanceEnv(t *testing.T, prefix string, incidentKey string) *confo
 		harness:    harness,
 		login:      login,
 		actorID:    actorID,
-		incidentID: appsupport.MustUUID(t, incident["incident_id"].(string)),
+		incidentID: storesupport.MustUUID(t, incident["incident_id"].(string)),
 		operations: catalogOperationsByID(t),
 	}
 }
@@ -273,7 +275,7 @@ func (e *conformanceEnv) incidentPath() string {
 
 func (e *conformanceEnv) incidentVersion(t testing.TB) int64 {
 	t.Helper()
-	return int64(appsupport.QueryCount(t, e.harness.DB, `SELECT incident_version FROM incidents WHERE id = $1`, e.incidentID))
+	return int64(storesupport.QueryCount(t, e.harness.DB, `SELECT incident_version FROM incidents WHERE id = $1`, e.incidentID))
 }
 
 func (e *conformanceEnv) closeIncident() {
@@ -285,7 +287,7 @@ func (e *conformanceEnv) closeIncident() {
 
 func (e *conformanceEnv) version(recordID uuid.UUID) int64 {
 	e.t.Helper()
-	return int64(appsupport.QueryCount(e.t, e.harness.DB, `SELECT row_version FROM records WHERE record_id = $1`, recordID))
+	return int64(storesupport.QueryCount(e.t, e.harness.DB, `SELECT row_version FROM records WHERE record_id = $1`, recordID))
 }
 
 func (e *conformanceEnv) createRow(view string, fields map[string]any) map[string]any {
@@ -299,7 +301,7 @@ func (e *conformanceEnv) createRow(view string, fields map[string]any) map[strin
 
 func (e *conformanceEnv) createRecord(view string, fields map[string]any) uuid.UUID {
 	e.t.Helper()
-	return appsupport.MustUUID(e.t, e.createRow(view, fields)["record_id"].(string))
+	return storesupport.MustUUID(e.t, e.createRow(view, fields)["record_id"].(string))
 }
 
 func (e *conformanceEnv) timeline(text string) uuid.UUID {
@@ -385,7 +387,7 @@ func (e *conformanceEnv) unresolvedMention(label string) (sourceID uuid.UUID, me
 	if len(items) != 1 {
 		e.t.Fatalf("mention fixture %s captured %d host items", label, len(items))
 	}
-	return appsupport.MustUUID(e.t, row["record_id"].(string)),
+	return storesupport.MustUUID(e.t, row["record_id"].(string)),
 		entitytest.MentionIDFromItemRef(e.t, items[0].(map[string]any)["item_ref"].(string)),
 		e.host("mention-target-" + label)
 }
@@ -414,7 +416,7 @@ func (e *conformanceEnv) observation(sourceID uuid.UUID, field string, text stri
 	e.t.Helper()
 	request := e.manualObservation(sourceID, field, text)
 	created := e.require(http.MethodPost, "/api/v1/records/"+sourceID.String()+"/indicator-observations", request.body, http.StatusCreated)
-	return appsupport.MustUUID(e.t, created["observation"].(map[string]any)["observation_id"].(string))
+	return storesupport.MustUUID(e.t, created["observation"].(map[string]any)["observation_id"].(string))
 }
 
 func (e *conformanceEnv) stateInterval(indicatorID uuid.UUID, supportID uuid.UUID) conformanceRequest {

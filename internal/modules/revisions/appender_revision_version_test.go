@@ -9,16 +9,16 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 func exerciseAppenderRevisionVersions(t *testing.T) {
-	h := appsupport.StartStore(t, "append-revision-version")
+	h := storesupport.StartStore(t, "append-revision-version")
 	actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "append-version@example.test", DisplayName: "Append version"})
-	incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "append-version-incident", "IR-VERSION", "Append version")
+	incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "append-version-incident", "IR-VERSION", "Append version")
 	record := uuid.New()
 	entitytest.SeedHostRecord(t, h.DB, incident.ID, actor.ID, record, "Version one", "version-host", "", "")
 	appender := revisionsupport.MustComposition(t).Runtime.Appender()

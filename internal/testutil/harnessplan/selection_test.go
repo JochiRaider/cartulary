@@ -3,10 +3,12 @@ package harnessplan
 import (
 	"errors"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestCommandSelection(t *testing.T) {
-	inputs, err := Load(repositoryRoot(t))
+	inputs, err := Load(checkout.Root(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +48,7 @@ func TestCommandSelection(t *testing.T) {
 	})
 
 	t.Run("an unknown explicit selection is rejected", func(t *testing.T) {
-		model, err := Load(repositoryRoot(t))
+		model, err := Load(checkout.Root(t))
 		if err != nil {
 			t.Fatal(err)
 		}

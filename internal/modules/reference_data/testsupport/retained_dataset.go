@@ -9,14 +9,16 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // A retained qualification never constructs, renews or signs its subject. It
 // checks exact public identities before sending these bytes to the importer,
 // whose complete verification lifecycle supplies freshness admission at the
 // pinned trusted instant from RetainedReleaseClock (RP-REQ-282).
-func retainedDataset(t testing.TB, repositoryRoot, name, key, repository, class string, objects, relationships int64) (datasetFixture, packformat.Manifest) {
+func retainedDataset(t testing.TB, name, key, repository, class string, objects, relationships int64) (datasetFixture, packformat.Manifest) {
 	t.Helper()
+	repositoryRoot := checkout.Root(t)
 	read := func(name string) []byte {
 		t.Helper()
 		b, err := os.ReadFile(filepath.Join(repositoryRoot, name))
@@ -91,20 +93,20 @@ func RetainedReleaseClock(t testing.TB, issuedAt time.Time) func() time.Time {
 	return func() time.Time { return issuedAt.Add(time.Since(start)).UTC() }
 }
 
-func WindowsRelease(t testing.TB, root string) ProducedWindowsPack {
+func WindowsRelease(t testing.TB) ProducedWindowsPack {
 	t.Helper()
-	f, _ := retainedDataset(t, root, "windows", "enrichment.windows_event_ids", "cartulary.windows_event_ids", "release", 503, 0)
+	f, _ := retainedDataset(t, "windows", "enrichment.windows_event_ids", "cartulary.windows_event_ids", "release", 503, 0)
 	return ProducedWindowsPack(f)
 }
 
-func ATTACKRelease(t testing.TB, root string) AuthenticATTACKPack {
+func ATTACKRelease(t testing.TB) AuthenticATTACKPack {
 	t.Helper()
-	f, m := retainedDataset(t, root, "attack/release", "framework.attack", "cartulary.attack", "release", 6221, 34632)
+	f, m := retainedDataset(t, "attack/release", "framework.attack", "cartulary.attack", "release", 6221, 34632)
 	if m.License.Expression != "LicenseRef-MITRE-ATTACK" || m.License.Redistribution != "allowed" ||
 		m.SourceProfileID != "cartulary.attack.all_domains.dataset.v2" ||
 		packformat.Digest(f.Members["notices/MITRE-ATTACK.txt"]) != "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e" {
 		t.Fatal("production release must retain the exact MITRE license and approved distribution binding")
 	}
-	set := producedSetDigest(t, root, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, "cartulary.reference_pack.dataset.v1")
+	set := producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, "cartulary.reference_pack.dataset.v1")
 	return AuthenticATTACKPack{PortablePackFixture: f.PortablePackFixture, ManifestSHA256: f.ManifestSHA256, PayloadSHA256: f.PayloadSHA256, SetSHA256: set, Objects: 6221, Relationships: 34632, ReleaseIssuedAt: f.ReleaseIssuedAt}
 }

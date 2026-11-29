@@ -46,6 +46,7 @@ func main() {
 }
 
 func run() error {
+	//cartulary:reads contracts/network-flow/unicode17-nfc.provenance.json
 	raw, err := os.ReadFile("contracts/network-flow/unicode17-nfc.provenance.json")
 	if err != nil {
 		return err

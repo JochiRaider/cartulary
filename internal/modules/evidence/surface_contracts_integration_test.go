@@ -13,24 +13,26 @@ import (
 	"github.com/google/uuid"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/contractassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestEvidenceSurfaceContracts_Integration(t *testing.T) {
 	for _, kind := range []string{"blob", "attach", "preview", "download"} {
 		t.Run(kind, func(t *testing.T) {
-			harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "evidence-contract-" + kind, TestRouteMode: httptestx.TestRouteModeDisabled})
+			harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "evidence-contract-" + kind, TestRouteMode: appserver.TestRouteModeDisabled})
 			admin, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 			incident := appsupport.CreateIncident(t, harness.Server, admin, map[string]any{"client_txn_id": "incident", "incident_key": "EVIDENCE-" + kind, "title": "Evidence " + kind})
-			incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+			incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 			actor := authflowtest.SeedLocalUserRecord(t, harness.DB, "evidence-contract@example.test", "Evidence actor", "EvidenceContracts1!", false, false, true)
-			appsupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "admin", adminID)
+			storesupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "admin", adminID)
 			login := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, actor.Email, "EvidenceContracts1!", nil)
 			if kind == "blob" {
 				body := map[string]any{"incident_id": incidentID.String(), "client_txn_id": "blob", "byte_size": 14, "filename_hint": " support-object.txt ", "content_type_hint": "text/plain", "sha256_hex": "9af4c73b2a919f220f4b008e466b52808a1987122d95ff0f2dde00968e36e844"}
@@ -75,7 +77,7 @@ func TestEvidenceSurfaceContracts_Integration(t *testing.T) {
 			}
 			const view = "cartulary.view.evidence.v1"
 			created := requireHTTPWorkbookCreate(t, harness, login, incidentID, view, map[string]any{"client_txn_id": "evidence", "evidence.title": "Evidence contract"})
-			id := appsupport.MustUUID(t, created["row"].(map[string]any)["record_id"].(string))
+			id := storesupport.MustUUID(t, created["row"].(map[string]any)["record_id"].(string))
 			if kind == "preview" || kind == "download" {
 				attachUploadedBlobWithMetadata(t, harness, login, incidentID, id, []byte("Evidence handle"), "handle.txt", "text/plain", "blob", "attach")
 				url := harness.Server.HTTP.URL + "/api/v1/evidence-records/" + id.String() + "/" + kind + "-handle"

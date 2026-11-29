@@ -8,13 +8,13 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 )
@@ -22,8 +22,7 @@ import (
 // These tests exercise the retained Node producers through their actual Go
 // executor. No test-only runner is installed or exposed as a runtime operation.
 func TestRuntimeProducerInterop(t *testing.T) {
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../.."))
+	root := checkout.Root(t)
 	node := filepath.Join(root, ".cache/cartulary/node-runtime/bin/node")
 	t.Run("selected_node_cannot_be_rebound_by_unit_or_fixture", func(t *testing.T) {
 		scratch := t.TempDir()

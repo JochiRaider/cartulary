@@ -8,6 +8,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -17,7 +18,7 @@ func TestDeploymentAdminAuthorizationRefresh_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	// Each operation needs a subject and a separate administrator to change its
 	// capability. The returned closure performs only that real user mutation.
-	start := func(t *testing.T, name string) (*httptestx.Server, *sql.DB, string, authcookietest.AuthCookies, func()) {
+	start := func(t *testing.T, name string) (*appserver.Server, *sql.DB, string, authcookietest.AuthCookies, func()) {
 		t.Helper()
 		server, db := startServer(t, runtime, "auth-current-admin-"+name)
 		t.Cleanup(func() { _ = db.Close() })
@@ -181,7 +182,7 @@ func TestDeploymentAdminAuthorizationRefresh_Integration(t *testing.T) {
 
 // Credential actions need a meaningful active factor, session and pending
 // replacement to expose unintended revocation, activation or reset effects.
-func seedAdministrativeCredentialTarget(t testing.TB, server *httptestx.Server, db *sql.DB, email string) (string, authcookietest.AuthCookies) {
+func seedAdministrativeCredentialTarget(t testing.TB, server *appserver.Server, db *sql.DB, email string) (string, authcookietest.AuthCookies) {
 	t.Helper()
 	const secret = "ZILKBF5BZGY567F262KQMFGNYPCBREN3OKX65SN4EMQ7ZDSSMBOA"
 	userID := seedLocalUserWithActiveTOTP(t, db, email, "Administrative Target", "AdministrativeTarget1!", true, false, secret)

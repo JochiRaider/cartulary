@@ -16,23 +16,25 @@ import (
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/lifecyclecontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestIndicatorProductionChildRoutes_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "indicator-production-child-routes", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "indicator-production-child-routes", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-indicator-child-routes-incident",
 		"incident_key":  "IR-IND-CHILD-ROUTES",
 		"title":         "Indicator child route acceptance",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	example := indicatortest.PrimaryExample()
 
 	indicatorResponse := childRouteJSON(t, harness, login, http.MethodPost,
@@ -47,7 +49,7 @@ func TestIndicatorProductionChildRoutes_Integration(t *testing.T) {
 	)
 	indicatorData := httptestx.RequireSuccessEnvelope(t, indicatorResponse, http.StatusCreated)["data"].(map[string]any)
 	indicatorRow := indicatorData["row"].(map[string]any)
-	indicatorID := appsupport.MustUUID(t, indicatorRow["record_id"].(string))
+	indicatorID := storesupport.MustUUID(t, indicatorRow["record_id"].(string))
 
 	sourceID := uuid.New()
 	sourceText := "  α.example  "
@@ -65,7 +67,7 @@ func TestIndicatorProductionChildRoutes_Integration(t *testing.T) {
 	createdEnvelope := httptestx.RequireSuccessEnvelope(t, childRouteJSON(t, harness, login, http.MethodPost, observationPath, createBody), http.StatusCreated)
 	created := createdEnvelope["data"].(map[string]any)
 	observation := created["observation"].(map[string]any)
-	_ = appsupport.MustUUID(t, observation["observation_id"].(string))
+	_ = storesupport.MustUUID(t, observation["observation_id"].(string))
 	if observation["observed_text"] != sourceText || observation["origin_kind"] != "manual_entry" {
 		t.Fatalf("server-derived observation provenance = %#v", observation)
 	}
@@ -93,7 +95,7 @@ func TestIndicatorProductionChildRoutes_Integration(t *testing.T) {
 	}
 	second := httptestx.RequireSuccessEnvelope(t, childRouteJSON(t, harness, login, http.MethodPost, observationPath, secondBody), http.StatusCreated)["data"].(map[string]any)
 	secondObservation := second["observation"].(map[string]any)
-	secondID := appsupport.MustUUID(t, secondObservation["observation_id"].(string))
+	secondID := storesupport.MustUUID(t, secondObservation["observation_id"].(string))
 	requireObservationSourceHistory(t, harness.DB, second["change_set_id"].(string), "create", secondID.String())
 
 	pageOne := httptestx.RequireSuccessEnvelope(t, childRouteJSON(t, harness, login, http.MethodGet, observationPath+"?limit=1", nil), http.StatusOK)
@@ -258,14 +260,14 @@ func TestIndicatorProductionChildRoutes_Integration(t *testing.T) {
 // is 409 record_deleted_use_restore with no effect, before its type and the
 // incident lifecycle; a missing record keeps the route's not-found code.
 func TestIndicatorChildRoutesClassifyDeletedTargets_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "indicator-child-deleted-targets", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "indicator-child-deleted-targets", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-indicator-deleted-targets-incident",
 		"incident_key":  "IR-IND-DELETED-TARGETS",
 		"title":         "Indicator deleted target classification",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	createIndicator := func(txn, domain string) uuid.UUID {
 		t.Helper()
 		row := httptestx.RequireSuccessEnvelope(t, childRouteJSON(t, harness, login, http.MethodPost,
@@ -277,7 +279,7 @@ func TestIndicatorChildRoutesClassifyDeletedTargets_Integration(t *testing.T) {
 				"indicator.display_value":  domain,
 			},
 		), http.StatusCreated)["data"].(map[string]any)["row"].(map[string]any)
-		return appsupport.MustUUID(t, row["record_id"].(string))
+		return storesupport.MustUUID(t, row["record_id"].(string))
 	}
 	liveIndicatorID := createIndicator("txn-indicator-deleted-targets-live", "live-target.example.test")
 	deletedIndicatorID := createIndicator("txn-indicator-deleted-targets-deleted", "deleted-target.example.test")

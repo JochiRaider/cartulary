@@ -5,17 +5,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestConflictCapabilitiesAreConsolidated_Unit(t *testing.T) {
-	_, source, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve conflict consolidation test source")
-	}
-	repositoryRoot := filepath.Clean(filepath.Join(filepath.Dir(source), "../../../.."))
+	repositoryRoot := checkout.Root(t)
 	retiredPackages := []string{"conflictmerge", "conflictresolution", "conflicttokens", "conflictwindows"}
 	for _, retiredPackage := range retiredPackages {
 		path := filepath.Join(repositoryRoot, "internal/modules/revisions", retiredPackage)

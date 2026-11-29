@@ -17,24 +17,26 @@ import (
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	collabtestprotocol "github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/protocoltest"
 	"github.com/JochiRaider/cartulary/internal/testutil/contractassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
 func TestEntityRelationshipContracts_Integration(t *testing.T) {
 	for _, kind := range []string{"resolve", "merge"} {
 		t.Run(kind, func(t *testing.T) {
-			harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "entity-relationship-" + kind, TestRouteMode: httptestx.TestRouteModeDisabled})
+			harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "entity-relationship-" + kind, TestRouteMode: appserver.TestRouteModeDisabled})
 			admin, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 			incident := appsupport.CreateIncident(t, harness.Server, admin, map[string]any{"client_txn_id": "incident", "incident_key": "RELATIONSHIP-" + kind, "title": "Relationship " + kind})
-			incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+			incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 			actor := authflowtest.SeedLocalUserRecord(t, harness.DB, "relationship@example.test", "Relationship actor", "RelationshipContracts1!", false, false, true)
-			appsupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "admin", adminID)
+			storesupport.SeedMembershipSQL(t, harness.DB, incidentID, actor.ID, "admin", adminID)
 			sessionAuth := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, actor.Email, "RelationshipContracts1!", nil)
 			login := sessionAuth
 			event, mention, host := uuid.New(), uuid.New(), uuid.New()

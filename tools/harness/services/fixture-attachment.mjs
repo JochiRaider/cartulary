@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { attachLocalSession, detachLocalBorrower, resolveServiceSessionMode } from "./local-session.mjs";
 import { borrowRuntime } from "../runtime/session-client.mjs";
-import { atomicLocalFile, readLocalFile, removePrivateFile } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, removePrivateFile, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { parseStrictJSON } from "../contract/index.mjs";
 
 const root = path.resolve(import.meta.dirname,"../../..");
@@ -28,7 +28,7 @@ export function fixtureAttachment(operation, environment = process.env) {
     }
   }
   if (operation === "detach") {
-    const value = parseStrictJSON(readLocalFile(file,{maximum:1048576}).toString());
+    const value = parseStrictJSON(readImmutableLocalFile(file,{maximum:1048576}).toString());
     if (Object.keys(value).sort().join(",") !== "borrower,run_id,runtime_lease_id,session_file" || value.run_id !== runID || value.runtime_lease_id !== runtime.leaseID || value.borrower.run_id !== runID) throw new Error("foreign borrower binding");
     detachLocalBorrower({sessionFile:value.session_file,borrower:value.borrower});
     removePrivateFile(file); return {};

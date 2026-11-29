@@ -12,11 +12,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/sourcecheck"
 )
 
 func TestLegacyProjectionMaintenanceHasNoProductionCallerOutsideProjections(t *testing.T) {
-	repoRoot := filepath.Clean(filepath.Join("..", "..", "..", ".."))
+	repoRoot := checkout.Root(t)
 	legacySelectors := map[string]struct{}{
 		"Delete" + "IndicatorTx":      {},
 		"Rebuild" + "Artifacts":       {},
@@ -190,7 +191,7 @@ const (
 )
 
 func TestProductionProjectionImportsUseApprovedFacades(t *testing.T) {
-	repoRoot := filepath.Clean(filepath.Join("..", "..", "..", ".."))
+	repoRoot := checkout.Root(t)
 	scanRoots := []string{
 		filepath.Join(repoRoot, "cmd"),
 		filepath.Join(repoRoot, "internal", "app"),

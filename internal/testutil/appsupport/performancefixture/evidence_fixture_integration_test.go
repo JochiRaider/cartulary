@@ -16,14 +16,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	evidencefixture "github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
 func TestEvidenceFixtureUsesRealObjectsAndOwnerMutations_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "evidence_performance_fixture")
+	harness := storesupport.StartStore(t, "evidence_performance_fixture")
 	objects, err := objectstore.NewFilesystemStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestEvidenceFixtureUsesRealObjectsAndOwnerMutations_Integration(t *testing.
 		t.Fatal(err)
 	}
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "fixture-evidence@example.test", DisplayName: "Evidence fixture"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-EVIDENCE-FIXTURE", "Evidence fixture")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-EVIDENCE-FIXTURE", "Evidence fixture")
 	for _, size := range []int{255, (2 << 20) + 1} {
 		if _, err := evidencefixture.ImagePayload(size); err == nil {
 			t.Fatal("unbounded fixture PNG size accepted")
@@ -147,7 +147,7 @@ func TestEvidenceFixtureUsesRealObjectsAndOwnerMutations_Integration(t *testing.
 		t.Fatal("rejected second construction changed object population")
 	}
 
-	second := appsupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-EVIDENCE-FAILURE", "Evidence fixture failure")
+	second := storesupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-EVIDENCE-FAILURE", "Evidence fixture failure")
 	failedOwners, err := NewOwners(harness.DB, failedFixtureObjects{TypedStore: objects}, conflicttest.NewCodec("fixture-evidence"))
 	if err != nil {
 		t.Fatal(err)

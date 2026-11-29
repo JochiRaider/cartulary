@@ -70,3 +70,25 @@ export function useWorkbookCandidateDiscovery<T extends WorkbookCandidate>(
     canRead: authority.canRead && !snapshot.concealed,
   };
 }
+
+/**
+ * Whether a candidate list is still waiting for its page: a read is pending,
+ * or the first read has not answered yet. A disabled or unreadable list is
+ * never waiting.
+ */
+export function candidatePagePending(
+  page: {
+    readonly pending: boolean;
+    readonly page: unknown;
+    readonly failure: unknown;
+    readonly unavailable: boolean;
+    readonly canRead: boolean;
+  },
+  enabled: boolean,
+): boolean {
+  if (!enabled || !page.canRead) return false;
+  return (
+    page.pending ||
+    (page.page === null && page.failure === null && !page.unavailable)
+  );
+}

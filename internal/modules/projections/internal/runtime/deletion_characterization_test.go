@@ -11,14 +11,14 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	projectiontestsupport "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestTypedEntityProjectionDeletionUsesCallerTransaction(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "projection-typed-entity-deletion")
+	harness := storesupport.StartStore(t, "projection-typed-entity-deletion")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "projection-delete@example.test", DisplayName: "Projection Delete"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t,
 		harness.DB,
 		actor,
@@ -124,7 +124,7 @@ func TestTypedEntityProjectionDeletionUsesCallerTransaction(t *testing.T) {
 
 func projectionCharacterizationCount(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	table string,
 	recordID uuid.UUID,
 ) int {

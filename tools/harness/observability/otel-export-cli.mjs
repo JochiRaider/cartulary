@@ -2,7 +2,7 @@
 import { checkRetainedObservability } from "./retained-checks.mjs";
 import { otlpProjection } from "./otlp-projection.mjs";
 
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { parseStrictJSON } from "../contract/index.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,7 +74,7 @@ export function signalURL(endpoint, signal) {
 export function headersFromFile(file) {
   if (!file) return {};
   const resolved = path.resolve(file);
-  const value = parseStrictJSON(readLocalFile(resolved).toString("utf8"));
+  const value = parseStrictJSON(readImmutableLocalFile(resolved).toString("utf8"));
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("HARNESS_OTLP_HEADERS_FILE must contain one JSON object");
   }

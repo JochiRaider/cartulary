@@ -9,6 +9,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -18,7 +19,7 @@ func TestIncidentListUsesLiveFirstPageIndependentlyOfTestClock(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	harness := runtime.StartServer(t, appsupport.ServerOptions{
 		Prefix:        "incident_membership-pagination-live-first-page",
-		TestRouteMode: httptestx.TestRouteModeHarnessOwned,
+		TestRouteMode: appserver.TestRouteModeHarnessOwned,
 	})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
@@ -62,7 +63,7 @@ func TestIncidentListUsesLiveFirstPageIndependentlyOfTestClock(t *testing.T) {
 
 func TestIncidentListSearchStatusAndCursorScope(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-incidents-search-status", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-incidents-search-status", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	first := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -74,7 +75,7 @@ func TestIncidentListSearchStatusAndCursorScope(t *testing.T) {
 	})
 	firstID := first["incident_id"].(string)
 
-	httptestx.SetClockAfter(t, harness.Server, mustParseTimestamp(t, first["updated_at"]), time.Second)
+	appserver.SetClockAfter(t, harness.Server, mustParseTimestamp(t, first["updated_at"]), time.Second)
 	scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-support-incident_membership-search-second",
 		"incident_key":  "IR-SEARCH-SECOND",
@@ -121,7 +122,7 @@ func TestIncidentListSearchStatusAndCursorScope(t *testing.T) {
 
 func TestIncidentListContinuationUsesLiveMembershipQuery(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-incidents", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-incidents", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	first := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
@@ -131,14 +132,14 @@ func TestIncidentListContinuationUsesLiveMembershipQuery(t *testing.T) {
 	})
 	firstID := first["incident_id"].(string)
 
-	httptestx.SetClockAfter(t, harness.Server, mustParseTimestamp(t, first["updated_at"]), time.Second)
+	appserver.SetClockAfter(t, harness.Server, mustParseTimestamp(t, first["updated_at"]), time.Second)
 	second := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-support-incident_membership-incidents-second",
 		"incident_key":  "IR-PAGINATION-SECOND",
 		"title":         "Second Incident",
 	})
 	secondID := second["incident_id"].(string)
-	httptestx.SetClockAfter(t, harness.Server, mustParseTimestamp(t, second["updated_at"]), time.Second)
+	appserver.SetClockAfter(t, harness.Server, mustParseTimestamp(t, second["updated_at"]), time.Second)
 
 	firstPage := httptestx.DoJSON(
 		t, http.DefaultClient,
@@ -204,7 +205,7 @@ func TestIncidentListContinuationUsesLiveMembershipQuery(t *testing.T) {
 
 func TestIncidentListContinuationOmitsRevokedMembership(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-revoked-membership", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-revoked-membership", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	viewerID := flowtest.SeedLocalUserFlags(t, harness.DB, "pagination-viewer@example.test", "Pagination Viewer", "PaginationViewer1!", false, false, true)
@@ -222,7 +223,7 @@ func TestIncidentListContinuationOmitsRevokedMembership(t *testing.T) {
 		"role":          "viewer",
 	})
 
-	httptestx.SetClockAfter(t, harness.Server, mustParseTimestamp(t, first["updated_at"]), time.Second)
+	appserver.SetClockAfter(t, harness.Server, mustParseTimestamp(t, first["updated_at"]), time.Second)
 	second := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-support-incident_membership-revoke-second",
 		"incident_key":  "IR-PAGINATION-REVOKE-SECOND",
@@ -269,7 +270,7 @@ func TestIncidentListContinuationOmitsRevokedMembership(t *testing.T) {
 
 func TestMembershipListContinuationUsesLiveRows(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-memberships", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident_membership-pagination-memberships", TestRouteMode: appserver.TestRouteModeDisabled})
 
 	adminLogin, adminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, harness.Server, adminLogin, map[string]any{

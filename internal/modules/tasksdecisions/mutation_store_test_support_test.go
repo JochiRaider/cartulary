@@ -24,9 +24,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/lifecyclecontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 type taskState struct {
@@ -132,7 +132,7 @@ func mustCreateEvidence(t testing.TB, pool dbport.DB, actor authn.UserRecord, in
 	if admissionFailure != nil {
 		t.Fatalf("admit evidence %s: %#v", clientTxnID, admissionFailure)
 	}
-	result, err := appsupport.NewEvidenceMutationOwner(pool, conflicttest.NewCodec("workbook")).Create(
+	result, err := workbooksupport.NewEvidenceMutationOwner(pool, conflicttest.NewCodec("workbook")).Create(
 		context.Background(),
 		evidence.CreateCommand{
 			ActorUserID: actor.ID, IncidentID: incidentID, Admission: request,

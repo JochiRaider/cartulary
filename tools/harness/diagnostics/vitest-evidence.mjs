@@ -1,6 +1,6 @@
 import path from "node:path";
 import { parseStrictJSON, redactValue, semanticJSONDigest, validateSchemaSync } from "../contract/index.mjs";
-import { atomicLocalFile, listLocalDirectory, readLocalFile } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, listLocalDirectory, readImmutableLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { diagnosticFailure, normalizeVitestObservations, reconcileVitestReport } from "./vitest-observations.mjs";
 
 const fileSchema = "cartulary.vitest_file_checkpoint.v1";
@@ -31,7 +31,7 @@ export function validateVitestRequest(request) {
 
 function readJSON(file, { optional = false, maximum = maxArtifactBytes, mutable = false } = {}) {
   try {
-    const bytes = readLocalFile(file, { maximum, privateFile: false, allowReplacement: mutable });
+    const bytes = (mutable ? readReplacedLocalFile : readImmutableLocalFile)(file, { maximum, privateFile: false });
     return { value: parseStrictJSON(bytes.toString("utf8")), bytes: bytes.length };
   } catch (error) {
     if (optional && error.code === "ENOENT") return undefined;

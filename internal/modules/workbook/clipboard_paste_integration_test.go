@@ -17,16 +17,18 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestWorkbookClipboardFidelityAndLegacyReceipt_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-clipboard-fidelity", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-clipboard-fidelity", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "fidelity-incident", "incident_key": "IR-FIDELITY", "title": "Clipboard fidelity"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	for _, surface := range []struct{ view, field, route string }{
 		{timeline.TimelineViewSchemaID, "timeline.raw_activity_text", "timeline.clipboard_paste"},
 		{entitycontract.HostsViewSchemaID, "host.display_name", "entities.hosts.clipboard_paste"},
@@ -120,21 +122,21 @@ func TestWorkbookClipboardFidelityAndLegacyReceipt_Integration(t *testing.T) {
 }
 
 func TestTimelineClipboardPastePersistsOrderedMutationsAndConflicts_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-clipboard-paste", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-clipboard-paste", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-i-9-01-incident",
 		"incident_key":  "IR-WORKBOOK-INTERACTION-I901",
 		"title":         "Workbook inspector clipboard paste",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	existing := requireWorkbookCreate(t, harness, adminLogin, incidentID, timeline.TimelineViewSchemaID, map[string]any{
 		"client_txn_id":                   "txn-workbook_interaction-i-9-01-existing",
 		"timeline.activity_synopsis_text": "Existing base",
 	})
 	existingRow := existing["row"].(map[string]any)
-	existingID := appsupport.MustUUID(t, existingRow["record_id"].(string))
+	existingID := storesupport.MustUUID(t, existingRow["record_id"].(string))
 
 	pasteData := requireClipboardPaste(t, harness, adminLogin, incidentID, timeline.TimelineViewSchemaID, map[string]any{
 		"view_schema_id":  timeline.TimelineViewSchemaID,
@@ -159,7 +161,7 @@ func TestTimelineClipboardPastePersistsOrderedMutationsAndConflicts_Integration(
 	}
 	patchedRow := rows[0].(map[string]any)
 	createdRow := rows[1].(map[string]any)
-	createdID := appsupport.MustUUID(t, createdRow["record_id"].(string))
+	createdID := storesupport.MustUUID(t, createdRow["record_id"].(string))
 	requireCellValue(t, patchedRow, "timeline.activity_synopsis_text", "Updated existing")
 	requireCellValue(t, createdRow, "timeline.activity_synopsis_text", "Created from paste")
 
@@ -177,13 +179,13 @@ func TestTimelineClipboardPastePersistsOrderedMutationsAndConflicts_Integration(
 		"timeline.activity_synopsis_text": "Conflict base first",
 	})
 	firstConflictRow := firstConflictBase["row"].(map[string]any)
-	firstConflictID := appsupport.MustUUID(t, firstConflictRow["record_id"].(string))
+	firstConflictID := storesupport.MustUUID(t, firstConflictRow["record_id"].(string))
 	secondConflictBase := requireWorkbookCreate(t, harness, adminLogin, incidentID, timeline.TimelineViewSchemaID, map[string]any{
 		"client_txn_id":                   "txn-workbook_interaction-i-9-01-conflict-base-second",
 		"timeline.activity_synopsis_text": "Conflict base second",
 	})
 	secondConflictRow := secondConflictBase["row"].(map[string]any)
-	secondConflictID := appsupport.MustUUID(t, secondConflictRow["record_id"].(string))
+	secondConflictID := storesupport.MustUUID(t, secondConflictRow["record_id"].(string))
 	requireWorkbookPatch(t, harness, adminLogin, firstConflictID, map[string]any{
 		"view_schema_id":   timeline.TimelineViewSchemaID,
 		"base_row_version": 1,
@@ -223,7 +225,7 @@ func TestTimelineClipboardPastePersistsOrderedMutationsAndConflicts_Integration(
 		t.Fatalf("partial paste must commit only non-conflicting writes and batch conflicts: %#v", partial)
 	}
 	partialRows := partial["rows"].([]any)
-	partialCreatedID := appsupport.MustUUID(t, partialRows[0].(map[string]any)["record_id"].(string))
+	partialCreatedID := storesupport.MustUUID(t, partialRows[0].(map[string]any)["record_id"].(string))
 	requireMutationTargets(t, harness, partial["change_set_id"].(string), []string{partialCreatedID.String()})
 	conflicts := partial["conflicts"].([]any)
 	firstConflict := conflicts[0].(map[string]any)
@@ -300,14 +302,14 @@ FROM record_tags WHERE record_id=$1 AND deleted_at IS NULL`, id).Scan(&count, &l
 }
 
 func TestEntityOriginClipboardPasteUsesSharedIngest_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-entity-origin-paste", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-entity-origin-paste", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-i-9-01-entity-incident",
 		"incident_key":  "IR-WORKBOOK-INTERACTION-I901-ENTITY",
 		"title":         "Workbook inspector entity-origin paste",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 
 	existingHost := requireWorkbookCreate(t, harness, adminLogin, incidentID, entitycontract.HostsViewSchemaID, map[string]any{
 		"client_txn_id":     "txn-workbook_interaction-i-9-01-existing-host",
@@ -410,7 +412,7 @@ func TestEntityOriginClipboardPasteUsesSharedIngest_Integration(t *testing.T) {
 			t.Fatal("replay changed attribution")
 		}
 
-		recordID := appsupport.MustUUID(t, first["record_id"].(string))
+		recordID := storesupport.MustUUID(t, first["record_id"].(string))
 		requireWorkbookPatch(t, harness, adminLogin, recordID, map[string]any{
 			"view_schema_id": entityCase.view, "client_txn_id": "txn-after-" + entityCase.identifier,
 			"base_row_version": first["row_version"], "changes": []map[string]any{{"field_key": entityCase.display, "value": "Intervening entity name"}},
@@ -431,14 +433,14 @@ func TestEntityOriginClipboardPasteUsesSharedIngest_Integration(t *testing.T) {
 }
 
 func TestBulkMutationsPersistOneVisibleBatch_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-bulk-mutations", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-bulk-mutations", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-i-9-01-bulk-incident",
 		"incident_key":  "IR-WORKBOOK-INTERACTION-I901-BULK",
 		"title":         "Workbook inspector bulk mutations",
 	})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	first := requireWorkbookCreate(t, harness, adminLogin, incidentID, timeline.TimelineViewSchemaID, map[string]any{
 		"client_txn_id":                   "txn-workbook_interaction-i-9-01-bulk-first",
 		"timeline.activity_synopsis_text": "Bulk first",
@@ -480,31 +482,31 @@ func TestBulkMutationsPersistOneVisibleBatch_Integration(t *testing.T) {
 }
 
 func TestClipboardPasteAndBulkRejectCrossIncidentTargets_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-cross-incident-batch-targets", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook_interaction-i-9-01-cross-incident-batch-targets", TestRouteMode: appserver.TestRouteModeDisabled})
 	adminLogin, _ := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentA := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-i-9-01-cross-incident-a",
 		"incident_key":  "IR-WORKBOOK-INTERACTION-I901-XA",
 		"title":         "Workbook inspector cross incident A",
 	})
-	incidentAID := appsupport.MustUUID(t, incidentA["incident_id"].(string))
+	incidentAID := storesupport.MustUUID(t, incidentA["incident_id"].(string))
 	incidentB := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 		"client_txn_id": "txn-workbook_interaction-i-9-01-cross-incident-b",
 		"incident_key":  "IR-WORKBOOK-INTERACTION-I901-XB",
 		"title":         "Workbook inspector cross incident B",
 	})
-	incidentBID := appsupport.MustUUID(t, incidentB["incident_id"].(string))
+	incidentBID := storesupport.MustUUID(t, incidentB["incident_id"].(string))
 
 	local := requireWorkbookCreate(t, harness, adminLogin, incidentAID, timeline.TimelineViewSchemaID, map[string]any{
 		"client_txn_id":                   "txn-workbook_interaction-i-9-01-cross-local",
 		"timeline.activity_synopsis_text": "Local batch target",
 	})
-	localID := appsupport.MustUUID(t, local["row"].(map[string]any)["record_id"].(string))
+	localID := storesupport.MustUUID(t, local["row"].(map[string]any)["record_id"].(string))
 	foreign := requireWorkbookCreate(t, harness, adminLogin, incidentBID, timeline.TimelineViewSchemaID, map[string]any{
 		"client_txn_id":                   "txn-workbook_interaction-i-9-01-cross-foreign",
 		"timeline.activity_synopsis_text": "Foreign batch target",
 	})
-	foreignID := appsupport.MustUUID(t, foreign["row"].(map[string]any)["record_id"].(string))
+	foreignID := storesupport.MustUUID(t, foreign["row"].(map[string]any)["record_id"].(string))
 
 	for _, baseRowVersion := range []int{1, 99} {
 		txnID := "txn-workbook_interaction-i-9-01-cross-paste"
@@ -574,19 +576,19 @@ func TestClipboardPasteAndBulkRejectCrossIncidentTargets_Integration(t *testing.
 }
 
 func TestWorkbookBatchAdmissionHasNoPartialEffects_Integration(t *testing.T) {
-	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-batch-admission-recovery", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "workbook-batch-admission-recovery", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{"client_txn_id": "batch-admission-incident", "incident_key": "IR-BATCH-ADMISSION", "title": "Batch admission"})
-	incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 	viewer := authflowtest.SeedLocalUserRecord(t, harness.DB, "batch-viewer@example.test", "Batch Viewer", "BatchViewerPass1!", false, false, true)
-	appsupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", actor)
+	storesupport.SeedMembershipSQL(t, harness.DB, incidentID, viewer.ID, "viewer", actor)
 	viewerLogin := authflowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, viewer.Email, "BatchViewerPass1!", nil)
 	local := requireWorkbookCreate(t, harness, login, incidentID, timeline.TimelineViewSchemaID, map[string]any{"client_txn_id": "batch-admission-local", "timeline.activity_synopsis_text": "Unchanged local"})
-	localID := appsupport.MustUUID(t, local["row"].(map[string]any)["record_id"].(string))
+	localID := storesupport.MustUUID(t, local["row"].(map[string]any)["record_id"].(string))
 	host := requireWorkbookCreate(t, harness, login, incidentID, entitycontract.HostsViewSchemaID, map[string]any{"client_txn_id": "batch-admission-host", "host.display_name": "Wrong target type"})
-	hostID := appsupport.MustUUID(t, host["row"].(map[string]any)["record_id"].(string))
+	hostID := storesupport.MustUUID(t, host["row"].(map[string]any)["record_id"].(string))
 	deleted := requireWorkbookCreate(t, harness, login, incidentID, timeline.TimelineViewSchemaID, map[string]any{"client_txn_id": "batch-admission-deleted", "timeline.activity_synopsis_text": "Deleted target"})
-	deletedID := appsupport.MustUUID(t, deleted["row"].(map[string]any)["record_id"].(string))
+	deletedID := storesupport.MustUUID(t, deleted["row"].(map[string]any)["record_id"].(string))
 	httptestx.RequireSuccessEnvelope(t, deleteRecordViaWorkbookRoute(t, harness, login, deletedID, map[string]any{"client_txn_id": "batch-admission-delete", "base_row_version": 1}), http.StatusOK)
 	for _, invalid := range []struct {
 		name string
@@ -865,14 +867,14 @@ func requireEntityOriginAndNoMentions(t testing.TB, harness *appsupport.ServerHa
 	if got != wantOrigin {
 		t.Fatalf("entity-origin paste used wrong origin for %s: got %q want %q", recordID, got, wantOrigin)
 	}
-	if count := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id::text = $1`, recordID); count != 0 {
+	if count := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id::text = $1`, recordID); count != 0 {
 		t.Fatalf("entity-origin paste must not create mentions for %s, got %d", recordID, count)
 	}
 }
 
 func requireRecordTag(t testing.TB, harness *appsupport.ServerHarness, recordID string, tagName string) {
 	t.Helper()
-	if count := appsupport.QueryCount(t, harness.DB, `
+	if count := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_tags
  WHERE record_id::text = $1
@@ -885,7 +887,7 @@ SELECT COUNT(*)
 
 func requireNoRecordTag(t testing.TB, harness *appsupport.ServerHarness, recordID string, tagName string) {
 	t.Helper()
-	if count := appsupport.QueryCount(t, harness.DB, `
+	if count := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_tags
  WHERE record_id::text = $1
@@ -933,7 +935,7 @@ SELECT e.activity_synopsis_text, r.row_version
 
 func requireNoTimelineSummary(t testing.TB, harness *appsupport.ServerHarness, incidentID uuid.UUID, summary string) {
 	t.Helper()
-	if count := appsupport.QueryCount(t, harness.DB, `
+	if count := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM timeline_events
  WHERE incident_id = $1
@@ -956,7 +958,7 @@ func requireNoTimelineSourceText(t testing.TB, harness *appsupport.ServerHarness
 
 func requireNoChangeSetForClientTxn(t testing.TB, harness *appsupport.ServerHarness, clientTxnID string) {
 	t.Helper()
-	if count := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE client_txn_id = $1`, clientTxnID); count != 0 {
+	if count := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE client_txn_id = $1`, clientTxnID); count != 0 {
 		t.Fatalf("expected no change_set for %s, got %d", clientTxnID, count)
 	}
 }

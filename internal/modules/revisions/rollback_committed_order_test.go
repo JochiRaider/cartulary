@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -18,7 +19,7 @@ func exerciseAliasCommittedOrder(t *testing.T, h *appsupport.ServerHarness, logi
 		t.Run(step.String(), func(t *testing.T) {
 			prefix := "committed-order-" + step.String()
 			now := base.Add(12 * time.Minute)
-			httptestx.SetClockFixed(t, h.Server, now.Add(2*step))
+			appserver.SetClockFixed(t, h.Server, now.Add(2*step))
 			data := httptestx.RequireSuccessData(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, h.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/cartulary.view.hosts.v1/rows", map[string]any{"client_txn_id": prefix + "-create", "host.display_name": prefix, "host.hostname": prefix}, httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value)), http.StatusCreated)
 			recordID := uuid.MustParse(data["row"].(map[string]any)["record_id"].(string))
 			patch := func(version int, txn string, action map[string]any) {
@@ -31,10 +32,10 @@ func exerciseAliasCommittedOrder(t *testing.T, h *appsupport.ServerHarness, logi
 			}
 			initial := expectedAliasHistory(aliasID, incidentID, recordID, actorID, "host", "Recurring Alias", now.Add(2*step))
 			addID := stringScalar(t, h.DB, `SELECT change_set_id::text FROM change_sets WHERE incident_id=$1 AND client_txn_id=$2`, incidentID, prefix+"-add")
-			httptestx.SetClockFixed(t, h.Server, now)
+			appserver.SetClockFixed(t, h.Server, now)
 			patch(2, prefix+"-delete", map[string]any{"op": "remove_alias", "item_ref": "entity_alias:" + aliasID.String()})
 			deleteID := stringScalar(t, h.DB, `SELECT change_set_id::text FROM change_sets WHERE incident_id=$1 AND client_txn_id=$2`, incidentID, prefix+"-delete")
-			httptestx.SetClockFixed(t, h.Server, now.Add(step))
+			appserver.SetClockFixed(t, h.Server, now.Add(step))
 			restored := httptestx.RequireSuccessData(t, rollbackRecord(t, h, login, recordID, map[string]any{"base_row_version": 3, "client_txn_id": prefix + "-restore", "target": map[string]any{"kind": "change_set", "change_set_id": deleteID}}), http.StatusOK)
 			var active bool
 			if err := h.DB.QueryRow(`SELECT deleted_at IS NULL AND raw_text='Recurring Alias' AND created_at=$2 FROM entity_aliases WHERE entity_alias_id=$1`, aliasID, now.Add(2*step)).Scan(&active); err != nil || !active {

@@ -11,17 +11,17 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	indicatortest "github.com/JochiRaider/cartulary/internal/modules/indicators/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestIndicatorActiveIdentityClaimsFollowRecordsAndRebuild_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "indicators-active-identity-claims")
+	harness := storesupport.StartStore(t, "indicators-active-identity-claims")
 	commandTime := indicatorTestClock(t, harness.DB)
 	application := newIndicatorTestApplicationAt(t, harness.DB, revisionsupport.MustAppender(t), commandTime)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "indicator-claims@example.test", DisplayName: "Indicator Claims"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t, harness.DB, actor, "txn-indicator-claims-incident", "IR-IND-CLAIMS",
 		"Indicator identity claims",
 	)
@@ -145,7 +145,7 @@ UPDATE records
 
 func requireActiveIdentityClaim(
 	t testing.TB,
-	harness *appsupport.StoreHarness,
+	harness *storesupport.StoreHarness,
 	incidentID uuid.UUID,
 	indicatorType string,
 	dedupeKey string,
@@ -167,7 +167,7 @@ SELECT indicator_record_id
 	}
 }
 
-func requireNoActiveIdentityClaim(t testing.TB, harness *appsupport.StoreHarness, recordID uuid.UUID) {
+func requireNoActiveIdentityClaim(t testing.TB, harness *storesupport.StoreHarness, recordID uuid.UUID) {
 	t.Helper()
 	var count int
 	if err := harness.DB.QueryRow(context.Background(), `
@@ -180,7 +180,7 @@ SELECT count(*) FROM indicator_active_identities WHERE indicator_record_id = $1
 	}
 }
 
-func identityClaimsValid(t testing.TB, harness *appsupport.StoreHarness) bool {
+func identityClaimsValid(t testing.TB, harness *storesupport.StoreHarness) bool {
 	t.Helper()
 	var valid bool
 	if err := harness.DB.QueryRow(context.Background(), `SELECT indicator_active_identities_are_valid()`).Scan(&valid); err != nil {

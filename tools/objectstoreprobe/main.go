@@ -606,6 +606,7 @@ func (r *probeRunner) verifyNoPublicListingPrimitive(ctx context.Context) error 
 		if err != nil {
 			return err
 		}
+		//cartulary:reads contracts/openapi/cartulary.openapi.yaml
 		openapi, err := os.ReadFile(filepath.Join(root, "contracts/openapi/cartulary.openapi.yaml"))
 		if err != nil {
 			return err
@@ -663,6 +664,7 @@ func readEvidenceRouteSources(root string) ([]byte, error) {
 	}
 	var sources strings.Builder
 	for _, name := range files {
+		//cartulary:reads internal/modules/evidence
 		body, err := os.ReadFile(filepath.Join(root, "internal/modules/evidence", name))
 		if err != nil {
 			return nil, err

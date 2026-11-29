@@ -9,13 +9,18 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/goenv"
 	"github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
 )
 
 // testGoEnvironment is the repository's pinned Go environment.
 var testGoEnvironment = func() map[string]string {
-	environment, err := goenv.Read("../../..")
+	root, err := checkout.Find()
+	if err != nil {
+		panic(err)
+	}
+	environment, err := goenv.Read(root)
 	if err != nil {
 		panic(err)
 	}
@@ -23,7 +28,7 @@ var testGoEnvironment = func() map[string]string {
 }()
 
 func TestPlannerCompilation(t *testing.T) {
-	inputs, err := Load(repositoryRoot(t))
+	inputs, err := Load(checkout.Root(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,25 +285,43 @@ func TestPlannerCompilation(t *testing.T) {
 		}
 	})
 
-	t.Run("runner units carry their rows on the command line", func(t *testing.T) {
+	t.Run("row bindings carry what their rows select", func(t *testing.T) {
 		graph, err := Compile(inputs, Selection{Rows: rowsWhere(every)}, options)
 		if err != nil {
 			t.Fatal(err)
 		}
 		modules := 0
+		runners := map[string]int{}
 		for _, unit := range graph.Units {
 			var rows, tests []string
 			for _, binding := range unit.RowBindings {
 				rows = append(rows, binding.RowID)
 				tests = append(tests, binding.Selectors...)
-				if (binding.Runner == RunnerGo) != (len(binding.Selectors) != 0) {
-					t.Fatalf("%s binding %+v", unit.ID, binding)
+				// A binding states its row's selection in its runner's
+				// terms; only a Vitest binding locates it, and a Playwright
+				// binding states none.
+				row := inputs.row(binding.RowID)
+				want := RowBinding{RowID: row.RowID, Runner: row.Runner}
+				switch row.Runner {
+				case RunnerGo:
+					want.Selectors = row.Selector.Tests
+				case RunnerVitest:
+					want.Selectors, want.ProjectID, want.File = row.Selector.Titles, row.Selector.ProjectID, row.Selector.File
+				case RunnerShell:
+					want.Selectors = []string{row.Selector.OperationID}
 				}
+				if binding.Runner != want.Runner || binding.ProjectID != want.ProjectID || binding.File != want.File || !slices.Equal(binding.Selectors, want.Selectors) ||
+					(row.Runner != RunnerPlaywright) != (len(binding.Selectors) != 0) {
+					t.Fatalf("%s binding %+v\nwant %+v", unit.ID, binding, want)
+				}
+				runners[row.Runner]++
 			}
 			switch {
-			case strings.HasPrefix(unit.ID, "vitest:"):
-				if len(unit.Command.Args) != 3 || unit.Command.Args[1] != "--row-ids" || unit.Command.Args[2] != strings.Join(rows, ",") {
-					t.Fatalf("%s command %v does not name its rows", unit.ID, unit.Command.Args)
+			case strings.HasPrefix(unit.ID, "vitest:"), len(rows) != 0 && strings.HasPrefix(unit.ID, "operation:"):
+				// The JavaScript row runner takes no arguments: the runtime
+				// hands it the unit's bindings.
+				if unit.Command.Executable != "node" || !slices.Equal(unit.Command.Args, []string{rowRunner}) {
+					t.Fatalf("%s command %v names more than the row runner", unit.ID, unit.Command)
 				}
 			case strings.HasPrefix(unit.ID, "go:"):
 				// One package, exactly its rows' tests, under the fixed build context.
@@ -328,6 +351,11 @@ func TestPlannerCompilation(t *testing.T) {
 		}
 		if modules == 0 {
 			t.Fatal("the catalog needs a Go row of an independent module")
+		}
+		for _, runner := range []string{RunnerGo, RunnerVitest, RunnerShell} {
+			if runners[runner] == 0 {
+				t.Fatalf("the selection bound no %s row", runner)
+			}
 		}
 		if _, _, err := inputs.goModule("./referencepacks/undeclared/data"); !errors.Is(err, ErrSelection) {
 			t.Fatalf("an unregistered module package: %v", err)

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The test runs Make and harness tools as a user would, outside the run
+# context and presentation inputs of the unit that runs it.
+unset CARTULARY_TEST_TARGET VERBOSE CI_VERBOSE
 
 ROOT_DIR="$(unset CDPATH && cd -- "$(dirname "$0")/../../../.." && pwd)"
 READINESS_SCRIPT="${ROOT_DIR}/tools/harness/readiness/go-toolchain-readiness.sh"

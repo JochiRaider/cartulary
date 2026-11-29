@@ -16,9 +16,9 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 type rollbackTransactionWitness struct {
@@ -108,9 +108,9 @@ func TestRollbackParticipantsAndHistoricalAppend_Integration(t *testing.T) {
 	for _, stage := range []string{"success", "projection failure", "publication failure"} {
 		t.Run(stage, func(t *testing.T) {
 			ctx := context.Background()
-			harness := appsupport.StartStore(t, "rollback-participants")
+			harness := storesupport.StartStore(t, "rollback-participants")
 			actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "rollback-participants@example.test", DisplayName: "Rollback participants"})
-			incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "rollback-participants-incident", "IR-PARTICIPANTS", "Rollback participants")
+			incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "rollback-participants-incident", "IR-PARTICIPANTS", "Rollback participants")
 			id := uuid.New()
 			entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, id, "before", "PARTICIPANT", "", "")
 			composition := revisionsupport.MustComposition(t)

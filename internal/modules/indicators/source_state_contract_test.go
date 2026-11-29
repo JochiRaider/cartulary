@@ -2,10 +2,10 @@ package indicators
 
 import (
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
@@ -135,7 +135,8 @@ func authoredIndicatorSourceDescriptor(t testing.TB) indicatorSourceDescriptorPr
 		ContractMajor int              `json:"contract_major"`
 		Families      []authoredFamily `json:"families"`
 	}
-	payload, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "incident-bundles", "source_catalog.json"))
+	//cartulary:reads contracts/incident-bundles/source_catalog.json
+	payload, err := os.ReadFile(checkout.Path(t, "contracts", "incident-bundles", "source_catalog.json"))
 	if err != nil {
 		t.Fatalf("read authored Incident Bundle source catalog: %v", err)
 	}

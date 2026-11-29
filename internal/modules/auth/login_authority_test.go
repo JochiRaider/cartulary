@@ -12,6 +12,7 @@ import (
 	"github.com/pquerna/otp/totp"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -35,7 +36,7 @@ func assertLocalLoginAuthorityAtAdmission(t *testing.T, runtime *appsupport.Runt
 			server, db := startServer(t, runtime, "auth-login-authority")
 			defer db.Close()
 			now := time.Date(2026, time.April, 29, 18, 30, 0, 0, time.UTC)
-			httptestx.SetClockFixed(t, server, now)
+			appserver.SetClockFixed(t, server, now)
 			secret := "ZILKBF5BZGY567F262KQMFGNYPCBREN3OKX65SN4EMQ7ZDSSMBOA"
 			userID := seedLocalUserWithActiveTOTP(t, db, "admission@example.test", "Admission", "AdmissionPassword1!", tc.mfa, false, secret)
 			body := map[string]any{"username": "admission@example.test", "password": "AdmissionPassword1!"}

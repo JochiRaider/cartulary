@@ -16,14 +16,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestMergeDeduplicatesOnlyFullFieldAwareTupleCharacterization(t *testing.T) {
-	harness := appsupport.StartStore(t, "links-field-aware-merge-characterization")
+	harness := storesupport.StartStore(t, "links-field-aware-merge-characterization")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "links-field-merge@example.test", DisplayName: "Links Field Merge", DeploymentAdmin: true})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-field-merge-incident", "IR-LINK-MERGE", "Links field merge")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-links-field-merge-incident", "IR-LINK-MERGE", "Links field merge")
 	ctx := context.Background()
 	now := time.Date(2026, time.August, 21, 18, 41, 0, 0, time.UTC)
 	survivor := uuid.New()

@@ -15,10 +15,10 @@ import (
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowfixtures"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
@@ -80,7 +80,7 @@ func (r *publicationFixtureRuntime) alternateActor(incident string) func() {
 	previous := r.requestOptions
 	actor := uuid.MustParse("00000000-0000-4000-8000-000000000099")
 	flowtest.SeedActor(r.t, r.h.DB, flowtest.ActorAttributes{ID: actor, Email: "other-fixture@example.test", DisplayName: "Other fixture analyst"})
-	appsupport.SeedMembershipSQL(r.t, r.h.DB, uuid.MustParse(incident), actor, "viewer", uuid.MustParse("00000000-0000-4000-8000-000000000001"))
+	storesupport.SeedMembershipSQL(r.t, r.h.DB, uuid.MustParse(incident), actor, "viewer", uuid.MustParse("00000000-0000-4000-8000-000000000001"))
 	keys, err := authn.LoadMasterKeys(map[string]string{authn.AuthMasterKeyEnv: strings.TrimSpace(string(fixtures.MustRead("auth", "master-key.base64")))})
 	if err != nil {
 		r.t.Fatal(err)

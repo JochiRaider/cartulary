@@ -10,6 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
@@ -23,10 +24,10 @@ func exerciseHostIdentityCollectionConflicts(t *testing.T) {
 		parties[name] = row["record_id"].(string)
 	}
 	foreign := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "entity-collection-foreign", "incident_key": "IR-ENTITY-COLLECTION-FOREIGN", "title": "Foreign Party"})
-	foreignID := appsupport.MustUUID(t, foreign["incident_id"].(string))
+	foreignID := storesupport.MustUUID(t, foreign["incident_id"].(string))
 	foreignParty := requireWorkbookCreate(t, h, login, foreignID, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "collection-foreign-party", "party.display_name": "Foreign", "party.party_kind": "person"})["row"].(map[string]any)["record_id"].(string)
 	deletedParty := requireWorkbookCreate(t, h, login, incident, "cartulary.view.parties.v1", map[string]any{"client_txn_id": "collection-deleted-party", "party.display_name": "Deleted", "party.party_kind": "person"})["row"].(map[string]any)["record_id"].(string)
-	httptestx.RequireSuccessData(t, doWorkbookJSON(t, h, login, http.MethodDelete, uuid.Nil, "", appsupport.MustUUID(t, deletedParty), map[string]any{"client_txn_id": "collection-delete-party", "base_row_version": 1}), http.StatusOK)
+	httptestx.RequireSuccessData(t, doWorkbookJSON(t, h, login, http.MethodDelete, uuid.Nil, "", storesupport.MustUUID(t, deletedParty), map[string]any{"client_txn_id": "collection-delete-party", "base_row_version": 1}), http.StatusOK)
 	for _, family := range []string{"host", "identity"} {
 		view := "cartulary.view.hosts.v1"
 		identifier := family + ".hostname"
@@ -54,7 +55,7 @@ func exerciseHostIdentityCollectionConflicts(t *testing.T) {
 				t.Run(field+"/"+mode, func(t *testing.T) {
 					prefix := strings.ReplaceAll(field, ".", "-") + "-" + mode
 					created := requireWorkbookCreate(t, h, login, incident, view, map[string]any{"client_txn_id": prefix + "-create", family + ".display_name": "Original", field: collectionActions(add("Base"))})["row"].(map[string]any)
-					id := appsupport.MustUUID(t, created["record_id"].(string))
+					id := storesupport.MustUUID(t, created["record_id"].(string))
 					initial := requireEntityConflictCollection(t, cellMapValue(t, created, field), alias, parties, []string{"Base"}, nil)
 					patch := func(txn string, base int, actions map[string]any, extra ...map[string]any) map[string]any {
 						changes := append([]map[string]any{{"field_key": field, "action_payload": actions}}, extra...)

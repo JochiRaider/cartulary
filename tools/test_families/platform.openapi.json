@@ -14,7 +14,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/platform/openapiassembly",
+        "package": "./tools/openapi-assemble",
         "tests": [
           "TestAssemblyEnforcesOperationImpliedErrorCodes"
         ]
@@ -41,7 +41,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/platform/openapiassembly",
+        "package": "./tools/openapi-assemble",
         "tests": [
           "TestAssemblyEnforcesPathParameterDeclarations"
         ]
@@ -68,7 +68,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/platform/openapiassembly",
+        "package": "./tools/openapi-assemble",
         "tests": [
           "TestAssemblyEnforcesDeclaredErrorCodes",
           "TestAssemblyEnforcesSecurityImpliedErrorCodes",
@@ -99,7 +99,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/platform/openapiassembly",
+        "package": "./tools/openapi-assemble",
         "tests": [
           "TestAggregateResourceLimits",
           "TestAssemblyFailureDoesNotTouchTarget",
@@ -212,7 +212,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/platform/openapicompat",
+        "package": "./tools/openapi-compatibility",
         "tests": [
           "TestCompareNestedSecurityDeclarations",
           "TestCompareNestedSecurityRequiresExactReview",
@@ -251,7 +251,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/platform/openapicompat",
+        "package": "./tools/openapi-compatibility",
         "tests": [
           "TestParameterSchemaNarrowingIsBreaking"
         ]

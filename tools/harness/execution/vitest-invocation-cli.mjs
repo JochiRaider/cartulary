@@ -77,6 +77,9 @@ async function main() {
     const require = createRequire(path.join(root, "apps/web/package.json"));
     const { createVitest, ForksPoolWorker } = await import(pathToFileURL(require.resolve("vitest/node")).href);
     const workers = settledForkPool(ForksPoolWorker, () => activity("file_teardown"));
+    // Every Vitest invocation loads the web application's configuration and
+    // setup files, whatever workspace its files belong to.
+    //cartulary:reads apps/web/package.json apps/web/vite.config.ts apps/web/tsconfig.json apps/web/src/testing tsconfig.base.json tsconfig.json
     ctx = await createVitest("test", {
       root: request.config ? path.dirname(path.resolve(root, request.config)) : path.join(root, "apps/web"),
       config: request.config ? path.resolve(root, request.config) : path.join(root, "apps/web/vite.config.ts"),

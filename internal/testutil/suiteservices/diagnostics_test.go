@@ -35,9 +35,9 @@ func TestProducerJournalIsBoundedAndRejectsCompletedCorruption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journals, err := filepath.Glob(filepath.Join(suiteDir, "journals", "*.ndjson"))
+	journals, err := filepath.Glob(filepath.Join(suiteDir, "journals", "check", "*.ndjson"))
 	if err != nil || len(journals) != 1 {
-		t.Fatalf("expected one producer journal, got %v (%v)", journals, err)
+		t.Fatalf("expected one producer journal under its target, got %v (%v)", journals, err)
 	}
 	scope, ok, err := Summarize(env)
 	if err != nil || !ok {
@@ -95,7 +95,7 @@ func TestProducerJournalRejectsSymlinkDestination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journalDir := filepath.Join(suiteDir, "journals")
+	journalDir := filepath.Join(suiteDir, "journals", "check")
 	if err := os.MkdirAll(journalDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -133,15 +133,15 @@ func TestProducerJournalRejectsSequenceGapsAndDuplicates(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			journalDir := filepath.Join(suiteDir, "journals")
+			journalDir := filepath.Join(suiteDir, "journals", "check")
 			if err := os.MkdirAll(journalDir, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			producerID := "producer-identity"
 			var records strings.Builder
-			schemaID := "cartulary.test_services.journal_event.v2"
+			schemaID := journalEventSchema
 			if testCase.legacy {
-				schemaID = "cartulary.test_services.journal_event.v1"
+				schemaID = "cartulary.test_services.journal_event.v2"
 			}
 			for index, sequence := range testCase.sequences {
 				records.WriteString(fmt.Sprintf(
@@ -181,7 +181,7 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 				"failure_class":  FailureClassInfra,
 				"failure_reason": "service_readiness_timeout",
 				ObjectStoreReadinessExtensionKey: ObjectStoreReadinessDiagnostic{
-					SchemaID:            "cartulary.object_store_readiness_diagnostic.v1",
+					SchemaID:            ObjectStoreReadinessDiagnosticSchema,
 					Phase:               "initial_lane",
 					Stage:               "list",
 					Outcome:             "deadline_expired",
@@ -193,8 +193,11 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 						"operation_timeout":     1,
 						"transport_unreachable": 2,
 					},
-					ContainerState: "running",
-					HealthState:    "none",
+					StoreContact:       "made",
+					LaneCleanupOutcome: "completed",
+					ContainerState:     "running",
+					HealthState:        "none",
+					StoreListener:      "present",
 				},
 			},
 		},
@@ -211,7 +214,8 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 		t.Fatalf("summarize readiness diagnostic: ok=%t err=%v", ok, err)
 	}
 	diagnostic, ok := scope.Extensions[ObjectStoreReadinessExtensionKey].(ObjectStoreReadinessDiagnostic)
-	if !ok || diagnostic.Stage != "list" || diagnostic.AttemptCount != 3 || diagnostic.CauseCounts["transport_unreachable"] != 2 {
+	if !ok || diagnostic.Stage != "list" || diagnostic.AttemptCount != 3 || diagnostic.CauseCounts["transport_unreachable"] != 2 ||
+		diagnostic.StoreContact != "made" || diagnostic.StoreListener != "present" || diagnostic.LaneCleanupOutcome != "completed" {
 		t.Fatalf("unexpected readiness diagnostic: %#v", scope.Extensions)
 	}
 	suiteDir, _, _ := ResolveSuiteArtifactDir(env)
@@ -299,7 +303,7 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 		Service: ServiceObjectStore,
 		Details: map[string]any{
 			ObjectStoreReadinessExtensionKey: map[string]any{
-				"schema_id":             "cartulary.object_store_readiness_diagnostic.v1",
+				"schema_id":             ObjectStoreReadinessDiagnosticSchema,
 				"phase":                 "initial_lane",
 				"stage":                 "list",
 				"outcome":               "deadline_expired",
@@ -308,6 +312,7 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 				"elapsed_ms":            1,
 				"cleanup_outcome":       "not_needed",
 				"cause_counts":          map[string]int{"transport_unreachable": 1},
+				"store_contact":         "never",
 				"endpoint":              "forbidden.example:9000",
 			},
 		},
@@ -319,7 +324,7 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 	}
 
 	maximumDiagnostic := ObjectStoreReadinessDiagnostic{
-		SchemaID:            "cartulary.object_store_readiness_diagnostic.v1",
+		SchemaID:            ObjectStoreReadinessDiagnosticSchema,
 		Phase:               "package_admission",
 		Stage:               "delete_verify",
 		Outcome:             "deadline_expired",
@@ -328,6 +333,7 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 		ElapsedMS:           600000,
 		CleanupOutcome:      "completed",
 		CauseCounts:         map[string]int{"operation_timeout": 10000},
+		StoreContact:        "made",
 	}
 	raw := map[string]any{ObjectStoreReadinessExtensionKey: maximumDiagnostic}
 	decoded, present, err := objectStoreReadinessDiagnosticDetail(raw)
@@ -351,6 +357,48 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 		ObjectStoreReadinessExtensionKey: maximumDiagnostic,
 	}); err == nil {
 		t.Fatal("out-of-bounds diagnostic must be rejected")
+	}
+
+	// A container that accepted no connection states that, what listened
+	// inside it, and how its lane was settled. The retired schema, a missing
+	// contact fact and facts the first-contact phase cannot hold are rejected.
+	noContact := func() ObjectStoreReadinessDiagnostic {
+		return ObjectStoreReadinessDiagnostic{
+			SchemaID:           ObjectStoreReadinessDiagnosticSchema,
+			Phase:              "first_contact",
+			Stage:              "list",
+			Outcome:            "deadline_expired",
+			AttemptCount:       60,
+			ElapsedMS:          30000,
+			CleanupOutcome:     "not_needed",
+			CauseCounts:        map[string]int{"transport_unreachable": 60},
+			StoreContact:       "never",
+			LaneCleanupOutcome: "completed",
+			ContainerState:     "running",
+			HealthState:        "none",
+			StoreListener:      "absent",
+		}
+	}
+	if decoded, present, err := objectStoreReadinessDiagnosticDetail(map[string]any{ObjectStoreReadinessExtensionKey: noContact()}); err != nil || !present || decoded.StoreListener != "absent" {
+		t.Fatalf("first-contact diagnostic rejected: present=%t diagnostic=%#v err=%v", present, decoded, err)
+	}
+	for name, change := range map[string]func(*ObjectStoreReadinessDiagnostic){
+		"retired schema":         func(d *ObjectStoreReadinessDiagnostic) { d.SchemaID = "cartulary.object_store_readiness_diagnostic.v1" },
+		"missing contact":        func(d *ObjectStoreReadinessDiagnostic) { d.StoreContact = "" },
+		"unknown contact":        func(d *ObjectStoreReadinessDiagnostic) { d.StoreContact = "accepted" },
+		"contact before contact": func(d *ObjectStoreReadinessDiagnostic) { d.StoreContact = "made" },
+		"mutation before contact": func(d *ObjectStoreReadinessDiagnostic) {
+			d.Stage = "put"
+		},
+		"probe cleanup before contact": func(d *ObjectStoreReadinessDiagnostic) { d.CleanupOutcome = "failed" },
+		"unknown listener":             func(d *ObjectStoreReadinessDiagnostic) { d.StoreListener = "listening" },
+		"unknown lane cleanup":         func(d *ObjectStoreReadinessDiagnostic) { d.LaneCleanupOutcome = "not_needed" },
+	} {
+		diagnostic := noContact()
+		change(&diagnostic)
+		if _, _, err := objectStoreReadinessDiagnosticDetail(map[string]any{ObjectStoreReadinessExtensionKey: diagnostic}); err == nil {
+			t.Fatalf("%s must be rejected", name)
+		}
 	}
 }
 
@@ -985,5 +1033,55 @@ func TestBucketReservationRetainsUncertainCreateWithoutCountingSuccess(t *testin
 		if err != nil || !ok || scope.ObjectStore.BucketCreateCount != step.created {
 			t.Fatalf("creation accounting after %s: ok=%t err=%v count=%d", step.event, ok, err, scope.ObjectStore.BucketCreateCount)
 		}
+	}
+}
+
+// G79: a journal sits under the target its events belong to, so a target
+// summary reads only its own. An event names its target, else it belongs to
+// the producer's, else to the default; a journal outside a target directory
+// is rejected, never skipped.
+func TestProducerJournalsSitUnderTheirTarget(t *testing.T) {
+	env := map[string]string{
+		SuiteIDEnv:        "suite-journal-targets",
+		TargetEnv:         "check",
+		testResultsDirEnv: t.TempDir(),
+		testRunIDEnv:      "run-journal-targets",
+	}
+	record := func(env map[string]string, details map[string]any) {
+		t.Helper()
+		if err := RecordEvent(env, Event{Type: EventWrapperOwnedStart, Details: details}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record(env, nil)
+	record(env, map[string]any{"target": "browser-e2e"})
+	record(env, map[string]any{"target": "browser-e2e"})
+	record(env, map[string]any{"target": "../escape"})
+	nameless := map[string]string{SuiteIDEnv: env[SuiteIDEnv], testResultsDirEnv: env[testResultsDirEnv], testRunIDEnv: env[testRunIDEnv]}
+	record(nameless, nil)
+
+	suiteDir, _, err := ResolveSuiteArtifactDir(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for target, want := range map[string]int{"check": 2, "browser-e2e": 2, journalDefaultTarget: 1} {
+		events, err := readJournal(filepath.Join(suiteDir, "journals", target, producerIdentity+".ndjson"), producerIdentity)
+		if err != nil || len(events) != want {
+			t.Fatalf("target %s holds %d events (%v), want %d", target, len(events), err, want)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join(suiteDir, "journals"))
+	if err != nil || len(entries) != 3 {
+		t.Fatalf("journal targets = %v (%v)", entries, err)
+	}
+	if events, err := ReadJournalEventsDir(suiteDir); err != nil || len(events) != 5 {
+		t.Fatalf("suite reads %d events (%v), want every target's", len(events), err)
+	}
+
+	if err := os.WriteFile(filepath.Join(suiteDir, "journals", "stray.ndjson"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadJournalEventsDir(suiteDir); err == nil || !strings.Contains(err.Error(), "outside a target directory") {
+		t.Fatalf("a journal outside a target directory must be rejected: %v", err)
 	}
 }

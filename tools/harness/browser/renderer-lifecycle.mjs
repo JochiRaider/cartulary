@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseStrictJSON, validateSchemaSync, secureWriteFile, normalizeFailureRecord } from "../contract/index.mjs";
 import { findCleanupDiagnostic } from "../runtime/cleanup-diagnostic.mjs";
-import { readLocalFile } from "../runtime/secure-local-files.mjs";
+import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { borrowRuntime } from "../runtime/session-client.mjs";
 import { startVisualRendererLease, rendererDocker } from "./visual-renderer-lease.mjs";
 import { settleRenderer } from "./renderer-quiescence.mjs";
@@ -36,7 +36,7 @@ export async function rendererLifecycle(operation, file, environment = process.e
     }
   }
   if (operation === "settle" || operation === "release") {
-    const physical = parseStrictJSON(readLocalFile(file, { maximum: 1048576 }).toString());
+    const physical = parseStrictJSON(readImmutableLocalFile(file, { maximum: 1048576 }).toString());
     validateSchemaSync("cartulary.harness_renderer_physical.v1", physical);
     if (physical.run_id !== runtime.runID) throw new Error("renderer run changed");
     if (operation === "release") { removeOwnedRenderer(physical.proof, rendererDocker); return {}; }

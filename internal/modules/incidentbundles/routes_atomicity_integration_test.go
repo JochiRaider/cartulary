@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	timelineroutetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/routetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -18,7 +19,7 @@ import (
 
 func TestImportFinalPublicationRechecksSubmitterAvailability_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-finalize-source", TestRouteMode: httptestx.TestRouteModeDisabled})
+	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-finalize-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	sourceAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, sourceHarness.Server.HTTP.URL)
 	incident := scenariotest.CreateIncident(t, sourceHarness.Server, sourceAdmin, map[string]any{
 		"client_txn_id": "txn-incident-bundle-finalize-source",
@@ -139,19 +140,19 @@ SELECT last_value, is_called
 }
 
 func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-envelope-failures", TestRouteMode: httptestx.TestRouteModeDisabled})
+	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-envelope-failures", TestRouteMode: appserver.TestRouteModeDisabled})
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	validFile := []byte("not a bundle but parser-valid bytes")
 	cases := []struct {
 		name           string
-		build          func(testing.TB, *httptestx.Server, authcookietest.AuthCookies) *http.Request
+		build          func(testing.TB, *appserver.Server, authcookietest.AuthCookies) *http.Request
 		wantReason     string
 		wantPart       string
 		wantContentErr bool
 	}{
 		{
 			name: "missing boundary",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				req, err := http.NewRequest(http.MethodPost, server.HTTP.URL+"/api/v1/incident-bundles/import", strings.NewReader("not multipart"))
 				if err != nil {
 					t.Fatalf("create missing-boundary request: %v", err)
@@ -164,7 +165,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "duplicate file after streamed input",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					fileUploadPart("file", "first.zip", incidentBundleZIPMediaType, validFile),
 					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-late-duplicate"}`),
@@ -175,7 +176,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "malformed metadata after streamed input",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					fileUploadPart("file", "first.zip", incidentBundleZIPMediaType, validFile),
 					jsonUploadPart("metadata", "", `{"client_txn_id":`),
@@ -185,7 +186,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "duplicate metadata part",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-duplicate-metadata"}`),
 					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-duplicate-metadata"}`),
@@ -197,7 +198,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "unexpected part",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-unexpected-part"}`),
 					fileUploadPart("extra", "extra.txt", "text/plain", []byte("extra")),
@@ -208,7 +209,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "malformed metadata json",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					jsonUploadPart("metadata", "", `{"client_txn_id":`),
 					fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, validFile),
@@ -219,7 +220,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "duplicate metadata json key",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-a","client_txn_id":"txn-b"}`),
 					fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, validFile),
@@ -230,7 +231,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "non-object metadata",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					jsonUploadPart("metadata", "", `[]`),
 					fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, validFile),
@@ -241,7 +242,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "invalid file content type",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-file-content-type"}`),
 					fileUploadPart("file", "bundle.txt", "text/plain", validFile),
@@ -253,7 +254,7 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 		},
 		{
 			name: "forbidden import mode field",
-			build: func(t testing.TB, server *httptestx.Server, login authcookietest.AuthCookies) *http.Request {
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
 				return newImportEnvelopeRequest(t, server, login, []uploadPart{
 					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-forbidden-mode","clone_mode":"copy"}`),
 					fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, validFile),

@@ -15,7 +15,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowfixtures"
@@ -52,7 +54,7 @@ func TestNetworkFlowExportUsesOneSnapshotDuringConcurrentMutations_Integration(t
 	runtime := appsupport.StartRuntime(t)
 	barrier := &exportSnapshotBarrier{entered: make(chan struct{}), release: make(chan struct{})}
 	defer barrier.resume()
-	options := appsupport.ServerOptions{Prefix: "nf-export-snapshot", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{
+	options := appsupport.ServerOptions{Prefix: "nf-export-snapshot", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{
 		"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED":                "true",
 		"CARTULARY__NETWORK_FLOW_ACTIVITY__KEY_RING_MANIFEST_PATH": fixtures.Path("network-flow", "key-rings.json"),
 		"CARTULARY_SECRET_TEST_NETWORK_FLOW_CURSOR":                "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
@@ -94,7 +96,7 @@ func TestNetworkFlowExportUsesOneSnapshotDuringConcurrentMutations_Integration(t
 		t.Fatal(err)
 	}
 	var mapping json.RawMessage
-	_, err = networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: fixtures.Path("../../..", "fixtures", "network-flow"), EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-001-cisco-sna-minimal", Revision: 11}, func(bundle *networkflowfixtures.Bundle) error {
+	_, err = networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: checkout.Path(t, "fixtures", "network-flow"), EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-001-cisco-sna-minimal", Revision: 11}, func(bundle *networkflowfixtures.Bundle) error {
 		raw, err := bundle.Read("source/cases.json")
 		if err != nil {
 			return err

@@ -3,6 +3,7 @@
 package harnessplan
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -14,11 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 )
 
 func TestPlanPreparation(t *testing.T) {
-	root := repositoryRoot(t)
+	root := checkout.Root(t)
 	node := filepath.Join(t.TempDir(), "node")
 	if err := os.WriteFile(node, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -29,6 +31,18 @@ func TestPlanPreparation(t *testing.T) {
 	// the Make command line.
 	environment := func(cli map[string]string) map[string]string {
 		values := map[string]string{"NODE_BIN": node, runIDEnvironment: "prepare-test"}
+		// The planner asks the Go command what packages are built from, with
+		// the caches this test process itself was built with.
+		for _, name := range []string{"GO", "HOME", "PATH", "GOPROXY"} {
+			if value, ok := os.LookupEnv(name); ok {
+				values[name] = value
+			}
+		}
+		for name, fallback := range map[string]string{"GO_CACHE_DIR": "GOCACHE", "GO_MOD_CACHE_DIR": "GOMODCACHE", "GO_TMP_DIR": "GOTMPDIR"} {
+			if value := cmp.Or(os.Getenv(name), os.Getenv(fallback)); value != "" {
+				values[name] = value
+			}
+		}
 		named := map[string]string{cacheModeInput: "off"}
 		maps.Copy(named, cli)
 		var sources []string
@@ -140,14 +154,20 @@ func TestPlanPreparation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		longest := 0
+		// A unit's rows are its bindings, however many: the row runner's
+		// command names none, so no argument grows with the unit.
+		rows, longest := 0, 0
 		for _, unit := range plan.Graph.Units {
+			if len(unit.RowBindings) == 0 || unit.RowBindings[0].Runner != RunnerVitest {
+				continue
+			}
+			rows = max(rows, len(unit.RowBindings))
 			for _, argument := range unit.Command.Args {
 				longest = max(longest, len(argument))
 			}
 		}
-		if longest <= 4096 {
-			t.Fatalf("the owner's longest argument is %d bytes; the case needs a unit beyond the former 4096-byte bound", longest)
+		if rows < 50 || longest > 128 {
+			t.Fatalf("the owner's largest Vitest unit holds %d rows and its longest argument is %d bytes; the case needs a large unit whose command names no row", rows, longest)
 		}
 	})
 
@@ -273,6 +293,7 @@ func TestPlanPreparation(t *testing.T) {
 		// Every release obligation is decidable: each row it names runs in
 		// ci, release-check or release-measure, the three roots
 		// release-evidence-verify reads.
+		//cartulary:reads contracts/verification/release-qualification.v2.json
 		policy, err := os.ReadFile(filepath.Join(root, "contracts/verification/release-qualification.v2.json"))
 		if err != nil {
 			t.Fatal(err)
@@ -459,36 +480,161 @@ func TestPlanPreparation(t *testing.T) {
 	})
 
 	t.Run("normal cache mode keys units by their closures", func(t *testing.T) {
-		normal := command(map[string]string{"OWNER": "harness.command_surface", "ROWS": row, cacheModeInput: "normal"})
+		// The launcher's row is keyed narrowly; the planner's own row plans
+		// this repository, so it is registered as a whole-repository row.
+		const narrowRow = "harness.command_surface.unit.a_confined_unit_reads_inside_the_checkout_only_w_ab2096bf41"
+		normal := command(map[string]string{"OWNER": "harness.command_surface", "ROWS": row + "," + narrowRow, cacheModeInput: "normal"})
 		plan, err := Prepare(root, normal, now, 42)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var fact CacheFact
+		facts := map[string]CacheFact{}
+		units := map[string]string{}
 		for i, unit := range plan.Graph.Sorted() {
-			if len(unit.RowBindings) == 1 && unit.RowBindings[0].RowID == row {
-				fact = plan.Cache[i]
+			if len(unit.RowBindings) == 1 {
+				facts[unit.RowBindings[0].RowID], units[unit.RowBindings[0].RowID] = plan.Cache[i], unit.ID
 			}
 		}
+		fact := facts[narrowRow]
 		if !fact.Eligible || *fact.DependencyStrategy != strategyGoPackages {
-			t.Fatalf("planner row fact = %+v", fact)
+			t.Fatalf("narrow row fact = %+v", fact)
 		}
 		var closure []string
 		for _, index := range plan.CacheInputs[*fact.DependencyDigest] {
 			closure = append(closure, plan.SourceInputs[index].Path)
 		}
-		for _, member := range []string{"internal/testutil/harnessplan/compile.go", "internal/testutil/harnessschema/schema_generated.go", "go.mod", "tools/harness_cache_registry.json", "tools/test_families/harness.command_surface.json"} {
+		for _, member := range []string{"internal/testutil/harnessconfine/confine_linux.go", "internal/testutil/harnessrows/events.go", "go.mod"} {
 			if !slices.Contains(closure, member) {
 				t.Errorf("closure lacks %s", member)
 			}
 		}
-		// The planner imports the migration owner for the snapshot template
-		// identity, and no other module.
-		imported := func(path string) bool {
-			return !strings.HasPrefix(path, "internal/modules/") || strings.HasPrefix(path, "internal/modules/database_migrations/")
+		// Nothing joins a key because every unit might read it: the row
+		// reads no registry, contract, schema or catalog file, so its key
+		// holds none. The row's own catalog family stays out too, because
+		// the unit's bindings carry what the row selects.
+		if blanket := slices.DeleteFunc(slices.Clone(closure), func(path string) bool {
+			return !strings.HasPrefix(path, "contracts/") && !strings.HasPrefix(path, "tools/schemas/") && !strings.HasPrefix(path, "tools/harness_") &&
+				!strings.HasPrefix(path, "tools/test_") && path != "Makefile"
+		}); len(blanket) != 0 || len(closure) > 100 {
+			t.Errorf("a %d-file closure holds inputs the row does not read: %v", len(closure), blanket)
 		}
-		if foreign := slices.DeleteFunc(slices.Clone(closure), imported); len(foreign) != 0 {
+		if foreign := slices.DeleteFunc(slices.Clone(closure), func(path string) bool { return !strings.HasPrefix(path, "internal/modules/") }); len(foreign) != 0 {
 			t.Errorf("closure includes packages the row does not import: %v", foreign)
+		}
+		whole := facts[row]
+		if !whole.Eligible || *whole.DependencyStrategy != strategyBroadFallback || len(plan.CacheInputs[*whole.DependencyDigest]) != len(plan.SourceInputs) {
+			t.Fatalf("planner row fact = %+v", whole)
+		}
+		// Each confined unit may read exactly its closure; only the unit
+		// keyed on the whole snapshot may read Git's metadata.
+		narrowReads, wholeReads := plan.ReadBoundary.Units[units[narrowRow]], plan.ReadBoundary.Units[units[row]]
+		if !slices.Equal(narrowReads.Sources, plan.CacheInputs[*fact.DependencyDigest]) || narrowReads.Git || len(wholeReads.Sources) != len(plan.SourceInputs) || !wholeReads.Git {
+			t.Fatalf("read boundary: narrow %d files git=%t, whole %d files git=%t", len(narrowReads.Sources), narrowReads.Git, len(wholeReads.Sources), wholeReads.Git)
+		}
+		if !slices.Contains(plan.ReadBoundary.Roots, ".cartulary/test-results") || !slices.Contains(plan.ReadBoundary.Roots, "packages/*/node_modules") || slices.Contains(plan.ReadBoundary.Roots, ".cache/cartulary/store") {
+			t.Fatalf("boundary roots = %v", plan.ReadBoundary.Roots)
+		}
+		// A row exception runs alone: the rows of its package keep their
+		// narrow keys. The source scanner below shares its package with
+		// other rows.
+		const exceptionRow = "module.indicators.structure.indicator_application_requires_complete_composition_6ecc4edf41"
+		cohort, err := Prepare(root, command(map[string]string{"OWNER": "module.indicators", cacheModeInput: "normal"}), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		narrowMates := 0
+		for i, unit := range cohort.Graph.Sorted() {
+			holds := slices.ContainsFunc(unit.RowBindings, func(binding RowBinding) bool { return binding.RowID == exceptionRow })
+			if holds && (len(unit.RowBindings) != 1 || *cohort.Cache[i].DependencyStrategy != strategyBroadFallback) {
+				t.Fatalf("row exception's unit holds %d rows, fact %+v", len(unit.RowBindings), cohort.Cache[i])
+			}
+			if !holds && cohort.Cache[i].Eligible && *cohort.Cache[i].DependencyStrategy == strategyGoPackages {
+				narrowMates++
+			}
+		}
+		if narrowMates == 0 {
+			t.Fatal("no row of the row exception's owner kept a narrow key")
+		}
+		// A reads directive beside the reading code keys what it names: the
+		// extensions tests read the test catalog, and the shared fixtures
+		// helper declares its directory for every unit that compiles it.
+		declared, err := Prepare(root, command(map[string]string{"OWNER": "module.extensions", "ROWS": "module.extensions.static.behavior_routing_e80c9e3dc7", cacheModeInput: "normal"}), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, unit := range declared.Graph.Sorted() {
+			if len(unit.RowBindings) == 0 {
+				continue
+			}
+			held := map[string]bool{}
+			for _, index := range declared.CacheInputs[*declared.Cache[i].DependencyDigest] {
+				held[declared.SourceInputs[index].Path] = true
+			}
+			if *declared.Cache[i].DependencyStrategy != strategyGoPackages || !held["tools/test_families/module.imports.json"] {
+				t.Fatalf("the declared catalog is not in the key: %+v", declared.Cache[i])
+			}
+		}
+		// A Vitest unit is keyed on its workspaces and its runner. The runner
+		// takes its rows from the plan, so the unit can read no catalog file
+		// and no verification contract, keyed or not, and the contract tree
+		// is not in its key: it holds only the contract files its
+		// workspaces' own code declares.
+		const vitestRow = "harness.browser.boundary_support.ir_fixture_admission"
+		frontend, err := Prepare(root, command(map[string]string{"OWNER": "harness.browser", "ROWS": vitestRow, cacheModeInput: "normal"}), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for i, unit := range frontend.Graph.Sorted() {
+			if len(unit.RowBindings) != 1 || unit.RowBindings[0].RowID != vitestRow {
+				continue
+			}
+			found = true
+			vitest := frontend.Cache[i]
+			if !vitest.Eligible || *vitest.DependencyStrategy != strategyWorkspaces {
+				t.Fatalf("Vitest row fact = %+v", vitest)
+			}
+			reads := frontend.ReadBoundary.Units[unit.ID]
+			if !slices.Equal(reads.Sources, frontend.CacheInputs[*vitest.DependencyDigest]) || len(reads.Unkeyed) != 0 {
+				t.Fatalf("a Vitest unit reads %d keyed and %d unkeyed files; its key holds %d", len(reads.Sources), len(reads.Unkeyed), len(frontend.CacheInputs[*vitest.DependencyDigest]))
+			}
+			var catalog, contracts, registries []string
+			for _, index := range reads.Sources {
+				path := frontend.SourceInputs[index].Path
+				switch {
+				case strings.HasPrefix(path, "contracts/verification/"), strings.HasPrefix(path, "tools/test_families/"), path == "tools/test_catalog_owner.json":
+					catalog = append(catalog, path)
+				case strings.HasPrefix(path, "contracts/"):
+					contracts = append(contracts, path)
+				// The graph owner and the execution topology change in one
+				// commit of six. Nothing a Vitest unit runs reads them, and a
+				// facade that re-exports one of their readers puts them back
+				// in every web key (G100).
+				case path == "tools/harness_work_graph_owner.json", path == "tools/execution_topology_manifest.json",
+					path == "tools/harness/execution/operations.mjs", path == "tools/harness/contract/runtime-binary-registry.mjs":
+					registries = append(registries, path)
+				}
+			}
+			// The contract tree holds several hundred files.
+			if len(catalog) != 0 || len(contracts) > 100 {
+				t.Fatalf("a Vitest unit can read the catalog files %v and %d contract files: %v", catalog, len(contracts), contracts)
+			}
+			if len(registries) != 0 {
+				t.Fatalf("a Vitest unit holds the harness registries or their readers: %v", registries)
+			}
+		}
+		if !found {
+			t.Fatalf("no unit holds %s alone", vitestRow)
+		}
+		// A run that reuses nothing publishes no closure and confines the
+		// same units to the same files.
+		off := command(map[string]string{"OWNER": "harness.command_surface", "ROWS": row + "," + narrowRow})
+		unkeyed, err := Prepare(root, off, now, 42)
+		if err != nil || unkeyed.Manifest.CacheMode != "off" || len(unkeyed.CacheInputs) != 0 {
+			t.Fatalf("cache-off plan: %v", err)
+		}
+		if !maps.EqualFunc(unkeyed.ReadBoundary.Units, plan.ReadBoundary.Units, func(a, b UnitReads) bool { return a.Git == b.Git && slices.Equal(a.Sources, b.Sources) }) {
+			t.Fatal("the read boundary depends on the cache mode")
 		}
 		again, err := Prepare(root, normal, now, 42)
 		if err != nil || *again.Cache[0].InputDigest != *plan.Cache[0].InputDigest {
@@ -505,6 +651,53 @@ func TestPlanPreparation(t *testing.T) {
 			if fact := vulncheck.Cache[i]; unit.ID == "operation:harness.go_vulncheck" && (fact.Eligible || *fact.Reason != "reusable_outputs_incomplete") {
 				t.Errorf("scan fact = %+v", fact)
 			}
+		}
+	})
+
+	t.Run("no unit of ci falls back to a broad key unless a row exception says so", func(t *testing.T) {
+		// A fallback is safe and silent: it widens a key instead of failing.
+		// This is where one is noticed, whether a closure rule stopped
+		// resolving a module or the Go command stopped loading a package.
+		plan, err := Prepare(root, Request{Kind: "aggregate", Target: "ci", Environment: environment(map[string]string{cacheModeInput: "normal"})}, now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := Load(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		narrow := 0
+		for i, unit := range plan.Graph.Sorted() {
+			fact := plan.Cache[i]
+			if !fact.Eligible {
+				continue
+			}
+			switch *fact.DependencyStrategy {
+			case strategyGoPackages, strategyWorkspaces:
+				narrow++
+			case strategyBroadFallback:
+				if !slices.ContainsFunc(unit.RowBindings, func(binding RowBinding) bool { return in.Cache.exceptionRow(binding.RowID) }) {
+					t.Errorf("unit %s (%s) fell back to a broad key", unit.ID, unit.RowBindings[0].RowID)
+				}
+			}
+		}
+		// A kernel-sandbox row runs outside the boundary on its narrow key.
+		for i, unit := range plan.Graph.Sorted() {
+			if len(unit.RowBindings) == 1 && unit.RowBindings[0].RowID == "module.reporting.integration.renderer_installed_sandbox" {
+				if _, confined := plan.ReadBoundary.Units[unit.ID]; confined || *plan.Cache[i].DependencyStrategy != strategyGoPackages {
+					t.Errorf("renderer sandbox row: confined=%t, fact %+v", confined, plan.Cache[i])
+				}
+				held := false
+				for _, index := range plan.CacheInputs[*plan.Cache[i].DependencyDigest] {
+					held = held || strings.HasPrefix(plan.SourceInputs[index].Path, "packages/report-renderer/src/")
+				}
+				if !held {
+					t.Error("the renderer sandbox row's key lacks the renderer's sources")
+				}
+			}
+		}
+		if narrow < 250 {
+			t.Fatalf("only %d units of ci have a narrow key", narrow)
 		}
 	})
 

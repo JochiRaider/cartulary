@@ -37,6 +37,11 @@ func TestSourceSnapshot(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), mode); err != nil {
 			t.Fatal(err)
 		}
+		// The snapshot records modes, so the fixture must not depend on the
+		// caller's umask: nested real runs execute under umask 077.
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
 	}
 	run("init", "-q")
 	write(executableInputPolicyPath, `{"schema_id":"cartulary.executable_input_policy.v1","restricted_roots":["notes"],"documentation_only_sources":[],"machine_evidence_roots":[]}`, 0o644)

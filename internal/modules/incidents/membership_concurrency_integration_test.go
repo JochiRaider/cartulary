@@ -3,7 +3,6 @@ package incidents_test
 import (
 	"context"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +18,7 @@ import (
 	workbookstartuppostgres "github.com/JochiRaider/cartulary/internal/modules/workbook/startup/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestConcurrentCrossAdminDeletionPreservesAnIncidentAdmin_Integration(t *testing.T) {
@@ -44,7 +44,7 @@ func TestConcurrentCrossAdminDeletionPreservesAnIncidentAdmin_Integration(t *tes
 		t, application, firstAdmin,
 		"txn-incident-admin-concurrency-create", "IR-ADMIN-CONCURRENCY", "Concurrent incident administration",
 	).Incident
-	secondMembership := appsupport.CreateMembershipInStore(
+	secondMembership := storesupport.CreateMembershipInStore(
 		t, pool, firstAdmin, incident.ID, secondAdmin,
 		"txn-incident-admin-concurrency-second", "admin",
 	).Membership

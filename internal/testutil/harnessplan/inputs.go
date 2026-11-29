@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
@@ -94,7 +95,7 @@ func Load(root string) (*Inputs, error) {
 		return nil, err
 	}
 	inputs.TaskSurface.projectBrowserLanes(inputs.Topology.BrowserLanePolicy)
-	if err := readDocument(root, cacheRegistryPath, "cartulary.harness_cache_registry.v4", &inputs.Cache); err != nil {
+	if err := readDocument(root, cacheRegistryPath, "cartulary.harness_cache_registry.v5", &inputs.Cache); err != nil {
 		return nil, err
 	}
 	if err := readDocument(root, browserBatchPath, "cartulary.browser_e2e_batch_manifest.v16", &inputs.Browser); err != nil {
@@ -373,6 +374,13 @@ type CacheRegistry struct {
 	Profiles []CacheProfile `json:"profiles"`
 }
 
+// exceptionRow reports whether a profile registers the row as an exception.
+func (r CacheRegistry) exceptionRow(id string) bool {
+	return slices.ContainsFunc(r.Profiles, func(profile CacheProfile) bool {
+		return slices.ContainsFunc(profile.RowExceptions, func(row RowException) bool { return row.RowID == id })
+	})
+}
+
 // CacheProfile is one cache policy: what it keys on and which work it covers.
 type CacheProfile struct {
 	ProfileID          string      `json:"profile_id"`
@@ -385,13 +393,53 @@ type CacheProfile struct {
 	RequiresVulnerabilityDatabaseRevision bool     `json:"requires_vulnerability_database_revision"`
 	OperationIDs                          []string `json:"operation_ids"`
 	RunnerTypes                           []string `json:"runner_types"`
+	// RowExceptions are the rows the rule does not fit. The rule is a
+	// narrow key that the read boundary enforces; each exception says why it
+	// stands apart, and the reason decides how its unit is keyed and whether
+	// it is confined.
+	RowExceptions []RowException `json:"row_exceptions"`
 }
 
-// UnitInputs are the inputs every unit-aware closure contains: paths with
-// everything beneath them, and path prefixes.
+// RowException sets one row apart from the rule and says why.
+type RowException struct {
+	RowID string `json:"row_id"`
+	// Reason is one of the row-exception reasons below.
+	Reason string `json:"reason"`
+}
+
+// The row-exception reasons.
+const (
+	// reasonWholeRepository marks a row that reads the checkout as a whole,
+	// as a test that plans the real repository or scans every source file
+	// does. Its unit is keyed on the whole source snapshot, confined to it,
+	// and may read Git's metadata.
+	reasonWholeRepository = "whole_repository"
+	// reasonProcessInspection marks a row that inspects processes it did not
+	// start, which the kernel refuses across Landlock domains. Such a row
+	// supervises real work over the checkout, so its unit is keyed on the
+	// whole source snapshot; it runs outside the read boundary.
+	reasonProcessInspection = "process_inspection"
+	// reasonKernelSandbox marks a row that builds a sandbox of its own,
+	// which the kernel refuses inside a Landlock domain. Its unit runs
+	// outside the read boundary on its narrow key (D66). Nothing enforces
+	// that key, so the row's code must declare everything it reads.
+	reasonKernelSandbox = "kernel_sandbox"
+)
+
+// rowExceptionTreatment is how a reason treats its unit: whether the key is
+// the whole source snapshot, and whether the unit stays confined.
+type rowExceptionTreatment struct{ snapshot, confined bool }
+
+var rowExceptionReasons = map[string]rowExceptionTreatment{
+	reasonWholeRepository:   {snapshot: true, confined: true},
+	reasonProcessInspection: {snapshot: true},
+	reasonKernelSandbox:     {},
+}
+
+// UnitInputs are what a unit-aware profile says about the runner that
+// executes its rows. What a unit's own code reads is never listed here: its
+// closure is derived, and the code declares the rest.
 type UnitInputs struct {
-	Paths    []string `json:"paths"`
-	Prefixes []string `json:"prefixes"`
 	// RunnerEntries are the row runner's entry modules; their static module
 	// closure joins every unit-aware closure (G36).
 	RunnerEntries []string `json:"runner_entries"`

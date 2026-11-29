@@ -22,7 +22,7 @@ import { acquireHostAdmission, processIdentity, processIdentityAlive, hostClaims
 import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
 import { hostCapacity } from "../runtime/harness-binary.mjs";
 import { parseStrictJSON } from "../contract/index.mjs";
-import { atomicLocalFile, readLocalFile } from "../runtime/secure-local-files.mjs";
+import { atomicLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { recoverRuntime, borrowRuntime, createRuntime, runtimeEnvironment, runtimeHandleEnvironment } from "../runtime/session-client.mjs";
 import { postgresAllocationEnvironment, suiteAttachmentEnvironment } from "./suite-attachment.mjs";
 import { runContextEnvironment } from "../contract/run-context.mjs";
@@ -120,7 +120,7 @@ function assertPrivateFile(file, label) {
 }
 
 function readPrivateJSON(file) {
-  return parseStrictJSON(readLocalFile(file, { maximum: 1048576 }).toString("utf8"), "local service session artifact");
+  return parseStrictJSON(readReplacedLocalFile(file, { maximum: 1048576 }).toString("utf8"), "local service session artifact");
 }
 
 function writePrivateJSON(file, value) {

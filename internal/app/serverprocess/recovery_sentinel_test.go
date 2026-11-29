@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,7 +32,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
@@ -402,7 +403,7 @@ func openRecoveryPackStorage(t testing.TB, env map[string]string) *referenceasse
 func openObjectStore(t testing.TB, env map[string]string) objectstore.Store {
 	t.Helper()
 	cfg := configtest.LoadFixture(t, []string{"config", "valid.toml"}, env).Deployment()
-	store, err := appsupport.OpenObjectStore(t.Context(), cfg, env)
+	store, err := storesupport.OpenObjectStore(t.Context(), cfg, env)
 	if err != nil {
 		t.Fatalf("open object store: %v", err)
 	}

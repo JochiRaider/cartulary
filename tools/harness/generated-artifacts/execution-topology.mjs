@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { normalizeRuntimeBinaryEntries } from "../contract/index.mjs";
+import { normalizeRuntimeBinaryEntries } from "../contract/runtime-binary-registry.mjs";
 import { loadTestCatalog } from "../test-catalog/index.mjs";
 import { validateSchemaSync } from "../contract/index.mjs";
 import { browserBatchManifestSchemaID, browserCompatibility, browserPartitionContract, browserSelectorStage } from "../browser/browser-compatibility.mjs";

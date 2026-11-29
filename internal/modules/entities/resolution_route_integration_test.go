@@ -2,10 +2,11 @@ package entities_test
 
 import (
 	"context"
-	"github.com/google/uuid"
 	"net/http"
 	"reflect"
 	"testing"
+
+	"github.com/google/uuid"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
@@ -14,11 +15,13 @@ import (
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/lifecyclecontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
 
@@ -27,14 +30,14 @@ func TestResolveRoute_Integration(t *testing.T) {
 	t.Run("current protected target admission", exerciseMentionTargetAdmission)
 	for _, entityType := range []string{"host", "identity"} {
 		t.Run("deleted "+entityType+" target is concealed without mutation", func(t *testing.T) {
-			harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-resolve-deleted-" + entityType, TestRouteMode: httptestx.TestRouteModeDisabled})
+			harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-resolve-deleted-" + entityType, TestRouteMode: appserver.TestRouteModeDisabled})
 			login, actorID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 			incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 				"client_txn_id": "txn-deleted-target-incident",
 				"incident_key":  "IR-DELETED-TARGET",
 				"title":         "Deleted mention target admission",
 			})
-			incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+			incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 			timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, actorID, timelinetest.RecordID)
 			targetID, mentionID, fieldKey := entitytest.CanonicalHostRecordID, entitytest.HostMentionID, timelinetest.FieldHostRefs
 			if entityType == "host" {
@@ -60,10 +63,10 @@ func TestResolveRoute_Integration(t *testing.T) {
 			if got := entitytest.LookupMention(t, harness.DB, mentionID); !reflect.DeepEqual(got, beforeMention) {
 				t.Fatalf("deleted target rejection changed mention: %#v -> %#v", beforeMention, got)
 			}
-			if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_links WHERE incident_id = $1`, incidentID); got != 0 {
+			if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_links WHERE incident_id = $1`, incidentID); got != 0 {
 				t.Fatalf("deleted target rejection left %d links", got)
 			}
-			if got := appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, mentionID.String()); got != 0 {
+			if got := storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, mentionID.String()); got != 0 {
 				t.Fatalf("deleted target rejection left %d mention receipts", got)
 			}
 			// The identical request is valid after restoration; rejection must not
@@ -84,14 +87,14 @@ func TestResolveRoute_Integration(t *testing.T) {
 	// classified after its lock, before the incident lifecycle and the mention
 	// version. Committed replay still precedes it (REQ-01-212).
 	t.Run("deleted source record must be restored first", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-resolve-deleted-source", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-resolve-deleted-source", TestRouteMode: appserver.TestRouteModeDisabled})
 		login, actorID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 			"client_txn_id": "txn-deleted-source-incident",
 			"incident_key":  "IR-DELETED-SOURCE",
 			"title":         "Deleted mention source classification",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, actorID, timelinetest.RecordID)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, entitytest.CanonicalHostRecordID, "WS-031", "WS-031", "", "")
 		entitytest.SeedMention(t, harness.DB, actorID, entitytest.HostMentionID, timelinetest.RecordID, timelinetest.FieldHostRefs, "host", "WS-031", "unresolved", nil, nil)
@@ -107,7 +110,7 @@ func TestResolveRoute_Integration(t *testing.T) {
 		before := workbookscenariotest.SnapshotIncidentMutationEffects(t, harness.DB, incidentID.String())
 		beforeMention := entitytest.LookupMention(t, harness.DB, entitytest.HostMentionID)
 		receipts := func() int {
-			return appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, entitytest.HostMentionID.String())
+			return storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, entitytest.HostMentionID.String())
 		}
 		beforeReceipts := receipts()
 		requireUnchanged := func(name string) {
@@ -150,14 +153,14 @@ func TestResolveRoute_Integration(t *testing.T) {
 	})
 
 	t.Run("resolve_item uses authoritative route replay and history conformance", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-resolve-conformance", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-resolve-conformance", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-01-resolve-conf-incident",
 			"incident_key":  "IR-I401-RC",
 			"title":         "Record relationships entity-resolution resolve conformance",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.RecordID)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 		entitytest.SeedMention(t, harness.DB, adminUserID, entitytest.HostMentionID, timelinetest.RecordID, timelinetest.FieldHostRefs, "host", "WS-023", "unresolved", nil, nil)
@@ -187,14 +190,14 @@ func TestResolveRoute_Integration(t *testing.T) {
 	})
 
 	t.Run("resolve_item persists durable state, replays idempotently, and emits websocket invalidation", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-resolve", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-resolve", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-01-resolve-incident",
 			"incident_key":  "IR-I401-R",
 			"title":         "Record relationships entity-resolution resolve route",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.RecordID)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 		entitytest.SeedMention(t, harness.DB, adminUserID, entitytest.HostMentionID, timelinetest.RecordID, timelinetest.FieldHostRefs, "host", "WS-023", "unresolved", nil, nil)
@@ -280,7 +283,7 @@ func TestResolveRoute_Integration(t *testing.T) {
 			t.Fatalf("expected replay to reuse the original payload, got %#v %#v", data, replayData)
 		}
 		revisionsupport.RequireOneRecordChangeIntentPerRevisionSQL(t, harness.DB, data["change_set_id"].(string))
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM route_idempotency
  WHERE route_key = $1
@@ -302,14 +305,14 @@ SELECT COUNT(*)
 	})
 
 	t.Run("dismiss_item removes active links and fails closed on stale or illegal transitions", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-dismiss", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-dismiss", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-01-dismiss-incident",
 			"incident_key":  "IR-I401-D",
 			"title":         "Record relationships entity-resolution dismiss route",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.RecordID)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 		entitytest.SeedResolvedMention(t, harness.DB, adminUserID, entitytest.HostMentionID, timelinetest.RecordID, entitytest.CanonicalHostRecordID, timelinetest.FieldHostRefs, "host", "WS-023")
@@ -332,7 +335,7 @@ SELECT COUNT(*)
 
 		dismissed := entitytest.LookupMention(t, harness.DB, entitytest.HostMentionID)
 		entitytest.RequireMentionStatus(t, dismissed, entitytest.MentionStatusDismissed)
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_links
  WHERE incident_id = $1
@@ -387,14 +390,14 @@ SELECT COUNT(*)
 	})
 
 	t.Run("revert_to_unresolved restores unresolved mention state and emits websocket invalidation", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-revert", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-revert", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-01-revert-incident",
 			"incident_key":  "IR-I401-U",
 			"title":         "Record relationships entity-resolution revert route",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.RecordID)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 		entitytest.SeedResolvedMention(t, harness.DB, adminUserID, entitytest.HostMentionID, timelinetest.RecordID, entitytest.CanonicalHostRecordID, timelinetest.FieldHostRefs, "host", "WS-023")
@@ -432,14 +435,14 @@ SELECT COUNT(*)
 	})
 
 	t.Run("authorization and target validation are re-derived from live state", func(t *testing.T) {
-		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-access", TestRouteMode: httptestx.TestRouteModeDisabled})
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-i-4-01-access", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 		incident := appsupport.CreateIncident(t, harness.Server, adminLogin, map[string]any{
 			"client_txn_id": "txn-entity_linking-i-4-01-access-incident",
 			"incident_key":  "IR-I401-A",
 			"title":         "Record relationships entity-resolution access checks",
 		})
-		incidentID := appsupport.MustUUID(t, incident["incident_id"].(string))
+		incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
 		timelinetest.SeedTimelineRecord(t, harness.DB, incidentID, adminUserID, timelinetest.RecordID)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 		entitytest.SeedIdentityRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalIdentityRecordID, "Alex Analyst", "alex.analyst@example.test", "alex.analyst@example.test", "ALEXA")
@@ -476,7 +479,7 @@ UPDATE incident_memberships
 		}
 
 		otherActor := authflowtest.SeedActor(t, harness.DB, authflowtest.ActorAttributes{Email: "entity_linking-i401-other@example.test", DisplayName: "EntityLinking I401 Other"})
-		otherIncident := appsupport.CreateIncidentInStore(t, harness.Pool, otherActor, "txn-entity_linking-i-4-01-hidden-incident", "IR-I401-H", "Record relationships entity-resolution hidden")
+		otherIncident := storesupport.CreateIncidentInStore(t, harness.Pool, otherActor, "txn-entity_linking-i-4-01-hidden-incident", "IR-I401-H", "Record relationships entity-resolution hidden")
 		entitytest.SeedHostRecord(t, harness.DB, otherIncident.ID, otherActor.ID, entitytest.DuplicateHostRecordID, "Hidden WS-023", "HIDDEN-WS-023", "", "")
 
 		hiddenResp := httptestx.DoJSON(t, http.DefaultClient,
@@ -493,7 +496,7 @@ UPDATE incident_memberships
 			"incident_key":  "IR-I401-V",
 			"title":         "Record relationships entity-resolution visible other incident",
 		})
-		otherVisibleIncidentID := appsupport.MustUUID(t, otherVisibleIncident["incident_id"].(string))
+		otherVisibleIncidentID := storesupport.MustUUID(t, otherVisibleIncident["incident_id"].(string))
 		entitytest.SeedHostRecord(t, harness.DB, otherVisibleIncidentID, adminUserID, entitytest.StubHostRecordID, "Visible WS-023", "VISIBLE-WS-023", "", "")
 
 		crossIncidentResp := httptestx.DoJSON(t, http.DefaultClient,
@@ -517,7 +520,7 @@ UPDATE incident_memberships
 		mention := entitytest.LookupMention(t, harness.DB, entitytest.HostMentionID)
 		entitytest.RequireMentionStatus(t, mention, entitytest.MentionStatusUnresolved)
 		envelopetest.RequireRowVersionStable(t, 1, mention.RowVersion)
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_links
  WHERE incident_id = $1

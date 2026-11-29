@@ -100,6 +100,7 @@ func writeExtensionIntegrity(repositoryRoot, manifestPath, supportPath, bootstra
 		return err
 	}
 	defer capability.Close()
+	//cartulary:reads internal/testutil/artifactstore/embedded_linux.go tools/embedwebassets/main.go tools/embedwebassets/registry.go
 	for _, ref := range []string{"internal/testutil/artifactstore/embedded_linux.go", "tools/embedwebassets/main.go", "tools/embedwebassets/registry.go"} {
 		parts := strings.Split(ref, "/")
 		for i := range parts {

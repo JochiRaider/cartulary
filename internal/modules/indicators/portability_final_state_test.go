@@ -18,8 +18,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 // countingIndicatorRegistry is the registry-locked assignment: it reports set
@@ -49,13 +49,13 @@ func (r *countingIndicatorRegistry) EvaluateIndicatorValue(ctx context.Context, 
 
 func TestIndicatorPortableFinalStateInvariants_Integration(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "indicator-portability-final-state")
+	harness := storesupport.StartStore(t, "indicator-portability-final-state")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "indicator-portability-invariants@example.test", DisplayName: "Indicator Portability Invariants"})
-	incident := appsupport.CreateIncidentInStore(
+	incident := storesupport.CreateIncidentInStore(
 		t, harness.DB, actor, "txn-indicator-portability-invariants", "IR-IND-PORT-INV",
 		"Indicator portability invariants",
 	)
-	foreignIncident := appsupport.CreateIncidentInStore(
+	foreignIncident := storesupport.CreateIncidentInStore(
 		t, harness.DB, actor, "txn-indicator-portability-foreign", "IR-IND-PORT-FOR",
 		"Indicator portability foreign incident",
 	)

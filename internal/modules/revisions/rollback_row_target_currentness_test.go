@@ -14,9 +14,9 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func exerciseRowTargetCurrentness(t *testing.T) {
@@ -24,10 +24,10 @@ func exerciseRowTargetCurrentness(t *testing.T) {
 		for _, later := range []string{"ordinary", "rollback", "other record"} {
 			t.Run(kinds[0]+" then "+kinds[1]+"/"+later, func(t *testing.T) {
 				ctx := context.Background()
-				h := appsupport.StartStore(t, "row-target-currentness")
+				h := storesupport.StartStore(t, "row-target-currentness")
 				allocateHistoryOrderAtStatementEnd(t, h.DB)
 				actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "row-currentness@example.test", DisplayName: "Row currentness"})
-				incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "row-currentness-incident", "IR-ROW-CURRENTNESS", "Row currentness")
+				incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "row-currentness-incident", "IR-ROW-CURRENTNESS", "Row currentness")
 				id := uuid.New()
 				entitytest.SeedHostRecord(t, h.DB, incident.ID, actor.ID, id, "before", "ROW-CURRENTNESS", "", "")
 				composition := revisionsupport.MustComposition(t)

@@ -23,6 +23,7 @@ import (
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
 	"github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescatalog"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
@@ -1251,7 +1252,7 @@ func repoRelativePath(path string) string {
 	if path == "" {
 		return ""
 	}
-	root, err := suiteservices.FindRepoRoot()
+	root, err := checkout.Find()
 	if err != nil {
 		return filepath.ToSlash(path)
 	}

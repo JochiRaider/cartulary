@@ -21,6 +21,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
@@ -576,6 +577,27 @@ func TestObjectStoreReadinessClassificationUsesTypedOutcomeAndIndependentDeadlin
 		t.Fatalf("retained readiness failure was not bounded: %#v", retainedScope.Failure)
 	}
 
+	// Two containers that accepted no connection end startup. The failure keeps
+	// its attempts and the first-contact evidence, and stays a readiness timeout.
+	contactCtx, cancelContact := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	contactErr := harness.WaitFirstContact(contactCtx)
+	cancelContact()
+	contactFailure := failureSummary(
+		suiteservices.ServiceObjectStore,
+		stageObjectStoreStart,
+		"start suite object-store",
+		&testcontainersx.StartFailure{Operation: "start", Service: "object-store testcontainer", AttemptsStarted: 2, MaxAttempts: 2, Retryable: true, Cause: contactErr},
+	)
+	if contactFailure.FailureClass != suiteservices.FailureClassInfra ||
+		contactFailure.FailureReason != "service_readiness_timeout" ||
+		contactFailure.AttemptsStarted != 2 || contactFailure.MaxAttempts != 2 ||
+		contactFailure.ObjectStoreReadiness == nil ||
+		contactFailure.ObjectStoreReadiness.Phase != "first_contact" ||
+		contactFailure.ObjectStoreReadiness.StoreContact != "never" ||
+		!strings.Contains(contactFailure.Message, "phase=first_contact") || !strings.Contains(contactFailure.Message, "contact=never") {
+		t.Fatalf("unexpected first-contact classification: %#v", contactFailure)
+	}
+
 	canceledCtx, cancel := context.WithCancel(context.Background())
 	cancel()
 	canceledErr := harness.WaitReady(canceledCtx)
@@ -966,11 +988,26 @@ func TestServiceStartupAttemptTimingSummarizesRetries(t *testing.T) {
 		Duration:    5 * time.Millisecond,
 		Status:      "pass",
 	})
+	// A container that accepted no connection is replaced. Its attempt record
+	// is the only place the reason survives a successful second attempt.
+	expired, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	noContact := (&s3test.Harness{Endpoint: "127.0.0.1:1", AccessKey: "attempt-access", SecretKey: "attempt-secret"}).WaitFirstContact(expired)
+	cancelExpired()
 	recordServiceStartupAttempt(activeEnv, suiteservices.ServiceObjectStore, testcontainersx.StartEvent{
 		Attempt:     1,
 		MaxAttempts: 2,
 		StartTime:   start,
 		EndTime:     start.Add(10 * time.Millisecond),
+		Duration:    10 * time.Millisecond,
+		Status:      "fail",
+		Retryable:   true,
+		Err:         fmt.Errorf("wait for object-store first contact through 127.0.0.1:1: %w", noContact),
+	})
+	recordServiceStartupAttempt(activeEnv, suiteservices.ServiceObjectStore, testcontainersx.StartEvent{
+		Attempt:     2,
+		MaxAttempts: 2,
+		StartTime:   start.Add(15 * time.Millisecond),
+		EndTime:     start.Add(25 * time.Millisecond),
 		Duration:    10 * time.Millisecond,
 		Status:      "pass",
 	})
@@ -998,8 +1035,13 @@ func TestServiceStartupAttemptTimingSummarizesRetries(t *testing.T) {
 	if strings.Contains(scope.Postgres.Startup.Attempts[0].Message, "secret@") || strings.Contains(scope.Postgres.Startup.Attempts[0].Message, "password=secret") {
 		t.Fatalf("startup attempt message must be redacted, got %q", scope.Postgres.Startup.Attempts[0].Message)
 	}
-	if scope.ObjectStore.Startup.AttemptCount != 1 || scope.ObjectStore.Startup.FinalStatus != "pass" {
+	if scope.ObjectStore.Startup.AttemptCount != 2 || scope.ObjectStore.Startup.RetryCount != 1 || scope.ObjectStore.Startup.FinalStatus != "pass" {
 		t.Fatalf("unexpected object-store startup summary: %#v", scope.ObjectStore.Startup)
+	}
+	replaced := scope.ObjectStore.Startup.Attempts[0].Message
+	if !strings.HasPrefix(replaced, "object-store readiness failed: phase=first_contact stage=list outcome=deadline_expired") ||
+		!strings.Contains(replaced, "contact=never") || strings.Contains(replaced, "127.0.0.1:1") {
+		t.Fatalf("a replaced container's attempt must keep only its bounded reason, got %q", replaced)
 	}
 	requireTimingEventStatus(t, loadTestEventsForEnv(t, activeEnv), bucketServiceWait, "test-services start postgres attempt 1", "fail")
 	requireTimingEventStatus(t, loadTestEventsForEnv(t, activeEnv), bucketServiceWait, "test-services start postgres attempt 2", "pass")
@@ -2189,10 +2231,7 @@ func defaultTestDependencies(t testing.TB) testDeps {
 	if err := os.Chmod(runtimeRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	repository, err := suiteservices.FindRepoRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
+	repository := checkout.Root(t)
 	owner := map[string]any{
 		"schema_id":  "cartulary.harness_suite_runtime_owner.v2",
 		"repository": repository, "run_root": filepath.Join(resultsDir, "wrapper-tests"), "output_roots": []string{},
@@ -2512,6 +2551,7 @@ func TestStartSuiteHonorsSelectedServices(t *testing.T) {
 // whose allocation names no capacity (a persistent session) takes the default,
 // which the unit-generation claim covers (TH-HARNESS-REQ-804).
 func TestPostgresResidentClaimsCoverMemoryData(t *testing.T) {
+	//cartulary:reads tools/execution_topology_manifest.json
 	raw, err := os.ReadFile(filepath.Join("..", "execution_topology_manifest.json"))
 	if err != nil {
 		t.Fatal(err)

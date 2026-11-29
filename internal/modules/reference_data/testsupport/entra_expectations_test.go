@@ -7,11 +7,12 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestEntraCorpusExpectations_Unit(t *testing.T) {
-	manifest, members := corpusDatasetMembers(t, "../../../..", "entra")
-	if err := checkEntraBaseline("../../../..", manifest, members["payload/objects.ndjson"]); err != nil {
+	manifest, members := corpusDatasetMembers(t, "entra")
+	if err := checkEntraBaseline(checkout.Root(t), manifest, members["payload/objects.ndjson"]); err != nil {
 		t.Fatal(err)
 	}
 	for _, mode := range []string{"unchanged", "historical missing", "historical changed", "summary changed", "null description", "wrong index", "source revision", "source digest", "source URL", "missing provenance", "duplicate provenance", "publisher", "SPN", "deprecated", "replacement", "extensions"} {
@@ -78,7 +79,7 @@ func TestEntraCorpusExpectations_Unit(t *testing.T) {
 				}
 				lines[i] = string(b)
 			}
-			err := checkEntraBaseline("../../../..", m, []byte(strings.Join(lines, "\n")+"\n"))
+			err := checkEntraBaseline(checkout.Root(t), m, []byte(strings.Join(lines, "\n")+"\n"))
 			if mode == "unchanged" {
 				if err != nil {
 					t.Fatal("unmutated re-encoded corpus rejected", err)

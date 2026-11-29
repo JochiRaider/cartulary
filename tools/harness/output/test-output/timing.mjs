@@ -185,9 +185,11 @@ function loadTargetOwnedTimingSpans(targetDir) {
   }
   return spans;
 }
-function loadServiceTimingSpans(target) {
+// records is one read of the target's service journals; a caller that makes
+// several reductions passes the same read to each (G79).
+function loadServiceTimingSpans(target, records = loadServiceJournalEvents({ resultsRoot: resolveResultsRoot(), runId: resolveRunId(), target })) {
     const spans = [];
-    for (const { event, suiteRoot } of loadServiceJournalEvents({ resultsRoot: resolveResultsRoot(), runId: resolveRunId() })) {
+    for (const { event, suiteRoot } of records) {
         if (event.type !== "timing-span") {
             continue;
         }
@@ -305,15 +307,15 @@ export function disjointSpanDurationMs(spans) {
   return clampDurationMs(total);
 }
 
-export function lifecycleTimingSpans(target, targetDir) {
+export function lifecycleTimingSpans(target, targetDir, records) {
   return [
     ...loadTargetOwnedTimingSpans(targetDir),
-    ...loadServiceTimingSpans(target),
+    ...loadServiceTimingSpans(target, records),
   ].filter((span) => span.janitorial !== true);
 }
 
-export function janitorialTimingSpans(target) {
-  return loadServiceTimingSpans(target).filter(
+export function janitorialTimingSpans(target, records) {
+  return loadServiceTimingSpans(target, records).filter(
     (span) => span.janitorial === true,
   );
 }

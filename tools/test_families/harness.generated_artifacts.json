@@ -311,7 +311,8 @@
         "package": "./internal/modules/codegenboundary",
         "tests": [
           "TestOnlyApprovedGeneratedContractBoundariesImportGeneratedContracts",
-          "TestRuntimeGoFilesDoNotImportInternalTestutil"
+          "TestRuntimeGoFilesDoNotImportInternalTestutil",
+          "TestRuntimeGoFilesHoldNoReadsDirective"
         ]
       },
       "evidence_class": "static",

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contractentities "github.com/JochiRaider/cartulary/internal/gen/contractentities"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
@@ -22,14 +23,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 )
 
 func TestExplicitEntityMerge_Unit(t *testing.T) {
 	t.Run("envelope discovery preserves scope before typed source admission", func(t *testing.T) {
-		h := appsupport.StartStore(t, "merge-envelope-discovery")
+		h := storesupport.StartStore(t, "merge-envelope-discovery")
 		actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "merge-envelope@example.test", DisplayName: "Envelope discovery"})
-		incident := appsupport.CreateIncidentInStore(t, h.DB, actor, "merge-envelope-incident", "IR-MERGE-ENVELOPE", "Merge envelope discovery")
+		incident := storesupport.CreateIncidentInStore(t, h.DB, actor, "merge-envelope-incident", "IR-MERGE-ENVELOPE", "Merge envelope discovery")
 		left, right, missing := uuid.New(), uuid.New(), uuid.New()
 		// No Timeline typed rows: route scope and unsupported-type admission belong
 		// to the current envelope, independently of subtype presence.
@@ -77,14 +77,14 @@ func TestExplicitEntityMerge_Unit(t *testing.T) {
 	})
 	t.Run("secondary promotion follows owner normalized scalar order", assertEntityMergeScalarOrdering)
 	t.Run("host merge preserves raw mentions, loser lineage, and survivor reuse", func(t *testing.T) {
-		harness := appsupport.StartStore(t, "entity_linking-u-4-06-host")
+		harness := storesupport.StartStore(t, "entity_linking-u-4-06-host")
 		var mergeAt time.Time
 		if err := harness.DB.QueryRow(context.Background(), `SELECT clock_timestamp() + interval '5 minutes'`).Scan(&mergeAt); err != nil {
 			t.Fatal(err)
 		}
 		store := newEntityTestStore(t, harness.DB)
 		actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u406@example.test", DisplayName: "U406"})
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-incident", "IR-U406", "Record relationships entity-storage")
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-incident", "IR-U406", "Record relationships entity-storage")
 
 		entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
 		entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, entitytest.DuplicateHostRecordID, "WS-023 duplicate", "WS-023-DUP", "ws-023.corp.example.test", "")
@@ -144,7 +144,7 @@ UPDATE record_tags
 		linktest.RequireActiveLink(t, link, timelinetest.RecordID, entitytest.CanonicalHostRecordID, "observed_on_host", "manual", nil)
 		outgoing := linktest.LookupActiveLink(t, harness.DB, incident.ID, entitytest.CanonicalHostRecordID, outgoingTargetID, "references_record")
 		linktest.RequireActiveLink(t, outgoing, entitytest.CanonicalHostRecordID, outgoingTargetID, "references_record", "manual", nil)
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_links
  WHERE record_link_id = $1
@@ -155,7 +155,7 @@ SELECT COUNT(*)
 		if got := assessmenttest.LookupAssessmentSubject(t, harness.DB, assessmenttest.HostAssessmentID); got != entitytest.CanonicalHostRecordID {
 			t.Fatalf("expected assessment repoint to survivor, got %s", got)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_tags
  WHERE incident_id = $1
@@ -165,7 +165,7 @@ SELECT COUNT(*)
 `, incident.ID, entitytest.CanonicalHostRecordID); got != 1 {
 			t.Fatalf("expected one active deduped survivor tag, got %d", got)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `
+		if got := storesupport.QueryCount(t, harness.DB, `
 SELECT COUNT(*)
   FROM record_links
  WHERE record_link_id = $1
@@ -193,14 +193,14 @@ SELECT COUNT(*)
 	})
 
 	t.Run("identity merge preserves raw mentions, loser lineage, and survivor reuse", func(t *testing.T) {
-		harness := appsupport.StartStore(t, "entity_linking-u-4-06-identity")
+		harness := storesupport.StartStore(t, "entity_linking-u-4-06-identity")
 		var mergeAt time.Time
 		if err := harness.DB.QueryRow(context.Background(), `SELECT clock_timestamp() + interval '5 minutes'`).Scan(&mergeAt); err != nil {
 			t.Fatal(err)
 		}
 		store := newEntityTestStore(t, harness.DB)
 		actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u406-identity@example.test", DisplayName: "U406 Identity"})
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-identity-incident", "IR-U406-I", "Record relationships entity-storage identity")
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-identity-incident", "IR-U406-I", "Record relationships entity-storage identity")
 
 		entitytest.SeedIdentityRecord(t, harness.DB, incident.ID, actor.ID, entitytest.CanonicalIdentityRecordID, "Alex Analyst", "alex.survivor@example.test", "alex.survivor@example.test", "ALEXSURV")
 		entitytest.SeedIdentityRecord(t, harness.DB, incident.ID, actor.ID, entitytest.DuplicateIdentityRecordID, "Alex Duplicate", "alex.analyst@example.test", "alex.analyst@example.test", "ALEXA")
@@ -276,14 +276,14 @@ SELECT identity_state, merged_into_record_id::text, row_version
 	})
 
 	t.Run("host merge exposes carried secondary reusable identifiers", func(t *testing.T) {
-		harness := appsupport.StartStore(t, "entity_linking-u-4-06-host-reusable-row")
+		harness := storesupport.StartStore(t, "entity_linking-u-4-06-host-reusable-row")
 		var mergeAt time.Time
 		if err := harness.DB.QueryRow(context.Background(), `SELECT clock_timestamp() + interval '5 minutes'`).Scan(&mergeAt); err != nil {
 			t.Fatal(err)
 		}
 		store := newEntityTestStore(t, harness.DB)
 		actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u406-host-reusable@example.test", DisplayName: "U406 Host Reusable"})
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-host-reusable-incident", "IR-U406-HR", "Record relationships entity-storage host reusable rows")
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-host-reusable-incident", "IR-U406-HR", "Record relationships entity-storage host reusable rows")
 		survivorID := uuid.New()
 		loserID := uuid.New()
 
@@ -324,14 +324,14 @@ SELECT identity_state, merged_into_record_id::text, row_version
 	})
 
 	t.Run("identity merge exposes carried secondary reusable identifiers", func(t *testing.T) {
-		harness := appsupport.StartStore(t, "entity_linking-u-4-06-identity-reusable-row")
+		harness := storesupport.StartStore(t, "entity_linking-u-4-06-identity-reusable-row")
 		var mergeAt time.Time
 		if err := harness.DB.QueryRow(context.Background(), `SELECT clock_timestamp() + interval '5 minutes'`).Scan(&mergeAt); err != nil {
 			t.Fatal(err)
 		}
 		store := newEntityTestStore(t, harness.DB)
 		actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u406-identity-reusable@example.test", DisplayName: "U406 Identity Reusable"})
-		incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-identity-reusable-incident", "IR-U406-IR", "Record relationships entity-storage identity reusable rows")
+		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-06-identity-reusable-incident", "IR-U406-IR", "Record relationships entity-storage identity reusable rows")
 		survivorID := uuid.New()
 		loserID := uuid.New()
 
@@ -389,13 +389,13 @@ func assertEntityMergeScalarOrdering(t *testing.T) {
 	}
 	for _, entityType := range []string{"host", "identity"} {
 		t.Run(entityType, func(t *testing.T) {
-			harness := appsupport.StartStore(t, "entity-merge-unicode-order-"+entityType)
+			harness := storesupport.StartStore(t, "entity-merge-unicode-order-"+entityType)
 			var mergeAt time.Time
 			if err := harness.DB.QueryRow(context.Background(), `SELECT clock_timestamp() + interval '5 minutes'`).Scan(&mergeAt); err != nil {
 				t.Fatal(err)
 			}
 			actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "merge-order@example.test", DisplayName: "Merge Order"})
-			incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-order-incident", "IR-ORDER", "Merge ordering")
+			incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-order-incident", "IR-ORDER", "Merge ordering")
 			survivorID, loserID := uuid.New(), uuid.New()
 			identifierClass := "hostname"
 			for _, id := range []uuid.UUID{survivorID, loserID} {

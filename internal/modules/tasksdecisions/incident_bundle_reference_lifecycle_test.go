@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -28,7 +28,7 @@ func requirePortableTaskReferenceLifecycle(t *testing.T) {
 					}
 					targetIncident := h.incidentID
 					if targetState == "foreign" {
-						foreign := appsupport.CreateIncidentInStore(t, h.db, h.actor, "txn-portable-target-"+uuid.NewString(), "IR-TARGET-"+uuid.NewString(), "Foreign target")
+						foreign := storesupport.CreateIncidentInStore(t, h.db, h.actor, "txn-portable-target-"+uuid.NewString(), "IR-TARGET-"+uuid.NewString(), "Foreign target")
 						targetIncident = foreign.ID
 					}
 					var decisions []map[string]any

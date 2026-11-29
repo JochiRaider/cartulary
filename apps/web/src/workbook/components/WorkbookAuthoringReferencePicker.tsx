@@ -2,6 +2,7 @@ import { getViewContract } from "@cartulary/view-contracts";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useWorkbookAuthoringInventory } from "../hooks/useWorkbookAuthoringInventory";
 import {
+  candidatePagePending,
   useWorkbookCandidateDiscovery,
   WorkbookCandidateAuthorityContext,
 } from "../hooks/useWorkbookCandidateDiscovery";
@@ -191,6 +192,7 @@ export function WorkbookAuthoringReferencePicker(
       ) : null}
       <WorkbookCandidateSelection
         candidates={page.page?.candidates ?? []}
+        pending={candidatePagePending(page, !props.disabled)}
         selected={selected}
         multiple={props.multiple}
         maximum={props.maximum}

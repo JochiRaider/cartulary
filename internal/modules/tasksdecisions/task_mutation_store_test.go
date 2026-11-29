@@ -13,18 +13,19 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "workbook_interaction-task-decision-task-requests")
+	harness := storesupport.StartStore(t, "workbook_interaction-task-decision-task-requests")
 	codec := conflicttest.NewCodec("workbook")
-	store := appsupport.NewWorkbookCatalog(harness.DB, codec)
-	owner := appsupport.NewTaskDecisionOwner(harness.DB, codec)
+	store := workbooksupport.NewWorkbookCatalog(harness.DB, codec)
+	owner := workbooksupport.NewTaskDecisionOwner(harness.DB, codec)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "task-decision-task@example.test", DisplayName: "TaskDecision Task"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-task-incident", "IR-TASK-DECISION-TASK", "Workbook inspector task and decision workflow task requests")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-task-incident", "IR-TASK-DECISION-TASK", "Workbook inspector task and decision workflow task requests")
 
 	beforeRecords := countRecords(t, harness.DB, incident.ID)
 	minimumRequest := tasksdecisions.CreateRequest{
@@ -204,7 +205,7 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 		t.Fatalf("task decision direct link after reset: got %d want 1", got)
 	}
 	requireManualReferenceLink(t, harness.DB, taskID, decision, "task.decision_record_id", "references_record")
-	otherIncident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-task-other-incident", "IR-TASK-DECISION-TASK-OTHER", "Workbook inspector task and decision workflow task requests other")
+	otherIncident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-task-other-incident", "IR-TASK-DECISION-TASK-OTHER", "Workbook inspector task and decision workflow task requests other")
 	foreignDecision := mustCreateDecision(t, owner, actor, otherIncident.ID, "txn-workbook_interaction-task-decision-task-foreign-decision", "approved", "Foreign decision")
 	deletedDecision := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-task-deleted-decision", "approved", "Deleted decision")
 	envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: deletedDecision, DeletedBy: actor.ID, At: testTime(20 * time.Minute)})
@@ -253,11 +254,11 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 }
 
 func TestTaskLifecycleGuardFailures_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "workbook_interaction-task-decision-task-guard-failures")
+	harness := storesupport.StartStore(t, "workbook_interaction-task-decision-task-guard-failures")
 	codec := conflicttest.NewCodec("workbook")
-	owner := appsupport.NewTaskDecisionOwner(harness.DB, codec)
+	owner := workbooksupport.NewTaskDecisionOwner(harness.DB, codec)
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "task-decision-task-guards@example.test", DisplayName: "TaskDecision Task Guards"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-task-guard-incident", "IR-TASK-DECISION-TASK-GUARDS", "Workbook inspector task and decision workflow task guard failures")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-task-decision-task-guard-incident", "IR-TASK-DECISION-TASK-GUARDS", "Workbook inspector task and decision workflow task guard failures")
 
 	beforeCreatedAt := testTime(-time.Hour)
 	for _, tc := range []struct {
@@ -358,10 +359,10 @@ func TestTaskLifecycleGuardFailures_Unit(t *testing.T) {
 }
 
 func TestTaskLifecycleStatusMatrixAndExactReplay_Unit(t *testing.T) {
-	harness := appsupport.StartStore(t, "task-lifecycle-matrix")
-	owner := appsupport.NewTaskDecisionOwner(harness.DB, conflicttest.NewCodec("workbook"))
+	harness := storesupport.StartStore(t, "task-lifecycle-matrix")
+	owner := workbooksupport.NewTaskDecisionOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "task-matrix@example.test", DisplayName: "Task Matrix"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, "task-matrix-incident", "IR-TASK-MATRIX", "Task lifecycle matrix")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "task-matrix-incident", "IR-TASK-MATRIX", "Task lifecycle matrix")
 	statuses := []string{"open", "in_progress", "blocked", "done", "canceled"}
 	for _, from := range statuses {
 		for _, to := range statuses {

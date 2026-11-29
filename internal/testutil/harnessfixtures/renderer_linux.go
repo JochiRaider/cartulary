@@ -156,6 +156,7 @@ func (r *rendererOwner) borrow(ctx context.Context, slot *rendererSlot, environm
 	if slot.diagnostics {
 		env["CARTULARY_RENDERER_DIAGNOSTICS"] = "1"
 	}
+	//cartulary:reads tools/frontend_visual_renderer_profile.json
 	profileBytes, err := os.ReadFile(filepath.Join(p.Root, "tools/frontend_visual_renderer_profile.json"))
 	if err != nil {
 		return nil, nil, err

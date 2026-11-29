@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 const (
@@ -18,7 +20,7 @@ const (
 )
 
 func TestSQLCImportsStayBehindPersistenceAdapters(t *testing.T) {
-	repoRoot := filepath.Clean(filepath.Join("..", "..", ".."))
+	repoRoot := checkout.Root(t)
 	// SQLC is private to the owning persistence packages. Source-file splitting
 	// and renaming within an owner must not change this architectural boundary.
 	allowed := map[string]bool{

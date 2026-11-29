@@ -15,8 +15,9 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 func TestAssessmentImportCreateFacadeContract_Integration(t *testing.T) {
@@ -109,7 +110,7 @@ func TestAssessmentImportCreateFacadeContract_Integration(t *testing.T) {
 		assessedAt := time.Date(2026, time.August, 2, 13, 15, 0, 0, time.UTC)
 		interactiveScore := 40
 		importScore := int64(interactiveScore)
-		owner := appsupport.NewAssessmentOwner(harness.db)
+		owner := workbooksupport.NewAssessmentOwner(harness.db)
 		interactive, err := owner.Create(context.Background(), assessments.CreateCommand{
 			ActorUserID: harness.actor.ID,
 			IncidentID:  harness.incidentID,
@@ -170,7 +171,7 @@ func TestAssessmentImportCreateFacadeContract_Integration(t *testing.T) {
 	})
 
 	t.Run("invalid_shape_and_subjects_have_no_effects", func(t *testing.T) {
-		foreignIncident := appsupport.CreateIncidentInStore(
+		foreignIncident := storesupport.CreateIncidentInStore(
 			t, harness.db, harness.actor, "txn-assessment-import-foreign-"+uuid.NewString(),
 			"IR-AS-IMPORT-"+uuid.NewString()[:8], "Assessment import foreign incident",
 		)

@@ -18,6 +18,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 )
 
@@ -293,8 +294,8 @@ func testRendererOwnership(t *testing.T) {
 	})
 	t.Run("renderer_generations_borrows_and_quarantine", func(t *testing.T) {
 		runtime, root, run := runtimeFixture(t)
-		cwd, _ := os.Getwd()
-		profileBytes, err := os.ReadFile(filepath.Join(cwd, "../../../tools/frontend_visual_renderer_profile.json"))
+		//cartulary:reads tools/frontend_visual_renderer_profile.json
+		profileBytes, err := os.ReadFile(checkout.Path(t, "tools/frontend_visual_renderer_profile.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

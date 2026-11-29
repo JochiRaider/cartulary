@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -23,9 +24,9 @@ import (
 
 func TestCommittedSourcesTransferThroughPublicBundleOperations_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
-	source := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "committed-source-a", TestRouteMode: httptestx.TestRouteModeDisabled})
+	source := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "committed-source-a", TestRouteMode: appserver.TestRouteModeDisabled})
 	reads := newMemberReadLog()
-	target := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "committed-source-b", TestRouteMode: httptestx.TestRouteModeDisabled, ConfigureRuntime: func(options *server.Options) {
+	target := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "committed-source-b", TestRouteMode: appserver.TestRouteModeDisabled, ConfigureRuntime: func(options *server.Options) {
 		options.ObserveIncidentBundleMemberReads = reads.observe
 	}})
 	sourceLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, source.Server.HTTP.URL)

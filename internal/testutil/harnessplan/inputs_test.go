@@ -3,33 +3,15 @@ package harnessplan
 import (
 	"errors"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // repositoryRoot walks up from the package directory to the module root.
-func repositoryRoot(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			t.Fatal("module root not found")
-		}
-		dir = parent
-	}
-}
-
 func TestPlannerInputs(t *testing.T) {
-	root := repositoryRoot(t)
+	root := checkout.Root(t)
 	inputs, err := Load(root)
 	if err != nil {
 		t.Fatal(err)

@@ -4,13 +4,123 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http/httptrace"
 	"reflect"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
 	"github.com/aws/smithy-go"
 )
+
+// An owned container has started when its endpoint accepts a connection. The
+// wait ends there, whatever the store answers, and mutates nothing.
+func TestObjectStoreFirstContactEndsAtTheFirstConnection(t *testing.T) {
+	firstContact := objectStoreReadinessConfig{
+		Phase: "first_contact", ReadyTimeout: objectStoreFirstContactTimeout,
+		PollInterval: objectStoreHealthPollInterval, AttemptTimeout: objectStoreClientAttemptTimeout, ContactOnly: true,
+	}
+	refused := &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+
+	t.Run("no_contact_expires_the_bound", func(t *testing.T) {
+		client := newFakeReadinessClient()
+		client.failures["list"], client.failureErrors["list"] = -1, refused
+		ops := readinessOperations(client)
+		polls := 0
+		ops.waitPoll = func(context.Context) error {
+			if polls++; polls == 4 {
+				return context.DeadlineExceeded
+			}
+			return nil
+		}
+		harness := &Harness{ops: ops}
+		err := harness.waitForObjectStoreReadiness(t.Context(), firstContact)
+		var readinessErr *objectStoreReadinessError
+		if !errors.As(err, &readinessErr) || !readinessErr.DeadlineExpired || readinessErr.Attempts != 4 {
+			t.Fatalf("expected the first-contact bound to expire after four probes, got %v", err)
+		}
+		if readinessErr.RetryForbidden() || !isRetryableObjectStoreStartupFailure(fmt.Errorf("attempt: %w", err)) {
+			t.Fatal("a container that accepted no connection must be replaceable")
+		}
+		diagnostic, _ := ReadinessDiagnosticFromError(err)
+		if diagnostic.Phase != "first_contact" || diagnostic.Stage != "list" || diagnostic.Outcome != "deadline_expired" ||
+			diagnostic.StoreContact != "never" || diagnostic.CleanupOutcome != "not_needed" ||
+			!reflect.DeepEqual(diagnostic.CauseCounts, map[string]int{"transport_unreachable": 4}) {
+			t.Fatalf("first-contact expiry diagnostic = %#v", diagnostic)
+		}
+		if !reflect.DeepEqual(client.calls, []string{"list", "list", "list", "list"}) {
+			t.Fatalf("first contact mutated the store: %#v", client.calls)
+		}
+	})
+
+	t.Run("a_connection_is_contact_whatever_the_answer", func(t *testing.T) {
+		client := newFakeReadinessClient()
+		client.connects = true
+		client.failures["list"], client.failureErrors["list"] = -1, &smithy.GenericAPIError{Code: "ServiceUnavailable"}
+		harness := &Harness{ops: readinessOperations(client)}
+		if err := harness.waitForObjectStoreReadiness(t.Context(), firstContact); err != nil {
+			t.Fatalf("a store that answered with an error has started: %v", err)
+		}
+		if !harness.contacted.Load() || !reflect.DeepEqual(client.calls, []string{"list"}) {
+			t.Fatalf("contact was not recorded at the first connection: %#v", client.calls)
+		}
+	})
+
+	t.Run("an_answer_is_contact", func(t *testing.T) {
+		client := newFakeReadinessClient()
+		client.failures["list"], client.failureErrors["list"] = 2, refused
+		harness := &Harness{ops: readinessOperations(client)}
+		if err := harness.waitForObjectStoreReadiness(t.Context(), firstContact); err != nil || !harness.contacted.Load() {
+			t.Fatalf("first contact after two refused probes: contacted=%t err=%v", harness.contacted.Load(), err)
+		}
+		if got := client.callCount("list"); got != 3 {
+			t.Fatalf("first contact probes = %d, want 3", got)
+		}
+	})
+
+	t.Run("terminal_failures_are_not_replaceable", func(t *testing.T) {
+		client := newFakeReadinessClient()
+		client.failures["list"], client.failureErrors["list"] = -1, cryptography.ErrTLSPeer
+		harness := &Harness{ops: readinessOperations(client)}
+		err := harness.waitForObjectStoreReadiness(t.Context(), firstContact)
+		var readinessErr *objectStoreReadinessError
+		if !errors.As(err, &readinessErr) || readinessErr.Outcome != "capability_rejected" || readinessErr.Attempts != 1 || !readinessErr.RetryForbidden() {
+			t.Fatalf("an identity rejection must end startup without a replacement: %#v", readinessErr)
+		}
+
+		ctx, cancel := context.WithCancel(t.Context())
+		client = newFakeReadinessClient()
+		client.failures["list"], client.failureErrors["list"] = -1, refused
+		ops := readinessOperations(client)
+		ops.waitPoll = func(ctx context.Context) error { cancel(); return ctx.Err() }
+		err = (&Harness{ops: ops}).waitForObjectStoreReadiness(ctx, firstContact)
+		if !errors.As(err, &readinessErr) || readinessErr.Outcome != "cancelled" || !readinessErr.RetryForbidden() || isRetryableObjectStoreStartupFailure(err) {
+			t.Fatalf("cancellation before contact must end startup without a replacement: %#v", readinessErr)
+		}
+	})
+
+	t.Run("the_readiness_window_keeps_the_lane_contact", func(t *testing.T) {
+		window := objectStoreReadinessConfig{
+			Phase: "initial_lane", ReadyTimeout: objectStoreClientReadyTimeout, AttemptTimeout: objectStoreClientAttemptTimeout,
+			ListFirst: true, CreateNamespace: true, Bucket: "probe", Key: "key",
+		}
+		for contacted, want := range map[bool]string{true: "made", false: "never"} {
+			client := newFakeReadinessClient()
+			client.failures["list"], client.failureErrors["list"] = -1, refused
+			ops := readinessOperations(client)
+			ops.waitPoll = func(context.Context) error { return context.DeadlineExceeded }
+			harness := &Harness{ops: ops}
+			harness.contacted.Store(contacted)
+			diagnostic, present := ReadinessDiagnosticFromError(harness.waitForObjectStoreReadiness(t.Context(), window))
+			if !present || diagnostic.StoreContact != want || diagnostic.Phase != "initial_lane" {
+				t.Fatalf("contacted=%t: diagnostic = %#v", contacted, diagnostic)
+			}
+		}
+	})
+}
 
 func TestObjectStoreMutationProbeRetriesTransientStagesOnSameLane(t *testing.T) {
 	for _, stage := range []string{"put", "head"} {
@@ -279,6 +389,9 @@ func readinessOperations(client objectStoreReadinessClient) fixtureOperations {
 }
 
 type fakeReadinessClient struct {
+	// connects reports each list call's connection to the caller's trace, as
+	// the real transport does once it holds a connection to the endpoint.
+	connects                    bool
 	namespaceDeleteResponseLost bool
 	mu                          sync.Mutex
 	namespaces                  map[string]bool
@@ -298,9 +411,12 @@ func newFakeReadinessClient() *fakeReadinessClient {
 	}
 }
 
-func (c *fakeReadinessClient) ListBuckets(context.Context) error {
+func (c *fakeReadinessClient) ListBuckets(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if trace := httptrace.ContextClientTrace(ctx); c.connects && trace != nil && trace.GotConn != nil {
+		trace.GotConn(httptrace.GotConnInfo{})
+	}
 	return c.recordAndFail("list")
 }
 

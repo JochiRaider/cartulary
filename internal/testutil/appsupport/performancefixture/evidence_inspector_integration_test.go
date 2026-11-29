@@ -13,9 +13,9 @@ import (
 	projectionsfixture "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/performancefixture"
 	timelinefixture "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testing.T) {
@@ -23,7 +23,7 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 	// prescribed full-size population belongs to the measurement profile.
 	const timelineRows = 2
 	ctx := context.Background()
-	harness := appsupport.StartStore(t, "evidence_inspector_fixture")
+	harness := storesupport.StartStore(t, "evidence_inspector_fixture")
 	objects, err := objectstore.NewFilesystemStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 		t.Fatal(err)
 	}
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "fixture-inspector@example.test", DisplayName: "Inspector fixture"})
-	incident := appsupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-INSPECTOR-FIXTURE", "Inspector fixture")
+	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-INSPECTOR-FIXTURE", "Inspector fixture")
 	application, err := timelinefixture.NewEvidenceInspectorApplication(owners.Timeline, owners.TimelineMutations, actor)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 	if _, err := application.Create(cancelled, incident.ID, timelineRows, recordIDs); err == nil {
 		t.Fatal("cancelled fixture accepted")
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_events WHERE incident_id=$1`, incident.ID); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_events WHERE incident_id=$1`, incident.ID); got != 0 {
 		t.Fatal("invalid construction mutated Timeline")
 	}
 	inspectorProvider, err := timelinefixture.NewInspectorProvider(application, evidenceProvider, fixture.Descriptor{
@@ -111,10 +111,10 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 	if target.RecordID == uuid.Nil || target.RowVersion != 2 || target.Summary == "" {
 		t.Fatal("missing target identity")
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_events WHERE incident_id=$1`, incident.ID); got != timelineRows {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_events WHERE incident_id=$1`, incident.ID); got != timelineRows {
 		t.Fatalf("Timeline count = %d", got)
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_grid_projection WHERE incident_id=$1`, incident.ID); got != timelineRows {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_grid_projection WHERE incident_id=$1`, incident.ID); got != timelineRows {
 		t.Fatalf("Timeline projection count = %d", got)
 	}
 	var summary string
@@ -128,17 +128,17 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 		t.Fatal("Timeline target projection diverged")
 	}
 	for _, id := range recordIDs {
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE incident_id=$1 AND src_record_id=$2 AND dst_record_id=$3 AND link_type='attached_evidence' AND field_key='timeline.attached_evidence_ids' AND deleted_at IS NULL`, incident.ID, target.RecordID, id); got != 1 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE incident_id=$1 AND src_record_id=$2 AND dst_record_id=$3 AND link_type='attached_evidence' AND field_key='timeline.attached_evidence_ids' AND deleted_at IS NULL`, incident.ID, target.RecordID, id); got != 1 {
 			t.Fatal("missing or duplicate owner-created Evidence link")
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM evidence_grid_projection WHERE record_id=$1 AND incident_id=$2 AND linked_record_count=1 AND row_version=1`, id, incident.ID); got != 1 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM evidence_grid_projection WHERE record_id=$1 AND incident_id=$2 AND linked_record_count=1 AND row_version=1`, id, incident.ID); got != 1 {
 			t.Fatal("Evidence attachment projection diverged")
 		}
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id=$1 AND row_version IN (1,2)`, target.RecordID); got != 2 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE record_id=$1 AND row_version IN (1,2)`, target.RecordID); got != 2 {
 		t.Fatal("missing create or attachment patch revision")
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations WHERE change_set_id IN (SELECT change_set_id FROM record_revisions WHERE record_id=$1) AND target_kind='record_link'`, target.RecordID); got != 100 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM change_set_mutations WHERE change_set_id IN (SELECT change_set_id FROM record_revisions WHERE record_id=$1) AND target_kind='record_link'`, target.RecordID); got != 100 {
 		t.Fatalf("attachment mutation history = %d", got)
 	}
 	validator := evidenceHeavyValidator{pool: harness.DB, evidence: evidenceProvider, timeline: inspectorProvider, workload: evidenceHeavyWorkload{
@@ -170,7 +170,7 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 	if _, err := publications.Apply(ctx, state); err == nil {
 		t.Fatal("stalled publication sequencing accepted")
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_replay_events`); got != 0 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_replay_events`); got != 0 {
 		t.Fatal("stalled finalization sequenced construction history")
 	}
 	if _, err := harness.DB.Exec(ctx, `UPDATE collaboration_event_intents SET next_attempt_at=now() WHERE dispatch_state='pending'`); err != nil {
@@ -187,13 +187,13 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 		if _, err := publications.Apply(ctx, state); err != nil {
 			t.Fatal(err)
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_event_intents WHERE dispatch_state='sequenced'`); got != pending {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_event_intents WHERE dispatch_state='sequenced'`); got != pending {
 			t.Fatal("construction intents lost or duplicated")
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_replay_events`); got != pending {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_replay_events`); got != pending {
 			t.Fatal("construction replay events lost or duplicated")
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT high_water_stream_seq FROM collaboration_incident_stream_cursors WHERE incident_id=$1`, incident.ID); got != pending {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT high_water_stream_seq FROM collaboration_incident_stream_cursors WHERE incident_id=$1`, incident.ID); got != pending {
 			t.Fatal("restored live-tail boundary differs from construction history")
 		}
 	}
@@ -255,23 +255,23 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 	// A valid UUID is insufficient: the ordinary Evidence owner rejects missing
 	// and cross-incident references atomically with the selected-row create.
 	for _, id := range []uuid.UUID{uuid.New(), recordIDs[0]} {
-		other := appsupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-"+uuid.NewString(), "Rejected inspector fixture")
+		other := storesupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-"+uuid.NewString(), "Rejected inspector fixture")
 		if _, err := application.Create(ctx, other.ID, 2, []uuid.UUID{id}); err == nil {
 			t.Fatal("invalid Evidence reference accepted")
 		}
 		// Only the explicit background prestate exists; no target, link or history
 		// commits. The complete fixture builder must dispose of this prestate.
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_events WHERE incident_id=$1`, other.ID); got != 1 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM timeline_events WHERE incident_id=$1`, other.ID); got != 1 {
 			t.Fatal("failed target create partially committed")
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE incident_id=$1`, other.ID); got != 0 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE incident_id=$1`, other.ID); got != 0 {
 			t.Fatal("failed target retained attachment")
 		}
-		if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions v JOIN records r USING (record_id) WHERE r.incident_id=$1`, other.ID); got != 0 {
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM record_revisions v JOIN records r USING (record_id) WHERE r.incident_id=$1`, other.ID); got != 0 {
 			t.Fatal("failed target retained history")
 		}
 	}
-	other := appsupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-OTHER-FIXTURE", "Unrelated fixture")
+	other := storesupport.CreateIncidentInStore(t, harness.DB, actor, uuid.NewString(), "IR-OTHER-FIXTURE", "Unrelated fixture")
 	otherEvidence, err := evidencefixture.New(owners.Evidence, actor.ID, fixture.Descriptor{
 		ContributionID: "evidence.objects.v2", Version: "evidence.objects.v2", OwnerID: "module.evidence",
 		ExpectedCounts: map[string]int{"evidence_records": 1, "object_blobs": 1, "total_object_bytes": 256},
@@ -285,7 +285,7 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 	if _, err := publications.Apply(ctx, state); err == nil {
 		t.Fatal("unrelated pending publications accepted")
 	}
-	if got := appsupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_event_intents WHERE incident_id=$1 AND dispatch_state='pending'`, other.ID); got != 1 {
+	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_event_intents WHERE incident_id=$1 AND dispatch_state='pending'`, other.ID); got != 1 {
 		t.Fatal("finalization modified unrelated publications")
 	}
 	t.Logf("Independent fixture validation: %s", time.Since(started))

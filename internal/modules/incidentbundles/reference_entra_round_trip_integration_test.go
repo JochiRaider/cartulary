@@ -1,10 +1,11 @@
 package incidentbundles_test
 
 import (
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
-	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"testing"
 	"time"
+
+	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 )
 
 func TestEntraProducedPackSurvivesBundleRoundTrip_Integration(t *testing.T) {
@@ -17,5 +18,5 @@ func TestEntraProducedPackSurvivesBundleRoundTrip_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := referencetest.EntraFixture(t, "fixture-a", time.Now().UTC(), keys, 3)
-	runNativeSnapshotRoundTrip(t, roundTripPackFixture{f.PortablePackFixture, referencetest.EntraSetDigest(t, "../../..", f)}, true)
+	runNativeSnapshotRoundTrip(t, roundTripPackFixture{f.PortablePackFixture, referencetest.EntraSetDigest(t, f)}, true)
 }

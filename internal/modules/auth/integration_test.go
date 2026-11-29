@@ -6,11 +6,13 @@ import (
 	"encoding/base32"
 	"encoding/json"
 
-	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
+	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
@@ -39,7 +41,7 @@ func TestLoginSessionLifecycle_Integration(t *testing.T) {
 		defer db.Close()
 
 		loginAt := time.Date(2026, time.April, 29, 17, 35, 4, 261991000, time.UTC)
-		httptestx.SetClockFixed(t, server, loginAt)
+		appserver.SetClockFixed(t, server, loginAt)
 
 		userID := seedLocalUser(t, db, "analyst@example.test", "Analyst One", "  parol\u00e9 secret  ", false)
 		invalidKind := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/auth/login", map[string]any{
@@ -87,7 +89,7 @@ func TestLoginSessionLifecycle_Integration(t *testing.T) {
 			t.Fatalf("session inspection must not slide idle expiry: before=%s after=%s", stored.lastQualifyingActivityAt, afterInspect.lastQualifyingActivityAt)
 		}
 
-		httptestx.SetClockAfter(t, server, afterInspect.lastQualifyingActivityAt, time.Second)
+		appserver.SetClockAfter(t, server, afterInspect.lastQualifyingActivityAt, time.Second)
 		missingTokenTouchResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+"/api/v1/test/auth/touch", nil, httptestx.WithCookies(login.Session))
 		httptestx.RequireErrorEnvelope(t, missingTokenTouchResp, http.StatusForbidden, "test_route_forbidden")
 		// The touch route serves GET only: after the guard, another method
@@ -134,13 +136,13 @@ func TestLoginSessionLifecycle_Integration(t *testing.T) {
 		defer db.Close()
 
 		loginAt := time.Date(2026, time.April, 29, 18, 0, 0, 0, time.UTC)
-		httptestx.SetClockFixed(t, server, loginAt)
+		appserver.SetClockFixed(t, server, loginAt)
 
 		userID := seedLocalUser(t, db, "idle-expiry@example.test", "Idle Expiry", "IdleExpiryPass1!", false)
 		login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "idle-expiry@example.test", "IdleExpiryPass1!", nil)
 		sessionBeforeExpiry := querySessionRow(t, db, userID)
 
-		httptestx.SetClockAfter(t, server, sessionBeforeExpiry.idleExpiresAt, time.Second)
+		appserver.SetClockAfter(t, server, sessionBeforeExpiry.idleExpiresAt, time.Second)
 
 		expiredSession := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+"/api/v1/auth/session", nil, httptestx.WithCookies(login.Session))
 		httptestx.RequireErrorEnvelope(t, expiredSession, http.StatusUnauthorized, "session_required")
@@ -163,7 +165,7 @@ func TestLoginSessionLifecycle_Integration(t *testing.T) {
 
 		var expectedVictimSessionID string
 		for i := 0; i < 6; i++ {
-			httptestx.SetClockFixed(t, server, loginBase.Add(time.Duration(i)*time.Second))
+			appserver.SetClockFixed(t, server, loginBase.Add(time.Duration(i)*time.Second))
 			login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "analyst2@example.test", "ConcurrencyPass1!", nil)
 			if i == 0 {
 				expectedVictimSessionID = queryLeastRecentlyUsedSessionRow(t, db, userID).sessionID
@@ -229,7 +231,7 @@ func TestSessionRevocationClosesAttachedSocket_Integration(t *testing.T) {
 		userID := seedLocalUser(t, db, "socket-concurrency@example.test", "Socket Concurrency", "SocketConcurrencyPass1!", false)
 		incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-concurrency")
 		loginBase := time.Date(2026, time.April, 29, 19, 0, 0, 0, time.UTC)
-		httptestx.SetClockFixed(t, server, loginBase)
+		appserver.SetClockFixed(t, server, loginBase)
 		login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-concurrency@example.test", "SocketConcurrencyPass1!", nil)
 		firstSessionID := queryLeastRecentlyUsedSessionRow(t, db, userID).sessionID
 		if sessionCount := queryCount(t, db, `SELECT COUNT(*) FROM user_sessions WHERE user_id = $1`, userID); sessionCount != 1 {
@@ -239,11 +241,11 @@ func TestSessionRevocationClosesAttachedSocket_Integration(t *testing.T) {
 		defer socket.Close(websocket.StatusNormalClosure, "integration_cleanup")
 
 		for i := 0; i < 4; i++ {
-			httptestx.SetClockFixed(t, server, loginBase.Add(time.Duration(i+1)*time.Second))
+			appserver.SetClockFixed(t, server, loginBase.Add(time.Duration(i+1)*time.Second))
 			flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-concurrency@example.test", "SocketConcurrencyPass1!", nil)
 		}
 
-		httptestx.SetClockFixed(t, server, loginBase.Add(5*time.Second))
+		appserver.SetClockFixed(t, server, loginBase.Add(5*time.Second))
 		activeLogin := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-concurrency@example.test", "SocketConcurrencyPass1!", nil)
 		if activeCount := queryCount(t, db, `SELECT COUNT(*) FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL`, userID); activeCount != 5 {
 			t.Fatalf("expected five active sessions after sixth login, got %d; sessions=%s", activeCount, flowtest.FormatUserSessions(t, db, userID))
@@ -285,17 +287,17 @@ func TestSessionRevocationClosesAttachedSocket_Integration(t *testing.T) {
 		userID := seedLocalUser(t, db, "socket-enterprise@example.test", "Socket Enterprise", "SocketEnterprisePass1!", false)
 		incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-enterprise-concurrency")
 		loginBase := time.Date(2026, time.April, 29, 19, 0, 0, 0, time.UTC)
-		httptestx.SetClockFixed(t, server, loginBase)
+		appserver.SetClockFixed(t, server, loginBase)
 		login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-enterprise@example.test", "SocketEnterprisePass1!", nil)
 		firstSessionID := queryLeastRecentlyUsedSessionRow(t, db, userID).sessionID
 		socket := incidentwstest.ConnectAndHello(t, server.HTTP.URL, incidentID, incidentwstest.ConnectOptions{SessionToken: login.Session.Value})
 		defer socket.Close(websocket.StatusNormalClosure, "integration_cleanup")
 		for i := 0; i < 4; i++ {
-			httptestx.SetClockFixed(t, server, loginBase.Add(time.Duration(i+1)*time.Second))
+			appserver.SetClockFixed(t, server, loginBase.Add(time.Duration(i+1)*time.Second))
 			flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-enterprise@example.test", "SocketEnterprisePass1!", nil)
 		}
 
-		httptestx.SetClockFixed(t, server, loginBase.Add(5*time.Second))
+		appserver.SetClockFixed(t, server, loginBase.Add(5*time.Second))
 		providerID := seedEnterpriseProvider(t, db, enterpriseProviderSeed{Key: "socket-eviction", Type: "oidc", Name: "Socket Eviction", Enabled: true, Interactive: true, Issuer: "https://idp.example.test", Audience: "cartulary-sp"})
 		seedEnterpriseBinding(t, db, userID, providerID, "socket-eviction-subject", userID)
 		begin := beginEnterpriseAuth(t, server, "socket-eviction")
@@ -477,7 +479,7 @@ SELECT COUNT(*)
 		if oldCode == "" {
 			t.Fatal("could not construct distinct old/new factor fixture")
 		}
-		httptestx.SetClockFixed(t, server, factorAt)
+		appserver.SetClockFixed(t, server, factorAt)
 		oldFactorLogin := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/auth/login", map[string]any{
 			"username": "replace-user@example.test",
 			"password": "ReplacePass123!",
@@ -1805,11 +1807,11 @@ type sessionRow struct {
 	revokeReasonCode         sql.NullString
 }
 
-func startServer(t testing.TB, runtime *appsupport.Runtime, prefix string) (*httptestx.Server, *sql.DB) {
+func startServer(t testing.TB, runtime *appsupport.Runtime, prefix string) (*appserver.Server, *sql.DB) {
 	return startServerWithExtensionClaims(t, runtime, prefix, false)
 }
 
-func startEnterpriseServer(t testing.TB, runtime *appsupport.Runtime, prefix string) (*httptestx.Server, *sql.DB) {
+func startEnterpriseServer(t testing.TB, runtime *appsupport.Runtime, prefix string) (*appserver.Server, *sql.DB) {
 	return startServerWithExtensionClaims(t, runtime, prefix, true)
 }
 
@@ -1818,7 +1820,7 @@ func startServerWithExtensionClaims(
 	runtime *appsupport.Runtime,
 	prefix string,
 	enterpriseClaimed bool,
-) (*httptestx.Server, *sql.DB) {
+) (*appserver.Server, *sql.DB) {
 	t.Helper()
 
 	env := map[string]string{}
@@ -1832,7 +1834,7 @@ func startServerWithExtensionClaims(
 			auth.EnterpriseSAMLVerifierOverrideKey: enterpriseauthtest.DeterministicSAMLVerifier{},
 		},
 	}
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, Dependencies: deps, Env: env, AdditionalRoutes: []httpapi.RouteRegistrar{auth.RegisterTestRoutes()}, TestRouteMode: httptestx.TestRouteModeHarnessOwned})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, Dependencies: deps, Env: env, AdditionalRoutes: []httpapi.RouteRegistrar{auth.RegisterTestRoutes()}, TestRouteMode: appserver.TestRouteModeHarnessOwned})
 	return harness.Server, harness.DB
 }
 
@@ -1906,7 +1908,7 @@ RETURNING id::text
 	return returnedID
 }
 
-func requireCookieCSRFRejected(t testing.TB, server *httptestx.Server, method, path string, body any, session, csrf *http.Cookie) {
+func requireCookieCSRFRejected(t testing.TB, server *appserver.Server, method, path string, body any, session, csrf *http.Cookie) {
 	t.Helper()
 	response := httptestx.DoJSON(t, http.DefaultClient, method, server.HTTP.URL+path, body, httptestx.WithCookies(session, csrf))
 	httptestx.RequireErrorEnvelope(t, response, http.StatusForbidden, "csrf_verification_failed")
@@ -2114,7 +2116,7 @@ func requireAuditEventBySource(t testing.TB, events []auditEventRecord, source s
 	return auditEventRecord{}
 }
 
-func createIncidentResource(t testing.TB, server *httptestx.Server, sessionCookie *http.Cookie, csrfCookie *http.Cookie, body map[string]any) map[string]any {
+func createIncidentResource(t testing.TB, server *appserver.Server, sessionCookie *http.Cookie, csrfCookie *http.Cookie, body map[string]any) map[string]any {
 	t.Helper()
 
 	resp := httptestx.DoJSON(t, http.DefaultClient,
@@ -2127,7 +2129,7 @@ func createIncidentResource(t testing.TB, server *httptestx.Server, sessionCooki
 	return httptestx.RequireSuccessEnvelope(t, resp, http.StatusCreated)["data"].(map[string]any)
 }
 
-func createIncidentMembership(t testing.TB, server *httptestx.Server, incidentID string, sessionCookie *http.Cookie, csrfCookie *http.Cookie, body map[string]any) map[string]any {
+func createIncidentMembership(t testing.TB, server *appserver.Server, incidentID string, sessionCookie *http.Cookie, csrfCookie *http.Cookie, body map[string]any) map[string]any {
 	t.Helper()
 
 	resp := httptestx.DoJSON(t, http.DefaultClient,

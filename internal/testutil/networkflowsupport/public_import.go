@@ -12,7 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
-	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowfixtures"
 )
@@ -27,7 +27,7 @@ func SeedGraphSource(t testing.TB, client *http.Client, origin string, login aut
 		t.Fatal(err)
 	}
 	var table string
-	summary, err := networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: fixtures.Path("../../..", "fixtures", "network-flow"), EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-001-cisco-sna-minimal", Revision: 11}, func(bundle *networkflowfixtures.Bundle) error {
+	summary, err := networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: checkout.Path(t, "fixtures", "network-flow"), EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-001-cisco-sna-minimal", Revision: 11}, func(bundle *networkflowfixtures.Bundle) error {
 		input, err := bundle.Read("source/cases.json")
 		if err != nil {
 			return err

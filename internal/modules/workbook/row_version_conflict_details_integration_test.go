@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 // TestWorkbookRowVersionConflictDetails_Integration verifies, through the
@@ -27,9 +27,9 @@ func TestWorkbookRowVersionConflictDetails_Integration(t *testing.T) {
 	snapshot := func(recordID uuid.UUID) effects {
 		t.Helper()
 		return effects{
-			changeSets: appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID),
-			receipts:   appsupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, recordID.String()),
-			version:    appsupport.QueryCount(t, harness.DB, `SELECT COALESCE(max(row_version), 0) FROM records WHERE record_id = $1`, recordID),
+			changeSets: storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID),
+			receipts:   storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE scope_key = $1`, recordID.String()),
+			version:    storesupport.QueryCount(t, harness.DB, `SELECT COALESCE(max(row_version), 0) FROM records WHERE record_id = $1`, recordID),
 		}
 	}
 	requireRowVersionConflict := func(t *testing.T, recordID uuid.UUID, base, current int64, send func() *http.Response) {
@@ -56,7 +56,7 @@ func TestWorkbookRowVersionConflictDetails_Integration(t *testing.T) {
 			body[key] = value
 		}
 		created := requireWorkbookCreate(t, harness, login, incidentID, view, body)["row"].(map[string]any)
-		recordID := appsupport.MustUUID(t, created["record_id"].(string))
+		recordID := storesupport.MustUUID(t, created["record_id"].(string))
 		requireWorkbookPatch(t, harness, login, recordID, map[string]any{
 			"view_schema_id": view, "base_row_version": 1, "client_txn_id": prefix + "-saved",
 			"changes": []map[string]any{{"field_key": field, "value": "Saved " + prefix}},

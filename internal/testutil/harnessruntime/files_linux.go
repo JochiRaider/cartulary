@@ -18,6 +18,25 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// memoryFile is an anonymous in-memory file holding content, positioned at
+// its start. A unit inherits it as a descriptor, and it leaves nothing
+// behind. The caller closes it once the unit has started or failed to.
+func memoryFile(name string, content []byte) (*os.File, error) {
+	fd, err := unix.MemfdCreate(name, unix.MFD_CLOEXEC)
+	if err != nil {
+		return nil, err
+	}
+	file := os.NewFile(uintptr(fd), name)
+	if _, err = file.Write(content); err == nil {
+		_, err = file.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
 // outputParent pins a non-symlink parent for a complete file transaction. Public
 // artifacts can have their declared mode; private evidence uses harnesslocal.
 type outputParent struct {

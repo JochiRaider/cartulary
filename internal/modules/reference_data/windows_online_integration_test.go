@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
@@ -39,7 +40,7 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "windows-online", TestRouteMode: httptestx.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "windows-online", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}})
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	storage, err := referenceassembly.NewRootStorage(harness.Server.Config.Roots.TemporaryWork.Path, harness.Server.Config.Roots.ReferencePackStorage.Path)
 	if err != nil {
@@ -78,7 +79,7 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 	if selected.Error != nil || len(selected.Value.Members) != 4 {
 		t.Fatal("Windows plus Base set", selected.Error)
 	}
-	if selected.Value.ID != "rpset_"+referencetest.WindowsSetDigest(t, "../../..", a) {
+	if selected.Value.ID != "rpset_"+referencetest.WindowsSetDigest(t, a) {
 		t.Fatal("independent exact-set identity")
 	}
 	t.Logf("Windows A exact set=%s", selected.Value.ID)
@@ -119,7 +120,7 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 	upload(b, "windows-import-b")
 	activate(b, "windows-activate-b")
 	current := consumer.ResolveCurrentPackSet(ctx)
-	if current.Error != nil || current.Value.ID != "rpset_"+referencetest.WindowsSetDigest(t, "../../..", b) || current.Value.ID == selected.Value.ID {
+	if current.Error != nil || current.Value.ID != "rpset_"+referencetest.WindowsSetDigest(t, b) || current.Value.ID == selected.Value.ID {
 		t.Fatal("derivative B set", current.Error)
 	}
 	t.Logf("Windows B exact set=%s", current.Value.ID)

@@ -14,7 +14,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/workbooksupport"
 )
 
 // The wrapper observes the production catalog's database boundary. A write
@@ -104,7 +105,7 @@ func TestWorkbookLocatorConsistentReadAndTransactionLifetime_Integration(t *test
 			created := requireWorkbookCreate(t, h, login, incidentID, test.view, map[string]any{
 				"client_txn_id": "snapshot-create-" + test.name, test.field: "Before",
 			})["row"].(map[string]any)
-			recordID := appsupport.MustUUID(t, created["record_id"].(string))
+			recordID := storesupport.MustUUID(t, created["record_id"].(string))
 			schema, ok := viewschema.Lookup(test.view)
 			if !ok {
 				t.Fatal("missing schema")
@@ -112,7 +113,7 @@ func TestWorkbookLocatorConsistentReadAndTransactionLifetime_Integration(t *test
 			command := workbook.LocateCommand{IncidentID: incidentID, ViewSchemaID: test.view, RecordID: recordID, Query: schema.DefaultQueryMeta()}
 			locate := func(ctx context.Context, db *locatorReadDB) (string, error) {
 				t.Helper()
-				catalog := appsupport.NewWorkbookCatalog(db, workbookTestConflictTokens())
+				catalog := workbooksupport.NewWorkbookCatalog(db, workbookTestConflictTokens())
 				provider, ok := catalog.QueryFor(test.view)
 				if !ok {
 					t.Fatal("missing locator provider")

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
@@ -21,10 +22,7 @@ import (
 
 func publicationFixture(t *testing.T) (*diskPublisher, Locator) {
 	t.Helper()
-	repo, err := filepath.Abs("../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	repo := checkout.Root(t)
 	run, scratch := filepath.Join(t.TempDir(), "fixture"), t.TempDir()
 	if base := os.Getenv("CARTULARY_REVIEW_PUBLICATION_CRASH_BASE"); base != "" {
 		run, scratch = filepath.Join(base, "fixture"), filepath.Join(base, "scratch")
