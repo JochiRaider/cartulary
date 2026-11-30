@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { validateSchemaSync } from "../contract/index.mjs";
+import validateCryptographicBuildReceipt from "../contract/generated/schema-validators/validateCartularyCryptographicBuildReceipt.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export function pins(root = process.cwd()) {
@@ -32,8 +33,8 @@ export function buildReceipt(go, binary, env = process.env, target = `${binary}.
   if (info.GoVersion !== module.toolchain || selectors.length !== 1 || selectors[0].Value !== module.selector) {
     throw new Error("cryptographic executable metadata rejected");
   }
-  const receipt = { schema_id: "cartulary.cryptographic_build_receipt.v1", ...module, binary_sha256: sha256(readFileSync(binary)), build_info: info };
-  validateSchemaSync(receipt.schema_id, receipt);
+  const receipt = { schema_id: validateCryptographicBuildReceipt.schemaID, ...module, binary_sha256: sha256(readFileSync(binary)), build_info: info };
+  assertSchema(validateCryptographicBuildReceipt, receipt);
   // Readers may inspect a receipt while a nested build republishes its binary;
   // rename the complete receipt into place rather than rewriting it.
   const staging = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.tmp`);

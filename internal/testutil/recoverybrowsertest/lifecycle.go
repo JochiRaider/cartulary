@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/browserfixtureevent"
 )
 
 // Lifecycle records stay on the private diagnostic pipe. The browser process
@@ -46,7 +47,7 @@ func (l *Lifecycle) event(stage, phase, outcome string, deadline time.Duration, 
 		DeadlineMS int64                        `json:"deadline_ms"`
 		Message    string                       `json:"message"`
 		Postgres   *postgrescleanup.DropAttempt `json:"postgres,omitempty"`
-	}{"cartulary.browser_fixture_event.v3", l.attempt, stage, phase, outcome, time.Since(l.start).Milliseconds(), deadline.Milliseconds(), message, postgres}
+	}{browserfixtureevent.ID, l.attempt, stage, phase, outcome, time.Since(l.start).Milliseconds(), deadline.Milliseconds(), message, postgres}
 	_ = json.NewEncoder(l.output).Encode(data)
 }
 

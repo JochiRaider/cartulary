@@ -3,6 +3,8 @@ package suiteservices
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesresourceledger"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
 	"os"
 	"path/filepath"
 	"strings"
@@ -260,7 +262,7 @@ func TestScopeV2OmitsExactResourcesAndPrivateLedgerIsOwnerOnly(t *testing.T) {
 	if _, _, err := ReadResourceLedger(env); err == nil {
 		t.Fatal("obsolete ledger cannot authorize current cleanup")
 	}
-	ledger.SchemaID = "cartulary.test_services.resource_ledger.v2"
+	ledger.SchemaID = testservicesresourceledger.ID
 	ledger.SuiteID = "wrong-suite"
 	tampered, err := json.Marshal(ledger)
 	if err != nil {
@@ -443,7 +445,7 @@ func TestRefreshSummaryPublishesCompleteSnapshotsUnderConcurrency(t *testing.T) 
 		if err := json.Unmarshal(raw, &scope); err != nil {
 			t.Fatalf("reader observed incomplete summary: %v", err)
 		}
-		if scope.SchemaID != "cartulary.test_services.scope.v2" {
+		if scope.SchemaID != testservicesscope.ID {
 			t.Fatalf("unexpected scope schema %q", scope.SchemaID)
 		}
 	}

@@ -107,7 +107,7 @@ run_profile() {
 # The scanner must report its seeded fixture finding before the repository is
 # scanned, so a scan that reports nothing has proven it can report. The module
 # graph comes only from the bootstrapped cache.
-env GOWORK=off GOFLAGS="${GOFLAGS:+$GOFLAGS }-mod=readonly" GOPROXY=off GOTELEMETRY=off GOMAXPROCS="$cpu_limit" \
+env GOFLAGS="${GOFLAGS:+$GOFLAGS }-mod=readonly" GOPROXY=off GOTELEMETRY=off GOMAXPROCS="$cpu_limit" \
   GOCACHE="$GO_CACHE_DIR" GOMODCACHE="$GO_MOD_CACHE_DIR" GOTMPDIR="$GO_TMP_DIR" \
   "$GO_BIN" -C "$ROOT_DIR/tools/go-analysis" test -count=1 ./gosec
 

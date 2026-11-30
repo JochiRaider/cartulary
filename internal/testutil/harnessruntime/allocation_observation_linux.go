@@ -5,6 +5,7 @@ package harnessruntime
 import (
 	"encoding/json"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessallocationlifecycle"
 	"maps"
 	"regexp"
 	"slices"
@@ -83,7 +84,7 @@ func (s *executionSession) recordLifecycle(value *harnessfixtures.AllocationLife
 	if l.omitted[ref] {
 		return
 	}
-	encoded, err := documentBytes("cartulary.harness_allocation_lifecycle.v1", value)
+	encoded, err := documentBytes(harnessallocationlifecycle.ID, value)
 	if err != nil || len(encoded) > s.limit("maximum_record_bytes") {
 		l.partial = true
 		l.omissions++

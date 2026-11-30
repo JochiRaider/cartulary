@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { closeSync, fstatSync, openSync, readFileSync, writeSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { validateSchemaSync } from "../../contract/index.mjs";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { runOwnedCommand } from "../owned-command.mjs";
+import validateHarnessCleanupDiagnostic from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnostic.cjs";
+import validateHarnessCleanupResults from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
+import validateHarnessRuntimeResource from "../../contract/generated/schema-validators/validateCartularyHarnessRuntimeResource.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 test("native command descriptor output retains caller ownership and exact exit versus signal facts", async t => {
   const scratch = mkdtempSync(path.join(os.tmpdir(), "owned-command-output-"));
@@ -152,10 +155,10 @@ test("retired private process dispatch rejects without signaling a live owned pr
   if (child.pid) proof = ownedProcess(child.pid);
   await Promise.race([once(child.stdout, "data"), closed.then(() => { throw spawnError ?? new Error("process fixture exited before readiness"); })]);
   resource = { kind: "helper_process", target: proof, state: "acquired", run_id: runtime.runID, lease_id: runtime.leaseID, depends_on: [], recovery_files: [] };
-  validateSchemaSync("cartulary.harness_runtime_resource.v2", resource);
+  assertSchema(validateHarnessRuntimeResource, resource);
   runtime.record(resource);
   registered = true;
-  assert.throws(() => validateSchemaSync("cartulary.harness_runtime_resource.v2", { ...resource, kind: "preparation_process" }));
+  assert.throws(() => assertSchema(validateHarnessRuntimeResource, { ...resource, kind: "preparation_process" }));
   const result = spawnSync(process.execPath, [path.join(repository, "tools/harness/runtime/resource-stop-private.mjs")], {
     cwd: repository, env: { ...process.env, ...runtime.producerEnvironment(), CARTULARY_HARNESS_PHYSICAL_OUTPUT_ROOT: runRoot }, input: JSON.stringify(resource), timeout: 10000, encoding: "utf8"
   });
@@ -182,7 +185,7 @@ test("physical cleanup diagnostics remain bounded and cannot authorize success",
   const { findCleanupDiagnostic, withCleanupDiagnostic } = await import("../cleanup-diagnostic.mjs");
   const scratch = mkdtempSync(path.join(os.tmpdir(), "cleanup-diagnostic-"));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  const valid = { schema_id: "cartulary.harness_cleanup_diagnostic.v4", stage: "process_signal", cause: "io", errno: 13 };
+  const valid = { schema_id: validateHarnessCleanupDiagnostic.schemaID, stage: "process_signal", cause: "io", errno: 13 };
   const cases = [
     [JSON.stringify(valid), "process_signal"],
     [JSON.stringify({ ...valid, process_id: 123 }), "process_protocol"],
@@ -228,7 +231,7 @@ test("cleanup evidence retains each failure without leaking private errors", asy
   assert.equal(bytes.includes("sentinel"), false);
   assert.equal(bytes.includes("private-path"), false);
   const record = JSON.parse(bytes);
-  validateSchemaSync("cartulary.harness_cleanup_results.v2", record);
+  assertSchema(validateHarnessCleanupResults, record);
   assert.deepEqual(record.results.map(x => x.diagnostic?.stage ?? null), ["browser_namespace", "host_release", null, null]);
   assert.equal(record.results[0].diagnostic.errno, 13);
   for (const mutate of [
@@ -241,7 +244,7 @@ test("cleanup evidence retains each failure without leaking private errors", asy
   ]) {
     const candidate = structuredClone(record);
     mutate(candidate);
-    assert.throws(() => validateSchemaSync("cartulary.harness_cleanup_results.v2", candidate));
+    assert.throws(() => assertSchema(validateHarnessCleanupResults, candidate));
   }
 });
 

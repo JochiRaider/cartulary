@@ -1,18 +1,81 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { validateContractFamilyRegistryShape } from "../check-json-shapes.mjs";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import validateHarnessRunManifestSchema from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import { findSchemaIdentifierLiterals, findValidationStyleViolations } from "../schema-identifier-literals.mjs";
+import { registeredFamilies, validatorFilename, versionedValidatorFilename } from "../schema-validator-compiler.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import validateBrowserE2eBatchManifest from "../../contract/generated/schema-validators/validateCartularyBrowserE2eBatchManifest.cjs";
+import validateExecutionTopology from "../../contract/generated/schema-validators/validateCartularyExecutionTopology.cjs";
+import validateHarnessCacheProbes from "../../contract/generated/schema-validators/validateCartularyHarnessCacheProbes.cjs";
+import validateHarnessProducers from "../../contract/generated/schema-validators/validateCartularyHarnessProducers.cjs";
+import validateHarnessWorkGraphOwner from "../../contract/generated/schema-validators/validateCartularyHarnessWorkGraphOwner.cjs";
+import validateSchedulerManifest from "../../contract/generated/schema-validators/validateCartularySchedulerManifest.cjs";
 // Run directly, this test launches tools as a user would, so it clears the
 // unit's run context and presentation inputs. An aggregator that imports it
 // keeps its own environment.
 if (process.argv[1] === import.meta.filename) await import("../../test-support/standalone-environment.mjs");
 const root = path.resolve(import.meta.dirname, "../../../..");
 export function registerJSONShapeTests() {
+  test("schema families: one version of each family, and generated names without versions", () => {
+    const { families, packages } = registeredFamilies(JSON.parse(readFileSync(path.join(root, "tools/harness_schema_attachments.json"), "utf8")).attachments);
+    assert.equal(families.get("cartulary.harness_run_manifest"), validateHarnessRunManifestSchema.schemaID);
+    assert.equal(packages.get("harnessrunmanifest"), validateHarnessRunManifestSchema.schemaID);
+    assert.equal(validatorFilename("cartulary.example_report.v4"), "validateCartularyExampleReport.cjs");
+    assert.equal(versionedValidatorFilename("cartulary.example_report.v4"), "validateCartularyExampleReportV4.cjs");
+    assert.throws(() => registeredFamilies([{ schema_id: "cartulary.example.v1" }, { schema_id: "cartulary.example.v2" }]), /registered as cartulary\.example\.v1 and cartulary\.example\.v2/u);
+    assert.throws(() => registeredFamilies([{ schema_id: "cartulary.a_b.v1" }, { schema_id: "cartulary.ab.v1" }]), /share the Go package ab/u);
+  });
+  test("schema identifier literals: harness code names a registered schema through generated names", () => {
+    assert.deepEqual(findSchemaIdentifierLiterals(root), [], "the repository's harness code writes no registered schema ID as a string");
+    const fixture = mkdtempSync(path.join(os.tmpdir(), "cartulary-schema-literals-"));
+    try {
+      const write = (relative, content) => {
+        mkdirSync(path.dirname(path.join(fixture, relative)), { recursive: true });
+        writeFileSync(path.join(fixture, relative), content);
+      };
+      write("tools/harness_schema_attachments.json", JSON.stringify({ attachments: [{ schema_id: "cartulary.example_report.v2" }] }));
+      write("tools/generated_artifact_policy.json", JSON.stringify({ generated_roots: [{ path: "tools/generated" }], generated_files: ["tools/made.go"] }));
+      write("tools/a.go", 'package a\n// cartulary.example_report.v2 in a comment\nconst id = "cartulary.example_report.v2"\nvar raw = `{"schema_id":"cartulary.example_report.v2"}`\nvar other = "cartulary.example_report.v1"\n');
+      write("tools/b.mjs", 'const pattern = /cartulary.example_report.v2/u;\n// "cartulary.example_report.v2"\nexport const path = `tools/schemas/cartulary.example_report.v2.schema.json`;\nexport const id = \'cartulary.example_report.v2\';\n');
+      write("tools/c.ts", "export const ok = validate.schemaID;\n");
+      write("tools/generated/d.mjs", 'export const id = "cartulary.example_report.v2";\n');
+      write("tools/made.go", 'package a\nconst id = "cartulary.example_report.v2"\n');
+      write("tools/nested/go.mod", "module example.com/nested\n");
+      write("tools/nested/e.go", 'package nested\nconst id = "cartulary.example_report.v2"\n');
+      const files = ["tools/a.go", "tools/b.mjs", "tools/c.ts", "tools/generated/d.mjs", "tools/made.go", "tools/nested/go.mod", "tools/nested/e.go"];
+      assert.deepEqual(findSchemaIdentifierLiterals(fixture, { files }), [
+        "tools/a.go:3 cartulary.example_report.v2", "tools/a.go:4 cartulary.example_report.v2",
+        "tools/b.mjs:3 cartulary.example_report.v2", "tools/b.mjs:4 cartulary.example_report.v2",
+      ]);
+      // One validation style: no facade, and no registry call on an
+      // imported validator's own schemaID; a document's own schema_id is data.
+      write("tools/harness/x/style.mjs", [
+        'import { parseStrictJSON } from "../contract/index.mjs";',
+        'import validateReport from "../contract/generated/schema-validators/validateCartularyExampleReport.cjs";',
+        'import { validateSchemaSync } from "../contract/schema-registry.mjs";',
+        "const reportID = validateReport.schemaID;",
+        "export function check(document, value) {",
+        "  validateSchemaSync(validateReport.schemaID, value);",
+        "  validateSchemaSync(reportID, value);",
+        "  validateSchemaSync(document.schema_id, document);",
+        "}",
+      ].join("\n"));
+      assert.deepEqual(findValidationStyleViolations(fixture, { files: ["tools/harness/x/style.mjs"] }), [
+        "tools/harness/x/style.mjs:1 imports the deleted contract facade; import the module that defines the name",
+        "tools/harness/x/style.mjs:6 validates by ID with validateReport's own schemaID; call assertSchema(validateReport, value)",
+        "tools/harness/x/style.mjs:7 validates by ID with validateReport's own schemaID; call assertSchema(validateReport, value)",
+      ]);
+      assert.deepEqual(findValidationStyleViolations(root), [], "the repository's harness code keeps one validation style");
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  });
   test("public_timezone_projection_boundary: packaged timezone projection excludes backend-only artifacts", () => {
     validateContractFamilyRegistryShape("contracts/index.json");
     const scratch = mkdtempSync(path.join(os.tmpdir(), "cartulary-projection-boundary-"));
@@ -46,12 +109,12 @@ export function registerJSONShapeTests() {
 
   test("current structured harness inputs have exact schema identities and valid shapes", () => {
     for (const [file, schemaID] of [
-      ["tools/execution_topology_manifest.json", "cartulary.execution_topology.v17"],
-      ["tools/scheduler_manifest.json", "cartulary.scheduler_manifest.v3"],
-      ["tools/browser_e2e_batch_manifest.json", "cartulary.browser_e2e_batch_manifest.v16"],
-      ["tools/harness_work_graph_owner.json", "cartulary.harness_work_graph_owner.v15"],
-      ["tools/harness_producers.json", "cartulary.harness_producers.v1"],
-      ["tools/harness_cache_probes.json", "cartulary.harness_cache_probes.v1"],
+      ["tools/execution_topology_manifest.json", validateExecutionTopology.schemaID],
+      ["tools/scheduler_manifest.json", validateSchedulerManifest.schemaID],
+      ["tools/browser_e2e_batch_manifest.json", validateBrowserE2eBatchManifest.schemaID],
+      ["tools/harness_work_graph_owner.json", validateHarnessWorkGraphOwner.schemaID],
+      ["tools/harness_producers.json", validateHarnessProducers.schemaID],
+      ["tools/harness_cache_probes.json", validateHarnessCacheProbes.schemaID],
     ]) {
       const value = JSON.parse(readFileSync(path.join(root, file), "utf8"));
       assert.equal(value.schema_id, schemaID);

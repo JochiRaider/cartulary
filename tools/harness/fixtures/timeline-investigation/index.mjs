@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
-import validateRecipe from "../../contract/generated/schema-validators/validateCartularyTimelineInvestigationRecipeV1.cjs";
-import validateExpectations from "../../contract/generated/schema-validators/validateCartularyTimelineInvestigationExpectationsV1.cjs";
+import validateRecipe from "../../contract/generated/schema-validators/validateCartularyTimelineInvestigationRecipe.cjs";
+import validateExpectations from "../../contract/generated/schema-validators/validateCartularyTimelineInvestigationExpectations.cjs";
 
 //cartulary:reads tools/harness/fixtures/timeline-investigation/recipe.json tools/harness/fixtures/timeline-investigation/expectations.json contracts/view-schemas/cartulary.view.timeline.v2.json
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));

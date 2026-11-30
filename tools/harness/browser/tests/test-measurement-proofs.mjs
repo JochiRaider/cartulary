@@ -5,18 +5,26 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { activePerformanceFixtureProfile, loadPerformanceFixtureSnapshotRegistry } from "../../performance-fixture/index.mjs";
-import { validateSchemaSync } from "../../contract/index.mjs";
 import { validateProfileMeasurementObservation } from "../../performance-fixture/profile-adapters/index.mjs";
 import { fixtureDigest } from "../../performance-fixture/profile-adapters/large-grid.mjs";
 import test from "node:test";
 import { measurementContext, measurementObservation, buildPasteObservation } from "./measurement-fixtures.mjs";
+import validateAnchorTraceProof from "../../contract/generated/schema-validators/validateCartularyAnchorTraceProof.cjs";
+import validateEvidenceVerificationMeasurementProof from "../../contract/generated/schema-validators/validateCartularyEvidenceVerificationMeasurementProof.cjs";
+import validateFrontendMeasurementObservation from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateHistoryMeasurementProof from "../../contract/generated/schema-validators/validateCartularyHistoryMeasurementProof.cjs";
+import validatePerformancePresenceContract from "../../contract/generated/schema-validators/validateCartularyPerformancePresenceContract.cjs";
+import validatePresenceMeasurementProof from "../../contract/generated/schema-validators/validateCartularyPresenceMeasurementProof.cjs";
+import validateReferencePackProgressMeasurementProof from "../../contract/generated/schema-validators/validateCartularyReferencePackProgressMeasurementProof.cjs";
+import validateReportingProgressMeasurementProof from "../../contract/generated/schema-validators/validateCartularyReportingProgressMeasurementProof.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("paste proof preserves exact synthetic identities and threshold", async (t) => {
     const { fixtureProfile, collect, collectWrittenSummary, persist } = measurementContext(t);
     const paste = buildPasteObservation();
     const syntheticProofObservations = [];
     const validatePaste = (value) => {
-        validateSchemaSync("cartulary.frontend_measurement_observation.v4", value);
+        assertSchema(validateFrontendMeasurementObservation, value);
         validateProfileMeasurementObservation(root, fixtureProfile, value);
     };
     validatePaste(paste);
@@ -51,7 +59,7 @@ test("presence proof binds each surface row and cell observation", async (t) => 
     const paste = buildPasteObservation();
     const syntheticProofObservations = [];
     const presenceContract = JSON.parse(readFileSync(path.join(root, "contracts/performance/presence.v2.json"), "utf8"));
-    validateSchemaSync("cartulary.performance_presence_contract.v2", presenceContract);
+    assertSchema(validatePerformancePresenceContract, presenceContract);
     for (const mutate of [
         value => { value.criterion_ids = ["AC-008"]; },
         value => { value.criterion_ids = ["AC-008", "AC-008"]; },
@@ -61,14 +69,14 @@ test("presence proof binds each surface row and cell observation", async (t) => 
     ]) {
         const invalid = structuredClone(presenceContract);
         mutate(invalid);
-        assert.throws(() => validateSchemaSync("cartulary.performance_presence_contract.v2", invalid));
+        assert.throws(() => assertSchema(validatePerformancePresenceContract, invalid));
     }
     for (const kind of ["surface", "row", "cell"]) {
         const presence = {
             ...paste, criterion_id: "AC-008", predicate_id: `perf.timeline_presence_${kind}.rendered.v1`, threshold_ms: 1000,
             statistics: { kind: "single", elapsed_ms: 1000 }, samples: [{ sample_index: 0, warmup: false, total_ms: 1000, stages_ms: [] }],
             predicate_evidence: {
-                schema_id: "cartulary.presence_measurement_proof.v1", kind: "timeline_presence", presence_kind: kind,
+                schema_id: validatePresenceMeasurementProof.schemaID, kind: "timeline_presence", presence_kind: kind,
                 actor_user_id: "00000000-0000-0000-0000-000000000001", view_schema_id: "cartulary.view.timeline.v2",
                 record_id: kind === "surface" ? null : "00000000-0000-0000-0000-000000000002", row_version: kind === "surface" ? null : 1,
                 field_key: kind === "cell" ? "timeline.activity_synopsis_text" : null,
@@ -78,7 +86,7 @@ test("presence proof binds each surface row and cell observation", async (t) => 
             },
         };
         const validatePresence = value => {
-            validateSchemaSync("cartulary.frontend_measurement_observation.v4", value);
+            assertSchema(validateFrontendMeasurementObservation, value);
             validateProfileMeasurementObservation(root, fixtureProfile, value);
         };
         validatePresence(presence);
@@ -120,12 +128,12 @@ test("anchor trace proof rejects changed geometry bindings and drafts", async (t
     const trace = { ...paste, criterion_id: "AC-047", predicate_id: anchorContract.predicate_id,
         measurement_policy_id: anchorContract.measurement_policy_id, threshold_ms: null, measured_samples: 0, samples: [],
         statistics: { kind: "seeded_trace", completed_steps: anchorContract.steps.length, expected_steps: anchorContract.steps.length },
-        predicate_evidence: { schema_id: "cartulary.anchor_trace_proof.v1", kind: "timeline_anchor_trace", record_id: "00000000-0000-0000-0000-000000000001", request_record_id: "00000000-0000-0000-0000-000000000001",
+        predicate_evidence: { schema_id: validateAnchorTraceProof.schemaID, kind: "timeline_anchor_trace", record_id: "00000000-0000-0000-0000-000000000001", request_record_id: "00000000-0000-0000-0000-000000000001",
             initial_row_version: 1, committed_row_version: 2, final_row_version: 3, max_mounted_rows: 35, frame_count: 22, grid_replacements: 0, violations: [],
             checkpoints: anchorContract.steps.map((step, index) => ({ step, frame_count: 2, row_version: index >= 9 ? 3 : index >= 7 ? 2 : 1, mounted_rows: 35 })),
         },
     };
-    const validateTrace = value => { validateSchemaSync("cartulary.frontend_measurement_observation.v4", value); validateProfileMeasurementObservation(root, fixtureProfile, value); };
+    const validateTrace = value => { assertSchema(validateFrontendMeasurementObservation, value); validateProfileMeasurementObservation(root, fixtureProfile, value); };
     validateTrace(trace);
     assert.equal(collect(trace).length, 1);
     syntheticProofObservations.push(trace);
@@ -183,7 +191,7 @@ test("import proofs bind discovery and apply to admitted source formats", async 
                         action_count: 1, viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1,
                     },
                 };
-                const validateDiscovery = value => { validateSchemaSync("cartulary.frontend_measurement_observation.v4", value); validateProfileMeasurementObservation(root, importProfile, value); };
+                const validateDiscovery = value => { assertSchema(validateFrontendMeasurementObservation, value); validateProfileMeasurementObservation(root, importProfile, value); };
                 validateDiscovery(discovery);
                 assert.equal(collect(discovery).length, 1);
                 syntheticProofObservations.push(discovery);
@@ -238,13 +246,13 @@ test("verification proof binds active work cancellation and local draft", async 
     const verificationObservation = { ...evidenceInspectorObservation, criterion_id: "AC-016", predicate_id: verificationContract.predicate_id,
         measurement_policy_id: verificationContract.measurement_policy_id, threshold_ms: 1000, warmup_samples: 0, measured_samples: 1,
         statistics: { kind: "single", elapsed_ms: 1000 }, samples: [{ sample_index: 0, warmup: false, total_ms: 1000, stages_ms: [] }],
-        predicate_evidence: { schema_id: "cartulary.evidence_verification_measurement_proof.v1", kind: "evidence_verification", job_purpose: "evidence_verification",
+        predicate_evidence: { schema_id: validateEvidenceVerificationMeasurementProof.schemaID, kind: "evidence_verification", job_purpose: "evidence_verification",
             job_id: "00000000-0000-4000-8000-000000000001", job_status: "running", object_blob_id: "00000000-0000-4000-8000-000000000002",
             record_id: "00000000-0000-4000-8000-000000000003", source_record_id: "00000000-0000-4000-8000-000000000004", row_version: 1,
             view_schema_id: "cartulary.view.timeline.v2", field_key: "timeline.analyst_text", clipboard_driver: "synthesized_file_event", uploaded_bytes: 2097152,
             preview_preflight_records: 100, inspector_open: false, attachment_details_expanded: false, cancel_enabled: true, grid_edit_accepted: true, draft_uncommitted: true,
             consecutive_frames: 2, binding_stable: true, geometry_unchanged: true, scroll_unchanged: true, action_count: 1, viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1 } };
-    const validateVerification = value => { validateSchemaSync("cartulary.frontend_measurement_observation.v4", value); validateProfileMeasurementObservation(root, verificationProfile, value); };
+    const validateVerification = value => { assertSchema(validateFrontendMeasurementObservation, value); validateProfileMeasurementObservation(root, verificationProfile, value); };
     validateVerification(verificationObservation);
     assert.equal(collect(verificationObservation).length, 1);
     syntheticProofObservations.push(verificationObservation);
@@ -278,7 +286,7 @@ test("reference pack proofs bind bundle identity and foreground operation", asyn
     for (const predicate of referenceContract.predicates) {
         const observation = { ...paste, fixture_profile_id: referenceProfile.fixture_profile_id, criterion_id: "AC-033", predicate_id: predicate.predicate_id, threshold_ms: 1000,
             statistics: { kind: "single", elapsed_ms: 1000 }, samples: [{ sample_index: 0, warmup: false, total_ms: 1000, stages_ms: [] }],
-            predicate_evidence: { schema_id: "cartulary.reference_pack_progress_measurement_proof.v1", kind: "reference_pack_progress", job_purpose: predicate.kind,
+            predicate_evidence: { schema_id: validateReferencePackProgressMeasurementProof.schemaID, kind: "reference_pack_progress", job_purpose: predicate.kind,
                 job_id: "00000000-0000-4000-8000-000000000001", job_status: "running", record_id: "00000000-0000-4000-8000-000000000002", row_version: 3,
                 pack_key: referenceBundle.key, pack_version: referenceBundle.version, payload_sha256: referenceBundle.payloadSha256,
                 bundle_sha256: referenceBundle.sha256, bundle_bytes: referenceBundle.upload.buffer.length, bundle_preparation_date: referenceBundle.preparationDate,
@@ -286,7 +294,7 @@ test("reference pack proofs bind bundle identity and foreground operation", asyn
                 view_schema_id: "cartulary.view.timeline.v2", field_key: "timeline.analyst_text", cancel_enabled: true, grid_edit_accepted: true, draft_uncommitted: true,
                 consecutive_frames: 2, binding_stable: true, geometry_unchanged: true, scroll_unchanged: true, action_count: 1, viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1 },
         };
-        const validate = value => { validateSchemaSync("cartulary.frontend_measurement_observation.v4", value); validateProfileMeasurementObservation(root, referenceProfile, value); };
+        const validate = value => { assertSchema(validateFrontendMeasurementObservation, value); validateProfileMeasurementObservation(root, referenceProfile, value); };
         validate(observation);
         assert.equal(collect(observation).length, 1);
         syntheticProofObservations.push(observation);
@@ -323,7 +331,7 @@ test("reporting proofs bind snapshot and render provenance", async (t) => {
     for (const predicate of reportingContract.predicates) {
         const observation = { ...paste, fixture_profile_id: reportingProfile.fixture_profile_id, criterion_id: "AC-030", predicate_id: predicate.predicate_id, threshold_ms: 1000,
             statistics: { kind: "single", elapsed_ms: 1000 }, samples: [{ sample_index: 0, warmup: false, total_ms: 1000, stages_ms: [] }],
-            predicate_evidence: { schema_id: "cartulary.reporting_progress_measurement_proof.v1", kind: "reporting_progress", job_purpose: predicate.kind,
+            predicate_evidence: { schema_id: validateReportingProgressMeasurementProof.schemaID, kind: "reporting_progress", job_purpose: predicate.kind,
                 source_snapshot_id: predicate.kind === "snapshot" ? null : "00000000-0000-4000-8000-000000000003",
                 job_id: "00000000-0000-4000-8000-000000000001", job_status: "running",
                 record_id: "00000000-0000-4000-8000-000000000002", row_version: 3,
@@ -331,7 +339,7 @@ test("reporting proofs bind snapshot and render provenance", async (t) => {
                 grid_edit_accepted: true, draft_uncommitted: true, consecutive_frames: 2, binding_stable: true, geometry_unchanged: true,
                 scroll_unchanged: true, action_count: 1, viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1 },
         };
-        const validate = value => { validateSchemaSync("cartulary.frontend_measurement_observation.v4", value); validateProfileMeasurementObservation(root, reportingProfile, value); };
+        const validate = value => { assertSchema(validateFrontendMeasurementObservation, value); validateProfileMeasurementObservation(root, reportingProfile, value); };
         validate(observation);
         assert.equal(collect(observation).length, 1);
         syntheticProofObservations.push(observation);
@@ -372,14 +380,14 @@ test("history proofs bind native action and attributed version changes", async (
     for (const predicate of historyContract.predicates) {
         const history = { ...paste, criterion_id: "AC-011", predicate_id: predicate.predicate_id,
             predicate_evidence: {
-                schema_id: "cartulary.history_measurement_proof.v2", kind: "timeline_history", action_kind: predicate.kind,
+                schema_id: validateHistoryMeasurementProof.schemaID, kind: "timeline_history", action_kind: predicate.kind,
                 record_id: "00000000-0000-0000-0000-000000000001", actor_user_id: "00000000-0000-0000-0000-000000000002",
                 prior_row_version: 3, row_version: 4, view_schema_id: "cartulary.view.timeline.v2", visible_cells: 2,
                 consecutive_frames: 2, new_history_entry: true, attribution_verified: true, binding_stable: true,
                 geometry_unchanged: true, grid_scroll_unchanged: true, action_driver: "keyboard_enter", inspector_scroll_policy: "product_managed", action_count: 1, viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1,
             },
         };
-        const validateHistory = value => { validateSchemaSync("cartulary.frontend_measurement_observation.v4", value); validateProfileMeasurementObservation(root, fixtureProfile, value); };
+        const validateHistory = value => { assertSchema(validateFrontendMeasurementObservation, value); validateProfileMeasurementObservation(root, fixtureProfile, value); };
         validateHistory(history);
         assert.equal(collect(history).length, 1);
         syntheticProofObservations.push(history);

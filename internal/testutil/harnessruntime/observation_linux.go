@@ -11,6 +11,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessdiag"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessinstrumentationpolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessinvocationenvelope"
 )
 
 type graphObservation struct {
@@ -39,7 +41,7 @@ func readInstrumentationPolicy(root string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = harnessschema.Validate("cartulary.harness_instrumentation_policy.v5", v); err != nil {
+	if err = harnessschema.Validate(harnessinstrumentationpolicy.ID, v); err != nil {
 		return nil, err
 	}
 	return v.(map[string]any), nil
@@ -116,8 +118,8 @@ func (d *graphObservation) close() error {
 		if !d.enabled || d.manifest == nil {
 			return
 		}
-		envelope := map[string]any{"schema_id": "cartulary.harness_invocation_envelope.v2", "run_id": d.manifest["run_id"], "source_digest": d.manifest["source_digest"], "graph_digest": d.manifest["graph_digest"], "invocation_digest": d.wrapper.Digest(), "boundary": "graph_main_entry_to_pre_scan", "clock": "graph_process_monotonic", "canonical_ref": "unit-events.ndjson", "intervals": d.intervals, "exclusions": []string{"make_and_preflight", "module_imports", "retained_secret_scan", "command_return", "receipt_publication"}}
-		_ = writeEvidence(d.runRoot, "diagnostics/invocation-envelope.json", "cartulary.harness_invocation_envelope.v2", envelope, false)
+		envelope := map[string]any{"schema_id": harnessinvocationenvelope.ID, "run_id": d.manifest["run_id"], "source_digest": d.manifest["source_digest"], "graph_digest": d.manifest["graph_digest"], "invocation_digest": d.wrapper.Digest(), "boundary": "graph_main_entry_to_pre_scan", "clock": "graph_process_monotonic", "canonical_ref": "unit-events.ndjson", "intervals": d.intervals, "exclusions": []string{"make_and_preflight", "module_imports", "retained_secret_scan", "command_return", "receipt_publication"}}
+		_ = writeEvidence(d.runRoot, "diagnostics/invocation-envelope.json", harnessinvocationenvelope.ID, envelope, false)
 	})
 	return d.closeErr
 }

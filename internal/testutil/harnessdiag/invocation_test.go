@@ -5,6 +5,9 @@ package harnessdiag
 import (
 	"encoding/json"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupresults"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessinvocationaccounting"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessterminalreceipt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,9 +50,9 @@ func TestInvocationAccountingPublication(t *testing.T) {
 		registration.ScanFinished(true)
 		registration.Complete()
 		members = append(members, object{"run_digest": digest([]byte(filepath.Base(run))), "graph_digest": graphDigest, "envelope_digest": digest([]byte("envelope")), "scan_digest": digest([]byte("scan")), "scan_outcome": "passed", "scan_interval": object{"start_ms": 0, "end_ms": 1}})
-		write(filepath.Join(run, "cleanup-results.json"), object{"schema_id": "cartulary.harness_cleanup_results.v2", "run_id": filepath.Base(run), "results": []any{}})
+		write(filepath.Join(run, "cleanup-results.json"), object{"schema_id": harnesscleanupresults.ID, "run_id": filepath.Base(run), "results": []any{}})
 	}
-	receipt := object{"schema_id": "cartulary.harness_terminal_receipt.v1", "invocation_digest": id, "source_digest": source, "outer_duration_ms": 10, "child_exit_code": 7, "outcome": "failed", "graph_memberships": members, "publication_start_ms": 11}
+	receipt := object{"schema_id": harnessterminalreceipt.ID, "invocation_digest": id, "source_digest": source, "outer_duration_ms": 10, "child_exit_code": 7, "outcome": "failed", "graph_memberships": members, "publication_start_ms": 11}
 	for _, run := range roots {
 		write(filepath.Join(run, "diagnostics/terminal-receipt.json"), receipt)
 	}
@@ -61,17 +64,17 @@ func TestInvocationAccountingPublication(t *testing.T) {
 	}
 	// All graph validation must close before publishing any member.
 	cleanupFile := filepath.Join(roots[1], "cleanup-results.json")
-	write(cleanupFile, object{"schema_id": "cartulary.harness_cleanup_results.v2", "run_id": "foreign", "results": []any{}})
+	write(cleanupFile, object{"schema_id": harnesscleanupresults.ID, "run_id": "foreign", "results": []any{}})
 	calls = 0
 	if err = publishInvocationAccounting(root, metrics, func(_ string, _ []byte) error { calls++; return nil }); err == nil || calls != 0 {
 		t.Fatal("foreign cleanup partially published accounting", err, calls)
 	}
-	write(cleanupFile, object{"schema_id": "cartulary.harness_cleanup_results.v2", "run_id": "two", "results": []any{}})
+	write(cleanupFile, object{"schema_id": harnesscleanupresults.ID, "run_id": "two", "results": []any{}})
 	if err = PublishInvocationAccounting(root, metrics); err != nil {
 		t.Fatal(err)
 	}
 	for _, run := range roots {
-		value, _, err := boundObject(filepath.Join(run, "diagnostics/invocation-accounting.json"), "cartulary.harness_invocation_accounting.v1", 65536)
+		value, _, err := boundObject(filepath.Join(run, "diagnostics/invocation-accounting.json"), harnessinvocationaccounting.ID, 65536)
 		if err != nil || value["metrics"].(object)["child_exit_code"] != float64(7) || len(value["graph_memberships"].([]any)) != 2 {
 			t.Fatal("lost primary exit or membership", err)
 		}

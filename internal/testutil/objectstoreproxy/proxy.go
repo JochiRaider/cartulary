@@ -27,6 +27,9 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
 	"github.com/JochiRaider/cartulary/internal/platform/securefile"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/localobjectstoreproxyhealth"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/localobjectstoreproxylease"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/localobjectstoreproxystartattempt"
 	"golang.org/x/sys/unix"
 )
 
@@ -275,7 +278,7 @@ func normalizeOrigin(raw string, requireOriginOnly bool) (string, error) {
 
 func createAttempt(options commandOptions, config proxyConfig) error {
 	attempt := startAttempt{
-		SchemaID:   "cartulary.local_object_store_proxy_start_attempt.v2",
+		SchemaID:   localobjectstoreproxystartattempt.ID,
 		InstanceID: options.instanceID,
 		State:      "launching",
 		CreatedAt:  time.Now().UTC().Format(time.RFC3339Nano),
@@ -339,7 +342,7 @@ func serve(options commandOptions, config proxyConfig) error {
 			}
 			writer.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(writer).Encode(proxyHealth{
-				SchemaID:   "cartulary.local_object_store_proxy_health.v2",
+				SchemaID:   localobjectstoreproxyhealth.ID,
 				InstanceID: options.instanceID,
 				EmittedAt:  time.Now().UTC().Format(time.RFC3339Nano),
 				Config:     config,
@@ -416,7 +419,7 @@ func promote(options commandOptions, expected proxyConfig) error {
 		return err
 	}
 	lease := proxyLease{
-		SchemaID:   "cartulary.local_object_store_proxy_lease.v2",
+		SchemaID:   localobjectstoreproxylease.ID,
 		InstanceID: state.instanceID,
 		ReadyAt:    time.Now().UTC().Format(time.RFC3339Nano),
 		Config:     state.config,
@@ -492,7 +495,7 @@ func readState(file string) (provenState, error) {
 		return provenState{}, err
 	}
 	switch identity.SchemaID {
-	case "cartulary.local_object_store_proxy_start_attempt.v2":
+	case localobjectstoreproxystartattempt.ID:
 		attempt, err := decodeAttempt(raw)
 		if err != nil {
 			return provenState{}, err
@@ -501,7 +504,7 @@ func readState(file string) (provenState, error) {
 			return provenState{}, errors.New("startup attempt has no complete process proof")
 		}
 		return provenState{attempt.InstanceID, attempt.Config, *attempt.Process, attempt.LogPath}, nil
-	case "cartulary.local_object_store_proxy_lease.v2":
+	case localobjectstoreproxylease.ID:
 		var lease proxyLease
 		if err := decodeStrict(raw, &lease); err != nil {
 			return provenState{}, err
@@ -525,7 +528,7 @@ func decodeAttempt(raw []byte) (startAttempt, error) {
 	if err := decodeStrict(raw, &attempt); err != nil {
 		return startAttempt{}, err
 	}
-	if attempt.SchemaID != "cartulary.local_object_store_proxy_start_attempt.v2" {
+	if attempt.SchemaID != localobjectstoreproxystartattempt.ID {
 		return startAttempt{}, errors.New("unexpected startup attempt schema")
 	}
 	return attempt, nil
@@ -551,7 +554,7 @@ func verifyState(state provenState) error {
 	if err != nil {
 		return err
 	}
-	if health.SchemaID != "cartulary.local_object_store_proxy_health.v2" ||
+	if health.SchemaID != localobjectstoreproxyhealth.ID ||
 		health.InstanceID != state.instanceID ||
 		health.Config.ConfigFingerprint != state.config.ConfigFingerprint ||
 		health.Process != state.process {

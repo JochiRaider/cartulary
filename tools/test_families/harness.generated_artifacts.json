@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.test_family_manifest.v15",
+  "schema_id": "cartulary.test_family_manifest.v16",
   "owner_id": "harness.generated_artifacts",
   "rows": [
     {
@@ -323,7 +323,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "whole_repository"
     },
     {
       "row_id": "harness.generated_artifacts.unit.sqlcimports_stay_behind_persistence_adapters_61a4cd5750",
@@ -348,7 +349,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "whole_repository"
     },
     {
       "row_id": "harness.generated_artifacts.unit.validate_canonical_artifact_source_catalog_famil_ad826b0a16",

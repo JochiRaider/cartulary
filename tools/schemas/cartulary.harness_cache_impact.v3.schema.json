@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.harness_cache_impact.v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "target",
+    "graph_digest",
+    "units",
+    "eligible_units",
+    "eligible_work_ms",
+    "always_run_units",
+    "always_run_work_ms",
+    "longest_always_run",
+    "fresh_units",
+    "fresh_work_ms",
+    "longest_fresh",
+    "candidates",
+    "window",
+    "change_sets",
+    "summary"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.harness_cache_impact.v3"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "graph_digest": {
+      "$ref": "cartulary.harness_execution_defs.v1#/$defs/digest"
+    },
+    "units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "eligible_units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "eligible_work_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "always_run_units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "always_run_work_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "longest_always_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_id",
+        "estimated_work_ms"
+      ],
+      "properties": {
+        "unit_id": {
+          "type": "string"
+        },
+        "estimated_work_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "fresh_units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fresh_work_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "longest_fresh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_id",
+        "estimated_work_ms"
+      ],
+      "properties": {
+        "unit_id": {
+          "type": "string"
+        },
+        "estimated_work_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "units",
+          "items",
+          "work_ms",
+          "fresh_items"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "go_rows",
+              "vitest_files",
+              "browser_cohorts",
+              "operations"
+            ]
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "work_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fresh_items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "window": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "product_change_sets",
+            "commits",
+            "limit_reached"
+          ],
+          "properties": {
+            "product_change_sets": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "commits": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "limit_reached": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "change_sets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "paths",
+          "outside_paths",
+          "roots",
+          "class",
+          "reach",
+          "invalidated_units",
+          "invalidated_work_ms",
+          "longest",
+          "units",
+          "origins",
+          "origins_omitted",
+          "candidates"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "paths": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outside_paths": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "roots": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "class": {
+            "enum": [
+              "none",
+              "harness",
+              "product"
+            ]
+          },
+          "reach": {
+            "enum": [
+              "none",
+              "some",
+              "all"
+            ]
+          },
+          "invalidated_units": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "invalidated_work_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "longest": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "unit_id",
+              "estimated_work_ms"
+            ],
+            "properties": {
+              "unit_id": {
+                "type": "string"
+              },
+              "estimated_work_ms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "units": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "unit_id",
+                "rows",
+                "first_row",
+                "estimated_work_ms",
+                "paths"
+              ],
+              "properties": {
+                "unit_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "first_row": {
+                  "type": "string"
+                },
+                "estimated_work_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "paths": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "origin"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "origin": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "path",
+                          "file"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "fixture_root",
+                              "imported_package",
+                              "module_files",
+                              "package_manager",
+                              "reads_directive",
+                              "registered_root",
+                              "runner",
+                              "runtime_binary",
+                              "selected_package",
+                              "service_path",
+                              "snapshot",
+                              "workspace",
+                              "workspace_import"
+                            ]
+                          },
+                          "path": {
+                            "type": "string",
+                            "maxLength": 4096
+                          },
+                          "file": {
+                            "type": "string",
+                            "maxLength": 4096
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "origins": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "path",
+                "file",
+                "units",
+                "estimated_work_ms",
+                "exclusive_units",
+                "exclusive_work_ms"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "fixture_root",
+                    "imported_package",
+                    "module_files",
+                    "package_manager",
+                    "reads_directive",
+                    "registered_root",
+                    "runner",
+                    "runtime_binary",
+                    "selected_package",
+                    "service_path",
+                    "snapshot",
+                    "workspace",
+                    "workspace_import"
+                  ]
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                "file": {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                "units": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "estimated_work_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "exclusive_units": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "exclusive_work_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "origins_omitted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "candidates": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "invalidated_items",
+                "fresh_items",
+                "invalidated_units",
+                "invalidated_work_ms",
+                "current_work_ms",
+                "current_narrow_units"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "go_rows",
+                    "vitest_files",
+                    "browser_cohorts",
+                    "operations"
+                  ]
+                },
+                "invalidated_items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "fresh_items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "invalidated_units": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "invalidated_work_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "current_work_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "current_narrow_units": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "change_sets",
+        "none",
+        "harness",
+        "product",
+        "reach_none",
+        "reach_some",
+        "reach_all",
+        "median_invalidated_work_ms",
+        "p90_invalidated_work_ms",
+        "product_distribution",
+        "candidates"
+      ],
+      "properties": {
+        "change_sets": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "none": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "harness": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "product": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reach_none": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reach_some": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reach_all": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "median_invalidated_work_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "p90_invalidated_work_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "product_distribution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "change_sets",
+            "median_invalidated_work_ms",
+            "p90_invalidated_work_ms",
+            "median_longest_ms",
+            "p90_longest_ms"
+          ],
+          "properties": {
+            "change_sets": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "median_invalidated_work_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "p90_invalidated_work_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "median_longest_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "p90_longest_ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "candidates": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "affected",
+              "mean_rerun_permille",
+              "median_rerun_permille",
+              "reusing_all",
+              "product_reusing_all"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "go_rows",
+                  "vitest_files",
+                  "browser_cohorts",
+                  "operations"
+                ]
+              },
+              "affected": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "mean_rerun_permille": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "median_rerun_permille": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reusing_all": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "product_reusing_all": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

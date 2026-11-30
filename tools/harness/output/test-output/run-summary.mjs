@@ -1,5 +1,5 @@
 import { findSlowestTarget, findSlowestLifecycleBucket, clampDurationMs, mergeAccountingModes, resolveAccountingModes, countsForJSON, summarizeTargetSummaries, targetSummaryAccountingView } from './summary-accounting.mjs';
-import { repoRoot } from "../../contract/index.mjs";
+import { repoRoot } from "../../contract/harness-contract.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { helperArtifactReferences } from "../../contract/artifact-discovery.mjs";

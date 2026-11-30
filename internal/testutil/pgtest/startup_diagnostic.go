@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/postgresreadinessdiagnostic"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/moby/moby/client"
@@ -50,7 +51,7 @@ func newStartupDiagnostic(ctx context.Context) *startupDiagnostic {
 	now := time.Now()
 	d := &startupDiagnostic{PostgresReadinessDiagnostic: suiteservices.PostgresReadinessDiagnostic{
 		Publication: emptyPublication("not_observed"),
-		SchemaID:    "cartulary.postgres_readiness_diagnostic.v6", PollMS: postgresHealthPollInterval.Milliseconds(), ProbeCapMS: postgresClientAttemptTimeout.Milliseconds(), ContainerState: "unavailable", Phases: []suiteservices.PostgresReadinessPhase{}, ProbeFailures: map[string]int{}, StartupLogStatus: "not_collected", StartupLogSignals: []string{}, StartupLogClock: "docker_wall", StartupLogEvents: []suiteservices.PostgresStartupLogEvent{}, ProbeObservations: []suiteservices.PostgresProbeObservation{},
+		SchemaID:    postgresreadinessdiagnostic.ID, PollMS: postgresHealthPollInterval.Milliseconds(), ProbeCapMS: postgresClientAttemptTimeout.Milliseconds(), ContainerState: "unavailable", Phases: []suiteservices.PostgresReadinessPhase{}, ProbeFailures: map[string]int{}, StartupLogStatus: "not_collected", StartupLogSignals: []string{}, StartupLogClock: "docker_wall", StartupLogEvents: []suiteservices.PostgresStartupLogEvent{}, ProbeObservations: []suiteservices.PostgresProbeObservation{},
 	}, ctx: ctx, start: now, stageStart: now, logs: readPostgresStartupLogs}
 	d.endpoint = newEndpointTrace(&d.Endpoint, now)
 	return d

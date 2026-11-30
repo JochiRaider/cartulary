@@ -1,6 +1,7 @@
 import { readJsonObject, assertObjectKeys, assertRequiredKeys, requireSchemaID, requireArray, requireInteger, requireString, requireStringArray, requireSorted } from "../contract/json-shape.mjs";
+import validateHarnessErrorDeclarationAudit from "../contract/generated/schema-validators/validateCartularyHarnessErrorDeclarationAudit.cjs";
 
-export const errorDeclarationAuditSchemaID = "cartulary.harness_error_declaration_audit.v1";
+export const errorDeclarationAuditSchemaID = validateHarnessErrorDeclarationAudit.schemaID;
 
 const reportKeys = ["schema_id", "operation_count", "rooted_operation_count", "unrooted_operations", "finding_count", "findings"];
 const findingKeys = ["operation_id", "code", "functions", "functions_omitted"];

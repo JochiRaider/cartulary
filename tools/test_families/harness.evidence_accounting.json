@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.test_family_manifest.v15",
+  "schema_id": "cartulary.test_family_manifest.v16",
   "owner_id": "harness.evidence_accounting",
   "rows": [
     {
@@ -227,7 +227,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "full",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.evidence_accounting.behavior.observation_admission",

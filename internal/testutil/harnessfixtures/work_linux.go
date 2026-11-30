@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executiontopology"
 )
 
 type WorkRequirement struct {
@@ -415,7 +416,7 @@ func (p *Production) physicalClaims() (map[string]map[string]int64, error) {
 			return
 		}
 		topology, err := harnessschema.Decode(bytes)
-		if err != nil || harnessschema.Validate("cartulary.execution_topology.v17", topology) != nil {
+		if err != nil || harnessschema.Validate(executiontopology.ID, topology) != nil {
 			p.physicalErr = errors.New("invalid physical resource topology")
 			return
 		}

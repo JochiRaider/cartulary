@@ -15,9 +15,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessdetailauthority"
 )
 
-const detailSchema = "cartulary.harness_detail_authority.v2"
+const detailSchema = harnessdetailauthority.ID
 const detailMarker = "CARTULARY_HARNESS_DETAIL_TOKEN"
 
 // Detail authority is independent of the external-resource journal. Corruption

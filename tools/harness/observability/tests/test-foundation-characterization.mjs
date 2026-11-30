@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { canonicalTimingAccounting, projectResourcePressure, reduceCanonicalUnitIntervals } from "../../evidence-accounting/index.mjs";
-import { compactJSONString, validateSchemaSync, redactString, redactValue } from "../../contract/index.mjs";
+import { compactJSONString, redactString, redactValue } from "../../contract/harness-contract.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { resolveExactRunDir } from "../observability.mjs";
 import { deliver, headersFromFile, validatedEndpoint } from "../otel-export-cli.mjs";
 import { renderInstrumentationDefinitions } from "../../generated-artifacts/instrumentation-definitions.mjs";
@@ -21,6 +22,10 @@ import { openExecutionChannel } from "../../test-support/execution-channel-fixtu
 import { readExecutionIndex } from "../execution-reader.mjs";
 import { instrumentationPolicy } from "../instrumentation-policy.mjs";
 import { activityTiming, beginActivity } from "../../runtime/local-activity.mjs";
+import validateHarnessResourceSample from "../../contract/generated/schema-validators/validateCartularyHarnessResourceSample.cjs";
+import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import validateHarnessFixtureLease from "../../contract/generated/schema-validators/validateCartularyHarnessFixtureLease.cjs";
+import validateHarnessInstrumentationDefs from "../../contract/generated/schema-validators/validateCartularyHarnessInstrumentationDefs.cjs";
 
 
 test("URL redaction removes complete userinfo and preserves unrelated URL components", () => {
@@ -154,7 +159,7 @@ test("canonical phases retain incomplete ends and reject the 129th start", async
   const entries = [{ event: "queued", unit_kind: "runner", row_ids: [], status: "pending" }];
   for (let i = 1; i <= 128; i++) entries.push({ event: "phase_started", interval_id: `phase:${i}`, phase: "runner" });
   const publish = () => writeFileSync(file, entries.map((entry, i) => JSON.stringify({
-    schema_id: "cartulary.harness_unit_event.v5", seq: i + 1, monotonic_ms: i,
+    schema_id: validateHarnessUnitEvent.schemaID, seq: i + 1, monotonic_ms: i,
     unit_id: "a", status: "running", needs: [], resource_claims: {}, service_dependencies: [], ...entry,
   })).join("\n") + "\n");
   publish();
@@ -167,7 +172,7 @@ test("canonical phases retain incomplete ends and reject the 129th start", async
 });
 
 test("sample acceptance preserves nullable availability and closed vocabulary", () => {
-  const sample = { schema_id: "cartulary.harness_resource_sample.v2", seq: 1, elapsed_ms: 0,
+  const sample = { schema_id: validateHarnessResourceSample.schemaID, seq: 1, elapsed_ms: 0,
     segment: 0, scope: "process", scope_ref: "process:1", identity_digest: null,
     availability: "available", metrics: {} };
   for (const availability of ["available", "unsupported", "permission_denied", "not_observed", "process_gone", "counter_reset", "paused_measurement", "truncated", "collector_failed"]) {
@@ -209,10 +214,10 @@ test("explicit export validates endpoints, private headers and transport failure
 
 test("generated definitions preserve acceptance and admit isolated ordinary extensions", async () => {
   const catalog = JSON.parse(readFileSync(new URL("../../../harness_instrumentation_definitions.json", import.meta.url), "utf8"));
-  const lease = JSON.parse(readFileSync(new URL("../../../schemas/cartulary.harness_fixture_lease.v5.schema.json", import.meta.url), "utf8"));
+  const lease = JSON.parse(readFileSync(new URL(`../../../schemas/${validateHarnessFixtureLease.schemaID}.schema.json`, import.meta.url), "utf8"));
   const ajv = new Ajv2020({ strict: false, validateFormats: false });
   ajv.addSchema(lease);
-  const original = renderInstrumentationDefinitions(catalog);
+  const original = renderInstrumentationDefinitions(catalog, validateHarnessInstrumentationDefs.schemaID);
   ajv.addSchema(original.schema);
   const value = ajv.compile({ $ref: `${original.schema.$id}#/$defs/sample_metrics` });
   for (const signal of catalog.signals) {
@@ -225,7 +230,7 @@ test("generated definitions preserve acceptance and admit isolated ordinary exte
   catalog.signals.push({ name: "synthetic_counter", kind: "counter", unit: "count", producer_scope: "process", aggregation: "segmented_delta" },
     { name: "synthetic_gauge", kind: "gauge", unit: "count", producer_scope: "process", aggregation: "sampled_maximum" });
   ajv.removeSchema(original.schema.$id);
-  const extended = renderInstrumentationDefinitions(catalog);
+  const extended = renderInstrumentationDefinitions(catalog, validateHarnessInstrumentationDefs.schemaID);
   ajv.addSchema(extended.schema);
   const extendedValue = ajv.compile({ $ref: `${extended.schema.$id}#/$defs/sample_metrics` });
   assert.equal(extendedValue({ synthetic_counter: { availability: "available", value: 2 }, synthetic_gauge: { availability: "available", value: 3 } }), true);
@@ -241,7 +246,7 @@ test("generated definitions preserve acceptance and admit isolated ordinary exte
   assert.deepEqual(metrics.synthetic_gauge, { maximum: 12, observed_delta: null, observed_interval_ms: 0, unavailable: 0 });
 
   const duplicate = structuredClone(catalog); duplicate.signals.push(duplicate.signals[0]);
-  assert.throws(() => renderInstrumentationDefinitions(duplicate), /duplicate/u);
+  assert.throws(() => renderInstrumentationDefinitions(duplicate, validateHarnessInstrumentationDefs.schemaID), /duplicate/u);
 });
 
 // TH-HARNESS-AC-160: the script redactor yields the same independently
@@ -360,7 +365,7 @@ process.stdout.write(JSON.stringify(timings));
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", child], {
     encoding: "utf8",
     timeout: 120_000,
-    env: { ...process.env, CARTULARY_REDACTION_CONTRACT_URL: pathToFileURL(path.resolve(import.meta.dirname, "../../contract/index.mjs")).href },
+    env: { ...process.env, CARTULARY_REDACTION_CONTRACT_URL: pathToFileURL(path.resolve(import.meta.dirname, "../../contract/harness-contract.mjs")).href },
   });
   assert.equal(result.error?.code, undefined, "adversarial redaction exceeded its 120 s deadline and was stopped");
   assert.equal(result.status, 0, "adversarial redaction child failed");
@@ -444,14 +449,14 @@ test("foundation generation compiles before publication and rolls back partial i
   const { generateFoundationArtifacts } = await import("../../generated-artifacts/generate-foundation-schema-validators.mjs");
   const { normalizeGeneratedSourceModes, publishGeneratedTransaction } = await import("../../generated-artifacts/generated-transaction.mjs");
   const root = temporary(t), repo = path.resolve(import.meta.dirname, "../../../..");
-  for (const relative of ["tools/schemas", "tools/harness_schema_attachments.json", "tools/harness_instrumentation_definitions.json", "tools/harness_lifecycle_policy.json", "tools/harness_redaction_manifest.json", "tools/scheduler_resource_registry.json", "tools/task_surface_owner.json", "internal/testutil/harnessdiag/testdata/schema-probes.json"]) {
+  for (const relative of ["tools/schemas", "tools/harness_schema_attachments.json", "tools/harness_instrumentation_definitions.json", "tools/harness_lifecycle_policy.json", "tools/harness_redaction_manifest.json", "tools/scheduler_resource_registry.json", "tools/task_surface_owner.json", "tools/toolchain_pins.json", "internal/testutil/harnessdiag/testdata/schema-probes.json"]) {
     mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
     cpSync(path.join(repo, relative), path.join(root, relative), { recursive: true });
   }
   const priorMask = process.umask(0o077);
   try { generateFoundationArtifacts(root); }
   finally { process.umask(priorMask); }
-  const shared = path.join(root, "tools/schemas/cartulary.harness_instrumentation_defs.v2.schema.json");
+  const shared = path.join(root, `tools/schemas/${validateHarnessInstrumentationDefs.schemaID}.schema.json`);
   assert.equal(statSync(shared).mode & 0o777, 0o644, "generated source modes are independent of the caller's umask");
   const inode = statSync(shared).ino;
   chmodSync(shared, 0o600);
@@ -484,7 +489,7 @@ test("foundation generation compiles before publication and rolls back partial i
   const catalogFile = path.join(root, "tools/harness_instrumentation_definitions.json");
   const catalog = JSON.parse(readFileSync(catalogFile)); catalog.phases.push("synthetic_phase"); writeFileSync(catalogFile, JSON.stringify(catalog));
   // Catalog is valid, but a dependent foundation schema cannot compile.
-  writeFileSync(path.join(root, "tools/schemas/cartulary.harness_resource_sample.v2.schema.json"), "{");
+  writeFileSync(path.join(root, `tools/schemas/${validateHarnessResourceSample.schemaID}.schema.json`), "{");
   assert.throws(() => generateFoundationArtifacts(root));
   assert.deepEqual(readFileSync(shared), before);
   const rendered = temporary(t), relative = "tools/transaction-fixture.json";

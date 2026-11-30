@@ -18,6 +18,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessdiag"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessresourceindex"
 )
 
 func fixturePolicy() policy {
@@ -143,7 +144,7 @@ func TestCollectorRelationshipsAndBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err := harnessdiag.Decode(data)
-	if err != nil || harnessdiag.Validate("cartulary.harness_resource_index.v3", v) != nil {
+	if err != nil || harnessdiag.Validate(harnessresourceindex.ID, v) != nil {
 		t.Fatal("invalid published index")
 	}
 	if v.(object)["status"] != "truncated" {

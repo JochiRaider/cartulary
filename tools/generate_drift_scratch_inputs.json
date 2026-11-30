@@ -113,6 +113,7 @@
     "internal/testutil/harnessschema/schema_generated.go",
     "internal/testutil/harnessschema/schema_parity_generated_test.go",
     "internal/testutil/harnesssession/policy_generated.go",
+    "internal/testutil/schemaids",
     "packages/protocol-ts/src/generated",
     "packages/ui-contracts/src/generated",
     "packages/view-contracts/src/generated",
@@ -135,6 +136,7 @@
     "tools/task_surface.help.generated.json",
     "tools/task_surface.runtime.generated.mk",
     "tools/task_surface_manifest.json",
+    "tools/toolchain_pins.generated.mk",
     "tools/workspace_layout.generated.mjs",
     "tools/workspace_layout.generated.mk",
     "tools/workspace_layout.generated.sh"

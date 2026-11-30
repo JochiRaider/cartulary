@@ -17,10 +17,13 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacherecord"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrowresult"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessunitresult"
 	"golang.org/x/sys/unix"
 )
 
-const cacheSchema = "cartulary.harness_cache_record.v2"
+const cacheSchema = harnesscacherecord.ID
 
 type cachedArtifact struct {
 	artifact
@@ -37,40 +40,32 @@ type semanticRows struct {
 	Rows   []cachedRow `json:"rows"`
 }
 type cacheRecord struct {
-	Schema        string           `json:"schema_id"`
-	Profile       string           `json:"profile_id"`
-	Policy        string           `json:"policy"`
-	Producer      string           `json:"producer_identity"`
-	UnitID        string           `json:"unit_id"`
-	UnitDigest    string           `json:"unit_digest"`
-	Input         string           `json:"input_digest"`
-	Semantic      semanticRows     `json:"semantic_result"`
-	Output        string           `json:"output_digest"`
-	Artifacts     []cachedArtifact `json:"artifacts"`
-	Vulnerability string           `json:"vulnerability_database_revision,omitempty"`
-	Created       string           `json:"created_at"`
+	Schema     string           `json:"schema_id"`
+	Profile    string           `json:"profile_id"`
+	Policy     string           `json:"policy"`
+	Producer   string           `json:"producer_identity"`
+	UnitID     string           `json:"unit_id"`
+	UnitDigest string           `json:"unit_digest"`
+	Input      string           `json:"input_digest"`
+	Semantic   semanticRows     `json:"semantic_result"`
+	Output     string           `json:"output_digest"`
+	Artifacts  []cachedArtifact `json:"artifacts"`
+	Created    string           `json:"created_at"`
 }
 type cacheEntry struct {
 	record    cacheRecord
 	items     []publishItem
 	directory string
 }
-type ownedCacheStage struct {
-	name     string
-	identity unix.Stat_t
-}
-
 type nativeCache struct {
 	mu              sync.Mutex
 	plan            *Plan
 	root, run, mode string
 	facts           map[string]cacheFact
-	sameRun         map[string]string
 	// verified records, per source snapshot entry, the file identity at
 	// which this run last proved its content; an entry whose identity is
 	// unchanged is not hashed again.
 	verified map[int]unix.Stat_t
-	staging  []ownedCacheStage
 	// fresh names rows whose units always execute (RunOptions.FreshRows).
 	fresh        map[string]bool
 	Now          func() time.Time
@@ -83,7 +78,7 @@ type nativeCache struct {
 const racyMargin = time.Second
 
 func newNativeCache(plan *Plan, root, run string) *nativeCache {
-	c := &nativeCache{plan: plan, root: root, run: run, mode: plan.facts.Manifest["cache_mode"].(string), facts: map[string]cacheFact{}, sameRun: map[string]string{}, verified: map[int]unix.Stat_t{}, fresh: map[string]bool{}, Now: time.Now}
+	c := &nativeCache{plan: plan, root: root, run: run, mode: plan.facts.Manifest["cache_mode"].(string), facts: map[string]cacheFact{}, verified: map[int]unix.Stat_t{}, fresh: map[string]bool{}, Now: time.Now}
 	for _, fact := range plan.facts.Cache {
 		c.facts[fact.UnitID] = fact
 	}
@@ -212,12 +207,6 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		return result, nil
 	}
 	directory := c.directory(f)
-	if u.CachePolicy == "same_run" {
-		directory = c.sameRun[textValue(f.InputDigest)]
-		if directory == "" {
-			return result, nil
-		}
-	}
 	if _, err := os.Lstat(directory); errors.Is(err, os.ErrNotExist) {
 		return result, nil
 	} else if err != nil {
@@ -229,10 +218,8 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 			return cacheResult{}, err
 		}
 		result.Reason = "record_invalid"
-		if u.CachePolicy != "same_run" {
-			if err := c.quarantine(directory, f); err != nil {
-				return cacheResult{}, err
-			}
+		if err := c.quarantine(directory, f); err != nil {
+			return cacheResult{}, err
 		}
 		return result, nil
 	}
@@ -273,7 +260,7 @@ func (c *nativeCache) readEntry(ctx context.Context, directory string, u unit, f
 	if err := json.Unmarshal(bytes, &record); err != nil {
 		return cacheEntry{}, err
 	}
-	if record.Schema != cacheSchema || record.Profile != textValue(f.Profile) || record.Policy != u.CachePolicy || record.Producer != u.ID || record.UnitID != u.ID || record.UnitDigest != u.Digest || record.Input != textValue(f.InputDigest) || record.Vulnerability != textValue(f.Vulnerability) || len(record.Artifacts) != len(u.Artifacts) {
+	if record.Schema != cacheSchema || record.Profile != textValue(f.Profile) || record.Policy != u.CachePolicy || record.Producer != u.ID || record.UnitID != u.ID || record.UnitDigest != u.Digest || record.Input != textValue(f.InputDigest) || len(record.Artifacts) != len(u.Artifacts) {
 		return cacheEntry{}, harnesslocal.ErrUnsafe
 	}
 	if err := validateSemanticRows(u, record.Semantic); err != nil {
@@ -387,8 +374,8 @@ func semanticEvidence(u unit, result semanticRows, now time.Time) ([]publishItem
 	items := []publishItem{}
 	stamp := now.UTC().Format("2006-01-02T15:04:05.000Z")
 	for _, row := range result.Rows {
-		value := map[string]any{"schema_id": "cartulary.harness_row_result.v6", "row_id": row.ID, "runner": row.Runner, "terminal_state": "passed", "duration_ms": 0, "wall_duration_ms": 0, "exit_code": 0, "failure_class": nil, "failure_reason": nil, "failure_diagnostic": nil, "started_at": stamp, "finished_at": stamp}
-		bytes, err := documentBytes("cartulary.harness_row_result.v6", value)
+		value := map[string]any{"schema_id": harnessrowresult.ID, "row_id": row.ID, "runner": row.Runner, "terminal_state": "passed", "duration_ms": 0, "wall_duration_ms": 0, "exit_code": 0, "failure_class": nil, "failure_reason": nil, "failure_diagnostic": nil, "started_at": stamp, "finished_at": stamp}
+		bytes, err := documentBytes(harnessrowresult.ID, value)
 		if err != nil {
 			return nil, err
 		}
@@ -396,8 +383,8 @@ func semanticEvidence(u unit, result semanticRows, now time.Time) ([]publishItem
 	}
 	for _, name := range u.Evidence {
 		if strings.HasPrefix(name, "unit-results/") {
-			value := map[string]any{"schema_id": "cartulary.harness_unit_result.v1", "unit_id": u.ID, "semantic_digest": u.Digest, "status": "passed", "exit_code": nil, "signal": nil, "failure_class": nil, "failure_reason": nil, "evidence_outputs": u.Evidence, "missing_outputs": []string{}}
-			bytes, err := documentBytes("cartulary.harness_unit_result.v1", value)
+			value := map[string]any{"schema_id": harnessunitresult.ID, "unit_id": u.ID, "semantic_digest": u.Digest, "status": "passed", "exit_code": nil, "signal": nil, "failure_class": nil, "failure_reason": nil, "evidence_outputs": u.Evidence, "missing_outputs": []string{}}
+			bytes, err := documentBytes(harnessunitresult.ID, value)
 			if err != nil {
 				return nil, err
 			}
@@ -408,7 +395,7 @@ func semanticEvidence(u unit, result semanticRows, now time.Time) ([]publishItem
 	return nil, harnesslocal.ErrUnsafe
 }
 func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact) (cacheRecord, []publishItem, error) {
-	record := cacheRecord{Schema: cacheSchema, Profile: textValue(f.Profile), Policy: u.CachePolicy, Producer: u.ID, UnitID: u.ID, UnitDigest: u.Digest, Input: textValue(f.InputDigest), Semantic: semanticRows{Status: "passed", Rows: []cachedRow{}}, Artifacts: []cachedArtifact{}, Vulnerability: textValue(f.Vulnerability), Created: c.Now().UTC().Format("2006-01-02T15:04:05.000Z")}
+	record := cacheRecord{Schema: cacheSchema, Profile: textValue(f.Profile), Policy: u.CachePolicy, Producer: u.ID, UnitID: u.ID, UnitDigest: u.Digest, Input: textValue(f.InputDigest), Semantic: semanticRows{Status: "passed", Rows: []cachedRow{}}, Artifacts: []cachedArtifact{}, Created: c.Now().UTC().Format("2006-01-02T15:04:05.000Z")}
 	items := []publishItem{}
 	for _, row := range rowIDs(u) {
 		bytes, err := harnesslocal.ReadFile(filepath.Join(c.run, "rows", row+".json"), 16*1024*1024, false)
@@ -416,7 +403,7 @@ func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact) (cacheR
 			return cacheRecord{}, nil, err
 		}
 		value, err := harnessschema.Decode(bytes)
-		if err != nil || harnessschema.Validate("cartulary.harness_row_result.v6", value) != nil {
+		if err != nil || harnessschema.Validate(harnessrowresult.ID, value) != nil {
 			return cacheRecord{}, nil, harnesslocal.ErrUnsafe
 		}
 		object := value.(map[string]any)
@@ -534,12 +521,6 @@ func (c *nativeCache) Store(ctx context.Context, u unit) error {
 	if c.Fresh(ctx, f) != nil {
 		return nil
 	}
-	if u.CachePolicy == "same_run" {
-		c.sameRun[record.Input] = staging
-		c.staging = append(c.staging, ownedCacheStage{staging, identity})
-		owned = false
-		return nil
-	}
 	destination := filepath.Base(c.directory(f))
 	for attempt := 0; attempt < 2; attempt++ {
 		if err := harnesslocal.CheckDirectory(parent, base); err != nil {
@@ -579,27 +560,9 @@ func (c *nativeCache) quarantine(directory string, f cacheFact) error {
 	}
 	return err
 }
+
+// Close releases nothing: every record is published under its key or
+// removed with its staging directory when Record returns.
 func (c *nativeCache) Close() error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	var errs []error
-	for _, stage := range c.staging {
-		parent, err := openOutputParent(stage.name, false)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		if parent.check() == nil {
-			errs = append(errs, removeOwnedOutput(parent.file, parent.leaf, stage.identity))
-		} else {
-			errs = append(errs, harnesslocal.ErrUnsafe)
-		}
-		parent.close()
-	}
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
-	c.staging = nil
-	c.sameRun = map[string]string{}
 	return nil
 }

@@ -13,6 +13,7 @@ import (
 	projectionsfixture "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/performancefixture"
 	timelinefixture "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/performancefixture"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/viewschemasource"
 )
 
 type Dependencies struct {
@@ -117,7 +118,7 @@ func New(profile performancefixtureprofile.Profile, dependencies Dependencies) (
 	}
 	projectionExpectations := make([]projectionsfixture.SetExpectation, 0)
 	for _, ref := range profile.SourceContractRefs {
-		if ref.SchemaID == "cartulary.view_schema_source.v1" {
+		if ref.SchemaID == viewschemasource.ID {
 			exactRows, ok := projectionRows[ref.ContractID]
 			if !ok {
 				return nil, fmt.Errorf("AC-043 generated profile has no projection count for %s", ref.ContractID)

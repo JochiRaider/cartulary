@@ -1,5 +1,5 @@
 import { targetStartStats } from "./target-start-stats.mjs";
-import { repoRoot } from "../../contract/index.mjs";
+import { repoRoot } from "../../contract/harness-contract.mjs";
 import { normalizeOutputMode, verboseOutput } from "../tool-output.mjs";
 
 function parseLifecycleOptions(args) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { auditEstimates, formatEstimateAudit, maximumEstimateFindings } from "../estimate-audit.mjs";
 
 // TH-HARNESS-REQ-866: the advisory estimate audit qualifies one exact retained

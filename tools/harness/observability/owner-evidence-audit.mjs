@@ -1,9 +1,14 @@
 import path from "node:path";
-import { canonicalJSONString, parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { canonicalJSONString } from "../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { targetForCatalogRow } from "../test-catalog/index.mjs";
 import { validateCanonicalRun } from "./canonical-evidence.mjs";
 import { loadRetainedPlan } from "./retained-plan.mjs";
 import { validateRetainedCleanup, validateRetainedSelection } from "./retained-selection.mjs";
+import validateHarnessEvidenceRootManifest from "../contract/generated/schema-validators/validateCartularyHarnessEvidenceRootManifest.cjs";
+import validateHarnessOwnerEvidenceAudit from "../contract/generated/schema-validators/validateCartularyHarnessOwnerEvidenceAudit.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const same = (a, b) => canonicalJSONString(a) === canonicalJSONString(b);
 const sorted = (values) => [...values].sort();
@@ -26,7 +31,7 @@ export function ownerEvidencePartitions(catalog, surface, owner) {
 // The loaders are explicit ports so adversarial retained evidence can be
 // tested without starting work or manufacturing a current checkout.
 export async function auditOwnerEvidence({ manifest, manifestFile, owner, catalog, surface, sourceDigest, loadRun = validateCanonicalRun, loadPlan = loadRetainedPlan }) {
-  validateSchemaSync("cartulary.harness_evidence_root_manifest.v1", manifest);
+  assertSchema(validateHarnessEvidenceRootManifest, manifest);
   if (manifest.owner_id !== owner) throw usage("evidence manifest owner does not match OWNER");
   const { rows, partitions } = ownerEvidencePartitions(catalog, surface, owner);
   const byRow = new Map(rows.map((row) => [row.row_id, row]));
@@ -40,7 +45,7 @@ export async function auditOwnerEvidence({ manifest, manifestFile, owner, catalo
   const missing = [...required.keys()].filter((target) => !supplied.includes(target));
   if (missing.length) throw usage(`missing required evidence targets: ${missing.join(",")}`);
   const report = {
-    schema_id: "cartulary.harness_owner_evidence_audit.v1", owner_id: owner,
+    schema_id: validateHarnessOwnerEvidenceAudit.schemaID, owner_id: owner,
     status: "pass", selection: atomic ? "complete_owner" : "target_partitions",
     compatibility: { source_digest: sourceDigest, test_catalog_digest: catalog.test_catalog_digest, verification_routing_digest: catalog.verification.routing_digest },
     required_partitions: [...required].map(([target, row_ids]) => ({ target, row_ids })),
@@ -85,6 +90,6 @@ export async function auditOwnerEvidence({ manifest, manifestFile, owner, catalo
       throw Object.assign(artifact(`${entry.target}: ${error.message}`), { auditReport: report });
     }
   }
-  validateSchemaSync(report.schema_id, report);
+  assertSchema(validateHarnessOwnerEvidenceAudit, report);
   return report;
 }

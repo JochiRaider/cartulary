@@ -15,6 +15,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesshostpressurewindow"
 )
 
 // TH-HARNESS-REQ-870: every graph keeps the last hour of host pressure in
@@ -22,7 +23,7 @@ import (
 // ran in beside its logs. The ring is diagnostic only: it never feeds
 // scheduling, admission, outcomes or required evidence.
 const (
-	pressureSchema   = "cartulary.harness_host_pressure_window.v1"
+	pressureSchema   = harnesshostpressurewindow.ID
 	pressureInterval = time.Second
 	pressureCapacity = 3600
 	// pressureLeadIn precedes a unit's admission, so the window shows the

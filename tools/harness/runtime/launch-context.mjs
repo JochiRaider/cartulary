@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateLaunchContext from "../contract/generated/schema-validators/validateCartularyHarnessLaunchContextV1.cjs";
+import validateLaunchContext from "../contract/generated/schema-validators/validateCartularyHarnessLaunchContext.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { processProof } from "./process-proof.mjs";
 import { executionObservation } from "./execution-observations.mjs";
@@ -23,7 +23,7 @@ export function createLaunchContext({ repoRoot, environment, unitID = null, comm
   let parent = null;
   try { parent = readLaunchContext(environment); }
   catch { /* Reject stale or malformed inheritance; this attempt gets a fresh scope. */ }
-  const context = Object.freeze({ schema_id: "cartulary.harness_launch_context.v1",
+  const context = Object.freeze({ schema_id: validateLaunchContext.schemaID,
     run_id: environment.CARTULARY_TEST_RUN_ID || "standalone", invocation_id: randomUUID(),
     parent_invocation_id: parent?.invocation_id ?? null,
     unit_id: unitID ?? parent?.unit_id ?? null, command_id: commandID ?? parent?.command_id ?? null,

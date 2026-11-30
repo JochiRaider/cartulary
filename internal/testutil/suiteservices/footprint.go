@@ -3,13 +3,14 @@ package suiteservices
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicespostgresfootprint"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
 // PostgresFootprintSchema identifies a broker generation's memory footprint.
-const PostgresFootprintSchema = "cartulary.test_services.postgres_footprint.v1"
+const PostgresFootprintSchema = testservicespostgresfootprint.ID
 
 // PostgresFootprintFile is the footprint's name in its suite artifact root.
 const PostgresFootprintFile = "postgres-footprint.json"

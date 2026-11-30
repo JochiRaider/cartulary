@@ -3,6 +3,9 @@ package harnessdiag
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupresults"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessinvocationaccounting"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessterminalreceipt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,7 +113,7 @@ func publishInvocationAccounting(root string, metrics map[string]any, publish fu
 		if graph["phase"] != "complete" || graph["scan_outcome"] != "passed" {
 			return errArtifact
 		}
-		cleanup, _, err := boundObject(filepath.Join(graph["run_root"].(string), "cleanup-results.json"), "cartulary.harness_cleanup_results.v2", 16*1024*1024)
+		cleanup, _, err := boundObject(filepath.Join(graph["run_root"].(string), "cleanup-results.json"), harnesscleanupresults.ID, 16*1024*1024)
 		if err != nil || cleanup["run_id"] != graph["run_id"] {
 			return errArtifact
 		}
@@ -119,7 +122,7 @@ func publishInvocationAccounting(root string, metrics map[string]any, publish fu
 				return errArtifact
 			}
 		}
-		receipt, hash, err := boundObject(filepath.Join(graph["run_root"].(string), "diagnostics/terminal-receipt.json"), "cartulary.harness_terminal_receipt.v1", 65536)
+		receipt, hash, err := boundObject(filepath.Join(graph["run_root"].(string), "diagnostics/terminal-receipt.json"), harnessterminalreceipt.ID, 65536)
 		if err != nil {
 			return err
 		}
@@ -141,7 +144,7 @@ func publishInvocationAccounting(root string, metrics map[string]any, publish fu
 		}
 		members = append(members, object{"run_digest": digest([]byte(graph["run_id"].(string))), "graph_digest": graph["graph_digest"], "receipt_digest": hash})
 	}
-	value := object{"schema_id": "cartulary.harness_invocation_accounting.v1", "invocation_digest": id, "source_digest": source, "graph_memberships": members, "metrics": metrics}
+	value := object{"schema_id": harnessinvocationaccounting.ID, "invocation_digest": id, "source_digest": source, "graph_memberships": members, "metrics": metrics}
 	data, err := json.Marshal(value)
 	if err != nil || len(data) > 65535 {
 		return errArtifact
@@ -150,7 +153,7 @@ func publishInvocationAccounting(root string, metrics map[string]any, publish fu
 	if err != nil {
 		return err
 	}
-	if err = Validate("cartulary.harness_invocation_accounting.v1", normalized); err != nil {
+	if err = Validate(harnessinvocationaccounting.ID, normalized); err != nil {
 		return fmt.Errorf("accounting publication: %w", err)
 	}
 	for _, graph := range graphs {

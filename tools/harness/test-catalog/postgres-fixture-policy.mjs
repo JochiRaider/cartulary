@@ -1,10 +1,11 @@
 import { assertPostgresIsolation } from "./service-dependencies.mjs";
 import path from "node:path";
 
-import { validateSchemaSync } from "../contract/index.mjs";
 import { readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
+import validatePostgresFixturePolicyRegistry from "../contract/generated/schema-validators/validateCartularyPostgresFixturePolicyRegistry.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-const schemaID = "cartulary.postgres_fixture_policy_registry.v7";
+const schemaID = validatePostgresFixturePolicyRegistry.schemaID;
 
 function compareASCII(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -22,7 +23,7 @@ export function validatePostgresFixturePolicy(root, rows) {
   const relative = "tools/postgres_fixture_policy_registry.json";
   const policyPath = path.resolve(root, relative);
   const registry = readExecutableRepositoryJSON(root, relative);
-  validateSchemaSync(schemaID, registry);
+  assertSchema(validatePostgresFixturePolicyRegistry, registry);
   assertSortedUnique(registry.capability_policies.map(({ capability }) => capability),
     `${policyPath}.capability_policies`);
   const policies = new Map(registry.capability_policies.map((policy) => {

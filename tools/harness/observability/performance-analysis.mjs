@@ -1,5 +1,6 @@
 import { intervalUnion } from "../evidence-accounting/index.mjs";
 import { analyzeExecution } from "./execution-analysis.mjs";
+import validateHarnessPerformanceExplanation from "../contract/generated/schema-validators/validateCartularyHarnessPerformanceExplanation.cjs";
 
 export function analyzePerformance(run, target, { comparison, resources, envelope, terminalReceipt = null, invocationAccounting = null, execution = null }) {
   const summary = run.targetSummaries.get(target || run.manifest.target);
@@ -22,7 +23,7 @@ export function analyzePerformance(run, target, { comparison, resources, envelop
   const wholeRun = summary.target === run.manifest.target;
   if (wholeRun && Number.isFinite(run.cleanupStarted) && Number.isFinite(run.cleanupCompleted)) cleanup.push({ start: run.cleanupStarted, end: run.cleanupCompleted });
   return {
-    comparison, schema_id: "cartulary.harness_performance_explanation.v6", run_id: run.manifest.run_id,
+    comparison, schema_id: validateHarnessPerformanceExplanation.schemaID, run_id: run.manifest.run_id,
     not_launched_units: (run.notLaunched ?? []).slice(0, 20), not_launched_units_omitted: Math.max(0, (run.notLaunched ?? []).length - 20),
     evidence_absences: (run.evidenceAbsences ?? []).slice(0, 20), evidence_absences_omitted: Math.max(0, (run.evidenceAbsences ?? []).length - 20),
     execution: analyzeExecution(execution), terminal_receipt: terminalReceipt,

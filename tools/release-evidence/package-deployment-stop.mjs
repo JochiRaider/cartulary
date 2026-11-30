@@ -1,6 +1,6 @@
 // Private ordinary-cleanup worker. Recovery calls the same physical adapter.
 import path from "node:path";
-import { parseStrictJSON } from "../harness/contract/index.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { cleanupPackageDeployment } from "./package-deployment.mjs";
 const repoRoot = path.resolve(import.meta.dirname, "../..");

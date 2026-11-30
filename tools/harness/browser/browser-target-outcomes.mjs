@@ -1,12 +1,15 @@
-import { parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { readCanonicalUnitEvents, reduceCanonicalUnitIntervals, notLaunchedUnitIDs } from "../evidence-accounting/index.mjs";
+import validateHarnessUnitResult from "../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 function safeID(value) { return value.replaceAll(/[^A-Za-z0-9_.+-]+/gu, "-"); }
 
 export function readBrowserUnitResult(base, unitID) {
   const bytes = readRetainedArtifactBytes(base, `unit-results/${safeID(unitID)}.json`, 1024 * 1024);
   const result = parseStrictJSON(bytes.toString("utf8"));
-  validateSchemaSync("cartulary.harness_unit_result.v1", result);
+  assertSchema(validateHarnessUnitResult, result);
   if (result.unit_id !== unitID) {
     throw new Error(`browser target unit result identity mismatch: ${unitID}`);
   }

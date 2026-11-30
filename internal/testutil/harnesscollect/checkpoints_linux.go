@@ -15,10 +15,11 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesspostgrescheckpoints"
 	dockerclient "github.com/moby/moby/client"
 )
 
-const checkpointSchema = "cartulary.harness_postgres_checkpoints.v2"
+const checkpointSchema = harnesspostgrescheckpoints.ID
 const checkpointRecordsLimit = 4096
 const checkpointBytesLimit = 2 * 1024 * 1024
 

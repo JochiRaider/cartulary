@@ -21,10 +21,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreviewadapter"
 	"golang.org/x/sys/unix"
 )
 
-const adapterSchema = "cartulary.harness_review_adapter.v2"
+const adapterSchema = harnessreviewadapter.ID
 
 type adapterFacts struct {
 	Epoch       *int                        `json:"epoch"`

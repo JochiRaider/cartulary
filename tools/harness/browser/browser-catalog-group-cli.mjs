@@ -7,15 +7,10 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import {
-  parseStrictJSON,
-  publicExitCodeForFailure,
-  redactString,
-  redactValue,
-  secureMkdir,
-  secureWriteFile,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { secureMkdir, secureWriteFile } from "../contract/artifact-writer.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
+import { redactString, redactValue } from "../contract/harness-contract.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import {
   adaptPlaywrightReport,
   playwrightTestList,
@@ -39,6 +34,9 @@ import { stageVisualSnapshotCandidate } from "./visual-snapshot-promotion.mjs";
 import { removePlaywrightWorkingTraces } from "./playwright-output-cleanup.mjs";
 import { cohortRetainsRawOutput } from "./browser-compatibility.mjs";
 import { browserBindingEnvironment } from "./browser-binding.mjs";
+import validateBrowserGroupResult from "../contract/generated/schema-validators/validateCartularyBrowserGroupResult.cjs";
+import validateHarnessRowResult from "../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "../../..");
@@ -81,14 +79,14 @@ function writeRowResults(rowResults, runner, startedAt, finishedAt, wallDuration
   secureMkdir(rowsRoot);
   for (const row of rowResults) {
     const payload = {
-      schema_id: "cartulary.harness_row_result.v6",
+      schema_id: validateHarnessRowResult.schemaID,
       ...row,
       runner,
       started_at: startedAt,
       finished_at: finishedAt,
       wall_duration_ms: wallDurationMs,
     };
-    validateSchemaSync(payload.schema_id, payload);
+    assertSchema(validateHarnessRowResult, payload);
     publishRowResult(runRoot(), payload);
   }
 }
@@ -383,7 +381,7 @@ async function main() {
   const wallDurationMs = Date.now() - started;
   writeRowResults(rowResults, "playwright", startedAt, finishedAt, wallDurationMs);
   const result = {
-    schema_id: "cartulary.browser_group_result.v12",
+    schema_id: validateBrowserGroupResult.schemaID,
     renderer_borrow: { unit_id: rendererLease.unit_id, borrow_id: rendererLease.borrow_id, allocation_id: rendererLease.allocation_id, generation: rendererLease.generation, attestation_ref: rendererLease.attestation_ref, trust_ref: rendererLease.trust_ref },
     target_id: target,
     stage_id: partition.stageName,
@@ -418,7 +416,7 @@ async function main() {
       stderr: path.relative(runRoot(), stderrPath).replaceAll("\\", "/"),
     },
   };
-  validateSchemaSync(result.schema_id, result);
+  assertSchema(validateBrowserGroupResult, result);
   secureWriteFile(path.join(artifactRoot, "browser-group-result.json"), `${JSON.stringify(result, null, 2)}\n`);
   if (exitCode === 12 && cleanupError) process.stderr.write("failure_class=harness failure_reason=cleanup_error\n");
   if (exitCode !== 0) {

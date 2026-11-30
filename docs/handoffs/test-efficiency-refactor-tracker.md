@@ -1,12 +1,12 @@
 # Test Execution Efficiency Remediation Plan
 
-**Status.** Active remediation tracker, last updated 2026-11-29. Phases 1 to 9 are closed and handed off. Phase 8's work is commit `f67cebedb`; Phase 9 ([Section 18](#18-phase-9-plan--boundary-coverage-diagnosis-and-web-closures)) is validated and handed off in 18.17, and its work is uncommitted over that commit. Of the plan's steps, P9-6 stopped at its gate (18.15): the owner chose the root fix for G111 (18.16) over the workspace split, which stays open with G109 and G110. `check` runs in about 430 s, `ci` in about 1,190 s, and an unchanged `check` in 62 s ([Section 3](#3-principles-and-targets)).
+**Status.** Active remediation tracker, last updated 2026-11-30. Phases 1 to 9 are closed and handed off. Phase 8's work is commit `f67cebedb`; Phase 9 ([Section 18](#18-phase-9-plan--boundary-coverage-diagnosis-and-web-closures)) is validated and handed off in 18.17, and its work is commit `c140d8180`. Of the plan's steps, P9-6 stopped at its gate (18.15): the owner chose the root fix for G111 (18.16) over the workspace split, which stays open with G109 and G110. Phase 10 ([Section 19](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact)) was approved by the owner on 2026-11-29, with the direction to carry every step through validation and handoff: it plans one reuse rule for every unit kind, one home for each harness fact, and reusable browser cohorts, Vitest files and analysis verdicts behind measured gates. P10-0 to P10-7 and P10-10 are done (19.8 to 19.15, 19.17), P10-8 stopped at its gate (19.9) and P10-9 at its spike (19.16); the phase is validated and handed off in 19.17, uncommitted over `c140d8180`. `check` runs in about 430 s, `ci` in about 1,180 s, and an unchanged `check` in 45 s ([Section 3](#3-principles-and-targets)).
 
 **Phase 4–7 history.** The Go-planned `check` ran at 593–626 s graph wall from 2026-11-24 (1,341 s at the 2026-11-22 baseline). The release redesign took quiet measurement out of `ci`, which then ran in 1,618–1,735 s (3,279 s in `ws1-ci01`). Phase 4 ([Section 13](#13-phase-4-plan--daily-check-and-ci)) targeted the two everyday commands, `check` and `ci`, and the stability of `ci`, which had passed 3 of its last 11 runs. Phase 5 (Section 14) flattened the catalog and thinned Make. Phase 6 ([Section 15](#15-phase-6-plan--phase-5-residuals)) removed Phase 5's residuals (15.11). Phase 7 ([Section 16](#16-phase-7-plan--run-root-size-and-wall-time-margin), D35 to D53) cut run roots and wall time: P7-0 to P7-4 and G62 (16.6 to 16.12), the P7-5 replan (16.13), P7-5b to P7-5d (16.14 to 16.18), P7-5e closed without a change, P7-5f kept four browser lanes and three-token browser claims, P7-5g closed with G70 (16.19), and P7-6 validated the phase and fixed G71, G72 and G74 (16.20).
 
 **Phase 1–3 history (2026-11-23).** All phase-1 work is committed. Phase 2 ([Section 12](#12-phase-2-plan--check-wall-clock)) landed G7 and G6; G6 brought the `check` graph wall from 1,022–1,157 s to under 900 s. In G17 (phase 3), G17b and G17c landed, G17a was not adopted, and disk stall was identified as the contention the failing tests hit. G17f withdrew A17 and added A18 (WAL compression, −22% container writes), and G17g bounded test-side waits by the test deadline. G17 is closed. G27 (heavy-row test work) is done: graph wall 800–840 s, the best recorded. G28 measured the disk flushes and, with owner-approved options A (session slides persist at most once a minute on every route) and C (Go test temp work in RAM), cut heavy work 14–27% and brought the graph wall to 702–710 s, the best recorded. The run now ends with a late-starting Vitest cohort (G29). `make distclean` on 2026-11-22 deleted every retained run, so the run IDs in Section 11 before that date are a record, not retrievable evidence.
 
-The latest plan is [Section 18](#18-phase-9-plan--boundary-coverage-diagnosis-and-web-closures); Sections 12 to 17 keep the records of Phases 2 to 8. Original framing: this document authorizes no implementation by itself.
+The latest plan is [Section 19](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact), validated and handed off in 19.17; [Section 18](#18-phase-9-plan--boundary-coverage-diagnosis-and-web-closures) is the previous completed plan, and Sections 12 to 17 keep the records of Phases 2 to 8. Original framing: this document authorizes no implementation by itself.
 Each specification amendment in [Section 8](#8-specification-amendment-ledger) needs
 owner approval before its workstream starts. Workstream 0 is the only work that
 needs no new decision.
@@ -62,28 +62,28 @@ Decision rules applied to every gap:
 5. Durability, isolation scope and secret-scan coverage are not traded for speed.
 
 Targets are hypotheses to confirm against measurements, not commitments. "Current"
-was refreshed on 2026-11-29 from the Phase 9 validation (18.17): the paired
-`check` (`p9-8-check01`, `-check02`), one `ci` (`p9-8-ci01`) and
-`release-check` (`p9-8-release01`) on the Phase 9 tree, uncommitted over
-`f67cebedb`, and the four probes through `make cache-probe`. Single runs vary by
+was refreshed on 2026-11-30 from the Phase 10 validation (19.17): the paired
+`check` (`p10-10-check01`, `-check02`), one `ci` (`p10-10-ci01`) and
+`release-check` (`p10-10-release01`) on the Phase 10 tree, uncommitted over
+`c140d8180`, and four probes through `make cache-probe`, one per invocation. Single runs vary by
 about ±30 s for `check` and ±60 s for `ci`; compare treatments with two
 repetitions each.
 
-| Metric | Current (2026-11-29, Phase 9) | Target |
+| Metric | Current (2026-11-30, Phase 10) | Target |
 | --- | ---: | ---: |
-| `check` graph wall, all units run | 431 s and 434 s, 386 units and 1,905 rows (`p9-8-check01`, `-check02`); 427 s and 429 s in Phase 8 | ≤ 500 s (met) |
-| `check` graph wall after a change, by class (normal cache mode; D55) | Measured by `make cache-probe` (`p9-8-probe`): unchanged 62 s (332 hits); leaf-module change 169 s (25 misses); hub-module change 390 s (148 misses); tooling-only change 63 s (14 misses). Phase 8, by hand: 62 s, 167 s, 386 s and 64 s | A leaf-module change and the median change-set ≤ 300 s (met); a hub-module change ≤ a full `check` (accepted, G78; met) |
-| Change-set distribution (`make cache-impact`, last 150 commits; D55) | 2 of 150 invalidate every eligible unit (the window now holds `f67cebedb`, the Phase 8 commit of 965 files; 1 in Phase 8) and 52 invalidate none; the median change-set re-runs 266 s of estimated work and the 90th percentile 4,839 s. Product-roots-only change-sets re-run a median of 24 units (1,024 s). The same history replayed against today's keys: a schema-only change no longer re-runs any Vitest unit (18.16). Per-origin totals credit only a file's first contributor and overstate what removing one route saves (18.15) | At most 10 of 150 invalidate every unit after P8-3 (G40; met) |
-| `ci` graph wall | 1,186 s, 519 units and 2,661 rows (`p9-8-ci01`); 1,179 s and 1,178 s in Phase 8 | ≤ 1,450 s after the component work (met); ≤ 1,200 s after G31 (met) |
-| `ci` pass rate | 1 of 1 in P9-8, at the first attempt. The browser path was isolated first (`p9-8-restore`, `p9-8-support`) | No load-dependent failure in the phase's validation runs; every failure diagnosable from its first occurrence (met) |
-| `check` pass rate | 9 of 9 in Phase 9: the P9-8 pair, the five probe runs, `g111-check01` and the P9-7 probe's two. Every failed step run of the phase was a defect of that step, found and fixed on a segment (18.17) | No load-dependent failure (met) |
-| `release-check` | 435 s, all 7 release rows and the SeaweedFS gate (`p9-8-release01`); 428 s in Phase 8 | Met |
-| Cached one-row slice, outer | 0.55 s, the median of six warm runs on 2026-11-29; 0.56 s in Phase 8 | ≤ 0.8 s (met) |
-| Post-graph overhead per invocation | `check` 5 s, `ci` 7 s (outer minus graph) | ≤ 15 s (met) |
-| Successful run root | 65 MB `check`, 95 MB `ci`, 8 MB `release-check`; event logs 3 MB and 5 MB | ≤ 150 MB `check`, ≤ 200 MB `ci`; event log ≤ 10 MB and ≤ 20 MB (D38; met) |
+| `check` graph wall, all units run | 428 s and 429 s, 386 units and 1,905 rows (`p10-10-check01`, `-check02`); 431 s and 434 s in Phase 9 | ≤ 500 s (met) |
+| `check` graph wall after a change, by class (normal cache mode; D55) | Measured by `make cache-probe` (`p10-10-probe-*`): unchanged 44.8 s (354 hits); leaf-module change 163 s (41 misses); hub-module change 383 s (166 misses); web-leaf change 140 s (38 misses); tooling-only change not run (its file holds the phase's uncommitted work). Phase 9: 62 s, 169 s, 390 s and 63 s | A leaf-module change and the median change-set ≤ 300 s (met); a hub-module change ≤ a full `check` (accepted, G78; met); unchanged ≤ 40 s (not met: 44.8 s, G120) |
+| Change-set distribution (`make cache-impact WINDOW=100`, the commits that hold the last 100 product change-sets; D55, D88) | Restated once under the new window on 2026-11-30 (P10-1, 19.9): 153 commits hold the last 100 product change-sets; the other 53 reach no unit, and none reaches only the harness's units. Over the 100 product change-sets the median re-runs 819 s of estimated work and the 90th percentile 5,023 s; the median longest unit a change runs is 137 s and the 90th percentile 199 s. Over all 153: 2 invalidate every eligible unit, the median re-runs 266 s and the 90th percentile 4,954 s. Before: over the last 150 commits, 2 invalidated every unit and 52 none, median 266 s, 90th percentile 4,839 s. Exclusive cost per origin replaces first-contributor totals for sizing a closure change (19.9) | At most 10 of 150 invalidate every unit after P8-3 (G40; met) |
+| `ci` graph wall | 1,180 s, 519 units and 2,661 rows (`p10-10-ci01`); 1,186 s in Phase 9 | ≤ 1,450 s after the component work (met); ≤ 1,200 s after G31 (met); unchanged `ci` in normal cache mode ≤ 180 s (not measured: browser cohorts are not reused, G116) |
+| `ci` pass rate | 1 of 1 in P10-10, at the first attempt | No load-dependent failure in the phase's validation runs; every failure diagnosable from its first occurrence (met) |
+| `check` pass rate | 15 of 15 in Phase 10: `p10-6-check01`, the P10-7 probes' four, the P10-10 pair and the eight P10-10 probe runs. Every failed step run of the phase was a defect of that step, found and fixed on a segment (19.14, 19.15) | No load-dependent failure (met) |
+| `release-check` | 418 s, all 7 release rows and the SeaweedFS gate (`p10-10-release01`); 435 s in Phase 9 | Met |
+| Cached one-row slice, outer | Not re-measured in Phase 10; 0.55 s in Phase 9, the median of six warm runs on 2026-11-29 | ≤ 0.8 s (met) |
+| Post-graph overhead per invocation | Not re-measured in Phase 10; `check` 5 s, `ci` 7 s in Phase 9 (outer minus graph) | ≤ 15 s (met) |
+| Successful run root | 65 MB `check`, 96 MB `ci`, 8 MB `release-check`; event logs 3 MB and 7 MB | ≤ 150 MB `check`, ≤ 200 MB `ci`; event log ≤ 10 MB and ≤ 20 MB (D38; met) |
 | Harness environment registry | Not re-measured; 251 names at P6-4 (15.9) | Only crossing names (met) |
 | Temporary directories leaked per clean run | Not re-measured; 0 at P4-7 | 0 |
-| Retained results | 30.6 GiB in 2,385 roots after Phase 9's runs, 0.6 GiB over the budget. The preview removes 28 roots (1.2 GiB); it has not been applied, because removal needs the owner's confirmation (18.17). 29.9 GiB in 2,246 roots after the prune of 2026-11-29 | Bounded by an owner-set budget: 14 days, 30 GiB, five newest per target (D59; met after the pending prune) |
+| Retained results | 29.7 GiB in 2,554 roots after the owner-confirmed prune of 2026-11-30, which removed 60 roots (2.1 GiB) for budget; a second preview removes nothing (19.17) | Bounded by an owner-set budget: 14 days, 30 GiB, five newest per target (D59; met) |
 
 ## 4. Gap Register
 
@@ -193,13 +193,23 @@ repetitions each.
 | G102 | Step validation never runs the confined units outside `check`: about 100 cacheable units of `ci` (93 Go, 7 Vitest, 2 operations; about 2,400 unit-seconds). P8-3b changed what each may read and none ran until P8-8 | Machine inputs, implementation, documentation, tests | Phase 9, traced from G101 | **Closed 2026-11-29 (P9-1, 18.9).** `make test-slice SUITE=beyond-check` is the planner-derived difference of `ci` and `check`: 184 rows and two operations, 122 s cold |
 | G103 | A boundary refusal the unit does not print leaves no evidence: G101 reached its run as `harness/tool_diagnostic_failure` with no `[READ-BOUNDARY]` line | Specification, implementation, tests | Phase 9, traced from G101 | **Closed 2026-11-29 (P9-2, 18.10).** A confined failure that names no refused file gets a `[READ-BOUNDARY-HINT]` line with the command for the same work outside the boundary; `test-slice READ_BOUNDARY=off` is that diagnostic run, for exact rows or one operation; manifest v4 marks it and evidence readers refuse it |
 | G104 | No single rule keeps Go commands inside units from asking Git for the checkout's state: "no VCS stamping" is repeated in individual commands | Specification, machine inputs, implementation, tests | Phase 9, traced from G101 | **Closed 2026-11-29 (P9-3, 18.11).** The pinned Go environment's `GOFLAGS` are `-buildvcs=false`; the planner puts them in every unit's command environment; tools that set `GOFLAGS` extend them; ten arguments that repeated the rule are gone |
-| G105 | Web Vitest keys hold 316 harness modules that only the Playwright files under `apps/web/e2e` import: 26,492 replayed unit-seconds over 150 commits, in 41 of them | Specification, implementation, machine inputs, tests | Phase 8, recorded in 17.26 | Open, not scheduled (18.15, 18.16). The owner chose the root fix for G111 instead of the split. What the split would still spare, after 18.16, is the six web source units when only e2e files or the few modules only e2e reaches change |
+| G105 | Web Vitest keys hold 316 harness modules that only the Playwright files under `apps/web/e2e` import: 26,492 replayed unit-seconds over 150 commits, in 41 of them | Specification, implementation, machine inputs, tests | Phase 8, recorded in 17.26 | Open, not scheduled (18.15, 18.16); Phase 10 proposes to close it through per-file Vitest keys (G115, 19.2), with the split as the alternative. The owner chose the root fix for G111 instead of the split. What the split would still spare, after 18.16, is the six web source units when only e2e files or the few modules only e2e reaches change |
 | G106 | Nested registration records a scope error for a nested graph that rejected the scope's owner and hung up, depending on timing; one runtime test case fails about half the time under plain `go test` | Specification, implementation, tests | Phase 8, seen in P8-14 | **Closed 2026-11-29 (P9-5, 18.13).** A nested graph says hello once it has accepted the scope's owner and is registered only by the scope's answer; a peer that leaves before that leaves no error. The rejection cases pass 200 of 200 repetitions under plain `go test`; `foreign_owner` failed 62 of 200 before |
 | G107 | The four everyday probes are a hand procedure; two Phase 8 runs failed on the session's own edits | Implementation, task surface, documentation | Phase 8, P8-8 | **Closed 2026-11-29 (P9-7, 18.14).** `make cache-probe` runs a warm-up `check` and one `check` after each registered no-op change, and restores the changed file after success, failure, interruption and a kill |
 | G108 | The tracker said nothing of Phase 8 was committed after the owner committed it as `f67cebedb`, whose message does not name the phase | Documentation | Phase 9 | Closed: P9-0 (18.8) |
-| G109 | The spec's command table and one example name `cartulary.harness.command.test_slice.v4`; the task surface and every run manifest have said `v5` since `cc8c87c41` | Specification | Phase 9, seen in P9-2 | Open: the owner decides which is right; one-line spec correction if `v5` |
-| G110 | Only Go units and the store's builds run under the pinned Go environment. An operation's own Go commands get the pinned `GOFLAGS` (P9-3), `GOTOOLCHAIN` and `GOFIPS140`, and nothing else: `CGO_ENABLED` follows whether the host has a C compiler, and `GOENV` lets a user's Go environment file reach a cacheable operation | Specification, implementation, tests | Phase 9, seen in P9-3 | Open: the owner decides. Giving every unit the whole pinned environment changes what static analysis, the vulnerability scan and the inventory see |
+| G109 | The spec's command table and one example name `cartulary.harness.command.test_slice.v4`; the task surface and every run manifest have said `v5` since `cc8c87c41` | Specification | Phase 9, seen in P9-2 | **Closed 2026-11-29 (P10-0, 19.8).** The spec's table and example say `v5` (D87) |
+| G110 | Only Go units and the store's builds run under the pinned Go environment. An operation's own Go commands get the pinned `GOFLAGS` (P9-3), `GOTOOLCHAIN` and `GOFIPS140`, and nothing else: `CGO_ENABLED` follows whether the host has a C compiler, and `GOENV` lets a user's Go environment file reach a cacheable operation | Specification, implementation, tests | Phase 9, seen in P9-3 | **Closed 2026-11-30 (P10-5, 19.13).** Every unit runs under the whole pinned Go environment; the Makefile includes generated pins; no cgo-only file exists, so analysis loses nothing (D86) |
 | G111 | Every Vitest unit's key holds all 272 generated schema validators. The contract module's validator registry names every validator file, and the planner follows each name wherever that module is reached: through the row runner for every unit, and through the e2e imports for the seven web units. Any schema change re-runs all 13 Vitest units of `check` (710 unit-seconds): 13 of the last 150 commits touched only those files inside the runner closure | Implementation, tests | Phase 9, found at the P9-6 gate | **Closed 2026-11-29 (18.16).** Each validator is compiled alone and changes only with its own schema; the 14 validating modules in Vitest closures import their validators; the registry by ID has a module of its own that no Vitest closure holds. Vitest keys hold 19 or 26 validators, not 272 |
+| G112 | The everyday metric's window measures harness work (126 of the last 150 commits touch only harness, tooling and document paths), and `cache-impact` cannot size a candidate: it has no exclusive cost per origin, no closure for a unit kind that is not reused today, and no wall figure | Implementation, specification, documentation, tests | Phase 10 planning | **Closed 2026-11-30 (P10-1, 19.9).** `cache-impact` v3: classes by owner, `WINDOW`, exclusive cost per origin, candidate closures for every unit kind, the longest unit a change runs and the floors |
+| G113 | Cache policy has three homes that disagree (the owner's `cache_policy`, the registry's operation lists, the planner's computed answer: 2 of 27 listed operations are ever reused in `check`), and reuse is decided by a list of unit kinds | Specification, machine inputs, implementation, tests | Phase 10 planning | **Closed 2026-11-30 (P10-6, 19.14).** Reuse is one property in REQ-807; the owner names an operation's profile, the registry says what a profile holds, the catalog carries a row's reuse exception; policy is derived, `same_run` is gone, and an undeliverable declaration fails planning. Eligibility unchanged |
+| G114 | 54 units (452 unit-seconds) run in every `check`. The 62 s floor is three chains, the migration unit and two analysis operations; D61 judged the analysis chain alone | Specification, machine inputs, implementation | Phase 10 planning; G82 | **Closed 2026-11-30 (P10-7, 19.15).** Analysis verdicts and 15 owned-fixture rows are reusable; the unchanged `check` went from 61.6 s to 45.2 s (gate 15 s, gained 16.4 s) |
+| G120 | The unchanged `check`'s floor is now the two reference-pack checks (36 s and 21 s). Each builds a `bwrap` sandbox of its own, which the kernel refuses inside the read boundary, so neither can qualify for reuse under P10-7's rule | Specification, machine inputs | P10-7 | Open, for the owner: an operation analogue of `process_inspection` (whole-snapshot key, unconfined) would let both be reused; it is an unenforced key, so it needs a decision |
+| G115 | Vitest reuse is all or nothing for a workspace: any web change re-runs seven units (701 unit-seconds). The cache has no record below the unit | Specification, implementation, schemas, tests | Phase 10 planning; holds G105 | **Stopped at its gate 2026-11-30 (19.9).** Per-file keys would re-run a mean of 71% of today's Vitest work, above the 60% gate; open for the owner with G105 |
+| G116 | `ci` costs about 1,190 s whatever changed: its 27 browser groups (4,422 of 10,555 unit-seconds) are never reused | Specification, implementation, tests | Phase 10 planning | **Stopped at the P10-9 spike 2026-11-30 (19.16).** The cohort runner reads the whole catalog, and the finalizer cannot take a replayed group; open for the owner with a four-stage design |
+| G121 | The browser group runner and its reporter load the whole test catalog, which walks every test source, although REQ-807 says no row runner reads it (G93); Playwright bindings carry no selectors | Implementation, specification, tests | P10-9 spike | Open: stage 1 of 19.16's design |
+| G117 | Two validation styles (306 by-ID call sites in 118 files, 16 files with direct imports) and a contract facade with 173 importers, separated by convention | Implementation, specification, tests | Phase 10 planning; 18.16 | **Closed 2026-11-30 (P10-3, 19.11).** The contract facade is removed; 176 by-ID calls with a known schema validate with imported validators; the schema check refuses a facade import and a registry call on a validator's own `schemaID`. Residual: 26 helper calls handed an ID |
+| G118 | 716 harness schema IDs are string literals in 235 authored files, and tests build manifests by hand; a version bump is a sweep | Implementation, generated artifacts, tests | Phase 10 planning; seen in P9-2 | **Closed 2026-11-30 (P10-2, 19.10).** One generated name per schema (a Go package, a version-free validator module); no schema ID as a string in harness code, enforced by the schema check; a run-document builder; a trial bump edits schemas and the registry only |
+| G119 | A task-surface input type is implemented in three places: the generator's validation, the JavaScript contract and the planner | Machine inputs, implementation, tests | Phase 10 planning; seen in P9-2 | **Closed 2026-11-30 (P10-4, 19.12).** The owner's `input_types` table; one interpreter of kinds in each language; a shared case table holds for both |
 
 ## 5. Gap Remediation Detail
 
@@ -1322,7 +1332,7 @@ Each amendment lands spec-first in one change with its machine projections, rege
 | D4 | One-time removal of existing leaked directories and old results | WS5 exit | Yes, through the new commands' dry-run then apply. |
 | D5 | Confirm or adjust the Section 3 targets | WS1 exit | Keep, then revise with `ci`/`release-check` data. |
 
-Phase 4 decisions (D11–D17) are listed in [Section 13.8](#138-decisions-and-amendments). D2 and D4 are restated as D59 in Section 17.5. Phase 9 leaves three decisions with the owner: the workspace split (G105), the spec's `test_slice` command version (G109) and the pinned Go environment for operations (G110); see 18.17.
+Phase 4 decisions (D11–D17) are listed in [Section 13.8](#138-decisions-and-amendments). D2 and D4 are restated as D59 in Section 17.5. Phase 9 leaves three decisions with the owner: the workspace split (G105), the spec's `test_slice` command version (G109) and the pinned Go environment for operations (G110); see 18.17. Phase 10 ([Section 19.5](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact)) proposes D80 to D88, which take up G109 and G110 and fold G105 into G115; the owner approved them with the plan on 2026-11-29.
 
 **Handoff checklist for the next session.**
 
@@ -1507,6 +1517,18 @@ Phase 4 decisions (D11–D17) are listed in [Section 13.8](#138-decisions-and-am
 | 2026-11-29 | P9-6 gate / G105, G111, D78 | Before the spike, the split's effect was measured from the plan of `p9-7-probe.warm` and the last 150 commits: it would spare the six web source Vitest units in 8 commits, not 41; the larger cause is the runner closure, which holds every generated schema validator (G111) | Plan and history read; nothing run, no code changed | Stopped for an owner decision (18.15) |
 | 2026-11-29 | G111 root fix (in place of P9-6) | Validators are compiled one schema at a time; the 14 validating modules in Vitest closures import their validators and 19 modules stop importing the contract facade; the registry by ID moves to its own module | `g111-frontend` (failed: two undeclared reads of the registry), `g111-frontend2`; `g111-cs`, `g111-br`, `g111-ea`, `g111-rel`, `g111-web`, `g111-gen`; `g111-contract`, `g111-boundary`, `g111-beyond`; `g111-check01` | Pass (18.16). Vitest keys hold 19 or 26 validators, not 272; an unrelated schema change re-runs 15 units, 111 unit-seconds, in `check`, not 28 and 821; the boundary caught two fixture modules that loaded the registry by a computed path; `check` passes in 428 s |
 | 2026-11-29 | P9-8 | Phase 9 validation under the Section 9 protocol: a browser isolation segment, the paired `check`, the four probes through `make cache-probe`, one `ci` and one `release-check`; Section 3 refreshed | `p9-8-restore`, `p9-8-support`; `p9-8-check01`, `-check02`; `p9-8-probe` (`.warm`, `.unchanged`, `.leaf`, `.hub`, `.tooling`); `p9-8-ci01`; `p9-8-release01` | Pass (18.17), every run at its first attempt. `check` 431 s and 434 s; `ci` 1,186 s; `release-check` 435 s; no refused read and no retried service startup in any run |
+| 2026-11-29 | Phase 10 plan | Section 19 written: ten gaps (G112 to G119, with G109 and G110 carried and G105 folded into G115), decisions D80 to D88, amendments A48 to A57. Sized from retained evidence only | Read: `p9-8-ci01`, `p9-8-check01`, `p9-8-release01`, `p9-8-probe.unchanged`, `.leaf`, `.hub`; the last 150 and 600 commits. Nothing run | Proposed; awaits the owner's approval (D80). `make lint-markdown` passes |
+| 2026-11-29 | P10-0 / G109, D80 to D88 | The owner approved Phase 10; the spec's `test_slice` command version corrected to `v5` | None | Done (19.8). `make lint-markdown` passes |
+| 2026-11-30 | P10-1 / G112, D88 | `cache-impact` v3: classes by owner, `WINDOW`, exclusive cost per origin, candidate closures for every unit kind, floors and the longest unit; the Vitest runner's directive narrowed to its setup files | `p10-1-planner`, `p10-1-planner2`; `p10-1-package.*` (five), `p10-1-reporting`, `p10-1-workbook`; `p10-1-beyond`; `p10-1-contract`, `p10-1-contract2` | Pass (19.9). Gate figures: P10-7 floor 23 s if every kind were reused; P10-8 fails (71% re-run); P10-9 passes (45% to 58% of change-sets re-run no reusable cohort) |
+| 2026-11-30 | P10-2 / G118 | One Go package and one version-free validator module per schema; about 900 schema-ID strings in harness code replaced; the literal check in `harness.json_shape_check`; the run-document builder; `postgres_readiness_diagnostic.v3` retired | `p10-2-contract-full` (10 of 61 failed), `p10-2-harness.*` (three failed, two passed), `p10-2-beyond` (discovery only); after the fixes `p10-2-types`, `-cs2`, `-ea2`, `-ga2`, `-rel2`, `-beyond2`, `-contract`, `-ga3`, `-contract2` | Pass (19.10). The first round found six conversion defects, all fixed; a trial run-manifest bump edits four schema-side files and no code |
+| 2026-11-30 | P10-3 / G117, D85 | The contract facade removed and its 157 importers pointed at leaf modules; 52 more by-ID calls validate with imported validators; the schema check refuses a facade import and a registry call on a validator's own `schemaID` | `p10-3-planner`, `p10-3-contract-full` (1 of 61 failed), `p10-3-harness.*` (six; one drift from a mid-run edit), `p10-3-beyond` (one failure from a mid-run edit); after the fix `p10-3-assurance`, `p10-3-ga2`, `p10-3-beyond2` | Pass (19.11). The nested real `check` passed; 26 helper calls that take an ID remain a residual |
+| 2026-11-30 | P10-4 / G119 | Input types as owner data: the task-surface owner (v5) declares each type's kind and parameters; the JavaScript contract and the Go planner interpret kinds; manifest v17 | `p10-4-planner`, `p10-4-cs`, `p10-4-ga`, `p10-4-contract` | Pass (19.12). A shared case table of 37 values holds for both layers; the row-ID drift between them is gone |
+| 2026-11-30 | P10-5 / G110, D86 | Every unit runs under the whole pinned Go environment; the Makefile's five pin copies become a generated include and their drift check goes; analysis wrappers stop repeating `GOWORK` | `p10-5-planner`, `-toolchain`, `-lint-go`, `-backend-boundary`, `-gosec`, `-gosec-audit`, `-vuln`, `-errdecl`, `-user-goenv`, `-beyond`, `-release`; `p10-5-contract` (failed on three fixtures), then `p10-5-pins`, `-cs`, `-ea`, `-contract2` | Pass (19.13). No cgo-only file exists, so analysis sees the same files |
+| 2026-11-30 | P10-6 / G113, A53 | One reuse rule in REQ-807 and one home for each fact: the owner's `cache_profile` (v16), a registry of what profiles hold (v6, five profiles), the catalog's `reuse_exception` (v16); `same_run`, declared policies and the scan's dead profile and fields removed; undeliverable declarations fail planning | `p10-6-src-*` (four), `-browser`, `-ea`, `-beyond`, `-contract`; `p10-6-lint-go` and `p10-6-cs` failed on leftovers, then `p10-6b-*` (ten) pass; `p10-6-check01` (437 s, cache off) | Pass (19.14). `check` 332 of 386 units eligible, `ci` 394 of 519, unchanged |
+| 2026-11-30 | P10-7 / G114, D82, A54 | Verdicts as reusable outputs; a `snapshot` strategy and `repository_scan` profile; 16 analysis operations and 15 owned-fixture rows reusable (migration and process-exclusive); a characterization row `host_state`; the reference-pack runtime check stops resetting the pinned Go environment | `p10-7-probe-base`; `p10-7-*` (eight), `p10-7b-*` (twenty), `p10-7c-*` (five), failures in 19.15; `p10-7-probe` | Pass (19.15). Unchanged `check` 61.6 s to 45.2 s, gate met; G120 opened |
+| 2026-11-30 | P10-9 / G116 | Spike by reading the runner, reporter, runtime and finalizer: the cohort runner loads the whole catalog (G121), the finalizer cannot take a replayed group, residents' inputs and two side-effecting specs need keys or exceptions | None (no change) | Stopped (19.16); back to the owner with a four-stage design |
+| 2026-11-30 | P10-10 | Phase 10 validated: a web-leaf probe (probe registry v2), the paired `check`, the probes one at a time, one `ci`, one `release-check`; Section 3 restated; handoff (19.17) | `p10-10-src-schema`, `-src-generated`, `-lint-scripts`, `-cs`, `-contract`; `p10-10-check01`, `-check02`; `p10-10-probe` (refused: the tooling probe's file is modified), `p10-10-probe-unchanged`, `-leaf`, `-hub`, `-web_leaf`; `p10-10-ci01`; `p10-10-release01` | Pass. `check` 428 s and 429 s, `ci` 1,180 s, `release-check` 418 s; unchanged `check` 44.8 s |
+| 2026-11-30 | D59 / G11 | The retention prune, confirmed by the owner after Phase 10's handoff: 60 result roots from 2026-11-25 removed for budget, none of them Phase 10 evidence | `make test-results-prune` preview, then with its confirmation; a second preview | Applied (19.17). 2.1 GiB removed; 29.7 GiB in 2,554 roots remain, within the 30 GiB budget |
 | 2026-11-27 | P6-1, P6-2 / G48, G52, G53 | Release inventory rows in `ci`; four mode switches removed; one became run-context data, two producer arguments, two reclassified; the diagnostic scan race fixed | `p6-1-*`, `p6-2a`, `p6-2b`, `p6-2c`, `p6-2d`, `p6-2e` (segments), `scan-churn`, `p6-2-check01`, `p6-2-check02` | Pass. `p6-2-check02` passed all 1,899 rows in a 579 s graph; the `mode_switch` role is deleted (15.6, 15.7) |
 | 2026-11-25 | P4-4 / G39 | Wait audit: 31 whole-test hang guards derive from the test deadline (`testdeadline`) | `p44-port-*` (16 owner slices, every row holding a converted guard) | Pass. Committed `bdd8f4e1d` |
 
@@ -10868,8 +10890,9 @@ Each decision is confirmed with the owner again before its step starts.
 ### 18.17 Validation and Handoff (P9-8, done)
 
 P9-8 validated Phase 9 under the Section 9 protocol (`CARTULARY_OUTPUT_MODE=ci`,
-basic diagnostics, cache off, sequential) on the Phase 9 tree, which is
-uncommitted over `f67cebedb`, and measured the everyday metric with
+basic diagnostics, cache off, sequential) on the Phase 9 tree, which was
+then uncommitted over `f67cebedb` (the owner has since committed it as
+`c140d8180`), and measured the everyday metric with
 `make cache-probe`.
 
 - **Runs.** Every run passed at its first attempt.
@@ -10934,7 +10957,7 @@ uncommitted over `f67cebedb`, and measured the everyday metric with
   | G110 | Operations run Go outside most of the pinned environment: cgo follows the host's C compiler, and a user's Go environment file can reach a cacheable operation (18.11) | Do it as its own step: it changes what static analysis and the vulnerability scan see |
   | G109 | The spec names `test_slice.v4`; the surface says `v5` | Correct the spec to `v5` unless the bump was a mistake |
   | Retention | 30.6 GiB in 2,385 roots, 0.6 GiB over budget. The preview removes 28 roots, 1.2 GiB | Run `make test-results-prune CARTULARY_DESTRUCTIVE_CONFIRM=test-results-prune` |
-  | Commit | Phase 9 is uncommitted over `f67cebedb` | The owner's to make |
+  | Commit | Phase 9 was uncommitted over `f67cebedb` | Done: the owner committed it as `c140d8180` |
 
 - **Limits a reader should know.**
   - **Retained runs before P9-2** hold manifest v3, which the retained-run
@@ -10965,5 +10988,1176 @@ uncommitted over `f67cebedb`, and measured the everyday metric with
     `cache-impact`'s per-origin totals (18.15).
   - In a module the row runner or a frontend workspace reaches, import the
     validators you use; do not import the contract facade or the registry.
+  - Keep measurement runs sequential, and record every run ID used as
+    evidence in Section 11.
+
+## 19. Phase 10 Plan — One Reuse Rule and One Home per Fact
+
+Status: approved by the owner on 2026-11-29 (D80, 19.5), with the
+direction to carry each step through as its own workstream, update this
+tracker after each, and close with the validation and handoff step. In
+progress; each step's record follows 19.7. It was written on `c140d8180`,
+the owner's commit of the Phase 9 tree.
+
+Phase 9 closed with every target in Section 3 met (18.17). This plan looks
+for the next gains in the two places the owner named: duplication in the
+harness, and efficiency methods not yet used. Most of what it finds has one
+of two causes. A fact about the harness has more than one home, so a change
+to it is made several times. And whether a result may be reused is decided
+by a list of unit kinds, so work whose result is a function of its inputs
+still runs every time.
+
+It carries Phase 9's three open items. G109 and G110 are scheduled here.
+G105 closes as a by-product of G115 if that step passes its gate, and stays
+unscheduled otherwise.
+
+### 19.1 Findings
+
+Evidence: the retained plans and unit events of `p9-8-ci01`, `p9-8-check01`,
+`p9-8-release01` and the probe runs `p9-8-probe.unchanged`, `.leaf` and
+`.hub`; the last 150 and the last 600 commits (from 2026-11-24 and from
+2026-08-28); and source inspection. Nothing was run. Figures marked as
+estimates come from scripts written for this plan, not from `cache-impact`.
+G112 exists so that the next plan does not need such scripts.
+
+- **Where a full run's time goes** (cache off, unit-seconds).
+
+  | Units | `check` (`p9-8-check01`) | `ci` (`p9-8-ci01`) |
+  | --- | ---: | ---: |
+  | Go units, content-addressed | 317 units, 4,092 s | 378 units, 4,478 s |
+  | Browser groups, never reused | none | 27 units, 4,422 s |
+  | Vitest units | 13 units, 765 s | 13 units, 713 s |
+  | Operations that declare `content_addressed` or `same_run` | 18 units, 195 s | 20 units, 220 s |
+  | Operations with policy `none` | 26 units, 127 s | 61 units, 573 s |
+  | Go units with policy `none` | 12 units, 116 s | 16 units, 148 s |
+  | All units | 5,296 s | 10,555 s |
+
+- **`ci` costs the same whatever changed.** Its 27 browser groups (22
+  web-server-backed, 3,790 s; 5 accessibility, 632 s; 535 rows) run from
+  second 4 to second 1,118 of the 1,186 s run. `harnessplan/browser.go` gives
+  them policy `none` in four places.
+  - **How often nothing they read changes (estimate).** No cohort has a
+    closure today, so two path sets bound the answer. The broad set is every
+    product, web, contract, fixture and service root and every harness
+    directory a browser run loads. The narrow set leaves out Go and web test
+    files and harness directories outside the browser and service code.
+  - Of the last 150 commits, 61 touch nothing in the broad set and 107
+    nothing in the narrow set. Of the last 600, 128 and 241.
+- **The unchanged `check` floor is three chains.** In `p9-8-probe.unchanged`
+  (62 s), 54 units run every time and hold 452 unit-seconds.
+  - **By reason.** 38 units have policy `none` (295 s: 26 operations, 160 s,
+    and 12 Go units, 135 s). Nine operations declare `content_addressed` and
+    are reported `reusable_outputs_incomplete` (141 s). Seven declare
+    `same_run` and are reported the same way (16 s).
+  - **By end time.** The migration unit
+    (`module.database_migrations.integration.concurrent_apply_locking`,
+    51 s) ends the run at 61.6 s. `reference_pack_runtime_boundary` (45 s)
+    ends at 53.5 s and `frontend_typecheck` (42 s) at 50.3 s. Every other
+    unit has ended by 36.7 s.
+  - **So D61 measured one chain.** Phase 8 found that reusing analysis
+    verdicts saves no wall time, because the migration unit is longer
+    (17.13). That is still true of either change alone. Together they bring
+    the floor to about 37 s, a gain of about 25 s against D61's threshold of
+    15 s.
+  - The same 54 units are about half of the leaf probe's work (470 of 962
+    unit-seconds).
+- **Cache policy has three homes, and they disagree.**
+  - **Operations.** The owner file states a `cache_policy` for each of 133
+    policy units: 113 `none`, 13 `content_addressed`, 7 `same_run`. The
+    cache registry lists 27 operations in profiles. Seven of those the owner
+    marks `none` (six builds and `frontend_install`). The planner computes a
+    third answer: in `check`, 2 of the 27 are ever reused.
+  - **`same_run`.** The seven units that declare it are never eligible in a
+    plan, so the runtime's `same_run` branches (`cache_linux.go`) are not
+    reached from one.
+  - **Rows.** `rowCachePolicy` in `compile.go` lists the classes. The
+    registry adds 24 row exceptions, the owner file three row execution
+    contexts, and `browser.go` its four literals.
+- **Vitest reuse is per workspace.** The seven web units (701 unit-seconds,
+  the longest 132 s) each hold the whole `apps/web` workspace: 2,191 files,
+  and 2,517 for the unit with a fixture root. Any change to a web file
+  re-runs all seven.
+  - **Imports need no alias resolution.** Under `apps/web/src`, 6,427
+    import specifiers are relative and 710 name a workspace package. None
+    uses a path alias.
+  - **What per-file keys would re-run (estimate, from a regular-expression
+    scan).** There are 385 test files. The median one reaches 37 of 1,280
+    source files; the 90th percentile reaches 229. Over the 267 commits of
+    the last 600 that touch `apps/web` or `packages`, per-file keys re-run a
+    median of 60% of the test files and a mean of 50%. 99 commits re-run a
+    quarter or less, 29 re-run none (they touch only `e2e`, which is G105),
+    and 74 re-run 90% or more.
+- **The metric's window now measures harness work.** Of the last 150
+  commits, 126 touch only harness, tooling and document paths. Ten touch
+  Go product code and six touch web source. Of the last 600, 136 and 236 do.
+  Section 3's product figures rest on a few commits.
+- **A partial run's wall is its longest unit.** The leaf probe's 169 s is
+  one Go unit of 36 rows that takes 160 s. `cache-impact` reports
+  unit-seconds, which say nothing about that.
+- **Duplication.**
+  - **Two validation styles.** 306 call sites in 118 files under `tools`,
+    `apps` and `scripts` validate by schema ID through the registry. Sixteen
+    files import the validators they use (18.16). 173 files import the
+    contract facade. Which style a module must use is a convention, held by
+    one planner test and one line of the tooling instructions.
+  - **Schema IDs as literals.** 716 harness schema IDs are written as string
+    literals in 235 authored files under `tools/harness`,
+    `internal/testutil` and `scripts`. The run-manifest ID is in 28 files.
+    P9-2's bump from v3 to v4 edited each one, with about eight manifests
+    built by hand in tests.
+  - **Input types in three places.** A task-surface input type is named in
+    the generator's validation (`task-surface/input-validation.mjs`), in the
+    JavaScript contract (`harness-contract.mjs`) and in the planner
+    (`harnessplan/surface.go`). P9-2's `operation_id` needed all three.
+  - **The Go environment** (G110). Thirteen authored scripts and modules
+    under `tools` handle `GOFLAGS` or `GOTOOLCHAIN` themselves, where one
+    reader of the pins would do. Six build commands still pass
+    `-buildvcs=false` as an argument. The Makefile holds default values for
+    three pins (`GOFIPS140`, `NODE_VERSION`, `PNPM_VERSION`).
+- **Not reopened.** Hub-module changes (D55, D79), capacity (D50 to D53) and
+  `release-check`. Its 435 s is a 95 s package build and then three
+  stand-up smokes in parallel (336 s, 279 s, 239 s), and release evidence is
+  fresh by rule.
+
+### 19.2 Gaps
+
+| ID | Gap | Areas | Step | Priority |
+| --- | --- | --- | --- | --- |
+| G112 | The everyday metric's window measures harness work, and the instrument cannot size a candidate | Implementation, specification, documentation, tests | P10-1 | High |
+| G118 | Schema IDs are literals in 235 files; manifests are built by hand in tests | Implementation, generated artifacts, tests | P10-2 | Medium |
+| G117 | Two validation styles and a facade, separated by convention | Implementation, specification, tests | P10-3 | Medium |
+| G119 | A task-surface input type is implemented in three places | Machine inputs, implementation, tests | P10-4 | Low |
+| G110 | Operations compose their own Go environment; the Makefile copies pins | Specification, implementation, tests | P10-5 | Medium |
+| G113 | Cache policy has three homes that disagree, and reuse is decided by unit kind | Specification, machine inputs, implementation, tests | P10-6 | High |
+| G114 | 54 units run in every `check`; the 62 s floor is three chains judged one at a time | Specification, machine inputs, implementation | P10-7 | Medium |
+| G115 | Vitest reuse is all or nothing for a workspace (holds G105) | Specification, implementation, schemas, tests | P10-8 | Medium |
+| G116 | `ci` costs about 1,190 s whatever changed: browser cohorts are never reused | Specification, implementation, tests | P10-9 | High |
+| G109 | The spec names `test_slice.v4`; the surface says `v5` | Specification | P10-0 | Low |
+
+#### G112 — The instrument cannot size a candidate
+
+- **Remediation.** Four changes to `cache-impact`.
+  - **Classes.** It reports the distribution by class, and a class comes
+    from the owners of the units a change-set reaches, not from a path list:
+    none, harness-owned units only, or product rows.
+  - **Window.** The everyday metric reads the commits that hold the last
+    100 product change-sets, however many commits that is.
+  - **Exclusive cost.** Beside each origin's total it reports the
+    unit-seconds that would be spared if that origin left the closure, which
+    is what P9-6 needed (18.15).
+  - **Candidate closures and wall.** The plan carries a closure for every
+    unit kind, eligible or not, so reuse of a kind can be sized before its
+    policy changes. Each change-set also reports its longest invalidated
+    unit.
+- **Rationale.** Phase 9 sized two changes wrongly by hand, and every
+  efficiency step below is gated on a number.
+- **Long-term benefit.** A proposal's gain is a command's output, not a
+  script that is gone a week later.
+- **Compatibility and migration.** Report schema bump, cut over. Section 3's
+  distribution row is restated once under the new window.
+- **Risk if unresolved.** Steps P10-7 to P10-9 are judged on this plan's
+  estimates.
+- **Validation.** On one retained plan, an origin's exclusive cost equals a
+  hand what-if that removes the origin; the class totals sum to the whole;
+  the command writes nothing in the checkout.
+
+#### G118 — Schema IDs as literals
+
+- **Remediation.** Generation emits each registered schema's current ID as a
+  named constant, in one JavaScript module and one Go package. Authored code
+  refers to the constant or to the validator's `schemaID`, which every
+  generated validator has carried since 18.16. Each document family that
+  tests build by hand gets one builder in test support. A check in
+  `source-check` refuses a literal harness schema ID in authored code.
+- **Rationale.** A version is one fact. Every efficiency step below bumps a
+  schema, so this step goes first.
+- **Long-term benefit.** A bump edits the schema, its attachment and one
+  builder.
+- **Compatibility and migration.** No behavior change. Fixture files that
+  are data, not code, keep their literal and are listed.
+- **Risk if unresolved.** Each bump stays a sweep of 25 or more files, and a
+  missed one is found by a failing run.
+- **Validation.** The check passes with no literal left in authored code; a
+  trial bump of the run-manifest schema on a scratch branch changes three
+  authored files.
+
+#### G117 — Two validation styles
+
+- **Remediation.** Every module imports the validators it uses and calls
+  `assertSchema`. The registry by ID stays for the callers that receive a
+  schema ID as data, and only for them. The contract facade is deleted; its
+  importers name the leaf modules. The existing harness import-boundary
+  check holds both rules, in place of the planner test's convention.
+- **Rationale.** 18.16 fixed the modules inside Vitest closures and left two
+  styles. The remaining one is the same defect waiting for the next module
+  that a row runner reaches.
+- **Long-term benefit.** What a module validates is visible in its imports,
+  and so in its closure.
+- **Compatibility and migration.** Mechanical; no schema or behavior
+  change. The 173 facade importers change one import line each.
+- **Risk if unresolved.** A new import of the facade widens every key that
+  reaches it, and only a full run shows it.
+- **Validation.** The import check fails on a seeded facade import and on a
+  by-ID call with a literal ID; `SUITE=beyond-check`; operation closures are
+  no larger than before.
+
+#### G119 — Input types in three places
+
+- **Remediation.** The task-surface owner defines each input type as data:
+  its pattern, or the registry its values come from. Generation gives both
+  languages the same table. Each keeps one small interpreter and names no
+  type in code.
+- **Rationale.** Adding `operation_id` was three edits that had to agree.
+- **Long-term benefit.** A new input type is an owner edit.
+- **Compatibility and migration.** Task-surface owner schema bump; no
+  command changes.
+- **Risk if unresolved.** Low. The two layers drift, and Make accepts what
+  the planner refuses.
+- **Validation.** One table of accepted and refused values is fed to both
+  interpreters and they agree; a type added to the owner alone is accepted
+  by both.
+
+#### G110 — One Go environment
+
+- **Remediation.** The planner gives every unit the whole pinned Go
+  environment, as it already gives Go units. Tools extend it and never
+  compose one. The six `-buildvcs=false` arguments go. The Makefile's three
+  pin defaults come from a generated include.
+- **Rationale.** Static analysis, the vulnerability scan and the inventory
+  now see whatever the host's C compiler and the user's Go environment file
+  make them see. That is an input no key holds.
+- **Long-term benefit.** One statement of the environment; cacheable
+  analysis (G114) is then exact.
+- **Compatibility and migration.** With `CGO_ENABLED=0`, the analysis tools
+  stop loading files that build only with cgo. The step lists them first,
+  and the owner confirms (D86).
+- **Risk if unresolved.** Analysis results differ between hosts, and G114
+  would reuse them.
+- **Validation.** No authored file outside `goenv` and its JavaScript
+  reader names a Go environment variable to set it; each analysis operation
+  passes; a seeded user `GOFLAGS` changes no unit's result.
+
+#### G113 — One reuse rule, one home
+
+- **Remediation.**
+  - **The rule.** REQ-807 states reuse as a property. A unit's result is
+    reusable when every repository file it reads is in its key and it runs
+    inside the read boundary; when every service state it reads is one it
+    owns and the key identifies; when it declares what a reuse replays (row
+    results, artifacts or a verdict); and when its evidence is not
+    measurement, visual review, release evidence or a scan against an
+    unkeyed database.
+  - **One home.** An operation names its cache profile in the owner file
+    and nowhere else. The registry keeps what a profile holds, and loses its
+    operation lists. A row that the rule cannot judge from its catalog
+    properties carries one exemption with its reason, in the catalog. The
+    registry's row exceptions and the owner's row contexts move there.
+  - **No silent refusal.** A declared policy the planner cannot honor is a
+    planning error. `same_run` is deleted unless the step finds a plan that
+    reaches it.
+- **Rationale.** The list of kinds has grown by amendment. Each new kind
+  needs a clause, and three files must agree on it.
+- **Long-term benefit.** Whether a new unit kind is reusable follows from
+  what it declares. The next two steps become data changes.
+- **Compatibility and migration.** Owner, registry and catalog schema
+  bumps, cut over. The step changes no unit's eligibility, so no key changes
+  for a reason other than the schemas. Every record misses once.
+- **Risk if unresolved.** Sixteen declared policies and seven registry
+  entries keep saying what does not happen.
+- **Validation.** The plan's eligible set is identical before and after,
+  unit for unit; a seeded profile without a reusable output fails planning;
+  the owner, registry and catalog each state a fact the others do not.
+
+#### G114 — The floor
+
+- **Remediation.** Under G113's rule, two groups qualify.
+  - **Analysis verdicts.** An operation whose verdict is a function of its
+    closure declares the verdict as its reusable output: the eight of the
+    nine that are not the vulnerability scan (132 s), and each
+    policy-`none` check the step shows to be confined and closed over its
+    inputs.
+  - **Rows that own what they change.** The 12 uncached Go units (135 s)
+    are rows the list excludes by class: migration, lifecycle and
+    process-exclusive work, and rows with a `none` context. A migration row
+    owns the database it changes, and its key can hold the migrations, the
+    test code and the image digest. The step judges each class by the rule
+    and records, with the reason, the ones that stay fresh.
+  - Rows that inspect host processes, and the vulnerability scan, stay
+    fresh.
+- **Rationale.** D61's measurement was right and its scope was one chain.
+- **Long-term benefit.** Every probe class loses the same fixed cost.
+- **Compatibility and migration.** REQ-807 names migration work as
+  uncached; this changes it, so it needs D82. Release evidence already
+  refuses a root with reused results (AC-172).
+- **Risk if unresolved.** About 25 s and 450 unit-seconds in every `check`.
+- **Validation.** Adopted only if the unchanged probe gains 15 s or more. A
+  changed migration, a changed analysed file and a changed image digest each
+  miss; the diagnostic run of each newly reusable unit passes confined.
+
+#### G115 — Vitest reuse per file
+
+- **Remediation.**
+  - **Records per item.** The cache keeps one record for each of the
+    planner's indivisible items: a Go row, a Vitest file. A unit runs the
+    items whose records are missing and replays the rest. The record per
+    unit goes; there is one mechanism.
+  - **A Vitest file's closure** is its import graph through relative
+    specifiers and workspace packages, the read directives found on that
+    graph, the workspace's configuration and the runner's closure. A Go
+    row's closure is its package's, as now.
+  - **Enforcement per item.** The spike must show a way to hold each file
+    to its own closure: Node's permission model for the file's worker, or a
+    confined worker per file. A unit-wide boundary is not enough, because
+    one file could read what only another declares.
+- **Rationale.** Go units are keyed by what a package imports and Vitest
+  units by a directory. Phase 9 rejected a per-file graph because it would
+  need alias resolution (18.7). The web source uses none.
+- **Long-term benefit.** A web change re-runs the tests that import it.
+  G105 needs no workspace split: nothing under `src` imports `e2e`.
+  Identity stops depending on how items were packed.
+- **Compatibility and migration.** Cache record and plan schema bumps, cut
+  over; every record misses once.
+- **Risk if unresolved.** 701 unit-seconds for every web change, in 236 of
+  the last 600 commits.
+- **Validation.** Gate first: P10-1 shows a mean re-run of 60% or less over
+  the window's web change-sets, and the spike holds one file to its closure
+  at a cost of 5% or less on the Vitest lane. Then: a file that imports or
+  reads outside its closure fails, naming the path; an `e2e`-only change
+  re-runs no source test; the cached one-row slice stays at or under 0.8 s.
+
+#### G116 — Browser cohorts
+
+- **Remediation.** A browser cohort becomes reusable under G113's rule.
+  - **Its key** holds the store keys of the product binaries it starts, the
+    web build's key, its spec files and what they import, the Playwright
+    configuration and browser revision, the service image digests and the
+    seed template.
+  - **Its boundary** is the read boundary on the cohort's processes. If the
+    browser cannot start inside it, the spike tries a browser started
+    outside the unit and reached by connection, as services are.
+  - **Its state** is already owned: a reused allocation is reset once
+    before a cohort sees it (AC-034).
+  - Visual rows stay fresh. A failed cohort is never recorded.
+- **Rationale.** The cohorts are 42% of `ci`'s work and nearly all of its
+  wall. Their inputs are enumerable, and most are already keyed for other
+  units.
+- **Long-term benefit.** `ci` after a change that no cohort reads costs
+  about what `check` does. That is at least one commit in five by the
+  estimate.
+- **Compatibility and migration.** REQ-807 and the browser sections change;
+  D84. Release evidence keeps refusing reused roots.
+- **Risk if unresolved.** `ci` stays a 20-minute command for a
+  documentation change.
+- **Validation.** Gate first: the spike runs one web-server-backed and one
+  accessibility cohort confined, and P10-1 shows that at least 20% of the
+  window's change-sets leave every cohort reusable. Then: a changed spec
+  re-runs only the cohorts that hold it; a changed server file re-runs all;
+  an unchanged `ci` in normal cache mode is measured once.
+
+#### G109 — The spec's command version
+
+- **Remediation.** The spec's table and example say `v5`, as the surface
+  and every manifest do (D87).
+- **Validation.** `make lint-markdown`.
+
+### 19.3 Workstreams
+
+| Step | Work | Depends on | Exit |
+| --- | --- | --- | --- |
+| P10-0 | Record the approval; correct the spec's command version (G109) (done, 19.8) | Approval | `lint-markdown` passes |
+| P10-1 | The instrument and the metric's window (G112) (done, 19.9) | P10-0 | G112 validation; gate figures for P10-7 to P10-9 recorded |
+| P10-2 | Schema ID constants and fixture builders (G118) (done, 19.10) | P10-0 | G118 validation |
+| P10-3 | One validation style; the facade removed (G117) (done, 19.11) | P10-2 | G117 validation |
+| P10-4 | Input types as owner data (G119) (done, 19.12) | P10-0 | G119 validation |
+| P10-5 | One Go environment (G110) (done, 19.13) | P10-0, D86 | G110 validation |
+| P10-6 | One reuse rule and one home (G113) (done, 19.14) | P10-1, P10-2 | G113 validation; one `check` |
+| P10-7 | The floor (G114) (done, 19.15) | P10-5, P10-6, D82 | G114 validation |
+| P10-8 | Records per item; Vitest files (G115, G105) (stopped at its gate, 19.9) | P10-6, D83 | G115 validation |
+| P10-9 | Browser cohorts (G116) (stopped at its spike, 19.16) | P10-6, D84 | G116 validation |
+| P10-10 | Validation and handoff (done, 19.17) | All | Protocol passes; handoff written |
+
+- **Order.** The duplication steps come first because each efficiency step
+  bumps schemas and adds validators, and both cost less after P10-2 and
+  P10-3. P10-6 changes every key once, so it takes the one `check`. P10-7,
+  P10-8 and P10-9 are independent of each other.
+- **Gates.** P10-7, P10-8 and P10-9 each start with a number from P10-1,
+  and P10-8 and P10-9 with a spike. A step that fails its gate stops and
+  goes back to the owner. Narrowing a key without enforcement is not
+  proposed, as in Phase 8.
+- **Risks by step.**
+  - **P10-2, P10-3.** Wide mechanical edits. Each lands by harness
+    directory, with that directory's rows.
+  - **P10-5.** Analysis sees fewer files with cgo off. The step lists them
+    before it changes anything.
+  - **P10-6.** A schema cutover across three owner files. The eligible set
+    must be identical before and after.
+  - **P10-7.** A reused verdict from a tool whose inputs are not all
+    files. Each operation runs confined before it qualifies.
+  - **P10-8.** No way to hold one file to its closure at an acceptable
+    cost. The gate stops the step, and G105's split is then the open
+    alternative.
+  - **P10-9.** The browser cannot run confined, or a cohort reads state no
+    key holds. The spike covers both; a cohort that cannot be confined is
+    not reused.
+
+### 19.4 Validation Protocol
+
+Section 9 applies, with the owner's standing directions.
+
+- **Each step.** The rows it changes, in cold mode, with
+  `SUITE=beyond-check` for any closure, boundary or launch change. `make
+  generate` with `source-check` (`generated`, and `schema` for a schema or
+  structured-input change); the matching `lint`; `harness-contract
+  SUITE=contract` for harness mechanics, and `SUITE=runtime-boundary` for
+  anything a run publishes at its end.
+- **Full runs.** One `check` after P10-6. P10-10 runs the paired `check`,
+  the probes through `make cache-probe` with a web-leaf probe added, one
+  `ci` with the cache off, one unchanged `ci` in normal cache mode if P10-9
+  landed, and one `release-check`.
+- **Targets to confirm.** An unchanged `check` at or under 40 s (62 s now).
+  An unchanged `ci` in normal cache mode at or under 180 s (about 1,190 s
+  now). A harness schema bump that edits three authored files.
+
+### 19.5 Decisions
+
+| ID | Decision | Recommendation and outcome |
+| --- | --- | --- |
+| D80 | Phase 10 scope and order | Approve as 19.3. P10-4 is the one to drop if less is wanted. **Approved with the plan, 2026-11-29** |
+| D81 | Reuse as a property, with one home (G113) | Adopt. The alternative keeps the list of kinds and adds exceptions for analysis and browser work. **Approved with the plan, 2026-11-29** |
+| D82 | The floor (G114) | Reuse analysis verdicts, and rows that own what they change, migration rows included. Adopt at a gain of 15 s or more, D61's threshold applied to the chains together. **Approved with the plan, 2026-11-29** |
+| D83 | Records per item and per-file Vitest keys (G115) | Adopt through the gate. It reopens an alternative Phase 9 rejected, on the evidence that no alias is used; G105's workspace split is the alternative. **Approved with the plan, 2026-11-29** |
+| D84 | Reusable browser cohorts (G116) | Adopt through the gate. The alternative leaves `ci` at about 1,190 s for every change. **Approved with the plan, 2026-11-29** |
+| D85 | One validation style (G117) | Direct imports everywhere; the registry by ID only where the ID is data. **Approved with the plan, 2026-11-29** |
+| D86 | The whole pinned Go environment for every unit (G110) | Adopt, after the step lists what analysis stops seeing with cgo off. **Approved with the plan, 2026-11-29** |
+| D87 | The spec's `test_slice` version (G109) | `v5`. **Approved with the plan, 2026-11-29** |
+| D88 | The metric's window (G112) | The commits that hold the last 100 product change-sets, reported by class. **Approved with the plan, 2026-11-29** |
+
+Each decision was to be confirmed with the owner again before its step
+starts. The owner's direction of 2026-11-29 to carry the phase through to
+its handoff stands as that confirmation for the recommendations above; a
+step whose gate fails stops there, is recorded, and goes back to the owner
+in the handoff. The retention prune (18.17) is not part of this plan and
+still needs the owner's confirmation.
+
+### 19.6 Specification Amendments
+
+| ID | Clause | Change | Gap |
+| --- | --- | --- | --- |
+| A48 | Command and schema tables for `cache-impact`; Section 3 of this tracker | Classes, the window, exclusive origin cost, candidate closures, longest invalidated unit (adopted, 19.9; TH-HARNESS-AC-200) | G112 |
+| A49 | Schema registry section | Generated constants for current schema IDs; no literal ID in authored code (adopted, 19.10: one name per schema, harness code only; TH-HARNESS-AC-201) | G118 |
+| A50 | REQ-807 facade rule (A47) | One validation style; the import check holds it (adopted, 19.11, in the schema check; Section 4.1 amended) | G117 |
+| A51 | Command input table | Input types are owner data (adopted, 19.12; TH-HARNESS-AC-202) | G119 |
+| A52 | Section 3.3 Go environment | Every unit runs under the pinned environment; Make's pin defaults are generated (adopted, 19.13; TH-HARNESS-AC-203) | G110 |
+| A53 | REQ-807 owner section; owner, registry and catalog schemas | Reuse as a property; one statement of a unit's profile; an undeliverable policy is a planning error; `same_run` removed (adopted, 19.14; REQ-060 and REQ-876 follow; TH-HARNESS-AC-204) | G113 |
+| A54 | REQ-807; TH-HARNESS-AC-172 | Verdicts as reusable outputs; rows that own what they change (adopted, 19.15: also the `snapshot` strategy, REQ-876's Git row, TH-HARNESS-AC-205) | G114 |
+| A55 | REQ-807; cache record and plan schemas | Records per item; a Vitest file's closure; enforcement per item (not adopted: P10-8 stopped at its gate, 19.9) | G115, G105 |
+| A56 | REQ-807; browser sections; TH-HARNESS-AC-172 | Reusable browser cohorts and what their key holds (not adopted: P10-9 stopped at its spike, 19.16) | G116 |
+| A57 | Command table and example | `test_slice.v5` (adopted, 19.8) | G109 |
+
+### 19.7 Rejected Alternatives
+
+| Alternative | Reason |
+| --- | --- |
+| Keep the list of unit kinds and add clauses for analysis and browser work | Each new kind needs another clause, and the three homes stay |
+| Reuse browser cohorts or Vitest files without enforcement | A key is exact only if the unit cannot read what it leaves out (Phase 8) |
+| Select tests by changed files (`vitest --changed`, Playwright's changed-only mode) | A test that was skipped is not evidence that it passes |
+| Vitest records per test, not per file | Tests in a file share module state; the file is the runner's unit of isolation |
+| Keep schema ID literals and add a check for stale ones | It guards the duplication instead of removing it |
+| Leave input validation to the Go planner alone | Not every command reaches the planner |
+| A lower Go packing bound, to shorten partial runs | Every full run would pay for more fixture generations. P10-1 reports the longest invalidated unit first |
+| Reuse `release-check`'s stand-up smokes | Release evidence is fresh by rule |
+| More browser lanes | D50 to D53 stand |
+
+### 19.8 Record and Correct (P10-0, done)
+
+- **The approval.** The owner approved the plan on 2026-11-29 and directed
+  that each step run as its own workstream, that this tracker be updated
+  after each step and before the next, and that the phase close with
+  P10-10. D80 to D88 are recorded as approved in 19.5.
+- **The spec's command version (G109, D87).** The command table and the
+  internal-partition example in the Testing Harness NLSpec now name
+  `cartulary.harness.command.test_slice.v5`, as the task surface and every
+  run manifest have since `cc8c87c41`. No other spec line names a
+  `test_slice` version.
+- **Validation.** `make lint-markdown`. No code, generated artifact or
+  product check changed.
+
+### 19.9 The Instrument and the Window (P10-1, done)
+
+- **Decision.** D88 (the window) and the step as planned; the owner's
+  direction of 2026-11-29 covers its start.
+- **What changed.** `make cache-impact` reports `cartulary.harness_cache_impact.v3`
+  (cut over from v2). The spec's Section 7.4 paragraph, command and input
+  tables, the closure-scan paragraph and TH-HARNESS-AC-200 state it (A48).
+  - **Class by owner.** A change-set's class is `product` when it reaches,
+    through any closure, a unit with a row a product owner owns (or an
+    operation a product owner owns), `harness` when it reaches only the
+    harness's units, and `none` otherwise. The old `class` is now `reach`
+    (`none`, `some`, `all` of the eligible units).
+  - **`WINDOW=<n>`** reads first-parent commits back from HEAD until it has
+    `n` product change-sets, up to 2,000 commits, and reports them oldest
+    first. The summary's product distribution is the everyday metric (D88).
+  - **Exclusive cost.** Each origin reports the invalidated units, and their
+    work, whose every changed path it alone brought. The planner recomputes
+    the closures with every contributor of each member (`members` keeps the
+    later contributors only when it tracks them, so planning a run pays
+    nothing), and refuses a plan whose eligible closures it does not
+    reproduce.
+  - **Candidate closures.** A closure for every unit kind, reused or not:
+    each Go row on its package's closure, each Vitest file on its import
+    graph, each browser group on its specs' and the Playwright
+    configuration's graphs, its runner and stack packages, the binaries and
+    web bundle it serves, its fixtures and services, and each operation not
+    reused today on its profile's roots. Visual and measurement cohorts,
+    operations no profile lists and graphs that cannot be followed are fresh.
+    No candidate closure is a key; planning a run computes none.
+  - **Floors and the longest unit.** The units no change spares and the
+    longest of them; the units that would still run if every candidate kind
+    were reused; and each change-set's longest unit.
+- **Two corrections the instrument needed.**
+  - **The Vitest runner declared too much.** Its reads directive named the
+    whole `apps/web/src/testing` directory; every Vitest invocation loads
+    only the two setup files, which import only installed packages. The
+    directive now names those two files. A file's candidate closure fell
+    from 866 files to 115, and the read boundary of the package workspaces'
+    Vitest units narrowed with it; their rows pass confined (below).
+  - **The stack's Go code is a cohort input.** A cohort's result depends on
+    the harness code that starts, resets and stops its stack
+    (`internal/testutil/harnessfixtures`) as a Go row's depends on the Go
+    row runner, so the candidate holds that package's closure.
+- **Findings.**
+  - **No change-set reaches only the harness's units.** Over 401 commits,
+    101 reach no unit and 300 reach a product-owned unit: harness code
+    reaches product rows through the row runners and shared test support.
+    The product window is therefore the last change-sets that reach any
+    unit, docs-only commits excluded.
+  - **The everyday metric under the window** (`check`, 100 product
+    change-sets in 153 commits): median 819 s and 90th percentile 5,023 s of
+    invalidated work; median longest unit 137 s. Section 3 is restated.
+- **Gate figures** (from the command's own output, `WINDOW=100` and
+  `WINDOW=300`; the second reads 401 commits).
+
+  | Step | Gate | Figure | Result |
+  | --- | --- | --- | --- |
+  | P10-7 | Unchanged `check` gains 15 s or more (measured after) | 54 units (417 s) always run; the longest is the migration unit, 61 s. If every candidate kind were reused, 20 units (129 s) would still run, the longest `harness.source_generated`, 23 s | Expected to pass; decided by `cache-probe` |
+  | P10-8 | Mean re-run of 60% or less over the window's web change-sets | Per-file Vitest keys re-run a mean of 71.3% (median 100%) of today's Vitest work over the 41 change-sets of 153 that re-run a narrowly keyed Vitest unit, and 71.3% over 161 of 401. Over the change-sets that also touch `apps` or `packages`: 55% of 12, and 65% of 91. Harness changes reach every file through the runner and re-run all of them under either key. Over 401 commits per-file keys would spare 29,091 of 108,407 Vitest unit-seconds (27%) | **Fails** |
+  | P10-9 | At least 20% of the window's change-sets leave every cohort reusable | 88 of 153 (57.5%) and 179 of 401 (44.6%) change-sets re-run no reusable cohort; among product change-sets, 35 of 100 and 78 of 300. The three visual and measurement cohorts stay fresh. Cohorts are invalidated all together or not at all: the server binary and the web bundle, whose declared inputs hold all of `apps/web`, are in every cohort's key | **Passes** |
+
+  Per-row Go records (not a step of this plan) would re-run a mean of 80%
+  to 87% of today's Go work over the change-sets that re-run a Go unit.
+- **P10-8 stops at its gate.** The plan says a step that fails its gate
+  stops and goes back to the owner; it does, with G105's workspace split as
+  the open alternative (18.15). The figures above are the record for that
+  decision.
+- **Validation.**
+  - **Planner tests** (`TestCacheImpact`, `TestPlanPreparation`): fixture
+    classes, reach, exclusive cost, candidate impacts, floors and summary;
+    the window over a fixture history; in the real repository every
+    candidate row and file holds nothing its unit's closure lacks, most
+    Vitest files hold under a quarter of it, and four directives' exclusive
+    cost equals what a planner that leaves the directive out spares.
+  - **Rows in cold mode.** `p10-1-planner`, `p10-1-planner2` (the planner
+    row); `p10-1-package.grid_adapter`, `.ui`, `.view_contracts`,
+    `.protocol_ts`, `.test_utils`, `p10-1-reporting`, `p10-1-workbook` (the
+    Vitest units whose boundary narrowed); `p10-1-beyond`
+    (`SUITE=beyond-check`, 111 s); `p10-1-contract`, `p10-1-contract2`. All
+    pass.
+  - **Checks.** `make generate`; `source-check` `generated`, `schema` and
+    `surface`; `lint` `go` and `scripts`; `make lint-markdown`.
+
+### 19.10 Schema IDs from One Home (P10-2, done)
+
+- **Decision.** The step as planned, with one design change recorded here:
+  generation emits one name per schema, not one module and one package for
+  all of them.
+- **Why not one module and one package.** A module or package that names
+  every schema changes whenever any schema does, so every cache key that
+  holds it would too: the G111 defect again for Vitest closures, and for Go
+  a constants package that the Go row runner imports would put every
+  schema's version into every Go unit's key. Of the last 401 commits, 95
+  touch a schema; 86 of them re-run only part of `check` today, some as
+  little as 19 of 332 units. With one shared package all 95 would re-run all
+  332.
+- **What generation emits** (A49, TH-HARNESS-AC-201).
+  - **Go.** One package per registered schema,
+    `internal/testutil/schemaids/<family>` (271 packages), each with
+    `const ID`. A package that names one schema holds that schema's version
+    and no other's.
+  - **JavaScript.** The generated validators are named for the family, not
+    the version (`validateCartularyHarnessRunSummary.cjs`), and carry
+    `schemaID`. A bump changes the validator's bytes, never its name, so no
+    importer changes.
+  - **One version per family.** Generation refuses a second registered
+    version of a family. The one family that had two,
+    `postgres_readiness_diagnostic` (v3 and v6), had no reader of v3: v3 is
+    retired.
+- **What changed in harness code.** Every registered schema ID written as a
+  string in Go, JavaScript or TypeScript under `tools`, `internal/testutil`
+  and `scripts` now comes from the generated names: about 600 JavaScript
+  and 300 Go string literals in about 250 files, including about 60 IDs
+  inside longer strings (schema paths, fixture documents, child-process
+  source), which now splice the constant in.
+  - **By-ID validation with a literal ID** (124 call sites) became
+    `assertSchema(<validator>, value)` with the validator imported, which is
+    what P10-3 asks of every module; P10-3 takes the rest.
+  - **The generator chain** (the foundation generator, the instrumentation
+    definitions and the lifecycle policy) runs before the validators exist,
+    so it reads the registry by family (`registeredSchema`) instead of
+    naming a version.
+  - **The run-document builder.** Seven JavaScript test modules built whole
+    run manifests and capability snapshots by hand; they take them from
+    `tools/harness/test-support/run-documents.mjs`.
+- **The check.** `harness.json_shape_check` (`source-check CHECK=schema`)
+  refuses a registered schema ID inside any string token of harness code,
+  whole or embedded, and names the file and line. It reads Go with a small
+  lexer and JavaScript and TypeScript with the TypeScript parser, so
+  comments and regular expressions are not strings. Outside the rule: JSON
+  data (a document names its own schema), shell scripts, the Go modules
+  nested in the checkout (they cannot import the root module), generated
+  paths and product code.
+- **How the sweep was made.** A first regular-expression pass replaced IDs
+  inside longer strings as if they were whole literals; Go vet and the
+  parse check caught it, and a Go-scanner and TypeScript-AST pass put each
+  string back. The conversion that stands was made by the lexer-based tools
+  alone.
+- **What the first segment round found** (`p10-2-contract-full`, 10 of 61
+  units failed; three owner slices failed). All were defects of the
+  conversion, fixed before the rerun:
+  - **Imports in child-process source.** The regular-expression pass placed
+    some validator imports after an `import` line inside a template string
+    that is code for a child process: the module lacked the import and the
+    child got a dangling one (four release-evidence test modules).
+  - **Two builder imports** (one missing, one with a wrong relative path).
+  - **A TypeScript type** that named a value (`ir-incident.mts`); a type
+    names the schema field as a string.
+  - **Product generators in scope.** The rule first covered all of `tools`.
+    The reference-pack isolation step runs product generators in a
+    hermetic copy of their declared inputs, which holds no harness
+    validator. The rule now covers harness code, and the product
+    generators' conversions are reverted.
+  - **Reference-pack audit validators** share the validator compiler, and
+    their loader names the version: they keep versioned names
+    (`versionedValidatorFilename`).
+  - **Stale generation.** The check module was edited after the last
+    `make generate`; the nested real commands saw stale generated inputs.
+  - One fix was applied while `p10-2-beyond` ran, so that run counts as
+    discovery only; `p10-2-beyond2` is the evidence.
+- **The trial bump.** On the working tree, the run manifest went from v4 to
+  v5 and was restored afterwards (status and diff byte-identical). It edited
+  four authored files: the schema (renamed), its registry entry, and the two
+  schemas that refer to it by `$ref` (`harness_runtime_plan.v12`,
+  `ui_review_bundle.v3`). No harness code changed. The literal check, Go vet,
+  the planner tests and a manifest-building JavaScript test (57 of 57)
+  passed on the bumped tree. The plan expected three files; the fourth is
+  a second schema that embeds the manifest, which is a real dependency on
+  its version, not duplication.
+- **Validation.**
+  - **First round** (cold): `p10-2-contract-full` failed 10 of 61 units, and
+    `p10-2-harness.command_surface`, `.evidence_accounting` and
+    `.generated_artifacts` failed, on the defects above;
+    `p10-2-harness.release` and `.test_catalog` passed.
+  - **After the fixes** (cold): `p10-2-types` (the frontend typecheck),
+    `p10-2-cs2` (seven command-surface rows, the real-output, reference-pack
+    and web-lifecycle rows among them), `p10-2-ea2`, `p10-2-ga2`,
+    `p10-2-rel2`, `p10-2-beyond2` (`SUITE=beyond-check`, 115 s),
+    `p10-2-contract` and, after the family helper, `p10-2-ga3` and
+    `p10-2-contract2`. All pass.
+  - **Not rerun:** the two real-output rows that run a whole nested `check`
+    (`real_output_check`, `_machine`); P10-6's `check` covers them.
+  - **Checks.** `make generate`; `source-check` `generated`, `schema` and
+    `surface`; `lint` `go`, `scripts` and `types`; `make lint-markdown`;
+    the unit tests of the family rule and the literal check.
+
+### 19.11 One Validation Style (P10-3, done)
+
+- **Decision.** D85 as planned: direct imports everywhere; the registry by ID
+  only where the ID is data.
+- **The facade is gone.** `tools/harness/contract/index.mjs` re-exported 20
+  contract modules, the registry by ID among them, so every module that
+  imported it held all of them in its key. Its 157 static importers (138 in
+  `tools/harness`, 19 in `tools/release-evidence`, and three product-side
+  tools) now import the module that defines each name, rewritten from the
+  facade's own export list with the TypeScript parser. Four dynamic and two
+  shell-embedded imports were pointed at their leaf modules by hand.
+- **By-ID calls with a known schema are gone.** P10-2 turned the 124 calls
+  that named a literal ID into `assertSchema(<validator>, value)`; this step
+  turned 52 more whose ID was a validator's `schemaID`, directly, through a
+  module constant, or through a document constant whose `schema_id` is one.
+  What remains on the registry: 98 calls that validate a document against
+  its own `schema_id`, which is data, and 26 calls in small helpers that are
+  handed an ID (`writeValidatedJson(file, schemaID, value)` and the like).
+  Some helpers' callers pass a document's own `schema_id` and others a
+  validator's `schemaID`; turning their parameter into a validator is a
+  signature change across files, left as a residual (below).
+- **What the segments found.** One test imported the facade as
+  `../index.mjs`, which the importer search and the check's prefilter both
+  missed (`p10-3-contract-full`, 1 of 61 units failed; the nested real
+  `check` passed). The test imports the artifact reader now, and the
+  prefilter looks for any `index.mjs`. Two files were edited while
+  `p10-3-beyond` ran; its one failure (a whole-snapshot row that compares
+  the prepared frontend identity with the tree) and the generated drift in
+  `p10-3-harness.generated_artifacts` came from those edits and passed on
+  rerun.
+- **The rules, in the schema check** (`harness.json_shape_check`, with the
+  P10-2 literal rule): an import of the removed facade, and a registry call
+  whose schema is an imported validator's own `schemaID`, directly or
+  through a constant, are refused with file and line. A call on a
+  document's own `schema_id` passes. The planner test keeps refusing a
+  Vitest key that holds the registry.
+- **Spec.** REQ-807's validation paragraph (A50), Section 4.1 (contract
+  behavior has no facade) and TH-HARNESS-AC-199 and AC-201; the tooling
+  instructions say the same.
+- **Residual.** The 26 helper calls that take an ID parameter. They are not
+  in any Vitest closure, and a helper whose callers all pass a validator's
+  `schemaID` would read better taking the validator; that refactor is
+  recorded for the next plan, not done here.
+- **Validation** (cold). `p10-3-planner`; `p10-3-contract-full` (60 of 61
+  units, the nested real `check` among them); `p10-3-harness.command_surface`,
+  `.evidence_accounting`, `.release`, `.test_catalog`, `.browser`; after the
+  fix and regeneration `p10-3-assurance`, `p10-3-ga2` and `p10-3-beyond2`
+  (`SUITE=beyond-check`, 111 s). All pass. Checks: `make generate`;
+  `source-check` `generated`, `schema`, `surface`; `lint` `go`, `scripts`,
+  `types`; `make lint-markdown`; the style rule's unit cases.
+
+### 19.12 Input Types as Owner Data (P10-4, done)
+
+- **Decision.** The step as planned.
+- **The table.** The task-surface owner (v5) gains `input_types`: 16 types,
+  each a kind (`literal`, `enum`, `pattern`, `list`, `text`, `integer`,
+  `target`, `path`, `build_output_path`, `url`) with the kind's parameters
+  and the requirement a refusal states. The generated manifest (v17)
+  carries it.
+- **One interpreter per language, naming no type.** The JavaScript
+  contract's per-type branches and the Go planner's switch (which knew only
+  the seven types graph commands used) are replaced by interpreters of
+  kinds. A type no table declares is refused; generation refuses an unknown
+  kind, a missing parameter, a duplicate type and a pattern that ECMAScript
+  or RE2 cannot compile.
+- **Drift it removes.** The two layers disagreed on row IDs: the
+  JavaScript pattern refused a `phaseN` or `fe_pN` segment by lookahead and
+  the Go pattern did not check it. The table states the rule once, as a
+  pattern and a forbidden pattern both engines compile.
+- **Cleanups.** `OPERATOR_BIN`'s special case by input name is a type of
+  its own (`build_output_path`); two types no input used
+  (`positive_decimal`, `task_surface_report_args`) are gone; integers
+  accept leading zeros and canonicalize, as positive integers already did.
+- **Validation.** One case table (`input-type-cases.json`, 37 values) is
+  checked against both interpreters, with a type added to the owner alone
+  and an undeclared type; the generator's refusals have unit cases. Rows in
+  cold mode: `p10-4-planner`, `p10-4-cs` (the command-surface slice, which
+  runs the public-input tests), `p10-4-ga`, `p10-4-contract`. All pass.
+  Checks: `make generate`; `source-check` `generated`, `schema`, `surface`;
+  `lint` `go`, `scripts`; `make lint-markdown`.
+
+### 19.13 One Go Environment (P10-5, done)
+
+- **Decision (D86).** Adopted after the listing the plan asked for: no Go
+  file in the repository builds only with cgo (no `import "C"`, no cgo
+  build constraint), so with cgo off no analysis stops seeing a file.
+- **Every unit gets the whole pinned environment.** The planner put only
+  the pinned `GOFLAGS` into operations (P9-3); it now puts every pinned
+  variable (`CGO_ENABLED`, `GOENV`, `GOWORK`, `GO111MODULE`, `GOOS`,
+  `GOARCH`, `GOAMD64`, `GOEXPERIMENT`, `GOFLAGS`, `GOTOOLCHAIN`,
+  `GOFIPS140`) into every unit that runs a command, unless the unit sets it
+  (a race unit keeps cgo). Static analysis, the vulnerability scan and the
+  inventory no longer see the host's C compiler or a user's Go environment
+  file. Every key changes once.
+- **Make states no pin.** The Makefile's five pin copies (Go toolchain,
+  cryptographic module selector, Node, pnpm, testcontainers) are replaced by
+  an include, `tools/toolchain_pins.generated.mk`, which generation renders
+  from the pins. The check that compared the copies with the pins is
+  deleted with them.
+- **Tools.** The four static-analysis wrappers and the inventory stop
+  setting `GOWORK=off`, which every unit now carries; they still extend
+  `GOFLAGS`.
+- **What stays, and why** (the plan's validation said no authored file
+  outside `goenv` and its JavaScript reader names a Go variable to set it;
+  three kinds remain, each on purpose):
+  - toolchain readiness and qualification set `GOTOOLCHAIN=local` or vary
+    `GOFIPS140` to probe or compare a setting;
+  - installed-readiness checks set offline module sources;
+  - the reference-pack builds compose a hermetic environment for product
+    artifacts whose bytes are pinned. Changing their build environment is a
+    product change, outside this plan, as their schema IDs were in P10-2.
+- **Validation** (cold).
+  - **The analysis operations, through their own targets** (the owner's
+    standing direction for analyzer changes): `p10-5-lint-go`,
+    `p10-5-backend-boundary`, `p10-5-gosec`, `p10-5-gosec-audit`,
+    `p10-5-vuln`, `p10-5-errdecl`, and the inventory row
+    (`p10-5-release`). All pass under the whole pinned environment.
+  - **A seeded user Go environment file** (`p10-5-user-goenv`, `GOENV`
+    naming a file that sets `GOFLAGS=-mod=vendor`): `lint CHECK=go`
+    passes. What it proves is narrow: the caller's `GOENV` never reaches a
+    unit, whose environment is default-deny. The user's default Go
+    environment file is closed off by the pinned `GOENV=off` every unit now
+    carries, which the planner test asserts.
+  - **Fixtures.** The first contract run (`p10-5-contract`) failed: two
+    fixture checkouts copied the Makefile without the new include, the
+    foundation fixture lacked the pins, and the toolchain test still
+    mutated a Makefile pin copy. Fixed; `p10-5-pins`, `p10-5-cs`,
+    `p10-5-ea` and `p10-5-contract2` pass.
+  - **Also:** `p10-5-planner` (the compile test now checks every pinned
+    variable on every unit), `p10-5-toolchain`, `p10-5-beyond`
+    (`SUITE=beyond-check`, 111 s); `source-check` `generated`, `schema`;
+    `lint` `shell`; `make lint-markdown`.
+
+### 19.14 One Reuse Rule and One Home (P10-6, done)
+
+- **The rule** (A53, REQ-807). Reuse is a property: a unit's result may be
+  reused when its reads are keyed, the service state it reads is its own,
+  it declares what a reuse replays, and its evidence is not fresh by
+  nature. The specification states it once; the list of uncached kinds and
+  the vulnerability clause are folded into it, and TH-HARNESS-AC-204 holds
+  it.
+- **One home for each fact.**
+  - **Owner** (`harness_work_graph_owner.v16`). An operation names its
+    profile, `cache_profile`, and only the three that are reused do:
+    `harness.backend_module_boundary_check`,
+    `harness.frontend_import_boundary_check` and
+    `harness.release_inventory_artifacts`. The per-operation `cache_policy`
+    is gone (13 operations declared `content_addressed` and 3 of them were
+    reused; 7 declared `same_run`), and so is the row execution contexts'.
+  - **Registry** (`harness_cache_registry.v6`). It says what a profile holds
+    and names no operation and no row: `operation_ids`, `policy`,
+    `row_exceptions` and `requires_vulnerability_database_revision` are
+    gone. So are three of its eight profiles, which no reused unit used:
+    `build_outputs` (the artifact store keys builds), `run_setup` (setup
+    always runs) and `go_vulnerability_scan` (the scan's database is in no
+    key, so it always runs).
+  - **Catalog** (`test_family_manifest.v16`). A row the rule cannot judge
+    from its properties carries a `reuse_exception`: 27 rows, 13
+    `whole_repository`, 8 `process_inspection`, 3 `kernel_sandbox`, and 3
+    `host_state`, the rows the owner's contexts used to opt out.
+- **Policy is derived.** A unit's policy is `content_addressed` or `none`.
+  `same_run` is deleted from the work graph (v12), target plan (v8),
+  runtime plan (v13) and cache record (v3), and the runtime's same-run store
+  with it: identical units already run once per run by ID and digest.
+- **No silent refusal.** Planning fails, naming the unit or profile, on a
+  profile named by an operation with no reusable output or one that
+  publishes evidence beyond its row and unit results, an unknown profile or
+  a row profile on an operation, two profiles keying one runner, a reuse
+  exception of an unknown reason or on a runner no profile keys, and a
+  profile nothing uses (added during validation, when the scan's profile
+  was found unused). The runtime plan's ineligibility reasons shrink to the
+  two a plan can now hold, `policy_none` and `mode_off`, and its facts and
+  the cache record lose `vulnerability_database_revision`.
+- **Eligibility unchanged** (the plan's validation). Planned in normal
+  mode before and after the cutover, `check` has 386 units, 332 eligible,
+  and `ci` 519, 394 eligible: the same units under the same profiles. The
+  16 units of `check` (17 of `ci`) that the planner refused silently as
+  `reusable_outputs_incomplete` are now `policy_none`, because nothing
+  claims they are reusable.
+- **Validation** (cold).
+  - **First pass.** `p10-6-src-schema`, `-src-generated`, `-src-catalog`,
+    `-src-surface`, `-browser`, `-ea`, `-beyond` (`SUITE=beyond-check`)
+    and `-contract` pass. `p10-6-lint-go` failed on the now unused
+    vocabulary of declared policies, and `p10-6-cs` on a planner test that
+    still expected the scan's silent refusal. Both were leftovers of the
+    cutover; fixing them removed the scan's dead profile and fields.
+  - **Second pass.** `p10-6b-src-schema`, `-src-generated`, `-src-catalog`,
+    `-lint-go`, `-lint-scripts`, `-cs`, `-ea`, `-rel` (the SeaweedFS
+    evidence row, whose fixture lost the dead field), `-contract` and `-rb`
+    (`SUITE=runtime-boundary`) pass, and the planner package passes
+    directly. The eligible sets, planned again on the final tree, are
+    identical to those before the cutover.
+  - **Also.** `cache-impact` no longer keys an operation on a profile that
+    lists it, since none does: an operation not reused is fresh, and the
+    specification's candidate paragraph says so. `make generate`;
+    `make lint-markdown`.
+  - **The one `check`** (`p10-6-check01`, cache off): passes, 437 s
+    (about 430 s before).
+
+### 19.15 The Floor (P10-7, done)
+
+- **Decision (D82, approved with the plan).** Reuse analysis verdicts and
+  rows that own what they change, migration rows included, if the
+  unchanged probe gains 15 s or more.
+- **Baseline** (`p10-7-probe-base`, `make cache-probe PROBE=unchanged` on
+  the P10-6 tree): the unchanged `check` takes 61.6 s and re-runs none of
+  its 332 eligible units. The gate is 46.6 s or less.
+- **Verdicts are reusable outputs** (A54). An operation that names a
+  profile declares that its verdict, and any artifacts it declares, are a
+  function of the profile's closure; a reuse replays the verdict. The
+  planner's refusal of a profile on an operation with no artifacts and no
+  rows goes; the refusal of one that publishes fresh evidence stays. A
+  diagnostic an operation writes beside its verdict (the shell check's file
+  list) exists only in a run that executes it.
+- **The `snapshot` strategy.** Four of the analyses list their files
+  through Git, or through Git's ignore files (Biome), and the source checks
+  read the checkout as a whole. The registry (v6, not yet committed, so no second bump) gains a
+  `snapshot` strategy and a `repository_scan` profile: the key is the whole
+  source snapshot, and the unit may read Git's metadata, as a
+  `whole_repository` row's may. A deliberate whole-snapshot key, from a
+  profile or a reuse exception, is now recorded as `snapshot`;
+  `broad_fallback` means only a closure the planner could not resolve, and
+  the planner test says no unit of `ci` has one. The runtime plan's
+  strategies lose the unused `filesystem_broad`.
+- **The operations that name a profile.**
+
+  | Profile | Operations |
+  | --- | --- |
+  | `go_analysis` (gains `staticcheck.conf`) | `lint_go_vet`, `lint_go_staticcheck`; already `backend_module_boundary_check` |
+  | `frontend_analysis` | `frontend_typecheck`; already `frontend_import_boundary_check` |
+  | `repository_scan` | `lint_go_format`, `lint_shell`, `lint_scripts`, `lint_biome`, and nine source checks that publish only their verdict: `environment_registry_check`, `generated_artifact_policy_check`, `go_error_declaration_check`, `json_shape_check`, `otel_conformance`, `projection_sql_check`, `protocol_ts_browser_artifact_reachability`, `semantic_identity_check`, `test_catalog_check` |
+
+- **Operations that stay fresh, and why.**
+  - `go_vulncheck`: its database is in no key.
+  - `go_gosec_targeted`: security evidence, and it writes security
+    profiles.
+  - `source_generated`, `migration_input_drift`: drift verdicts, fresh
+    under the rule.
+  - `frontend_fallow_static` (`ci` only): it publishes its own summary
+    artifacts, which a reuse would not reproduce.
+  - `public_wrapper_smoke`: it exercises Make and the shell themselves.
+  - `reference_pack_runtime_boundary`, `reference_pack_module_boundaries`:
+    each builds a `bwrap` sandbox of its own, which the kernel refuses
+    inside a Landlock domain, as for a `kernel_sandbox` row. Operations
+    have no such exception, so they run unconfined and fresh.
+  - `visual_registry_check`: it publishes the visual fixture matrix as run
+    evidence. Named on `repository_scan` in a trial, it failed planning, as
+    the no-silent-refusal rule intends.
+  - Builds, installs and toolchain setup: their effects are files other
+    units use. The artifact store keys the builds already.
+- **Rows that own what they change.** A migration row owns its scratch
+  database, and its Go closure already holds the embedded migrations and
+  the test support that pins the images, so `postgres_migration` joins the
+  owned fixtures. Process exclusivity decides where a row runs, not what
+  its result depends on, so it no longer keeps a row fresh. Newly reusable:
+  15 rows (8 `module.database_migrations`, and one each of `app.operator`,
+  `module.assessments`, `module.indicators`, `module.parties`, two of
+  `module.entities`, and `platform.jobs.integration.operational_telemetry`).
+  `harness.browser.integration.reset_checkpoint_characterization`
+  (explicit only) would have joined; it records the database's WAL and
+  vacuum observations each run, so it gets a `host_state` reuse exception.
+- **Rows that stay fresh, and why.** The five security-class Go units of
+  `check` (security evidence under the rule; 6 s to 11 s each, none on the
+  floor), the two `host_state` smokes, managed processes and service-backed
+  Vitest rows.
+- **A leftover the confined trial found.** `reference-pack-modules/runtime-check.sh`
+  reset `GOFLAGS`, `CGO_ENABLED`, `GOENV` and `GOWORK` for its two
+  `go list` calls, which dropped the pinned `-buildvcs=false`; confined, Go
+  then failed to ask Git for VCS status. The calls now run under the unit's
+  pinned environment, as P10-5 made every analysis do; the hermetic product
+  build inside it passes `-buildvcs=false` itself and is unchanged. The
+  operation stays fresh (above), and `lint CHECK=backend-boundary` passes.
+- **Validation** (cold; every newly reusable unit ran confined).
+  - **First pass.** `p10-7-src-schema`, `-src-generated`, `-src-catalog`,
+    `-migrations` (`module.database_migrations`, 39 s), `-cs`, `-beyond`
+    and `-contract` pass. `p10-7-lint` passed every newly confined
+    analysis and failed on the reference-pack runtime check (the `GOFLAGS`
+    reset above); `p10-7-rows` named rows of several owners, which
+    `test-slice` refuses.
+  - **Second pass.** `p10-7b-src-generated`, `-lint-shell`, the nine
+    source checks one operation each, and the seven other rows by owner
+    (`-row-operator`, `-assessments`, `-entities`, `-indicators`,
+    `-parties`, `-jobs`) pass confined. The reference-pack checks failed
+    inside their own sandboxes, and the visual registry check failed
+    planning, which also failed `p10-7b-cs` (every plan holds it).
+  - **Third pass**, with those three fresh: `p10-7c-src-generated`,
+    `-src-catalog`, `-lint-backend` (the reference-pack check, unconfined,
+    under the pinned environment), `-cs` and `-contract` pass.
+  - **Planner tests.** A verdict-only operation is eligible and one that
+    publishes fresh evidence fails planning; a `snapshot` operation is
+    keyed on the whole snapshot, recorded as `snapshot`, and alone with a
+    `whole_repository` row may read Git; a broad key changes with a file
+    beneath its roots and not with one outside; a `snapshot` profile that
+    names roots is refused; migration and process-exclusive rows are
+    cacheable, managed-process and `host_state` rows are not; no unit of
+    `ci` falls back.
+  - **Checks.** `make generate`; `make lint-markdown`.
+- **The gate** (`p10-7-probe`, `make cache-probe PROBE=unchanged`). The
+  warm-up `check` passes in normal mode, every eligible unit confined. The
+  unchanged `check` takes 45.2 s and re-runs none of its 354 eligible units
+  (332 before): a gain of 16.4 s, over the 15 s gate. Adopted.
+
+  | Unchanged `check` | Graph | Eligible | Re-run |
+  | --- | ---: | ---: | ---: |
+  | Before (`p10-7-probe-base`) | 61.6 s | 332 | 0 |
+  | After (`p10-7-probe`) | 45.2 s | 354 | 0 |
+
+- **What bounds it now.** The critical path is `frontend_install`,
+  `toolchain_drift`, `reference_pack_runtime_boundary` (36 s) and
+  `backend_module_boundary_check`. The next longest units that always run
+  are the other reference-pack check (21 s), `source_generated` (17 s),
+  `public_wrapper_smoke` (16 s) and the four security Go units (11 s to
+  14 s). The two reference-pack checks are fresh only because they cannot
+  run confined; reusing them needs an unenforced key, which this step's
+  risk control excludes. That is G120, for the owner (Section 4).
+
+### 19.16 Browser Cohorts (P10-9, stopped at its spike)
+
+- **The rule the step applies** (19.3, risks by step): a cohort that cannot
+  be confined is not reused. The gate figure from P10-1 (57.5% of the
+  window's change-sets leave every cohort reusable) assumed narrow cohort
+  keys.
+- **What the spike found** (a read of the runner, its reporter, the
+  runtime and the finalizer; no code changed).
+  - **The browser and the stack are already outside the unit.** Playwright
+    connects to a pooled or dedicated renderer over `ws://127.0.0.1`
+    (`apps/web/playwright.shared.config.ts`), started by the Go renderer
+    owner; the server and `vite preview` are a resident the fixture broker
+    starts. On a cache hit the runtime completes the unit at admission and
+    tells the broker the consumer is cached, so a reused cohort would
+    start no stack and borrow no renderer. Neither needs to change.
+  - **The cohort runner reads the whole catalog.** The group CLI
+    (`tools/harness/browser/browser-catalog-group-cli.mjs`) and the
+    Playwright reporter call `loadTestCatalog`, whose selector resolution
+    walks every test source of the checkout. Confined, a cohort could only
+    be keyed on the whole snapshot, and every change-set would re-run every
+    cohort. It also breaks REQ-807's rule that no row runner reads the
+    catalog (G93), which left Playwright bindings without selectors because
+    "a browser group is never reused" (`harnessplan/graph.go`). That is
+    G121.
+  - **The finalizer cannot take a replayed group.** It requires each
+    group's `browser-group-result.json` with this run's renderer borrow
+    and session evidence. A missing result fails the target
+    ("launched browser group is missing required results"), and replaying
+    the file would fail the run-ID checks. A replayed group needs its own
+    entry in `browser_target_result`, a schema change.
+  - **Residents read what the cohort's key must hold.** The renderer image
+    and profile, the contracts and fixtures that spec helpers read
+    (`reference-pack-fixture.mjs`, `incident-bundle.mjs`, `network-flow.mts`,
+    which carry no reads directive), besides the binaries, web bundle and
+    services the candidate closure already holds.
+  - **Two specs change the checkout.** `visual-harness.spec.ts` runs
+    `make build` and sits in an ordinary partition; `restore.spec.ts` runs
+    `go run`. Each needs a reuse exception or its own partition.
+- **Decision.** The step stops; G116 stays open and goes back to the owner
+  with the design below. The remediation the plan approved (D84) did not
+  describe the runner's selection contract or the finalizer's evidence,
+  and both change what a browser target result proves.
+- **The design for a follow-up**, in order, each validated alone:
+  1. **Rows from the plan** (G121). Playwright bindings carry each row's
+     file, project and titles (and scenario IDs); the runtime hands them
+     to the group runner on its standard input, as it does for Vitest;
+     the runner and reporter stop loading the catalog, and the cohort
+     identity is recomputed from the bindings. The specification's G93
+     paragraph then holds for every row runner.
+  2. **Replayed groups.** The finalizer builds a replayed group's entry
+     from its row results and unit result, without renderer or session
+     evidence; `browser_target_result` gains that entry. Release evidence
+     keeps refusing reused roots (AC-172).
+  3. **Keys.** Reads directives on the spec helpers; the renderer profile
+     and image in the cohort key; exceptions for the two specs that change
+     the checkout.
+  4. **The spike proper.** One web-server-backed and one accessibility
+     cohort run confined; then the step's validation (a changed spec
+     re-runs only its cohorts, a changed server file all of them, one
+     unchanged `ci` in normal cache mode).
+- **Validation.** None ran: the step changed nothing. P10-10's unchanged
+  `ci` in normal cache mode is therefore not run (the plan runs it only if
+  P10-9 landed).
+
+### 19.17 Validation and Handoff (P10-10, done)
+
+P10-10 validated Phase 10 under the Section 9 protocol (`CARTULARY_OUTPUT_MODE=ci`,
+basic diagnostics, cache off, sequential) on the Phase 10 tree, uncommitted
+over `c140d8180`, and measured the everyday metric with `make cache-probe`.
+
+- **A web probe first.** The plan asked for a web-leaf probe. The probe
+  registry admitted Go files only, although its marker is a line comment in
+  TypeScript and JavaScript too. `cartulary.harness_cache_probes.v2` admits
+  Go, TypeScript and JavaScript files, and the registry gains `web_leaf`
+  (`apps/web/src/networkFlow/networkFlowImportBinding.ts`, a module one
+  other module imports); REQ-879 and TH-HARNESS-AC-198 say so. The bump
+  edited the schema, its attachment entry and the registry document; no
+  harness code named its ID (A49). Validated on `p10-10-src-schema`,
+  `-src-generated`, `-lint-scripts`, `-cs` (which holds the probe tests)
+  and `-contract`.
+- **Runs.** Every full run passed at its first attempt, and no run of the
+  phase's validation refused a read or retried a service startup.
+
+  | Run | Result | Graph | Notes |
+  | --- | --- | ---: | --- |
+  | `p10-10-check01`, `-check02` | Pass | 428 s, 429 s | 386 units, 1,905 rows; 65 MB roots, 3.3 MB event logs; same graph and source digests |
+  | `p10-10-ci01` | Pass | 1,180 s | 519 units, 2,661 rows; 96 MB root, 7.2 MB event log |
+  | `p10-10-release01` | Pass | 418 s | 26 units, 7 release rows and the SeaweedFS gate; 7.9 MB root |
+
+- **The everyday metric (D55).** `make cache-probe`, normal cache mode, one
+  probe per invocation (below). Each later warm-up re-ran nothing.
+
+  | Probe | Graph | Units re-run | Phase 9 (`p9-8-probe`) |
+  | --- | ---: | ---: | --- |
+  | Unchanged (`p10-10-probe-unchanged`) | 44.8 s | 0 of 354 | 62 s, 0 of 332 |
+  | Leaf module, `internal/app/operator` (`-leaf`) | 163 s | 41 | 169 s, 25 |
+  | Hub module, `internal/modules/assessments` (`-hub`) | 383 s | 166 | 390 s, 148 |
+  | Web leaf, `apps/web/src/networkFlow` (`-web_leaf`) | 140 s | 38 | not measured |
+  | Tooling only, `internal/testutil/harnessplan` | not run | | 63 s, 14 |
+
+  - **Why one probe at a time.** `PROBE=all` refused to start: the tooling
+    probe's file, `harnessplan/impact.go`, holds this phase's uncommitted
+    work, and a probe edits only a file Git holds unchanged. The command
+    was right. The other probes ran one per invocation; after the first,
+    each warm-up was a cache-hit `check` of about 45 s. The tooling probe
+    runs after the commit.
+  - **More units re-run, less wall.** A change now also re-runs the
+    whole-snapshot source checks (about 1 s to 10 s each), so the leaf and
+    hub probes re-run more units than in Phase 9 while their walls are
+    6 s and 7 s shorter: the migration rows they no longer re-run were the
+    long ones.
+  - **The probe files** are unchanged in Git afterwards.
+- **Targets** (19.4).
+
+  | Target | Result |
+  | --- | --- |
+  | Unchanged `check` ≤ 40 s | Not met: 44.8 s. The floor is the two reference-pack checks, which cannot run confined (G120) |
+  | Unchanged `ci` in normal cache mode ≤ 180 s | Not measured: P10-9 stopped at its spike, and the plan runs this only if it landed |
+  | A harness schema bump edits three authored files | Met for a schema nothing refers to (the probe registry: schema, attachment, document); P10-2's trial bump edited four, one of them a schema that embeds the bumped one (19.10) |
+
+- **What Phase 10 leaves.**
+  - **One reuse rule** in REQ-807, stated as a property, with one home for
+    each fact: the owner names an operation's profile, the registry says
+    what a profile holds, the catalog carries a row's reuse exception, and
+    a declaration the planner cannot honor fails planning (19.14).
+  - **Verdicts and owned fixtures are reused**: 16 analysis operations and
+    15 migration or process-exclusive rows; an unchanged `check` is 17 s
+    faster (19.15).
+  - **A `snapshot` strategy** for work that reads the checkout as a whole;
+    `broad_fallback` now means only an unresolved closure, and no unit of
+    `ci` has one (19.15).
+  - **One name per schema** and no schema ID string in harness code
+    (19.10); **one validation style**, the facade removed (19.11); **input
+    types as owner data** (19.12); **the whole pinned Go environment** for
+    every unit and generated Make pins (19.13).
+  - **`cache-impact` v3** with the product window, exclusive cost per
+    origin and candidate closures (19.9).
+- **Open, for the owner.**
+
+  | Item | What it is | Recommendation |
+  | --- | --- | --- |
+  | G120 | The unchanged `check`'s floor: two reference-pack checks that build their own sandboxes (36 s and 21 s) | Decide whether an operation may take a whole-snapshot key unconfined, as a `process_inspection` row does; that would meet the 40 s target |
+  | G116, G121 | Browser cohorts, and the cohort runner's catalog read (19.16) | Take stage 1 (rows from the plan) as its own step: it is a conformance fix whatever is decided about reuse. Then decide on the finalizer's replayed group |
+  | G115, G105 | Per-file Vitest keys stopped at their gate (19.9) | Leave both unless web churn grows |
+  | Tooling probe | Not run on the uncommitted tree | Run `make cache-probe PROBE=tooling` after the commit |
+  | Commit | Phase 10 is uncommitted over `c140d8180` | Commit it; nothing in this phase committed it |
+
+- **Retention, applied.** The owner confirmed the prune on 2026-11-30. It
+  removed the 60 roots the preview had selected (2.1 GiB, all runs of
+  2026-11-25 past the budget, none of them Phase 10 evidence). 29.7 GiB in
+  2,554 roots remain, within the 30 GiB budget, and a second preview
+  removes nothing.
+- **Limits a reader should know.**
+  - **Every key changed in this phase**, more than once. The next `check`
+    in normal cache mode is warm only for the tree as it stands.
+  - **Reused verdicts carry no diagnostics.** A reused analysis publishes
+    its verdict only; the shell check's file list exists only when it runs.
+  - **Two decisions were taken inside steps, and are recorded there**: the
+    reset-characterization row's `host_state` exception, and keeping
+    security-class rows fresh under the rule (19.15).
+  - **One `ci`, not a pair**, as the plan called for; `ci` varies by about
+    ±60 s.
+- **Handoff checklist for the next session.**
+  - Read this section, Section 3 and the open rows of Section 4.
+  - To make a unit reusable, name its profile in the owner (an operation)
+    or let its catalog properties decide (a row); then run it in cold mode,
+    which confines it, before calling it done. A planning error naming the
+    unit is the rule working.
+  - A schema bump edits the schema, its attachment entry and the documents
+    that state its ID; regenerate; no harness code should change.
+  - After a change to closures, the read boundary or unit launch, run
+    `make test-slice SUITE=beyond-check`; after a change to what a run
+    publishes at its end, `make harness-contract SUITE=runtime-boundary`.
+  - Measure the everyday metric with `make cache-probe`; on an uncommitted
+    tree, run the probes whose files are unchanged one at a time.
   - Keep measurement runs sequential, and record every run ID used as
     evidence in Section 11.

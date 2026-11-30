@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { parseStrictJSON, readRetainedArtifactBytes } from "../harness/contract/index.mjs";
+import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 
 // The command adapter resolves caller-supplied paths before moving to an empty
 // working directory. The producer still admits its own closed typed input;

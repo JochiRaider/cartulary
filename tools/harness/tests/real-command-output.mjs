@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { validateRunId } from "../contract/harness-contract.mjs";
 import { readCanonicalUnitEvents } from "../evidence-accounting/index.mjs";
+import validateHarnessRunManifest from "../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import validateHarnessRunSummary from "../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateHarnessTargetSummary from "../contract/generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const maximumJSONBytes = 16 * 1024 * 1024;
@@ -23,7 +29,7 @@ export async function assertRealCommandOutput({ repoRoot, targetName, mode, runR
   assert.equal(path.basename(runRoot), validateRunId(runID));
   const policy = parseStrictJSON(decode(read(repoRoot, "tools/task_surface_manifest.json")))
     .targets.find((entry) => entry.name === targetName);
-  assert.equal(policy?.output_policy?.summary_schema, "cartulary.harness_run_summary.v1");
+  assert.equal(policy?.output_policy?.summary_schema, validateHarnessRunSummary.schemaID);
   assert.equal(stderr.length, 0, `${targetName}: successful stderr must be empty`);
   const output = decode(stdout);
   if (mode === "summary") {
@@ -44,9 +50,9 @@ export async function assertRealCommandOutput({ repoRoot, targetName, mode, runR
     assert.equal(mode, "machine", "closed assertion mode");
     assert.ok(output.startsWith("{") && output.endsWith("}\n"), "machine output must be one object followed by one LF");
   }
-  const manifest = json(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
-  const run = json(runRoot, "run-summary.json", "cartulary.harness_run_summary.v1");
-  const target = json(runRoot, `target-summaries/${targetName}.json`, "cartulary.harness_target_summary.v1");
+  const manifest = json(runRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
+  const run = json(runRoot, "run-summary.json", validateHarnessRunSummary.schemaID);
+  const target = json(runRoot, `target-summaries/${targetName}.json`, validateHarnessTargetSummary.schemaID);
   assert.equal(manifest.run_id, runID, "manifest run identity");
   assert.equal(run.run_id, runID, "summary run identity");
   assert.equal(manifest.target, targetName);
@@ -60,7 +66,7 @@ export async function assertRealCommandOutput({ repoRoot, targetName, mode, runR
   }
   if (mode === "machine") {
     const published = parseStrictJSON(output, "machine stdout");
-    validateSchemaSync("cartulary.harness_run_summary.v1", published);
+    assertSchema(validateHarnessRunSummary, published);
     assert.deepEqual(published, run, "machine output must equal its retained summary");
   }
   // Keep the streaming owner: large valid runs must not become a single string.

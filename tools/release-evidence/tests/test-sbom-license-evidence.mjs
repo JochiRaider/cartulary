@@ -24,6 +24,8 @@ import {
   parseGoModuleGraph,
   parseJSONStream,
 } from "../generate-sbom-license-evidence.mjs";
+import validateGoModules from "../../harness/contract/generated/schema-validators/validateCartularyGoModules.cjs";
+import validateLicenseReport from "../../harness/contract/generated/schema-validators/validateCartularyLicenseReport.cjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 enforcePrivateProcessUmask();
@@ -210,7 +212,7 @@ function moduleFixture(t) {
   }
   mkdirSync(path.join(root, "tools"));
   writeFileSync(path.join(root, "tools/go_modules.json"), JSON.stringify({
-    schema_id: "cartulary.go_modules.v1",
+    schema_id: validateGoModules.schemaID,
     modules: selections.slice(1).map(directory => ({ root: directory, module_path: `${modulePath}/${directory}`, version: "v0.1.0", kind: "reference_pack_producer" })),
   }));
   const manifests = selections.flatMap(directory => ["go.mod", "go.sum"].map(file => path.join(root, directory, file)));
@@ -427,7 +429,7 @@ else throw new Error("unused scanners must not be probed");
   for (const file of [sbomPath, licensePath]) assert.equal(lstatSync(file).mode & 0o777, 0o644);
   const before = [readFileSync(sbomPath, "utf8"), readFileSync(licensePath, "utf8")];
   const [bom, license] = before.map(bytes => JSON.parse(bytes));
-  assert.equal(license.schema_id, "cartulary.license_report.v2");
+  assert.equal(license.schema_id, validateLicenseReport.schemaID);
   assert.equal(bom.metadata.component.properties.find(property => property.name === "cartulary:semantic_input_digest").value, license.semantic_input_digest);
   assert.deepEqual(bom.metadata.tools.components.map(tool => tool.name), ["cartulary-release-inventory-generator", "node", "pnpm", "go"]);
   await assert.rejects(withInventoryWorkspace(ctx => runInventoryCommand(ctx, "failed inventory CLI", process.execPath, [producer], {

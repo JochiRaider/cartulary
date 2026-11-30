@@ -12,16 +12,18 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessruntimeplan"
 )
 
 // PlanSchema is the runtime plan document the planner writes.
-const PlanSchema = "cartulary.harness_runtime_plan.v12"
+const PlanSchema = harnessruntimeplan.ID
 
 // ErrPlan reports invocation facts that do not form a valid plan.
 var ErrPlan = errors.New("invalid harness runtime plan")
 
 const (
-	manifestSchema       = "cartulary.harness_run_manifest.v4"
+	manifestSchema       = harnessrunmanifest.ID
 	sourceSnapshotSchema = "cartulary.source_snapshot_digest.v2"
 	// makeInputSources is always cleared and never forwarded: a unit must not
 	// inherit the enclosing Make invocation's input provenance.
@@ -153,15 +155,14 @@ type SourceInput struct {
 // profile, policy, input digest and dependency closure; an ineligible one
 // names only its reason.
 type CacheFact struct {
-	UnitID                        string  `json:"unit_id"`
-	Eligible                      bool    `json:"eligible"`
-	Reason                        *string `json:"reason"`
-	ProfileID                     *string `json:"profile_id"`
-	Policy                        *string `json:"policy"`
-	InputDigest                   *string `json:"input_digest"`
-	DependencyStrategy            *string `json:"dependency_strategy"`
-	VulnerabilityDatabaseRevision *string `json:"vulnerability_database_revision"`
-	DependencyDigest              *string `json:"dependency_digest"`
+	UnitID             string  `json:"unit_id"`
+	Eligible           bool    `json:"eligible"`
+	Reason             *string `json:"reason"`
+	ProfileID          *string `json:"profile_id"`
+	Policy             *string `json:"policy"`
+	InputDigest        *string `json:"input_digest"`
+	DependencyStrategy *string `json:"dependency_strategy"`
+	DependencyDigest   *string `json:"dependency_digest"`
 }
 
 // Invocation is what one invocation binds into its plan besides the graph.

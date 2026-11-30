@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRowSelectorResolver, discoverRunnerSources, loadSelectedTestRows, playwrightSelection, validatePostgresFixturePolicy } from "../../test-support/owner-fixtures.mjs";
 import { buildSourceSnapshot, loadTestCatalog } from "../index.mjs";
-import { HarnessConfigError } from "../../contract/index.mjs";
+import { HarnessConfigError } from "../../contract/harness-contract.mjs";
 export function assertSourceSnapshotIdentity() {
   const root = mkdtempSync(path.join(tmpdir(), "cartulary-source-identity."));
   const hash = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;

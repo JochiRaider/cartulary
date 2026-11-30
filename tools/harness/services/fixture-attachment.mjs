@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { attachLocalSession, detachLocalBorrower, resolveServiceSessionMode } from "./local-session.mjs";
 import { borrowRuntime } from "../runtime/session-client.mjs";
 import { atomicLocalFile, removePrivateFile, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
-import { parseStrictJSON } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 
 const root = path.resolve(import.meta.dirname,"../../..");
 export function fixtureAttachment(operation, environment = process.env) {

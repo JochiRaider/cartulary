@@ -3,7 +3,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { CommandFailure, createCommandFailureContext, reportCommandFailure } from "../harness/runtime/command-failure.mjs";
-import { publicExitCodeForFailure } from "../harness/contract/index.mjs";
+import { publicExitCodeForFailure } from "../harness/contract/failure-taxonomy.mjs";
 import { createLaunchContext } from "../harness/runtime/launch-context.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { runPrivateCapturedProcess } from "../harness/runtime/private-child-process.mjs";

@@ -3,6 +3,7 @@ package harnessreview
 import (
 	"context"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewaction"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -234,7 +235,7 @@ func TestReviewLifecycle(t *testing.T) {
 	})
 
 	t.Run("compiled_action_crosses_private_command_boundaries", func(t *testing.T) {
-		request := jsonRequest{"schema_id": "cartulary.ui_review_action.v3", "expected_epoch": float64(0), "action": "navigate", "parameters": map[string]any{"path": "/slow"}}
+		request := jsonRequest{"schema_id": uireviewaction.ID, "expected_epoch": float64(0), "action": "navigate", "parameters": map[string]any{"path": "/slow"}}
 		if err := validateCommand("ui-browser", request, nil); err != nil {
 			t.Fatal("action", err)
 		}

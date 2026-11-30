@@ -14,12 +14,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewreceipt"
 )
 
 var publicationStages = []string{"before_intent", "after_intent", "after_seal", "after_pre_scan", "after_detail_purge", "after_extras", "after_terminal", "after_locator", "after_scan", "after_runtime_removal", "before_registry_removal"}
 
 func testTerminalReceipt(l Locator) Receipt {
-	return Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
+	return Receipt{Schema: uireviewreceipt.ID, Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
 }
 func retirePublicationTestOwner(t *testing.T, p *diskPublisher) {
 	t.Helper()

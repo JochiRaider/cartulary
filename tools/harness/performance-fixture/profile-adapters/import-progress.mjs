@@ -1,14 +1,17 @@
 import { fixtureDigest, readPerformanceContract, validateLargeGridTraffic } from "./large-grid.mjs";
+import validatePerformanceImportApplyContract from "../../contract/generated/schema-validators/validateCartularyPerformanceImportApplyContract.cjs";
+import validatePerformanceImportDiscoveryContract from "../../contract/generated/schema-validators/validateCartularyPerformanceImportDiscoveryContract.cjs";
+import validatePerformanceLargeGridContract from "../../contract/generated/schema-validators/validateCartularyPerformanceLargeGridContract.cjs";
 
 export function validateImportProgressObservation(root, profile, observation) {
   const contracts = [
-    ["discovery", readPerformanceContract(root, "contracts/performance/import-discovery.v2.json", "cartulary.performance_import_discovery_contract.v2")],
-    ["apply", readPerformanceContract(root, "contracts/performance/import-apply.v2.json", "cartulary.performance_import_apply_contract.v2")],
+    ["discovery", readPerformanceContract(root, "contracts/performance/import-discovery.v2.json", validatePerformanceImportDiscoveryContract.schemaID)],
+    ["apply", readPerformanceContract(root, "contracts/performance/import-apply.v2.json", validatePerformanceImportApplyContract.schemaID)],
   ];
   const admitted = contracts.find(([, value]) => value.predicates.some(predicate => predicate.predicate_id === observation.predicate_id));
   if (!admitted) throw new Error("Import predicate is not admitted");
   const [purpose, contract] = admitted;
-  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", "cartulary.performance_large_grid_contract.v1");
+  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract.schemaID);
   const predicate = contract.predicates.find(value => value.predicate_id === observation.predicate_id);
   if (!predicate || profile.fixture_profile_id !== contract.fixture_profile_id || observation.fixture_profile_id !== profile.fixture_profile_id ||
       contract.fixture_contract_id !== shared.contract_id || observation.criterion_id !== contract.criterion_id ||

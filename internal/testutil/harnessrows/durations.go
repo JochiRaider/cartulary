@@ -1,9 +1,13 @@
 package harnessrows
 
+import (
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessgotestdurations"
+)
+
 // DurationsSchema identifies the retained test durations document
 // (TH-HARNESS-REQ-869). Durations are diagnostics only and never feed
 // outcomes or scheduling.
-const DurationsSchema = "cartulary.harness_go_test_durations.v1"
+const DurationsSchema = harnessgotestdurations.ID
 
 const (
 	maxDurationTests     = 4096

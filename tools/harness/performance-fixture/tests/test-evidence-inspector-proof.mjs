@@ -2,17 +2,19 @@ import { validateEvidenceInspectorCapabilities } from "../../generated-artifacts
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { validateProfileMeasurementObservation } from "../profile-adapters/index.mjs";
 import test from "node:test";
 import { buildEvidenceInspectorObservation } from "./measurement-observations.mjs";
+import validatePerformanceEvidenceInspectorContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceInspectorContract.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("Evidence inspector contract binds workload and view capabilities", async (t) => {
     const contract = JSON.parse(readFileSync(path.join(root, "contracts/performance/ac045.v3.json"), "utf8"));
     const view = JSON.parse(readFileSync(path.join(root, "contracts/view-schemas/cartulary.view.timeline.v2.json"), "utf8"));
     const policy = JSON.parse(readFileSync(path.join(root, "tools/measurement_policy_owner.json"), "utf8"));
     const validate = (value) => {
-        validateSchemaSync("cartulary.performance_evidence_inspector_contract.v2", value);
+        assertSchema(validatePerformanceEvidenceInspectorContract, value);
         validateEvidenceInspectorCapabilities(value, view, policy);
     };
     validate(contract);

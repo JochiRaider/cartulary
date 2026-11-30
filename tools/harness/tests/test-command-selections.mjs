@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveCommandInputs } from "../contract/index.mjs";
+import { resolveCommandInputs } from "../contract/harness-contract.mjs";
 import { buildOperationSequence, operationBindingNames, readOperationOwner } from "../execution/operations.mjs";
 import { loadExecutionTopology } from "../generated-artifacts/execution-topology.mjs";
 

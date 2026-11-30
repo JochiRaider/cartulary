@@ -1,14 +1,17 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { executionRecordsDigest } from "../runtime/execution-observations.mjs";
+import validateHarnessExecutionIndex from "../contract/generated/schema-validators/validateCartularyHarnessExecutionIndex.cjs";
+import validateHarnessFixtureLease from "../contract/generated/schema-validators/validateCartularyHarnessFixtureLease.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 export function readExecutionIndex(runRoot, run) {
   let index;
   try { index = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "diagnostics/execution-index.json"), { maximum: 24 * 1024 ** 2 }).toString("utf8")); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
-  validateSchemaSync("cartulary.harness_execution_index.v7", index);
+  assertSchema(validateHarnessExecutionIndex, index);
   if (run.manifest.instrumentation.mode === "off") throw new Error("execution evidence requires basic diagnostics");
   for (const key of ["run_id", "source_digest", "graph_digest"]) if (index[key] !== run.manifest[key]) throw new Error("execution identity mismatch");
   if (index.policy_digest !== run.manifest.instrumentation.policy_digest || index.records_digest !== executionRecordsDigest(index.records)) throw new Error("execution digest mismatch");
@@ -55,7 +58,7 @@ export function readExecutionIndex(runRoot, run) {
     if (record.kind === "lease") {
       if (record.ref !== `lease:${record.lease_ref}` || !/^[A-Za-z0-9_.-]+$/u.test(record.lease_ref)) throw new Error("invalid lease identity");
       const lease = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "_shared/fixture-leases", `${record.lease_ref}.json`)).toString("utf8"));
-      validateSchemaSync("cartulary.harness_fixture_lease.v5", lease);
+      assertSchema(validateHarnessFixtureLease, lease);
       if (lease.lease_id !== record.lease_ref || lease.capability !== record.capability || lease.ownership !== record.ownership) throw new Error("canonical lease identity mismatch");
       if (leaseIDs.has(record.lease_ref)) throw new Error("duplicate execution lease");
       leaseIDs.add(record.lease_ref);

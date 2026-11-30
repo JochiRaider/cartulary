@@ -8,6 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessevidencerootmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessretentionpolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessretentionreport"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/releaseevidenceroots"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,9 +26,9 @@ import (
 
 const (
 	// ReportSchema identifies a retention report.
-	ReportSchema = "cartulary.harness_retention_report.v1"
+	ReportSchema = harnessretentionreport.ID
 	// PolicySchema identifies the authored retention policy.
-	PolicySchema = "cartulary.harness_retention_policy.v1"
+	PolicySchema = harnessretentionpolicy.ID
 	// PolicyPath is the authored policy, relative to the repository root.
 	PolicyPath = "tools/harness_retention_policy.json"
 	// ResultsRoot is the registered default results root, relative to the
@@ -162,11 +166,11 @@ func (pins Pins) AddEvidenceRoots(repository, resultsRoot, file string) error {
 	}
 	var named []string
 	switch document.SchemaID {
-	case "cartulary.harness_evidence_root_manifest.v1":
+	case harnessevidencerootmanifest.ID:
 		for _, entry := range document.Entries {
 			named = append(named, entry.RunRoot)
 		}
-	case "cartulary.release_evidence_roots.v2":
+	case releaseevidenceroots.ID:
 		named = []string{document.CI, document.ReleaseCheck, document.ReleaseMeasure}
 	default:
 		return fmt.Errorf("%w: EVIDENCE_ROOTS_FILE is neither an evidence root manifest nor release evidence roots", ErrInput)

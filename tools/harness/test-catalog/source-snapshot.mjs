@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, readlinkSync } from "node:fs";
 import path from "node:path";
 
-import { canonicalJSONString } from "../contract/index.mjs";
+import { canonicalJSONString } from "../contract/semantic-json.mjs";
 import { executableInputPathspec, executableRepositoryPaths, inspectExecutableRepositoryPath, isDocumentationOnlyPath, restrictedExecutableInputRoots } from "./restricted-input-boundary.mjs";
 
 function asciiCompare(left, right) {

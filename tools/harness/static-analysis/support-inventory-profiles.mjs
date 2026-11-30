@@ -2,11 +2,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import validateTestSupportInventory from "../contract/generated/schema-validators/validateCartularyTestSupportInventory.cjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const scriptDir = path.dirname(scriptPath);
 const repoRoot = path.resolve(scriptDir, "../../..");
-const schemaID = "cartulary.test_support_inventory.v1";
+const schemaID = validateTestSupportInventory.schemaID;
 
 function usage() {
   throw new Error(

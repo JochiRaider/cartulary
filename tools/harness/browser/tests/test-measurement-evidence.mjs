@@ -8,6 +8,10 @@ import { activePerformanceFixtureProfile, loadPerformanceFixtureSnapshotRegistry
 import { validateProfileMeasurementObservation } from "../../performance-fixture/profile-adapters/index.mjs";
 import test from "node:test";
 import { measurementContext, measurementObservation, measurementReport } from "./measurement-fixtures.mjs";
+import validateFrontendMeasurementObservation from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateFrontendMeasurementSummary from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementSummary.cjs";
+import validatePerformanceFixtureSnapshot from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
+import validatePerformanceFixtureSnapshotLease from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("observation collection rejects retries duplicate members missing predicates and incomplete samples", async (t) => {
     const { measurementEvidenceRoot, reportPath, collect } = measurementContext(t);
@@ -16,13 +20,13 @@ test("observation collection rejects retries duplicate members missing predicate
     const retried = measurementReport(measurementObservation());
     retried.suites[0].specs[0].tests[0].results[0].retry = 1;
     writeFileSync(reportPath, JSON.stringify(retried));
-    assert.throws(() => collectFrontendMeasurementObservations({ expectedPredicateIDs: ["perf.timeline_summary_selection_down.v1"], observationSchemaID: "cartulary.frontend_measurement_observation.v4", reportPaths: [reportPath], runRoot: measurementEvidenceRoot }), /retried browser measurement/u);
+    assert.throws(() => collectFrontendMeasurementObservations({ expectedPredicateIDs: ["perf.timeline_summary_selection_down.v1"], observationSchemaID: validateFrontendMeasurementObservation.schemaID, reportPaths: [reportPath], runRoot: measurementEvidenceRoot }), /retried browser measurement/u);
     const duplicateAttachment = measurementReport(measurementObservation());
     const attachment = duplicateAttachment.suites[0].specs[0].tests[0].results[0].attachments[0];
     const originalAttachment = Buffer.from(attachment.body, "base64").toString("utf8");
-    attachment.body = Buffer.from(`{"schema_id":"cartulary.frontend_measurement_observation.v4",${originalAttachment.slice(1)}`).toString("base64");
+    attachment.body = Buffer.from(`{"schema_id":"${validateFrontendMeasurementObservation.schemaID}",${originalAttachment.slice(1)}`).toString("base64");
     writeFileSync(reportPath, JSON.stringify(duplicateAttachment));
-    assert.throws(() => collectFrontendMeasurementObservations({ expectedPredicateIDs: ["perf.timeline_summary_selection_down.v1"], observationSchemaID: "cartulary.frontend_measurement_observation.v4", reportPaths: [reportPath], runRoot: measurementEvidenceRoot }), /duplicate/u);
+    assert.throws(() => collectFrontendMeasurementObservations({ expectedPredicateIDs: ["perf.timeline_summary_selection_down.v1"], observationSchemaID: validateFrontendMeasurementObservation.schemaID, reportPaths: [reportPath], runRoot: measurementEvidenceRoot }), /duplicate/u);
     assert.equal(collect(measurementObservation({ outcome: "threshold_failed", threshold_ms: 19 }))[0].outcome, "threshold_failed", "threshold failures must remain valid diagnostic evidence");
     assert.equal(collect(measurementObservation({
         failure_reason: "setup failed",
@@ -99,15 +103,15 @@ test("retained measurement admission binds provenance cleanup and current genera
         },
     }), /inconsistent qualification outcome/u);
     assert.throws(() => collectFinalizedMeasurementSummaries({
-        buildSchemaID: "cartulary.performance_fixture_snapshot.v3",
+        buildSchemaID: validatePerformanceFixtureSnapshot.schemaID,
         objectPopulation: fixtureProfile.object_population,
         expectedPredicateIDs: [
             "perf.timeline_summary_selection_down.v1",
         ],
-        leaseSchemaID: "cartulary.performance_fixture_snapshot_lease.v3",
-        observationSchemaID: "cartulary.frontend_measurement_observation.v4",
+        leaseSchemaID: validatePerformanceFixtureSnapshotLease.schemaID,
+        observationSchemaID: validateFrontendMeasurementObservation.schemaID,
         runRoot: measurementEvidenceRoot,
-        summarySchemaID: "cartulary.frontend_measurement_summary.v5",
+        summarySchemaID: validateFrontendMeasurementSummary.schemaID,
         summaryPaths: [finalizedPath, finalizedPath],
     }), /paths are duplicated/u);
     assert.throws(() => collectFinalized({

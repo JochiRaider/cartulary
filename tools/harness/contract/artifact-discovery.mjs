@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import validateHarnessTargetSummary from "./generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
 
 const rootDefault = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -30,7 +31,7 @@ function candidates(target, root) {
     .map((entry) => {
       const file = path.join(base, entry.name, "target-summaries", `${target}.json`);
       const summary = existsSync(file) ? readJSON(file) : null;
-      if (summary?.schema_id !== "cartulary.harness_target_summary.v1" || summary.target !== target) {
+      if (summary?.schema_id !== validateHarnessTargetSummary.schemaID || summary.target !== target) {
         return null;
       }
       return {
@@ -72,7 +73,7 @@ export function helperArtifactReferences(
     .map((target) => {
       const file = path.join(resultsRoot(root), selectedRun, "target-summaries", `${target}.json`);
       const summary = existsSync(file) ? readJSON(file) : null;
-      if (summary?.schema_id !== "cartulary.harness_target_summary.v1") return null;
+      if (summary?.schema_id !== validateHarnessTargetSummary.schemaID) return null;
       return {
         target,
         latest: rel(root, file),

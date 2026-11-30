@@ -9,7 +9,6 @@ import (
 var (
 	postgresIsolations = []string{"none", "shared", "exclusive"}
 	processIsolations  = []string{"", "exclusive"}
-	cachePolicies      = []string{"none", "same_run", "content_addressed"}
 )
 
 // requiredCapacityPolicies are the capacity rules capture resolves.
@@ -104,9 +103,6 @@ func (in *Inputs) validate() error {
 		}
 		if !resources[unit.ResourceProfileID] {
 			return fail(ownerPath, "%s: unknown resource profile %s", subject, unit.ResourceProfileID)
-		}
-		if !slices.Contains(cachePolicies, unit.CachePolicy) {
-			return fail(ownerPath, "%s: unknown cache policy %q", subject, unit.CachePolicy)
 		}
 		if unit.EstimatedWorkMS <= 0 {
 			return fail(ownerPath, "%s: estimated_work_ms must be positive", subject)
@@ -242,46 +238,57 @@ func (in *Inputs) validate() error {
 			}
 		}
 	}
-	bound := map[string]string{}
+	// One home for each reuse fact (G113): the registry says what a profile
+	// keys on, an operation names its profile in the owner, a runner's rows
+	// take its profile, and a row the rule cannot judge says why in the
+	// catalog.
+	profiles := map[string]CacheProfile{}
+	runners := map[string]string{}
 	for _, profile := range in.Cache.Profiles {
 		source := "cache profile " + profile.ProfileID
-		if _, ok := bound["profile:"+profile.ProfileID]; ok {
+		if _, ok := profiles[profile.ProfileID]; ok {
 			return fail(cacheRegistryPath, "duplicate %s", source)
 		}
-		bound["profile:"+profile.ProfileID] = profile.ProfileID
-		if !slices.Contains([]string{"same_run", "content_addressed"}, profile.Policy) || (profile.DependencyStrategy == "unit_aware") != (profile.UnitInputs != nil) {
-			return fail(cacheRegistryPath, "%s: unknown policy or unit inputs that disagree with its strategy", source)
+		profiles[profile.ProfileID] = profile
+		if !slices.Contains([]string{strategyBroad, strategySnapshot, "unit_aware"}, profile.DependencyStrategy) || (profile.DependencyStrategy == "unit_aware") != (profile.UnitInputs != nil) {
+			return fail(cacheRegistryPath, "%s: unknown strategy or unit inputs that disagree with it", source)
 		}
-		for _, id := range profile.OperationIDs {
-			if _, ok := owner.Operations[id]; !ok {
-				return fail(cacheRegistryPath, "%s binds unknown operation %s", source, id)
-			}
+		if profile.DependencyStrategy == strategySnapshot && len(profile.InputRoots) != 0 {
+			return fail(cacheRegistryPath, "%s: a snapshot profile holds the whole snapshot and names no roots", source)
 		}
-		for i, exception := range profile.RowExceptions {
-			if i > 0 && profile.RowExceptions[i-1].RowID >= exception.RowID {
-				return fail(cacheRegistryPath, "%s: row exceptions must be sorted by row and unique", source)
+		for _, runner := range profile.RunnerTypes {
+			if other, ok := runners[runner]; ok {
+				return fail(cacheRegistryPath, "%s and %s both cover %s rows", source, other, runner)
 			}
-			if row := in.row(exception.RowID); row.RowID == "" || !slices.Contains(profile.RunnerTypes, row.Runner) {
-				return fail(cacheRegistryPath, "%s: row exception %s is not a cataloged row of the profile's runner", source, exception.RowID)
-			}
-			if _, known := rowExceptionReasons[exception.Reason]; !known {
-				return fail(cacheRegistryPath, "%s: row exception %s gives unknown reason %q", source, exception.RowID, exception.Reason)
-			}
-		}
-		for _, key := range append(slices.Clone(profile.OperationIDs), profile.RunnerTypes...) {
-			if other, ok := bound[key]; ok {
-				return fail(cacheRegistryPath, "%s and %s both bind %s", source, other, key)
-			}
-			bound[key] = profile.ProfileID
+			runners[runner] = profile.ProfileID
 		}
 	}
-	policies := map[string]string{}
-	for _, profile := range in.Cache.Profiles {
-		policies[profile.ProfileID] = profile.Policy
-	}
+	named := map[string]bool{}
 	for id, unit := range owner.PolicyUnits {
-		if profile, ok := bound[id]; unit.CachePolicy != "none" && (!ok || policies[profile] != unit.CachePolicy) {
-			return fail(ownerPath, "policy unit %s has cache policy %s but no cache profile with that policy binds it", id, unit.CachePolicy)
+		if unit.CacheProfile == "" {
+			continue
+		}
+		if profile, ok := profiles[unit.CacheProfile]; !ok || len(profile.RunnerTypes) != 0 {
+			return fail(ownerPath, "policy unit %s names cache profile %s, which is no registered operation profile", id, unit.CacheProfile)
+		}
+		named[unit.CacheProfile] = true
+	}
+	// A profile nothing uses states a reuse that never happens.
+	for _, profile := range in.Cache.Profiles {
+		if len(profile.RunnerTypes) == 0 && !named[profile.ProfileID] {
+			return fail(cacheRegistryPath, "cache profile %s binds no runner and no operation names it", profile.ProfileID)
+		}
+	}
+	for _, row := range in.Catalog.Rows {
+		reason := row.ReuseException
+		if reason == "" || reason == reasonHostState {
+			continue
+		}
+		if _, known := rowExceptionReasons[reason]; !known {
+			return fail(catalogRegistryPath, "row %s gives unknown reuse exception %q", row.RowID, reason)
+		}
+		if _, covered := runners[row.Runner]; !covered {
+			return fail(catalogRegistryPath, "row %s states reuse exception %s, but no cache profile covers %s rows", row.RowID, reason, row.Runner)
 		}
 	}
 	for _, builder := range in.Fixtures.Builders {

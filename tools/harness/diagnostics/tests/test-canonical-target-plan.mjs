@@ -5,10 +5,13 @@ import path from "node:path";
 import fs, { writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { createScratch } from "../../test-support/scratch.mjs";
-import { redactionMarker } from "../../contract/index.mjs";
+import { redactionMarker } from "../../contract/harness-contract.mjs";
 import { loadExecutionTopology } from "../../generated-artifacts/execution-topology.mjs";
 import { loadTestCatalog } from "../../test-catalog/index.mjs";
 import { buildTargetPlan, renderTargetPlan } from "../target-plan.mjs";
+import validateHarnessRuntimePlan from "../../contract/generated/schema-validators/validateCartularyHarnessRuntimePlan.cjs";
+import validateHarnessTargetPlan from "../../contract/generated/schema-validators/validateCartularyHarnessTargetPlan.cjs";
+import validateHarnessWorkGraph from "../../contract/generated/schema-validators/validateCartularyHarnessWorkGraph.cjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const digest = (character) => `sha256:${character.repeat(64)}`;
@@ -40,8 +43,8 @@ function stubPlanner(rows) {
   const plan = (args, options) => {
     calls.push({ args, options });
     return {
-      schema_id: "cartulary.harness_runtime_plan.v12",
-      graph: { schema_id: "cartulary.harness_work_graph.v11", graph_digest: digest("d"), units: [operation, runner] },
+      schema_id: validateHarnessRuntimePlan.schemaID,
+      graph: { schema_id: validateHarnessWorkGraph.schemaID, graph_digest: digest("d"), units: [operation, runner] },
       manifest: { capability_snapshot: { cpu_tokens: 4, postgres_lanes: 2, snapshot_digest: digest("e") }, go_worker_budget: 3 },
       projections: {
         "test-slice": { command_id: "cartulary.harness.command.test_slice.v5", unit_ids: [operation.unit_id, runner.unit_id] },
@@ -93,7 +96,7 @@ test("target plans project the Go plan of exactly the supplied inputs and launch
   assert.equal(Object.hasOwn(environment, "SUITE"), false);
   assert.equal(Object.hasOwn(environment, "ROWS"), false);
 
-  assert.equal(targetPlan.schema_id, "cartulary.harness_target_plan.v7");
+  assert.equal(targetPlan.schema_id, validateHarnessTargetPlan.schemaID);
   assert.equal(targetPlan.target, "test-slice");
   assert.equal(targetPlan.command_id, surface.targets.find((entry) => entry.name === "test-slice").command_id);
   assert.equal(targetPlan.inputs.CARTULARY_TEST_SERVICES_SESSION_FILE, redactionMarker());

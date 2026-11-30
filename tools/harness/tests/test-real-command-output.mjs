@@ -4,6 +4,11 @@ import path from "node:path";
 import test from "node:test";
 import { createScratch } from "../test-support/scratch.mjs";
 import { assertInvalidTargetOutput, assertRealCommandOutput } from "./real-command-output.mjs";
+import validateHarnessContractEvidence from "../contract/generated/schema-validators/validateCartularyHarnessContractEvidence.cjs";
+import validateHarnessRunSummary from "../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateHarnessTargetSummary from "../contract/generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
+import validateHarnessUnitEvent from "../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import { capabilitySnapshot, runManifest } from "../test-support/run-documents.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const digest = `sha256:${"a".repeat(64)}`;
@@ -16,28 +21,19 @@ function fixture(t, mode = "machine") {
   const runID = "requested";
   const runRoot = path.join(scratch, runID);
   mkdirSync(path.join(runRoot, "target-summaries"), { recursive: true, mode: 0o700 });
-  const manifest = {
-    schema_id: "cartulary.harness_run_manifest.v4", run_id: runID,
-    command_id: "cartulary.harness.command.source_check.v1", target: "source-check", declared_inputs: { CHECK: "schema" },
-    source_commit: "a".repeat(40), source_state: "dirty", source_digest: digest,
-    toolchain_digest: digest, system_digest: digest, graph_digest: digest,
-    instrumentation: { mode: "off", policy_digest: digest }, cache_mode: "normal", read_boundary: "enforced",
-    started_at: "2026-11-11T00:00:00.000Z", go_worker_budget: 1,
-    capability_snapshot: { schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 1,
-      memory_bytes: 1024, process_slots: 1, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1,
-      object_store_lanes: 1, writable_volume: true, port_lanes: 1,
-      services: {}, sources: {}, snapshot_digest: digest },
-  };
+  const manifest = runManifest({ run_id: runID, command_id: "cartulary.harness.command.source_check.v1", target: "source-check",
+    declared_inputs: { CHECK: "schema" }, cache_mode: "normal", started_at: "2026-11-11T00:00:00.000Z", go_worker_budget: 1,
+    capability_snapshot: capabilitySnapshot({ cpu_tokens: 1, process_slots: 1 }) });
   const run = {
-    schema_id: "cartulary.harness_run_summary.v1", run_id: runID, target: "source-check",
+    schema_id: validateHarnessRunSummary.schemaID, run_id: runID, target: "source-check",
     status: "pass", failure_class: null, failure_reason: null,
     unit_counts: { total: 1, passed: 1, failed: 0, skipped: 0, cancelled: 0 },
     wall_duration_ms: 1, critical_path: [], actual_dependency_critical_path_ms: 0,
     timing_accounting: timing, resource_pressure: {}, cache: {}, artifact_refs: [],
-    contract_evidence: { schema_id: "cartulary.harness_contract_evidence.v1", record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
+    contract_evidence: { schema_id: validateHarnessContractEvidence.schemaID, record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
   };
   const target = {
-    schema_id: "cartulary.harness_target_summary.v1", target: "source-check",
+    schema_id: validateHarnessTargetSummary.schemaID, target: "source-check",
     command_id: "cartulary.harness.command.source_check.v1", status: "pass",
     failure_class: null, failure_reason: null, workload_digest: digest, unit_ids: [],
     inclusive_wall_ms: 1, exclusive_wall_ms: 1, actual_dependency_critical_path_ms: 0,
@@ -49,7 +45,7 @@ function fixture(t, mode = "machine") {
   writeFileSync(path.join(runRoot, "unit-events.ndjson"), [
     { seq: 1, monotonic_ms: 0, event: "run_started", status: "running" },
     { seq: 2, monotonic_ms: 1, event: "run_completed", status: "passed" },
-  ].map((e) => JSON.stringify({ schema_id: "cartulary.harness_unit_event.v5", unit_id: "run",
+  ].map((e) => JSON.stringify({ schema_id: validateHarnessUnitEvent.schemaID, unit_id: "run",
     needs: [], resource_claims: {}, service_dependencies: [], ...e })).join("\n") + "\n", { mode: 0o600 });
   const options = { repoRoot, targetName: "source-check", mode, runRoot, runID,
     stdout: Buffer.from(mode === "machine" ? `${JSON.stringify(run)}\n` :
@@ -92,7 +88,7 @@ for (const [name, mutate] of [
   ["human output", (s) => `[PROGRESS] running\n${s}`],
   ["two objects", (s) => s + s],
   ["duplicate key", (s) => s.replace('{', '{"run_id":"foreign",')],
-  ["schema impostor", () => '{"schema_id":"cartulary.harness_run_summary.v1","target":"source-check","status":"pass"}\n'],
+  ["schema impostor", () => `{"schema_id":"${validateHarnessRunSummary.schemaID}","target":"source-check","status":"pass"}\n`],
   ["foreign identity", (s) => s.replace('"requested"', '"foreign"')],
   ["different retained result", (s) => s.replace('"wall_duration_ms":1', '"wall_duration_ms":2')],
 ]) {

@@ -9,6 +9,8 @@ import { atomicLocalFile } from "../../runtime/secure-local-files.mjs";
 import { auditOwnerEvidence } from "../owner-evidence-audit.mjs";
 import { buildRowResult, buildUnitResult, buildCleanupResults, persistEvidence, writeEvidenceFile } from "./retained-fixture.mjs";
 import { reduceCanonicalUnitIntervals } from "../../evidence-accounting/index.mjs";
+import validateHarnessEvidenceRootManifest from "../../contract/generated/schema-validators/validateCartularyHarnessEvidenceRootManifest.cjs";
+import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const foreign = `sha256:${"b".repeat(64)}`;
@@ -18,7 +20,7 @@ test("owner audit CLI retains explicit inputs after the Make dispatcher consumes
   const root = mkdtempSync(path.join(os.tmpdir(), "cartulary-owner-audit-cli-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const manifestFile = path.join(root, "manifest.json");
-  atomicLocalFile(manifestFile, JSON.stringify({ schema_id: "cartulary.harness_evidence_root_manifest.v1", owner_id: owner, entries: [{ target: "test-slice", run_root: "unused" }] }));
+  atomicLocalFile(manifestFile, JSON.stringify({ schema_id: validateHarnessEvidenceRootManifest.schemaID, owner_id: owner, entries: [{ target: "test-slice", run_root: "unused" }] }));
   const env = { ...process.env, OWNER: owner, EVIDENCE_ROOTS_FILE: manifestFile,
     CARTULARY_MAKE_INPUT_SOURCES: "OWNER=cli EVIDENCE_ROOTS_FILE=cli",
     CARTULARY_TEST_RESULTS_DIR: path.join(root, "results"), CARTULARY_TEST_RUN_ID: "explicit-arguments" };
@@ -57,7 +59,7 @@ function fixture(t, target = "test-slice") {
   const plan = { graph: { graph_digest: digest, units }, projections: { [target]: { command_id: commandID(target), unit_ids: units.map((unit) => unit.unit_id) } } };
   const options = {
     owner, manifestFile: path.join(root, "manifest.json"), sourceDigest: digest,
-    manifest: { schema_id: "cartulary.harness_evidence_root_manifest.v1", owner_id: owner, entries: [{ target, run_root: "run" }] },
+    manifest: { schema_id: validateHarnessEvidenceRootManifest.schemaID, owner_id: owner, entries: [{ target, run_root: "run" }] },
     surface: { targets: ["test-slice", "service-backed-test-slice", "backend-unit", "browser-e2e-measurement"].map((name) => ({ name, command_id: commandID(name), target_class: "public" })) },
     catalog: { rows, test_catalog_digest: digest, verification: { routing_digest: digest } },
     loadPlan: () => ({ plan, units: new Map(plan.graph.units.map((unit) => [unit.unit_id, unit])) }), loadRun: async (requested) => { assert.equal(requested, path.join(root, "run")); return run; },
@@ -195,7 +197,7 @@ test("owner audit accepts cache reuse from canonical events without inventing a 
     const kinds = ["queued", "eligible", "wait_started", "wait_ended",
       ...(index === 0 ? ["cache_hit"] : ["cache_miss", "admitted", "started"]), "completed"];
     for (const kind of kinds) {
-      events.push({ schema_id: "cartulary.harness_unit_event.v5", seq: events.length + 1,
+      events.push({ schema_id: validateHarnessUnitEvent.schemaID, seq: events.length + 1,
         monotonic_ms: index, event: kind, unit_id: unit.unit_id,
         status: kind === "completed" ? "passed" : "pending", needs: [], resource_claims: {}, service_dependencies: [],
         ...(kind === "queued" ? { unit_kind: "runner", row_ids: [f.rows[index].row_id] } : {}),

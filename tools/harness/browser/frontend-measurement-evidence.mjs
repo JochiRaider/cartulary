@@ -3,8 +3,14 @@ import { existsSync, lstatSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { canonicalJSONString, parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { canonicalJSONString } from "../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { readCanonicalUnitEvents } from "../evidence-accounting/index.mjs";
+import validateFrontendMeasurementObservation from "../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateHarnessUnitEventPrefix from "../contract/generated/schema-validators/validateCartularyHarnessUnitEventPrefix.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const forbiddenKey = /^(?:bucket_name|cookie|credential|credentials|database_name|dsn|email|entered_text|password|payload|record_id|runtime_path|secret|session|token|transaction_id|txn_id|user_id)$/iu;
 const reportByteLimit = 32 * 1024 * 1024;
@@ -14,7 +20,7 @@ export function currentUnitEventSource(runRoot) {
   const configured = process.env.CARTULARY_HARNESS_UNIT_EVENT_PREFIX;
   if (configured === undefined) return { file: path.join(runRoot, "unit-events.ndjson") };
   const prefix = parseStrictJSON(configured, "canonical event prefix");
-  validateSchemaSync("cartulary.harness_unit_event_prefix.v1", prefix);
+  assertSchema(validateHarnessUnitEventPrefix, prefix);
   if (prefix.run_id !== process.env.CARTULARY_TEST_RUN_ID) throw new Error("live unit-event prefix belongs to another run");
   if (!path.isAbsolute(prefix.file)) {
     throw new Error("live unit-event staging path must be absolute");
@@ -84,7 +90,7 @@ function rejectSensitiveKeys(value) {
   // Only an independently schema-validated observation admits synthetic IDs.
   // Derive the policy here so collection and retained-artifact validation cannot
   // disagree about either the proof kind or its exact location.
-  const proof = value?.schema_id === "cartulary.frontend_measurement_observation.v4" ? value.predicate_evidence : null;
+  const proof = value?.schema_id === validateFrontendMeasurementObservation.schemaID ? value.predicate_evidence : null;
   const syntheticProof = value?.predicate_id === "perf.evidence_verification.visible_with_cancel.v1" && proof?.kind === "evidence_verification" ? "evidence_verification" : value?.predicate_id === "perf.evidence_inspector.metadata_shell.v2" && proof?.kind === "evidence_inspector" ? "evidence_inspector" : value?.predicate_id === "perf.anchor_stability_under_live_updates.v2" && proof?.kind === "timeline_anchor_trace" ? "anchor" : value?.predicate_id === "perf.timeline_paste_20x5.v2" && proof?.kind === "timeline_paste_20x5" ? "paste" :
     /^perf\.timeline_presence_(?:surface|row|cell)\.rendered\.v1$/u.test(value?.predicate_id ?? "") && proof?.kind === "timeline_presence" ? "presence" :
       /^perf\.timeline_(?:history_entry_rollback|change_set_rollback|row_restore)\.rendered\.v2$/u.test(value?.predicate_id ?? "") && proof?.kind === "timeline_history" ? "history" :

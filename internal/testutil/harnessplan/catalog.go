@@ -2,6 +2,8 @@ package harnessplan
 
 import (
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testfamilymanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testownerregistry"
 	"path"
 	"strings"
 )
@@ -43,6 +45,10 @@ type Row struct {
 	BrowserStateScope     string   `json:"browser_state_scope,omitempty"`
 	EstimatedWorkMS       int64    `json:"estimated_work_ms,omitempty"`
 	Status                string   `json:"status"`
+	// ReuseException says why the reuse rule cannot judge the row from its
+	// other properties (G113): one of the row-exception reasons, or
+	// host_state for a row whose outcome depends on the host or the clock.
+	ReuseException string `json:"reuse_exception,omitempty"`
 }
 
 // Selector names exactly what a row runs. Fields depend on the runner:
@@ -79,7 +85,7 @@ type familyManifest struct {
 
 func loadCatalog(root string) (Catalog, error) {
 	var registry catalogRegistry
-	if err := readDocument(root, catalogRegistryPath, "cartulary.test_owner_registry.v1", &registry); err != nil {
+	if err := readDocument(root, catalogRegistryPath, testownerregistry.ID, &registry); err != nil {
 		return Catalog{}, err
 	}
 	catalog := Catalog{Owners: registry.Owners}
@@ -89,7 +95,7 @@ func loadCatalog(root string) (Catalog, error) {
 			return Catalog{}, fmt.Errorf("%w: %s: owner %s manifest path %q is outside tools/test_families", ErrInput, catalogRegistryPath, owner.OwnerID, owner.ManifestPath)
 		}
 		var family familyManifest
-		if err := readDocument(root, manifest, "cartulary.test_family_manifest.v15", &family); err != nil {
+		if err := readDocument(root, manifest, testfamilymanifest.ID, &family); err != nil {
 			return Catalog{}, err
 		}
 		if family.OwnerID != owner.OwnerID {

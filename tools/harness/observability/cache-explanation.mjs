@@ -2,12 +2,13 @@ import path from "node:path";
 
 import { reduceCanonicalUnitIntervals } from "../evidence-accounting/index.mjs";
 import { readRunPlan } from "./retained-plan.mjs";
+import validateHarnessCacheExplanation from "../contract/generated/schema-validators/validateCartularyHarnessCacheExplanation.cjs";
 
 // Why a run's units missed the cache (G75). The run's retained plan is
 // compared with an earlier run's, unit by unit: both plans hold every eligible
 // unit's dependency closure, so the comparison needs nothing beyond the two run
 // roots. It is advisory: it never gates, never writes and reads no cache record.
-export const cacheExplanationSchemaID = "cartulary.harness_cache_explanation.v2";
+export const cacheExplanationSchemaID = validateHarnessCacheExplanation.schemaID;
 export const maximumExplainedUnits = 20;
 export const maximumExplainedPaths = 20;
 export const maximumExplainedOrigins = 20;

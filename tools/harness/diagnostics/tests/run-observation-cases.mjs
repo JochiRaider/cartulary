@@ -8,8 +8,14 @@ import path from "node:path";
 import test from "node:test";
 import { observeRun, renderObservation, nativeBinary } from "./native-observation.mjs";
 import { liveSnapshotBytes, validateLiveSnapshot } from "../../contract/live-observation.mjs";
-import { validateSchemaSync, validateResultRoot } from "../../contract/index.mjs";
+import { validateResultRoot } from "../../contract/harness-contract.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { atomicLocalFile } from "../../runtime/secure-local-files.mjs";
+import validateHarnessContractEvidence from "../../contract/generated/schema-validators/validateCartularyHarnessContractEvidence.cjs";
+import validateHarnessLiveSnapshot from "../../contract/generated/schema-validators/validateCartularyHarnessLiveSnapshot.cjs";
+import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import { runManifest } from "../../test-support/run-documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const digest = `sha256:${"a".repeat(64)}`;
@@ -22,24 +28,12 @@ function fixture(t, count = 2) {
   mkdirSync(runRoot, { mode: 0o700 });
   // Observation reads unit identities and the graph digest, never the planned graph.
   const graph = { graph_digest: digest, units: Array.from({ length: count }, (_, index) => ({ unit_id: `unit-${String(index).padStart(5, "0")}` })) };
-  const manifest = {
-    schema_id: "cartulary.harness_run_manifest.v4", run_id: "selected", target: "test-slice",
-    command_id: "cartulary.harness.command.test_slice.v1", declared_inputs: {},
-    source_commit: "a".repeat(40), source_state: "dirty", source_digest: digest,
-    toolchain_digest: digest, system_digest: digest, graph_digest: graph.graph_digest,
-    instrumentation: { mode: "off", policy_digest: digest },
-    cache_mode: "normal", read_boundary: "enforced", started_at: "2026-10-09T00:00:00.000Z",
-    go_worker_budget: 2, capability_snapshot: {
-      schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024,
-      process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,
-      writable_volume: true, port_lanes: 1, services: {}, sources: {}, snapshot_digest: digest,
-    },
-  };
+  const manifest = runManifest({ run_id: "selected", graph_digest: graph.graph_digest, cache_mode: "normal" });
   validateSchemaSync(manifest.schema_id, manifest);
   atomicLocalFile(path.join(runRoot, "run-manifest.json"), `${JSON.stringify(manifest)}\n`);
   // Authored reader input, independent of either runtime publisher.
   const publisher = () => {
-    replace({ schema_id: "cartulary.harness_live_snapshot.v3", run_id: manifest.run_id,
+    replace({ schema_id: validateHarnessLiveSnapshot.schemaID, run_id: manifest.run_id,
       public_target: manifest.target, command_id: manifest.command_id, source_digest: digest,
       graph_digest: graph.graph_digest, revision: 1, sampled_at: "2026-10-09T00:00:00.000Z",
       sampled_elapsed_ms: 0, last_transition_seq: 0, publication_mode: "active",
@@ -56,13 +50,13 @@ function fixture(t, count = 2) {
 
 function terminal(f, status = "fail") {
   const summary = {
-    schema_id: "cartulary.harness_run_summary.v1", run_id: f.manifest.run_id, target: f.manifest.target,
+    schema_id: validateHarnessRunSummary.schemaID, run_id: f.manifest.run_id, target: f.manifest.target,
     status, failure_class: status === "fail" ? "product" : null,
     failure_reason: status === "fail" ? "test_assertion_failure" : null,
     unit_counts: { total: 2, passed: status === "pass" ? 2 : 1, failed: status === "fail" ? 1 : 0, skipped: 0, cancelled: 0 },
     wall_duration_ms: 0, critical_path: [], actual_dependency_critical_path_ms: 0,
     timing_accounting: zeroTiming, resource_pressure: {}, cache: {}, artifact_refs: [],
-    contract_evidence: { schema_id: "cartulary.harness_contract_evidence.v1", record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
+    contract_evidence: { schema_id: validateHarnessContractEvidence.schemaID, record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
   };
   atomicLocalFile(path.join(f.runRoot, "run-summary.json"), `${JSON.stringify(summary)}\n`, { replace: true });
 }
@@ -109,7 +103,7 @@ export function registerRunObservationTests() {
     const f = fixture(t); rmSync(path.join(f.runRoot, "run-manifest.json"));
     assert.equal((await observeRun({ resultsDir: f.runRoot })).observation, "not_published");
     const summary = {
-      schema_id: "cartulary.tool_run_summary.v5", target: "lint-scripts",
+      schema_id: validateToolRunSummary.schemaID, target: "lint-scripts",
       command: { cwd: root, argv: ["make", "lint-scripts"], make_target: "lint-scripts", env: {} },
       status: "fail", exit_code: 13, started_at: "2026-10-09T00:00:00Z", completed_at: "2026-10-09T00:00:01Z",
       duration_ms: 1000, output_mode: "summary", result_root: f.parent, run_id: "selected", run_root: f.runRoot,

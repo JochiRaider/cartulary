@@ -1,17 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { repoRoot } from '../../contract/index.mjs';
+import { repoRoot } from "../../contract/harness-contract.mjs";
 import os from 'node:os';
+import validateTestStepSummary from "../../contract/generated/schema-validators/validateCartularyTestStepSummary.cjs";
+import validateTestTargetSummary from "../../contract/generated/schema-validators/validateCartularyTestTargetSummary.cjs";
 export const instant = (ms = 0) => new Date(Date.UTC(2026, 0, 1) + ms).toISOString();
 export function stepSummary(overrides = {}) {
-    return { schema_id: 'cartulary.test_step_summary.v1', target: 'sample', label: 'sample', runner: 'shell',
+    return { schema_id: validateTestStepSummary.schemaID, target: 'sample', label: 'sample', runner: 'shell',
         status: 'pass', start_time: instant(), end_time: instant(1000), accounting_mode: 'actual', counting_mode: 'counted',
         logical_duration_ms: 1000, executed_duration_ms: 1000, wall_duration_ms: 1000,
         counts: { tests: 7, support: 7, failed: 0, non_test: 0, non_test_failed: 0 }, owners: ['sample'], inventory: [], failures: [], ...overrides };
 }
 export function targetSummary(target, { tests = 7, steps = 2, executed = 1000, logical = executed, status = 'pass', ...overrides } = {}) {
-    return { schema_id: 'cartulary.test_target_summary.v4', target, kind: 'leaf', status,
+    return { schema_id: validateTestTargetSummary.schemaID, target, kind: 'leaf', status,
         start_time: instant(), end_time: instant(1000), executed_duration_ms: executed, logical_duration_ms: logical,
         wall_duration_ms: 1000, critical_path_wall_duration_ms: 1000, reused_duration_ms: 0, derived_duration_ms: 0, teardown_duration_ms: 0,
         accounting_modes: { actual: steps, reused: 0, derived: 0 }, counts: { steps, tests, support: tests, failed: 0, non_test: 0, non_test_failed: 0, packages: 1 },

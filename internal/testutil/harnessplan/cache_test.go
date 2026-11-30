@@ -113,17 +113,19 @@ func TestCacheFacts(t *testing.T) {
 		write(relative, content)
 	}
 
-	unitAware := CacheProfile{ProfileID: "test_rows", Policy: "content_addressed", DependencyStrategy: "unit_aware",
+	unitAware := CacheProfile{ProfileID: "test_rows", DependencyStrategy: "unit_aware",
 		InputRoots: []string{"a", "b", "c", "go.mod", "t"}, RunnerTypes: []string{RunnerGo},
 		UnitInputs: &UnitInputs{RunnerPackages: []string{"r"}, ServicePaths: []string{"tools/testservices"}}}
-	frontend := CacheProfile{ProfileID: "vitest_rows", Policy: "content_addressed", DependencyStrategy: "unit_aware",
+	frontend := CacheProfile{ProfileID: "vitest_rows", DependencyStrategy: "unit_aware",
 		InputRoots: []string{"apps", "packages", "scripts"}, RunnerTypes: []string{RunnerVitest},
 		UnitInputs: &UnitInputs{RunnerEntries: []string{"tools/runner/cli.mjs"}}}
-	broad := CacheProfile{ProfileID: "build", Policy: "content_addressed", DependencyStrategy: "broad", InputRoots: []string{"b", "go.mod"}, OperationIDs: []string{"harness.build"}}
-	scan := CacheProfile{ProfileID: "scan", Policy: "content_addressed", DependencyStrategy: "broad", InputRoots: []string{"go.mod"}, OperationIDs: []string{"harness.scan"}, RequiresVulnerabilityDatabaseRevision: true}
+	broad := CacheProfile{ProfileID: "build", DependencyStrategy: "broad", InputRoots: []string{"b", "go.mod"}}
+	scan := CacheProfile{ProfileID: "scan", DependencyStrategy: strategySnapshot}
 	in := &Inputs{
 		GoModules: GoModules{Modules: []GoModule{{Root: "nested", ModulePath: "example.com/m/nested", Version: "v0.1.0"}}},
 		Cache:     CacheRegistry{Profiles: []CacheProfile{unitAware, frontend, broad, scan}},
+		// An operation names its profile in the work-graph owner (G113).
+		Owner: Owner{PolicyUnits: map[string]PolicyUnit{"harness.build": {CacheProfile: "build"}, "harness.scan": {CacheProfile: "scan"}}},
 		Catalog: Catalog{
 			// Both owners have a manifest in the snapshot. No closure below
 			// holds it: a unit's bindings carry what its rows select.
@@ -284,7 +286,7 @@ func TestCacheFacts(t *testing.T) {
 	t.Run("a closure digest is the semantic digest of its document", func(t *testing.T) {
 		source := snapshot()
 		planner := &cachePlanner{source: source, entries: map[int][]byte{}}
-		set := members{0: reached, 2: reached}
+		set := members{first: map[int]originID{0: reached, 2: reached}}
 		metadata := map[string]any{"packages": []string{"a"}}
 		got := planner.digest(strategyGoPackages, metadata, set)
 		want := semanticDigest(map[string]any{"strategy": strategyGoPackages, "metadata": metadata, "entries": []SourceInput{source[0], source[2]}}, "")
@@ -749,7 +751,7 @@ func TestCacheFacts(t *testing.T) {
 			!slices.Equal(paths(snapshot(), confined.Units[buildUnit.ID].Sources), []string{"b/b.go", "b/b_never.go", "b/data/unread.txt", "b/launch.go", "b/sub/sub.go", "go.mod"}) {
 			t.Fatalf("boundary = %+v", confined)
 		}
-		defer func() { in.Cache.Profiles[0].RowExceptions = nil }()
+		defer func() { in.Catalog.Rows[0].ReuseException = "" }()
 
 		// A reason decides the key and the boundary. A whole-repository row
 		// is keyed on the whole snapshot, confined to it, and may read Git's
@@ -760,7 +762,7 @@ func TestCacheFacts(t *testing.T) {
 		for reason, want := range map[string]struct{ confined, git, snapshot bool }{
 			reasonKernelSandbox: {}, reasonProcessInspection: {snapshot: true}, reasonWholeRepository: {confined: true, git: true, snapshot: true},
 		} {
-			in.Cache.Profiles[0].RowExceptions = []RowException{{RowID: "module.probe_owner.unit.a", Reason: reason}}
+			in.Catalog.Rows[0].ReuseException = reason
 			got, facts, inputs := boundary(goUnit, buildUnit)
 			reads, confined := got.Units[goUnit.ID]
 			if confined != want.confined || reads.Git != want.git || got.Units[buildUnit.ID].Git {
@@ -771,7 +773,7 @@ func TestCacheFacts(t *testing.T) {
 			}
 			wantStrategy, wantFiles := strategyGoPackages, len(inputs[*narrow[0].DependencyDigest])
 			if want.snapshot {
-				wantStrategy, wantFiles = strategyBroadFallback, len(snapshot())
+				wantStrategy, wantFiles = strategySnapshot, len(snapshot())
 			}
 			if !facts[0].Eligible || *facts[0].DependencyStrategy != wantStrategy || len(inputs[*facts[0].DependencyDigest]) != wantFiles {
 				t.Fatalf("%s: fact = %+v with %d files", reason, facts[0], len(inputs[*facts[0].DependencyDigest]))
@@ -784,7 +786,7 @@ func TestCacheFacts(t *testing.T) {
 		}
 		// Any file of the snapshot changes a whole-snapshot key, also one
 		// outside the profile's registered roots.
-		in.Cache.Profiles[0].RowExceptions = []RowException{{RowID: "module.probe_owner.unit.a", Reason: reasonWholeRepository}}
+		in.Catalog.Rows[0].ReuseException = reasonWholeRepository
 		write("configs/app.json", "{\"changed\":true}\n")
 		defer write("configs/app.json", files["configs/app.json"])
 		_, changed, _ := boundary(goUnit, buildUnit)
@@ -794,7 +796,7 @@ func TestCacheFacts(t *testing.T) {
 
 		// The registered roots reached for different reasons are different
 		// closure identities, also when one planner resolves both.
-		in.Cache.Profiles[0].RowExceptions = nil
+		in.Catalog.Rows[0].ReuseException = ""
 		unknown := &Unit{ID: "go:unknown", CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: "module.probe_owner.unit.absent", Runner: RunnerGo}},
 			EvidenceOutputs: []string{"rows/module.probe_owner.unit.absent.json"}, SemanticDigest: "sha256:" + digest("go:unknown")}
 		fallback, inputs, err := facts(unknown, buildUnit)
@@ -807,23 +809,62 @@ func TestCacheFacts(t *testing.T) {
 		}
 	})
 
-	t.Run("eligibility follows policy, outputs and freshness", func(t *testing.T) {
-		policyNone := &Unit{ID: "operation:harness.none", CachePolicy: "none"}
-		noOutputs := &Unit{ID: "operation:harness.build", CachePolicy: "content_addressed", EvidenceOutputs: []string{"unit-results/x.json"}}
-		freshOutputs := &Unit{ID: "operation:harness.build", CachePolicy: "content_addressed", ArtifactOutputs: artifact, EvidenceOutputs: []string{"report/summary.json"}}
-		scanUnit := &Unit{ID: "operation:harness.scan", CachePolicy: "content_addressed", ArtifactOutputs: []ArtifactOutput{{ProducerIdentity: "operation:harness.scan"}}}
-		for want, unit := range map[string]*Unit{"policy_none": policyNone, "reusable_outputs_incomplete": noOutputs, "fresh_outputs_incomplete": freshOutputs, "freshness_unknown": scanUnit} {
-			facts, _, err := facts(unit)
-			if err != nil || facts[0].Eligible || *facts[0].Reason != want || facts[0].InputDigest != nil {
-				t.Errorf("%s: %+v, %v", want, facts, err)
+	t.Run("a snapshot profile keys its operations on the whole snapshot and lets them ask Git", func(t *testing.T) {
+		scanUnit := &Unit{ID: "operation:harness.scan", CachePolicy: "content_addressed", EvidenceOutputs: []string{"unit-results/operation-harness.scan.json"}}
+		verdict := &Unit{ID: "operation:harness.build", CachePolicy: "content_addressed", EvidenceOutputs: []string{"unit-results/operation-harness.build.json"}}
+		graph := &Graph{Units: map[string]*Unit{scanUnit.ID: scanUnit, verdict.ID: verdict}}
+		plan := func() ([]CacheFact, ReadBoundary) {
+			t.Helper()
+			computed, found, err := cacheFacts(root, in, graph, snapshot(), CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: processGoTool(t)}, false)
+			if err != nil {
+				t.Fatal(err)
 			}
+			return computed, readBoundary(in, graph, computed, found.inputs, found.unkeyed, nil)
+		}
+		computed, reads := plan()
+		build, scanned := computed[0], computed[1]
+		if !scanned.Eligible || *scanned.DependencyStrategy != strategySnapshot || len(reads.Units[scanUnit.ID].Sources) != len(snapshot()) || !reads.Units[scanUnit.ID].Git {
+			t.Fatalf("snapshot operation: fact %+v, reads %d files, git %t", scanned, len(reads.Units[scanUnit.ID].Sources), reads.Units[scanUnit.ID].Git)
+		}
+		if !build.Eligible || *build.DependencyStrategy != strategyBroad || reads.Units[verdict.ID].Git {
+			t.Fatalf("broad operation: fact %+v, git %t", build, reads.Units[verdict.ID].Git)
+		}
+		// A file outside the broad profile's roots changes the snapshot key
+		// and not the broad one; a file beneath them changes both.
+		write("configs/app.json", "{\"scanned\":true}\n")
+		outside, _ := plan()
+		write("configs/app.json", files["configs/app.json"])
+		write("b/data/unread.txt", "scanned\n")
+		beneath, _ := plan()
+		write("b/data/unread.txt", files["b/data/unread.txt"])
+		if *outside[0].InputDigest != *build.InputDigest || *outside[1].InputDigest == *scanned.InputDigest ||
+			*beneath[0].InputDigest == *build.InputDigest || *beneath[1].InputDigest == *scanned.InputDigest {
+			t.Fatal("a whole-snapshot or broad key ignored a change it holds, or held one it does not")
+		}
+	})
+
+	t.Run("eligibility follows the named profile, and a profile the unit cannot honor fails planning", func(t *testing.T) {
+		policyNone := &Unit{ID: "operation:harness.none", CachePolicy: "none"}
+		if facts, _, err := facts(policyNone); err != nil || facts[0].Eligible || *facts[0].Reason != "policy_none" || facts[0].InputDigest != nil {
+			t.Errorf("policy none: %+v, %v", facts, err)
+		}
+		// A verdict is a reusable output (G114): an operation that names a
+		// profile and declares nothing else replays it. No silent refusal
+		// (G113): one that publishes something fresh is an authoring error.
+		verdict := &Unit{ID: "operation:harness.build", CachePolicy: "content_addressed", EvidenceOutputs: []string{"unit-results/x.json"}}
+		if facts, _, err := facts(verdict); err != nil || !facts[0].Eligible || *facts[0].DependencyStrategy != strategyBroad {
+			t.Errorf("verdict-only operation: %+v, %v", facts, err)
+		}
+		freshOutputs := &Unit{ID: "operation:harness.build", CachePolicy: "content_addressed", ArtifactOutputs: artifact, EvidenceOutputs: []string{"report/summary.json"}}
+		if _, _, err := facts(freshOutputs); !errors.Is(err, ErrInput) {
+			t.Errorf("a fresh output: %v, want a planning error", err)
 		}
 		built, inputs, err := facts(buildUnit)
 		if err != nil || !built[0].Eligible || *built[0].DependencyStrategy != strategyBroad ||
 			!slices.Equal(paths(snapshot(), inputs[*built[0].DependencyDigest]), []string{"b/b.go", "b/b_never.go", "b/data/unread.txt", "b/launch.go", "b/sub/sub.go", "go.mod"}) {
 			t.Fatalf("broad operation fact = %+v, %v", built, err)
 		}
-		if _, _, err := facts(&Unit{ID: "operation:harness.unbound", CachePolicy: "same_run", ArtifactOutputs: artifact}); !errors.Is(err, ErrInput) {
+		if _, _, err := facts(&Unit{ID: "operation:harness.unbound", CachePolicy: "content_addressed", ArtifactOutputs: artifact}); !errors.Is(err, ErrInput) {
 			t.Fatalf("a cacheable unit without a profile: %v", err)
 		}
 	})
@@ -840,8 +881,10 @@ func TestRowCachePolicy(t *testing.T) {
 		{"a Go row on its own generation", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "postgres_dedicated", ServiceDependencies: []string{"object_store", "postgres"}}, "content_addressed"},
 		{"a Go row in a shared-generation transaction", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "postgres_transaction", ServiceDependencies: []string{"postgres"}}, "content_addressed"},
 		{"a Go row on its own object-store namespace", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "object_store_namespace", ServiceDependencies: []string{"object_store"}}, "content_addressed"},
-		{"a migration row", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "postgres_migration", ServiceDependencies: []string{"postgres"}}, "none"},
-		{"a process-exclusive row", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "postgres_dedicated", ServiceDependencies: []string{"postgres"}, ProcessIsolation: "exclusive"}, "none"},
+		{"a migration row on its own scratch database", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "postgres_migration", ServiceDependencies: []string{"postgres"}}, "content_addressed"},
+		{"a process-exclusive row", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "postgres_dedicated", ServiceDependencies: []string{"postgres"}, ProcessIsolation: "exclusive"}, "content_addressed"},
+		{"a managed-process row", Row{Runner: RunnerGo, EvidenceClass: "integration", FixtureCapability: "managed_process", ServiceDependencies: []string{"postgres"}}, "none"},
+		{"a host-state row", Row{Runner: RunnerGo, EvidenceClass: "unit", FixtureCapability: "none", ReuseException: reasonHostState}, "none"},
 		{"a security row", Row{Runner: RunnerGo, EvidenceClass: "security", FixtureCapability: "postgres_dedicated", ServiceDependencies: []string{"postgres"}}, "none"},
 		{"a measurement row", Row{Runner: RunnerGo, EvidenceClass: "measurement", FixtureCapability: "none"}, "none"},
 		{"a Playwright row", Row{Runner: RunnerPlaywright, EvidenceClass: "browser", FixtureCapability: "browser_stack"}, "none"},

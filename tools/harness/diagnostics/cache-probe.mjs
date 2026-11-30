@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import validateHarnessCacheProbes from "../contract/generated/schema-validators/validateCartularyHarnessCacheProbes.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-import { validateSchemaSync } from "../contract/index.mjs";
 
 // The everyday probes (TH-HARNESS-REQ-879). The everyday metric is what a
 // check costs after one localized change, measured the same way each time: a
@@ -35,12 +36,13 @@ export const gitView = Object.freeze({
 });
 
 /**
- * The registered probes, in order. Each probe file is a tracked Go file of
- * the checkout that ends with a newline, and no two probes share an ID.
+ * The registered probes, in order. Each probe file is a tracked Go,
+ * TypeScript or JavaScript file of the checkout, whose line comment the probe
+ * marker is, that ends with a newline; no two probes share an ID.
  */
 export function loadProbes(root, { git = gitView } = {}) {
   const registry = JSON.parse(readFileSync(path.join(root, probeRegistryPath), "utf8"));
-  validateSchemaSync("cartulary.harness_cache_probes.v1", registry);
+  assertSchema(validateHarnessCacheProbes, registry);
   const ids = new Set();
   for (const probe of registry.probes) {
     if (probe.probe_id === warmUp || probe.probe_id === "all" || ids.has(probe.probe_id)) throw new Error(`${probeRegistryPath}: probe ${probe.probe_id} is reserved or repeated`);

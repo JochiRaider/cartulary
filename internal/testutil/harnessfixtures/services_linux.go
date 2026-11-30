@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
@@ -130,7 +131,7 @@ func (p *Production) services(ctx context.Context, request Request) (*Suite, err
 	bound := *suite
 	bound.Environment = maps.Clone(suite.Environment)
 	bound.ResourceRefs = append(slices.Clone(suite.ResourceRefs), objects.ResourceRef)
-	proof, err := readObject(suite.LeaseFile, "cartulary.test_services.lease.v3", 1048576)
+	proof, err := readObject(suite.LeaseFile, testserviceslease.ID, 1048576)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +171,7 @@ func composeServiceBinding(suite, objects *Suite, proof map[string]any) error {
 	if objects == nil {
 		return nil
 	}
-	objectProof, err := readObject(objects.LeaseFile, "cartulary.test_services.lease.v3", 1048576)
+	objectProof, err := readObject(objects.LeaseFile, testserviceslease.ID, 1048576)
 	if err != nil {
 		return err
 	}
@@ -188,7 +189,7 @@ func composeServiceBinding(suite, objects *Suite, proof map[string]any) error {
 	binding["mode"], binding["ownership_mode"] = "attach", "attach"
 	binding["resources"] = append(slices.Clone(proof["resources"].([]any)), objectResources...)
 	file := filepath.Join(filepath.Dir(suite.LeaseFile), "binding-lease.json")
-	if err := privateJSON(file, "cartulary.test_services.lease.v3", binding, false); err != nil {
+	if err := privateJSON(file, testserviceslease.ID, binding, false); err != nil {
 		return err
 	}
 	maps.Copy(suite.Environment, objectStoreBindings(objects.Environment))

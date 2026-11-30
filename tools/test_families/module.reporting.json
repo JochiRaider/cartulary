@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.test_family_manifest.v15",
+  "schema_id": "cartulary.test_family_manifest.v16",
   "owner_id": "module.reporting",
   "rows": [
     {
@@ -408,7 +408,8 @@
       "preparation_operations": [
         "harness.build_report_renderer"
       ],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "kernel_sandbox"
     },
     {
       "row_id": "module.reporting.integration.renderer_mermaid",
@@ -468,7 +469,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "standard",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "kernel_sandbox"
     },
     {
       "row_id": "module.reporting.integration.renderer_slidev",
@@ -534,7 +536,8 @@
         "harness.frontend_install",
         "harness.playwright_install"
       ],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "kernel_sandbox"
     },
     {
       "row_id": "module.reporting.integration.renderer_stage_execution",

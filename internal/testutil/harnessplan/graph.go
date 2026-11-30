@@ -10,10 +10,11 @@ import (
 	"slices"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessworkgraph"
 )
 
 // GraphSchema is the work-graph document the planner writes.
-const GraphSchema = "cartulary.harness_work_graph.v11"
+const GraphSchema = harnessworkgraph.ID
 
 // Graph is a compiled work graph: units keyed by ID, every need resolved
 // inside the graph.

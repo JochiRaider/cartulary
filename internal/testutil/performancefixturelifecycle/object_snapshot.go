@@ -16,11 +16,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixtureobjects"
 	"golang.org/x/sync/errgroup"
 )
 
 const (
-	objectSnapshotSchema           = "cartulary.performance_fixture_objects.v1"
+	objectSnapshotSchema           = performancefixtureobjects.ID
 	objectSnapshotFile             = "object-snapshot.json"
 	objectSnapshotDirectory        = "objects"
 	maxSnapshotManifestBytes       = 16 << 20

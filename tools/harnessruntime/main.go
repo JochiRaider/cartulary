@@ -215,20 +215,23 @@ func run() int {
 			return 2
 		}
 		var planArgs []string
-		var pathsFile, revisions string
+		var changes harnessruntime.ImpactChanges
 		for i := 2; i < len(os.Args); i++ {
 			switch {
 			case os.Args[i] == "--paths-file" && i+1 < len(os.Args):
 				i++
-				pathsFile = os.Args[i]
+				changes.PathsFile = os.Args[i]
 			case os.Args[i] == "--range" && i+1 < len(os.Args):
 				i++
-				revisions = os.Args[i]
+				changes.Range = os.Args[i]
+			case os.Args[i] == "--window" && i+1 < len(os.Args):
+				i++
+				changes.Window = os.Args[i]
 			default:
 				planArgs = append(planArgs, os.Args[i])
 			}
 		}
-		report, err := harnessruntime.ImpactInvocation(root, planArgs, os.Environ(), pathsFile, revisions)
+		report, err := harnessruntime.ImpactInvocation(root, planArgs, os.Environ(), changes)
 		if err != nil {
 			for _, line := range harnessruntime.PreparationDiagnosticLines(err) {
 				fmt.Fprintln(os.Stderr, line)

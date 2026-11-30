@@ -1,7 +1,9 @@
-import { validateSchemaSync } from "./schema-registry.mjs";
+import validateHarnessLiveSnapshot from "./generated/schema-validators/validateCartularyHarnessLiveSnapshot.cjs";
+import validateHarnessRunObservation from "./generated/schema-validators/validateCartularyHarnessRunObservation.cjs";
+import { assertSchema } from "./schema-validation.mjs";
 
-export const liveSnapshotSchema = "cartulary.harness_live_snapshot.v3";
-export const runObservationSchema = "cartulary.harness_run_observation.v3";
+export const liveSnapshotSchema = validateHarnessLiveSnapshot.schemaID;
+export const runObservationSchema = validateHarnessRunObservation.schemaID;
 export const liveSnapshotBytes = 16 * 1024 * 1024;
 export const observationBytes = 64 * 1024;
 export const observationListLimit = 16;
@@ -23,7 +25,7 @@ function sortedUnique(values) {
 }
 
 export function validateLiveSnapshot(snapshot, manifest) {
-  validateSchemaSync(liveSnapshotSchema, snapshot);
+  assertSchema(validateHarnessLiveSnapshot, snapshot);
   for (const [key, value] of Object.entries(manifestObservationIdentity(manifest))) {
     if (snapshot[key] !== value) throw new Error("live snapshot identity does not match manifest");
   }

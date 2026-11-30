@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { validateSchemaSync } from "../../contract/index.mjs";
 import { scannerFixture, authoredPackages, discoveryArgs, assertToolEnvironment, assertPrivateArtifacts } from "./go-scanner-fixtures.mjs";
+import validateGovulncheckFindings from "../../contract/generated/schema-validators/validateCartularyGovulncheckFindings.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 const config = { config: { protocol_version: "v1.0.0", scanner_name: "govulncheck", scanner_version: "fixture", scan_level: "symbol", scan_mode: "source" } };
 const finding = { finding: { osv: "GO-2099-0001", fixed_version: "v1.2.3", trace: [{ module: "example.com/vulnerable", version: "v1.2.2", package: "example.com/vulnerable", function: "Explode" }] } };
@@ -25,7 +26,7 @@ test("Govulncheck uses authored discovery roots and forwards the database as one
   // The unit's CPU claim bounds discovery and the scan.
   assert.deepEqual([fixture.calls("go")[0].env.GOMAXPROCS, fixture.calls()[0].env.GOMAXPROCS], ["4", "4"]);
   const summary = fixture.readJSON("artifacts/govulncheck-findings.json");
-  validateSchemaSync("cartulary.govulncheck_findings.v1", summary);
+  assertSchema(validateGovulncheckFindings, summary);
   assert.equal(summary.status, "pass");
   assert.equal(summary.counts.finding_count, 0);
   assert.equal(summary.counts.raw_event_count, 4);
@@ -38,7 +39,7 @@ test("Govulncheck publishes schema-valid symbol findings with private modes", (t
   const child = fixture.invoke("go-govulncheck");
   assert.equal(child.status, 1, child.stderr);
   const summary = fixture.readJSON("artifacts/govulncheck-findings.json");
-  validateSchemaSync("cartulary.govulncheck_findings.v1", summary);
+  assertSchema(validateGovulncheckFindings, summary);
   assert.equal(summary.status, "fail");
   assert.equal(summary.counts.blocking_count, 1);
   assert.deepEqual(summary.counts.reachability, { module: 0, package: 0, symbol: 1 });

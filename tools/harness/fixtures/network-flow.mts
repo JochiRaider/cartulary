@@ -31,9 +31,9 @@ const require = createRequire(import.meta.url);
 // names. The registry of every validator is not named here
 // (TH-HARNESS-REQ-807).
 type Validator = ((value: unknown) => boolean) & { schemaID: string };
-const validateManifest = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureManifestV2.cjs") as Validator;
-const validateScenario = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureScenarioV2.cjs") as Validator;
-const validateSummary = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureExecutionV1.cjs") as Validator;
+const validateManifest = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureManifest.cjs") as Validator;
+const validateScenario = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureScenario.cjs") as Validator;
+const validateSummary = require("../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureExecution.cjs") as Validator;
 const fixturePattern = /^NF-FIX-[0-9]{3}-[a-z0-9][a-z0-9-]*$/u;
 const segmentPattern = /^[A-Za-z0-9._@+-]+$/u;
 

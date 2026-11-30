@@ -3,8 +3,8 @@ import path from "node:path";
 import { borrowRuntime } from "./session-client.mjs";
 import { atomicLocalFile, readImmutableLocalFile, readReplacedLocalFile } from "./secure-local-files.mjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateExecutionRecord from "../contract/generated/schema-validators/validateCartularyHarnessExecutionRecordV2.cjs";
-import validatePrivateLaunchObservation from "../contract/generated/schema-validators/validateCartularyHarnessPrivateLaunchObservationV2.cjs";
+import validateExecutionRecord from "../contract/generated/schema-validators/validateCartularyHarnessExecutionRecord.cjs";
+import validatePrivateLaunchObservation from "../contract/generated/schema-validators/validateCartularyHarnessPrivateLaunchObservation.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 
 export const executionEnabledKey = "CARTULARY_HARNESS_EXECUTION_ENABLED";

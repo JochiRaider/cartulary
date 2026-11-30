@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { readImmutableLocalChunks, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
+import validateHarnessResourceIndex from "../contract/generated/schema-validators/validateCartularyHarnessResourceIndex.cjs";
+import validateHarnessResourceSample from "../contract/generated/schema-validators/validateCartularyHarnessResourceSample.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 // Callback state is provisional until this function returns after digest closure.
 // The facade exposes no partial aggregate when validation fails.
@@ -9,7 +12,7 @@ export function readResourceObservations(runRoot, run, consumeObservation, execu
   let index;
   try { index = parseStrictJSON(readImmutableLocalFile(path.join(runRoot, "diagnostics/resource-index.json"), { maximum: 4 * 1024 ** 2 }).toString("utf8")); }
   catch (error) { if (error.code === "ENOENT") return { availability: "not_observed", mode: run.manifest.instrumentation.mode }; throw error; }
-  validateSchemaSync("cartulary.harness_resource_index.v3", index);
+  assertSchema(validateHarnessResourceIndex, index);
   for (const key of ["run_id", "source_digest", "graph_digest"]) if (index[key] !== run.manifest[key]) throw new Error("resource identity mismatch");
   if (index.policy_digest !== run.manifest.instrumentation.policy_digest) throw new Error("resource policy mismatch");
   const identities = [...index.processes, ...index.containers.identities];
@@ -35,7 +38,7 @@ export function readResourceObservations(runRoot, run, consumeObservation, execu
   const consume = (line) => {
     if (!line || Buffer.byteLength(line) > 65536) throw new Error("invalid resource record length");
     const record = parseStrictJSON(line);
-    validateSchemaSync("cartulary.harness_resource_sample.v2", record);
+    assertSchema(validateHarnessResourceSample, record);
     if (record.availability !== "available" && Object.keys(record.metrics).length) throw new Error("unavailable scope contains measurements");
     if (record.seq !== ++sequence || record.elapsed_ms < previousTime) throw new Error("invalid resource ordering");
     previousTime = record.elapsed_ms;

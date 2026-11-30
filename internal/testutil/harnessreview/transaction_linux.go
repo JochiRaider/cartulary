@@ -13,6 +13,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupresults"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewsession"
 )
 
 // Publication is a durable transaction. Progress is a recovery aid, never
@@ -82,7 +84,7 @@ func (p *diskPublisher) validateIntent() error {
 		}
 		switch extra.Path {
 		case "cleanup-results.json":
-			if harnessschema.Validate("cartulary.harness_cleanup_results.v2", value) != nil {
+			if harnessschema.Validate(harnesscleanupresults.ID, value) != nil {
 				return failure("invalid_artifact")
 			}
 		case "review-session.json":
@@ -128,7 +130,7 @@ func publishMatching(file string, data []byte, mutable func([]byte) bool) error 
 
 func (p *diskPublisher) mutableLocator(data []byte) bool {
 	value, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate("cartulary.ui_review_session.v1", value) != nil {
+	if err != nil || harnessschema.Validate(uireviewsession.ID, value) != nil {
 		return false
 	}
 	var prior Locator

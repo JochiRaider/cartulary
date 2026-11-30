@@ -12,6 +12,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessdiag"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessresourceindex"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessresourcesample"
 )
 
 type policy map[string]float64
@@ -60,9 +62,9 @@ func (s *resourceStore) append(record object) error {
 	if s.failed {
 		return fmt.Errorf("resource writer failed")
 	}
-	record["schema_id"] = "cartulary.harness_resource_sample.v2"
+	record["schema_id"] = harnessresourcesample.ID
 	record["seq"] = s.samples + 1
-	data, err := encodeValidated("cartulary.harness_resource_sample.v2", record)
+	data, err := encodeValidated(harnessresourcesample.ID, record)
 	if err != nil {
 		return err
 	}
@@ -114,7 +116,7 @@ func (s *resourceStore) finish(facts object, start time.Time) error {
 	observer := facts["observer"].(object)
 	observer["write_bytes"] = s.bytes
 	observer["shutdown_ms"] = float64(time.Since(start)) / float64(time.Millisecond)
-	data, err := encodeValidated("cartulary.harness_resource_index.v3", facts)
+	data, err := encodeValidated(harnessresourceindex.ID, facts)
 	if err != nil {
 		return err
 	}

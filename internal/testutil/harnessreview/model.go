@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewcommandresult"
 )
 
 type failureMapping struct {
@@ -163,7 +164,7 @@ func commandID(command string) string {
 	return "cartulary.harness.command." + strings.ReplaceAll(command, "-", "_") + ".v1"
 }
 func result(command string) Result {
-	return Result{Schema: "cartulary.ui_review_command_result.v2", Command: commandID(command), Status: "ok", Failures: []Failure{}, Private: []PrivateReference{}}
+	return Result{Schema: uireviewcommandresult.ID, Command: commandID(command), Status: "ok", Failures: []Failure{}, Private: []PrivateReference{}}
 }
 func errorResult(command string, err error) Result {
 	v := result(command)

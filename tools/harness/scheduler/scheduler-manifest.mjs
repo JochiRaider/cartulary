@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
+import validateSchedulerManifest from "../contract/generated/schema-validators/validateCartularySchedulerManifest.cjs";
 
-const schemaID = "cartulary.scheduler_manifest.v3";
+const schemaID = validateSchedulerManifest.schemaID;
 
 export function validateSchedulerManifestShape(fileOrValue) {
   const value =

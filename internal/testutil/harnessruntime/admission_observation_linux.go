@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesshostadmissionrecord"
 )
 
 type admissionSection struct {
@@ -33,7 +34,7 @@ func (s *executionSession) admission(value harnessadmission.Observation) {
 	if a.last == nil {
 		a.last = map[string]int{}
 	}
-	encoded, err := documentBytes("cartulary.harness_host_admission_record.v4", value)
+	encoded, err := documentBytes(harnesshostadmissionrecord.ID, value)
 	if err != nil || len(encoded) > s.limit("maximum_record_bytes") {
 		a.partial = true
 		a.omissions++

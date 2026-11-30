@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { validateSchemaSync } from "../../contract/index.mjs";
 import { validateInspectorFieldLayouts } from "../design-presentation/design-presentation.mjs";
+import validateDesignPresentation from "../../contract/generated/schema-validators/validateCartularyDesignPresentation.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 test("inspector presentation v2 rejects invalid authored field layouts", () => {
   const root = path.resolve(import.meta.dirname, "../../../..");
   const presentation = JSON.parse(readFileSync(path.join(root, "contracts/design/presentation.v2.json"), "utf8"));
   const layouts = presentation.inspector.field_layout_overrides;
   const viewSchemas = path.join(root, "contracts/view-schemas");
-  validateSchemaSync("cartulary.design_presentation.v2", presentation);
+  assertSchema(validateDesignPresentation, presentation);
   validateInspectorFieldLayouts(layouts, viewSchemas);
   for (const candidate of [
     [...layouts, { ...layouts[0], layout: "narrative" }],
@@ -20,5 +21,5 @@ test("inspector presentation v2 rejects invalid authored field layouts", () => {
     assert.throws(() => validateInspectorFieldLayouts(candidate, viewSchemas));
   const unknownLayout = structuredClone(presentation);
   unknownLayout.inspector.field_layout_overrides[0].layout = "unknown";
-  assert.throws(() => validateSchemaSync("cartulary.design_presentation.v2", unknownLayout));
+  assert.throws(() => assertSchema(validateDesignPresentation, unknownLayout));
 });

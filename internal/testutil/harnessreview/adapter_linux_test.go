@@ -20,6 +20,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreviewadapter"
 )
 
 func TestReviewIPC(t *testing.T) {
@@ -181,7 +182,7 @@ func TestReviewIPC(t *testing.T) {
 				}
 			})
 			if forged {
-				raw := `{"schema_id":"cartulary.harness_review_adapter.v2","session_id":"uireview-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","run_id":"fixture","runtime_lease_id":"` + runtime.LeaseID + `","request_id":1,"kind":"request","operation":"close","payload":null}` + "\n"
+				raw := `{"schema_id":"` + harnessreviewadapter.ID + `","session_id":"uireview-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","run_id":"fixture","runtime_lease_id":"` + runtime.LeaseID + `","request_id":1,"kind":"request","operation":"close","payload":null}` + "\n"
 				if _, err := worker.channel.Write([]byte(raw)); err != nil {
 					t.Fatal(err)
 				}

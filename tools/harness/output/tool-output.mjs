@@ -1,21 +1,13 @@
 import path from "node:path";
 
-import {
-  defaultReasonForFailureClass,
-  failureClassOrder,
-  failureReasonOrder,
-  normalizeFailureClass,
-  normalizeFailureReason,
-  primaryPublicFailure,
-  publicExitCodeForFailures,
-  redactValue,
-  resolveOutputMode as resolveHarnessOutputMode,
-} from "../contract/index.mjs";
+import { defaultReasonForFailureClass, failureClassOrder, failureReasonOrder, normalizeFailureClass, normalizeFailureReason, primaryPublicFailure, publicExitCodeForFailures } from "../contract/failure-taxonomy.mjs";
+import { redactValue, resolveOutputMode as resolveHarnessOutputMode } from "../contract/harness-contract.mjs";
+import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 
 // The invocation settings a tool-run summary records, read from its environment.
 const recordedEnvironment = ["CARTULARY_OUTPUT_MODE", "VERBOSE", "CI_VERBOSE", "CARTULARY_TEST_RESULTS_DIR", "CARTULARY_TEST_RUN_ID"];
 
-export const toolRunSummarySchemaID = "cartulary.tool_run_summary.v5";
+export const toolRunSummarySchemaID = validateToolRunSummary.schemaID;
 
 const failureClasses = failureClassOrder;
 const failureReasons = failureReasonOrder;

@@ -3,13 +3,14 @@ import test from "node:test";
 import fs, { writeFileSync, symlinkSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { planInvocation } from "../../runtime/harness-binary.mjs";
 import { loadExecutionTopology } from "../../generated-artifacts/execution-topology.mjs";
 import { loadTestCatalog } from "../../test-catalog/index.mjs";
 import { buildTargetPlan, readPlanInputs, renderTargetPlan } from "../target-plan.mjs";
 import { buildOwnerTaskGuide } from "../owner-diagnostics.mjs";
 import { createScratch } from "../../test-support/scratch.mjs";
+import validateHarnessCapacityOverride from "../../contract/generated/schema-validators/validateCartularyHarnessCapacityOverride.cjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 
@@ -99,7 +100,7 @@ test("planning excludes documentation before filesystem access", () => {
 test("planning capacity comes from declared target inputs, not another command's environment", (t) => {
   const scratch = createScratch(t, "target-plan-capacity-");
   const file = path.join(scratch, "capacity.json");
-  writeFileSync(file, JSON.stringify({ schema_id: "cartulary.harness_capacity_override.v2", cpu_tokens: 1, postgres_lanes: 1 }));
+  writeFileSync(file, JSON.stringify({ schema_id: validateHarnessCapacityOverride.schemaID, cpu_tokens: 1, postgres_lanes: 1 }));
   const original = process.env.CARTULARY_HARNESS_CAPACITY_OVERRIDE;
   process.env.CARTULARY_HARNESS_CAPACITY_OVERRIDE = path.join(scratch, "missing-ambient.json");
   try {

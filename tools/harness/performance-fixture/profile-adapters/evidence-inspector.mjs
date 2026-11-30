@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
-import { canonicalJSONString, validateSchemaSync } from "../../contract/index.mjs";
+import { canonicalJSONString } from "../../contract/semantic-json.mjs";
 import { readPerformanceContract } from "./large-grid.mjs";
+import validateEvidenceInspectorMeasurementProof from "../../contract/generated/schema-validators/validateCartularyEvidenceInspectorMeasurementProof.cjs";
+import validatePerformanceEvidenceInspectorContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceInspectorContract.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 export function validateEvidenceInspectorObservation(root, profile, observation) {
   //cartulary:reads contracts/performance/ac045.v3.json
-  const contract=readPerformanceContract(root,"contracts/performance/ac045.v3.json","cartulary.performance_evidence_inspector_contract.v2");
+  const contract=readPerformanceContract(root,"contracts/performance/ac045.v3.json",validatePerformanceEvidenceInspectorContract.schemaID);
   const digest=`sha256:${createHash("sha256").update(canonicalJSONString(contract.fixture)).digest("hex")}`;
   if (profile.fixture_profile_id!=="evidence_heavy_snapshot_v3" || observation.fixture_profile_id!==profile.fixture_profile_id ||
       observation.criterion_id!==contract.criterion_id || observation.predicate_id!==contract.predicate_id ||
@@ -15,7 +18,7 @@ export function validateEvidenceInspectorObservation(root, profile, observation)
     throw new Error("Evidence inspector observation differs from its exact workload");
   const proof=observation.predicate_evidence;
   if (proof!==null) {
-    validateSchemaSync("cartulary.evidence_inspector_measurement_proof.v1",proof);
+    assertSchema(validateEvidenceInspectorMeasurementProof,proof);
     if (proof.samples.length!==observation.samples.length || new Set(proof.items.map(item=>item.record_id)).size!==5 ||
         proof.items.some(item=>item.record_id===proof.target.record_id))
       throw new Error("Evidence inspector proof bindings or sample count diverged");

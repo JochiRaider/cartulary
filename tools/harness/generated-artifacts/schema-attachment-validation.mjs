@@ -1,9 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import validateHarnessHelperOwnershipSchema from "../contract/generated/schema-validators/validateCartularyHarnessHelperOwnership.cjs";
+import validateHarnessSchemaAttachments from "../contract/generated/schema-validators/validateCartularyHarnessSchemaAttachments.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateHarnessDefs from "../contract/generated/schema-validators/validateCartularyHarnessDefs.cjs";
 
-import { validateSchemaSync } from "../contract/index.mjs";
 
-const sharedExtensionsRef = "cartulary.harness.defs.v1#/$defs/extensions";
+const sharedExtensionsRef = `${validateHarnessDefs.schemaID}#/$defs/extensions`;
 
 function readJSON(file) {
   return JSON.parse(readFileSync(file, "utf8"));
@@ -95,7 +98,7 @@ function validateExtensionProperties(schema, label) {
 export function validateSchemaAttachmentPolicy(root) {
   const registryFile = path.join(root, "tools/harness_schema_attachments.json");
   const registry = readJSON(registryFile);
-  validateSchemaSync("cartulary.harness_schema_attachments.v2", registry);
+  assertSchema(validateHarnessSchemaAttachments, registry);
   const schemaIDs = registry.attachments.map((entry) => entry.schema_id);
   const registeredPaths = registry.attachments.map((entry) => entry.path);
   assertSorted(schemaIDs, `${registryFile}.attachments`);
@@ -155,7 +158,7 @@ export function validateSchemaAttachmentPolicy(root) {
 export function validateHarnessHelperOwnership(root) {
   const ownerFile = path.join(root, "tools/harness_helper_ownership.json");
   const owner = readJSON(ownerFile);
-  validateSchemaSync("cartulary.harness_helper_ownership.v1", owner);
+  assertSchema(validateHarnessHelperOwnershipSchema, owner);
   const authoredKeys = owner.facades.map((entry) => entry.key);
   assertSorted(authoredKeys, `${ownerFile}.facades`);
   assertUnique(authoredKeys, `${ownerFile}.facades.key`);

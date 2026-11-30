@@ -9,6 +9,8 @@ import { helpProjection, renderTaskSurfaceMake, renderTaskSurfaceMakeRuntime } f
 import { projectOperationBindings, readOperationOwner } from "../../execution/operations.mjs";
 import { collectTaskSurfaceManifestErrors } from "../../generated-artifacts/task-surface/index.mjs";
 import { bootstrapOperation, stepInvocation } from "../command-entry.mjs";
+import validateHarnessCapabilitySnapshot from "../../contract/generated/schema-validators/validateCartularyHarnessCapabilitySnapshot.cjs";
+import validateHarnessRunManifest from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
 test("native recovery exit retains cleanup classification independently of provider text", () => {
   assert.deepEqual(classifyShellFailureDetails({ target: "test-run-recover", exitStatus: 12 }, [], ["untrusted provider text"], ""), { failure_class: "harness", failure_reason: "cleanup_error" });
 });
@@ -23,14 +25,14 @@ test("real-command assertions forward the published parent diagnostics and rejec
   const manifestFile = path.join(runRoot, "run-manifest.json");
   const digest = `sha256:${"a".repeat(64)}`;
   const manifest = {
-    schema_id: "cartulary.harness_run_manifest.v4", run_id: runID, target: "harness-contract",
+    schema_id: validateHarnessRunManifest.schemaID, run_id: runID, target: "harness-contract",
     command_id: "cartulary.harness.command.harness_contract.v1", declared_inputs: {},
     source_commit: "a".repeat(40), source_state: "dirty", source_digest: digest,
     toolchain_digest: digest, system_digest: digest, graph_digest: digest,
     instrumentation: { mode: "basic", policy_digest: digest },
     cache_mode: "normal", read_boundary: "enforced", started_at: "2026-10-20T00:00:00.000Z", go_worker_budget: 2,
     capability_snapshot: {
-      schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024,
+      schema_id: validateHarnessCapabilitySnapshot.schemaID, cpu_tokens: 2, memory_bytes: 1024,
       process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,
       writable_volume: true, port_lanes: 1, services: {}, sources: {}, snapshot_digest: digest,
     },
@@ -223,7 +225,7 @@ TASK_SURFACE_COMMAND_ENTRY := bash ${path.join(root, "tools/harness/command-surf
   }
 });
 test("planning and execution reject oversized exact row inputs before selection", async () => {
-  const { resolveCommandInputs, resolveDeclaredTargetInputs } = await import("../../contract/index.mjs");
+  const { resolveCommandInputs, resolveDeclaredTargetInputs } = await import("../../contract/harness-contract.mjs");
   const root = path.resolve(import.meta.dirname, "../../../..");
   const manifest = JSON.parse(readFileSync(path.join(root, "tools/task_surface_manifest.json"), "utf8"));
   const rows = Array.from({ length: 150 }, (_, index) => `harness.browser.unit.synthetic_selection_${index}`).join(",");
@@ -232,7 +234,7 @@ test("planning and execution reject oversized exact row inputs before selection"
   assert.throws(() => resolveDeclaredTargetInputs("test-slice", manifest.targets.find((entry) => entry.name === "test-slice"), manifest, { OWNER: "harness.browser", ROWS: rows, CARTULARY_MAKE_INPUT_SOURCES: "OWNER=cli ROWS=cli" }), /exceeds 4096/u);
 });
 test("the read boundary is turned off only on test-slice, with an exact operation or rows", async () => {
-  const { resolveCommandInputs } = await import("../../contract/index.mjs");
+  const { resolveCommandInputs } = await import("../../contract/harness-contract.mjs");
   const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../task_surface_manifest.json"), "utf8"));
   const operation = resolveCommandInputs("test-slice", { OPERATION: "harness.release_inventory_artifacts", READ_BOUNDARY: "off" }, manifest);
   assert.equal(operation.OPERATION, "harness.release_inventory_artifacts");
@@ -250,7 +252,7 @@ test("the read boundary is turned off only on test-slice, with an exact operatio
   assert.deepEqual(sole, ["test-slice"]);
 });
 test("critical-path public inputs preserve defaults and reject incompatible selectors", async () => {
-  const { resolveCommandInputs } = await import("../../contract/index.mjs");
+  const { resolveCommandInputs } = await import("../../contract/harness-contract.mjs");
   const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../task_surface_manifest.json"), "utf8"));
   const base = { RESULTS_DIR: ".cartulary/test-results/exact", DETAIL: "critical-path" };
   const value = resolveCommandInputs("explain-run", { ...base, TARGET: "browser-e2e-webserver-backed", VIEW: "waits", OFFSET: "0", LIMIT: "100", UNIT_ID: "browser:unit" }, manifest);
@@ -260,4 +262,33 @@ test("critical-path public inputs preserve defaults and reject incompatible sele
     assert.throws(() => resolveCommandInputs("explain-run", { ...base, ...extra }, manifest));
   for (const extra of [{ VIEW: "units" }, { OFFSET: "0" }, { TARGET: "browser-e2e-webserver-backed" }])
     assert.throws(() => resolveCommandInputs("explain-run", { RESULTS_DIR: base.RESULTS_DIR, ...extra }, manifest));
+});
+
+test("input types are owner data: the case table holds for the owner's types, and a type added to the owner alone is interpreted", async () => {
+  const { validateTargetInputValue } = await import("../../contract/harness-contract.mjs");
+  const root = path.resolve(import.meta.dirname, "../../../..");
+  const manifest = JSON.parse(readFileSync(path.join(root, "tools/task_surface_manifest.json"), "utf8"));
+  const { cases } = JSON.parse(readFileSync(path.join(import.meta.dirname, "input-type-cases.json"), "utf8"));
+  for (const { type, input, value, accepted, canonical } of cases) {
+    const definition = { name: "PROBE", type, invalid_reason: "usage_error", ...input };
+    if (accepted) assert.equal(validateTargetInputValue("PROBE", value, definition, manifest), canonical, `${type} ${JSON.stringify(value)}`);
+    else assert.throws(() => validateTargetInputValue("PROBE", value, definition, manifest), /PROBE /u, `${type} ${JSON.stringify(value)}`);
+  }
+  const extended = { ...manifest, input_types: [...manifest.input_types, { type: "probe_token", kind: "pattern", pattern: "^probe-[0-9]+$", requirement: "must be a probe token" }] };
+  const probe = { name: "PROBE", type: "probe_token", invalid_reason: "usage_error" };
+  assert.equal(validateTargetInputValue("PROBE", "probe-1", probe, extended), "probe-1");
+  assert.throws(() => validateTargetInputValue("PROBE", "probe", probe, extended), /PROBE must be a probe token/u);
+  assert.throws(() => validateTargetInputValue("PROBE", "probe-1", probe, manifest), /undeclared input type probe_token/u);
+});
+
+test("generation refuses a malformed input type table", async () => {
+  const { validateInputTypes } = await import("../../generated-artifacts/task-surface/input-validation.mjs");
+  const check = (types) => { const errors = []; validateInputTypes(errors, { input_types: types }); return errors.join("\n"); };
+  assert.equal(check([{ type: "owner_id", kind: "pattern", pattern: "^[a-z]+$", requirement: "must be an owner ID" }]), "");
+  assert.match(check([{ type: "a", kind: "regex", requirement: "x" }]), /kind "regex" is not a kind the interpreters know/u);
+  assert.match(check([{ type: "a", kind: "integer", minimum: 1, requirement: "x" }]), /of kind integer must declare maximum/u);
+  assert.match(check([{ type: "a", kind: "pattern", pattern: "^(?!x)[a-z]+$", requirement: "x" }]), /uses a lookaround/u);
+  assert.match(check([{ type: "a", kind: "pattern", pattern: "(", requirement: "x" }]), /is not a valid pattern/u);
+  assert.match(check([{ type: "a", kind: "url", requirement: "x" }, { type: "a", kind: "url", requirement: "y" }]), /must be a unique type name/u);
+  assert.match(check([]), /input_types must be a non-empty array/u);
 });

@@ -3,9 +3,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { parseStrictJSON, redactValue, validateSchemaSync } from "../contract/index.mjs";
+import { redactValue } from "../contract/harness-contract.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
+import validateGovulncheckFindings from "../contract/generated/schema-validators/validateCartularyGovulncheckFindings.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-const schemaID = "cartulary.govulncheck_findings.v1";
+const schemaID = validateGovulncheckFindings.schemaID;
 
 function usage() {
   process.stderr.write(
@@ -243,7 +246,7 @@ function main(argv) {
     throw new Error("Govulncheck JSON output was empty");
   }
   const summary = summarize(values);
-  validateSchemaSync(schemaID, summary);
+  assertSchema(validateGovulncheckFindings, summary);
   mkdirSync(path.dirname(options.output), { recursive: true, mode: 0o700 });
   writeFileSync(options.output, `${JSON.stringify(summary, null, 2)}\n`, {
     mode: 0o600,

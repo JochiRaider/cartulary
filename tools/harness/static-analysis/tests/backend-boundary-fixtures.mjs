@@ -3,11 +3,12 @@ import path from "node:path";
 import { prepareBoundaryPolicy, evaluateBoundaryPolicy as evaluateParsedPolicy } from "../backend-module-boundary-check.mjs";
 import { inspectGoImports, inspectGoSQL } from "../go-import-inspection.mjs";
 import { repository } from "./fixtures.mjs";
+import validateBackendModuleBoundaries from "../../contract/generated/schema-validators/validateCartularyBackendModuleBoundaries.cjs";
 
 export function emptyPolicy(overrides = {}) {
   return {
     sql_forwarding_capabilities: [],sql_control_capabilities: [],
-    schema_id: "cartulary.backend_module_boundaries.v4", scan_roots: [], scan_excludes: [], exact_file_sets: [],
+    schema_id: validateBackendModuleBoundaries.schemaID, scan_roots: [], scan_excludes: [], exact_file_sets: [],
     migration_source_boundary: { scan_roots: [], restricted_imports: [], forbidden_declarations: [], exact_calls: [] },
     owner_port_only_imports: [], raw_ndjson_targets: [], forbidden_route_dependencies: [], forbidden_go_imports: [],
     go_import_allowlists: [], source_table_access: [], forbidden_source_mappings: [], sql_table_allowlists: [],

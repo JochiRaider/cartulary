@@ -2,9 +2,11 @@
 // authority; this adapter owns exact Docker observations and physical effects.
 import { spawnSync } from "node:child_process";
 import { closeSync, fstatSync } from "node:fs";
-import { parseStrictJSON, validateSchemaSync } from "../harness/contract/index.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { openDirectory, removePrivateTree } from "../harness/runtime/secure-local-files.mjs";
 import { CommandFailure } from "../harness/runtime/command-failure.mjs";
+import validateHarnessRuntimeResource from "../harness/contract/generated/schema-validators/validateCartularyHarnessRuntimeResource.cjs";
+import { assertSchema } from "../harness/contract/schema-validation.mjs";
 
 export const packageDeploymentLimit = 128;
 function failed(cause) {
@@ -16,7 +18,7 @@ export function packageDeploymentDocker(args, { timeout = 5000 } = {}) {
  return new TextDecoder("utf-8", { fatal: true }).decode(result.stdout).trim();
 }
 export function packageDeploymentIdentity(resource) {
- validateSchemaSync("cartulary.harness_runtime_resource.v2", resource);
+ assertSchema(validateHarnessRuntimeResource, resource);
  if (resource.kind !== "package_deployment") throw failed();
  const { token, scope } = resource.target;
  const prefix = `cartulary-pq-${token}`;

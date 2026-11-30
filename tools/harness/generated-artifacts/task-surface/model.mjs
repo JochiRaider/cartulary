@@ -11,7 +11,7 @@ export const defaultGeneratedMakeRuntimePath = path.join(
   "tools",
   "task_surface.runtime.generated.mk",
 );
-export const taskSurfaceSchemaID = "cartulary.task_surface_manifest.v16";
+export const taskSurfaceSchemaID = "cartulary.task_surface_manifest.v17";
 export const workGraphRuntimeSource = "tools/harnessruntime/main.go";
 
 export const restrictedInternalMakeVariables = Object.freeze([

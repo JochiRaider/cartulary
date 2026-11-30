@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { atomicLocalFile } from "../runtime/secure-local-files.mjs";
 import { playwrightLeafTitle } from "../test-catalog/index.mjs";
+import validateFrontendVisualFixtureRegistry from "../contract/generated/schema-validators/validateCartularyFrontendVisualFixtureRegistry.cjs";
 
 const expectedFixtureIDs = [
   "visual.fixture.claimed_network_analysis_workspace_states",
@@ -41,7 +42,7 @@ const expectedDesignIDs = Array.from({ length: 14 }, (_, index) => `D-VFIX-${Str
 const root = path.resolve(import.meta.dirname, "../../..");
 const bytes = readFileSync(path.join(root, "tools/frontend_visual_fixture_registry.json"));
 const registry = JSON.parse(bytes);
-assert.equal(registry.schema_id, "cartulary.frontend_visual_fixture_registry.v6");
+assert.equal(registry.schema_id, validateFrontendVisualFixtureRegistry.schemaID);
 assert.equal(registry.owner_id, "harness.visual");
 assert.equal(registry.verification_id, "harness.visual.verification.stable_fixture_identity");
 const fixtureIDs = registry.fixtures.map((fixture) => fixture.fixture_id);

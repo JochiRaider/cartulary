@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseStrictJSON, readRetainedArtifactBytes } from "../harness/contract/index.mjs";
+import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 
 import { validateBom } from "./validate-cyclonedx.mjs";
 

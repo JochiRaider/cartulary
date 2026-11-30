@@ -1,5 +1,5 @@
 import { assertSchema } from "./schema-validation.mjs";
-import validateFixtureLifecycle from "./generated/schema-validators/validateCartularyBrowserFixtureLifecycleV3.cjs";
+import validateFixtureLifecycle from "./generated/schema-validators/validateCartularyBrowserFixtureLifecycle.cjs";
 
 export const fixtureLifecycleAttachment = "cartulary-browser-fixture-lifecycle";
 

@@ -1,5 +1,7 @@
 import path from "node:path";
-import { primaryPublicFailure, publicExitCodeForFailure, redactString, secureWriteFile } from "../contract/index.mjs";
+import { secureWriteFile } from "../contract/artifact-writer.mjs";
+import { primaryPublicFailure, publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
+import { redactString } from "../contract/harness-contract.mjs";
 import { CommandFailure, createCommandFailureContext } from "../runtime/command-failure.mjs";
 import { createLaunchContext } from "../runtime/launch-context.mjs";
 import { runPrivateCapturedProcess } from "../runtime/private-child-process.mjs";

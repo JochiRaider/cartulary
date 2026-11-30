@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { checkFrontendImportBoundaries } from "../frontend-import-boundary-check.mjs";
 import { createFixture, repository } from "./fixtures.mjs";
+import validateProtocolTsFrontendEntrypoints from "../../contract/generated/schema-validators/validateCartularyProtocolTsFrontendEntrypoints.cjs";
 
 const owner = JSON.parse(readFileSync(path.join(repository, "tools/frontend_import_boundaries.json"), "utf8"));
 
@@ -488,7 +489,7 @@ test("frontend policy: e2e-core-evidence", (t) => {
 
 test("frontend policy: protocol-entrypoint-allowed", (t) => {
   const fixture = frontendFixture(t);
-  fixture.write("contracts/protocol-ts/frontend-entrypoints.v2.json", "{\n  \"schema_id\": \"cartulary.protocol_ts_frontend_entrypoints.v2\",\n  \"entrypoints\": [\n    {\n      \"specifier\": \"@cartulary/protocol-ts/collaboration\",\n      \"authored_path\": \"packages/protocol-ts/src/entrypoints/collaboration.ts\",\n      \"generated_module_allowlist\": [\n        \"packages/protocol-ts/src/generated/collaboration-types.ts\"\n      ]\n    }\n  ]\n}\n");
+  fixture.write("contracts/protocol-ts/frontend-entrypoints.v2.json", `{\n  "schema_id": "${validateProtocolTsFrontendEntrypoints.schemaID}",\n  "entrypoints": [\n    {\n      "specifier": "@cartulary/protocol-ts/collaboration",\n      "authored_path": "packages/protocol-ts/src/entrypoints/collaboration.ts",\n      "generated_module_allowlist": [\n        "packages/protocol-ts/src/generated/collaboration-types.ts"\n      ]\n    }\n  ]\n}\n`);
   fixture.write("packages/protocol-ts/src/entrypoints/collaboration.ts", "export type { IncidentStreamMessage } from \"../generated/collaboration-types.js\";\n");
   fixture.write("packages/protocol-ts/package.json", "{\n  \"name\": \"@cartulary/protocol-ts\",\n  \"exports\": {\n    \"./collaboration\": \"./src/entrypoints/collaboration.ts\"\n  }\n}\n");
   const config = { ...owner, scan_roots: ["apps/web", "packages"] };
@@ -499,7 +500,7 @@ test("frontend policy: protocol-entrypoint-allowed", (t) => {
 test("frontend policy: protocol-entrypoint-forbidden", (t) => {
   const fixture = frontendFixture(t);
   fixture.write("packages/protocol-ts/src/entrypoints/collaboration.ts", "export { validateCartularyCoreHttpErrorEnvelopeV1 } from \"../generated/core-http-validators.js\";\n");
-  fixture.write("contracts/protocol-ts/frontend-entrypoints.v2.json", "{\n  \"schema_id\": \"cartulary.protocol_ts_frontend_entrypoints.v2\",\n  \"entrypoints\": [\n    {\n      \"specifier\": \"@cartulary/protocol-ts/collaboration\",\n      \"authored_path\": \"packages/protocol-ts/src/entrypoints/collaboration.ts\",\n      \"generated_module_allowlist\": [\n        \"packages/protocol-ts/src/generated/collaboration-types.ts\"\n      ]\n    }\n  ]\n}\n");
+  fixture.write("contracts/protocol-ts/frontend-entrypoints.v2.json", `{\n  "schema_id": "${validateProtocolTsFrontendEntrypoints.schemaID}",\n  "entrypoints": [\n    {\n      "specifier": "@cartulary/protocol-ts/collaboration",\n      "authored_path": "packages/protocol-ts/src/entrypoints/collaboration.ts",\n      "generated_module_allowlist": [\n        "packages/protocol-ts/src/generated/collaboration-types.ts"\n      ]\n    }\n  ]\n}\n`);
   fixture.write("packages/protocol-ts/package.json", "{\n  \"name\": \"@cartulary/protocol-ts\",\n  \"exports\": {\n    \"./collaboration\": \"./src/entrypoints/collaboration.ts\"\n  }\n}\n");
   const config = { ...owner, scan_roots: ["apps/web", "packages"] };
   const result = checkFrontendImportBoundaries({ root: fixture.root, config });
@@ -510,7 +511,7 @@ test("frontend policy: protocol-export-map-mismatch", (t) => {
   const fixture = frontendFixture(t);
   fixture.write("packages/protocol-ts/package.json", "{\n  \"name\": \"@cartulary/protocol-ts\",\n  \"exports\": {\n    \".\": \"./src/index.ts\",\n    \"./collaboration\": \"./src/entrypoints/collaboration.ts\"\n  }\n}\n");
   fixture.write("packages/protocol-ts/src/entrypoints/collaboration.ts", "export type { IncidentStreamMessage } from \"../generated/collaboration-types.js\";\n");
-  fixture.write("contracts/protocol-ts/frontend-entrypoints.v2.json", "{\n  \"schema_id\": \"cartulary.protocol_ts_frontend_entrypoints.v2\",\n  \"entrypoints\": [\n    {\n      \"specifier\": \"@cartulary/protocol-ts/collaboration\",\n      \"authored_path\": \"packages/protocol-ts/src/entrypoints/collaboration.ts\",\n      \"generated_module_allowlist\": [\n        \"packages/protocol-ts/src/generated/collaboration-types.ts\"\n      ]\n    }\n  ]\n}\n");
+  fixture.write("contracts/protocol-ts/frontend-entrypoints.v2.json", `{\n  "schema_id": "${validateProtocolTsFrontendEntrypoints.schemaID}",\n  "entrypoints": [\n    {\n      "specifier": "@cartulary/protocol-ts/collaboration",\n      "authored_path": "packages/protocol-ts/src/entrypoints/collaboration.ts",\n      "generated_module_allowlist": [\n        "packages/protocol-ts/src/generated/collaboration-types.ts"\n      ]\n    }\n  ]\n}\n`);
   const config = { ...owner, scan_roots: ["apps/web", "packages"] };
   const result = checkFrontendImportBoundaries({ root: fixture.root, config });
   assertErrorDiagnostics(result, [{ ruleID: "frontend-protocol-ts-entrypoint-export-map" }]);

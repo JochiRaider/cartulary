@@ -8,6 +8,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixturesnapshotkeyvectors"
 )
 
 type keyVectors struct {
@@ -31,7 +32,7 @@ func TestSnapshotKeyMatchesCrossLanguageVectors(t *testing.T) {
 	if err := json.Unmarshal(body, &fixture); err != nil {
 		t.Fatal(err)
 	}
-	if fixture.SchemaID != "cartulary.performance_fixture_snapshot_key_vectors.v1" || len(fixture.Vectors) == 0 {
+	if fixture.SchemaID != performancefixturesnapshotkeyvectors.ID || len(fixture.Vectors) == 0 {
 		t.Fatal("snapshot key vector fixture is invalid")
 	}
 	for _, vector := range fixture.Vectors {

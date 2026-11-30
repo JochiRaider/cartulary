@@ -19,6 +19,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslocalsessionborrower"
 	dockercontainer "github.com/moby/moby/api/types/container"
 	dockerclient "github.com/moby/moby/client"
 )
@@ -116,7 +118,7 @@ func readContainerObservationProofs(file, runID, leaseID string) (containerObser
 }
 func validateContainerObservationProof(proof containerObservationProof, runID string) error {
 	lease := proof.Lease
-	if lease.SchemaID != "cartulary.test_services.lease.v3" || lease.SuiteID == "" || lease.LeaseID == "" || lease.RunID == "" || lease.CleanupState != "not_started" || len(lease.Resources) > 256 {
+	if lease.SchemaID != testserviceslease.ID || lease.SuiteID == "" || lease.LeaseID == "" || lease.RunID == "" || lease.CleanupState != "not_started" || len(lease.Resources) > 256 {
 		return errors.New("foreign or inactive observation proof")
 	}
 	switch proof.Ownership {
@@ -126,7 +128,7 @@ func validateContainerObservationProof(proof containerObservationProof, runID st
 		}
 	case "borrowed":
 		var borrower map[string]any
-		if proof.BorrowerFile == "" || privateObservationJSON(proof.BorrowerFile, &borrower) != nil || harnessschema.Validate("cartulary.test_services.local_session_borrower.v2", borrower) != nil || borrower["owner_uid"] != float64(os.Getuid()) || borrower["run_id"] != runID || borrower["session_id"] != lease.SuiteID || borrower["borrower_id"] != proof.BorrowerID {
+		if proof.BorrowerFile == "" || privateObservationJSON(proof.BorrowerFile, &borrower) != nil || harnessschema.Validate(testserviceslocalsessionborrower.ID, borrower) != nil || borrower["owner_uid"] != float64(os.Getuid()) || borrower["run_id"] != runID || borrower["session_id"] != lease.SuiteID || borrower["borrower_id"] != proof.BorrowerID {
 			return errors.New("unproved borrower")
 		}
 		owner, err := ProcessIdentity(int(borrower["pid"].(float64)))

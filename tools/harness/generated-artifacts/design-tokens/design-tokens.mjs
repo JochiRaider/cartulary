@@ -13,12 +13,11 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import {
-  parseStrictJSON,
-  validateSchemaSync,
-} from "../../contract/index.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
+import validateDesignTokenRegistry from "../../contract/generated/schema-validators/validateCartularyDesignTokenRegistry.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
-const schemaID = "cartulary.design_token_registry.v1";
+const schemaID = validateDesignTokenRegistry.schemaID;
 const ownerID = "package.ui";
 const verificationID = "package.ui.verification.machine_owned_tokens";
 const defaultThemeID = "dark_graphite";
@@ -179,7 +178,7 @@ export function loadDesignTokenDocument(filePath) {
     inputBytes = readFileSync(filePath);
     const source = new TextDecoder("utf-8", { fatal: true }).decode(inputBytes);
     registry = parseStrictJSON(source, filePath);
-    validateSchemaSync(schemaID, registry);
+    assertSchema(validateDesignTokenRegistry, registry);
   } catch (error) {
     throw new DesignTokenValidationError([
       {

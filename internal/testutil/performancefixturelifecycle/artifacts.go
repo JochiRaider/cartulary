@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixturebuilddiagnostics"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
@@ -186,7 +187,7 @@ func BuildDiagnosticsPath(env map[string]string, args BuildArgs) (string, error)
 
 func SuccessfulBuildDiagnostics(profile performancefixtureprofile.Profile, args BuildArgs, build BuildArtifact, duration time.Duration) BuildDiagnosticArtifact {
 	return BuildDiagnosticArtifact{
-		SchemaID:                     "cartulary.performance_fixture_build_diagnostics.v2",
+		SchemaID:                     performancefixturebuilddiagnostics.ID,
 		FixtureProfileID:             profile.FixtureProfileID,
 		SnapshotKey:                  args.SnapshotKey,
 		BuilderUnitID:                args.BuilderUnitID,
@@ -216,7 +217,7 @@ func FailedBuildDiagnostics(profile performancefixtureprofile.Profile, args Buil
 		}
 	}
 	return BuildDiagnosticArtifact{
-		SchemaID:                     "cartulary.performance_fixture_build_diagnostics.v2",
+		SchemaID:                     performancefixturebuilddiagnostics.ID,
 		FixtureProfileID:             profile.FixtureProfileID,
 		SnapshotKey:                  args.SnapshotKey,
 		BuilderUnitID:                args.BuilderUnitID,

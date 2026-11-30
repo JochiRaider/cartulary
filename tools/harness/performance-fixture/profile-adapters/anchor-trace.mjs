@@ -1,8 +1,10 @@
 import { fixtureDigest, readPerformanceContract, validateLargeGridTraffic } from "./large-grid.mjs";
+import validatePerformanceAnchorTraceContract from "../../contract/generated/schema-validators/validateCartularyPerformanceAnchorTraceContract.cjs";
+import validatePerformanceLargeGridContract from "../../contract/generated/schema-validators/validateCartularyPerformanceLargeGridContract.cjs";
 
 export function validateAnchorTraceObservation(root, profile, observation) {
-  const contract = readPerformanceContract(root, "contracts/performance/ac047.v2.json", "cartulary.performance_anchor_trace_contract.v1");
-  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", "cartulary.performance_large_grid_contract.v1");
+  const contract = readPerformanceContract(root, "contracts/performance/ac047.v2.json", validatePerformanceAnchorTraceContract.schemaID);
+  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract.schemaID);
   if (observation.predicate_id !== contract.predicate_id || observation.fixture_profile_id !== profile.fixture_profile_id ||
       observation.criterion_id !== contract.criterion_id || observation.fixture_id !== shared.fixture.fixture_id ||
       observation.fixture_digest !== fixtureDigest(shared.fixture) || observation.measurement_policy_id !== contract.measurement_policy_id ||

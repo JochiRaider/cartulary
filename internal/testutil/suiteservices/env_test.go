@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesssuiteruntimeowner"
 )
 
 func TestResolveResultsRootCanonicalPaths(t *testing.T) {
@@ -53,7 +54,7 @@ func TestResolveSuiteRuntimeDirRejectsUnsafeRoots(t *testing.T) {
 			t.Fatal(err)
 		}
 		repository := checkout.Root(t)
-		owner, _ := json.Marshal(map[string]any{"schema_id": "cartulary.harness_suite_runtime_owner.v2", "lease_id": "00000000-0000-4000-8000-000000000001", "run_id": "run-runtime-contract", "owner_uid": os.Getuid(), "created_at": "2026-08-14T00:00:00Z", "repository": repository, "run_root": filepath.Join(resultsRoot, "run-runtime-contract"), "output_roots": []string{}})
+		owner, _ := json.Marshal(map[string]any{"schema_id": harnesssuiteruntimeowner.ID, "lease_id": "00000000-0000-4000-8000-000000000001", "run_id": "run-runtime-contract", "owner_uid": os.Getuid(), "created_at": "2026-08-14T00:00:00Z", "repository": repository, "run_root": filepath.Join(resultsRoot, "run-runtime-contract"), "output_roots": []string{}})
 		if err := os.WriteFile(filepath.Join(runtimeRoot, "runtime-owner.json"), []byte(owner), 0o600); err != nil {
 			t.Fatal(err)
 		}

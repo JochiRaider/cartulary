@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessworkestimates"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicespostgresfootprint"
 )
 
 // TH-HARNESS-REQ-865: observed work estimates. The planner's estimate of a
@@ -25,7 +27,7 @@ import (
 // the source tree stays the plan's only input.
 const (
 	estimatesPath   = "tools/harness_work_estimates.json"
-	EstimatesSchema = "cartulary.harness_work_estimates.v3"
+	EstimatesSchema = harnessworkestimates.ID
 	// maxObservations bounds each key's history; the estimate is its median.
 	maxObservations = 3
 	// maxFoldedRuns bounds the provenance list that refuses a run twice.
@@ -412,7 +414,7 @@ func (in *Inputs) foldRun(runDir string) (Estimates, RefreshReport, error) {
 
 // GenerationFootprintSchema is the record a broker generation leaves when it
 // stops: its allocation and the peak memory of its container, data included.
-const GenerationFootprintSchema = "cartulary.test_services.postgres_footprint.v1"
+const GenerationFootprintSchema = testservicespostgresfootprint.ID
 
 // generationFootprints reads every generation footprint a retained run left,
 // as peak MiB by allocation reference.

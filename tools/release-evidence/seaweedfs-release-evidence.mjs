@@ -2,11 +2,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { parseStrictJSON, readRetainedArtifactBytes, readRetainedTextBytes, validateSchemaSync } from "../harness/contract/index.mjs";
+import { readRetainedArtifactBytes, readRetainedTextBytes } from "../harness/contract/artifact-reader.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { executableRepositoryPaths, inspectExecutableRepositoryPath, isDocumentationOnlyPath, restrictedExecutableInputRoots } from "../harness/test-catalog/index.mjs";
 
 import { buildSeaweedfsSummary, publishSeaweedfsSummary, readCurrentSeaweedfsCompatibility, readCurrentSeaweedfsRecovery,
   readSeaweedfsInventories, scanSeaweedfsPrivacy, seaweedfsRunContext } from "./seaweedfs-artifacts.mjs";
+import validateObjectStoreReleaseThreatPolicy from "../harness/contract/generated/schema-validators/validateCartularyObjectStoreReleaseThreatPolicy.cjs";
+import { assertSchema } from "../harness/contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
@@ -607,7 +610,7 @@ function collectStrings(value, trail, needle, out) {
 
 function buildThreatModelCoverage({ repoCommitValue, generatedAt }) {
   const policy = readJSON(objectStoreThreatPolicyPath);
-  validateSchemaSync("cartulary.object_store_release_threat_policy.v1", policy);
+  assertSchema(validateObjectStoreReleaseThreatPolicy, policy);
   const rows = policy.threat_model.map((row) => ({
     stride: row.stride,
     covered: row.controls.length > 0 && row.verification_hooks.length > 0,
@@ -631,7 +634,7 @@ function buildStorageRefOwnerCoverage({
   generatedAt = new Date().toISOString(),
 } = {}) {
   const policy = readJSON(objectStoreThreatPolicyPath);
-  validateSchemaSync("cartulary.object_store_release_threat_policy.v1", policy);
+  assertSchema(validateObjectStoreReleaseThreatPolicy, policy);
   const checks = policy.storage_ref_controls.map((control) => ({
     check_id: control.check_id,
     assertion: control.assertion,

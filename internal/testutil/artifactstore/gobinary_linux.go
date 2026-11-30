@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/cryptographicbuildreceipt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,7 +27,7 @@ const producerImplementation = "internal/testutil/artifactstore/gobinary_linux.g
 var receiptWriter = []string{
 	"tools/harness/readiness/cryptographic-build-cli.mjs",
 	"tools/harness/readiness/cryptographic-module.mjs",
-	"tools/schemas/cartulary.cryptographic_build_receipt.v1.schema.json",
+	"tools/schemas/" + cryptographicbuildreceipt.ID + ".schema.json",
 }
 
 // goSettings are the effective Go settings a build reads, as `go env` reports

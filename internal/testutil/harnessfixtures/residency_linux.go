@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessresidentallocation"
 )
 
 type activityKey struct{}
@@ -60,7 +61,7 @@ func (r *residency) ensure(key string, claims map[string]int64) (*residentRecord
 	if err != nil {
 		return nil, err
 	}
-	record := &residentRecord{Schema: "cartulary.harness_resident_allocation.v3", Root: r.root, Allocation: harnessadmission.Resident{Token: token, Reference: file, Claims: quantities(claims), Capacities: maps.Clone(r.capacities), Parent: r.parent}}
+	record := &residentRecord{Schema: harnessresidentallocation.ID, Root: r.root, Allocation: harnessadmission.Resident{Token: token, Reference: file, Claims: quantities(claims), Capacities: maps.Clone(r.capacities), Parent: r.parent}}
 	directory, err := harnesslocal.PrivateDirectory(filepath.Dir(file))
 	if err != nil {
 		return nil, err
@@ -111,14 +112,14 @@ func readResident(file string) (*residentRecord, error) {
 		return nil, err
 	}
 	value, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate("cartulary.harness_resident_allocation.v3", value) != nil {
+	if err != nil || harnessschema.Validate(harnessresidentallocation.ID, value) != nil {
 		return nil, harnesslocal.ErrUnsafe
 	}
 	record := &residentRecord{}
 	if err := json.Unmarshal(data, record); err != nil {
 		return nil, err
 	}
-	if record.Schema != "cartulary.harness_resident_allocation.v3" || record.Allocation.Reference != file {
+	if record.Schema != harnessresidentallocation.ID || record.Allocation.Reference != file {
 		return nil, harnesslocal.ErrUnsafe
 	}
 	return record, nil

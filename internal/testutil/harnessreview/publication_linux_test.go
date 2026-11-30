@@ -17,6 +17,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewreceipt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewsession"
 	"golang.org/x/sys/unix"
 )
 
@@ -87,7 +89,7 @@ func publicationFixture(t *testing.T) (*diskPublisher, Locator) {
 		}
 	})
 	p := &diskPublisher{runtime: runtime, record: record, runRoot: run}
-	l := Locator{Schema: "cartulary.ui_review_session.v1", Session: id, RunID: "fixture", Mode: "artifacts", State: "ready", Created: timestamp(time.Now()), Updated: timestamp(time.Now())}
+	l := Locator{Schema: uireviewsession.ID, Session: id, RunID: "fixture", Mode: "artifacts", State: "ready", Created: timestamp(time.Now()), Updated: timestamp(time.Now())}
 	if err = p.Locator(l); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +111,7 @@ func TestReviewPublication(t *testing.T) {
 		if err := os.WriteFile(file, original, 0600); err != nil {
 			t.Fatal(err)
 		}
-		receipt := Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
+		receipt := Receipt{Schema: uireviewreceipt.ID, Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
 		if _, err := p.Terminal(l, receipt, false); err == nil {
 			t.Fatal("existing terminal replaced")
 		}
@@ -131,7 +133,7 @@ func TestReviewPublication(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(p.runRoot, "unsafe.log"), []byte("private-publication-sentinel"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		receipt := Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "failed", Status: "error", Exit: 1, Started: l.Created, Finished: l.Updated, Failures: []Failure{original.Record}, Cleanup: "complete"}
+		receipt := Receipt{Schema: uireviewreceipt.ID, Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "failed", Status: "error", Exit: 1, Started: l.Created, Finished: l.Updated, Failures: []Failure{original.Record}, Cleanup: "complete"}
 		if _, err := p.Terminal(l, receipt, false); err == nil {
 			t.Fatal("unsafe publication accepted")
 		}
@@ -164,7 +166,7 @@ func TestReviewPublication(t *testing.T) {
 	t.Run("terminal_binding_and_immutable_repetition", func(t *testing.T) {
 		p, l := publicationFixture(t)
 		l.State = "closed"
-		receipt := Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
+		receipt := Receipt{Schema: uireviewreceipt.ID, Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
 		ref, err := p.Terminal(l, receipt, false)
 		if err != nil {
 			t.Fatal(err)
@@ -245,7 +247,7 @@ func TestReviewPublication(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(p.runRoot, "unsafe.log"), []byte("private-sentinel-123"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		receipt := Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
+		receipt := Receipt{Schema: uireviewreceipt.ID, Command: commandID("ui-review"), Session: l.Session, Mode: l.Mode, State: "closed", Status: "ok", Started: l.Created, Finished: l.Updated, Failures: []Failure{}, Cleanup: "complete"}
 		_, err := p.Terminal(l, receipt, false)
 		if err == nil {
 			t.Fatal("scan failure accepted")

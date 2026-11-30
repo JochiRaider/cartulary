@@ -4,7 +4,12 @@ import { closeSync, constants, createReadStream, fstatSync, openSync, readSync }
 import { createInterface } from "node:readline";
 import path from "node:path";
 
-import { assertMachineEvidencePath, maximumPhasesPerUnit, openDirectory, validateSchemaSync } from "../contract/index.mjs";
+import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { maximumPhasesPerUnit } from "../contract/generated/instrumentation-definitions.mjs";
+import { openDirectory } from "../contract/secure-directory.mjs";
+import validateHarnessUnitEvent from "../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import validateHarnessUnitEventPrefix from "../contract/generated/schema-validators/validateCartularyHarnessUnitEventPrefix.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const defaultCanonicalEventLineLimit = 1024 * 1024;
 const terminalEventNames = new Set(["completed", "failed", "skipped", "cancelled"]);
@@ -49,7 +54,7 @@ export async function* readCanonicalUnitEvents(file, options = {}) {
     throw new Error("canonical event maxLineBytes must be a safe integer of at least 1024");
   }
   const prefix = options.prefix;
-  if (prefix !== undefined) validateSchemaSync("cartulary.harness_unit_event_prefix.v1", prefix);
+  if (prefix !== undefined) assertSchema(validateHarnessUnitEventPrefix, prefix);
   assertMachineEvidencePath(file);
   let descriptor;
   let parent;
@@ -109,7 +114,7 @@ export async function* readCanonicalUnitEvents(file, options = {}) {
       } catch (error) {
         throw new Error(`${file} line ${lineNumber} is invalid JSON: ${error.message}`);
       }
-      validateSchemaSync("cartulary.harness_unit_event.v5", event);
+      assertSchema(validateHarnessUnitEvent, event);
       if (
         terminalEventNames.has(event.event) &&
         event.status !== terminalStatuses.get(event.event)

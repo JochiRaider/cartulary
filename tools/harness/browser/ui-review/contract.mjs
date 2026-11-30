@@ -1,6 +1,7 @@
 import { lifecyclePolicy } from "../../contract/generated/lifecycle-policy.mjs";
 import { reviewPins } from "./policy.mjs";
-import { parseStrictJSON, validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { validateBundleSemantics } from "./bundle-semantics.mjs";
 
 export const schemaID = (name) => `cartulary.ui_review_${name}.v${["action", "bundle"].includes(name) ? 3 : ["command_result", "receipt"].includes(name) ? 2 : 1}`;

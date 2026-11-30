@@ -14,6 +14,10 @@ import {
   validateOtelGeneratorReference,
   validateOtelImportBoundaryContractShape,
 } from "./generate-otel-contracts.mjs";
+import validateHarnessRowResult from "../harness/contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
+import validateOtelConformanceSummary from "../harness/contract/generated/schema-validators/validateCartularyOtelConformanceSummary.cjs";
+import validateOtelSignalRegistry from "../harness/contract/generated/schema-validators/validateCartularyOtelSignalRegistry.cjs";
+import validateVerificationContract from "../harness/contract/generated/schema-validators/validateCartularyVerificationContract.cjs";
 
 // This process writes only conformance evidence below its result subtree; it
 // never generates repository source. Raw captures, normalized captures,
@@ -467,7 +471,7 @@ function validateCartularySignalRegistry(registry, checks) {
     "cartulary.reference_pack.operation.duration",
   ];
   assert(
-    registry.schema_id === "cartulary.otel_signal_registry.v2" &&
+    registry.schema_id === validateOtelSignalRegistry.schemaID &&
       JSON.stringify(registry.attribute_vocabulary) === JSON.stringify(expectedAttributes),
     "Cartulary signal registry binds the closed safe attribute vocabulary",
     checks,
@@ -1050,7 +1054,7 @@ function validateImportBoundary(boundary, checks) {
 function validateVerificationOwner(checks) {
   const contract = readJSON(verificationContractPath);
   assert(
-    contract.schema_id === "cartulary.verification_contract.v3" &&
+    contract.schema_id === validateVerificationContract.schemaID &&
       contract.owner_id === "platform.telemetry",
     "telemetry verification contract has the current machine owner identity",
     checks,
@@ -2025,7 +2029,7 @@ function writeSummary(checks, status) {
   const outDir = targetDir();
   mkdirSync(outDir, { recursive: true, mode: 0o700 });
   const summary = {
-    schema_id: "cartulary.otel_conformance_summary.v1",
+    schema_id: validateOtelConformanceSummary.schemaID,
     target: "otel-conformance",
     status,
     checked_at: new Date().toISOString(),
@@ -2112,7 +2116,7 @@ function validateRuntimeBehavior(checks) {
       continue;
     }
     const result = JSON.parse(readFileSync(resultFile, "utf8"));
-    if (result.schema_id !== "cartulary.harness_row_result.v6" || result.row_id !== rowID || result.terminal_state !== "passed") {
+    if (result.schema_id !== validateHarnessRowResult.schemaID || result.row_id !== rowID || result.terminal_state !== "passed") {
       failures.push(`${rowID}:${result.terminal_state ?? "invalid"}`);
     }
   }

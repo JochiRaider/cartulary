@@ -11,8 +11,7 @@ else
 .DEFAULT_GOAL := help
 
 GO ?= $(shell if command -v go >/dev/null 2>&1; then command -v go; elif [ -x /usr/local/go/bin/go ]; then printf /usr/local/go/bin/go; fi)
-override GO_TOOLCHAIN := go1.27.4
-GOFIPS140 ?= v1.0.0-c2097c7c
+include tools/toolchain_pins.generated.mk
 export GOFIPS140
 ifeq ($(CARTULARY_PREPARATION_POLICY),installed_only)
 override GOTOOLCHAIN := local
@@ -26,8 +25,6 @@ CARTULARY_HARNESS_SCRATCH_ROOT ?= $(CARTULARY_MACHINE_CACHE_DIR)/harness-scratch
 GO_CACHE_DIR ?= $(CARTULARY_MACHINE_CACHE_DIR)/go/build
 GO_MOD_CACHE_DIR ?= $(CARTULARY_MACHINE_CACHE_DIR)/go/mod
 GO_TMP_DIR ?= $(CARTULARY_MACHINE_CACHE_DIR)/go/tmp
-NODE_VERSION ?= 24.15.0
-PNPM_VERSION ?= 10.33.0
 VITEST_MAX_WORKERS ?= 4
 FIXTURE_THRESHOLD_MS ?= 30000
 FIXTURE_TOP ?= 5
@@ -87,7 +84,6 @@ export CLICOLOR := 0
 export FORCE_COLOR := 0
 endif
 
-TESTCONTAINERS_GO_VERSION := v0.42.0
 
 include tools/task_surface.runtime.generated.mk
 include tools/task_surface.generated.mk

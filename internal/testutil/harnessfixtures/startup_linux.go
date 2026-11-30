@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/startupproof"
@@ -59,7 +60,7 @@ func (p ProductionOptions) startupCleanupLease(lease string, env map[string]stri
 	if !p.RecoveryOutput {
 		return nil, harnesssession.ErrUnresolved
 	}
-	proof := leaseproof.Lease{SchemaID: "cartulary.test_services.lease.v3", LeaseID: p.Runtime.LeaseID, SuiteID: d.Binding.SuiteID, RunID: p.Runtime.RunID, ResultRoot: filepath.Dir(p.Runtime.RunRoot), RunRoot: p.Runtime.RunRoot, Target: p.Target, Mode: "owned", OwnershipMode: "owned", OwnerPID: 1, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), CleanupState: "not_started", Resources: []leaseproof.LeaseResource{}, ProofLabels: map[string]string{}, ProofPrefixes: map[string]string{}}
+	proof := leaseproof.Lease{SchemaID: testserviceslease.ID, LeaseID: p.Runtime.LeaseID, SuiteID: d.Binding.SuiteID, RunID: p.Runtime.RunID, ResultRoot: filepath.Dir(p.Runtime.RunRoot), RunRoot: p.Runtime.RunRoot, Target: p.Target, Mode: "owned", OwnershipMode: "owned", OwnerPID: 1, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), CleanupState: "not_started", Resources: []leaseproof.LeaseResource{}, ProofLabels: map[string]string{}, ProofPrefixes: map[string]string{}}
 	var helper harnesssession.ProcessProof
 	if json.Unmarshal([]byte(d.Helper), &helper) != nil || helper.PID <= 0 {
 		return nil, harnesssession.ErrUnresolved

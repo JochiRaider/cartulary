@@ -3,7 +3,7 @@ import { checkRetainedObservability } from "./retained-checks.mjs";
 import { otlpProjection } from "./otlp-projection.mjs";
 
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
-import { parseStrictJSON } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 

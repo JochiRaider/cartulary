@@ -44,6 +44,11 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/performancefixturelifecycle"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupdiagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicespostgresprovisioning"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesstartresult"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/testcontainersx"
 )
@@ -1016,7 +1021,7 @@ func writeBrowserCleanupFailure(out io.Writer, stage string, err error) {
 		cause, number = "io", int(errno)
 	}
 	_ = json.NewEncoder(out).Encode(map[string]any{
-		"schema_id": "cartulary.harness_cleanup_diagnostic.v4", "stage": stage, "cause": cause, "errno": number,
+		"schema_id": harnesscleanupdiagnostic.ID, "stage": stage, "cause": cause, "errno": number,
 	})
 }
 
@@ -1248,7 +1253,7 @@ func writeStartSuiteResult(path string, env map[string]string, ready bool, recov
 	runID := suiteservices.ResolveRunID(env)
 	target := firstNonEmptyString(strings.TrimSpace(suiteservices.LookupEnvValue(env, suiteservices.TargetEnv)), "test-services")
 	result := startSuiteResult{
-		SchemaID:        "cartulary.test_services.start_result.v2",
+		SchemaID:        testservicesstartresult.ID,
 		RecoveryFiles:   append([]string{}, recoveryFiles...),
 		Status:          "failed",
 		RunID:           runID,
@@ -1523,7 +1528,7 @@ func writeServiceLease(env map[string]string, postgresSvc postgresService, objec
 	delete(proofLabels, leaseproof.LabelService)
 	now := time.Now().UTC()
 	lease := leaseproof.Lease{
-		SchemaID:      "cartulary.test_services.lease.v3",
+		SchemaID:      testserviceslease.ID,
 		LeaseID:       leaseID,
 		SuiteID:       suiteservices.SuiteID(env),
 		RunID:         runID,
@@ -1568,7 +1573,7 @@ func writeServiceLease(env map[string]string, postgresSvc postgresService, objec
 		if !slices.Contains([]string{"shared", "exclusive"}, env[suiteservices.PGIsolationEnv]) || env[suiteservices.PGAllocationRefEnv] == "" {
 			return "", errors.New("PostgreSQL isolation and allocation binding required")
 		}
-		lease.PostgresProvisioning = &leaseproof.PostgresProvisioning{SchemaID: "cartulary.test_services.postgres_provisioning.v2", Generation: postgresSvc.generation, PostgresIsolation: env[suiteservices.PGIsolationEnv], AllocationRef: env[suiteservices.PGAllocationRefEnv], PolicyDigest: pgtest.ProvisioningDigest(), TemplateDigest: pgtest.TemplateDigest(pgschema.MustHash())}
+		lease.PostgresProvisioning = &leaseproof.PostgresProvisioning{SchemaID: testservicespostgresprovisioning.ID, Generation: postgresSvc.generation, PostgresIsolation: env[suiteservices.PGIsolationEnv], AllocationRef: env[suiteservices.PGAllocationRefEnv], PolicyDigest: pgtest.ProvisioningDigest(), TemplateDigest: pgtest.TemplateDigest(pgschema.MustHash())}
 	}
 	lease.Resources = slices.DeleteFunc(lease.Resources, func(resource leaseproof.LeaseResource) bool {
 		return !slices.Contains(services, resource.Service) || resource.ContainerID == ""
@@ -1596,7 +1601,7 @@ func readServiceLease(path string) (leaseproof.Lease, error) {
 	if err := json.Unmarshal(raw, &lease); err != nil {
 		return leaseproof.Lease{}, err
 	}
-	if lease.SchemaID != "cartulary.test_services.lease.v3" {
+	if lease.SchemaID != testserviceslease.ID {
 		return leaseproof.Lease{}, fmt.Errorf("unsupported suite service lease schema %q", lease.SchemaID)
 	}
 	if strings.TrimSpace(lease.SuiteID) == "" {
@@ -2981,7 +2986,7 @@ func suiteServiceCleanupRecorded(env map[string]string, runID string, suiteID st
 	if err := json.Unmarshal(raw, &scope); err != nil {
 		return false
 	}
-	return scope.SchemaID == "cartulary.test_services.scope.v2" && scope.RunID == runID && scope.SuiteID == suiteID && scope.Cleanup.Status == "succeeded" && strings.TrimSpace(scope.Cleanup.CompletedAt) != ""
+	return scope.SchemaID == testservicesscope.ID && scope.RunID == runID && scope.SuiteID == suiteID && scope.Cleanup.Status == "succeeded" && strings.TrimSpace(scope.Cleanup.CompletedAt) != ""
 }
 
 func safeArtifactComponent(value string) bool {

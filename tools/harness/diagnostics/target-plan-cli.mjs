@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { buildTargetPlan, readPlanInputs, renderTargetPlan } from "./target-plan.mjs";
 const root = path.resolve(import.meta.dirname, "../../..");
 function parseArgs(argv) {

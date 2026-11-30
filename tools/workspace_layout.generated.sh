@@ -4,7 +4,7 @@
 # shellcheck disable=SC2034
 CARTULARY_LAYOUT_DIGESTS='e6d8a883b218c6f5950b6a54ca5c4daf9c647d67ea3b84229f35d83dd7bc22ac  tools/workspace_layout.json
 1d16e52b2bf2f26e091dd6b65771e2180257854318c4413617b9e6652c65c603  tools/schemas/cartulary.workspace_layout.v1.schema.json
-e1066bcfecafdae0255a5d737e377b5835c180c1acdea0730b76b1d320357961  tools/harness/workspace/layout.mjs'
+5d3d79ecc173655d36178f1e231923437d51d9642afb093891a0a3ecf1c4f635  tools/harness/workspace/layout.mjs'
 CARTULARY_LAYOUT_SCRATCH='tmp'
 CARTULARY_LAYOUT_BINARIES='build/bin'
 CARTULARY_LAYOUT_ROOT_DIST='dist'

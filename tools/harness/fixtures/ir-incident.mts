@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url);
 // The validator this module uses, named by its own path: a frontend workspace
 // reaches this module, and its cache key holds what the module names. The
 // registry of every validator is not named here (TH-HARNESS-REQ-807).
-const validateManifest = require("../contract/generated/schema-validators/validateCartularyIrFixtureManifestV1.cjs") as (value: unknown) => boolean;
+const validateManifest = require("../contract/generated/schema-validators/validateCartularyIrFixtureManifest.cjs") as (value: unknown) => boolean;
 
 export type IRSource = FileRecord & {
   records: number;
@@ -32,7 +32,7 @@ export type IRSource = FileRecord & {
   field_keys: string[];
 };
 export type IRManifest = {
-  schema_id: "cartulary.ir_fixture_manifest.v1";
+  schema_id: string;
   fixture_id: "ir-incident";
   revision: 1;
   source_files: IRSource[];

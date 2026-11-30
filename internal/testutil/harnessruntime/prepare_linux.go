@@ -5,6 +5,7 @@ package harnessruntime
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -49,24 +50,46 @@ func PlanInvocation(root string, args, environment []string) (*harnessplan.Plan,
 	return plan, nil
 }
 
+// ImpactChanges names the change-sets of a cache-impact report: the paths
+// listed in PathsFile, the first-parent commits of Range, the commits that
+// hold the last Window product change-sets, or, when all are empty, the
+// working tree's difference from HEAD.
+type ImpactChanges struct {
+	PathsFile, Range, Window string
+}
+
 // ImpactInvocation plans the invocation as PlanInvocation does and reports
-// which cache-eligible units each change-set would re-run. The change-sets are
-// the paths listed in pathsFile, the first-parent commits of revisions, or,
-// when both are empty, the working tree's difference from HEAD. Nothing is
-// executed or published, and no cache record is read.
-func ImpactInvocation(root string, args, environment []string, pathsFile, revisions string) (*harnessplan.ImpactReport, error) {
-	if pathsFile != "" && revisions != "" {
-		return nil, plannerFailure(fmt.Errorf("%w: INPUT and RANGE are alternatives", harnessplan.ErrSelection))
+// which cache-eligible units each change-set would re-run, what owns the
+// units it reaches, and what each candidate kind would re-run (G112).
+// Nothing is executed or published, and no cache record is read.
+func ImpactInvocation(root string, args, environment []string, changes ImpactChanges) (*harnessplan.ImpactReport, error) {
+	given := 0
+	for _, value := range []string{changes.PathsFile, changes.Range, changes.Window} {
+		if value != "" {
+			given++
+		}
+	}
+	if given > 1 {
+		return nil, plannerFailure(fmt.Errorf("%w: INPUT, RANGE and WINDOW are alternatives", harnessplan.ErrSelection))
+	}
+	wanted := 0
+	if changes.Window != "" {
+		count, err := strconv.Atoi(changes.Window)
+		if err != nil || count < 1 || count > 500 || strconv.Itoa(count) != changes.Window {
+			return nil, plannerFailure(fmt.Errorf("%w: WINDOW must be a count of product change-sets from 1 to 500", harnessplan.ErrSelection))
+		}
+		wanted = count
 	}
 	var sets []harnessplan.ChangeSet
 	var err error
 	switch {
-	case pathsFile != "":
+	case changes.PathsFile != "":
 		var set harnessplan.ChangeSet
-		set, err = harnessplan.FileChangeSet(root, pathsFile)
+		set, err = harnessplan.FileChangeSet(root, changes.PathsFile)
 		sets = []harnessplan.ChangeSet{set}
-	case revisions != "":
-		sets, err = harnessplan.RangeChangeSets(root, revisions)
+	case changes.Range != "":
+		sets, err = harnessplan.RangeChangeSets(root, changes.Range)
+	case wanted != 0:
 	default:
 		var set harnessplan.ChangeSet
 		set, err = harnessplan.WorktreeChangeSet(root)
@@ -85,6 +108,17 @@ func ImpactInvocation(root string, args, environment []string, pathsFile, revisi
 			target = args[i+1]
 		}
 	}
-	report := plan.Impact(target, sets)
+	analysis, err := plan.Analyze()
+	if err != nil {
+		return nil, plannerFailure(err)
+	}
+	if wanted != 0 {
+		report, err := plan.ImpactWindow(root, target, wanted, analysis)
+		if err != nil {
+			return nil, plannerFailure(err)
+		}
+		return &report, nil
+	}
+	report := plan.Impact(target, sets, analysis)
 	return &report, nil
 }

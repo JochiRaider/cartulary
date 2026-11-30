@@ -8,9 +8,10 @@ import path from "node:path";
 
 import { prettyJSONString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import validateSameRunHelperArtifactRef from "../../contract/generated/schema-validators/validateCartularySameRunHelperArtifactRef.cjs";
 
 const sameRunHelperArtifactRefSchemaID =
-  "cartulary.same_run_helper_artifact_ref.v2";
+  validateSameRunHelperArtifactRef.schemaID;
 
 function normalizePath(value) {
   return String(value ?? "").replaceAll("\\", "/");

@@ -20,6 +20,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/goenv"
 	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/schedulerresourceregistry"
 )
 
 // Files preparation reads besides the planning inputs.
@@ -431,7 +432,7 @@ type HostCapacity struct {
 // for a plan.
 func CaptureHostCapacity(root, overridePath string) (HostCapacity, error) {
 	var registry ResourceRegistry
-	if err := readDocument(root, registryPath, "cartulary.scheduler_resource_registry.v10", &registry); err != nil {
+	if err := readDocument(root, registryPath, schedulerresourceregistry.ID, &registry); err != nil {
 		return HostCapacity{}, err
 	}
 	snapshot, err := captureHost(root, registry, overridePath)

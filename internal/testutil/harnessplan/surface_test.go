@@ -4,11 +4,24 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 func TestInputResolution(t *testing.T) {
 	limit := func(n int64) *int64 { return &n }
+	// The input types the probe target declares, as the owner defines them.
+	surface := &TaskSurface{InputTypes: []InputType{
+		{Type: "enum", Kind: "enum", Requirement: "must be one of the declared values"},
+		{Type: "exact_1_bool", Kind: "literal", Value: "1", Requirement: "must be exactly 1 when set"},
+		{Type: "positive_integer", Kind: "integer", Minimum: limit(1), Maximum: limit(999999999), Requirement: "must be a positive integer"},
+		{Type: "row_ids", Kind: "list", Separator: ",", MaxLength: 4096, Pattern: `^(?:module|harness)\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$`, Requirement: "must contain unique owner row IDs"},
+		{Type: "owner_id", Kind: "pattern", Pattern: `^(?:module|harness)\.[a-z][a-z0-9_]{0,62}$`, Requirement: "must be an owner ID"},
+	}}
 	target := SurfaceTarget{Name: "probe", CommandID: "cartulary.harness.command.probe.v1", TargetClass: "public", InputContract: &InputContract{
 		Inputs: []InputDefinition{
 			{Name: "MODE", Type: "enum", Values: []string{"normal", "off"}, Default: json.RawMessage(`"normal"`), AllowedSources: []string{"make_command_line", "environment"}, EmptyString: "omitted", Normalization: "trim"},
@@ -21,7 +34,7 @@ func TestInputResolution(t *testing.T) {
 		Constraints: []InputConstraint{{Kind: "requires", Input: "ROWS", RequiredInput: "OWNER"}},
 	}}
 	resolve := func(environment map[string]string) (map[string]string, error) {
-		resolved, err := resolveInputs(target, environment)
+		resolved, err := surface.resolveInputs(target, environment)
 		values := map[string]string{}
 		for name, input := range resolved {
 			values[name] = input.Value
@@ -74,8 +87,62 @@ func TestInputResolution(t *testing.T) {
 		}
 		unknown := target
 		unknown.InputContract = &InputContract{Inputs: []InputDefinition{{Name: "X", Type: "semantic_text", AllowedSources: []string{"make_command_line"}}}}
-		if _, err := resolveInputs(unknown, map[string]string{"X": "y", makeInputSources: "X=cli"}); !errors.Is(err, ErrSelection) {
-			t.Errorf("an input type graph commands do not declare: %v", err)
+		if _, err := surface.resolveInputs(unknown, map[string]string{"X": "y", makeInputSources: "X=cli"}); !errors.Is(err, ErrSelection) {
+			t.Errorf("an input type the owner does not declare: %v", err)
 		}
 	})
+}
+
+// The input types are owner data (G119): the case table the JavaScript
+// contract's test also reads holds for the repository's types here, and a
+// type added to the owner alone is interpreted by kind.
+func TestInputTypesAreOwnerData(t *testing.T) {
+	root := checkout.Root(t)
+	in, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	//cartulary:reads tools/harness/command-surface/tests/input-type-cases.json
+	data, err := os.ReadFile(filepath.Join(root, "tools/harness/command-surface/tests/input-type-cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		Cases []struct {
+			Type  string `json:"type"`
+			Input struct {
+				Values []string `json:"values"`
+				Min    *int64   `json:"min"`
+				Max    *int64   `json:"max"`
+			} `json:"input"`
+			Value     string `json:"value"`
+			Accepted  bool   `json:"accepted"`
+			Canonical string `json:"canonical"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &table); err != nil || len(table.Cases) == 0 {
+		t.Fatalf("case table: %v", err)
+	}
+	for _, c := range table.Cases {
+		input := InputDefinition{Name: "PROBE", Type: c.Type, Values: c.Input.Values, Min: c.Input.Min, Max: c.Input.Max}
+		got, err := in.TaskSurface.typedValue(input, c.Value)
+		if c.Accepted && (err != nil || got != c.Canonical) {
+			t.Errorf("%s %q = %q, %v; want %q", c.Type, c.Value, got, err, c.Canonical)
+		}
+		if !c.Accepted && err == nil {
+			t.Errorf("%s %q accepted as %q", c.Type, c.Value, got)
+		}
+	}
+	extended := in.TaskSurface
+	extended.InputTypes = append(slices.Clone(in.TaskSurface.InputTypes), InputType{Type: "probe_token", Kind: "pattern", Pattern: "^probe-[0-9]+$", Requirement: "must be a probe token"})
+	probe := InputDefinition{Name: "PROBE", Type: "probe_token"}
+	if got, err := extended.typedValue(probe, "probe-1"); err != nil || got != "probe-1" {
+		t.Fatalf("a type the owner adds: %q, %v", got, err)
+	}
+	if _, err := extended.typedValue(probe, "probe"); err == nil {
+		t.Fatal("a type the owner adds admits a value its pattern refuses")
+	}
+	if _, err := in.TaskSurface.typedValue(probe, "probe-1"); err == nil {
+		t.Fatal("an undeclared type is interpreted")
+	}
 }

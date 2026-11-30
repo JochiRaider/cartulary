@@ -31,7 +31,19 @@ var (
 	// shaped like the repository path of a module.
 	moduleNamed    = regexp.MustCompile(`["']([A-Za-z0-9_.@+-]+(?:/[A-Za-z0-9_.@+-]+)+\.[cm]?[jt]s)["']`)
 	modulePatterns = []*regexp.Regexp{moduleFrom, moduleBare, moduleDynamic, moduleRequire}
+	// moduleTestDouble is a module a test replaces or loads beside its
+	// imports; moduleURL a file a module resolves against its own URL. A
+	// file's import graph follows both (G112).
+	moduleTestDouble = regexp.MustCompile(`\bvi\.(?:mock|doMock|unmock|doUnmock|importActual|importMock)\(\s*["']([^"']+)["']`)
+	moduleURL        = regexp.MustCompile(`\bnew\s+URL\(\s*["'](\.{1,2}/[^"']+)["']\s*,\s*import\.meta\.url`)
 )
+
+// bareSpecifier reports whether an import names a package: not a relative or
+// absolute path and not a Node built-in.
+func bareSpecifier(specifier string) bool {
+	return specifier != "" && !strings.HasPrefix(specifier, ".") && !strings.HasPrefix(specifier, "/") && !strings.HasPrefix(specifier, "node:") &&
+		!strings.Contains(specifier, ":")
+}
 
 // computedImports reads a module's computed dynamic imports. An import whose
 // argument holds exactly one string literal, shaped like a module's
@@ -86,10 +98,10 @@ func (p *cachePlanner) runnerClosure(profile *CacheProfile) (members, error) {
 }
 
 func (p *cachePlanner) resolveRunner(inputs *UnitInputs) (members, error) {
-	set := members{}
+	set := p.newMembers(0)
 	packages, err := p.packages.Closure(gopackages.Variant{}, inputs.RunnerPackages, false)
 	if err != nil {
-		return nil, err
+		return members{}, err
 	}
 	for _, directory := range slices.Sorted(maps.Keys(packages)) {
 		p.goFiles(packages[directory], set, p.origin(OriginRunner, directory, ""))
@@ -97,7 +109,7 @@ func (p *cachePlanner) resolveRunner(inputs *UnitInputs) (members, error) {
 	for _, entry := range inputs.RunnerEntries {
 		modules, err := p.moduleClosure(entry, inputs.RunnerExternalImports)
 		if err != nil {
-			return nil, err
+			return members{}, err
 		}
 		set.merge(modules, p.origin(OriginRunner, entry, ""))
 	}
@@ -125,29 +137,29 @@ type pendingModule struct {
 }
 
 func (p *cachePlanner) resolveModules(entry string, externals []string) (members, error) {
-	set := members{}
+	set := p.newMembers(0)
 	pending := []pendingModule{{module: entry, from: reached}}
 	for len(pending) != 0 {
 		module, from := pending[0].module, pending[0].from
 		pending = pending[1:]
 		index, ok := p.index(module)
 		if !ok {
-			return nil, fmt.Errorf("module %s is not in the source snapshot", module)
+			return members{}, fmt.Errorf("module %s is not in the source snapshot", module)
 		}
-		if _, held := set[index]; held {
+		if set.holds(index) {
 			continue
 		}
-		set[index] = from
+		set.add(index, from)
 		scan, err := p.moduleScan(index)
 		if err != nil {
-			return nil, err
+			return members{}, err
 		}
 		if scan.Computed && !slices.Contains(externals, module) {
-			return nil, fmt.Errorf("module %s has a computed import", module)
+			return members{}, fmt.Errorf("module %s has a computed import", module)
 		}
 		for _, named := range scan.Named {
 			if target, ok := p.index(named); !ok || p.source[target].Kind != "file" {
-				return nil, fmt.Errorf("module %s imports %s, which is not in the source snapshot", module, named)
+				return members{}, fmt.Errorf("module %s imports %s, which is not in the source snapshot", module, named)
 			}
 			pending = append(pending, pendingModule{module: named, from: from})
 		}
@@ -155,13 +167,13 @@ func (p *cachePlanner) resolveModules(entry string, externals []string) (members
 		// module is followed like an imported one, under its directive.
 		declared, err := p.declare(module, scan.Reads, set)
 		if err != nil {
-			return nil, err
+			return members{}, err
 		}
 		pending = append(pending, declared...)
 		for _, specifier := range scan.Specifiers {
 			resolved, ok := p.resolveModule(path.Join(path.Dir(module), specifier))
 			if !ok {
-				return nil, fmt.Errorf("module %s imports unresolvable %s", module, specifier)
+				return members{}, fmt.Errorf("module %s imports unresolvable %s", module, specifier)
 			}
 			pending = append(pending, pendingModule{module: resolved, from: from})
 		}
@@ -220,11 +232,11 @@ func (p *cachePlanner) declare(file string, reads []string, set members) ([]pend
 	var modules []pendingModule
 	for _, read := range reads {
 		from := p.origin(OriginReadsDirective, strings.TrimSuffix(read, "/"), file)
-		held := members{}
+		held := p.newMembers(0)
 		if safeRelative(read) {
 			p.under(read, held, from)
 		}
-		if len(held) == 0 {
+		if held.size() == 0 {
 			return nil, fmt.Errorf("%w: %s: //cartulary:reads %s", errDeclaration, file, read)
 		}
 		directive := Directive{File: file, Path: read}
@@ -280,7 +292,7 @@ func (p *cachePlanner) resolveReach(root string, externals []string) (members, e
 		}
 		return true
 	}
-	set := members{}
+	set := p.newMembers(0)
 	var modules []pendingModule
 	for _, index := range p.rangeOf(root + "/") {
 		file := p.source[index].Path
@@ -289,7 +301,7 @@ func (p *cachePlanner) resolveReach(root string, externals []string) (members, e
 		}
 		scan, err := p.moduleScan(index)
 		if err != nil {
-			return nil, err
+			return members{}, err
 		}
 		for _, specifier := range scan.Specifiers {
 			target := path.Join(path.Dir(file), specifier)
@@ -298,7 +310,7 @@ func (p *cachePlanner) resolveReach(root string, externals []string) (members, e
 			}
 			resolved, ok := p.resolveModule(target)
 			if !ok {
-				return nil, fmt.Errorf("%s imports unresolvable %s", file, specifier)
+				return members{}, fmt.Errorf("%s imports unresolvable %s", file, specifier)
 			}
 			modules = append(modules, pendingModule{module: resolved, from: reached})
 		}
@@ -309,14 +321,14 @@ func (p *cachePlanner) resolveReach(root string, externals []string) (members, e
 		}
 		declared, err := p.declare(file, scan.Reads, set)
 		if err != nil {
-			return nil, err
+			return members{}, err
 		}
 		modules = append(modules, declared...)
 	}
 	for _, module := range modules {
 		closure, err := p.moduleClosure(module.module, externals)
 		if err != nil {
-			return nil, err
+			return members{}, err
 		}
 		set.merge(closure, module.from)
 	}

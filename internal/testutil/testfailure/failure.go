@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesstestfailure"
 	"io"
 	"reflect"
 	"testing"
 )
 
 const (
-	SchemaID = "cartulary.harness_test_failure.v5"
+	SchemaID = harnesstestfailure.ID
 	Marker   = "CARTULARY_HARNESS_TEST_FAILURE="
 )
 

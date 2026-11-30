@@ -22,6 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessresourcelive"
 	"golang.org/x/sys/unix"
 )
 
@@ -415,7 +416,7 @@ func (c *collectorClient) snapshot() map[string]any {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	v := map[string]any{"coverage": "observed_partial", "omitted_observations": nil, "discovery_truncations": nil, "failed_sweeps": nil, "schema_id": "cartulary.harness_resource_live.v1", "clock": "graph_process_monotonic", "availability": "not_observed", "sampled_elapsed_ms": nil, "rss_bytes": nil, "process_count": nil}
+	v := map[string]any{"coverage": "observed_partial", "omitted_observations": nil, "discovery_truncations": nil, "failed_sweeps": nil, "schema_id": harnessresourcelive.ID, "clock": "graph_process_monotonic", "availability": "not_observed", "sampled_elapsed_ms": nil, "rss_bytes": nil, "process_count": nil}
 	if c.failed {
 		v["availability"] = "collector_failed"
 		return v

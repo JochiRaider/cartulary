@@ -92,52 +92,10 @@ function matchLine(text, regex) {
   return match?.[1];
 }
 
-function parseMakeVariable(makefile, name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return matchLine(
-    makefile,
-    new RegExp(`^(?:override\\s+)?${escaped}\\s*(?:\\?=|:=)\\s*(\\S+)\\s*$`, "m"),
-  );
-}
-
 function checkEqual(mismatches, file, field, expectedValue, actualValue) {
   if (actualValue !== expectedValue) {
     reportMismatch(mismatches, file, field, expectedValue, actualValue);
   }
-}
-
-function checkMakefile(root, mismatches, expected) {
-  const file = "Makefile";
-  const makefile = readRepoFile(root, file);
-  checkEqual(mismatches, file, "GOFIPS140", expected.cryptographicModule.selector, parseMakeVariable(makefile, "GOFIPS140"));
-  checkEqual(
-    mismatches,
-    file,
-    "GO_TOOLCHAIN",
-    expected.goToolchain,
-    parseMakeVariable(makefile, "GO_TOOLCHAIN"),
-  );
-  checkEqual(
-    mismatches,
-    file,
-    "NODE_VERSION",
-    expected.nodeVersion,
-    parseMakeVariable(makefile, "NODE_VERSION"),
-  );
-  checkEqual(
-    mismatches,
-    file,
-    "PNPM_VERSION",
-    expected.pnpmVersion,
-    parseMakeVariable(makefile, "PNPM_VERSION"),
-  );
-  checkEqual(
-    mismatches,
-    file,
-    "TESTCONTAINERS_GO_VERSION",
-    expected.testcontainersGoVersion,
-    parseMakeVariable(makefile, "TESTCONTAINERS_GO_VERSION"),
-  );
 }
 
 function checkPackageJson(root, mismatches, expected) {
@@ -246,7 +204,6 @@ function main() {
   }
   checkEqual(mismatches, "deploy/mvp/Containerfile", "FROM", expected.applicationBaseImage,
     matchLine(readRepoFile(root, "deploy/mvp/Containerfile"), /^FROM (\S+)$/m));
-  checkMakefile(root, mismatches, expected);
   checkPackageJson(root, mismatches, expected);
   const rendererFile = "packages/report-renderer/package.json";
   const rendererPackage = JSON.parse(readRepoFile(root, rendererFile));

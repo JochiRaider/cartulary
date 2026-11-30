@@ -2,11 +2,12 @@ import path from "node:path";
 import { secureWriteFile } from "../../contract/artifact-writer.mjs";
 import { primaryPublicFailure, publicExitCodeForFailure } from "../../contract/failure-taxonomy.mjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
-import validateFailureDetails from "../../contract/generated/schema-validators/validateCartularyVitestFailureDetailsV3.cjs";
+import validateFailureDetails from "../../contract/generated/schema-validators/validateCartularyVitestFailureDetails.cjs";
 import {
   diagnosticFailure, readVitestJSON,
   readVitestEvidence, reconcileVitestReport, selectedVitestObservations, validateVitestRequest, vitestFileKey, vitestObservationKey,
 } from "../../diagnostics/vitest-failure-details.mjs";
+import validateVitestInvocation from "../../contract/generated/schema-validators/validateCartularyVitestInvocation.cjs";
 
 // The rows are a unit's Vitest row bindings: each names its project, its
 // file and the exact full titles it selects. Planning formed the cohort; the
@@ -21,7 +22,7 @@ export function buildVitestInvocations(root, rows, runRoot) {
     file.rows.push({ row_id: row.row_id, selectors: row.selectors });
     files.set(file.file, file);
   }
-  const request = { schema_id: "cartulary.vitest_invocation.v1", project: rows[0].project_id,
+  const request = { schema_id: validateVitestInvocation.schemaID, project: rows[0].project_id,
     files: [...files.values()].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0), publish_rows: true };
   validateVitestRequest(request);
   const directory = path.join(runRoot, "unit-logs", `row-${sortedRows[0].row_id}`);

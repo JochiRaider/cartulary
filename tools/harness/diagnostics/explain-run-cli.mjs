@@ -5,12 +5,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  failureHeadlineForSummary,
-  parseStrictJSON,
-  readRetainedArtifactBytes,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { failureHeadlineForSummary } from "../contract/failure-taxonomy.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { readCanonicalUnitEvents } from "../evidence-accounting/index.mjs";
 import { resolveExactRunDir, printObservabilityPerformance } from "../observability/observability.mjs";
 import { resolveRetainedLogArtifacts } from "./retained-artifact-resolver.mjs";
@@ -21,6 +19,18 @@ import { cacheExplanation, formatCacheExplanation } from "../observability/cache
 import { buildSourceSnapshot, loadTestCatalog } from "../test-catalog/index.mjs";
 import { buildFixtureReport, fixtureSummaryLine, fixtureSummaryLines } from "./fixture-reporting.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
+import validateFrontendMeasurementAggregate from "../contract/generated/schema-validators/validateCartularyFrontendMeasurementAggregate.cjs";
+import validateFrontendMeasurementObservation from "../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateFrontendMeasurementSummary from "../contract/generated/schema-validators/validateCartularyFrontendMeasurementSummary.cjs";
+import validateHarnessCleanupResults from "../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
+import validateHarnessRunSummary from "../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateHarnessTargetSummary from "../contract/generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
+import validateHarnessUnitResult from "../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import validatePerformanceFixtureSnapshot from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
+import validatePerformanceFixtureSnapshotLease from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
+import validateTestRunSummary from "../contract/generated/schema-validators/validateCartularyTestRunSummary.cjs";
+import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../..");
@@ -33,7 +43,7 @@ const coverageBuckets = [
   "unowned_regression",
   "unmapped",
 ];
-const toolRunSummarySchemaID = "cartulary.tool_run_summary.v5";
+const toolRunSummarySchemaID = validateToolRunSummary.schemaID;
 
 function usage() {
   process.stderr.write(
@@ -254,7 +264,7 @@ function loadRunSummary(runDir) {
   const file = path.join(runDir, "run-summary.json");
   if (!existsSync(file)) return null;
   const summary = readJSON(file);
-  if (!["cartulary.harness_run_summary.v1", "cartulary.test_run_summary.v6"].includes(summary.schema_id)) {
+  if (![validateHarnessRunSummary.schemaID, validateTestRunSummary.schemaID].includes(summary.schema_id)) {
     const error = new Error(`unsupported run summary schema ${summary.schema_id ?? "missing"}`);
     error.exit_code = 11;
     throw error;
@@ -341,7 +351,7 @@ function loadTargetSummary(runDir, target) {
   if (!existsSync(file)) return null;
   const summary = readJSON(file);
   if (file === canonical) {
-    if (summary.schema_id !== "cartulary.harness_target_summary.v1") {
+    if (summary.schema_id !== validateHarnessTargetSummary.schemaID) {
       const error = new Error(`unsupported target summary schema ${summary.schema_id ?? "missing"}`);
       error.exit_code = 11;
       throw error;
@@ -430,7 +440,7 @@ function writeRunSummary(runDir, runSummary) {
     process.stdout.write(`[RUN] missing artifacts=${relToRepo(runDir)}\n`);
     return;
   }
-  if (runSummary.schema_id === "cartulary.harness_run_summary.v1") {
+  if (runSummary.schema_id === validateHarnessRunSummary.schemaID) {
     const c = runSummary.unit_counts;
     process.stdout.write(
       `[RUN] ${runSummary.target} status=${runSummary.status}${failureClassField(runSummary)} work_units=${c.passed + c.failed + c.skipped + c.cancelled}/${c.total} passed=${c.passed} failed=${c.failed} skipped=${c.skipped} cancelled=${c.cancelled} duration=${duration(runSummary)} artifacts=${relToRepo(runDir)}\n`,
@@ -530,7 +540,7 @@ function writeTargetSummary(runDir, targetSummary) {
   if (!targetSummary) {
     return;
   }
-  if (targetSummary.schema_id === "cartulary.harness_target_summary.v1") {
+  if (targetSummary.schema_id === validateHarnessTargetSummary.schemaID) {
     process.stdout.write(`[TARGET] ${targetSummary.target} status=${targetSummary.status}${failureClassField(targetSummary)} units=${targetSummary.unit_ids.length} duration=${formatDuration(targetSummary.inclusive_wall_ms)} children=${targetSummary.children.join(",") || "none"} artifacts=${relToRepo(path.join(runDir, "target-summaries", `${targetSummary.target}.json`))}\n`);
     return;
   }
@@ -883,25 +893,23 @@ function readMeasurementAggregate(runDir) {
   if (!existsSync(file)) return null;
   const bytes = readRetainedArtifactBytes(runDir, "browser-e2e-measurement/frontend-measurement-aggregate.json", 32 * 1024 * 1024);
   const value = parseStrictJSON(bytes.toString("utf8"), "measurement aggregate");
-  if (value.schema_id === "cartulary.frontend_measurement_aggregate.v5") {
+  if (value.schema_id === validateFrontendMeasurementAggregate.schemaID) {
     validateSchemaSync(value.schema_id, value);
     const measurements = value.profile_groups.flatMap((group) =>
       group.summary_artifacts.map((reference) => {
         const summary = readMeasurementReference(runDir, reference);
-        validateSchemaSync("cartulary.frontend_measurement_summary.v5", summary.value);
+        assertSchema(validateFrontendMeasurementSummary, summary.value);
         const observation = readMeasurementReference(
           runDir,
           summary.value.observation_artifact,
         );
-        validateSchemaSync(
-          "cartulary.frontend_measurement_observation.v4",
+        assertSchema(validateFrontendMeasurementObservation,
           observation.value,
         );
         const build = readMeasurementReference(runDir, summary.value.build_artifact);
-        validateSchemaSync("cartulary.performance_fixture_snapshot.v3", build.value);
+        assertSchema(validatePerformanceFixtureSnapshot, build.value);
         const lease = readMeasurementReference(runDir, summary.value.lease_artifact);
-        validateSchemaSync(
-          "cartulary.performance_fixture_snapshot_lease.v3",
+        assertSchema(validatePerformanceFixtureSnapshotLease,
           lease.value,
         );
         return {
@@ -987,7 +995,7 @@ function canonicalUnitResults(runDir, targetSummary) {
   const dir = path.join(runDir, "unit-results");
   const results = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".json")).map((name) => {
     const value = readJSON(path.join(dir, name));
-    if (value.schema_id !== "cartulary.harness_unit_result.v1") {
+    if (value.schema_id !== validateHarnessUnitResult.schemaID) {
       const error = new Error(`unsupported unit result schema ${value.schema_id ?? "missing"}`);
       error.exit_code = 11;
       throw error;
@@ -1107,7 +1115,7 @@ async function main() {
   const cleanupFile = path.join(runDir, "cleanup-results.json");
   if (existsSync(cleanupFile)) {
     const cleanup = JSON.parse(readImmutableLocalFile(cleanupFile, { maximum: 1048576 }));
-    validateSchemaSync("cartulary.harness_cleanup_results.v2", cleanup);
+    assertSchema(validateHarnessCleanupResults, cleanup);
     if (cleanup.run_id !== path.basename(runDir)) throw new Error("cleanup receipt run identity mismatch");
     const failed = cleanup.results.filter((step) => step.outcome === "failed");
     const blocked = cleanup.results.filter((step) => step.outcome === "blocked");
@@ -1140,7 +1148,7 @@ async function main() {
     writeHelperLines(runSummary, target);
     return;
   }
-  if (runSummary?.schema_id === "cartulary.harness_run_summary.v1" && !["performance", "resources", "measurement", "fixtures", "critical-path"].includes(options.detail)) {
+  if (runSummary?.schema_id === validateHarnessRunSummary.schemaID && !["performance", "resources", "measurement", "fixtures", "critical-path"].includes(options.detail)) {
     writeCanonicalDetail(runDir, { ...options, target }, runSummary, targetSummary);
     return;
   }

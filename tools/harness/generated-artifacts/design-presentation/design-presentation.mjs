@@ -2,13 +2,12 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import {
-  parseStrictJSON,
-  validateSchemaSync,
-} from "../../contract/index.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { replaceFileAtomically } from "../design-tokens/design-tokens.mjs";
+import validateDesignPresentation from "../../contract/generated/schema-validators/validateCartularyDesignPresentation.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
-const schemaID = "cartulary.design_presentation.v2";
+const schemaID = validateDesignPresentation.schemaID;
 const generatorID = "cartulary.design_presentation_generation.v1";
 const expectedFamilies = Object.freeze([
   "local_validation",
@@ -60,7 +59,7 @@ export function loadDesignPresentationDocument(filePath) {
       new TextDecoder("utf-8", { fatal: true }).decode(inputBytes),
       filePath,
     );
-    validateSchemaSync(schemaID, projection);
+    assertSchema(validateDesignPresentation, projection);
   } catch (error) {
     throw new DesignPresentationValidationError(
       `${filePath}: ${error instanceof Error ? error.message : String(error)}`,

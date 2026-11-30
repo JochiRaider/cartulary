@@ -24,6 +24,9 @@ type binaryProducer struct {
 	Source        string   `json:"source"`
 	ClientSupport string   `json:"client_support"`
 	Inputs        []string `json:"inputs"`
+	// Mode is a web bundle's build mode, which names the frontend artifact
+	// it builds.
+	Mode string `json:"mode"`
 }
 
 // binaryInputs adds what each runtime binary a unit's rows run is built from

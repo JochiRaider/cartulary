@@ -3,7 +3,8 @@ import { spawnSync } from "../workspace/child-process.mjs";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { reportCommandFailure } from "../runtime/command-failure.mjs";
-import { publicExitCodeForFailure, redactString } from "../contract/index.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
+import { redactString } from "../contract/harness-contract.mjs";
 import { buildOperationSequence, operationDefinition, operationEnvironment, operationExecutionDigest, readOperationOwner } from "./operations.mjs";
 import { buildMakeNodeToolInvocation, buildMakeNodeToolChildEnv } from "../command-surface/make-node-tools.mjs";
 

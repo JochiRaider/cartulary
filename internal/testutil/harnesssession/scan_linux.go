@@ -14,6 +14,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/harnessredact"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessretainedsecretscan"
 	"golang.org/x/sys/unix"
 )
 
@@ -150,7 +151,7 @@ func ScanRetained(root string, secrets []string) (map[string]any, error) {
 	if err = harnesslocal.CheckDirectory(dir, root); err != nil {
 		return nil, err
 	}
-	return map[string]any{"schema_id": "cartulary.harness_retained_secret_scan.v1", "status": "pass", "scanned_files": count, "policy_digest": scanPolicyDigest}, nil
+	return map[string]any{"schema_id": harnessretainedsecretscan.ID, "status": "pass", "scanned_files": count, "policy_digest": scanPolicyDigest}, nil
 }
 
 // A failed scan still removes unsafe retained bytes. Temporarily granting only

@@ -1,14 +1,14 @@
 import path from "node:path";
 
-import {
-  assertMachineEvidencePath,
-  semanticJSONDigest,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
+import validateVerificationContract from "../contract/generated/schema-validators/validateCartularyVerificationContract.cjs";
+import validateVerificationRegistry from "../contract/generated/schema-validators/validateCartularyVerificationRegistry.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-const registrySchemaID = "cartulary.verification_registry.v3";
-const contractSchemaID = "cartulary.verification_contract.v3";
+const registrySchemaID = validateVerificationRegistry.schemaID;
+const contractSchemaID = validateVerificationContract.schemaID;
 //cartulary:reads contracts/verification
 const registryPath = "contracts/verification/registry.json";
 const contractRootPath = "contracts/verification/owners";
@@ -62,7 +62,7 @@ function validateProfile(verification, label) {
 
 export function loadVerificationContracts(root) {
   const registry = readExecutableRepositoryJSON(root, registryPath);
-  validateSchemaSync(registrySchemaID, registry);
+  assertSchema(validateVerificationRegistry, registry);
   //cartulary:reads tools/task_surface_owner.json
   const surface = readExecutableRepositoryJSON(root, "tools/task_surface_owner.json");
   const publicTargets = new Set(surface.targets.filter((entry) => entry.target_class === "public" && entry.lifecycle_state === "public_active").map((entry) => entry.name));
@@ -82,7 +82,7 @@ export function loadVerificationContracts(root) {
       `${registryPath}:${owner.owner_id}.contract_path`,
     );
     const contract = readExecutableRepositoryJSON(root, path.relative(root, file));
-    validateSchemaSync(contractSchemaID, contract);
+    assertSchema(validateVerificationContract, contract);
     if (contract.owner_id !== owner.owner_id) {
       throw new Error(
         `${owner.contract_path}.owner_id must equal registry owner ${owner.owner_id}`,

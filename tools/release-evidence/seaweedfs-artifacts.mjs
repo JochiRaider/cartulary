@@ -1,8 +1,18 @@
 import path from "node:path";
-import { parseStrictJSON, readRetainedArtifactBytes, redactValue, validateSchemaSync } from "../harness/contract/index.mjs";
+import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { redactValue } from "../harness/contract/harness-contract.mjs";
+import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { bindRunPlan, readRunPlan } from "../harness/observability/retained-plan.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
 import { validateReleaseBom } from "./validate-release-sbom.mjs";
+import validateHarnessRowResult from "../harness/contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
+import validateHarnessRunManifest from "../harness/contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import validateHarnessUnitResult from "../harness/contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import validateLicenseReport from "../harness/contract/generated/schema-validators/validateCartularyLicenseReport.cjs";
+import validateSeaweedfsReleaseGateSummary from "../harness/contract/generated/schema-validators/validateCartularySeaweedfsReleaseGateSummary.cjs";
+import validateSeaweedfsS3CompatibilityReport from "../harness/contract/generated/schema-validators/validateCartularySeaweedfsS3CompatibilityReport.cjs";
+import { assertSchema } from "../harness/contract/schema-validation.mjs";
 
 const maximumBytes = 16 * 1024 * 1024;
 export const seaweedfsChecks = Object.freeze({
@@ -40,7 +50,7 @@ export function seaweedfsRunContext(environment = process.env) {
     throw new Error("SeaweedFS evidence requires explicit current run context");
   }
   const runRoot = path.join(root, runID);
-  const manifest = readSeaweedfsJSON(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
+  const manifest = readSeaweedfsJSON(runRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
   if (manifest.run_id !== runID) throw new Error("SeaweedFS run identity mismatch");
   return { runRoot, manifest, target };
 }
@@ -54,8 +64,8 @@ function comparableTimestamp(value) {
 
 export function validateSeaweedfsCompatibility(report, unit) {
   try {
-    validateSchemaSync("cartulary.seaweedfs_s3_compatibility_report.v1", report);
-    validateSchemaSync("cartulary.harness_unit_result.v1", unit);
+    assertSchema(validateSeaweedfsS3CompatibilityReport, report);
+    assertSchema(validateHarnessUnitResult, unit);
   } catch (error) { throw new Error("SeaweedFS compatibility shape invalid", { cause: error }); }
   if (unit.unit_id !== "operation:harness.seaweedfs_compatibility" || unit.status !== "passed" ||
       unit.exit_code !== 0 || unit.signal !== null || unit.failure_class !== null ||
@@ -75,8 +85,8 @@ export function validateSeaweedfsCompatibility(report, unit) {
 export function readCurrentSeaweedfsCompatibility({ runRoot }) {
   const reportRef = "seaweedfs-compatibility/object-store-compatibility-report.json";
   const unitRef = "unit-results/operation-harness.seaweedfs_compatibility.json";
-  const report = readSeaweedfsJSON(runRoot, reportRef, "cartulary.seaweedfs_s3_compatibility_report.v1");
-  const unit = readSeaweedfsJSON(runRoot, unitRef, "cartulary.harness_unit_result.v1");
+  const report = readSeaweedfsJSON(runRoot, reportRef, validateSeaweedfsS3CompatibilityReport.schemaID);
+  const unit = readSeaweedfsJSON(runRoot, unitRef, validateHarnessUnitResult.schemaID);
   validateSeaweedfsCompatibility(report, unit);
   return { report, unit, evidence_refs: [unitRef, reportRef] };
 }
@@ -113,8 +123,8 @@ export function readCurrentSeaweedfsRecovery({ runRoot, manifest, target }) {
     if (!ancestors.has(expected.unit_id)) throw new Error("recovery is not a prerequisite");
     const unitRef = `unit-results/${expected.unit_id.replaceAll(/[^A-Za-z0-9_.-]+/gu, "-")}.json`;
     const rowRef = `rows/${recoveryRowID}.json`;
-    const unit = readSeaweedfsJSON(runRoot, unitRef, "cartulary.harness_unit_result.v1");
-    const row = readSeaweedfsJSON(runRoot, rowRef, "cartulary.harness_row_result.v6");
+    const unit = readSeaweedfsJSON(runRoot, unitRef, validateHarnessUnitResult.schemaID);
+    const row = readSeaweedfsJSON(runRoot, rowRef, validateHarnessRowResult.schemaID);
     // This invocation either ran the row or the cache reused its result. A
     // reused result carries no exit code; it is current only when the plan
     // keyed the unit by its closure, which holds the test, the services and
@@ -143,7 +153,7 @@ export function readSeaweedfsInventories(repositoryRoot) {
   const licenseRef = ".cartulary/release-artifacts/license-report.json";
   try {
     const sbom = readSeaweedfsJSON(repositoryRoot, sbomRef);
-    const licenseReport = readSeaweedfsJSON(repositoryRoot, licenseRef, "cartulary.license_report.v2");
+    const licenseReport = readSeaweedfsJSON(repositoryRoot, licenseRef, validateLicenseReport.schemaID);
     const digest = validateReleaseBom(sbom);
     if (digest !== licenseReport.semantic_input_digest) throw new Error("inventory identity mismatch");
     return { sbom, licenseReport, evidence_refs: [sbomRef, licenseRef] };
@@ -186,7 +196,7 @@ export function scanSeaweedfsPrivacy(artifacts) {
 }
 
 export function validateSeaweedfsSummary(summary) {
-  validateSchemaSync("cartulary.seaweedfs_release_gate_summary.v3", summary);
+  assertSchema(validateSeaweedfsReleaseGateSummary, summary);
   if (JSON.stringify(summary.checks.map(item => item.check_id)) !== JSON.stringify(Object.keys(seaweedfsChecks)) ||
       summary.checks.some(item => item.kind !== seaweedfsChecks[item.check_id] ||
         (item.kind === "runtime" && item.status === "pass" && item.evidence_refs.length === 0))) {
@@ -202,7 +212,7 @@ export function buildSeaweedfsSummary({ manifest, target, outcomes, findings = [
     evidence_refs: outcomes[check_id]?.evidence_refs ?? [],
   }));
   const summary = {
-    schema_id: "cartulary.seaweedfs_release_gate_summary.v3",
+    schema_id: validateSeaweedfsReleaseGateSummary.schemaID,
     run_id: manifest.run_id, target, source_digest: manifest.source_digest,
     toolchain_digest: manifest.toolchain_digest, graph_digest: manifest.graph_digest,
     status: checks.every(item => item.status === "pass") && findings.length === 0 ? "pass" : "blocked",

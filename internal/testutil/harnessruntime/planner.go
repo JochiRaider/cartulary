@@ -40,7 +40,7 @@ func adoptPlan(source *harnessplan.Plan) (*Plan, error) {
 	}
 	for _, fact := range source.Cache {
 		facts.Cache = append(facts.Cache, cacheFact{UnitID: fact.UnitID, Eligible: fact.Eligible, Reason: fact.Reason, Profile: fact.ProfileID, Policy: fact.Policy,
-			InputDigest: fact.InputDigest, Strategy: fact.DependencyStrategy, Vulnerability: fact.VulnerabilityDatabaseRevision, DependencyDigest: fact.DependencyDigest})
+			InputDigest: fact.InputDigest, Strategy: fact.DependencyStrategy, DependencyDigest: fact.DependencyDigest})
 	}
 	for _, u := range source.Graph.Sorted() {
 		adopted := unit{

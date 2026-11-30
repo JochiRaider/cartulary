@@ -16,6 +16,7 @@ import (
 	projectionsfixture "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/performancefixture"
 	timelinefixture "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/performancefixture"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performanceevidenceinspectorcontract"
 )
 
 func TestClosedAssemblerProducesExactDeterministicRedactedSemantics(t *testing.T) {
@@ -329,7 +330,7 @@ func TestEvidenceHeavyContractRejectsIncompatibleProfiles(t *testing.T) {
 	newProfile := func() performancefixtureprofile.Profile {
 		return performancefixtureprofile.Profile{
 			FixtureProfileID: "evidence_heavy_snapshot_v3", FixtureVersion: "cartulary.perf.evidence_heavy.v3", Seed: 20260405,
-			SourceContractRefs:    []performancefixtureprofile.SourceContractRef{{SchemaID: "cartulary.performance_evidence_inspector_contract.v2", ContractID: "cartulary.performance.ac045.v3"}},
+			SourceContractRefs:    []performancefixtureprofile.SourceContractRef{{SchemaID: performanceevidenceinspectorcontract.ID, ContractID: "cartulary.performance.ac045.v3"}},
 			RuntimeCredentialSets: []performancefixtureprofile.RuntimeCredentialSet{{SetID: "foreground_analysts", CredentialKind: "email_password", AccountCount: 1}},
 			ObjectPopulation:      performancefixtureprofile.ObjectPopulation{ObjectCount: 10000, TotalBytes: 250265600},
 		}

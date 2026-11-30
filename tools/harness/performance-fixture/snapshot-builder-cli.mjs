@@ -5,7 +5,8 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { publicExitCodeForFailure, validateSchemaSync } from "../contract/index.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { CommandFailure, reportCommandFailure } from "../runtime/command-failure.mjs";
 import { runPrivateCapturedProcess } from "../runtime/private-child-process.mjs";
 import {
@@ -13,6 +14,8 @@ import {
   postgresMigrationDigest,
   snapshotKey,
 } from "./index.mjs";
+import validatePerformanceFixtureBuildDiagnostics from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureBuildDiagnostics.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../..");
@@ -61,7 +64,7 @@ function validateExisting(file, expected) {
 
 function validateDiagnostics(file, expected) {
   const artifact = JSON.parse(readFileSync(file, "utf8"));
-  validateSchemaSync("cartulary.performance_fixture_build_diagnostics.v2", artifact);
+  assertSchema(validatePerformanceFixtureBuildDiagnostics, artifact);
   for (const [key, value] of Object.entries(expected)) {
     if (artifact[key] !== value) throw new Error(`existing fixture build diagnostics ${key} mismatch`);
   }

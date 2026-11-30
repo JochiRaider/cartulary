@@ -2,13 +2,19 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 
 import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
-import { assertMachineEvidencePath, canonicalJSONString, parseStrictJSON, readRetainedArtifactBytes, semanticJSONDigest, validateSchemaSync } from "../contract/index.mjs";
+import { assertMachineEvidencePath, readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { canonicalJSONString, semanticJSONDigest } from "../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
+import validateHarnessCleanupResults from "../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
+import validateHarnessInstrumentationPolicy from "../contract/generated/schema-validators/validateCartularyHarnessInstrumentationPolicy.cjs";
+import validateHarnessRuntimePlan from "../contract/generated/schema-validators/validateCartularyHarnessRuntimePlan.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 // A run publishes the planner's document, without launch bindings, as
 // plan.json before any child starts. Readers take the graph, projections and
 // provenance from it and never recompile a selection.
 export const planDocument = "plan.json";
-export const planSchemaID = "cartulary.harness_runtime_plan.v12";
+export const planSchemaID = validateHarnessRuntimePlan.schemaID;
 
 const digest = (value) => semanticJSONDigest(value);
 const bytesDigest = (value) => `sha256:${createHash("sha256").update(value).digest("hex")}`;
@@ -29,7 +35,7 @@ function ordered(values, label) {
 export function readRunPlan(runRoot) {
   const bytes = readRetainedArtifactBytes(runRoot, planDocument, lifecyclePolicy.limits.plan);
   const plan = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  validateSchemaSync(planSchemaID, plan);
+  assertSchema(validateHarnessRuntimePlan, plan);
   return plan;
 }
 
@@ -38,7 +44,7 @@ export function readRunPlan(runRoot) {
  * graph recomputes to the manifest's graph digest, unit by unit.
  */
 export function bindRunPlan(plan, manifest) {
-  validateSchemaSync(planSchemaID, plan);
+  assertSchema(validateHarnessRuntimePlan, plan);
   same(plan.manifest, manifest, "plan manifest");
   const { graph } = plan;
   ordered(graph.units.map((unit) => unit.unit_id), "graph units");
@@ -60,7 +66,7 @@ export function loadRetainedPlan(runRoot, canonical, cleanup) {
 // Validate retained preimages only. Historical qualification never reads the
 // current checkout to fill in missing source, policy, or execution identities.
 export function validateRetainedPlan(plan, canonical, cleanup) {
-  validateSchemaSync("cartulary.harness_cleanup_results.v2", cleanup);
+  assertSchema(validateHarnessCleanupResults, cleanup);
   const { manifest, summary, registrations, targetSummaries } = canonical;
   bindRunPlan(plan, manifest);
   same(cleanup.run_id, manifest.run_id, "cleanup run");
@@ -86,7 +92,7 @@ export function validateRetainedPlan(plan, canonical, cleanup) {
   if (policyInput?.kind !== "file") throw new Error("retained instrumentation input is missing");
   same(bytesDigest(plan.instrumentation_policy_bytes), policyInput.byte_digest, "instrumentation bytes");
   const policy = parseStrictJSON(plan.instrumentation_policy_bytes);
-  validateSchemaSync("cartulary.harness_instrumentation_policy.v5", policy);
+  assertSchema(validateHarnessInstrumentationPolicy, policy);
   same(digest(policy), manifest.instrumentation.policy_digest, "instrumentation policy");
   const { snapshot_digest, ...capability } = manifest.capability_snapshot;
   same(digest(capability), snapshot_digest, "capability snapshot");

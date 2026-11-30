@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { workspaceLayout } from "../../../workspace_layout.generated.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");

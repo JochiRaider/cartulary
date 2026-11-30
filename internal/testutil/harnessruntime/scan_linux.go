@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessretainedsecretscan"
 )
 
 // The scan is required even when optional evidence is absent. Failed scans
@@ -15,5 +16,5 @@ func publishScan(root string, secrets []string) error {
 	if err != nil {
 		return errors.Join(failed("artifact", "artifact_error"), err)
 	}
-	return writeEvidence(root, "retained-secret-scan.json", "cartulary.harness_retained_secret_scan.v1", v, false)
+	return writeEvidence(root, "retained-secret-scan.json", harnessretainedsecretscan.ID, v, false)
 }

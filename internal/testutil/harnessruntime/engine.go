@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessunitevent"
 )
 
 type failure struct {
@@ -444,7 +445,7 @@ func (e *graphEngine) emit(at int64, event, id, status string, extra map[string]
 	}
 	e.seq++
 	e.lastMS = max(e.lastMS, at)
-	r := map[string]any{"schema_id": "cartulary.harness_unit_event.v5", "seq": e.seq, "monotonic_ms": e.lastMS, "event": event, "unit_id": id, "status": status, "needs": needs, "resource_claims": claims, "service_dependencies": services}
+	r := map[string]any{"schema_id": harnessunitevent.ID, "seq": e.seq, "monotonic_ms": e.lastMS, "event": event, "unit_id": id, "status": status, "needs": needs, "resource_claims": claims, "service_dependencies": services}
 	if event == "queued" {
 		r["unit_kind"] = u.Kind
 		r["row_ids"] = rowIDs(u)
@@ -457,7 +458,7 @@ func (e *graphEngine) emit(at int64, event, id, status string, extra map[string]
 		var normalized any
 		normalized, err = harnessschema.Decode(data)
 		if err == nil {
-			err = harnessschema.Validate("cartulary.harness_unit_event.v5", normalized)
+			err = harnessschema.Validate(harnessunitevent.ID, normalized)
 		}
 	}
 	if err != nil {

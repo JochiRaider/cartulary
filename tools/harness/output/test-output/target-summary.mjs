@@ -1,5 +1,5 @@
 import { clampDurationMs, createAccountingModes, mergeAccountingModes, resolveAccountingModes, normalizeCounts, findSlowestTarget, targetSummarySection, targetSummaryAccountingView, combineSummarySections, summarizeTargetSteps } from './summary-accounting.mjs';
-import { repoRoot } from "../../contract/index.mjs";
+import { repoRoot } from "../../contract/harness-contract.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { artifactFailureRecord, classifyExecutionFailure, failureFieldsForJSON, failureHeadlineForSummary, timingFailureRecord } from "../../contract/failure-taxonomy.mjs";
@@ -13,6 +13,8 @@ import { resolveResultsRoot, resolveRunId, targetSummarySchemaID, testCoverageBu
 import { loadServiceJournalEvents } from "../../services/journal-reader.mjs";
 import { govulncheckArtifactFailure, loadGovulncheckFindingsFile } from "./security-diagnostics.mjs";
 import { createDurationFields, durationFieldsForJSON, janitorialTimingSpans, lifecycleTimingSpans, summarizeTargetTiming, teardownStatus, timingFailuresFromSpans } from "./timing.mjs";
+import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 const resultsRoot = resolveResultsRoot();
 
@@ -763,7 +765,7 @@ function targetToolSummary(targetSummary, summaryJsonPath) {
   let ownsRunArtifacts = false;
   if (existsSync(runSummaryFile) && existsSync(runToolSummaryFile)) {
     const runToolSummary = JSON.parse(readFileSync(runToolSummaryFile, "utf8"));
-    validateSchemaSync("cartulary.tool_run_summary.v5", runToolSummary);
+    assertSchema(validateToolRunSummary, runToolSummary);
     ownsRunArtifacts = runToolSummary.target === targetSummary.target;
   }
   const schedulerSummaryFile = schedulerSummaryPath(targetSummary.target);
@@ -1587,7 +1589,7 @@ export function handleTargetSummary(args) {
     const existingToolSummary = JSON.parse(
       readFileSync(targetToolSummaryFile, "utf8"),
     );
-    validateSchemaSync("cartulary.tool_run_summary.v5", existingToolSummary);
+    assertSchema(validateToolRunSummary, existingToolSummary);
   }
   const shouldSuppressMachineOutput = suppressMachineOutput;
   if (finalStatus === "PASS") {

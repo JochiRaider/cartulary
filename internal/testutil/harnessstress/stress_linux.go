@@ -28,10 +28,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessruntime"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessstresssummary"
 )
 
 const (
-	summarySchema = "cartulary.harness_stress_summary.v1"
+	summarySchema = harnessstresssummary.ID
 	maxRepeat     = 50
 	// Repetitions run the owner slice command.
 	sliceTarget = "test-slice"

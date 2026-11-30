@@ -3,6 +3,8 @@ package harnessreview
 import (
 	"context"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewreceipt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewsession"
 	"sync"
 	"time"
 )
@@ -58,7 +60,7 @@ func NewSession(id, runID, mode string, driver Driver, publisher Publisher) *Ses
 	return &Session{id: id, runID: runID, mode: mode, state: "preparing", started: time.Now(), driver: driver, publisher: publisher, now: time.Now, lockTimeout: time.Duration(LimitLock) * time.Millisecond, operationTimeout: time.Duration(LimitOperation) * time.Millisecond, drainTimeout: time.Duration(LimitDrain) * time.Millisecond, lifetime: time.Duration(LimitLifetime) * time.Millisecond, ctx: ctx, cancel: cancel, prepareDone: make(chan struct{}), done: make(chan struct{}), slot: make(chan struct{}, 1), failures: []Failure{}}
 }
 func (s *Session) locatorLocked() Locator {
-	return Locator{Schema: "cartulary.ui_review_session.v1", Session: s.id, RunID: s.runID, Mode: s.mode, State: s.state, Created: timestamp(s.started), Updated: timestamp(s.now()), Receipt: s.receipt}
+	return Locator{Schema: uireviewsession.ID, Session: s.id, RunID: s.runID, Mode: s.mode, State: s.state, Created: timestamp(s.started), Updated: timestamp(s.now()), Receipt: s.receipt}
 }
 func (s *Session) publishLocked() error { return s.publisher.Locator(s.locatorLocked()) }
 func (s *Session) Prepare() error {
@@ -238,7 +240,7 @@ func (s *Session) Handle(ctx context.Context, command string, request jsonReques
 	} else {
 		value.State = pointer("ready")
 	}
-	receipt := Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID(command), Session: s.id, Operation: &id, Mode: s.mode, State: "ready", Status: value.Status, Exit: value.Exit, Started: timestamp(started), Finished: timestamp(s.now()), Duration: s.now().Sub(started).Milliseconds(), Failures: value.Failures, Counts: outcome.Counts, Bundle: value.Bundle, Cleanup: "not_terminal"}
+	receipt := Receipt{Schema: uireviewreceipt.ID, Command: commandID(command), Session: s.id, Operation: &id, Mode: s.mode, State: "ready", Status: value.Status, Exit: value.Exit, Started: timestamp(started), Finished: timestamp(s.now()), Duration: s.now().Sub(started).Milliseconds(), Failures: value.Failures, Counts: outcome.Counts, Bundle: value.Bundle, Cleanup: "not_terminal"}
 	// The operation producer settles its one receipt before stop can finalize.
 	value.Receipt, err = s.publisher.Operation(receipt)
 	if s.state == "busy" {
@@ -311,7 +313,7 @@ func (s *Session) finish(publishErr error) {
 		s.state = "failed"
 		status = "error"
 	}
-	receipt := Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID("ui-review"), Session: s.id, Mode: s.mode, State: s.state, Status: status, Exit: s.exit, Started: timestamp(s.started), Finished: timestamp(s.now()), Duration: s.now().Sub(s.started).Milliseconds(), Failures: s.failures, Counts: s.counts, Cleanup: "complete"}
+	receipt := Receipt{Schema: uireviewreceipt.ID, Command: commandID("ui-review"), Session: s.id, Mode: s.mode, State: s.state, Status: status, Exit: s.exit, Started: timestamp(s.started), Finished: timestamp(s.now()), Duration: s.now().Sub(s.started).Milliseconds(), Failures: s.failures, Counts: s.counts, Cleanup: "complete"}
 	if len(failures) > 0 {
 		receipt.Cleanup = "failed"
 	}

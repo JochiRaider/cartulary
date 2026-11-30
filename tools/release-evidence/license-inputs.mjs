@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, openSync, readSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { openDirectory, semanticJSONDigest } from "../harness/contract/index.mjs";
+import { openDirectory } from "../harness/contract/secure-directory.mjs";
+import { semanticJSONDigest } from "../harness/contract/semantic-json.mjs";
 import { isDocumentationOnlyPath, restrictedExecutableInputRoots } from "../harness/test-catalog/index.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");

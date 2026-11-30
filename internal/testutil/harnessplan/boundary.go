@@ -61,13 +61,12 @@ facts:
 		if !fact.Eligible {
 			continue
 		}
-		reads := UnitReads{Sources: closures[*fact.DependencyDigest], Unkeyed: unkeyed[*fact.DependencyDigest]}
-		if index := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return c.ProfileID == *fact.ProfileID }); index >= 0 {
-			for _, reason := range in.Cache.Profiles[index].exceptionReasons(units[i]) {
-				if !rowExceptionReasons[reason].confined {
-					continue facts
-				}
-				reads.Git = reads.Git || reason == reasonWholeRepository
+		// A unit keyed on the whole snapshot may ask Git what the
+		// checkout holds: its key already holds every file Git can name.
+		reads := UnitReads{Sources: closures[*fact.DependencyDigest], Unkeyed: unkeyed[*fact.DependencyDigest], Git: *fact.DependencyStrategy == strategySnapshot}
+		for _, reason := range in.exceptionReasons(units[i]) {
+			if !rowExceptionReasons[reason].confined {
+				continue facts
 			}
 		}
 		boundary.Units[fact.UnitID] = reads

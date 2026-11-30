@@ -1,12 +1,18 @@
 import { closeSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath, canonicalJSONString, openDirectory, parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { assertMachineEvidencePath, readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { openDirectory } from "../contract/secure-directory.mjs";
+import { canonicalJSONString } from "../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { buildSourceSnapshot, loadTestCatalog } from "../test-catalog/index.mjs";
 import { hostCapacity } from "../runtime/harness-binary.mjs";
 import { validateCanonicalRun } from "../observability/canonical-evidence.mjs";
 import { loadRetainedPlan } from "../observability/retained-plan.mjs";
 import { validateRetainedCleanup, validateRetainedSelection } from "../observability/retained-selection.mjs";
+import validateHarnessRetainedSecretScan from "../contract/generated/schema-validators/validateCartularyHarnessRetainedSecretScan.cjs";
+import validateHarnessRunManifest from "../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const read = (root, relative) => parseStrictJSON(readRetainedArtifactBytes(root, relative, 16 * 1024 ** 2).toString("utf8"));
 const same = (a, b) => canonicalJSONString(a) === canonicalJSONString(b);
@@ -53,7 +59,7 @@ export function createRetainedRunPreflight({ allowOlderResultsDir, relToRepo, re
       if (error.code === "ENOENT") error.callerInput = true;
       throw error;
     }
-    validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
+    assertSchema(validateHarnessRunManifest, manifest);
     if (manifest.target !== "check" || manifest.cache_mode !== "normal") {
       throw Object.assign(new Error("RESULTS_DIR must be a full warm make check root with cache_mode=normal"), { callerInput: true });
     }
@@ -74,7 +80,7 @@ export function createRetainedRunPreflight({ allowOlderResultsDir, relToRepo, re
       const { plan, units } = loadPlan(resolved, run, cleanup);
       validateRetainedCleanup(run, cleanup);
       const scan = read(resolved, "retained-secret-scan.json");
-      validateSchemaSync("cartulary.harness_retained_secret_scan.v1", scan);
+      assertSchema(validateHarnessRetainedSecretScan, scan);
       // The scanner owns this policy identity; instrumentation has a separate policy.
       const contract = currentContract();
       if (!same(plan.host_profile, contract.host) || !same(manifest.capability_snapshot, contract.capability)) throw new Error("retained system and capacity differ from the current host");

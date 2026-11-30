@@ -15,6 +15,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 )
@@ -108,7 +109,7 @@ func (p ProductionOptions) physicalRecoveryEnvironment(resource harnesssession.R
 	if !errors.Is(err, os.ErrNotExist) || !p.RecoveryOutput || resource.State != "acquired" {
 		return environment, err
 	}
-	value, err := readObject(file, "cartulary.test_services.lease.v3", 1048576)
+	value, err := readObject(file, testserviceslease.ID, 1048576)
 	if err != nil {
 		return nil, err
 	}

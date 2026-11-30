@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesslivesnapshot"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
@@ -83,7 +84,7 @@ func TestRuntimeNestedServiceCancellation(t *testing.T) {
 						continue
 					}
 					v, err := harnessschema.Decode(data)
-					if err != nil || harnessschema.Validate("cartulary.harness_live_snapshot.v3", v) != nil {
+					if err != nil || harnessschema.Validate(harnesslivesnapshot.ID, v) != nil {
 						t.Fatal("invalid live publication")
 					}
 					view := v.(map[string]any)

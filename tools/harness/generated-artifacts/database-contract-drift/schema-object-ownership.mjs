@@ -3,8 +3,6 @@ import path from "node:path";
 import { ownersByVersion as ownerByVersion } from "../../../database-migrations/owner-allocation.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage } from "../../../database-migrations/foreign-key-coverage.mjs";
-import { validateSchemaSync } from "../../contract/index.mjs";
-
 import {
   assertObjectKeys,
   assertRequiredKeys,
@@ -20,8 +18,10 @@ import {
   requireString,
   requireStringArray,
 } from "../../contract/json-shape.mjs";
+import validateSchemaObjectOwnershipManifest from "../../contract/generated/schema-validators/validateCartularySchemaObjectOwnershipManifest.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
-const schemaID = "cartulary.schema_object_ownership_manifest.v2";
+const schemaID = validateSchemaObjectOwnershipManifest.schemaID;
 const manifestKeys = new Set([
   "schema_id", "migration_root", "supported_postgres_major", "application_schemas",
   "goose_ledger", "lineage_relation", "allowed_owners", "entries",
@@ -46,7 +46,7 @@ const managementClasses = new Set([
 // Admit the vocabulary projected by the authored schema. A second allowlist
 // can accept generated entries that conforming schema readers must reject.
 const ownershipSchema = JSON.parse(readFileSync(
-  new URL("../../../schemas/cartulary.schema_object_ownership_manifest.v2.schema.json", import.meta.url),
+  new URL(`../../../schemas/${validateSchemaObjectOwnershipManifest.schemaID}.schema.json`, import.meta.url),
   "utf8",
 ));
 const runtimeClasses = new Set(ownershipSchema.$defs.runtime_access_class.enum);
@@ -66,7 +66,7 @@ const requirementPattern = /^[A-Z][A-Z0-9-]*-[0-9]+$/u;
 
 export function validateSchemaObjectOwnershipManifestShape(file) {
   const manifest = readJsonObject(file, file);
-  validateSchemaSync(schemaID, manifest);
+  assertSchema(validateSchemaObjectOwnershipManifest, manifest);
   validateManifestShape(manifest, file, canonicalMigrationAllocation(file));
   return manifest;
 }

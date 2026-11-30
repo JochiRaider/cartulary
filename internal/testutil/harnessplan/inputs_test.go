@@ -76,13 +76,35 @@ func TestPlannerInputs(t *testing.T) {
 			}
 		},
 		"missing capacity policy": func(in *Inputs) { delete(in.Registry.CapacityPolicies, "postgres_lanes") },
-		"cacheable policy without a cache profile": func(in *Inputs) {
+		"operation naming an unregistered cache profile": func(in *Inputs) {
 			unit := in.Owner.PolicyUnits["harness.projection_sql_check"]
-			unit.CachePolicy = "content_addressed"
+			unit.CacheProfile = "missing"
 			in.Owner.PolicyUnits["harness.projection_sql_check"] = unit
 		},
-		"operation bound by two cache profiles": func(in *Inputs) {
-			in.Cache.Profiles[1].OperationIDs = append(slices.Clone(in.Cache.Profiles[1].OperationIDs), in.Cache.Profiles[0].OperationIDs[0])
+		"operation naming a row profile": func(in *Inputs) {
+			unit := in.Owner.PolicyUnits["harness.projection_sql_check"]
+			unit.CacheProfile = in.Cache.Profiles[slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return len(c.RunnerTypes) != 0 })].ProfileID
+			in.Owner.PolicyUnits["harness.projection_sql_check"] = unit
+		},
+		"snapshot profile naming roots": func(in *Inputs) {
+			i := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return c.DependencyStrategy == strategySnapshot })
+			in.Cache.Profiles[i].InputRoots = []string{"cmd"}
+		},
+		"cache profile nothing uses": func(in *Inputs) {
+			in.Cache.Profiles = append(slices.Clone(in.Cache.Profiles), CacheProfile{ProfileID: "unused", DependencyStrategy: "broad", InputRoots: []string{"cmd"}})
+		},
+		"runner covered by two cache profiles": func(in *Inputs) {
+			rows := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return len(c.RunnerTypes) != 0 })
+			other := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return len(c.RunnerTypes) == 0 })
+			in.Cache.Profiles[other].RunnerTypes = slices.Clone(in.Cache.Profiles[rows].RunnerTypes)
+		},
+		"reuse exception of unknown reason": func(in *Inputs) {
+			i := slices.IndexFunc(in.Catalog.Rows, func(row Row) bool { return row.Runner == RunnerGo })
+			in.Catalog.Rows[i].ReuseException = "convenience"
+		},
+		"reuse exception on a shell row": func(in *Inputs) {
+			i := slices.IndexFunc(in.Catalog.Rows, func(row Row) bool { return row.Runner == RunnerShell })
+			in.Catalog.Rows[i].ReuseException = reasonWholeRepository
 		},
 		"populated fixture profile on a Go row": func(in *Inputs) {
 			for i, row := range in.Catalog.Rows {

@@ -3,8 +3,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { validateSchemaSync } from "../contract/index.mjs";
 import { readCanonicalUnitEvents } from "../evidence-accounting/index.mjs";
+import validateHarnessRunManifest from "../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 function usage() {
   throw new Error("usage: scheduler-event-order-drift-cli.mjs [--target <target>] <run-dir>");
@@ -30,7 +31,7 @@ try {
     throw new Error(`${runDir} is not a canonical harness run`);
   }
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-  validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
+  assertSchema(validateHarnessRunManifest, manifest);
   if (options.target && manifest.target !== options.target) {
     throw new Error(`${manifestFile} target ${manifest.target} does not match ${options.target}`);
   }

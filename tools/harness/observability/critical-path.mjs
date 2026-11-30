@@ -1,7 +1,8 @@
 import { actualCriticalPath, intervalUnion } from "../evidence-accounting/index.mjs";
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { loadRetainedObservability } from "./observability.mjs";
 import { validateCanonicalRun } from "./canonical-evidence.mjs";
+import validateHarnessCriticalPath from "../contract/generated/schema-validators/validateCartularyHarnessCriticalPath.cjs";
 
 const usage = (message) => Object.assign(new Error(message), { exit_code: 2 });
 export function criticalPathQuery({ view = "units", unitID = null, offset = 0, limit = 20 } = {}) {
@@ -61,7 +62,7 @@ export function criticalPathModel(run, execution, target, query) {
   else records = [];
   const total = query.view === "waits" ? selected.reduce((sum, id) => sum + (run.waits.get(id)?.count ?? 0), 0) : records.length;
   return { ids, selected, positions, model: {
-    schema_id: "cartulary.harness_critical_path.v6", run_id: run.manifest.run_id, source_digest: run.manifest.source_digest,
+    schema_id: validateHarnessCriticalPath.schemaID, run_id: run.manifest.run_id, source_digest: run.manifest.source_digest,
     graph_digest: run.manifest.graph_digest, target: summary.target, query,
     coverage: { canonical: "complete", allocation_lifecycle: lifecycle?.status ?? "unavailable", allocation_omissions: lifecycle?.omitted_records ?? null, host_admission: admission?.status ?? "unavailable", host_admission_omissions: admission?.omitted_records ?? null },
     path_totals: totals(run, ids, admission), filtered_totals: totals(run, selected, admission), total_count: total,

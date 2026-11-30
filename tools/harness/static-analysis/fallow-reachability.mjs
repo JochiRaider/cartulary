@@ -2,14 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
-import {
-  repoRoot as defaultRepoRoot,
-  secureWriteFile,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { secureWriteFile } from "../contract/artifact-writer.mjs";
+import { repoRoot as defaultRepoRoot } from "../contract/harness-contract.mjs";
+import validateFallowReachabilityOwner from "../contract/generated/schema-validators/validateCartularyFallowReachabilityOwner.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 export const fallowReachabilityOwnerSchemaID =
-  "cartulary.fallow_reachability_owner.v1";
+  validateFallowReachabilityOwner.schemaID;
 export const defaultFallowReachabilityOwnerPath =
   "tools/fallow/reachability_owner.json";
 
@@ -324,7 +323,7 @@ export function loadFallowReachabilityOwner({
   ownerPath = defaultFallowReachabilityOwnerPath,
 } = {}) {
   const owner = readJSON(assertExistingFile(root, ownerPath, "Fallow reachability owner"));
-  validateSchemaSync(fallowReachabilityOwnerSchemaID, owner);
+  assertSchema(validateFallowReachabilityOwner, owner);
   assertExistingFile(root, owner.base_config.path, "base_config.path");
   validateVitest(root, owner.vitest);
   collectHarnessEntrypoints(root, owner);

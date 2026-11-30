@@ -1,19 +1,24 @@
 import path from "node:path";
-import { parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { reduceCanonicalUnitIntervals } from "../evidence-accounting/index.mjs";
 import { validateCanonicalRun } from "./canonical-evidence.mjs";
 import { loadRetainedPlan } from "./retained-plan.mjs";
 import { validateRetainedCleanup, validateRetainedSelection } from "./retained-selection.mjs";
 import { loadRetainedObservability } from "./observability.mjs";
+import validateHarnessRetainedSecretScan from "../contract/generated/schema-validators/validateCartularyHarnessRetainedSecretScan.cjs";
+import validateHarnessRunManifest from "../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import validateHarnessRunSummary from "../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 export const observabilityChecks = Object.freeze(["all", "events", "timing", "evidence", "diagnostics"]);
 const read = (root, relative) => parseStrictJSON(readRetainedArtifactBytes(root, relative, 16 * 1024 ** 2).toString("utf8"));
 
 async function eventsOnly(root) {
   const manifest = read(root, "run-manifest.json");
-  validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
+  assertSchema(validateHarnessRunManifest, manifest);
   const summary = read(root, "run-summary.json");
-  validateSchemaSync("cartulary.harness_run_summary.v1", summary);
+  assertSchema(validateHarnessRunSummary, summary);
   if (manifest.run_id !== summary.run_id || manifest.target !== summary.target) throw new Error("event invocation identity mismatch");
   const events = await reduceCanonicalUnitIntervals(path.join(root, "unit-events.ndjson"));
   if (!events.runStarted || !events.runCompleted || events.registrations.size !== events.terminals.size ||
@@ -30,7 +35,7 @@ function evidenceClosure(root, run) {
   const { units } = loadRetainedPlan(root, run, cleanup);
   validateRetainedCleanup(run, cleanup);
   const scan = read(root, "retained-secret-scan.json");
-  validateSchemaSync("cartulary.harness_retained_secret_scan.v1", scan);
+  assertSchema(validateHarnessRetainedSecretScan, scan);
   validateRetainedSelection(root, run, units, run.targetSummaries.get(run.manifest.target));
 }
 

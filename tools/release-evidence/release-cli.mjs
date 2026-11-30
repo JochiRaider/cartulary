@@ -4,10 +4,12 @@ import { closeSync, openSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { resolveRetainedArtifactIdentity, secureMkdir } from "../harness/contract/index.mjs";
+import { secureMkdir } from "../harness/contract/artifact-writer.mjs";
+import { resolveRetainedArtifactIdentity } from "../harness/contract/harness-contract.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
 import { releaseRoots } from "./verify-release-evidence.mjs";
 import { runContextEnvironment } from "../harness/contract/run-context.mjs";
+import validateReleaseEvidenceRoots from "../harness/contract/generated/schema-validators/validateCartularyReleaseEvidenceRoots.cjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
 
@@ -40,7 +42,7 @@ export function composeRelease({ supplied, runID, resultsDir, releaseRoot, runMa
     if (status !== 0) return { status, failed: target, roots };
   }
   const rootsFile = path.join(releaseRoot, "release/roots.json");
-  atomicLocalFile(rootsFile, `${JSON.stringify({ schema_id: "cartulary.release_evidence_roots.v2", ...roots }, null, 2)}\n`);
+  atomicLocalFile(rootsFile, `${JSON.stringify({ schema_id: validateReleaseEvidenceRoots.schemaID, ...roots }, null, 2)}\n`);
   const verifyRunID = `${runID}.release-evidence-verify`;
   const status = runMake("release-evidence-verify", { runID: verifyRunID, inputs: { EVIDENCE_ROOTS_FILE: rootsFile } });
   report({ stage: "release-evidence-verify", root: path.join(resultsDir, verifyRunID), status: status === 0 ? "pass" : "fail" });

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createFixture, repository } from "./fixtures.mjs";
+import validateFallowReachabilityOwner from "../../contract/generated/schema-validators/validateCartularyFallowReachabilityOwner.cjs";
 
 export function createRulepackFixture(t) {
   const fixture = createFixture(t);
@@ -157,7 +158,7 @@ export function createReachabilityFixture(t) {
     }
   });
   fixture.write("tools/fallow/reachability_owner.json", {
-    "schema_id": "cartulary.fallow_reachability_owner.v1",
+    "schema_id": validateFallowReachabilityOwner.schemaID,
     "base_config": {
       "path": ".fallowrc.json"
     },

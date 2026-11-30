@@ -1,0 +1,265 @@
+{
+  "cases": [
+    {
+      "type": "exact_1_bool",
+      "input": {},
+      "value": "1",
+      "accepted": true,
+      "canonical": "1"
+    },
+    {
+      "type": "exact_1_bool",
+      "input": {},
+      "value": "true",
+      "accepted": false
+    },
+    {
+      "type": "enum",
+      "input": {
+        "values": [
+          "normal",
+          "off"
+        ]
+      },
+      "value": "off",
+      "accepted": true,
+      "canonical": "off"
+    },
+    {
+      "type": "enum",
+      "input": {
+        "values": [
+          "normal",
+          "off"
+        ]
+      },
+      "value": "cold",
+      "accepted": false
+    },
+    {
+      "type": "owner_id",
+      "input": {},
+      "value": "module.reporting",
+      "accepted": true,
+      "canonical": "module.reporting"
+    },
+    {
+      "type": "owner_id",
+      "input": {},
+      "value": "vendor.reporting",
+      "accepted": false
+    },
+    {
+      "type": "owner_id",
+      "input": {},
+      "value": "module.Reporting",
+      "accepted": false
+    },
+    {
+      "type": "operation_id",
+      "input": {},
+      "value": "harness.cache_impact",
+      "accepted": true,
+      "canonical": "harness.cache_impact"
+    },
+    {
+      "type": "operation_id",
+      "input": {},
+      "value": "module.cache_impact",
+      "accepted": false
+    },
+    {
+      "type": "family_id",
+      "input": {},
+      "value": "harness.browser.behavior",
+      "accepted": true,
+      "canonical": "harness.browser.behavior"
+    },
+    {
+      "type": "family_id",
+      "input": {},
+      "value": "harness.browser",
+      "accepted": false
+    },
+    {
+      "type": "retained_target_name",
+      "input": {},
+      "value": "check",
+      "accepted": true,
+      "canonical": "check"
+    },
+    {
+      "type": "retained_target_name",
+      "input": {},
+      "value": "-check",
+      "accepted": false
+    },
+    {
+      "type": "run_id",
+      "input": {},
+      "value": "p10-4-run.1",
+      "accepted": true,
+      "canonical": "p10-4-run.1"
+    },
+    {
+      "type": "run_id",
+      "input": {},
+      "value": "..",
+      "accepted": false
+    },
+    {
+      "type": "run_id",
+      "input": {},
+      "value": "a/b",
+      "accepted": false
+    },
+    {
+      "type": "row_ids",
+      "input": {},
+      "value": "module.b.unit.two,module.a.unit.one",
+      "accepted": true,
+      "canonical": "module.a.unit.one,module.b.unit.two"
+    },
+    {
+      "type": "row_ids",
+      "input": {},
+      "value": "module.a.unit.one,module.a.unit.one",
+      "accepted": false
+    },
+    {
+      "type": "row_ids",
+      "input": {},
+      "value": "module.a.phase1.one",
+      "accepted": false
+    },
+    {
+      "type": "row_ids",
+      "input": {},
+      "value": "module.a.unit.fe_p2",
+      "accepted": false
+    },
+    {
+      "type": "row_ids",
+      "input": {},
+      "value": "module.a.unit.phase3x",
+      "accepted": true,
+      "canonical": "module.a.unit.phase3x"
+    },
+    {
+      "type": "row_ids",
+      "input": {},
+      "value": "module.a.unit.one,",
+      "accepted": false
+    },
+    {
+      "type": "semantic_text",
+      "input": {},
+      "value": "HEAD~3..HEAD",
+      "accepted": true,
+      "canonical": "HEAD~3..HEAD"
+    },
+    {
+      "type": "semantic_text",
+      "input": {},
+      "value": "line\nbreak",
+      "accepted": false
+    },
+    {
+      "type": "semantic_text",
+      "input": {},
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "accepted": false
+    },
+    {
+      "type": "positive_integer",
+      "input": {},
+      "value": "0007",
+      "accepted": true,
+      "canonical": "7"
+    },
+    {
+      "type": "positive_integer",
+      "input": {},
+      "value": "0",
+      "accepted": false
+    },
+    {
+      "type": "positive_integer",
+      "input": {
+        "min": 1,
+        "max": 8
+      },
+      "value": "9",
+      "accepted": false
+    },
+    {
+      "type": "positive_integer",
+      "input": {
+        "min": 1,
+        "max": 8
+      },
+      "value": "8",
+      "accepted": true,
+      "canonical": "8"
+    },
+    {
+      "type": "positive_integer",
+      "input": {},
+      "value": "1.5",
+      "accepted": false
+    },
+    {
+      "type": "nonnegative_integer",
+      "input": {},
+      "value": "0",
+      "accepted": true,
+      "canonical": "0"
+    },
+    {
+      "type": "nonnegative_integer",
+      "input": {},
+      "value": "-1",
+      "accepted": false
+    },
+    {
+      "type": "target_name",
+      "input": {},
+      "value": "check",
+      "accepted": true,
+      "canonical": "check"
+    },
+    {
+      "type": "target_name",
+      "input": {},
+      "value": "no-such-target",
+      "accepted": false
+    },
+    {
+      "type": "path",
+      "input": {},
+      "value": "results/run",
+      "accepted": true,
+      "canonical": "results/run"
+    },
+    {
+      "type": "path",
+      "input": {},
+      "value": "bad\u0000path",
+      "accepted": false
+    },
+    {
+      "type": "result_selector",
+      "input": {},
+      "value": ".cartulary/test-results/run",
+      "accepted": true,
+      "canonical": ".cartulary/test-results/run"
+    },
+    {
+      "type": "url",
+      "input": {},
+      "value": "https://127.0.0.1:4318",
+      "accepted": true,
+      "canonical": "https://127.0.0.1:4318"
+    }
+  ]
+}

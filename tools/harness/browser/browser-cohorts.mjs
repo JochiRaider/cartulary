@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { browserCompatibility } from "./browser-compatibility.mjs";
-import { semanticJSONDigest } from "../contract/index.mjs";
+import { semanticJSONDigest } from "../contract/semantic-json.mjs";
 
 // The generated group is a compatibility partition. Only selected catalog rows
 // become executable cohorts, so selection never inherits an obsolete file split.

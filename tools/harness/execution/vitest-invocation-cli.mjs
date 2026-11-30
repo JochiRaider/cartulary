@@ -15,6 +15,7 @@ import { settledForkPool } from "./runners/vitest-worker-lifecycle.mjs";
 import { reportCommandFailure } from "../runtime/command-failure.mjs";
 import { borrowRuntime } from "../runtime/session-client.mjs";
 import { beginActivity } from "../runtime/local-activity.mjs";
+import validateHarnessRowResult from "../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 function regexEscape(value) { return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"); }
@@ -62,7 +63,7 @@ async function main() {
   };
   const publishRows = (results) => {
     if (!request.publish_rows) return;
-    for (const result of results) publishRowResult(runRoot, { schema_id: "cartulary.harness_row_result.v6", ...result, runner: "vitest",
+    for (const result of results) publishRowResult(runRoot, { schema_id: validateHarnessRowResult.schemaID, ...result, runner: "vitest",
       started_at: startedAt, finished_at: new Date().toISOString(), wall_duration_ms: Date.now() - started }, { preserveEquivalent: true });
   };
   const cancel = (value) => { signal ||= value; if (ctx) void ctx.cancelCurrentRun("keyboard-input").catch(() => {}); };
@@ -80,7 +81,7 @@ async function main() {
     const workers = settledForkPool(ForksPoolWorker, () => activity("file_teardown"));
     // Every Vitest invocation loads the web application's configuration and
     // setup files, whatever workspace its files belong to.
-    //cartulary:reads apps/web/package.json apps/web/vite.config.ts apps/web/tsconfig.json apps/web/src/testing tsconfig.base.json tsconfig.json
+    //cartulary:reads apps/web/package.json apps/web/vite.config.ts apps/web/tsconfig.json apps/web/src/testing/testSetup.ts apps/web/src/testing/testSetup.dom.ts tsconfig.base.json tsconfig.json
     ctx = await createVitest("test", {
       root: request.config ? path.dirname(path.resolve(root, request.config)) : path.join(root, "apps/web"),
       config: request.config ? path.resolve(root, request.config) : path.join(root, "apps/web/vite.config.ts"),

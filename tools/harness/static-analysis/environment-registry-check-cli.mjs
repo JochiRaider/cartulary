@@ -2,7 +2,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { publicExitCodeForFailure } from "../contract/index.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
 import { reportCommandFailure } from "../runtime/command-failure.mjs";
 import { environmentRegistryPath, inspectEnvironmentRegistry } from "./environment-registry.mjs";
 

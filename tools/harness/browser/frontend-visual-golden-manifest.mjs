@@ -14,9 +14,10 @@ import { fileURLToPath } from "node:url";
 
 import { listLocalDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { loadVisualRendererProfile } from "./visual-renderer-profile.mjs";
+import validateFrontendVisualGoldenManifestSchema from "../contract/generated/schema-validators/validateCartularyFrontendVisualGoldenManifest.cjs";
 
 export const goldenManifestSchemaID =
-  "cartulary.frontend_visual_golden_manifest.v2";
+  validateFrontendVisualGoldenManifestSchema.schemaID;
 export const goldenManifestPath = "tools/frontend_visual_golden_manifest.json";
 export const rendererProfilePath = "tools/frontend_visual_renderer_profile.json";
 export const visualSnapshotRoot =

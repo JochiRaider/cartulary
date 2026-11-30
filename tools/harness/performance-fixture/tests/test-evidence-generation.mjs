@@ -3,27 +3,39 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { canonicalSnapshotKeyInput, groupRowsByPerformanceFixture, loadPerformanceFixtureSnapshotRegistry, postgresMigrationDigest, snapshotKey, snapshotKeyEnvelope } from "../index.mjs";
 import { renderPerformanceFixtureKeyVectors, renderPerformanceFixtureProfilesGo } from "../../generated-artifacts/performance/performance-contracts.mjs";
 import { validateFixtureProfile } from "../../test-catalog/index.mjs";
 import { createContractTestContext } from "../../tests/contract-test-context.mjs";
+import validateBrowserTargetResult from "../../contract/generated/schema-validators/validateCartularyBrowserTargetResult.cjs";
+import validateFrontendMeasurementAggregate from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementAggregate.cjs";
+import validateFrontendMeasurementObservation from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateFrontendMeasurementSummary from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementSummary.cjs";
+import validatePerformanceFixtureBuildDiagnostics from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureBuildDiagnostics.cjs";
+import validatePerformanceFixtureRuntime from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureRuntime.cjs";
+import validatePerformanceFixtureSnapshot from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
+import validatePerformanceFixtureSnapshotKey from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotKey.cjs";
+import validatePerformanceFixtureSnapshotLease from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
+import validatePerformanceFixtureSnapshotOwner from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotOwner.cjs";
+import validateWebE2eStackLease from "../../contract/generated/schema-validators/validateCartularyWebE2eStackLease.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 function assertPerformanceEvidenceGenerationBoundary() {
   const attachments = readJSON("tools/harness_schema_attachments.json");
   const activeIDs = new Set(attachments.attachments.map((entry) => entry.schema_id));
   for (const schemaID of [
-    "cartulary.browser_target_result.v9",
-    "cartulary.frontend_measurement_aggregate.v5",
-    "cartulary.frontend_measurement_observation.v4",
-    "cartulary.frontend_measurement_summary.v5",
-    "cartulary.performance_fixture_build_diagnostics.v2",
-    "cartulary.performance_fixture_runtime.v2",
-    "cartulary.performance_fixture_snapshot.v3",
-    "cartulary.performance_fixture_snapshot_key.v2",
-    "cartulary.performance_fixture_snapshot_lease.v3",
-    "cartulary.performance_fixture_snapshot_owner.v3",
-    "cartulary.web_e2e_stack_lease.v2",
+    validateBrowserTargetResult.schemaID,
+    validateFrontendMeasurementAggregate.schemaID,
+    validateFrontendMeasurementObservation.schemaID,
+    validateFrontendMeasurementSummary.schemaID,
+    validatePerformanceFixtureBuildDiagnostics.schemaID,
+    validatePerformanceFixtureRuntime.schemaID,
+    validatePerformanceFixtureSnapshot.schemaID,
+    validatePerformanceFixtureSnapshotKey.schemaID,
+    validatePerformanceFixtureSnapshotLease.schemaID,
+    validatePerformanceFixtureSnapshotOwner.schemaID,
+    validateWebE2eStackLease.schemaID,
   ]) {
     assert.equal(activeIDs.has(schemaID), true);
   }
@@ -39,7 +51,7 @@ function assertPerformanceEvidenceGenerationBoundary() {
     sha256: `sha256:${"a".repeat(64)}`,
   });
   const aggregate = {
-    schema_id: "cartulary.frontend_measurement_aggregate.v5",
+    schema_id: validateFrontendMeasurementAggregate.schemaID,
     target_id: "browser-e2e-measurement",
     status: "qualified",
     profile_groups: [{
@@ -59,7 +71,7 @@ function assertPerformanceEvidenceGenerationBoundary() {
           }],
       }],
   };
-  validateSchemaSync(aggregate.schema_id, aggregate);
+  assertSchema(validateFrontendMeasurementAggregate, aggregate);
   assert.throws(() => validateSchemaSync(aggregate.schema_id, {
     ...aggregate,
     summaries: [{ samples: Array.from({ length: 100000 }, () => 1) }],
@@ -95,12 +107,12 @@ function assertPerformanceFixtureSnapshotContract(context) {
   syntheticProfile.seed += 1;
   syntheticProfile.source_contract_digest = "a".repeat(64);
   syntheticProfile.artifact_policy.snapshot_key_schema_id =
-    "cartulary.performance_fixture_snapshot_key.v2";
+    validatePerformanceFixtureSnapshotKey.schemaID;
   const syntheticVectors = JSON.parse(renderPerformanceFixtureKeyVectors([profile, syntheticProfile]));
   assert.deepEqual(syntheticVectors.vectors.map((entry) => entry.name), [profile.fixture_profile_id, syntheticProfile.fixture_profile_id].sort(compareASCII));
   const syntheticVector = syntheticVectors.vectors.find((entry) => entry.name === syntheticProfile.fixture_profile_id);
   assert.ok(syntheticVector);
-  validateSchemaSync("cartulary.performance_fixture_snapshot_key.v2", syntheticVector.input);
+  assertSchema(validatePerformanceFixtureSnapshotKey, syntheticVector.input);
   assert.equal(syntheticVector.input.fixture_profile_id, syntheticProfile.fixture_profile_id);
   const syntheticGo = renderPerformanceFixtureProfilesGo([profile, syntheticProfile]);
   assert.equal(renderPerformanceFixtureProfilesGo([syntheticProfile, profile]), syntheticGo, "descriptor output must not depend on registration order");
@@ -158,8 +170,8 @@ function assertPerformanceFixtureSnapshotContract(context) {
     fixtureProfiles,
     label: "incompatible_profile",
   }), /incompatible/u);
-  assert.throws(() => validateSchemaSync("cartulary.performance_fixture_snapshot_key.v2", { ...envelope, schema_id: "cartulary.performance_fixture_snapshot_key.v1" }), /schema_id/u);
-  assert.throws(() => validateSchemaSync("cartulary.performance_fixture_snapshot_key.v2", { ...envelope, migration_digest: "sha256:" + migrationDigest }), /migration_digest/u);
+  assert.throws(() => assertSchema(validatePerformanceFixtureSnapshotKey, { ...envelope, schema_id: "cartulary.performance_fixture_snapshot_key.v1" }), /schema_id/u);
+  assert.throws(() => assertSchema(validatePerformanceFixtureSnapshotKey, { ...envelope, migration_digest: "sha256:" + migrationDigest }), /migration_digest/u);
   const original = context.readJSON("tools/performance_fixture_snapshot_owner.json");
   const fixtureRoot = mkdtempSync(path.join(tmpdir(), "cartulary-fixture-registry."));
   const registryFile = path.join(fixtureRoot, "registry.json");

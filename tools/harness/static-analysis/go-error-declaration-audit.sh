@@ -29,7 +29,7 @@ fi
 # The module graph comes only from the bootstrapped cache; the audit never
 # resolves dependencies over the network. The unit's pinned GOFLAGS are
 # extended, not replaced: they keep Go from asking Git for the checkout's state.
-go_env=(env GOWORK=off GOFLAGS="${GOFLAGS:+$GOFLAGS }-mod=readonly" GOPROXY=off GOTELEMETRY=off
+go_env=(env GOFLAGS="${GOFLAGS:+$GOFLAGS }-mod=readonly" GOPROXY=off GOTELEMETRY=off
   GOCACHE="$GO_CACHE_DIR" GOMODCACHE="$GO_MOD_CACHE_DIR" GOTMPDIR="$GO_TMP_DIR")
 analysis_dir="$ROOT_DIR/tools/go-analysis"
 

@@ -9,7 +9,7 @@ import {
   loadBrowserBatchManifest,
   validateBrowserBatchManifestShape,
 } from "../browser/browser-batch-manifest.mjs";
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import {
   executionTopologySchemaID,
   loadExecutionTopology,
@@ -61,6 +61,7 @@ import { quickCheckRenderIndex } from "./render-execution-topology-artifacts.mjs
 import { createValidatedContext } from "../test-catalog/index.mjs";
 import { validateTestCatalogImportBoundary } from "../test-catalog/index.mjs";
 import { validateExecutableInputPolicy } from "../test-catalog/index.mjs";
+import { validateSchemaIdentifierLiterals } from "./schema-identifier-literals.mjs";
 import { validateTimelineRecipe } from "../fixtures/timeline-investigation/index.mjs";
 import { renderInstrumentationDefinitions } from "./instrumentation-definitions.mjs";
 import { validateFrontendVisualGoldenManifest } from "../browser/index.mjs";
@@ -68,37 +69,58 @@ import { validateStaticConfiguration } from "../static-analysis/index.mjs";
 
 
 import { generateLayout } from "../workspace/layout.mjs";
+import validateAgentFinalizeSummary from "../contract/generated/schema-validators/validateCartularyAgentFinalizeSummary.cjs";
+import validateContractFamilyRegistry from "../contract/generated/schema-validators/validateCartularyContractFamilyRegistry.cjs";
+import validateFallowReachabilityOwner from "../contract/generated/schema-validators/validateCartularyFallowReachabilityOwner.cjs";
+import validateFrontendVisualFixtureRegistry from "../contract/generated/schema-validators/validateCartularyFrontendVisualFixtureRegistry.cjs";
+import validateFrontendVisualGoldenManifestSchema from "../contract/generated/schema-validators/validateCartularyFrontendVisualGoldenManifest.cjs";
+import validateFrontendVisualNormalization from "../contract/generated/schema-validators/validateCartularyFrontendVisualNormalization.cjs";
+import validateFrontendVisualRendererProfile from "../contract/generated/schema-validators/validateCartularyFrontendVisualRendererProfile.cjs";
+import validateFrontendVisualTimelineProfiles from "../contract/generated/schema-validators/validateCartularyFrontendVisualTimelineProfiles.cjs";
+import validateHarnessInstrumentationDefinitions from "../contract/generated/schema-validators/validateCartularyHarnessInstrumentationDefinitions.cjs";
+import validateNetworkFlowContractIndex from "../contract/generated/schema-validators/validateCartularyNetworkFlowContractIndex.cjs";
+import validateNetworkFlowFixtureManifest from "../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureManifest.cjs";
+import validateNetworkFlowFixtureScenario from "../contract/generated/schema-validators/validateCartularyNetworkFlowFixtureScenario.cjs";
+import validateNetworkFlowGraphSemantics from "../contract/generated/schema-validators/validateCartularyNetworkFlowGraphSemantics.cjs";
+import validateNetworkFlowOperationPolicy from "../contract/generated/schema-validators/validateCartularyNetworkFlowOperationPolicy.cjs";
+import validateNetworkFlowResourceLimits from "../contract/generated/schema-validators/validateCartularyNetworkFlowResourceLimits.cjs";
+import validateNetworkFlowTimezoneRulesetProvenance from "../contract/generated/schema-validators/validateCartularyNetworkFlowTimezoneRulesetProvenance.cjs";
+import validateProjectionProviderManifest from "../contract/generated/schema-validators/validateCartularyProjectionProviderManifest.cjs";
+import validateTestSupportInventory from "../contract/generated/schema-validators/validateCartularyTestSupportInventory.cjs";
+import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import validateHarnessInstrumentationDefs from "../contract/generated/schema-validators/validateCartularyHarnessInstrumentationDefs.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..", "..", "..");
 const generatedArtifactPolicySchemaID =
   "cartulary.generated_artifact_policy.v1";
-const contractFamilyRegistrySchemaID = "cartulary.contract_family_registry.v5";
+const contractFamilyRegistrySchemaID = validateContractFamilyRegistry.schemaID;
 const frontendImportBoundariesSchemaID =
   "cartulary.frontend_import_boundaries.v2";
 const bootstrapAdminSchemaID = "cartulary.bootstrap_admin.v1";
-const toolRunSummarySchemaID = "cartulary.tool_run_summary.v5";
+const toolRunSummarySchemaID = validateToolRunSummary.schemaID;
 const fallowReachabilityOwnerSchemaID =
-  "cartulary.fallow_reachability_owner.v1";
+  validateFallowReachabilityOwner.schemaID;
 const fallowStaticSummarySchemaID = "cartulary.fallow_static_summary.v2";
-const agentFinalizeSummarySchemaID = "cartulary.agent_finalize_summary.v4";
-const testSupportInventorySchemaID = "cartulary.test_support_inventory.v1";
+const agentFinalizeSummarySchemaID = validateAgentFinalizeSummary.schemaID;
+const testSupportInventorySchemaID = validateTestSupportInventory.schemaID;
 const projectionProviderManifestSchemaID =
-  "cartulary.projection_provider_manifest.v4";
+  validateProjectionProviderManifest.schemaID;
 const networkFlowFixtureManifestSchemaID =
-  "cartulary.network_flow_fixture_manifest.v2";
+  validateNetworkFlowFixtureManifest.schemaID;
 const networkFlowFixtureScenarioSchemaID =
-  "cartulary.network_flow_fixture_scenario.v2";
+  validateNetworkFlowFixtureScenario.schemaID;
 const networkFlowContractIndexSchemaID =
-  "cartulary.network_flow_contract_index.v5";
+  validateNetworkFlowContractIndex.schemaID;
 const networkFlowResourceLimitsSchemaID =
-  "cartulary.network_flow_resource_limits.v2";
+  validateNetworkFlowResourceLimits.schemaID;
 const networkFlowGraphSemanticsSchemaID =
-  "cartulary.network_flow_graph_semantics.v3";
+  validateNetworkFlowGraphSemantics.schemaID;
 const networkFlowTimezoneRulesetProvenanceSchemaID =
-  "cartulary.network_flow_timezone_ruleset_provenance.v2";
+  validateNetworkFlowTimezoneRulesetProvenance.schemaID;
 const frontendVisualFixtureRegistrySchemaID =
-  "cartulary.frontend_visual_fixture_registry.v6";
+  validateFrontendVisualFixtureRegistry.schemaID;
 const frontendVisualDesignContractIDs = Object.freeze(
   Array.from(
     { length: 14 },
@@ -943,7 +965,7 @@ function validateGeneratedArtifactPolicyShape(file) {
 
 export function validateContractFamilyRegistryShape(file) {
   const registry = readShapeFile(file, file);
-  validateSchemaSync(contractFamilyRegistrySchemaID, registry);
+  assertSchema(validateContractFamilyRegistry, registry);
   assertObjectKeys(registry, contractFamilyRegistryKeys, file);
   assertRequiredKeys(registry, contractFamilyRegistryRequiredKeys, file);
   requireSchemaID(registry, contractFamilyRegistrySchemaID, file);
@@ -1212,7 +1234,7 @@ function assertExactIDSet(actualIDs, expectedIDs, label) {
 
 function validateNetworkFlowContractIndexShape(file, root = repoRoot) {
   const contractIndex = readShapeFile(file, file);
-  validateSchemaSync(networkFlowContractIndexSchemaID, contractIndex);
+  assertSchema(validateNetworkFlowContractIndex, contractIndex);
   assertObjectKeys(contractIndex, networkFlowContractIndexKeys, file);
   assertRequiredKeys(contractIndex, networkFlowContractIndexKeys, file);
   requireSchemaID(contractIndex, networkFlowContractIndexSchemaID, file);
@@ -1225,7 +1247,7 @@ function validateNetworkFlowContractIndexShape(file, root = repoRoot) {
   assertRequiredKeys(contractFiles, networkFlowContractFilesKeys, `${file}.contract_files`);
   requireExact(contractFiles.operation_policy, "contracts/network-flow/operation-policy.v3.json", `${file}.contract_files.operation_policy`);
   const operationPolicy = readShapeFile(contractFiles.operation_policy, contractFiles.operation_policy);
-  validateSchemaSync("cartulary.network_flow_operation_policy.v3", operationPolicy);
+  assertSchema(validateNetworkFlowOperationPolicy, operationPolicy);
   const policyRoutes = new Set(operationPolicy.operations.map((operation) => operation.route_id));
   const routePolicies = readShapeFile(contractFiles.routes, contractFiles.routes).routes;
   assertExactIDSet(policyRoutes, routePolicies.map((route) => route.route_id), "Network Flow operation admission");
@@ -1350,13 +1372,9 @@ function validateNetworkFlowContractIndexShape(file, root = repoRoot) {
   validateNetworkFlowTimezoneRulesetProvenanceShape(repoFile(root, timezoneFile));
   validateNetworkFlowMappingRegistryShape(repoFile(root, mappingRegistryFile));
   validateNetworkFlowPresentationShape(repoFile(root, presentationFile));
-  validateSchemaSync(
-    networkFlowResourceLimitsSchemaID,
-    readShapeFile(repoFile(root, resourceLimitsFile), resourceLimitsFile),
+  assertSchema(validateNetworkFlowResourceLimits, readShapeFile(repoFile(root, resourceLimitsFile), resourceLimitsFile),
   );
-  validateSchemaSync(
-    networkFlowGraphSemanticsSchemaID,
-    readShapeFile(repoFile(root, graphSemanticsFile), graphSemanticsFile),
+  assertSchema(validateNetworkFlowGraphSemantics, readShapeFile(repoFile(root, graphSemanticsFile), graphSemanticsFile),
   );
 
   const routes = readShapeFile(repoFile(root, routeFile), routeFile);
@@ -2657,14 +2675,14 @@ function validateToolRunSummaryShape(file) {
       throw new Error(`${file}.extensions has invalid extension key ${key}`);
     }
   }
-  validateSchemaSync(toolRunSummarySchemaID, summary);
+  assertSchema(validateToolRunSummary, summary);
 }
 
 function validateTestSupportInventoryShape(file, root = repoRoot) {
   const inventory = readShapeFile(file, file);
   assertObjectKeys(inventory, testSupportInventoryKeys, file);
   assertRequiredKeys(inventory, testSupportInventoryKeys, file);
-  validateSchemaSync(testSupportInventorySchemaID, inventory);
+  assertSchema(validateTestSupportInventory, inventory);
 
   const goRootPaths = [];
   const goRoots = validateObjectArray(
@@ -3206,7 +3224,7 @@ function collectNetworkFlowFixtureFiles(fixtureDir, currentDir = fixtureDir) {
 
 function validateNetworkFlowFixtureManifestShape(file) {
   const manifest = readShapeFile(file, file);
-  validateSchemaSync(networkFlowFixtureManifestSchemaID, manifest);
+  assertSchema(validateNetworkFlowFixtureManifest, manifest);
   assertObjectKeys(manifest, networkFlowFixtureManifestKeys, file);
   assertRequiredKeys(
     manifest,
@@ -3256,7 +3274,7 @@ function validateNetworkFlowFixtureManifestShape(file) {
   for (const sourceFile of scenarioFiles) {
     const scenarioPath = path.join(manifestDir, sourceFile.logical_path);
     const scenario = readShapeFile(scenarioPath, sourceFile.logical_path);
-    validateSchemaSync(networkFlowFixtureScenarioSchemaID, scenario);
+    assertSchema(validateNetworkFlowFixtureScenario, scenario);
     requireExact(
       scenario.fixture_id,
       fixtureID,
@@ -3346,7 +3364,7 @@ function requireExact(value, expected, label) {
 
 function validateNetworkFlowTimezoneRulesetProvenanceShape(file) {
   const provenance = readShapeFile(file, file);
-  validateSchemaSync(networkFlowTimezoneRulesetProvenanceSchemaID, provenance);
+  assertSchema(validateNetworkFlowTimezoneRulesetProvenance, provenance);
   assertObjectKeys(provenance, networkFlowTimezoneProvenanceKeys, file);
   assertRequiredKeys(provenance, networkFlowTimezoneProvenanceKeys, file);
   requireSchemaID(provenance, networkFlowTimezoneRulesetProvenanceSchemaID, file);
@@ -3604,9 +3622,7 @@ function validateNetworkFlowTimezoneRulesetProvenanceShape(file) {
 }
 
 function validateFallowReachabilityOwnerShape(file) {
-  validateSchemaSync(
-    fallowReachabilityOwnerSchemaID,
-    readShapeFile(file, file),
+  assertSchema(validateFallowReachabilityOwner, readShapeFile(file, file),
   );
 }
 
@@ -3655,9 +3671,7 @@ function validateKind(kind, file, root = repoRoot) {
       );
       return;
     case "agent-finalize-summary":
-      validateSchemaSync(
-        agentFinalizeSummarySchemaID,
-        readShapeFile(file, file),
+      assertSchema(validateAgentFinalizeSummary, readShapeFile(file, file),
       );
       return;
     case "test-support-inventory":
@@ -3697,16 +3711,15 @@ function validateSourceFacts(root, context) {
   const testCatalog = context.catalog();
   validateTestCatalogImportBoundary(root);
   validateExecutableInputPolicy(root);
+  validateSchemaIdentifierLiterals(root);
   const visualFixtureRegistry = readShapeFile(
     repoFile(root, "tools/frontend_visual_fixture_registry.json"),
   );
-  validateSchemaSync(
-    frontendVisualFixtureRegistrySchemaID,
-    visualFixtureRegistry,
+  assertSchema(validateFrontendVisualFixtureRegistry, visualFixtureRegistry,
   );
   validateTimelineRecipe(readShapeFile(repoFile(root, "tools/harness/fixtures/timeline-investigation/recipe.json")), readShapeFile(repoFile(root, "tools/harness/fixtures/timeline-investigation/expectations.json")));
   const normalization = readShapeFile(repoFile(root, "tools/frontend_visual_normalization.json"));
-  validateSchemaSync("cartulary.frontend_visual_normalization.v1", normalization);
+  assertSchema(validateFrontendVisualNormalization, normalization);
   if (JSON.stringify(Object.keys(normalization.captures).sort()) !== JSON.stringify(Object.keys(normalization.bindings).sort())) throw new Error("normalization capture bindings mismatch");
   const goldenPaths = new Set(readShapeFile(repoFile(root, "tools/frontend_visual_golden_manifest.json")).goldens.map((golden) => golden.path));
   const boundIds = new Set();
@@ -3717,7 +3730,7 @@ function validateSourceFacts(root, context) {
     if (new Set(rules.map((rule) => rule.id)).size !== rules.length || new Set(rules.map((rule) => rule.target)).size !== rules.length) throw new Error(`duplicate normalization rule ${capture}`);
   }
   const timelineProfiles = readShapeFile(repoFile(root, "tools/frontend_visual_timeline_profiles.json"));
-  validateSchemaSync("cartulary.frontend_visual_timeline_profiles.v1", timelineProfiles);
+  assertSchema(validateFrontendVisualTimelineProfiles, timelineProfiles);
   for (const [capture, profile] of Object.entries(timelineProfiles.captures)) {
     const binding = normalization.bindings[capture];
     if (!binding || binding.capture_id !== profile.capture_id || binding.golden_path !== profile.golden_path)
@@ -3726,15 +3739,13 @@ function validateSourceFacts(root, context) {
   const visualRendererProfile = readShapeFile(
     repoFile(root, "tools/frontend_visual_renderer_profile.json"),
   );
-  validateSchemaSync(
-    "cartulary.frontend_visual_renderer_profile.v2",
+  assertSchema(validateFrontendVisualRendererProfile,
     visualRendererProfile,
   );
   const visualGoldenManifest = readShapeFile(
     repoFile(root, "tools/frontend_visual_golden_manifest.json"),
   );
-  validateSchemaSync(
-    "cartulary.frontend_visual_golden_manifest.v2",
+  assertSchema(validateFrontendVisualGoldenManifestSchema,
     visualGoldenManifest,
   );
   const visualGoldenManifestErrors = validateFrontendVisualGoldenManifest(
@@ -3798,8 +3809,8 @@ function validateSourceFacts(root, context) {
     repoFile(root, "tools/execution_topology_manifest.json"),
   );
   const instrumentationDefinitions = readShapeFile(repoFile(root, "tools/harness_instrumentation_definitions.json"));
-  validateSchemaSync("cartulary.harness_instrumentation_definitions.v2", instrumentationDefinitions);
-  renderInstrumentationDefinitions(instrumentationDefinitions);
+  assertSchema(validateHarnessInstrumentationDefinitions, instrumentationDefinitions);
+  renderInstrumentationDefinitions(instrumentationDefinitions, validateHarnessInstrumentationDefs.schemaID);
   validateTaskSurfaceOwnerShape(repoFile(root, "tools/task_surface_owner.json"));
   loadExecutionTopology({
     root,

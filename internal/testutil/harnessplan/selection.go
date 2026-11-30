@@ -77,7 +77,7 @@ func (in *Inputs) resolve(request Request) (command, error) {
 		sources = append(sources, name+"="+originCommandLine)
 	}
 	maps.Copy(environment, runcontext.InputSources(sources))
-	inputs, err := resolveInputs(entry, environment)
+	inputs, err := in.TaskSurface.resolveInputs(entry, environment)
 	if err != nil {
 		return command{}, err
 	}
@@ -332,7 +332,7 @@ func (in *Inputs) commandSelection(entry SurfaceTarget, inputs map[string]resolv
 // its inputs, which a command that maintains or changes state is not.
 func (in *Inputs) operationSelection(operation string, entry SurfaceTarget, inputs map[string]resolvedInput) (Selection, error) {
 	_, known := in.Owner.Operations[operation]
-	if policy := in.Owner.PolicyUnits[operation].CachePolicy; !known || policy == "" || policy == "none" {
+	if !known || in.Owner.PolicyUnits[operation].CacheProfile == "" {
 		return Selection{}, fmt.Errorf("%w: OPERATION must name a reusable operation", ErrSelection)
 	}
 	if inputs["SCOPE"].Value == "services" {

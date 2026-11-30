@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { validateSchemaSync } from "../contract/index.mjs";
+import validateFrontendVisualRendererAttestation from "../contract/generated/schema-validators/validateCartularyFrontendVisualRendererAttestation.cjs";
+import validateFrontendVisualRendererProfile from "../contract/generated/schema-validators/validateCartularyFrontendVisualRendererProfile.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 export const visualRendererProfilePath = "tools/frontend_visual_renderer_profile.json";
 const fontManifestPath = "assets/fonts/FONT_MANIFEST.json";
@@ -10,7 +12,7 @@ export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex"
 
 export function loadVisualRendererProfile(root) {
   const profile = JSON.parse(readFileSync(path.join(root, visualRendererProfilePath), "utf8"));
-  validateSchemaSync("cartulary.frontend_visual_renderer_profile.v2", profile);
+  assertSchema(validateFrontendVisualRendererProfile, profile);
   return Object.freeze(profile);
 }
 
@@ -31,7 +33,7 @@ export function verifyRendererFonts(root, profile, publicRoot = path.join(root, 
 }
 
 export function validateRendererAttestation(attestation, profile, fontFiles) {
-  validateSchemaSync("cartulary.frontend_visual_renderer_attestation.v1", attestation);
+  assertSchema(validateFrontendVisualRendererAttestation, attestation);
   if (!isDeepStrictEqual(attestation.profile, profile)) throw new Error("renderer attestation profile mismatch");
   const observed = attestation.observed;
   if (!isDeepStrictEqual(observed.font_files, fontFiles)) throw new Error("renderer observed font files mismatch");

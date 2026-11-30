@@ -9,6 +9,11 @@ import { verifyPackageIdentity } from "../package-identity.mjs";
 import { composeRelease } from "../release-cli.mjs";
 import { loadExecutionTopology } from "../../harness/generated-artifacts/execution-topology.mjs";
 import { loadTestCatalog } from "../../harness/test-catalog/index.mjs";
+import validateLocalReleaseInspection from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
+import validateLocalReleaseReceipt from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
+import validateReleaseEvidenceClosure from "../../harness/contract/generated/schema-validators/validateCartularyReleaseEvidenceClosure.cjs";
+import validateReleaseEvidenceRoots from "../../harness/contract/generated/schema-validators/validateCartularyReleaseEvidenceRoots.cjs";
+import validateReleaseQualification from "../../harness/contract/generated/schema-validators/validateCartularyReleaseQualification.cjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -32,7 +37,7 @@ test("release obligations resolve current owners and reject duplicate, unknown o
 });
 
 const receipt = {
-  schema_id: "cartulary.local_release_receipt.v1", manifest_sha256: "a".repeat(64), archive_sha256: "b".repeat(64), archive: `${"a".repeat(64)}.tar`,
+  schema_id: validateLocalReleaseReceipt.schemaID, manifest_sha256: "a".repeat(64), archive_sha256: "b".repeat(64), archive: `${"a".repeat(64)}.tar`,
   images: ["application", "postgres", "seaweedfs"].map(role => ({role, id: `sha256:${"c".repeat(64)}`})),
   operator_sha256: "d".repeat(64), inventory_disposition: "content_complete_review_unestablished",
 };
@@ -55,9 +60,9 @@ function fixture(t, { failed = null } = {}) {
     persistEvidence(roots[key], evidence[key]);
   }
   writeEvidenceFile(roots.release_check, "package-release/artifacts/package.json", receipt);
-  writeEvidenceFile(roots.release_check, "package-release/artifacts/inspection.json", {...receipt, schema_id: "cartulary.local_release_inspection.v1", installed_without_build_toolchain: true, occupied_destination_rejected: true});
+  writeEvidenceFile(roots.release_check, "package-release/artifacts/inspection.json", {...receipt, schema_id: validateLocalReleaseInspection.schemaID, installed_without_build_toolchain: true, occupied_destination_rejected: true});
   for (const [key, names] of Object.entries(packageConsumers)) for (const name of names) writeEvidenceFile(roots[key], `${name}/artifacts/package.json`, receipt);
-  const policy = { schema_id: "cartulary.release_qualification.v2", obligations: [{
+  const policy = { schema_id: validateReleaseQualification.schemaID, obligations: [{
     obligation_id: "release.fixture", normative_owners: ["TestingHarness"], capability: "Fixture", expectation: "Every root proves its row",
     owner_ids: ["harness.release"], row_ids: catalogRows.map(row => row.row_id) }] };
   const options = { roots, sourceDigest: evidence.ci.manifest.source_digest, catalog: { rows: catalogRows },
@@ -68,7 +73,7 @@ function fixture(t, { failed = null } = {}) {
 test("one complete passing root per release command composes a release", async t => {
   const f = fixture(t);
   const closure = await verifyReleaseEvidence(f.options);
-  assert.equal(closure.schema_id, "cartulary.release_evidence_closure.v2");
+  assert.equal(closure.schema_id, validateReleaseEvidenceClosure.schemaID);
   assert.equal(closure.archive_sha256, receipt.archive_sha256);
   assert.deepEqual(Object.fromEntries(Object.entries(closure.roots).map(([key, value]) => [key, [value.target, value.row_count]])),
     { ci: ["ci", 1], release_check: ["release-check", 1], release_measure: ["release-measure", 1] });
@@ -130,11 +135,11 @@ test("a failed release command fails the release", async t => {
 });
 
 test("a roots file names exactly the three release roots and identical package images", () => {
-  assert.deepEqual(resolveReleaseRoots({ schema_id: "cartulary.release_evidence_roots.v2", ci: "a", release_check: "b", release_measure: "c" }, "/tmp/r/roots.json"),
+  assert.deepEqual(resolveReleaseRoots({ schema_id: validateReleaseEvidenceRoots.schemaID, ci: "a", release_check: "b", release_measure: "c" }, "/tmp/r/roots.json"),
     { ci: "/tmp/r/a", release_check: "/tmp/r/b", release_measure: "/tmp/r/c" });
-  for (const manifest of [{ schema_id: "cartulary.release_evidence_roots.v2", ci: "a", release_check: "b" },
+  for (const manifest of [{ schema_id: validateReleaseEvidenceRoots.schemaID, ci: "a", release_check: "b" },
     { schema_id: "cartulary.release_evidence_roots.v1", run_roots: ["a"] },
-    { schema_id: "cartulary.release_evidence_roots.v2", ci: "a", release_check: "b", release_measure: "c", newest: true }]) {
+    { schema_id: validateReleaseEvidenceRoots.schemaID, ci: "a", release_check: "b", release_measure: "c", newest: true }]) {
     assert.throws(() => resolveReleaseRoots(manifest, "/tmp/roots.json"));
   }
   assert.throws(() => verifyPackageIdentity(receipt, [["different image", {...receipt, images: receipt.images.map(image => ({...image, id: `sha256:${"f".repeat(64)}`}))}]]), /image identity mismatch/);

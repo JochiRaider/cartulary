@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { bootstrapOperation, graphLaunch, publicRecipe, recipeProducers, reviewInvocation, stepInvocation, targetEnvironment, toolInvocation } from "../command-entry.mjs";
+import validateUiReviewCommandResult from "../../contract/generated/schema-validators/validateCartularyUiReviewCommandResult.cjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const manifest = JSON.parse(readFileSync(path.join(root, "tools/task_surface_manifest.json"), "utf8"));
@@ -138,7 +139,7 @@ test("an unavailable or incompatible Node is a structured configuration failure 
     const review = entry(nodeBin, "ui-review-status", "ui_review");
     assert.equal(review.status, 2);
     const result = JSON.parse(review.stdout);
-    assert.equal(result.schema_id, "cartulary.ui_review_command_result.v2");
+    assert.equal(result.schema_id, validateUiReviewCommandResult.schemaID);
     assert.equal(result.command_id, "cartulary.harness.command.ui_review_status.v1");
     assert.deepEqual([result.failures[0].subject_id, result.failures[0].condition, result.failures[0].recovery_id], ["node", condition, "bootstrap_node"]);
     const harness = entry(nodeBin, "task-guide");

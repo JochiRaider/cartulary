@@ -9,9 +9,10 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesssuiteruntimeowner"
 )
 
-const OwnerSchema = "cartulary.harness_suite_runtime_owner.v2"
+const OwnerSchema = harnesssuiteruntimeowner.ID
 const MaximumOwner = 1048576
 
 type runtimeOwner struct {

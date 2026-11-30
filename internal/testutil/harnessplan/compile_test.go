@@ -137,7 +137,7 @@ func TestPlannerCompilation(t *testing.T) {
 		}
 	})
 
-	t.Run("every unit that runs a command starts with the pinned Go flags", func(t *testing.T) {
+	t.Run("every unit that runs a command starts with the whole pinned Go environment", func(t *testing.T) {
 		pinned := options.GoEnvironment["GOFLAGS"]
 		if !slices.Contains(strings.Fields(pinned), "-buildvcs=false") {
 			t.Fatalf("the pinned GOFLAGS %q let a Go command ask Git for the checkout's state", pinned)
@@ -154,8 +154,16 @@ func TestPlannerCompilation(t *testing.T) {
 				continue
 			}
 			kinds[strings.SplitN(unit.ID, ":", 2)[0]]++
-			if got, set := unit.Command.Environment["GOFLAGS"]; !set || got != pinned {
-				t.Errorf("%s starts with GOFLAGS=%q (set: %v), not the pinned %q", unit.ID, got, set, pinned)
+			// A race unit runs with cgo, which the race detector needs; every
+			// other variable is the pinned one (G110).
+			for name, want := range options.GoEnvironment {
+				got, set := unit.Command.Environment[name]
+				if name == "CGO_ENABLED" && slices.Contains(unit.Command.Args, "-race") {
+					want = "1"
+				}
+				if !set || got != want {
+					t.Errorf("%s starts with %s=%q (set: %v), not the pinned %q", unit.ID, name, got, set, want)
+				}
 			}
 		}
 		for _, kind := range []string{"go", "operation", "vitest"} {

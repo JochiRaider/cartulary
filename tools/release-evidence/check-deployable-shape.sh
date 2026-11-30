@@ -102,7 +102,7 @@ fi
 
 if ! "${NODE_BIN:-node}" --input-type=module - "$embedded_template" "$embedded_index" "${EMBEDDED_WEB_ARCHIVE}" "${CARTULARY_LAYOUT_BINARIES}/server" <<'NODE'
 import fs from "node:fs";
-import { parseStrictJSON } from "./tools/harness/contract/index.mjs";
+import { parseStrictJSON } from "./tools/harness/contract/strict-json.mjs";
 const [templatePath, htmlPath, archivePath, serverPath] = process.argv.slice(2);
 const template = parseStrictJSON(fs.readFileSync(templatePath, "utf8"));
 if (template.schema_id !== "cartulary.client_bootstrap_template.v1" ||

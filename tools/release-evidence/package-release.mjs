@@ -5,13 +5,20 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { publicExitCodeForFailure, validateSchemaSync } from "../harness/contract/index.mjs";
+import { publicExitCodeForFailure } from "../harness/contract/failure-taxonomy.mjs";
+import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 import { CommandFailure, reportCommandFailure } from "../harness/runtime/command-failure.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { reservePackageResources } from "./package-resources.mjs";
 import { stageRendererInstallation } from "../report-renderer/stage-installation.mjs";
 import { packageReceiptRoot, packageRunContext, publishPackageEvidence, readPackageJSON, readPackageReceipt } from "./package-identity.mjs";
 import { hashPackageFile as hashFile, preparePackageArchiveDirectory, publishPackageArchive, withVerifiedPackageArchive } from "./package-archive.mjs";
+import validateCryptographicBuildReceipt from "../harness/contract/generated/schema-validators/validateCartularyCryptographicBuildReceipt.cjs";
+import validateDistributionNotices from "../harness/contract/generated/schema-validators/validateCartularyDistributionNotices.cjs";
+import validateImageInventoryTool from "../harness/contract/generated/schema-validators/validateCartularyImageInventoryTool.cjs";
+import validateLocalReleaseInspection from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
+import validateLocalReleaseManifest from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseManifest.cjs";
+import validateLocalReleaseReceipt from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const packageArchiveRoot = path.join(root, ".cartulary/release-artifacts/packages");
@@ -72,7 +79,7 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
     assert.ok(scanner && path.isAbsolute(scanner), "Make must supply the pinned inventory tool");
     const scannerBuild = run(process.env.GO || "go", ["version", "-m", scanner]);
     assert.match(scannerBuild, /mod\s+github\.com\/anchore\/syft\s+v1\.44\.0\s/);
-    write(path.join(payload,"inventories/scanner.json"), {schema_id:"cartulary.image_inventory_tool.v1", module:"github.com/anchore/syft", version:"v1.44.0", binary_sha256:hashFile(scanner)});
+    write(path.join(payload,"inventories/scanner.json"), {schema_id:validateImageInventoryTool.schemaID, module:"github.com/anchore/syft", version:"v1.44.0", binary_sha256:hashFile(scanner)});
     const context = path.join(stage, "image-context");
     mkdirSync(path.join(context, "build/bin"), { recursive: true });
     for (const binary of ["server", "migrate", "operator"]) copy(path.join(sourceRoot, "build/bin", binary), path.join(context, "build/bin", binary));
@@ -93,7 +100,7 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
     assert.equal(references.length, 2);
     const images = [];
     const binaries = {};
-    const notices = { schema_id: "cartulary.distribution_notices.v1", review_disposition: "unestablished", images: [] };
+    const notices = { schema_id: validateDistributionNotices.schemaID, review_disposition: "unestablished", images: [] };
     for (const [role, reference] of [["application", immutableTag], ["postgres", references[0]], ["seaweedfs", references[1]]]) {
       if (role !== "application") run("docker", ["pull", "--platform", "linux/amd64", reference]);
       const info = imageInfo(reference);
@@ -126,7 +133,7 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
       if (role === "application") for (const binary of ["migrate", "operator", "server"]) {
         const output = path.join(stage, binary);
         run("docker", ["cp", `${temporaryContainer}:/usr/local/bin/cartulary-${binary}`, output]);
-        const receipt = readPackageJSON(sourceRoot, `build/bin/${binary}.crypto.json`, "cartulary.cryptographic_build_receipt.v1");
+        const receipt = readPackageJSON(sourceRoot, `build/bin/${binary}.crypto.json`, validateCryptographicBuildReceipt.schemaID);
         assert.equal(receipt.binary_sha256, hashFile(output), "shipped binary differs from admitted receipt");
         write(path.join(payload, "receipts", `${binary}.crypto.json`), receipt);
         binaries[binary] = { sha256: receipt.binary_sha256, receipt: `receipts/${binary}.crypto.json` };
@@ -160,7 +167,7 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
       for (const match of shippedCompose.matchAll(/^    image: (.+)$/gm)) assert.ok(images.some(image=>image.id===match[1]),"Compose image is outside the immutable release");
       writeFileSync(path.join(payload, "assets",name), shippedCompose);
     }
-    const manifest = { schema_id: "cartulary.local_release_manifest.v1", platform: "linux/amd64", binaries, images, assets: files(payload).sort((a, b) => a.path.localeCompare(b.path, "en", { sensitivity: "variant" })) };
+    const manifest = { schema_id: validateLocalReleaseManifest.schemaID, platform: "linux/amd64", binaries, images, assets: files(payload).sort((a, b) => a.path.localeCompare(b.path, "en", { sensitivity: "variant" })) };
     manifest.assets.sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
     validateSchemaSync(manifest.schema_id, manifest);
     write(path.join(payload, "release-manifest.json"), manifest);
@@ -168,7 +175,7 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
     const archive = path.join(stage, "package.tar");
     run("tar", ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "-cf", archive, "-C", stage, "release"]);
     const published = publishPackageArchive(archiveRoot, digest, archive);
-    const receipt = { schema_id: "cartulary.local_release_receipt.v1", manifest_sha256: digest, ...published, images: images.map(({role,id}) => ({role,id})), operator_sha256: binaries.operator.sha256, inventory_disposition: "content_complete_review_unestablished" };
+    const receipt = { schema_id: validateLocalReleaseReceipt.schemaID, manifest_sha256: digest, ...published, images: images.map(({role,id}) => ({role,id})), operator_sha256: binaries.operator.sha256, inventory_disposition: "content_complete_review_unestablished" };
     publishPackageEvidence(runRoot, "package", receipt);
     return receipt;
   } catch (error) { primary = error; throw error; }
@@ -204,7 +211,7 @@ export function inspect({ archiveRoot = packageArchiveRoot } = {}) {
     run(path.join(release, "assets/scripts/install.sh"), [installation]);
     assert.equal(run(path.join(installation, "release/assets/scripts/release-verify.sh"), [path.join(installation, "release"), "images"]), receipt.manifest_sha256);
     assert.notEqual(spawnSync(path.join(release, "assets/scripts/install.sh"), [installation], { encoding:"utf8" }).status, 0);
-    publishPackageEvidence(runRoot, "inspection", { ...receipt, schema_id: "cartulary.local_release_inspection.v1", installed_without_build_toolchain: true, occupied_destination_rejected: true });
+    publishPackageEvidence(runRoot, "inspection", { ...receipt, schema_id: validateLocalReleaseInspection.schemaID, installed_without_build_toolchain: true, occupied_destination_rejected: true });
   } catch (error) { primary = error; throw error; }
   finally { finalizePackageResources({ stage: scratch, runtime }, primary); }
 }

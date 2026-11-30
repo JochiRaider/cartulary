@@ -1,11 +1,12 @@
 import { accessSync, constants, readFileSync } from "node:fs";
 import path from "node:path";
+import validateHarnessProducers from "../contract/generated/schema-validators/validateCartularyHarnessProducers.cjs";
 
 // The authored producer registry (P5-3): each producer publishes its output at
 // a binding's path. The store, through `harnessbuild produce`, decides whether
 // to build; Make and the operation runner only name producers.
 export const producerRegistryPath = "tools/harness_producers.json";
-export const producerRegistrySchemaID = "cartulary.harness_producers.v1";
+export const producerRegistrySchemaID = validateHarnessProducers.schemaID;
 
 // The launcher is itself a producer (P6-5). Its published executable checks
 // that it is current and otherwise hands the command to `go run`.

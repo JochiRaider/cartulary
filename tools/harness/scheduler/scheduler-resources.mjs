@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import validateHarnessCapacityOverride from "../contract/generated/schema-validators/validateCartularyHarnessCapacityOverride.cjs";
+import validateSchedulerResourceRegistry from "../contract/generated/schema-validators/validateCartularySchedulerResourceRegistry.cjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const defaultFile = path.join(root, "tools/scheduler_resource_registry.json");
@@ -37,10 +39,10 @@ export function validateSchedulerResourceRegistrySemantics(
   ) {
     throw new Error(`${label} has unexpected fields`);
   }
-  if (registry.schema_id !== "cartulary.scheduler_resource_registry.v10") {
+  if (registry.schema_id !== validateSchedulerResourceRegistry.schemaID) {
     throw new Error(`${label} has the wrong schema ID`);
   }
-  if (registry.capacity_override_schema !== "cartulary.harness_capacity_override.v2") {
+  if (registry.capacity_override_schema !== validateHarnessCapacityOverride.schemaID) {
     throw new Error(`${label} must bind the canonical capacity override`);
   }
   if (

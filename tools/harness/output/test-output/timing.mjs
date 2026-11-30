@@ -1,5 +1,5 @@
 
-import { repoRoot } from "../../contract/index.mjs";
+import { repoRoot } from "../../contract/harness-contract.mjs";
 
 import {
   existsSync,

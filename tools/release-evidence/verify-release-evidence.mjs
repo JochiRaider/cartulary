@@ -1,9 +1,17 @@
 import path from "node:path";
-import { parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../harness/contract/index.mjs";
+import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { validateCanonicalRun } from "../harness/observability/canonical-evidence.mjs";
 import { loadRetainedPlan } from "../harness/observability/retained-plan.mjs";
 import { validateRetainedCleanup, validateRetainedSelection } from "../harness/observability/retained-selection.mjs";
 import { verifyPackageIdentity } from "./package-identity.mjs";
+import validateHarnessRetainedSecretScan from "../harness/contract/generated/schema-validators/validateCartularyHarnessRetainedSecretScan.cjs";
+import validateLocalReleaseInspection from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
+import validateLocalReleaseReceipt from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
+import validateReleaseEvidenceClosure from "../harness/contract/generated/schema-validators/validateCartularyReleaseEvidenceClosure.cjs";
+import validateReleaseEvidenceRoots from "../harness/contract/generated/schema-validators/validateCartularyReleaseEvidenceRoots.cjs";
+import validateReleaseQualification from "../harness/contract/generated/schema-validators/validateCartularyReleaseQualification.cjs";
+import { assertSchema } from "../harness/contract/schema-validation.mjs";
 
 const read = (root, name) => parseStrictJSON(readRetainedArtifactBytes(root, name, 16 * 1024 ** 2).toString("utf8"));
 
@@ -24,7 +32,7 @@ export const packageConsumers = Object.freeze({
  * are the capability map; the roots prove them.
  */
 export function releaseObligations(policy, catalog) {
-  validateSchemaSync("cartulary.release_qualification.v2", policy);
+  assertSchema(validateReleaseQualification, policy);
   const rows = new Map(catalog.rows.map(row => [row.row_id, row]));
   const seen = new Set(), rowIDs = new Set();
   for (const obligation of policy.obligations) {
@@ -58,7 +66,7 @@ async function admitRoot(key, root, { sourceDigest, catalog, commands, loadRun, 
   validateRetainedCleanup(run, cleanup);
   const { units } = loadPlan(root, run, cleanup);
   // This receipt schema admits only a passing scan; absence cannot pass.
-  validateSchemaSync("cartulary.harness_retained_secret_scan.v1", readArtifact(root, "retained-secret-scan.json"));
+  assertSchema(validateHarnessRetainedSecretScan, readArtifact(root, "retained-secret-scan.json"));
   const projection = run.targetSummaries.get(target);
   if (!projection) throw new Error(`${key} root has no ${target} projection`);
   const rows = validateRetainedSelection(root, run, units, projection, catalog.rows);
@@ -84,10 +92,10 @@ export async function verifyReleaseEvidence({ roots, sourceDigest, catalog, surf
   const releaseCheck = roots.release_check;
   const producer = readArtifact(releaseCheck, "package-release/artifacts/package.json");
   const inspection = readArtifact(releaseCheck, "package-release/artifacts/inspection.json");
-  validateSchemaSync("cartulary.local_release_inspection.v1", inspection);
+  assertSchema(validateLocalReleaseInspection, inspection);
   if (!inspection.installed_without_build_toolchain || !inspection.occupied_destination_rejected) throw new Error("archive inspection incomplete");
   const { installed_without_build_toolchain: _installed, occupied_destination_rejected: _occupied, ...inspected } = inspection;
-  const consumers = [["package-inspect", { ...inspected, schema_id: "cartulary.local_release_receipt.v1" }]];
+  const consumers = [["package-inspect", { ...inspected, schema_id: validateLocalReleaseReceipt.schemaID }]];
   for (const [key, names] of Object.entries(packageConsumers)) {
     for (const name of names) consumers.push([name, readArtifact(roots[key], `${name}/artifacts/package.json`)]);
   }
@@ -96,7 +104,7 @@ export async function verifyReleaseEvidence({ roots, sourceDigest, catalog, surf
   const missing = row_ids.filter(id => !passed.has(id));
   if (missing.length) throw new Error(`release obligations lack passing rows: ${missing.join(",")}`);
   return {
-    schema_id: "cartulary.release_evidence_closure.v2", status: "pass", source_digest: sourceDigest,
+    schema_id: validateReleaseEvidenceClosure.schemaID, status: "pass", source_digest: sourceDigest,
     toolchain_digest: [...toolchains][0], ...identity,
     roots: Object.fromEntries(Object.entries(admitted).map(([key, { record }]) => [key, record])),
     obligation_ids,
@@ -105,6 +113,6 @@ export async function verifyReleaseEvidence({ roots, sourceDigest, catalog, surf
 
 /** The three roots a roots file names, relative to the file. */
 export function resolveReleaseRoots(manifest, file) {
-  validateSchemaSync("cartulary.release_evidence_roots.v2", manifest);
+  assertSchema(validateReleaseEvidenceRoots, manifest);
   return Object.fromEntries(Object.keys(releaseRoots).map(key => [key, path.resolve(path.dirname(file), manifest[key])]));
 }

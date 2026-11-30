@@ -42,7 +42,7 @@ func TestCacheImpact(t *testing.T) {
 		{Label: "outside", Paths: []string{"notes/guide.md"}},
 		{Label: "directory", Paths: []string{"a"}},
 		{Label: "spelling", Paths: []string{"./b/three.go", "b/three.go", "../elsewhere", "/absolute"}},
-	})
+	}, nil)
 	if report.SchemaID != ImpactSchema || report.Target != "check" || report.GraphDigest != "sha256:graph" ||
 		report.Units != 3 || report.EligibleUnits != 2 || report.EligibleWorkMS != 7000 {
 		t.Fatalf("report header = %+v", report)
@@ -66,7 +66,7 @@ func TestCacheImpact(t *testing.T) {
 		for _, unit := range got.Units {
 			ids = append(ids, unit.UnitID)
 		}
-		if got.Class != expected.class || got.Paths != expected.paths || got.OutsidePaths != expected.outside ||
+		if got.Reach != expected.class || got.Paths != expected.paths || got.OutsidePaths != expected.outside ||
 			got.InvalidatedUnits != len(expected.units) || got.InvalidatedWorkMS != expected.work ||
 			!slices.Equal(ids, expected.units) || !slices.Equal(got.Roots, expected.roots) {
 			t.Fatalf("change-set %s = %+v", got.Label, got)
@@ -91,16 +91,100 @@ func TestCacheImpact(t *testing.T) {
 		t.Fatalf("origin of a selected package's file = %+v", got)
 	}
 	shared := report.ChangeSets[1]
-	if want := []ImpactOrigin{{Origin: declared, Units: 1, EstimatedWorkMS: 5000}, {Origin: Origin{Kind: OriginRunner, Path: "tools"}, Units: 1, EstimatedWorkMS: 2000}}; !slices.Equal(shared.Origins, want) || shared.OriginsOmitted != 0 {
+	if want := []ImpactOrigin{{Origin: declared, Units: 1, EstimatedWorkMS: 5000, ExclusiveUnits: 1, ExclusiveWorkMS: 5000}, {Origin: Origin{Kind: OriginRunner, Path: "tools"}, Units: 1, EstimatedWorkMS: 2000, ExclusiveUnits: 1, ExclusiveWorkMS: 2000}}; !slices.Equal(shared.Origins, want) || shared.OriginsOmitted != 0 {
 		t.Fatalf("origins of the shared change = %+v", shared.Origins)
 	}
 	if outside := report.ChangeSets[2]; len(outside.Origins) != 0 {
 		t.Fatalf("a change outside every closure has origins %+v", outside.Origins)
 	}
 	// Nearest-rank over 0, 2000, 5000, 5000 and 7000.
-	if report.Summary != (ImpactSummary{ChangeSets: 5, None: 1, Some: 3, All: 1, MedianInvalidatedWorkMS: 5000, P90InvalidatedWorkMS: 7000}) {
+	if got := report.Summary; got.ChangeSets != 5 || got.ReachNone != 1 || got.ReachSome != 3 || got.ReachAll != 1 || got.MedianInvalidatedWorkMS != 5000 || got.P90InvalidatedWorkMS != 7000 {
 		t.Fatalf("summary = %+v", report.Summary)
 	}
+
+	t.Run("classes, exclusive cost, candidates and the longest unit", func(t *testing.T) {
+		// Two eligible units share tools/x.json: the heavy one through its
+		// directive alone, the light one through its runner and an imported
+		// package. A product owner owns the heavy unit; the always unit runs
+		// every time.
+		runner, imported := Origin{Kind: OriginRunner, Path: "tools"}, Origin{Kind: OriginImportedPackage, Path: "tools"}
+		analysis := &ImpactAnalysis{
+			Contributors: map[string]map[int][]Origin{"sha256:light": {3: {imported}}},
+			Product:      map[string]bool{"row:heavy": true},
+			Candidates: []CandidateUnit{
+				{Kind: CandidateGoRows, UnitID: "row:heavy", OverheadMS: 1000, Items: []CandidateItem{
+					{ID: "module.a.unit.one", Closure: "sha256:one", WorkMS: 3000}, {ID: "module.b.unit.two", Closure: "sha256:two", WorkMS: 1000}}},
+				{Kind: CandidateOperations, UnitID: "row:always", Items: []CandidateItem{{ID: "always", WorkMS: 9000, Fresh: "no_declared_inputs"}}},
+			},
+			CandidateInputs: map[string][]int{"sha256:one": {0, 3}, "sha256:two": {1}},
+		}
+		report := plan.Impact("check", []ChangeSet{
+			{Label: "one", Paths: []string{"a/one.go"}},
+			{Label: "shared", Paths: []string{"tools/x.json"}},
+			{Label: "light", Paths: []string{"b/three.go"}},
+			{Label: "outside", Paths: []string{"notes/guide.md"}},
+		}, analysis)
+		if report.AlwaysRunUnits != 1 || report.AlwaysRunWorkMS != 9000 || report.LongestAlways.UnitID != "row:always" ||
+			report.FreshUnits != 1 || report.LongestFresh.UnitID != "row:always" {
+			t.Fatalf("always-run figures = %+v", report)
+		}
+		if want := []CandidateTotal{{Kind: CandidateGoRows, Units: 1, Items: 2, WorkMS: 5000}, {Kind: CandidateVitestFiles}, {Kind: CandidateBrowserCohorts},
+			{Kind: CandidateOperations, Units: 1, Items: 1, WorkMS: 9000, FreshItems: 1}}; !slices.Equal(report.Candidates, want) {
+			t.Fatalf("candidate totals = %+v", report.Candidates)
+		}
+		classes := []string{}
+		for _, set := range report.ChangeSets {
+			classes = append(classes, set.Class)
+			if set.Longest.UnitID != "row:always" {
+				t.Fatalf("%s: longest = %+v", set.Label, set.Longest)
+			}
+		}
+		if !slices.Equal(classes, []string{ClassProduct, ClassProduct, ClassHarness, ClassNone}) {
+			t.Fatalf("classes = %v", classes)
+		}
+		// The directive alone brings the shared file to the heavy unit, so
+		// its leaving would spare that unit; the light unit holds the file
+		// through two contributors, so neither alone spares it.
+		shared := report.ChangeSets[1]
+		for _, origin := range shared.Origins {
+			switch origin.Origin {
+			case declared:
+				if origin.ExclusiveUnits != 1 || origin.ExclusiveWorkMS != 5000 {
+					t.Fatalf("directive origin = %+v", origin)
+				}
+			case runner:
+				if origin.ExclusiveUnits != 0 || origin.ExclusiveWorkMS != 0 {
+					t.Fatalf("runner origin = %+v", origin)
+				}
+			default:
+				t.Fatalf("unexpected origin %+v", origin)
+			}
+		}
+		// Records per row re-run the first row and the unit's overhead where
+		// today the whole unit runs; the fresh operation always runs.
+		if got := report.ChangeSets[0].Candidates; got[0] != (CandidateImpact{Kind: CandidateGoRows, InvalidatedItems: 1, InvalidatedUnits: 1, InvalidatedWorkMS: 4000, CurrentWorkMS: 5000, CurrentNarrowUnits: 1}) ||
+			got[3] != (CandidateImpact{Kind: CandidateOperations, FreshItems: 1, InvalidatedUnits: 1, InvalidatedWorkMS: 9000, CurrentWorkMS: 9000}) {
+			t.Fatalf("candidates of a one-row change = %+v", got)
+		}
+		if got := report.ChangeSets[3].Candidates[0]; got.InvalidatedItems != 0 || got.CurrentWorkMS != 0 {
+			t.Fatalf("candidates of an outside change = %+v", got)
+		}
+		summary := report.Summary
+		if summary.None+summary.Harness+summary.Product != summary.ChangeSets || summary.Product != 2 || summary.ProductDistribution.ChangeSets != 2 {
+			t.Fatalf("class totals = %+v", summary)
+		}
+		// Per row, the one-row change and the shared file each re-run the
+		// first row and the overhead, 4000 of 5000; the light change re-runs
+		// no heavy unit.
+		if got := summary.Candidates[0]; got.Affected != 2 || got.MeanRerunPermille != 800 || got.ReusingAll != 2 || got.ProductReusingAll != 0 {
+			t.Fatalf("go row summary = %+v", got)
+		}
+		// A fresh operation re-runs on every change-set, but it was never
+		// reusable, so it leaves the kind reusing all it could.
+		if got := summary.Candidates[3]; got.ReusingAll != 4 || got.Affected != 0 {
+			t.Fatalf("operation summary = %+v", got)
+		}
+	})
 
 	t.Run("bounded listing", func(t *testing.T) {
 		wide := &Plan{Graph: &Graph{Units: map[string]*Unit{}}, SourceInputs: []SourceInput{{Path: "shared"}}, CacheInputs: map[string][]int{}}
@@ -110,7 +194,7 @@ func TestCacheImpact(t *testing.T) {
 			wide.Cache = append(wide.Cache, CacheFact{UnitID: id, Eligible: true, DependencyDigest: text(id)})
 			wide.CacheInputs[id] = []int{0}
 		}
-		got := wide.Impact("check", []ChangeSet{{Label: "shared", Paths: []string{"shared"}}}).ChangeSets[0]
+		got := wide.Impact("check", []ChangeSet{{Label: "shared", Paths: []string{"shared"}}}, nil).ChangeSets[0]
 		if got.InvalidatedUnits != impactUnitLimit+3 || len(got.Units) != impactUnitLimit || got.Units[0].EstimatedWorkMS != int64(impactUnitLimit+2) {
 			t.Fatalf("listing = %+v", got)
 		}
@@ -156,6 +240,26 @@ func TestCacheImpact(t *testing.T) {
 		}
 		if sets, err = RangeChangeSets(root, "HEAD~2"); err != nil || len(sets) != 1 || !slices.Equal(sets[0].Paths, []string{"a/one.go", "b/two.go"}) {
 			t.Fatalf("root commit change-set = %+v, %v", sets, err)
+		}
+		// A window reads back from HEAD to the last product change-sets: the
+		// newest commit reaches only the harness's unit, the one before it the
+		// product's.
+		windowed := &Plan{
+			Graph:        &Graph{Units: map[string]*Unit{"row:a": {ID: "row:a", OwnerID: "module.a", EstimatedWorkMS: 3000}, "row:b": {ID: "row:b", OwnerID: "harness.b", EstimatedWorkMS: 1000}}},
+			SourceInputs: []SourceInput{{Path: "a/one.go"}, {Path: "b/two.go"}, {Path: "c/three.go"}},
+			Cache:        []CacheFact{{UnitID: "row:a", Eligible: true, DependencyDigest: text("sha256:a")}, {UnitID: "row:b", Eligible: true, DependencyDigest: text("sha256:b")}},
+			CacheInputs:  map[string][]int{"sha256:a": {0}, "sha256:b": {1, 2}},
+		}
+		window, err := windowed.ImpactWindow(root, "check", 1, nil)
+		if err != nil || window.Window == nil || *window.Window != (ImpactWindow{ProductChangeSets: 1, Commits: 2}) || len(window.ChangeSets) != 2 ||
+			window.ChangeSets[0].Class != ClassProduct || window.ChangeSets[1].Class != ClassHarness || window.Summary.ProductDistribution.MedianInvalidatedWorkMS != 3000 {
+			t.Fatalf("window of one product change-set = %+v, %v", window, err)
+		}
+		if window, err = windowed.ImpactWindow(root, "check", 5, nil); err != nil || *window.Window != (ImpactWindow{ProductChangeSets: 2, Commits: 3, LimitReached: true}) {
+			t.Fatalf("window past the history = %+v, %v", window.Window, err)
+		}
+		if _, err := windowed.ImpactWindow(root, "check", 0, nil); !errors.Is(err, ErrSelection) {
+			t.Fatalf("empty window: %v", err)
 		}
 		for _, revisions := range []string{"--all", "HEAD..HEAD..HEAD", "HEAD HEAD", "", "missing..HEAD"} {
 			if _, err := RangeChangeSets(root, revisions); !errors.Is(err, ErrSelection) {

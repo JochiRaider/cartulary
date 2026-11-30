@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime/runevidence"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesserrorcodecoverage"
 )
 
 // TH-HARNESS-REQ-860 bounds. A stream beyond them is not silently truncated:
@@ -33,7 +34,7 @@ var contractEvidenceFileName = regexp.MustCompile(`^[1-9][0-9]{0,9}\.jsonl$`)
 // published in the run root whenever the stream holds an emission.
 const (
 	errorCodeCoverageFile     = "error-code-coverage.json"
-	errorCodeCoverageSchemaID = "cartulary.harness_error_code_coverage.v1"
+	errorCodeCoverageSchemaID = harnesserrorcodecoverage.ID
 )
 
 // contractViolation is one distinct finding: a guard violation keyed by its

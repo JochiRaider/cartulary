@@ -6,14 +6,10 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  prettyJSONString,
-  secureWriteFile,
-  validateSchemaSync,
-  reloadSchemaValidators,
-  redactString,
-  publicExitCodeForFailure,
-} from "../contract/index.mjs";
+import { secureWriteFile } from "../contract/artifact-writer.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
+import { prettyJSONString, redactString } from "../contract/harness-contract.mjs";
+import { reloadSchemaValidators } from "../contract/schema-registry.mjs";
 import {
   collectChildArtifacts,
   preflightSubstep,
@@ -29,8 +25,10 @@ import { validateSourceShapes } from "../generated-artifacts/index.mjs";
 import { normalizeOutputMode } from "../output/index.mjs";
 import { operationDefinition, operationExecutionDigest, readOperationOwner } from "../execution/operations.mjs";
 import { inputSourcesEnvironment, runContextEnvironment } from "../contract/run-context.mjs";
+import validateAgentFinalizeSummary from "../contract/generated/schema-validators/validateCartularyAgentFinalizeSummary.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-const schemaID = "cartulary.agent_finalize_summary.v4";
+const schemaID = validateAgentFinalizeSummary.schemaID;
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../..");
 const target = "agent-finalize";
@@ -349,7 +347,7 @@ function writeSummary({
     failures,
     child_artifacts: collectChildArtifacts(actions),
   };
-  validateSchemaSync(schemaID, summary);
+  assertSchema(validateAgentFinalizeSummary, summary);
   secureWriteFile(finalizeSummaryPath(), prettyJSONString(summary));
   return summary;
 }

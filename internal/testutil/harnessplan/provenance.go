@@ -110,24 +110,72 @@ type originID int32
 const reached originID = 0
 
 // members is a closure under construction: each snapshot file, by index,
-// with the origin that brought it first.
-type members map[int]originID
+// with the origin that brought it first. A planner that tracks contributors
+// (G112) also keeps, for a file more than one contributor brought, the later
+// ones: what a file's closure would lose if one origin left it is the files
+// that origin alone brought. A planner that does not track keeps no list, so
+// planning pays nothing for it.
+type members struct {
+	first map[int]originID
+	also  map[int][]originID
+}
 
-// add records a file unless an earlier contributor brought it.
-func (m members) add(index int, from originID) {
-	if _, held := m[index]; !held {
-		m[index] = from
+// newMembers returns an empty set that tracks contributors when the planner
+// does.
+func (p *cachePlanner) newMembers(capacity int) members {
+	set := members{first: make(map[int]originID, capacity)}
+	if p.track {
+		set.also = map[int][]originID{}
+	}
+	return set
+}
+
+// size is how many files the set holds.
+func (m members) size() int { return len(m.first) }
+
+// holds reports whether the set holds a file.
+func (m members) holds(index int) bool {
+	_, held := m.first[index]
+	return held
+}
+
+// remove takes a file out of the set.
+func (m members) remove(index int) {
+	delete(m.first, index)
+	if m.also != nil {
+		delete(m.also, index)
 	}
 }
 
-// merge adds another set's files; those that were only reached take the
-// origin the caller gives.
+// add records a file with the contributor that brought it: the first, or,
+// when tracking, a later one.
+func (m members) add(index int, from originID) {
+	held, ok := m.first[index]
+	if !ok {
+		m.first[index] = from
+		return
+	}
+	if m.also != nil && held != from && !slices.Contains(m.also[index], from) {
+		m.also[index] = append(m.also[index], from)
+	}
+}
+
+// merge adds another set's files with all their contributors; those that
+// were only reached take the origin the caller gives.
 func (m members) merge(other members, as originID) {
-	for index, from := range other {
+	for index, from := range other.first {
 		if from == reached {
 			from = as
 		}
 		m.add(index, from)
+	}
+	for index, froms := range other.also {
+		for _, from := range froms {
+			if from == reached {
+				from = as
+			}
+			m.add(index, from)
+		}
 	}
 }
 

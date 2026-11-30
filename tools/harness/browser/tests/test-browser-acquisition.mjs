@@ -13,6 +13,8 @@ import { processIdentityAlive } from "../../runtime/host-admission.mjs";
 import { ownedProcess, stopOwnedProcess } from "../../runtime/owned-process.mjs";
 import { CommandFailure, createCommandFailureContext, publishCommandFailure } from "../../runtime/command-failure.mjs";
 import { findCleanupDiagnostic } from "../../runtime/cleanup-diagnostic.mjs";
+import validateHarnessCleanupDiagnostic from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnostic.cjs";
+import validateTestServicesLease from "../../contract/generated/schema-validators/validateCartularyTestServicesLease.cjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 function fixture(t, services = []) {
@@ -38,7 +40,7 @@ function fixture(t, services = []) {
   const suiteLease = runtime.recoveryPath("test-services", "suite-lease.json");
   mkdirSync(path.dirname(suiteLease), { mode: 0o700 });
   const resultRoot = path.join(scratch, "results");
-  writeFileSync(suiteLease, JSON.stringify({ schema_id: "cartulary.test_services.lease.v3", run_id: runtime.runID, suite_id: "test-suite",
+  writeFileSync(suiteLease, JSON.stringify({ schema_id: validateTestServicesLease.schemaID, run_id: runtime.runID, suite_id: "test-suite",
     lease_id: runtime.leaseID, result_root: resultRoot, run_root: path.join(resultRoot, runtime.runID), target: "browser-e2e",
     mode: "owned", ownership_mode: "owned", owner_pid: process.pid, created_at: new Date().toISOString(),
     postgres_provisioning: null, resources: services.map(service => ({kind:"container", service, container_id:`${service}-fixture`, image:"fixture",
@@ -77,7 +79,7 @@ test("recovery inspection reports a bounded diagnostic without private proof", (
     assert.equal(result.status, 11);
     assert.deepEqual(JSON.parse(result.stdout), { failure_class: "artifact", failure_reason: "artifact_error" });
     const diagnostic = JSON.parse(result.stderr);
-    assert.equal(diagnostic.schema_id, "cartulary.harness_cleanup_diagnostic.v4");
+    assert.equal(diagnostic.schema_id, validateHarnessCleanupDiagnostic.schemaID);
     assert.equal(diagnostic.stage, "recovery_proof");
     assert.deepEqual(Object.keys(diagnostic).sort(), ["cause", "errno", "schema_id", "stage"]);
     assert.equal((result.stdout + result.stderr).includes(secret), false);
@@ -226,7 +228,7 @@ test("explicit browser recovery attempts cannot overwrite earlier immutable reti
 });
 
 test("browser retirement imports only bounded child diagnostics and preserves failed ownership", async (t) => {
-  const valid = { schema_id: "cartulary.harness_cleanup_diagnostic.v4", stage: "browser_namespace", cause: "io", errno: 13 };
+  const valid = { schema_id: validateHarnessCleanupDiagnostic.schemaID, stage: "browser_namespace", cause: "io", errno: 13 };
   for (const [label, stderr, expected] of [
     ["typed", JSON.stringify(valid), valid],
     ["private", JSON.stringify({ ...valid, credential: "private-sentinel" }), null],

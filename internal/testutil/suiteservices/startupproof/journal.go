@@ -12,9 +12,10 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesstartupjournal"
 )
 
-const SchemaID = "cartulary.test_services.startup_journal.v1"
+const SchemaID = testservicesstartupjournal.ID
 const Filename = "suite-startup.json"
 const ControlEnv = "CARTULARY_TEST_SERVICES_STARTUP_CONTROL_FD"
 

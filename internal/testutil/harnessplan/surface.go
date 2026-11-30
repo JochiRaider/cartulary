@@ -12,10 +12,30 @@ import (
 // TaskSurface is the planning part of the authored task surface: the public
 // commands, their input contracts and selection bindings.
 type TaskSurface struct {
-	GlobalInputs  []GlobalInput         `json:"global_inputs"`
+	GlobalInputs []GlobalInput `json:"global_inputs"`
+	// InputTypes give each input type a kind and its parameters (G119).
+	InputTypes    []InputType           `json:"input_types"`
 	Targets       []SurfaceTarget       `json:"targets"`
 	MakeRecipes   map[string]MakeRecipe `json:"make_recipes"`
 	HarnessChecks []HarnessCheck        `json:"harness_checks"`
+}
+
+// InputType is one input type of the task-surface owner: its kind, which
+// this package and the JavaScript contract interpret, and the kind's
+// parameters. No input type is named in code.
+type InputType struct {
+	Type             string   `json:"type"`
+	Kind             string   `json:"kind"`
+	Requirement      string   `json:"requirement"`
+	Value            string   `json:"value"`
+	Values           []string `json:"values"`
+	Pattern          string   `json:"pattern"`
+	ForbiddenPattern string   `json:"forbidden_pattern"`
+	ForbiddenValues  []string `json:"forbidden_values"`
+	Minimum          *int64   `json:"minimum"`
+	Maximum          *int64   `json:"maximum"`
+	MaxLength        int      `json:"max_length"`
+	Separator        string   `json:"separator"`
 }
 
 // GlobalInput is an input every target accepts, such as a machine path.
@@ -153,11 +173,9 @@ const (
 )
 
 var (
-	makeSourceToken    = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)=(cli|env|file|unset)$`)
-	ownerIDPattern     = regexp.MustCompile(`^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}$`)
-	operationIDPattern = regexp.MustCompile(`^harness\.[a-z][a-z0-9_]{0,62}$`)
-	rowIDPattern       = regexp.MustCompile(`^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$`)
-	digitsPattern      = regexp.MustCompile(`^[0-9]+$`)
+	makeSourceToken = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)=(cli|env|file|unset)$`)
+	digitsPattern   = regexp.MustCompile(`^[0-9]+$`)
+	controlPattern  = regexp.MustCompile("[\x00-\x1f\x7f]")
 )
 
 // resolveInputs resolves a command's declared inputs from the runtime's
@@ -165,7 +183,7 @@ var (
 // admitted the invocation (undeclared inputs, path safety); resolution applies
 // sources, defaults, normalization, types and constraints to the values the
 // plan consumes and fails closed on anything else.
-func resolveInputs(target SurfaceTarget, environment map[string]string) (map[string]resolvedInput, error) {
+func (s *TaskSurface) resolveInputs(target SurfaceTarget, environment map[string]string) (map[string]resolvedInput, error) {
 	fail := func(format string, args ...any) error {
 		return fmt.Errorf("%w: %s: %s", ErrSelection, target.Name, fmt.Sprintf(format, args...))
 	}
@@ -228,7 +246,7 @@ func resolveInputs(target SurfaceTarget, environment map[string]string) (map[str
 			}
 			continue
 		}
-		value, err := typedValue(input, value)
+		value, err := s.typedValue(input, value)
 		if err != nil {
 			return nil, fail("%v", err)
 		}
@@ -271,24 +289,67 @@ func defaultValue(raw json.RawMessage) (string, bool) {
 	return string(raw), true
 }
 
-// typedValue checks and canonicalizes a value of the input types graph
-// commands declare. Any other type is outside the planner's contract.
-func typedValue(input InputDefinition, value string) (string, error) {
-	switch input.Type {
+// typedValue checks and canonicalizes a value by the kind of its input's
+// type, as the owner's input types define it (G119). The JavaScript contract
+// interprets the same table, so both accept the same values.
+func (s *TaskSurface) typedValue(input InputDefinition, value string) (string, error) {
+	index := slices.IndexFunc(s.InputTypes, func(t InputType) bool { return t.Type == input.Type })
+	if index < 0 {
+		return "", fmt.Errorf("%s has undeclared input type %s", input.Name, input.Type)
+	}
+	t := s.InputTypes[index]
+	refuse := func(requirement string) (string, error) { return "", fmt.Errorf("%s %s", input.Name, requirement) }
+	matches := func(value string) bool {
+		pattern, err := regexp.Compile(t.Pattern)
+		if err != nil || !pattern.MatchString(value) || slices.Contains(t.ForbiddenValues, value) {
+			return false
+		}
+		if t.ForbiddenPattern != "" {
+			forbidden, err := regexp.Compile(t.ForbiddenPattern)
+			if err != nil || forbidden.MatchString(value) {
+				return false
+			}
+		}
+		return true
+	}
+	switch t.Kind {
+	case "literal":
+		if value != t.Value {
+			return refuse(t.Requirement)
+		}
 	case "enum":
-		if !slices.Contains(input.Values, value) {
-			return "", fmt.Errorf("%s must be one of %s", input.Name, strings.Join(input.Values, ", "))
+		values := input.Values
+		if values == nil {
+			values = t.Values
 		}
-	case "exact_1_bool":
-		if value != "1" {
-			return "", fmt.Errorf("%s must be exactly 1 when set", input.Name)
+		if !slices.Contains(values, value) {
+			return refuse("must be one of " + strings.Join(values, ", "))
 		}
-	case "path", "result_selector":
-		if strings.ContainsRune(value, 0) {
-			return "", fmt.Errorf("%s must not contain NUL", input.Name)
+	case "pattern":
+		if !matches(value) {
+			return refuse(t.Requirement)
 		}
-	case "positive_integer":
-		minimum, maximum := int64(1), int64(999999999)
+	case "text":
+		if len([]rune(value)) > t.MaxLength || controlPattern.MatchString(value) {
+			return refuse(t.Requirement)
+		}
+	case "list":
+		if len(value) > t.MaxLength {
+			return refuse(fmt.Sprintf("exceeds %d characters; split the exact selection into bounded slices", t.MaxLength))
+		}
+		tokens := strings.Split(value, t.Separator)
+		for i := range tokens {
+			tokens[i] = strings.TrimSpace(tokens[i])
+			if tokens[i] == "" || !matches(tokens[i]) {
+				return refuse(t.Requirement)
+			}
+		}
+		if len(dedupe(tokens)) != len(tokens) {
+			return refuse(t.Requirement)
+		}
+		return strings.Join(dedupe(tokens), t.Separator), nil
+	case "integer":
+		minimum, maximum := *t.Minimum, *t.Maximum
 		if input.Min != nil {
 			minimum = *input.Min
 		}
@@ -300,28 +361,17 @@ func typedValue(input InputDefinition, value string) (string, error) {
 			return "", fmt.Errorf("%s must be an integer between %d and %d", input.Name, minimum, maximum)
 		}
 		return strconv.FormatInt(parsed, 10), nil
-	case "owner_id":
-		if !ownerIDPattern.MatchString(value) {
-			return "", fmt.Errorf("%s must be an owner ID", input.Name)
+	case "target":
+		if _, ok := s.target(value); !ok {
+			return refuse(t.Requirement)
 		}
-	case "operation_id":
-		if !operationIDPattern.MatchString(value) {
-			return "", fmt.Errorf("%s must be an operation ID", input.Name)
+	case "path", "build_output_path":
+		if strings.ContainsRune(value, 0) {
+			return "", fmt.Errorf("%s must not contain NUL", input.Name)
 		}
-	case "row_ids":
-		tokens := strings.Split(value, ",")
-		for i := range tokens {
-			tokens[i] = strings.TrimSpace(tokens[i])
-			if !rowIDPattern.MatchString(tokens[i]) {
-				return "", fmt.Errorf("%s must contain unique row IDs", input.Name)
-			}
-		}
-		if len(value) > 4096 || len(dedupe(tokens)) != len(tokens) {
-			return "", fmt.Errorf("%s must contain at most 4096 characters of unique row IDs", input.Name)
-		}
-		return strings.Join(dedupe(tokens), ","), nil
+	case "url":
 	default:
-		return "", fmt.Errorf("%s has input type %s, which graph commands do not declare", input.Name, input.Type)
+		return "", fmt.Errorf("%s has input type %s of unknown kind %s", input.Name, input.Type, t.Kind)
 	}
 	return value, nil
 }

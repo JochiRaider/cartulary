@@ -152,11 +152,11 @@ func (plan *Plan) ReadsEffects() ([]DirectiveEffect, error) {
 	effects := make([]DirectiveEffect, 0, len(declared))
 	for _, directive := range declared {
 		effect := DirectiveEffect{Directive: directive, Finding: FindingUnobeyed, RowIDs: []string{}}
-		named := members{}
+		named := p.newMembers(0)
 		if safeRelative(directive.Path) {
 			p.under(directive.Path, named, reached)
 		}
-		effect.Files = len(named)
+		effect.Files = named.size()
 		file, held := p.index(directive.File)
 		if !p.obeyed[directive] || !held {
 			effects = append(effects, effect)

@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { redactionMarker, redactString, redactValue, resolveMachineStatePaths } from "../contract/harness-contract.mjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateFixtureEvent from "../contract/generated/schema-validators/validateCartularyBrowserFixtureEventV3.cjs";
-import validateFixtureLifecycle from "../contract/generated/schema-validators/validateCartularyBrowserFixtureLifecycleV3.cjs";
+import validateFixtureEvent from "../contract/generated/schema-validators/validateCartularyBrowserFixtureEvent.cjs";
+import validateFixtureLifecycle from "../contract/generated/schema-validators/validateCartularyBrowserFixtureLifecycle.cjs";
 // The catalog's whole facade would bring the catalog, the verification
 // contracts and their registries into the closure of everything that imports
 // a browser fixture; the build context needs none of them.
@@ -165,7 +165,7 @@ export function createBrowserFixtureProcess({ command, args, cwd, env = process.
     ready, stop,
     report(failures = []) {
       const report = {
-        schema_id: "cartulary.browser_fixture_lifecycle.v3", attempt_id: attempt,
+        schema_id: validateFixtureLifecycle.schemaID, attempt_id: attempt,
         duration_ms: Math.round(performance.now() - started),
         process: { exit_code: exitCode, signal, closed, forced },
         events: events.map((event) => ({ ...event, message: sanitize(event.message).slice(0, 1024) })),

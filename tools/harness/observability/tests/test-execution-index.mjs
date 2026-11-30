@@ -10,6 +10,8 @@ import { atomicLocalFile, readImmutableLocalFile } from "../../runtime/secure-lo
 import { createRuntime } from "../../runtime/session-client.mjs";
 import { createLaunchContext } from "../../runtime/launch-context.mjs";
 import { openExecutionChannel } from "../../test-support/execution-channel-fixture.mjs";
+import validateHarnessExecutionIndex from "../../contract/generated/schema-validators/validateCartularyHarnessExecutionIndex.cjs";
+import validateHarnessFixtureLease from "../../contract/generated/schema-validators/validateCartularyHarnessFixtureLease.cjs";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const id = "00000000-0000-4000-8000-000000000001";
@@ -20,7 +22,7 @@ function fixture(t) {
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const manifest = { run_id: "execution", source_digest: digest, graph_digest: digest, instrumentation: { mode: "basic", policy_digest: digest } };
   const run = { manifest, registrations: new Map([["u", { row_ids: ["r"] }]]) };
-  const index = { schema_id: "cartulary.harness_execution_index.v7", host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null, run_id: "execution", source_digest: digest, graph_digest: digest,
+  const index = { schema_id: validateHarnessExecutionIndex.schemaID, host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null, run_id: "execution", source_digest: digest, graph_digest: digest,
     policy_digest: digest, status: "complete", omitted_records: 0, omitted_refs: [], records: [structuredClone(launch)] };
   const file = path.join(root, "diagnostics/execution-index.json");
   const save = () => atomicLocalFile(file, JSON.stringify({ ...index, records_digest: executionRecordsDigest(index.records) }), { replace: true });
@@ -79,7 +81,7 @@ test("failed acquisition cannot invent a successful lease or measured unavailabl
   f.index.records.pop();
   f.index.records.push({ kind: "allocation", ref: "allocation:a", allocation_ref: "allocation:a", unit_id: "u", ownership: null, capability: "browser_stack", outcome: "failed" },
     { kind: "lease", ref: "lease:a", lease_ref: "a", allocation_ref: "allocation:a", unit_id: "u", ownership: "owned", capability: "browser_stack" });
-  atomicLocalFile(path.join(f.root, "_shared/fixture-leases/a.json"), JSON.stringify({ schema_id: "cartulary.harness_fixture_lease.v5", lease_id: "a", capability: "browser_stack", postgres_isolation: "exclusive", ownership: "owned", state: "leased", cleanup_outcome: "not_required", cleanup_failure_reason: null, resource_ids: [], created_at: "2026-10-09T00:00:00.000Z" }));
+  atomicLocalFile(path.join(f.root, "_shared/fixture-leases/a.json"), JSON.stringify({ schema_id: validateHarnessFixtureLease.schemaID, lease_id: "a", capability: "browser_stack", postgres_isolation: "exclusive", ownership: "owned", state: "leased", cleanup_outcome: "not_required", cleanup_failure_reason: null, resource_ids: [], created_at: "2026-10-09T00:00:00.000Z" }));
   f.save(); assert.throws(() => readExecutionIndex(f.root, f.run), /successful allocation/u);
 });
 

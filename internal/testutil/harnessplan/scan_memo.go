@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -14,7 +15,7 @@ import (
 // machine state; the memo is never an input to a key.
 const scanMemoPath = GraphCacheDirectory + "/source-scans.json"
 
-const scanMemoSchemaID = "cartulary.harness_source_scan_memo.v5"
+const scanMemoSchemaID = "cartulary.harness_source_scan_memo.v6"
 
 // scannerIdentity names the scanning rules a memo entry was made with, so a
 // change to any pattern discards every entry.
@@ -22,6 +23,7 @@ var scannerIdentity = func() string {
 	sum := sha256.Sum256([]byte(strings.Join([]string{
 		scanMemoSchemaID, moduleFrom.String(), moduleBare.String(), moduleDynamic.String(),
 		moduleRequire.String(), moduleComputed.String(), moduleNamed.String(), readsDirective.String(),
+		moduleTestDouble.String(), moduleURL.String(),
 	}, "\x00")))
 	return hex.EncodeToString(sum[:])
 }()
@@ -35,6 +37,14 @@ type moduleScan struct {
 	Named      []string `json:"named"`
 	// Reads are the paths the module's reads directives name.
 	Reads []string `json:"reads"`
+	// Packages are the bare specifiers the module imports: installed
+	// packages and workspace packages, which a file's import graph follows
+	// (G112).
+	Packages []string `json:"packages"`
+	// Referenced are the relative paths a module names outside its imports:
+	// the modules a test replaces or loads beside its imports, and the files
+	// it resolves against its own URL.
+	Referenced []string `json:"referenced"`
 }
 
 // sourceScans memoizes each scan by the scanned file's content digest. The
@@ -113,17 +123,33 @@ func (p *cachePlanner) moduleScan(index int) (moduleScan, error) {
 	if err != nil {
 		return moduleScan{}, err
 	}
-	scan := moduleScan{Specifiers: []string{}, Reads: []string{}}
+	scan := moduleScan{Specifiers: []string{}, Reads: []string{}, Packages: []string{}, Referenced: []string{}}
 	if scan.Named, scan.Computed = computedImports(source); scan.Named == nil {
 		scan.Named = []string{}
 	}
 	for _, match := range readsDirective.FindAllStringSubmatch(source, -1) {
 		scan.Reads = append(scan.Reads, strings.Fields(match[1])...)
 	}
+	relative := func(specifier string) bool {
+		return strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../")
+	}
 	for _, pattern := range modulePatterns {
 		for _, match := range pattern.FindAllStringSubmatch(source, -1) {
-			if specifier := match[1]; strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
+			switch specifier := match[1]; {
+			case relative(specifier):
 				scan.Specifiers = append(scan.Specifiers, specifier)
+			case bareSpecifier(specifier):
+				scan.Packages = append(scan.Packages, specifier)
+			}
+		}
+	}
+	for _, pattern := range []*regexp.Regexp{moduleTestDouble, moduleURL} {
+		for _, match := range pattern.FindAllStringSubmatch(source, -1) {
+			switch specifier := match[1]; {
+			case relative(specifier):
+				scan.Referenced = append(scan.Referenced, specifier)
+			case bareSpecifier(specifier):
+				scan.Packages = append(scan.Packages, specifier)
 			}
 		}
 	}

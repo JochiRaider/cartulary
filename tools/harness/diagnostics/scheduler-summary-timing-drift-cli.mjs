@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { reduceCanonicalUnitIntervals } from "../evidence-accounting/index.mjs";
 
 function usage() {

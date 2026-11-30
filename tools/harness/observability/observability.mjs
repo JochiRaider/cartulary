@@ -1,5 +1,6 @@
 import path from "node:path";
-import { repoRoot, validateSchemaSync, assertMachineEvidencePath, assertRetainedArtifactFile } from "../contract/index.mjs";
+import { assertMachineEvidencePath, assertRetainedArtifactFile } from "../contract/artifact-reader.mjs";
+import { repoRoot } from "../contract/harness-contract.mjs";
 import { compareRunMetadata } from "./run-comparison.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
@@ -10,6 +11,9 @@ import { formatPerformanceExplanation } from "./performance-presentation.mjs";
 import { readTerminalReceipt, receiptDigest } from "./terminal-receipt.mjs";
 import { readInvocationAccounting } from "./invocation-accounting.mjs";
 import { readExecutionIndex } from "./execution-reader.mjs";
+import validateHarnessInvocationEnvelope from "../contract/generated/schema-validators/validateCartularyHarnessInvocationEnvelope.cjs";
+import validateHarnessPostgresCheckpoints from "../contract/generated/schema-validators/validateCartularyHarnessPostgresCheckpoints.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 function isCanonicalRun(dir) {
   try {
@@ -62,7 +66,7 @@ function readEnvelope(runDir, run) {
     bytes = readImmutableLocalFile(path.join(runDir, "diagnostics/invocation-envelope.json"), { maximum: 65536 });
     envelope = parseStrictJSON(bytes.toString("utf8"), "invocation envelope");
   } catch (error) { if (error.code === "ENOENT") return null; throw error; }
-  validateSchemaSync("cartulary.harness_invocation_envelope.v2", envelope);
+  assertSchema(validateHarnessInvocationEnvelope, envelope);
   if (run.manifest.instrumentation.mode === "off") throw new Error("envelope requires basic diagnostics");
   for (const key of ["run_id", "source_digest", "graph_digest"]) if (envelope[key] !== run.manifest[key]) throw new Error("envelope identity mismatch");
   let end = 0;
@@ -79,7 +83,7 @@ function readPostgresCheckpoints(runDir, run) {
   try {
     value = parseStrictJSON(readImmutableLocalFile(path.join(runDir, "diagnostics/postgres-checkpoints.json"), { maximum: 2 * 1024 * 1024 }).toString("utf8"), "PostgreSQL checkpoint diagnostics");
   } catch (error) { if (error.code === "ENOENT") return null; throw error; }
-  validateSchemaSync("cartulary.harness_postgres_checkpoints.v2", value);
+  assertSchema(validateHarnessPostgresCheckpoints, value);
   if (run.manifest.instrumentation.mode === "off") throw new Error("checkpoint diagnostics require basic mode");
   for (const key of ["run_id", "source_digest", "graph_digest"]) if (value[key] !== run.manifest[key]) throw new Error("checkpoint diagnostic identity mismatch");
   if (value.policy_digest !== run.manifest.instrumentation.policy_digest) throw new Error("checkpoint diagnostic policy mismatch");

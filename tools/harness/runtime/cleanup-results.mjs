@@ -1,7 +1,10 @@
-import { primaryPublicFailure, secureWriteFile, validateSchemaSync } from "../contract/index.mjs";
+import { secureWriteFile } from "../contract/artifact-writer.mjs";
+import { primaryPublicFailure } from "../contract/failure-taxonomy.mjs";
 import { CommandFailure } from "./command-failure.mjs";
 import path from "node:path";
 import { findCleanupDiagnostic, withCleanupDiagnostic } from "./cleanup-diagnostic.mjs";
+import validateHarnessCleanupResults from "../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 export function cleanupErrors(error, seen = new Set()) {
   if (seen.has(error)) return [];
@@ -58,8 +61,8 @@ export class CleanupResults {
   }
   publish(runRoot, runID) {
     try {
-      const payload = { schema_id: "cartulary.harness_cleanup_results.v2", run_id: runID, results: this.results };
-      validateSchemaSync(payload.schema_id, payload);
+      const payload = { schema_id: validateHarnessCleanupResults.schemaID, run_id: runID, results: this.results };
+      assertSchema(validateHarnessCleanupResults, payload);
       secureWriteFile(path.join(runRoot, "cleanup-results.json"), `${JSON.stringify(payload, null, 2)}\n`, { allowedRoot: runRoot });
     } catch (error) {
       throw new CommandFailure("cleanup evidence publication failed", {

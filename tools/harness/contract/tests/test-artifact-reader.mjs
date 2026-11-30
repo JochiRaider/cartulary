@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { closeSync, linkSync, mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { assertRetainedArtifactFile, readRetainedArtifactBytes, readRetainedTextBytes } from "../index.mjs";
+import { assertRetainedArtifactFile, readRetainedArtifactBytes, readRetainedTextBytes } from "../artifact-reader.mjs";
 import test from "node:test";
 const root = path.resolve(import.meta.dirname, "../../../..");
 function artifactFiles(t) {

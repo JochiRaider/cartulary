@@ -4,6 +4,7 @@ import test from "node:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { collectHarnessImportBoundaryViolations } from "../harness-import-boundary.mjs";
+import validateHarnessHelperOwnership from "../../contract/generated/schema-validators/validateCartularyHarnessHelperOwnership.cjs";
 test("current harness imports satisfy semantic owner boundaries", () => {
   const report = collectHarnessImportBoundaryViolations(path.resolve(import.meta.dirname, "../../../.."));
   assert.deepEqual(report.violations, [], JSON.stringify(report.violations, null, 2));
@@ -15,7 +16,7 @@ test("harness boundaries reject private imports, unrelated exceptions, unknown o
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, body);
   };
-  const registry = { schema_id: "cartulary.harness_helper_ownership.v1", facades: [
+  const registry = { schema_id: validateHarnessHelperOwnership.schemaID, facades: [
       { key: "browser_owner_facade", boundary_group: "browser", paths: ["tools/harness/browser/index.mjs"], allowed_consumers: ["tools/harness/scheduler/browser-consumer.mjs"] },
       { key: "test_catalog", boundary_group: "test_catalog", paths: ["tools/harness/test-catalog/index.mjs"], allowed_consumers: ["tools/harness/readiness/check.mjs"] },
     ] };

@@ -6,12 +6,10 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import {
-  canonicalJSONString,
-  readRetainedArtifactBytes,
-  secureWriteFile,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { secureWriteFile } from "../contract/artifact-writer.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { canonicalJSONString } from "../contract/semantic-json.mjs";
 import {
   activePerformanceFixtureProfile,
   loadPerformanceFixtureSnapshotRegistry,
@@ -25,6 +23,7 @@ import {
   currentUnitEventSource,
   readMeasurementSchedulerEvidence,
 } from "./frontend-measurement-evidence.mjs";
+import validateBrowserGroupResult from "../contract/generated/schema-validators/validateCartularyBrowserGroupResult.cjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "../../..");
@@ -137,7 +136,7 @@ async function main() {
   );
   let group;
   try {
-    group = readArtifact(base, groupResultRelative, "cartulary.browser_group_result.v12");
+    group = readArtifact(base, groupResultRelative, validateBrowserGroupResult.schemaID);
   } catch (error) {
     if (error.code === "ENOENT" && schedulerEvidence.dependency_skipped) return;
     throw error;

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixturebuilddiagnostics"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,7 +88,7 @@ func TestArtifactsAreImmutableAndRedacted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(diagnosticRaw), "snapshot-build.json") || diagnostics.SchemaID != "cartulary.performance_fixture_build_diagnostics.v2" || diagnostics.FailureStage != "none" || diagnostics.ConstructionCount != 1 || diagnostics.DurationMS != 10 || diagnostics.SemanticValidationDurationMS != 3 {
+	if strings.Contains(string(diagnosticRaw), "snapshot-build.json") || diagnostics.SchemaID != performancefixturebuilddiagnostics.ID || diagnostics.FailureStage != "none" || diagnostics.ConstructionCount != 1 || diagnostics.DurationMS != 10 || diagnostics.SemanticValidationDurationMS != 3 {
 		t.Fatalf("invalid build diagnostics: %s", diagnosticRaw)
 	}
 	semanticRaw, err := json.Marshal(BuildArtifact{

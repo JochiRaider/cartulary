@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
+import validateGoModules from "../contract/generated/schema-validators/validateCartularyGoModules.cjs";
 
 // Authored module boundaries are explicit. Discovery never walks upward into
 // an arbitrary parent workspace or interprets a local-path replace directive.
@@ -10,7 +11,7 @@ export function independentGoModules(root) {
     return [];
   }
   const registry = readExecutableRepositoryJSON(root, "tools/go_modules.json");
-  if (registry.schema_id !== "cartulary.go_modules.v1" || !Array.isArray(registry.modules)) throw new Error("invalid Go module registry");
+  if (registry.schema_id !== validateGoModules.schemaID || !Array.isArray(registry.modules)) throw new Error("invalid Go module registry");
   const seen = new Set();
   return registry.modules.map((entry) => {
     if (!/^referencepacks\/[a-z][a-z0-9_-]*$/u.test(entry.root) || seen.has(entry.root) ||

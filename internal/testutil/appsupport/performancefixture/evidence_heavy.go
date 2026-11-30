@@ -22,6 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performanceevidenceinspectorcontract"
 )
 
 // This is the application's typed projection of the fixture portion of the
@@ -61,7 +62,7 @@ func evidenceHeavyContract(profile performancefixtureprofile.Profile) (evidenceH
 			bound = true
 		}
 	}
-	if document.SchemaID != "cartulary.performance_evidence_inspector_contract.v2" || document.ContractID != "cartulary.performance.ac045.v3" || !bound ||
+	if document.SchemaID != performanceevidenceinspectorcontract.ID || document.ContractID != "cartulary.performance.ac045.v3" || !bound ||
 		profile.FixtureVersion != w.FixtureID || profile.Seed != w.Seed ||
 		profile.ObjectPopulation.ObjectCount != w.ObjectCount || profile.ObjectPopulation.TotalBytes != w.TotalObjectBytes ||
 		w.TimelineRows < 2 || w.EvidenceRows < 1 || w.EvidenceRows > 10000 || w.LinkedEvidenceCount < 65 || w.LinkedEvidenceCount > 100 || w.LinkedEvidenceCount >= w.EvidenceRows ||

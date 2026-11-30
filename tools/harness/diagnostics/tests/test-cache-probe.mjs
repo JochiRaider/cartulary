@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { createScratch } from "../../test-support/scratch.mjs";
 import { ProbeUsageError, applyProbe, loadProbes, probeMarker, probeRegistryPath, recoverProbes, runProbes, selectProbes, warmUp } from "../cache-probe.mjs";
 import { main } from "../cache-probe-cli.mjs";
+import validateHarnessCacheProbes from "../../contract/generated/schema-validators/validateCartularyHarnessCacheProbes.cjs";
 
 const repository = path.resolve(import.meta.dirname, "../../../..");
 const leaf = "pkg/leaf/leaf.go";
@@ -19,7 +20,7 @@ const edited = (bytes) => `${bytes}\n${probeMarker}\n`;
 // holds every file's original.
 function checkout(t, { probes } = {}) {
   const root = createScratch(t, "cache-probe-");
-  const registry = { schema_id: "cartulary.harness_cache_probes.v1", command: "check", probes: probes ?? [
+  const registry = { schema_id: validateHarnessCacheProbes.schemaID, command: "check", probes: probes ?? [
     { probe_id: "unchanged", description: "Nothing changes." },
     { probe_id: "leaf", path: leaf, description: "A leaf package." },
     { probe_id: "hub", path: hub, description: "A hub package." },
@@ -43,10 +44,10 @@ function checkout(t, { probes } = {}) {
   return { root, files, git, read, pristine, registry: () => loadProbes(root) };
 }
 
-test("the registered probes are tracked Go files that hold no probe marker", () => {
+test("the registered probes are tracked Go, TypeScript or JavaScript files that hold no probe marker", () => {
   const registry = loadProbes(repository);
   assert.equal(registry.command, "check");
-  assert.deepEqual(registry.probes.map((probe) => probe.probe_id), ["unchanged", "leaf", "hub", "tooling"]);
+  assert.deepEqual(registry.probes.map((probe) => probe.probe_id), ["unchanged", "leaf", "hub", "tooling", "web_leaf"]);
   assert.equal(registry.probes[0].path, undefined);
   for (const probe of registry.probes.slice(1)) {
     const bytes = readFileSync(path.join(repository, probe.path), "utf8");
@@ -64,7 +65,8 @@ test("a probe registry names tracked files inside the checkout under distinct, u
     [{ probe_id: "leaf", path: leaf, description: "One." }, { probe_id: "leaf", path: hub, description: "Again." }],
     [{ probe_id: warmUp, description: "Reserved." }],
     [{ probe_id: "all", description: "Reserved." }],
-    [{ probe_id: "leaf", path: "pkg/leaf/notes.txt", description: "Not Go." }],
+    [{ probe_id: "leaf", path: "pkg/leaf/notes.txt", description: "No line comment." }],
+    [{ probe_id: "leaf", path: "pkg/leaf/data.json", description: "No line comment." }],
     [{ probe_id: "leaf", path: "../outside.go", description: "Outside." }],
     [{ probe_id: "leaf", path: leaf }],
     [],

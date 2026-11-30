@@ -1,6 +1,6 @@
 import path from "node:path";
 import { assertSchema } from "../../contract/schema-validation.mjs";
-import validateRowResult from "../../contract/generated/schema-validators/validateCartularyHarnessRowResultV6.cjs";
+import validateRowResult from "../../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
 import { semanticJSONDigest } from "../../contract/semantic-json.mjs";
 import { parseStrictJSON } from "../../contract/strict-json.mjs";
 

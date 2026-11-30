@@ -16,19 +16,17 @@ import { licenseEvidence } from "./license-inputs.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import {
-  canonicalJSONString,
-  parseStrictJSON,
-  publicExitCodeForFailure,
-  semanticJSONDigest,
-  validateSchemaSync,
-} from "../harness/contract/index.mjs";
+import { publicExitCodeForFailure } from "../harness/contract/failure-taxonomy.mjs";
+import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
+import { canonicalJSONString, semanticJSONDigest } from "../harness/contract/semantic-json.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { independentGoModules, validateIndependentGoModule } from "../harness/test-catalog/go-modules.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { runPrivateCapturedProcess } from "../harness/runtime/private-child-process.mjs";
 import { atomicLocalFile, privateDirectory, removePrivateTree, readImmutableLocalFile } from "../harness/runtime/secure-local-files.mjs";
 import { CommandFailure, reportCommandFailure } from "../harness/runtime/command-failure.mjs";
 import { enforcePrivateProcessUmask } from "../harness/runtime/private-process.mjs";
+import validateLicenseReport from "../harness/contract/generated/schema-validators/validateCartularyLicenseReport.cjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
@@ -167,7 +165,6 @@ function goReadOnlyEnv() {
   return Object.fromEntries(
     Object.entries({
       GOFLAGS: [process.env.GOFLAGS, "-mod=readonly"].filter(Boolean).join(" "),
-      GOWORK: "off",
       GOCACHE: process.env.GO_CACHE_DIR,
       GOMODCACHE: process.env.GO_MOD_CACHE_DIR,
       GOTMPDIR: process.env.GO_TMP_DIR,
@@ -1037,7 +1034,7 @@ async function produceInventory(ctx, canonicalSbom, canonicalLicenseReport) {
   const sbomCombined = path.join(outputDir, "sbom.cyclonedx.json");
   const licenseReportPath = path.join(outputDir, "license-report.json");
   const licenseReportDocument = {
-    schema_id: "cartulary.license_report.v2",
+    schema_id: validateLicenseReport.schemaID,
     semantic_input_digest: semanticInputDigest,
     entries: licenseReport,
   };

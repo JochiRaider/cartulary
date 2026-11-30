@@ -17,11 +17,14 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/networkflowfixtureexecution"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/networkflowfixturemanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/networkflowfixturescenario"
 )
 
-const summarySchema = "cartulary.network_flow_fixture_execution.v1"
-const manifestSchema = "cartulary.network_flow_fixture_manifest.v2"
-const scenarioSchema = "cartulary.network_flow_fixture_scenario.v2"
+const summarySchema = networkflowfixtureexecution.ID
+const manifestSchema = networkflowfixturemanifest.ID
+const scenarioSchema = networkflowfixturescenario.ID
 const maxManifestBytes = 1024 * 1024
 const maxArtifacts = 64
 

@@ -4,13 +4,16 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { primaryPublicFailure, publicExitCodeForFailures, validateSchemaSync } from "../../contract/index.mjs";
+import { primaryPublicFailure, publicExitCodeForFailures } from "../../contract/failure-taxonomy.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { createVitestEvidence, normalizeVitestObservations, readVitestEvidence, readVitestJSON, reconcileVitestReport } from "../../diagnostics/vitest-failure-details.mjs";
 import { adaptVitestInvocation, adaptVitestInvocationFile, buildVitestInvocations, vitestInvocation, vitestInvocationFailure } from "../runners/vitest.mjs";
 import { atomicLocalFile } from "../../runtime/secure-local-files.mjs";
 import { publishRowResult } from "../runners/row-results.mjs";
 import { createRuntime } from "../../runtime/session-client.mjs";
 import { openExecutionChannel } from "../../test-support/execution-channel-fixture.mjs";
+import validateHarnessRowResult from "../../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
+import validateVitestInvocation from "../../contract/generated/schema-validators/validateCartularyVitestInvocation.cjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const fixture = path.join(root, "tmp", `vitest-diagnostics-${randomUUID()}`);
@@ -38,7 +41,7 @@ try {
   const relative = (file) => path.relative(root, file);
   const save = (file, value) => { mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); writeFileSync(file, `${JSON.stringify(value)}\n`, { mode: 0o600 }); };
   function config(extra = {}) { writeFileSync(configFile, `export default ${JSON.stringify({ root: fixture, test: { name: "fixture", include: ["**/*.test.mjs"], environment: "node", testTimeout: 500, hookTimeout: 100, retry: 0, ...extra } })};`); }
-  function request(files) { return { schema_id: "cartulary.vitest_invocation.v1", project: "fixture", config: relative(configFile), publish_rows: false,
+  function request(files) { return { schema_id: validateVitestInvocation.schemaID, project: "fixture", config: relative(configFile), publish_rows: false,
     files: files.map(([file, titles]) => ({ file: relative(file), rows: titles.map((title, index) => ({ row_id: `${path.basename(file)}.${index}`, selectors: [title] })) })) }; }
   function prepare(name, selection) {
     const directory = path.join(output, name);
@@ -232,7 +235,7 @@ describe('right', () => { test('same name', () => expect(2).toBe(2)); });`);
   assert.ok(adaptVitestInvocationFile(corrupt.invocation, { status: 11,
     commandFailure: { failure_class: "artifact", failure_reason: "artifact_error" } }).every((row) => row.failure_reason === "artifact_error"), "private command failure must not be erased by a null disposition failure");
   const rowRoot = path.join(output, "stable-row");
-  const row = { schema_id: "cartulary.harness_row_result.v6", ...full.rows[5], row_id: "harness.command_surface.behavior.stable_fixture", runner: "vitest",
+  const row = { schema_id: validateHarnessRowResult.schemaID, ...full.rows[5], row_id: "harness.command_surface.behavior.stable_fixture", runner: "vitest",
     started_at: "2026-01-01T00:00:00.000Z", finished_at: "2026-01-01T00:00:01.000Z", wall_duration_ms: 1000 };
   publishRowResult(rowRoot, row, { preserveEquivalent: true });
   const rowFile = path.join(rowRoot, "rows", `${row.row_id}.json`), before = statSync(rowFile);

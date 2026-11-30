@@ -3,6 +3,7 @@ package suiteservices
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesresourceledger"
 	"os"
 	"path/filepath"
 	"sort"
@@ -71,7 +72,7 @@ func resourceLedgerFromEvents(env map[string]string, events []Event) ResourceLed
 		delete(retired, key)
 	}
 	return ResourceLedger{
-		SchemaID:        "cartulary.test_services.resource_ledger.v2",
+		SchemaID:        testservicesresourceledger.ID,
 		SuiteID:         SuiteID(env),
 		RunID:           ResolveRunID(env),
 		Databases:       sortedKeys(databases),
@@ -137,7 +138,7 @@ func ReadResourceLedgerFile(path string) (ResourceLedger, bool, error) {
 	if err := json.Unmarshal(raw, &ledger); err != nil {
 		return ResourceLedger{}, true, fmt.Errorf("decode suite-service resource ledger: %w", err)
 	}
-	if ledger.SchemaID != "cartulary.test_services.resource_ledger.v2" || ledger.SuiteID == "" || ledger.RunID == "" {
+	if ledger.SchemaID != testservicesresourceledger.ID || ledger.SuiteID == "" || ledger.RunID == "" {
 		return ResourceLedger{}, true, fmt.Errorf("suite-service resource ledger identity is invalid")
 	}
 	sort.Strings(ledger.Databases)

@@ -20,6 +20,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessruntimeresource"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesssuiteruntimeowner"
 	"golang.org/x/sys/unix"
 )
 
@@ -144,7 +146,7 @@ func newRuntime(repository, runRoot, runID, scratch string, ownerProcess harness
 	}()
 	owner := runtimeOwner{Schema: OwnerSchema, LeaseID: result.LeaseID, RunID: runID, UID: os.Getuid(), Created: time.Now().UTC().Format(time.RFC3339Nano), Repository: repository, RunRoot: runRoot, Outputs: []string{}}
 
-	if err = privateJSON(filepath.Join(root, "runtime-owner.json"), "cartulary.harness_suite_runtime_owner.v2", owner, false); err != nil {
+	if err = privateJSON(filepath.Join(root, "runtime-owner.json"), harnesssuiteruntimeowner.ID, owner, false); err != nil {
 		return nil, err
 	}
 	publishedName := strings.TrimPrefix(name, ".creating-")
@@ -386,7 +388,7 @@ func (r *Runtime) referenceName(reference string) (string, error) {
 	return name + ".json", nil
 }
 func (r *Runtime) checkResource(v Resource) error {
-	if _, err := validateJSON("cartulary.harness_runtime_resource.v2", v); err != nil {
+	if _, err := validateJSON(harnessruntimeresource.ID, v); err != nil {
 		return harnesslocal.ErrUnsafe
 	}
 	if v.LeaseID != r.LeaseID || v.RunID != r.RunID {
@@ -573,7 +575,7 @@ func (r *Runtime) InspectResource(selected Resource) (Resource, error) {
 		return Resource{}, err
 	}
 	value, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate("cartulary.harness_runtime_resource.v2", value) != nil {
+	if err != nil || harnessschema.Validate(harnessruntimeresource.ID, value) != nil {
 		return Resource{}, harnesslocal.ErrUnsafe
 	}
 	var admitted Resource
@@ -625,7 +627,7 @@ func (r *Runtime) resources(maximum int) ([]Resource, error) {
 		if err != nil {
 			return nil, err
 		}
-		if harnessschema.Validate("cartulary.harness_runtime_resource.v2", value) != nil {
+		if harnessschema.Validate(harnessruntimeresource.ID, value) != nil {
 			return nil, harnesslocal.ErrUnsafe
 		}
 		var v Resource

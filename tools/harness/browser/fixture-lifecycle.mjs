@@ -4,13 +4,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { borrowRuntime } from "../runtime/session-client.mjs";
 import { readImmutableLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { acquireProcess } from "./acquire-process.mjs";
 import { CommandFailure } from "../runtime/command-failure.mjs";
-import { normalizeFailureRecord } from "../contract/index.mjs";
+import { normalizeFailureRecord } from "../contract/failure-taxonomy.mjs";
 import { findCleanupDiagnostic, withCleanupDiagnostic } from "../runtime/cleanup-diagnostic.mjs";
 import { browserAcquisitionLaunchArguments, recordAcquisitionProcess, createBrowserAcquisition, createAcquisitionLaunch, closeAcquisitionLaunch,
   readBrowserAcquisition, settleBrowserAcquisition } from "./browser-acquisition.mjs";
+import validateBrowserResetAttempt from "../contract/generated/schema-validators/validateCartularyBrowserResetAttempt.cjs";
+import validateTestServicesBrowserAdmission from "../contract/generated/schema-validators/validateCartularyTestServicesBrowserAdmission.cjs";
+import validateWebE2eStack from "../contract/generated/schema-validators/validateCartularyWebE2eStack.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 export async function fixtureLifecycle(operation, args, environment = process.env) {
@@ -47,7 +51,7 @@ export async function fixtureLifecycle(operation, args, environment = process.en
       let attempt;
       try {
         attempt = parseStrictJSON(readReplacedLocalFile(file, { maximum: 1048576 }).toString());
-        validateSchemaSync("cartulary.browser_reset_attempt.v2", attempt);
+        assertSchema(validateBrowserResetAttempt, attempt);
         if (attempt.reset_id !== args[0] || attempt.status !== "fail") throw new Error("reset outcome mismatch");
       } catch {
         throw new CommandFailure("browser preparation lacks valid reset evidence", { failure_class: "artifact", failure_reason: "artifact_error" });
@@ -72,9 +76,9 @@ export async function fixtureLifecycle(operation, args, environment = process.en
     const expected = path.join(environment.CARTULARY_TEST_RESULTS_DIR,environment.CARTULARY_TEST_RUN_ID,"_shared/test-services",suite,"browser-sessions",session,"stack-v8.json");
     if (file !== expected) throw new Error("foreign stack attachment");
     const stack = parseStrictJSON(readReplacedLocalFile(file, { maximum: 1048576 }).toString());
-    validateSchemaSync("cartulary.web_e2e_stack.v8", stack);
+    assertSchema(validateWebE2eStack, stack);
     const admission = parseStrictJSON(readImmutableLocalFile(path.join(path.dirname(file), "service-admission.json"), { maximum: 1048576 }).toString());
-    validateSchemaSync("cartulary.test_services.browser_admission.v2", admission);
+    assertSchema(validateTestServicesBrowserAdmission, admission);
     if ([stack,admission].some((value) => value.suite_id !== suite || value.browser_session_id !== session)) throw new Error("stack identity mismatch");
     // Trust admission is needed by the physical renderer before a group runs
     // the complete application attachment check.

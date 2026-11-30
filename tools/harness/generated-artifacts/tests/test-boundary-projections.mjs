@@ -8,7 +8,12 @@ import { registerJSONShapeTests } from "./test-json-shapes.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage } from "../../../database-migrations/foreign-key-coverage.mjs";
 import { validateSchemaObjectOwnershipManifestShape } from "../database-contract-drift/schema-object-ownership.mjs";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import validateHarnessRunManifest from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateHarnessRuntimePlan from "../../contract/generated/schema-validators/validateCartularyHarnessRuntimePlan.cjs";
+import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import validateHarnessWorkGraph from "../../contract/generated/schema-validators/validateCartularyHarnessWorkGraph.cjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 function readJSON(relative) {
   return JSON.parse(readFileSync(path.join(root, relative), "utf8"));
@@ -130,11 +135,11 @@ export function registerBoundariesTests() {
   });
   test("current_schema_presence: current harness schemas are present", async () => {
     for (const schema of [
-      "cartulary.harness_work_graph.v11.schema.json",
-      "cartulary.harness_runtime_plan.v12.schema.json",
-      "cartulary.harness_run_manifest.v4.schema.json",
-      "cartulary.harness_unit_event.v5.schema.json",
-      "cartulary.harness_run_summary.v1.schema.json",
+      `${validateHarnessWorkGraph.schemaID}.schema.json`,
+      `${validateHarnessRuntimePlan.schemaID}.schema.json`,
+      `${validateHarnessRunManifest.schemaID}.schema.json`,
+      `${validateHarnessUnitEvent.schemaID}.schema.json`,
+      `${validateHarnessRunSummary.schemaID}.schema.json`,
     ])
       assert.ok(existsSync(path.join(root, "tools/schemas", schema)));
   });

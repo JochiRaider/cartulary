@@ -12,14 +12,17 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/gen/openapioperations"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscontractevidence"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesserrorcodecoverage"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunsummary"
 )
 
 func contractRecord(kind, operation string, status int, code string, pid int) string {
-	return fmt.Sprintf(`{"schema_id":"cartulary.harness_contract_evidence.v1","kind":%q,"operation_id":%q,"status":%d,"code":%q,"process_kind":"in_process","work_unit_id":null,"pid":%d}`, kind, operation, status, code, pid)
+	return fmt.Sprintf(`{"schema_id":"`+harnesscontractevidence.ID+`","kind":%q,"operation_id":%q,"status":%d,"code":%q,"process_kind":"in_process","work_unit_id":null,"pid":%d}`, kind, operation, status, code, pid)
 }
 
 func fatalRecord(reason, process string, pid int) string {
-	return fmt.Sprintf(`{"schema_id":"cartulary.harness_contract_evidence.v1","kind":"server_fatal","reason_code":%q,"process_kind":%q,"work_unit_id":null,"pid":%d}`, reason, process, pid)
+	return fmt.Sprintf(`{"schema_id":"`+harnesscontractevidence.ID+`","kind":"server_fatal","reason_code":%q,"process_kind":%q,"work_unit_id":null,"pid":%d}`, reason, process, pid)
 }
 
 func writeContractStream(t *testing.T, root string, files map[string]string) {
@@ -168,7 +171,7 @@ func TestRuntimeContractEvidenceGate(t *testing.T) {
 			t.Fatal(err)
 		}
 		value, err := harnessschema.Decode(data)
-		if err != nil || harnessschema.Validate("cartulary.harness_run_summary.v1", value) != nil {
+		if err != nil || harnessschema.Validate(harnessrunsummary.ID, value) != nil {
 			t.Fatal("invalid run summary", err)
 		}
 		listed := value.(map[string]any)["contract_evidence"].(map[string]any)["violations"].([]any)
@@ -214,7 +217,7 @@ func TestRuntimeContractEvidenceGate(t *testing.T) {
 			t.Fatal(err)
 		}
 		value, err := harnessschema.Decode(data)
-		if err != nil || harnessschema.Validate("cartulary.harness_run_summary.v1", value) != nil {
+		if err != nil || harnessschema.Validate(harnessrunsummary.ID, value) != nil {
 			t.Fatal("invalid run summary", err)
 		}
 		evidence := value.(map[string]any)["contract_evidence"].(map[string]any)
@@ -261,8 +264,8 @@ func TestRuntimeErrorCodeCoverageReport(t *testing.T) {
 			t.Fatal(err)
 		}
 		value, err := harnessschema.Decode(data)
-		if err != nil || harnessschema.Validate("cartulary.harness_error_code_coverage.v1", value) != nil {
-			t.Fatalf("report is not cartulary.harness_error_code_coverage.v1: %s", data)
+		if err != nil || harnessschema.Validate(harnesserrorcodecoverage.ID, value) != nil {
+			t.Fatalf("report is not "+harnesserrorcodecoverage.ID+": %s", data)
 		}
 		return value.(map[string]any)
 	}
@@ -392,7 +395,7 @@ func TestRuntimeErrorCodeCoverageReport(t *testing.T) {
 			t.Fatal(err)
 		}
 		value, err := harnessschema.Decode(data)
-		if err != nil || harnessschema.Validate("cartulary.harness_run_summary.v1", value) != nil {
+		if err != nil || harnessschema.Validate(harnessrunsummary.ID, value) != nil {
 			t.Fatal("invalid run summary", err)
 		}
 		evidence, _ := value.(map[string]any)["contract_evidence"].(map[string]any)

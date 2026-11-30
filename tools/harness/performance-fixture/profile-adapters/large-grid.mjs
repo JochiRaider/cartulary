@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { canonicalJSONString, parseStrictJSON, validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { canonicalJSONString } from "../../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 
 export function readPerformanceContract(root, relativePath, schemaID) {
   const file = path.join(root, relativePath);

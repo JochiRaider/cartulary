@@ -16,7 +16,7 @@ func TestCommandSelection(t *testing.T) {
 	selection := func(command, suite string) Selection {
 		t.Helper()
 		entry, _ := inputs.TaskSurface.target(command)
-		resolved, err := resolveInputs(entry, map[string]string{"SUITE": suite, makeInputSources: "SUITE=cli"})
+		resolved, err := inputs.TaskSurface.resolveInputs(entry, map[string]string{"SUITE": suite, makeInputSources: "SUITE=cli"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestCommandSelection(t *testing.T) {
 
 	t.Run("a derived suite has no service-only scope", func(t *testing.T) {
 		entry, _ := inputs.TaskSurface.target("test-slice")
-		resolved, err := resolveInputs(entry, map[string]string{"SUITE": "beyond-check", "SCOPE": "services", makeInputSources: "SUITE=cli SCOPE=cli"})
+		resolved, err := inputs.TaskSurface.resolveInputs(entry, map[string]string{"SUITE": "beyond-check", "SCOPE": "services", makeInputSources: "SUITE=cli SCOPE=cli"})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupresults"
 )
 
 // Design review shares the native session/fixture lifecycle. Its presentation
@@ -99,7 +100,7 @@ func (p *designPublisher) Terminal(locator Locator, receipt Receipt, cleanupFail
 		}
 		cleanup = append(cleanup, map[string]any{"sequence": i + 1, "operation": step.operation, "unit_id": nil, "fixture_lease_id": nil, "outcome": outcome, "failure_class": class, "failure_reason": reason, "failures": failures, "artifact_refs": []string{}, "diagnostic": diagnostic})
 	}
-	cleanupBytes, err := jsonDocument("cartulary.harness_cleanup_results.v2", map[string]any{"schema_id": "cartulary.harness_cleanup_results.v2", "run_id": p.record.Runtime.RunID, "results": cleanup})
+	cleanupBytes, err := jsonDocument(harnesscleanupresults.ID, map[string]any{"schema_id": harnesscleanupresults.ID, "run_id": p.record.Runtime.RunID, "results": cleanup})
 	if err != nil {
 		return nil, err
 	}

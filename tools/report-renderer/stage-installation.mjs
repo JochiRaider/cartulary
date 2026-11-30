@@ -4,7 +4,7 @@ import { constants, chmodSync, closeSync, fchmodSync, fstatSync, lstatSync, mkdi
 import path from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 
-import { parseStrictJSON } from "../harness/contract/index.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 
 // This is a build-time producer. Compile the Reporting-owned installation
 // contract here; do not copy a product contract into the harness evidence registry.

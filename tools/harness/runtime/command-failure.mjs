@@ -2,11 +2,11 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync }
 import path from "node:path";
 import { normalizeFailureRecord } from "../contract/failure-taxonomy.mjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateCommandFailure from "../contract/generated/schema-validators/validateCartularyHarnessCommandFailureV1.cjs";
+import validateCommandFailure from "../contract/generated/schema-validators/validateCartularyHarnessCommandFailure.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { borrowRuntime } from "./session-client.mjs";
 
-const schemaID = "cartulary.harness_command_failure.v1";
+const schemaID = validateCommandFailure.schemaID;
 const contextKey = "CARTULARY_HARNESS_COMMAND_FAILURE_CONTEXT";
 const accountingFailure = Object.freeze({ failure_class: "harness", failure_reason: "scheduler_accounting_error" });
 

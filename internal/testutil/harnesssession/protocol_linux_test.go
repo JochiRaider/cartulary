@@ -18,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupdiagnostic"
 	"golang.org/x/sys/unix"
 )
 
@@ -119,9 +120,9 @@ func TestSessionProtocol(t *testing.T) {
 		for _, input := range [][]byte{
 			bytes.Repeat([]byte(" "), 4097),
 			[]byte(`{"schema_id":"cartulary.harness_cleanup_diagnostic.v2","stage":"process_identity","cause":"unresolved","errno":0}`),
-			[]byte(`{"schema_id":"cartulary.harness_cleanup_diagnostic.v4","stage":"process_identity","cause":"unresolved","errno":0,"pid":123}`),
-			[]byte(`{"schema_id":"cartulary.harness_cleanup_diagnostic.v4","stage":"process_identity","cause":"credential-sentinel","errno":0}`),
-			[]byte(`{"schema_id":"cartulary.harness_cleanup_diagnostic.v4","stage":"process_identity","cause":"unresolved","errno":0,"errno":13}`),
+			[]byte(`{"schema_id":"` + harnesscleanupdiagnostic.ID + `","stage":"process_identity","cause":"unresolved","errno":0,"pid":123}`),
+			[]byte(`{"schema_id":"` + harnesscleanupdiagnostic.ID + `","stage":"process_identity","cause":"credential-sentinel","errno":0}`),
+			[]byte(`{"schema_id":"` + harnesscleanupdiagnostic.ID + `","stage":"process_identity","cause":"unresolved","errno":0,"errno":13}`),
 		} {
 			if DecodeCleanupDiagnostic(input) != nil {
 				t.Fatal("unsafe diagnostic accepted")

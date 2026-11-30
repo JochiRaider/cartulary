@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrecoverystatus"
 )
 
 // RecoverRun admits one exact preserved runtime. It delegates every physical
@@ -148,7 +149,7 @@ func RecoveryStatus(repository string, environment map[string]string, out io.Wri
 			status = "settled"
 		}
 	}
-	if err := json.NewEncoder(out).Encode(map[string]any{"schema_id": "cartulary.harness_recovery_status.v1", "run_id": filepath.Base(run), "lease_id": lease, "status": status}); err != nil {
+	if err := json.NewEncoder(out).Encode(map[string]any{"schema_id": harnessrecoverystatus.ID, "run_id": filepath.Base(run), "lease_id": lease, "status": status}); err != nil {
 		return 2
 	}
 	return 0

@@ -3,11 +3,12 @@ import { createSourceAdmission } from "./source-admission.mjs";
 import path from "node:path";
 import { backendRuntimeExcludePatterns, readSupportInventory } from "./support-inventory-profiles.mjs";
 import { normalizeExactFileSets, resolveExactFileSets, validateRepositoryRelativePath } from "./exact-file-sets.mjs";
-import { validateSchemaSync } from "../contract/index.mjs";
 import { inspectGoImports, inspectGoSQL } from "./go-import-inspection.mjs";
 import { sqlStatements, analyzedSQLStatements } from "./sql-relations.mjs";
+import validateBackendModuleBoundaries from "../contract/generated/schema-validators/validateCartularyBackendModuleBoundaries.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-const manifestSchemaID = "cartulary.backend_module_boundaries.v4";
+const manifestSchemaID = validateBackendModuleBoundaries.schemaID;
 const sourceExtensions = new Set([".go", ".mjs", ".js", ".sh", ".sql"]);
 function strings(values) {
   return values.map((value) => value.trim());
@@ -53,7 +54,7 @@ function declarationCapability(entry) {
 }
 
 export function prepareBoundaryPolicy(raw) {
-  validateSchemaSync(manifestSchemaID, raw);
+  assertSchema(validateBackendModuleBoundaries, raw);
   const manifest = {
     scanRoots: roots(raw.scan_roots), scanExcludes: paths(raw.scan_excludes),
     sqlControlCapabilities: raw.sql_control_capabilities.map((entry) => {

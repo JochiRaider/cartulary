@@ -16,6 +16,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/goenv"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessproducers"
 )
 
 // RegistryPath is the authored producer registry, relative to the repository
@@ -23,7 +24,7 @@ import (
 // published at, and what it builds; the store decides whether to build.
 const RegistryPath = "tools/harness_producers.json"
 
-const registrySchemaID = "cartulary.harness_producers.v1"
+const registrySchemaID = harnessproducers.ID
 
 var (
 	producerIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)

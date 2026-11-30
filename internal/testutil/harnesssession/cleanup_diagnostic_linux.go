@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupdiagnostic"
 )
 
 // cleanupError preserves the native cause for classification while identifying
@@ -74,7 +75,7 @@ type CleanupDiagnostic struct {
 	ProducerRef      string `json:"producer_ref,omitempty"`
 }
 
-const cleanupDiagnosticSchema = "cartulary.harness_cleanup_diagnostic.v4"
+const cleanupDiagnosticSchema = harnesscleanupdiagnostic.ID
 
 func (d *CleanupDiagnostic) Error() string { return d.String() }
 

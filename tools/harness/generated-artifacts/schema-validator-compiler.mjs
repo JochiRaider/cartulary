@@ -6,10 +6,70 @@ import standaloneCode from "ajv/dist/standalone/index.js";
 import equalRuntime from "ajv/dist/runtime/equal.js";
 import { _ } from "ajv/dist/compile/codegen/index.js";
 
+/**
+ * A schema's family: its ID without the version. The registry holds one
+ * version of each family, so a family names its schema across versions.
+ */
+export function schemaFamily(schemaID) {
+  return schemaID.replace(/\.v[0-9]+$/u, "");
+}
+
+/**
+ * The generated validator's file name. It names the schema's family, not its
+ * version, so a schema bump changes the validator's bytes and not its name,
+ * and no module that imports it changes (G118).
+ */
 export function validatorFilename(reference) {
+  const name = schemaFamily(reference).split(/[^A-Za-z0-9]+/u).filter(Boolean)
+    .map((part) => `${part[0].toUpperCase()}${part.slice(1)}`).join("");
+  return `validate${name}.cjs`;
+}
+
+/**
+ * The registry's schemas by family and by Go package name. The registry
+ * holds one version of each family, and no two families share a package
+ * name; either would give two schemas one generated name.
+ */
+export function registeredFamilies(attachments) {
+  const families = new Map(), packages = new Map();
+  for (const { schema_id: schemaID } of attachments) {
+    const family = schemaFamily(schemaID), name = schemaIDPackage(schemaID);
+    if (families.has(family)) throw new Error(`schema family ${family} is registered as ${families.get(family)} and ${schemaID}`);
+    if (packages.has(name)) throw new Error(`schemas ${packages.get(name)} and ${schemaID} share the Go package ${name}`);
+    families.set(family, schemaID);
+    packages.set(name, schemaID);
+  }
+  return { families, packages };
+}
+
+/**
+ * The registered attachment of a schema family: its current ID and the path
+ * of its schema. Generation reads it by family, so a bump edits the registry
+ * and the schema alone.
+ */
+export function registeredSchema(registry, family) {
+  const entry = registry.attachments.find((candidate) => schemaFamily(candidate.schema_id) === family);
+  if (!entry) throw new Error(`schema family ${family} is not registered`);
+  return entry;
+}
+
+/**
+ * A validator file name that carries the schema's version, for generated
+ * validator sets outside the harness registry whose loaders name the version
+ * they read (the reference-pack source audits).
+ */
+export function versionedValidatorFilename(reference) {
   const name = reference.split(/[^A-Za-z0-9]+/u).filter(Boolean)
     .map((part) => `${part[0].toUpperCase()}${part.slice(1)}`).join("");
   return `validate${name}.cjs`;
+}
+
+/**
+ * The Go package that holds a schema's current ID: its family without the
+ * `cartulary.` prefix, the separators removed.
+ */
+export function schemaIDPackage(schemaID) {
+  return schemaFamily(schemaID).replace(/^cartulary\./u, "").replace(/[^a-z0-9]/gu, "");
 }
 
 function inlineRuntimeHelpers(source, modules) {

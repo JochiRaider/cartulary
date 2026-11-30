@@ -19,6 +19,8 @@ import { limits, parseRequest, schemaID } from "../ui-review/contract.mjs";
 import { repoRoot, reviewPins } from "../ui-review/policy.mjs";
 import { acquireHostAdmission, inheritedHostLease } from "../../runtime/host-admission.mjs";
 import { hostCapacity } from "../../runtime/harness-binary.mjs";
+import validateFrontendVisualCaptureIntent from "../../contract/generated/schema-validators/validateCartularyFrontendVisualCaptureIntent.cjs";
+import validateFrontendVisualReconciliation from "../../contract/generated/schema-validators/validateCartularyFrontendVisualReconciliation.cjs";
 
 const png = () => encodePNG({ width: 2, height: 1, data: Buffer.from([11, 22, 33, 0, 44, 55, 66, 255]) });
 function insertChunk(bytes, kind, payload) {
@@ -139,7 +141,7 @@ test("capture joins select only the exact pinned report result and reject duplic
   const profile = { browser_zoom_percent: 100, color_scheme: "light", density_id: null, device_scale_factor: 1, reduced_motion: true, theme_id: "dark_graphite", project_id: "visual", snapshot_path_template: "{testDir}/visual-goldens/{arg}{-snapshotSuffix}{ext}", snapshot_suffix: "linux", viewport_css_px: "1440x900", expected_density_id: null, expected_theme_id: "dark_graphite", surface_kind: "application_shell" };
   const capture = { capture_id: `visual.capture.${"a".repeat(20)}`, capture_intent: "selected", expected_golden_path: "apps/web/e2e/visual-goldens/selected-linux.png", project_id: "visual", renderer_profile_id: JSON.parse(readFileSync(path.join(repoRoot, "tools/frontend_visual_renderer_profile.json"), "utf8")).profile_id, screenshot_assertion_location: "capture:1", row_id: "test.row", scenario_id: "scenario_0123456789ab", assertion_file: "apps/web/e2e/auth.visual.spec.ts", test_title: "Exact selected test", capture_profile: profile };
   const { assertion_file, ...fields } = capture;
-  const payload = { schema_id: "cartulary.frontend_visual_capture_intent.v3", ...fields, test_file: assertion_file };
+  const payload = { schema_id: validateFrontendVisualCaptureIntent.schemaID, ...fields, test_file: assertion_file };
   const attachment = { name: `cartulary-visual-capture-intent-${capture.capture_id}.json`, contentType: "application/json", body: Buffer.from(JSON.stringify(payload)).toString("base64") };
   const result = { attachments: [attachment] }, report = { config: { version: reviewPins().playwright, rootDir: path.join(repoRoot, "apps/web/e2e") }, suites: [{ specs: [{ title: capture.test_title, file: "auth.visual.spec.ts", tests: [{ projectName: "visual", results: [result] }] }] }] };
   assert.equal(selectCaptureResult(report, capture, "/private/run"), result);
@@ -207,7 +209,7 @@ test("canonical imports accept failed expected-only evidence, freeze metadata, a
     fixture.reconciliation.source_refs.find((entry) => entry.kind === "fixture_registry").sha256 = "0".repeat(64); fixture.publish();
     await assert.rejects(importCanonical(fixture.request), /invalid_artifact/u);
     assert.deepEqual(first.files.get("expected.png"), original);
-    assert.equal(first.metadata.source.import_ref.metadata.reconciliation.schema_id, "cartulary.frontend_visual_reconciliation.v4");
+    assert.equal(first.metadata.source.import_ref.metadata.reconciliation.schema_id, validateFrontendVisualReconciliation.schemaID);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 test("multiple captures in one failed producer result keep exact images and comparison identities separate", async () => {

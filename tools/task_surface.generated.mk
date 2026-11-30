@@ -211,7 +211,7 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  make target-plan' \
 	'                                      TARGET=backend-unit explain backend Go execution families; use explain-target for Make targets' \
 	'  make cache-impact' \
-	'                                      RANGE=<revision>..<revision> list the cached units a change would re-run' \
+	'                                      WINDOW=100 | RANGE=<revision>..<revision> list the cached units a change would re-run' \
 	'  make reads-audit' \
 	'                                      [RUN=1] [DIRECTIVES=<file>:<path>,... | INPUT=<file>] say what each reads directive adds to cache keys, and with RUN=1 whether it is still read' \
 	'  make cache-probe' \
@@ -317,7 +317,7 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  side effects: retained_artifacts, generated_artifacts' \
 	'format inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off)' \
 	'  side effects: retained_artifacts, authored_source_write' \
-	'build inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), COMPONENT=production|server|server-harness|migrate|operator|web|web-measurement|report-renderer (default production), SERVER_HARNESS_BIN=path (default $(CURDIR)/build/bin/server-harness), OPERATOR_BIN=path (default $(CURDIR)/build/bin/operator)' \
+	'build inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), COMPONENT=production|server|server-harness|migrate|operator|web|web-measurement|report-renderer (default production), SERVER_HARNESS_BIN=path (default $(CURDIR)/build/bin/server-harness), OPERATOR_BIN=build_output_path (default $(CURDIR)/build/bin/operator)' \
 	'  side effects: retained_artifacts, build_outputs' \
 	'frontend-lockfile-update inputs: none' \
 	'  side effects: retained_artifacts, authored_source_write' \
@@ -353,7 +353,7 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  side effects: none' \
 	'target-plan inputs: TARGET=target_name (required), INPUTS=path (optional), DETAIL=summary|graph|rows|artifacts (default summary), JSON=exact_1_bool (default false)' \
 	'  side effects: none' \
-	'cache-impact inputs: TARGET=target_name (default check), INPUT=path (optional), RANGE=semantic_text (optional), JSON=exact_1_bool (default false)' \
+	'cache-impact inputs: TARGET=target_name (default check), INPUT=path (optional), RANGE=semantic_text (optional), WINDOW=positive_integer (optional), JSON=exact_1_bool (default false)' \
 	'  side effects: none' \
 	'reads-audit inputs: DIRECTIVES=semantic_text (optional), INPUT=path (optional), RUN=exact_1_bool (default false), JSON=exact_1_bool (default false), HARNESS_DIAGNOSTICS=off|basic|raw (default off)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \

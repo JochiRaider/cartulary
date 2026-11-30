@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { hasMakeNodeTool } from "../command-surface/make-node-tools.mjs";
-import { semanticJSONDigest } from "../contract/index.mjs";
+import { semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { runContextEnvironment } from "../contract/run-context.mjs";
 import { producerBindings, producerInvocation, readProducerRegistry, splitProducedPrerequisites } from "./producers.mjs";
 

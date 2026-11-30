@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/postgresreadinessdiagnostic"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/testcontainersx"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -372,29 +373,29 @@ func TestOwnedPostgresReadinessAndInitializationFailuresAreTerminal(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := harnessschema.Validate("cartulary.postgres_readiness_diagnostic.v6", value); err != nil {
+		if err := harnessschema.Validate(postgresreadinessdiagnostic.ID, value); err != nil {
 			t.Fatal(err)
 		}
 		object := value.(map[string]any)
 		object["schema_id"] = "cartulary.postgres_readiness_diagnostic.v4"
-		if err := harnessschema.Validate("cartulary.postgres_readiness_diagnostic.v6", object); err == nil {
+		if err := harnessschema.Validate(postgresreadinessdiagnostic.ID, object); err == nil {
 			t.Fatal("historical readiness diagnostic accepted as current")
 		}
-		object["schema_id"] = "cartulary.postgres_readiness_diagnostic.v6"
+		object["schema_id"] = postgresreadinessdiagnostic.ID
 		object["sql_window_ms"] = 15000
-		if err := harnessschema.Validate("cartulary.postgres_readiness_diagnostic.v6", object); err == nil {
+		if err := harnessschema.Validate(postgresreadinessdiagnostic.ID, object); err == nil {
 			t.Fatal("retired independent readiness window accepted")
 		}
 		delete(object, "sql_window_ms")
 		phases := object["phases"].([]any)
 		phase := phases[len(phases)-1].(map[string]any)
 		phase["configured_ms"] = float64(15000)
-		if err := harnessschema.Validate("cartulary.postgres_readiness_diagnostic.v6", object); err == nil {
+		if err := harnessschema.Validate(postgresreadinessdiagnostic.ID, object); err == nil {
 			t.Fatal("contradictory independent SQL phase cap accepted")
 		}
 		phase["configured_ms"] = float64(0)
 		phase["limiting_deadline"] = "phase"
-		if err := harnessschema.Validate("cartulary.postgres_readiness_diagnostic.v6", object); err == nil {
+		if err := harnessschema.Validate(postgresreadinessdiagnostic.ID, object); err == nil {
 			t.Fatal("SQL phase reported a non-parent deadline")
 		}
 	})
@@ -605,7 +606,7 @@ func TestOwnedPostgresReadinessAndInitializationFailuresAreTerminal(t *testing.T
 				t.Fatal("failed generation retained keys", err)
 			}
 			diagnostic, ok := ReadinessDiagnosticFromError(err)
-			if !ok || diagnostic.CleanupOutcome != "completed" || diagnostic.SchemaID != "cartulary.postgres_readiness_diagnostic.v6" || diagnostic.PollMS != 250 || diagnostic.ProbeCapMS != 5000 {
+			if !ok || diagnostic.CleanupOutcome != "completed" || diagnostic.SchemaID != postgresreadinessdiagnostic.ID || diagnostic.PollMS != 250 || diagnostic.ProbeCapMS != 5000 {
 				t.Fatal("readiness evidence missing", diagnostic)
 			}
 		})

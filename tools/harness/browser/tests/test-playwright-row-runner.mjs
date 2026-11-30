@@ -8,8 +8,7 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { resolvePlaywrightPackages } from "../../readiness/playwright-packages.mjs";
-import { validateSchemaSync } from "../../contract/index.mjs";
-
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import {
   publicExitCodeForFailure,
 } from "../../contract/failure-taxonomy.mjs";
@@ -19,6 +18,10 @@ import {
   playwrightGroupExitCode,
   playwrightReportMaximumBytes,
 } from "../../execution/runners/playwright.mjs";
+import validateBrowserGroupResult from "../../contract/generated/schema-validators/validateCartularyBrowserGroupResult.cjs";
+import validateHarnessUnitResult from "../../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import validateBrowserFixtureEvent from "../../contract/generated/schema-validators/validateCartularyBrowserFixtureEvent.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 const file = "apps/web/e2e/keyboard.spec.ts";
 
@@ -68,7 +71,7 @@ test("Playwright row adapter distinguishes primary asset failure from secondary 
   const assetResult = adapt(row("harness.browser.boundary_support.asset_probe", "assets"), report(broken));
   assert.equal(assetResult.failure_class, "artifact");
   const group = {
-    schema_id: "cartulary.browser_group_result.v12", renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: "browser-e2e-visual",
+    schema_id: validateBrowserGroupResult.schemaID, renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: "browser-e2e-visual",
     stage_id: "visual", group_id: "asset-probe", browser_session_id: "session",
     runtime_profile_id: "default", service_requirement: "test-services",
     fixture_capabilities: ["browser_stack"], service_dependencies: ["postgres"],
@@ -269,7 +272,7 @@ process.stdout.write(JSON.stringify({ args: process.argv.slice(2), cwd: process.
   environment: Object.fromEntries(${JSON.stringify(keys)}.map(key => [key, process.env[key]])) }) + '\\n');
 process.stdin.resume();
 process.stdin.on('end', () => process.stderr.write(JSON.stringify({
-  schema_id: 'cartulary.browser_fixture_event.v3', attempt_id: process.argv.at(-1),
+  schema_id: '${validateBrowserFixtureEvent.schemaID}', attempt_id: process.argv.at(-1),
   stage: 'fixture', phase: 'terminal', outcome: 'succeeded', elapsed_ms: 1, deadline_ms: 0, message: ''
 }) + '\\n'));
 `, { mode: 0o700 });
@@ -311,7 +314,7 @@ test("browser fixture process retains redacted late diagnostics and preserves cl
       process.stdin.on('end', () => {
         process.stderr.write('late private-fixture-');
         process.stderr.write('value postgres://user:secret@localhost/db\\n');
-        process.stderr.write(JSON.stringify({ schema_id: 'cartulary.browser_fixture_event.v3', attempt_id: attempt,
+        process.stderr.write(JSON.stringify({ schema_id: '${validateBrowserFixtureEvent.schemaID}', attempt_id: attempt,
           stage: 'target.database', phase: 'cleanup', outcome: 'failed', elapsed_ms: 1, deadline_ms: 100,
           postgres: { duration_ms: 100, admission_ms: 1, service_generation: null, admission_budget_ms: 100, operation_ms: 99, operation_budget_ms: 99, admission: 'acquired', outcome: 'deadline_exceeded', wait: { status: 'not_observed', first: null, last: null } },
           message: 'private-fixture-value: catalog retirement failed' }) + '\\n');
@@ -373,7 +376,7 @@ test("browser fixture stderr truncation cannot expose a multiline credential suf
       process.stdout.write('{}\\n'); process.stdin.resume();
       process.stdin.on('end', () => {
         process.stderr.write(process.env.FIXTURE_PASSWORD + '\\n' + 'safe'.repeat(7000) + '\\n');
-        process.stderr.write(JSON.stringify({ schema_id: 'cartulary.browser_fixture_event.v3', attempt_id: process.argv.at(-1),
+        process.stderr.write(JSON.stringify({ schema_id: '${validateBrowserFixtureEvent.schemaID}', attempt_id: process.argv.at(-1),
           stage: 'fixture', phase: 'terminal', outcome: 'succeeded', elapsed_ms: 1, deadline_ms: 0, message: '' }) + '\\n');
       });
     `, "--"],
@@ -455,7 +458,7 @@ test("browser target finalization preserves typed row failures and cleanup prece
         const directory = path.join(scratch, id, target, "browser-groups", groupID);
         mkdirSync(directory, { recursive: true, mode: 0o700 });
         const group = {
-          schema_id: "cartulary.browser_group_result.v12", renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: target,
+          schema_id: validateBrowserGroupResult.schemaID, renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: target,
           stage_id: "webserver-backed", group_id: groupID, browser_session_id: `session-${index}`,
           runtime_profile_id: "default", service_requirement: "test-services",
           fixture_capabilities: ["browser_stack"], service_dependencies: ["postgres"],
@@ -476,11 +479,11 @@ test("browser target finalization preserves typed row failures and cleanup prece
         writeFileSync(path.join(directory, "browser-group-result.json"), JSON.stringify(group), { mode: 0o600 });
         const unitDirectory = path.join(scratch, id, "unit-results");
         mkdirSync(unitDirectory, { recursive: true, mode: 0o700 });
-        const outcome = { schema_id: "cartulary.harness_unit_result.v1", unit_id: group.renderer_borrow.unit_id,
+        const outcome = { schema_id: validateHarnessUnitResult.schemaID, unit_id: group.renderer_borrow.unit_id,
           semantic_digest: `sha256:${"a".repeat(64)}`, status: "failed", exit_code: group.exit_code, signal: null,
           failure_class: failure?.failure_class ?? "harness", failure_reason: failure?.failure_reason ?? "cleanup_error",
           evidence_outputs: [`${target}/browser-groups/${groupID}/browser-group-result.json`], missing_outputs: [] };
-        validateSchemaSync(outcome.schema_id, outcome);
+        assertSchema(validateHarnessUnitResult, outcome);
         writeFileSync(path.join(unitDirectory, `${outcome.unit_id.replaceAll(/[^A-Za-z0-9_.+-]+/gu, "-")}.json`), JSON.stringify(outcome), { mode: 0o600 });
         return groupID;
       });
@@ -734,7 +737,7 @@ test("browser target distinguishes canonical non-launch from missing required ru
       if (mode === "duplicate_terminal") events.splice(events.indexOf(terminal)+1, 0, { ...terminal });
       writeFileSync(path.join(directory, "unit-events.ndjson"), events.map((event, index) => JSON.stringify({ ...event, seq: index+1 })).join("\n")+"\n", { mode: 0o600 });
       mkdirSync(path.join(directory, "unit-results"), { mode: 0o700 });
-      const result = { schema_id: "cartulary.harness_unit_result.v1", unit_id: unit, semantic_digest: `sha256:${"a".repeat(64)}`,
+      const result = { schema_id: validateHarnessUnitResult.schemaID, unit_id: unit, semantic_digest: `sha256:${"a".repeat(64)}`,
         status: terminal.status, exit_code: null, signal: null, ...(mode === "skipped" ? { failure_class:null,failure_reason:null } : failure),
         evidence_outputs: [`${target}/browser-groups/${group}/browser-group-result.json`], missing_outputs: [] };
       if (mode === "malformed_unit") result.unknown = true;

@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewreceipt"
 	"golang.org/x/sys/unix"
 )
 
@@ -152,7 +153,7 @@ func recoverSession(ctx context.Context, repository, file string, locator Locato
 			return result(command), failure("invalid_artifact")
 		}
 		locator.State = "failed"
-		receipt = Receipt{Schema: "cartulary.ui_review_receipt.v2", Command: commandID("ui-review"), Session: locator.Session, Mode: locator.Mode, State: "failed", Status: "error", Exit: 3, Started: locator.Created, Finished: timestamp(time.Now()), Duration: (monotonic() - tick) / int64(time.Millisecond), Failures: failures, Counts: counts, Cleanup: "complete"}
+		receipt = Receipt{Schema: uireviewreceipt.ID, Command: commandID("ui-review"), Session: locator.Session, Mode: locator.Mode, State: "failed", Status: "error", Exit: 3, Started: locator.Created, Finished: timestamp(time.Now()), Duration: (monotonic() - tick) / int64(time.Millisecond), Failures: failures, Counts: counts, Cleanup: "complete"}
 		if cleanupFailed {
 			receipt.Cleanup = "failed"
 		}
@@ -208,7 +209,7 @@ func recoverCounts(root, session string) (Counts, error) {
 			return counts, failure("invalid_artifact")
 		}
 		var receipt Receipt
-		if err = readDocument(filepath.Join(directory, name, "receipt.json"), "cartulary.ui_review_receipt.v2", LimitRequest, &receipt); err != nil {
+		if err = readDocument(filepath.Join(directory, name, "receipt.json"), uireviewreceipt.ID, LimitRequest, &receipt); err != nil {
 			return counts, err
 		}
 		if receipt.Session != session || receipt.Operation == nil || *receipt.Operation != id || receipt.State != "ready" || receipt.Cleanup != "not_terminal" || (receipt.Status == "ok") != (len(receipt.Failures) == 0) || (receipt.Exit == 0) != (receipt.Status == "ok") {

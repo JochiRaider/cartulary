@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/postgresreadinessdiagnostic"
 	"github.com/jackc/pgx/v5"
 	dockercontainer "github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
@@ -77,7 +78,7 @@ func testEndpointDiagnostic(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := harnessschema.Validate("cartulary.postgres_readiness_diagnostic.v6", value); err != nil {
+		if err := harnessschema.Validate(postgresreadinessdiagnostic.ID, value); err != nil {
 			t.Fatal(err)
 		}
 		for _, secret := range []string{"sensitive-host", "45678", "192.0.2.11", "2001:db8", "password", "0.0.0.0"} {

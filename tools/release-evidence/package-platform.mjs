@@ -10,7 +10,7 @@ import {buildReceipt, goOutput, pins, verifyArchive} from "../harness/readiness/
 import {goRunnerBuildContext} from "../harness/test-catalog/index.mjs";
 import {referencePlatform} from "../harness/readiness/reference-platform.mjs";
 import {assertPackagedRendererLayout} from "../report-renderer/stage-installation.mjs";
-import {publicExitCodeForFailure} from "../harness/contract/index.mjs";
+import { publicExitCodeForFailure } from "../harness/contract/failure-taxonomy.mjs";
 import {CommandFailure, reportCommandFailure} from "../harness/runtime/command-failure.mjs";
 
 function command(binary,args,options={}) {

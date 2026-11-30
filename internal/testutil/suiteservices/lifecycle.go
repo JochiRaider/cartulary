@@ -3,6 +3,7 @@ package suiteservices
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslifecycle"
 	"os"
 	"path/filepath"
 	"sort"
@@ -106,7 +107,7 @@ func recordLifecycleEvent(env map[string]string, event string, childKey string, 
 	}
 	clock, clockIdentity, monotonicMS := lifecycleClock()
 	record := LifecycleRecord{
-		SchemaID:         "cartulary.test_services.lifecycle.v3",
+		SchemaID:         testserviceslifecycle.ID,
 		Target:           firstNonEmpty(strings.TrimSpace(LookupEnvValue(env, TargetEnv)), "test-services"),
 		RunID:            ResolveRunID(env),
 		RunRoot:          lifecycleRunRoot(env),

@@ -1,4 +1,4 @@
-import { parseStrictJSON } from "../../contract/index.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { FilePayload, bytesOf } from "./file-payload.mjs";
 import { digest } from "./input-files.mjs";
 import { limits, schemaID, validate, ReviewFailure } from "./contract.mjs";

@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
-import { canonicalJSONString, validateSchemaSync } from "../../contract/index.mjs";
+import { canonicalJSONString } from "../../contract/semantic-json.mjs";
 import { readPerformanceContract } from "./large-grid.mjs";
+import validateEvidenceVerificationMeasurementProof from "../../contract/generated/schema-validators/validateCartularyEvidenceVerificationMeasurementProof.cjs";
+import validatePerformanceEvidenceInspectorContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceInspectorContract.cjs";
+import validatePerformanceEvidenceVerificationContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceVerificationContract.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 export function validateEvidenceVerificationObservation(root, profile, observation) {
   //cartulary:reads contracts/performance/evidence-verification.v2.json
-  const contract = readPerformanceContract(root, "contracts/performance/evidence-verification.v2.json", "cartulary.performance_evidence_verification_contract.v2");
+  const contract = readPerformanceContract(root, "contracts/performance/evidence-verification.v2.json", validatePerformanceEvidenceVerificationContract.schemaID);
   //cartulary:reads contracts/performance/ac045.v3.json
-  const shared = readPerformanceContract(root, "contracts/performance/ac045.v3.json", "cartulary.performance_evidence_inspector_contract.v2");
+  const shared = readPerformanceContract(root, "contracts/performance/ac045.v3.json", validatePerformanceEvidenceInspectorContract.schemaID);
   const digest = `sha256:${createHash("sha256").update(canonicalJSONString(shared.fixture)).digest("hex")}`;
   if (profile.fixture_profile_id !== contract.fixture_profile_id || observation.fixture_profile_id !== profile.fixture_profile_id ||
       contract.fixture_contract_id !== shared.contract_id || observation.criterion_id !== contract.criterion_ids[0] ||
@@ -18,7 +22,7 @@ export function validateEvidenceVerificationObservation(root, profile, observati
   }
   const proof = observation.predicate_evidence;
   if (proof !== null) {
-    validateSchemaSync("cartulary.evidence_verification_measurement_proof.v1", proof);
+    assertSchema(validateEvidenceVerificationMeasurementProof, proof);
     if (proof.source_record_id === proof.record_id) throw new Error("Evidence verification must preserve a distinct grid edit target");
   }
   if (["passed", "threshold_failed"].includes(observation.outcome)) {

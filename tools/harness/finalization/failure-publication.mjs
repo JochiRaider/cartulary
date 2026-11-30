@@ -1,4 +1,4 @@
-import { primaryPublicFailure, publicExitCodeForFailure } from "../contract/index.mjs";
+import { primaryPublicFailure, publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
 import { CommandFailure, reportCommandFailure } from "../runtime/command-failure.mjs";
 
 // The retained action receipts and the owning operation share one primary

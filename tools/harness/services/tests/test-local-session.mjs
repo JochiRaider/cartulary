@@ -3,7 +3,6 @@ import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-
 import {
   attachLocalSession,
   detachLocalBorrower,
@@ -14,9 +13,13 @@ import {
   resolveServiceSessionMode,
   stopLocalSession,
 } from "../local-session.mjs";
-
 import { acquireHostAdmission, hostClaims, processIdentity, transactAdmission } from "../../runtime/host-admission.mjs";
 import { lifecyclePolicy } from "../../contract/generated/lifecycle-policy.mjs";
+import validateTestServicesLease from "../../contract/generated/schema-validators/validateCartularyTestServicesLease.cjs";
+import validateTestServicesLocalSession from "../../contract/generated/schema-validators/validateCartularyTestServicesLocalSession.cjs";
+import validateTestServicesLocalSessionBorrower from "../../contract/generated/schema-validators/validateCartularyTestServicesLocalSessionBorrower.cjs";
+import validateTestServicesPostgresProvisioning from "../../contract/generated/schema-validators/validateCartularyTestServicesPostgresProvisioning.cjs";
+import validateTestServicesStartResult from "../../contract/generated/schema-validators/validateCartularyTestServicesStartResult.cjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../../../..");
 const taskSurface = JSON.parse(
@@ -146,8 +149,8 @@ function sessionFixture({ ageMS = 0 } = {}) {
       });
       privateJSON(envFile, environmentValue);
       privateJSON(leaseFile, {
-        schema_id: "cartulary.test_services.lease.v3",
- postgres_provisioning: {schema_id:"cartulary.test_services.postgres_provisioning.v2", generation:"12345",postgres_isolation:"shared",allocation_ref:`session:${environment.CARTULARY_TEST_SUITE_ID}`,policy_digest:"d".repeat(64),template_digest:"e".repeat(64)},
+        schema_id: validateTestServicesLease.schemaID,
+ postgres_provisioning: {schema_id:validateTestServicesPostgresProvisioning.schemaID, generation:"12345",postgres_isolation:"shared",allocation_ref:`session:${environment.CARTULARY_TEST_SUITE_ID}`,policy_digest:"d".repeat(64),template_digest:"e".repeat(64)},
         lease_id: "session-service-lease",
         suite_id: environment.CARTULARY_TEST_SUITE_ID,
         run_id: environment.CARTULARY_TEST_RUN_ID,
@@ -165,7 +168,7 @@ function sessionFixture({ ageMS = 0 } = {}) {
         cleanup_state: "active",
       });
       privateJSON(resultFile, {
-        schema_id: "cartulary.test_services.start_result.v2",
+        schema_id: validateTestServicesStartResult.schemaID,
         recovery_files: [],
         status: "ready",
         run_id: "session-up",
@@ -488,7 +491,7 @@ test("session lifecycle is redacted, concurrent-borrower safe, and idempotent", 
     });
     assert.notEqual(first.environment.CARTULARY_TEST_SUITE_ID, second.environment.CARTULARY_TEST_SUITE_ID);
     assert.equal(first.borrower_proof.owner_uid, process.getuid());
-    assert.equal(first.borrower_proof.schema_id, "cartulary.test_services.local_session_borrower.v2");
+    assert.equal(first.borrower_proof.schema_id, validateTestServicesLocalSessionBorrower.schemaID);
     const status = localSessionStatus({
       root: repositoryRoot,
       binary: fixture.binary,
@@ -557,12 +560,12 @@ test("status rejects malformed, permissive, wrong-owner, and symlink descriptors
     linkSync(fixture.sessionFile, alias);
     assert.throws(() => readLocalSessionDescriptor(fixture.sessionFile), /unsafe local file/u);
     rmSync(alias);
-    writeFileSync(fixture.sessionFile, `{"schema_id":"cartulary.test_services.local_session.v5",${bytes.slice(bytes.indexOf("{") + 1)}`);
+    writeFileSync(fixture.sessionFile, `{"schema_id":"${validateTestServicesLocalSession.schemaID}",${bytes.slice(bytes.indexOf("{") + 1)}`);
     assert.throws(() => readLocalSessionDescriptor(fixture.sessionFile), /duplicate/u);
     privateJSON(fixture.sessionFile, { ...JSON.parse(bytes), schema_id: "cartulary.test_services.local_session.v2" });
     assert.throws(() => readLocalSessionDescriptor(fixture.sessionFile), /schema|validation/u);
     writeFileSync(fixture.sessionFile, bytes);
-    assert.equal(readLocalSessionDescriptor(fixture.sessionFile).schema_id, "cartulary.test_services.local_session.v5");
+    assert.equal(readLocalSessionDescriptor(fixture.sessionFile).schema_id, validateTestServicesLocalSession.schemaID);
     privateDirectory(directory);
     writeFileSync(fixture.sessionFile, "{not-json\n", { mode: 0o600 });
     assert.equal(localSessionStatus({ root: repositoryRoot, binary: fixture.binary, sessionFile: fixture.sessionFile }).state, "invalid");

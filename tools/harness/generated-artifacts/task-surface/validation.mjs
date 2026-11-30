@@ -15,7 +15,11 @@ import {
   validateRootScriptPathPolicy,
   validateSummaryGroups,
 } from "./recipe-validation.mjs";
-import { validateGlobalInputContract, validatePublicInputContract, validateCommandSelectionBinding } from "./input-validation.mjs";
+import { validateGlobalInputContract, validateInputTypes, validatePublicInputContract, validateCommandSelectionBinding } from "./input-validation.mjs";
+import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateOtelConformanceSummary from "../../contract/generated/schema-validators/validateCartularyOtelConformanceSummary.cjs";
+import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import validateUiReviewCommandResult from "../../contract/generated/schema-validators/validateCartularyUiReviewCommandResult.cjs";
 
 const validTargetClasses = new Set([
   "public",
@@ -74,10 +78,10 @@ const validArtifactPolicies = new Set([
   "tool_run_summary",
 ]);
 const validSummarySchemas = new Set([
-  "cartulary.ui_review_command_result.v2",
-  "cartulary.tool_run_summary.v5",
-  "cartulary.harness_run_summary.v1",
-  "cartulary.otel_conformance_summary.v1",
+  validateUiReviewCommandResult.schemaID,
+  validateToolRunSummary.schemaID,
+  validateHarnessRunSummary.schemaID,
+  validateOtelConformanceSummary.schemaID,
 ]);
 const validRawStreamPolicies = new Set([
   "explicit_detail_only",
@@ -193,6 +197,7 @@ export function collectTaskSurfaceManifestErrors(manifest, options = {}) {
   }
 
   validateGlobalInputContract(errors, manifest);
+  const inputTypes = validateInputTypes(errors, manifest);
 
   const targets = new Map();
   const commandIDs = new Map();
@@ -321,7 +326,7 @@ export function collectTaskSurfaceManifestErrors(manifest, options = {}) {
       validatePublicSemanticBehaviors(errors, entry);
       validatePublicSideEffects(errors, entry);
       validateOutputPolicy(errors, entry);
-      validatePublicInputContract(errors, entry);
+      validatePublicInputContract(errors, entry, inputTypes);
       validateCommandSelectionBinding(errors, entry);
     }
   }

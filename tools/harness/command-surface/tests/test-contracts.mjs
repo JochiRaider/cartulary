@@ -5,6 +5,9 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import { createContractTestContext } from "../../tests/contract-test-context.mjs";
+import validateExecutionTopology from "../../contract/generated/schema-validators/validateCartularyExecutionTopology.cjs";
+import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateTaskSurfaceOwner from "../../contract/generated/schema-validators/validateCartularyTaskSurfaceOwner.cjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 function readJSON(relative) {
   return JSON.parse(readFileSync(path.join(root, relative), "utf8"));
@@ -16,8 +19,8 @@ export function registerBoundariesTests() {
   });
   test("current_owner_and_topology_identity: current task-surface and topology identities are exact", async () => {
     const context = createContractTestContext(root);
-    assert.equal(context.taskSurface.schema_id, "cartulary.task_surface_owner.v4");
-    assert.equal(context.topology.schema_id, "cartulary.execution_topology.v17");
+    assert.equal(context.taskSurface.schema_id, validateTaskSurfaceOwner.schemaID);
+    assert.equal(context.topology.schema_id, validateExecutionTopology.schemaID);
   });
   test("current_target_roster: current target roster and public surface are exact", async () => {
     const context = createContractTestContext(root);
@@ -73,7 +76,7 @@ export function registerCommandSurfaceTests() {
     assert.ok(!JSON.stringify(context.taskSurface.make_recipes).includes("nested_scheduler"));
     assert.ok(context.taskSurface.observability_policy.required_targets.every((target) => {
       const entry = context.taskSurface.targets.find((candidate) => candidate.name === target);
-      return entry.output_policy.summary_schema === "cartulary.harness_run_summary.v1" &&
+      return entry.output_policy.summary_schema === validateHarnessRunSummary.schemaID &&
         entry.output_policy.artifact_policy === "run_and_target_summaries";
     }));
   });

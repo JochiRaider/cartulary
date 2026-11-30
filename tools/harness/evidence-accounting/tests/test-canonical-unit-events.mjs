@@ -8,10 +8,12 @@ import {
   readCanonicalUnitEvents,
   reduceCanonicalUnitIntervals,
 } from "../canonical-unit-events.mjs";
+import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import validateHarnessUnitEventPrefix from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEventPrefix.cjs";
 
 function event(seq, monotonicMs, kind, unitID, status, extra = {}) {
   return {
-    schema_id: "cartulary.harness_unit_event.v5",
+    schema_id: validateHarnessUnitEvent.schemaID,
     seq,
     monotonic_ms: monotonicMs,
     event: kind,
@@ -136,7 +138,7 @@ test("native event prefixes bind a complete inode range without following append
     const file = writeEvents(directory, "events", events);
     chmodSync(file, 0o600);
     const stat = lstatSync(file, { bigint: true });
-    const prefix = { schema_id: "cartulary.harness_unit_event_prefix.v1", run_id: "fixture", file,
+    const prefix = { schema_id: validateHarnessUnitEventPrefix.schemaID, run_id: "fixture", file,
       device: stat.dev.toString(), inode: stat.ino.toString(), byte_length: Number(stat.size), last_seq: 2 };
     const collect = async (authority = prefix) => {
       const records = [];

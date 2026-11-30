@@ -1,39 +1,8 @@
 {
-  "schema_id": "cartulary.harness_cache_registry.v5",
+  "schema_id": "cartulary.harness_cache_registry.v6",
   "profiles": [
     {
-      "profile_id": "build_outputs",
-      "policy": "content_addressed",
-      "dependency_strategy": "broad",
-      "input_roots": [
-        "apps",
-        "cmd",
-        "contracts",
-        "go.mod",
-        "go.sum",
-        "internal",
-        "package.json",
-        "packages",
-        "pnpm-lock.yaml",
-        "pnpm-workspace.yaml",
-        "referencepacks",
-        "tools/toolchain_pins.json"
-      ],
-      "requires_vulnerability_database_revision": false,
-      "operation_ids": [
-        "harness.build_migrate",
-        "harness.build_operator",
-        "harness.build_server",
-        "harness.build_server_harness",
-        "harness.build_web",
-        "harness.embedded_web_assets"
-      ],
-      "runner_types": [],
-      "row_exceptions": []
-    },
-    {
       "profile_id": "frontend_analysis",
-      "policy": "content_addressed",
       "dependency_strategy": "broad",
       "input_roots": [
         "apps",
@@ -46,21 +15,10 @@
         "tsconfig.base.json",
         "tsconfig.json"
       ],
-      "requires_vulnerability_database_revision": false,
-      "operation_ids": [
-        "harness.frontend_fallow_static",
-        "harness.frontend_import_boundary_check",
-        "harness.frontend_install",
-        "harness.frontend_typecheck",
-        "harness.lint_biome",
-        "harness.lint_scripts"
-      ],
-      "runner_types": [],
-      "row_exceptions": []
+      "runner_types": []
     },
     {
       "profile_id": "go_analysis",
-      "policy": "content_addressed",
       "dependency_strategy": "broad",
       "input_roots": [
         "cmd",
@@ -71,42 +29,13 @@
         "internal",
         "referencepacks",
         "scripts",
+        "staticcheck.conf",
         "tools"
       ],
-      "requires_vulnerability_database_revision": false,
-      "operation_ids": [
-        "harness.backend_module_boundary_check",
-        "harness.lint_go_format",
-        "harness.lint_go_staticcheck",
-        "harness.lint_go_vet",
-        "harness.lint_shell",
-        "harness.reference_pack_runtime_boundary"
-      ],
-      "runner_types": [],
-      "row_exceptions": []
-    },
-    {
-      "profile_id": "go_vulnerability_scan",
-      "policy": "content_addressed",
-      "dependency_strategy": "broad",
-      "input_roots": [
-        "cmd",
-        "go.mod",
-        "go.sum",
-        "internal",
-        "referencepacks",
-        "tools/toolchain_pins.json"
-      ],
-      "requires_vulnerability_database_revision": true,
-      "operation_ids": [
-        "harness.go_vulncheck"
-      ],
-      "runner_types": [],
-      "row_exceptions": []
+      "runner_types": []
     },
     {
       "profile_id": "release_artifacts",
-      "policy": "content_addressed",
       "dependency_strategy": "broad",
       "input_roots": [
         "LICENSE",
@@ -126,36 +55,16 @@
         "referencepacks",
         "tools"
       ],
-      "requires_vulnerability_database_revision": false,
-      "operation_ids": [
-        "harness.release_inventory_artifacts"
-      ],
-      "runner_types": [],
-      "row_exceptions": []
+      "runner_types": []
     },
     {
-      "profile_id": "run_setup",
-      "policy": "same_run",
-      "dependency_strategy": "broad",
-      "input_roots": [
-        "tools/toolchain_pins.json"
-      ],
-      "requires_vulnerability_database_revision": false,
-      "operation_ids": [
-        "harness.codegen_toolchain",
-        "harness.go_lint_toolchain",
-        "harness.goose_toolchain",
-        "harness.gosec_toolchain",
-        "harness.govulncheck_toolchain",
-        "harness.shell_lint_toolchain",
-        "harness.toolchain_drift"
-      ],
-      "runner_types": [],
-      "row_exceptions": []
+      "profile_id": "repository_scan",
+      "dependency_strategy": "snapshot",
+      "input_roots": [],
+      "runner_types": []
     },
     {
       "profile_id": "test_rows",
-      "policy": "content_addressed",
       "dependency_strategy": "unit_aware",
       "input_roots": [
         "Makefile",
@@ -191,109 +100,12 @@
           "tools/testservices"
         ]
       },
-      "requires_vulnerability_database_revision": false,
-      "operation_ids": [],
       "runner_types": [
         "go"
-      ],
-      "row_exceptions": [
-        {
-          "row_id": "harness.browser.integration.native_borrowed_fixture_lifecycle",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.browser.integration.native_fixture_lifecycle",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.browser.integration.native_graph_observations",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.browser.integration.native_nested_cancellation",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.browser.integration.native_selected_service_lifecycle",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.browser.unit.native_fixtures",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.command_surface.unit.native_runtime",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.command_surface.unit.work_graph_planner",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "harness.evidence_accounting.behavior.native_session",
-          "reason": "process_inspection"
-        },
-        {
-          "row_id": "harness.generated_artifacts.unit.runtime_go_files_do_not_import_internal_testutil_f162342f15",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "harness.generated_artifacts.unit.sqlcimports_stay_behind_persistence_adapters_61a4cd5750",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "module.indicators.structure.indicator_application_requires_complete_composition_6ecc4edf41",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "module.projections.architecture.boundaries_and_source_ownership_9b8de61f81",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "module.projections.assembly.catalog_and_source_ownership_927c3f08ce",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "module.recovery.unit.authored_public_route_inventory_exposes_no_api_v_bb82dec1de",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "module.reporting.integration.renderer_installed_sandbox",
-          "reason": "kernel_sandbox"
-        },
-        {
-          "row_id": "module.reporting.integration.renderer_process",
-          "reason": "kernel_sandbox"
-        },
-        {
-          "row_id": "module.reporting.integration.renderer_stage_boundary",
-          "reason": "kernel_sandbox"
-        },
-        {
-          "row_id": "module.revisions.support_unit.conflict_capability_consolidation_9d6e4f3a12",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "module.revisions.support_unit.test_support_production_import_guard_6a4b2c1d9e",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "platform.audit.unit.contract_and_safe_projection",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "platform.jobs.unit.architecture_guard",
-          "reason": "whole_repository"
-        },
-        {
-          "row_id": "platform.rootedfs.unit.operation_containment",
-          "reason": "whole_repository"
-        }
       ]
     },
     {
       "profile_id": "vitest_rows",
-      "policy": "content_addressed",
       "dependency_strategy": "unit_aware",
       "input_roots": [
         "Makefile",
@@ -329,16 +141,8 @@
         "runner_packages": [],
         "service_paths": []
       },
-      "requires_vulnerability_database_revision": false,
-      "operation_ids": [],
       "runner_types": [
         "vitest"
-      ],
-      "row_exceptions": [
-        {
-          "row_id": "web.application.boundary_support.fontbundle_validates_the_checked_in_manifest_che_678e7b75c8",
-          "reason": "whole_repository"
-        }
       ]
     }
   ]

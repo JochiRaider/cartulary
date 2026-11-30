@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.test_family_manifest.v15",
+  "schema_id": "cartulary.test_family_manifest.v16",
   "owner_id": "harness.browser",
   "rows": [
     {
@@ -1786,7 +1786,8 @@
       "postgres_isolation": "none",
       "preparation_operations": [
         "harness.test_service_images"
-      ]
+      ],
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.browser.integration.native_fixture_lifecycle",
@@ -1820,7 +1821,8 @@
       "runtime_binary_ids": [
         "migrate",
         "server-harness"
-      ]
+      ],
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.browser.integration.native_graph_observations",
@@ -1845,7 +1847,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "explicit_only",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.browser.integration.native_nested_cancellation",
@@ -1870,7 +1873,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "explicit_only",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.browser.integration.native_selected_service_lifecycle",
@@ -1896,7 +1900,8 @@
       "aggregate_placement": "explicit_only",
       "service_dependencies": [],
       "process_isolation": "exclusive",
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.browser.integration.object_store_namespace_lifecycle",
@@ -2257,7 +2262,8 @@
         "postgres"
       ],
       "postgres_isolation": "exclusive",
-      "process_isolation": "exclusive"
+      "process_isolation": "exclusive",
+      "reuse_exception": "host_state"
     },
     {
       "row_id": "harness.browser.integration.service_free_contract_assertions_for_postgres_cl_83b8534255",
@@ -2452,7 +2458,8 @@
       "preparation_operations": [
         "harness.toolchain_drift"
       ],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "host_state"
     },
     {
       "row_id": "harness.browser.unit.fixture_tls",
@@ -2616,7 +2623,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "full",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.browser.unit.native_review",
@@ -2644,7 +2652,8 @@
       "aggregate_placement": "explicit_only",
       "service_dependencies": [],
       "process_isolation": "exclusive",
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "host_state"
     },
     {
       "row_id": "harness.browser.unit.object_store_namespaces",

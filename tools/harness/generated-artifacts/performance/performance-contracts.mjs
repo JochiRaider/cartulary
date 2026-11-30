@@ -1,19 +1,33 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import {
-  parseStrictJSON,
-  validateSchemaSync,
-} from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import {
   canonicalSnapshotKeyInput,
   loadPerformanceFixtureSnapshotRegistry,
   snapshotKey,
   snapshotKeyEnvelope,
 } from "../../performance-fixture/index.mjs";
+import validateMeasurementPolicy from "../../contract/generated/schema-validators/validateCartularyMeasurementPolicy.cjs";
+import validatePerformanceAnchorTraceContract from "../../contract/generated/schema-validators/validateCartularyPerformanceAnchorTraceContract.cjs";
+import validatePerformanceEvidenceInspectorContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceInspectorContract.cjs";
+import validatePerformanceEvidenceVerificationContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceVerificationContract.cjs";
+import validatePerformanceFixtureSnapshotKeyVectors from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotKeyVectors.cjs";
+import validatePerformanceHistoryContract from "../../contract/generated/schema-validators/validateCartularyPerformanceHistoryContract.cjs";
+import validatePerformanceImportApplyContract from "../../contract/generated/schema-validators/validateCartularyPerformanceImportApplyContract.cjs";
+import validatePerformanceImportDiscoveryContract from "../../contract/generated/schema-validators/validateCartularyPerformanceImportDiscoveryContract.cjs";
+import validatePerformanceInteractionContract from "../../contract/generated/schema-validators/validateCartularyPerformanceInteractionContract.cjs";
+import validatePerformanceLargeGridContract from "../../contract/generated/schema-validators/validateCartularyPerformanceLargeGridContract.cjs";
+import validatePerformancePasteContract from "../../contract/generated/schema-validators/validateCartularyPerformancePasteContract.cjs";
+import validatePerformancePresenceContract from "../../contract/generated/schema-validators/validateCartularyPerformancePresenceContract.cjs";
+import validatePerformanceReferencePackProgressContract from "../../contract/generated/schema-validators/validateCartularyPerformanceReferencePackProgressContract.cjs";
+import validatePerformanceReportingProgressContract from "../../contract/generated/schema-validators/validateCartularyPerformanceReportingProgressContract.cjs";
+import validatePerformanceViewChangeContract from "../../contract/generated/schema-validators/validateCartularyPerformanceViewChangeContract.cjs";
+import validateViewSchemaSource from "../../contract/generated/schema-validators/validateCartularyViewSchemaSource.cjs";
 
-const performanceSchemaID = "cartulary.performance_interaction_contract.v2";
-const policySchemaID = "cartulary.measurement_policy.v1";
+const performanceSchemaID = validatePerformanceInteractionContract.schemaID;
+const policySchemaID = validateMeasurementPolicy.schemaID;
 const generatorID = "cartulary.performance_contract_generation.v1";
 
 function compareUnicodeCodePoints(left, right) {
@@ -50,23 +64,23 @@ export function validateViewChangeCapabilities(contract, viewSchema) {
 }
 
 export function loadPerformanceContracts({ performancePath, policyPath, pastePath, fixturePath, viewChangePath, viewSchemaPath, presencePath, historyPath, anchorPath, importDiscoveryPath, importApplyPath, reportingProgressPath, evidenceVerificationPath, evidenceInspectorPath, referencePackProgressPath }) {
-  const evidenceVerification = loadJSON(evidenceVerificationPath, "cartulary.performance_evidence_verification_contract.v2");
-  const evidenceInspector = loadJSON(evidenceInspectorPath, "cartulary.performance_evidence_inspector_contract.v2");
+  const evidenceVerification = loadJSON(evidenceVerificationPath, validatePerformanceEvidenceVerificationContract.schemaID);
+  const evidenceInspector = loadJSON(evidenceInspectorPath, validatePerformanceEvidenceInspectorContract.schemaID);
   if (evidenceVerification.value.fixture_contract_id !== evidenceInspector.value.contract_id || evidenceVerification.value.workload.object_bytes !== evidenceInspector.value.fixture.linked_object_bytes || evidenceVerification.value.workload.preview_preflight_records !== evidenceInspector.value.fixture.linked_evidence_count) throw new Error("Evidence verification fixture binding differs from its owner");
-  const referencePackProgress = loadJSON(referencePackProgressPath, "cartulary.performance_reference_pack_progress_contract.v1");
-  const reportingProgress = loadJSON(reportingProgressPath, "cartulary.performance_reporting_progress_contract.v1");
-  const importDiscovery = loadJSON(importDiscoveryPath, "cartulary.performance_import_discovery_contract.v2");
-  const importApply = loadJSON(importApplyPath, "cartulary.performance_import_apply_contract.v2");
+  const referencePackProgress = loadJSON(referencePackProgressPath, validatePerformanceReferencePackProgressContract.schemaID);
+  const reportingProgress = loadJSON(reportingProgressPath, validatePerformanceReportingProgressContract.schemaID);
+  const importDiscovery = loadJSON(importDiscoveryPath, validatePerformanceImportDiscoveryContract.schemaID);
+  const importApply = loadJSON(importApplyPath, validatePerformanceImportApplyContract.schemaID);
   const performance = loadJSON(performancePath, performanceSchemaID);
   const policy = loadJSON(policyPath, policySchemaID);
-  const presence = loadJSON(presencePath, "cartulary.performance_presence_contract.v2");
-  const anchor = loadJSON(anchorPath, "cartulary.performance_anchor_trace_contract.v1");
-  const history = loadJSON(historyPath, "cartulary.performance_history_contract.v2");
-  const paste = loadJSON(pastePath, "cartulary.performance_paste_contract.v1");
-  const viewSchema = loadJSON(viewSchemaPath, "cartulary.view_schema_source.v1");
-  const viewChange = loadJSON(viewChangePath, "cartulary.performance_view_change_contract.v1");
+  const presence = loadJSON(presencePath, validatePerformancePresenceContract.schemaID);
+  const anchor = loadJSON(anchorPath, validatePerformanceAnchorTraceContract.schemaID);
+  const history = loadJSON(historyPath, validatePerformanceHistoryContract.schemaID);
+  const paste = loadJSON(pastePath, validatePerformancePasteContract.schemaID);
+  const viewSchema = loadJSON(viewSchemaPath, validateViewSchemaSource.schemaID);
+  const viewChange = loadJSON(viewChangePath, validatePerformanceViewChangeContract.schemaID);
   validateViewChangeCapabilities(viewChange.value, viewSchema.value);
-  const fixture = loadJSON(fixturePath, "cartulary.performance_large_grid_contract.v1");
+  const fixture = loadJSON(fixturePath, validatePerformanceLargeGridContract.schemaID);
   if (referencePackProgress.value.fixture_contract_id !== fixture.value.contract_id) throw new Error("Reference Pack progress fixture reference differs from the shared owner");
   if (reportingProgress.value.fixture_contract_id !== fixture.value.contract_id) throw new Error("Reporting progress fixture reference differs from the shared owner");
   if (importApply.value.fixture_contract_id !== fixture.value.contract_id) {
@@ -360,7 +374,7 @@ export function renderPerformanceFixtureKeyVectors(profiles) {
     };
   });
   return `${JSON.stringify({
-    schema_id: "cartulary.performance_fixture_snapshot_key_vectors.v1",
+    schema_id: validatePerformanceFixtureSnapshotKeyVectors.schemaID,
     vectors,
   }, null, 2)}\n`;
 }

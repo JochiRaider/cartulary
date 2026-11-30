@@ -31,10 +31,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessruntime"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreadsaudit"
 )
 
 const (
-	reportSchema = "cartulary.harness_reads_audit.v1"
+	reportSchema = harnessreadsaudit.ID
 	// target is the public command; its run root holds the report.
 	target = "reads-audit"
 	// The text report stays inside the command's output budget.

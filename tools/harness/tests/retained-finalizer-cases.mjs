@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { semanticJSONDigest } from "../contract/index.mjs";
+import { semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { createRetainedRunPreflight } from "../finalization/agent-finalize-retained-run.mjs";
 import { buildCompleteEvidence, buildEvidenceUnit, loadFixtureIdentity, persistEvidence, writeEvidenceFile } from "../observability/tests/retained-fixture.mjs";
 

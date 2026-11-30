@@ -16,20 +16,28 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-
-import { assertMachineEvidencePath, semanticJSONDigest, validateSchemaSync } from "../contract/index.mjs";
+import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { acquireHostAdmission, processIdentity, processIdentityAlive, hostClaims, hostAdmissionRoot, inheritedHostLease, transactAdmission } from "../runtime/host-admission.mjs";
 import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
 import { hostCapacity } from "../runtime/harness-binary.mjs";
-import { parseStrictJSON } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { atomicLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { recoverRuntime, borrowRuntime, createRuntime, runtimeEnvironment, runtimeHandleEnvironment } from "../runtime/session-client.mjs";
 import { postgresAllocationEnvironment, suiteAttachmentEnvironment } from "./suite-attachment.mjs";
 import { runContextEnvironment } from "../contract/run-context.mjs";
+import validateHarnessResidentAllocation from "../contract/generated/schema-validators/validateCartularyHarnessResidentAllocation.cjs";
+import validateTestServicesLease from "../contract/generated/schema-validators/validateCartularyTestServicesLease.cjs";
+import validateTestServicesLocalSession from "../contract/generated/schema-validators/validateCartularyTestServicesLocalSession.cjs";
+import validateTestServicesLocalSessionBorrower from "../contract/generated/schema-validators/validateCartularyTestServicesLocalSessionBorrower.cjs";
+import validateTestServicesLocalSessionStatus from "../contract/generated/schema-validators/validateCartularyTestServicesLocalSessionStatus.cjs";
+import validateTestServicesStartResult from "../contract/generated/schema-validators/validateCartularyTestServicesStartResult.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-const descriptorSchemaID = "cartulary.test_services.local_session.v5";
-const borrowerSchemaID = "cartulary.test_services.local_session_borrower.v2";
-const statusSchemaID = "cartulary.test_services.local_session_status.v1";
+const descriptorSchemaID = validateTestServicesLocalSession.schemaID;
+const borrowerSchemaID = validateTestServicesLocalSessionBorrower.schemaID;
+const statusSchemaID = validateTestServicesLocalSessionStatus.schemaID;
 const sessionDurationMS = 24 * 60 * 60 * 1000;
 export function attachedSelectionAllowed(target, inputs) {
   return target === "test-slice" && inputs.SCOPE === "services" ||
@@ -43,7 +51,7 @@ const callerServiceInputs = new Set([
 // The private schema owns the closed attachment environment; selection is its
 // projection so physical TLS bindings cannot drift from descriptor acceptance.
 const serviceEnvironmentNames = Object.freeze(JSON.parse(readFileSync(
-  new URL("../../schemas/cartulary.test_services.local_session.v5.schema.json", import.meta.url), "utf8",
+  new URL(`../../schemas/${validateTestServicesLocalSession.schemaID}.schema.json`, import.meta.url), "utf8",
 )).properties.environment.propertyNames.enum);
 
 const configInputs = ["db/migrations", "go.mod", "go.sum", "tools/toolchain_pins.json"];
@@ -266,7 +274,7 @@ export function resolveLocalSessionFile(environment = process.env) {
 function validateDescriptorSecurity(sessionFile, descriptor) {
   assertPrivateDirectory(path.dirname(sessionFile), "local service session directory");
   assertPrivateFile(sessionFile, "local service session descriptor");
-  validateSchemaSync(descriptorSchemaID, descriptor);
+  assertSchema(validateTestServicesLocalSession, descriptor);
   if (typeof process.getuid === "function" && descriptor.owner_uid !== process.getuid()) {
     throw new Error("local service session descriptor has the wrong owner UID");
   }
@@ -329,7 +337,7 @@ function borrowerDirectory(descriptor) {
 }
 
 function validateBorrower(borrower, descriptor) {
-  validateSchemaSync(borrowerSchemaID, borrower);
+  assertSchema(validateTestServicesLocalSessionBorrower, borrower);
   if (borrower.owner_uid !== process.getuid() || borrower.session_id !== descriptor.session_id) {
     throw new Error("invalid borrower binding");
   }
@@ -523,7 +531,7 @@ export async function createLocalSession({ root, binary, sessionFile, environmen
     // Keep the starter's admitted envelope in the native weighted tree. The
     // durable allocation remains charged after that ancestor releases or dies.
     const parent = inheritedHostLease(environment);
-    const reservation = { schema_id: "cartulary.harness_resident_allocation.v3", admission_root: hostAdmissionRoot, allocation: { token: randomBytes(16).toString("hex"), reference: reservationFile, claims, capacities: hostClaims(hostCapacity({ root }).capacities), parent } };
+    const reservation = { schema_id: validateHarnessResidentAllocation.schemaID, admission_root: hostAdmissionRoot, allocation: { token: randomBytes(16).toString("hex"), reference: reservationFile, claims, capacities: hostClaims(hostCapacity({ root }).capacities), parent } };
     writePrivateJSON(reservationFile, reservation);
     const residentRef = suiteRuntime.record({ kind: "resident_allocation", target: reservationFile, state: "pending", depends_on: [], recovery_files: [reservationFile] });
     suiteRuntime.record({ kind: "managed_suite", target: leaseFile, state: "pending", depends_on: [residentRef] });
@@ -562,8 +570,8 @@ export async function createLocalSession({ root, binary, sessionFile, environmen
       const suiteEnvironment = readPrivateJSON(envFile);
       const serviceLease = readPrivateJSON(leaseFile);
       const startResult = readPrivateJSON(resultFile);
-      validateSchemaSync("cartulary.test_services.lease.v3", serviceLease);
-      validateSchemaSync("cartulary.test_services.start_result.v2", startResult);
+      assertSchema(validateTestServicesLease, serviceLease);
+      assertSchema(validateTestServicesStartResult, startResult);
       if (
         startResult.status !== "ready" ||
         startResult.run_id !== "session-up" ||
@@ -620,7 +628,7 @@ export async function createLocalSession({ root, binary, sessionFile, environmen
         service_lease: serviceLease,
         resident_allocation: reservation,
       };
-      validateSchemaSync(descriptorSchemaID, descriptor);
+      assertSchema(validateTestServicesLocalSession, descriptor);
       suiteRuntime.registerEnvironment(selectedEnvironment);
       for (const file of startResult.recovery_files) assertPrivateFile(file, "local service cleanup credential");
       suiteRuntime.record({ kind: "managed_suite", target: leaseFile, recovery_files: startResult.recovery_files });

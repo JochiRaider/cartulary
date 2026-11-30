@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { loadTestCatalog } from "../test-catalog/index.mjs";
 import { reportCommandFailure } from "../runtime/command-failure.mjs";
-import { publicExitCodeForFailure } from "../contract/index.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "..", "..", "..");

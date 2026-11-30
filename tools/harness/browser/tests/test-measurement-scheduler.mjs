@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { currentUnitEventSource, readMeasurementSchedulerEvidence, readMeasurementSchedulerEvidenceForGroups } from "../frontend-measurement-evidence.mjs";
 import test from "node:test";
+import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import validateHarnessUnitEventPrefix from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEventPrefix.cjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("scheduler evidence admits bounded private prefixes and rejects overlap and incomplete intervals", async (t) => {
     const measurementGroupResult = {
@@ -19,7 +21,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         const writeEvent = (event) => {
             seq += 1;
             writeSync(file, `${JSON.stringify({
-                schema_id: "cartulary.harness_unit_event.v5",
+                schema_id: validateHarnessUnitEvent.schemaID,
                 seq,
                 monotonic_ms: seq,
                 resource_claims: {},
@@ -45,7 +47,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         const liveEventFile = path.join(schedulerStreamRoot, ".opaque-publisher-stream");
         writeFileSync(liveEventFile, readFileSync(eventFile), { mode: 0o600 });
         const stat = lstatSync(liveEventFile, { bigint: true });
-        const prefix = { schema_id: "cartulary.harness_unit_event_prefix.v1", run_id: "prefix-fixture",
+        const prefix = { schema_id: validateHarnessUnitEventPrefix.schemaID, run_id: "prefix-fixture",
             file: liveEventFile, device: stat.dev.toString(), inode: stat.ino.toString(),
             byte_length: Number(stat.size), last_seq: seq };
         const configure = (change = {}) => { process.env.CARTULARY_HARNESS_UNIT_EVENT_PREFIX = JSON.stringify({ ...prefix, ...change }); };
@@ -102,7 +104,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
             { event: "completed", status: "passed", unit_id: "row:ordinary" },
             { event: "completed", status: "passed", unit_id: measurementUnitID },
         ].map((entry, index) => ({
-            schema_id: "cartulary.harness_unit_event.v5",
+            schema_id: validateHarnessUnitEvent.schemaID,
             seq: index + 1,
             monotonic_ms: index + 1,
             resource_claims: {},
@@ -131,7 +133,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         ]) {
             const file = path.join(schedulerStreamRoot, `${scenario.name}.ndjson`);
             const events = scenario.events.map(([event, unit_id], index) => ({
-                schema_id: "cartulary.harness_unit_event.v5", event, unit_id,
+                schema_id: validateHarnessUnitEvent.schemaID, event, unit_id,
                 status: event === "started" ? "running" : "passed", seq: index + 1, monotonic_ms: index + 1,
                 resource_claims: {}, needs: [], service_dependencies: [],
             }));
@@ -144,7 +146,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         await assert.rejects(readMeasurementSchedulerEvidence({ file: incompleteFile }, measurementGroupResult), /lacks a closed scheduler interval/u, "incomplete scheduler proof must fail closed");
         const skippedFile = path.join(schedulerStreamRoot, "skipped-events.ndjson");
         writeFileSync(skippedFile, `${JSON.stringify({
-            schema_id: "cartulary.harness_unit_event.v5",
+            schema_id: validateHarnessUnitEvent.schemaID,
             event: "skipped",
             failure_reason: "dependency_failure",
             monotonic_ms: 1,
@@ -159,7 +161,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         assert.equal(skippedEvidence.dependency_skipped, true);
         const invalidSequenceFile = path.join(schedulerStreamRoot, "invalid-sequence-events.ndjson");
         writeFileSync(invalidSequenceFile, `${JSON.stringify({
-            schema_id: "cartulary.harness_unit_event.v5",
+            schema_id: validateHarnessUnitEvent.schemaID,
             event: "started",
             monotonic_ms: 1,
             resource_claims: {},

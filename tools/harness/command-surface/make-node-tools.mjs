@@ -172,13 +172,14 @@ const makeNodeTools = {
     },
   },
   "cache-impact": {
-    inputs: ["TARGET", "INPUT", "RANGE", "JSON"],
+    inputs: ["TARGET", "INPUT", "RANGE", "WINDOW", "JSON"],
     script: "./tools/harness/diagnostics/cache-impact-cli.mjs",
-    usage: "usage: make cache-impact [TARGET=<command>] [INPUT=<paths-file> | RANGE=<revision>..<revision>] [JSON=1]",
+    usage: "usage: make cache-impact [TARGET=<command>] [INPUT=<paths-file> | RANGE=<revision>..<revision> | WINDOW=<product change-sets>] [JSON=1]",
     buildArgs(env) {
       const args = ["--target", value(env, "TARGET") || "check"];
       optionalFlag(args, env, "INPUT", "--input");
       optionalFlag(args, env, "RANGE", "--range");
+      optionalFlag(args, env, "WINDOW", "--window");
       jsonFlag(args, env);
       return args;
     },

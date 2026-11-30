@@ -5,11 +5,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessgofailurediagnostic"
 	"github.com/JochiRaider/cartulary/internal/testutil/testfailure"
 )
 
 // DiagnosticSchema identifies a row's typed Go failure diagnostic.
-const DiagnosticSchema = "cartulary.harness_go_failure_diagnostic.v3"
+const DiagnosticSchema = harnessgofailurediagnostic.ID
 
 // Outcome is one row's result. A passed row has no failure fields.
 type Outcome struct {

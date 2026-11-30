@@ -1,4 +1,5 @@
 import path from "node:path";
+import validateVitestFailureDetails from "../contract/generated/schema-validators/validateCartularyVitestFailureDetails.cjs";
 
 function originalError(error) {
   return { name: String(error.name ?? "Error"), message: String(error.message ?? ""), stack: String(error.stack ?? "") };
@@ -69,7 +70,7 @@ export default class VitestCollector {
       status: "failed", duration_ms: 0, timeout_ms: null, errors: unhandledErrors.map(originalError),
     });
     this.latest = {
-      schema_id: "cartulary.vitest_failure_details.v3",
+      schema_id: validateVitestFailureDetails.schemaID,
       invocation_id: this.invocationID,
       run_id: this.runID,
       run_status: reason, generated_at: new Date().toISOString(),

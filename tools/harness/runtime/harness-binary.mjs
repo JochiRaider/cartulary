@@ -2,9 +2,14 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { inputSourcesEnvironment } from "../contract/run-context.mjs";
+import validateHarnessCacheImpact from "../contract/generated/schema-validators/validateCartularyHarnessCacheImpact.cjs";
+import validateHarnessCapabilitySnapshot from "../contract/generated/schema-validators/validateCartularyHarnessCapabilitySnapshot.cjs";
+import validateHarnessRetentionReport from "../contract/generated/schema-validators/validateCartularyHarnessRetentionReport.cjs";
+import validateHarnessRuntimePlan from "../contract/generated/schema-validators/validateCartularyHarnessRuntimePlan.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -30,7 +35,7 @@ function invoke(args, { root = repoRoot, environment = process.env } = {}) {
  */
 export function planInvocation(args, options = {}) {
   const plan = invoke(["plan", ...args], options);
-  validateSchemaSync("cartulary.harness_runtime_plan.v12", plan);
+  assertSchema(validateHarnessRuntimePlan, plan);
   return plan;
 }
 
@@ -41,7 +46,7 @@ export function planInvocation(args, options = {}) {
  */
 export function impactInvocation(args, options = {}) {
   const report = invoke(["cache-impact", ...args], options);
-  validateSchemaSync("cartulary.harness_cache_impact.v2", report);
+  assertSchema(validateHarnessCacheImpact, report);
   return report;
 }
 
@@ -51,14 +56,14 @@ export function impactInvocation(args, options = {}) {
  */
 export function retentionInvocation({ apply = false, evidenceRoots = "" } = {}, options = {}) {
   const report = invoke(["retention", ...(apply ? ["--apply"] : []), ...(evidenceRoots ? ["--evidence-roots", evidenceRoots] : [])], options);
-  validateSchemaSync("cartulary.harness_retention_report.v1", report);
+  assertSchema(validateHarnessRetentionReport, report);
   return report;
 }
 
 /** The host's capability snapshot, the scheduler capacities it maps to and the host profile. */
 export function hostCapacity({ root, override, environment } = {}) {
   const capacity = invoke(["capacities", ...(override ? ["--override", override] : [])], { root, environment });
-  validateSchemaSync("cartulary.harness_capability_snapshot.v2", capacity.capability_snapshot);
+  assertSchema(validateHarnessCapabilitySnapshot, capacity.capability_snapshot);
   return capacity;
 }
 

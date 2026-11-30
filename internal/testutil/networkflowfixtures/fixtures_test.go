@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/networkflowfixturescenario"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -182,9 +183,9 @@ func TestFixtureAdmission(t *testing.T) {
 		}
 	})
 	for name, scenario := range map[string]string{
-		"scenario unknown field":  `{"schema_id":"cartulary.network_flow_fixture_scenario.v2","fixture_id":"NF-FIX-999-admission","summary":"valid","selector":"forbidden"}`,
-		"scenario wrong identity": `{"schema_id":"cartulary.network_flow_fixture_scenario.v2","fixture_id":"NF-FIX-998-other","summary":"valid"}`,
-		"scenario duplicate key":  `{"schema_id":"cartulary.network_flow_fixture_scenario.v2","fixture_id":"NF-FIX-999-admission","summary":"first","summary":"second"}`,
+		"scenario unknown field":  `{"schema_id":"` + networkflowfixturescenario.ID + `","fixture_id":"NF-FIX-999-admission","summary":"valid","selector":"forbidden"}`,
+		"scenario wrong identity": `{"schema_id":"` + networkflowfixturescenario.ID + `","fixture_id":"NF-FIX-998-other","summary":"valid"}`,
+		"scenario duplicate key":  `{"schema_id":"` + networkflowfixturescenario.ID + `","fixture_id":"NF-FIX-999-admission","summary":"first","summary":"second"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			config, manifest := fixture(t)

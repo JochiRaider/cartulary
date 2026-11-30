@@ -4,6 +4,7 @@ import path from "node:path";
 import ts from "typescript";
 import { createFrontendModuleResolver } from "./frontend-module-resolution.mjs";
 import { loadDesignTokenDocument } from "./contracts/frontend-design.mjs";
+import validateProtocolTsFrontendEntrypoints from "../contract/generated/schema-validators/validateCartularyProtocolTsFrontendEntrypoints.cjs";
 
 const schemaID = "cartulary.frontend_import_boundaries.v2";
 const sourceExtensions = new Set([".ts", ".tsx", ".mts", ".cts"]);
@@ -810,9 +811,9 @@ function evaluateProtocolTSEntrypointAllowlists(root, fileImportEntries) {
     return [];
   }
   const owner = JSON.parse(readFileSync(ownerPath, "utf8"));
-  if (owner.schema_id !== "cartulary.protocol_ts_frontend_entrypoints.v2") {
+  if (owner.schema_id !== validateProtocolTsFrontendEntrypoints.schemaID) {
     throw new Error(
-      "contracts/protocol-ts/frontend-entrypoints.v2.json must declare schema_id=cartulary.protocol_ts_frontend_entrypoints.v2",
+      `contracts/protocol-ts/frontend-entrypoints.v2.json must declare schema_id=${validateProtocolTsFrontendEntrypoints.schemaID}`,
     );
   }
   const entrypoints = requireArray(

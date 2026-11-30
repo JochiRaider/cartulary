@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { resolveCommandInputs, validateSchemaSync } from "../../contract/index.mjs";
+import { resolveCommandInputs } from "../../contract/harness-contract.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { loadExecutionTopology } from "../../generated-artifacts/execution-topology.mjs";
 import { loadTestCatalog } from "../../test-catalog/index.mjs";
+import validateBrowserE2eBatchManifest from "../../contract/generated/schema-validators/validateCartularyBrowserE2eBatchManifest.cjs";
+import validateTestFamilyManifest from "../../contract/generated/schema-validators/validateCartularyTestFamilyManifest.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 
@@ -11,7 +15,7 @@ test("v16 rejects ownership partitions and preserves exact cross-owner selection
   const { normalizeBrowserBatchStages } = await import("../browser-batch-manifest.mjs");
   const { browserCohort } = await import("../browser-cohorts.mjs");
   const manifest = JSON.parse(readFileSync(new URL("../../../browser_e2e_batch_manifest.json", import.meta.url), "utf8"));
-  assert.equal(manifest.schema_id, "cartulary.browser_e2e_batch_manifest.v16");
+  assert.equal(manifest.schema_id, validateBrowserE2eBatchManifest.schemaID);
   validateSchemaSync(manifest.schema_id, manifest);
   assert.throws(() => normalizeBrowserBatchStages({ ...manifest, schema_id: "cartulary.browser_e2e_batch_manifest.v14" }), /schema/);
   const legacyOwner = structuredClone(manifest);
@@ -71,11 +75,11 @@ test("topology resolves four or six lanes and rejects invalid public controls", 
 
 test("catalog rows declare an aggregate placement", () => {
   const [row] = loadTestCatalog(root).rows;
-  const family = (rows) => ({ schema_id: "cartulary.test_family_manifest.v15", owner_id: row.owner_id, rows });
-  validateSchemaSync("cartulary.test_family_manifest.v15", family([row]));
+  const family = (rows) => ({ schema_id: validateTestFamilyManifest.schemaID, owner_id: row.owner_id, rows });
+  assertSchema(validateTestFamilyManifest, family([row]));
   const legacy = { ...row, minimum_tier: "fast" };
   delete legacy.aggregate_placement;
-  assert.throws(() => validateSchemaSync("cartulary.test_family_manifest.v15", family([legacy])));
+  assert.throws(() => assertSchema(validateTestFamilyManifest, family([legacy])));
 });
 
 test("browser cohorts bind exact cases and execution compatibility independently of reporting ownership", async () => {

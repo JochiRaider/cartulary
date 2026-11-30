@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 )
 
 func (p ProductionOptions) attachmentOperation(ctx context.Context, op string) (map[string]any, error) {
@@ -125,7 +126,7 @@ func (p ProductionOptions) AttachSuite(ctx context.Context) (suite *Suite, resul
 		return nil, artifactFailure(harnesslocal.ErrUnsafe)
 	}
 	source, ok := proof["lease"].(map[string]any)
-	if !ok || harnessschema.Validate("cartulary.test_services.lease.v3", source) != nil {
+	if !ok || harnessschema.Validate(testserviceslease.ID, source) != nil {
 		return nil, artifactFailure(harnesslocal.ErrUnsafe)
 	}
 	if err := validatePostgresProvisioning(source, environment); err != nil {
@@ -137,7 +138,7 @@ func (p ProductionOptions) AttachSuite(ctx context.Context) (suite *Suite, resul
 	for key, value := range map[string]any{"lease_id": p.Runtime.LeaseID, "suite_id": environment["CARTULARY_TEST_SUITE_ID"], "run_id": p.Runtime.RunID, "result_root": filepath.Dir(p.RunRoot), "run_root": p.RunRoot, "target": p.Target, "mode": "attach", "ownership_mode": "attach", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "cleanup_state": "not_started"} {
 		lease[key] = value
 	}
-	if err := privateJSON(leaseFile, "cartulary.test_services.lease.v3", lease, false); err != nil {
+	if err := privateJSON(leaseFile, testserviceslease.ID, lease, false); err != nil {
 		return nil, artifactFailure(err)
 	}
 	observationProof = proof

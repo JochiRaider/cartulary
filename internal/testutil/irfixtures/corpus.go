@@ -17,6 +17,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/irfixturemanifest"
 )
 
 const ID = "ir-incident"
@@ -105,14 +106,14 @@ func Admit(fixtureRoot, destination string) (_ *Corpus, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := harnessschema.Validate("cartulary.ir_fixture_manifest.v1", value); err != nil {
+	if err := harnessschema.Validate(irfixturemanifest.ID, value); err != nil {
 		return nil, err
 	}
 	if err := decode(raw, &c.Manifest); err != nil {
 		return nil, err
 	}
 	m := c.Manifest
-	if m.SchemaID != "cartulary.ir_fixture_manifest.v1" || m.FixtureID != ID || m.Revision != Revision || len(m.Sources) != 5 || len(m.Dependencies) != 1 {
+	if m.SchemaID != irfixturemanifest.ID || m.FixtureID != ID || m.Revision != Revision || len(m.Sources) != 5 || len(m.Dependencies) != 1 {
 		return nil, errors.New("incompatible IR corpus manifest")
 	}
 	add := func(prefix string, file fixtureartifacts.File) error {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixtureruntime"
 )
 
 type testContribution struct {
@@ -224,7 +225,7 @@ func testState() *BuildState {
 		SnapshotKey:      "a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6",
 		Seed:             7,
 		RuntimeBundle: RuntimeBundle{
-			SchemaID:         "cartulary.performance_fixture_runtime.v2",
+			SchemaID:         performancefixtureruntime.ID,
 			FixtureProfileID: "synthetic_profile_v1",
 			SnapshotKey:      "a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6",
 			CredentialSets: []RuntimeCredentialSet{{
@@ -277,6 +278,6 @@ func testProfile(descriptors []Descriptor, semanticCounts map[string]int) perfor
 			Counts:     counts,
 			Conditions: []performancefixtureprofile.SemanticConditionExpectation{{ExpectationID: "ready", Required: true}},
 		},
-		ArtifactPolicy: performancefixtureprofile.ArtifactPolicy{RuntimeSchemaID: "cartulary.performance_fixture_runtime.v2"},
+		ArtifactPolicy: performancefixtureprofile.ArtifactPolicy{RuntimeSchemaID: performancefixtureruntime.ID},
 	}
 }

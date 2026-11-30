@@ -22,6 +22,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesslaunchcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesslivesnapshot"
 )
 
 func observationFixture(t *testing.T) (*Plan, *harnesssession.Runtime, string, map[string]any) {
@@ -274,7 +276,7 @@ func TestRuntimeObservations(t *testing.T) {
 	t.Run("execution_shutdown_and_closure", func(t *testing.T) {
 		p, r, run, policy := observationFixture(t)
 		s := newExecutionSession(r, run, p.facts.Manifest, policy, nil)
-		identity := map[string]any{"schema_id": "cartulary.harness_launch_context.v1", "run_id": "fixture", "invocation_id": "00000000-0000-4000-8000-000000000001", "parent_invocation_id": "00000000-0000-4000-8000-000000000002", "unit_id": "unit:a", "command_id": nil, "row_ids": []string{}, "producer": "unit"}
+		identity := map[string]any{"schema_id": harnesslaunchcontext.ID, "run_id": "fixture", "invocation_id": "00000000-0000-4000-8000-000000000001", "parent_invocation_id": "00000000-0000-4000-8000-000000000002", "unit_id": "unit:a", "command_id": nil, "row_ids": []string{}, "producer": "unit"}
 		o := s.launch(identity)
 		o.Spawned(os.Getpid())
 		o.Settled("passed")
@@ -354,7 +356,7 @@ func TestRuntimeObservations(t *testing.T) {
 			t.Fatal(err)
 		}
 		raw, err := harnessschema.Decode(after)
-		if err != nil || harnessschema.Validate("cartulary.harness_live_snapshot.v3", raw) != nil {
+		if err != nil || harnessschema.Validate(harnesslivesnapshot.ID, raw) != nil {
 			t.Fatal("invalid live snapshot", err)
 		}
 		if live.publicationErr != nil {

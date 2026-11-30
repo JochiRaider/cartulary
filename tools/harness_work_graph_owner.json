@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.harness_work_graph_owner.v15",
+  "schema_id": "cartulary.harness_work_graph_owner.v16",
   "capacity_override_input": "CARTULARY_HARNESS_CAPACITY_OVERRIDE",
   "tier_order": [
     "fast",
@@ -591,7 +591,7 @@
         "harness.toolchain_drift",
         "harness.reference_pack_runtime_boundary"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "go_analysis",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -601,7 +601,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -611,7 +610,6 @@
       "needs": [
         "harness.embedded_web_assets"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -621,7 +619,6 @@
       "needs": [
         "harness.embedded_web_assets"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -632,7 +629,6 @@
         "harness.build_report_renderer",
         "harness.embedded_web_assets"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -642,7 +638,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -655,7 +650,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "same_run",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -665,7 +659,6 @@
       "needs": [
         "harness.build_production"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -675,7 +668,6 @@
       "needs": [
         "harness.build_web"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -685,7 +677,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "content_addressed",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -695,7 +686,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "frontend_analysis",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -703,7 +694,6 @@
     },
     "harness.frontend_install": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -713,7 +703,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "frontend_analysis",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -723,7 +713,7 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -733,7 +723,6 @@
       "needs": [
         "harness.gosec_toolchain"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 8000,
       "resource_profile_id": "go_security_analysis",
       "service_dependencies": [],
@@ -743,7 +732,6 @@
       "needs": [
         "harness.gosec_toolchain"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 8000,
       "resource_profile_id": "go_security_analysis",
       "service_dependencies": [],
@@ -753,7 +741,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "same_run",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -763,7 +750,6 @@
       "needs": [
         "harness.govulncheck_toolchain"
       ],
-      "cache_policy": "content_addressed",
       "estimated_work_ms": 8000,
       "resource_profile_id": "go_vulnerability_analysis",
       "service_dependencies": [],
@@ -777,7 +763,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "same_run",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -787,7 +772,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "same_run",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -797,7 +781,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "same_run",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -808,7 +791,7 @@
         "harness.frontend_install",
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -818,7 +801,6 @@
       "needs": [
         "harness.release_inventory_artifacts"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -828,7 +810,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -838,7 +820,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -848,7 +830,7 @@
       "needs": [
         "harness.shell_lint_toolchain"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -858,7 +840,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -866,7 +847,6 @@
     },
     "harness.object_store_init": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -876,7 +856,6 @@
       "needs": [
         "harness.codegen_toolchain"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -887,7 +866,7 @@
         "harness.build_web",
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -943,7 +922,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -954,7 +932,7 @@
         "harness.frontend_install",
         "harness.toolchain_drift"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "release_artifacts",
       "reusable_artifact_outputs": [
         {
           "artifact_type": "file",
@@ -980,7 +958,6 @@
       "needs": [
         "harness.release_inventory_artifacts"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -991,7 +968,6 @@
         "harness.test_service_images"
       ],
       "fixture_lease": "object_store_namespace",
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "standard",
       "service_dependencies": [
@@ -1008,7 +984,6 @@
         "harness.sbom",
         "harness.seaweedfs_compatibility"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1027,7 +1002,7 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1037,7 +1012,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "same_run",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1047,7 +1021,6 @@
       "needs": [
         "harness.package_release"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 180000,
       "resource_profile_id": "package_qualification",
       "service_dependencies": [
@@ -1060,7 +1033,6 @@
       "needs": [
         "harness.package_release"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 180000,
       "resource_profile_id": "package_qualification",
       "service_dependencies": [
@@ -1073,7 +1045,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1083,7 +1055,6 @@
       "needs": [
         "harness.testservices_build"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1091,7 +1062,6 @@
     },
     "harness.testservices_build": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1101,7 +1071,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "same_run",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1111,7 +1080,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1124,7 +1092,7 @@
       "needs": [
         "harness.build_web"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1000,
       "resource_profile_id": "io_heavy",
       "service_dependencies": [],
@@ -1132,7 +1100,6 @@
     },
     "harness.frontend_lockfile_update": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1142,7 +1109,6 @@
       "needs": [
         "harness.package_release"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 180000,
       "resource_profile_id": "package_qualification",
       "service_dependencies": [
@@ -1155,7 +1121,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 15000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1163,7 +1128,6 @@
     },
     "harness.credential_capacity_assessment": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 180000,
       "resource_profile_id": "credential_capacity_quiet",
       "service_dependencies": [
@@ -1178,7 +1142,6 @@
         "harness.deployable_shape",
         "harness.syft_toolchain"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 120000,
       "resource_profile_id": "package_qualification",
       "service_dependencies": [],
@@ -1188,7 +1151,6 @@
       "needs": [
         "harness.package_release"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 20000,
       "resource_profile_id": "package_qualification",
       "service_dependencies": [],
@@ -1198,7 +1160,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1208,7 +1169,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1219,7 +1179,6 @@
         "harness.frontend_install",
         "harness.sourcecheck_build"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1229,7 +1188,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1239,7 +1197,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1249,7 +1206,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1259,7 +1215,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1269,7 +1224,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1279,7 +1233,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "ui_review_raster",
       "service_dependencies": [],
@@ -1290,7 +1243,6 @@
         "harness.frontend_install",
         "harness.playwright_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 15000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1300,7 +1252,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1310,7 +1261,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1320,7 +1270,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1330,7 +1279,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1340,7 +1288,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1350,7 +1297,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1360,7 +1306,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1370,7 +1315,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1380,7 +1324,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1390,7 +1333,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1400,7 +1342,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1410,7 +1351,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1420,7 +1360,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1430,7 +1369,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1440,7 +1378,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1450,7 +1387,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1460,7 +1396,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1470,7 +1405,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1480,7 +1414,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1490,7 +1423,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1500,7 +1432,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1510,7 +1441,6 @@
       "needs": [
         "harness.codegen_toolchain"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1520,7 +1450,6 @@
       "needs": [
         "harness.codegen_toolchain"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1530,7 +1459,6 @@
       "needs": [],
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "postgres_isolation": "none"
     },
@@ -1538,7 +1466,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1548,7 +1475,7 @@
       "needs": [
         "harness.go_lint_toolchain"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1558,7 +1485,7 @@
       "needs": [
         "harness.go_lint_toolchain"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "go_analysis",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1568,7 +1495,7 @@
       "needs": [
         "harness.go_lint_toolchain"
       ],
-      "cache_policy": "content_addressed",
+      "cache_profile": "go_analysis",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1578,7 +1505,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1588,7 +1514,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1598,7 +1523,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1608,7 +1532,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1618,7 +1541,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1628,7 +1550,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1638,7 +1559,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1648,7 +1568,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1658,7 +1577,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1669,7 +1587,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1680,7 +1597,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1690,7 +1606,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1700,7 +1615,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1710,7 +1624,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1720,7 +1633,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1730,7 +1642,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "content_addressed",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1740,7 +1651,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1750,7 +1660,7 @@
       "needs": [
         "harness.sourcecheck_build"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1760,7 +1670,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1770,7 +1679,6 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 120000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1780,7 +1688,7 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 10000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1788,7 +1696,6 @@
     },
     "harness.harness_benchmark_claim_contract": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1796,7 +1703,6 @@
     },
     "harness.harness_browser_preparation_contract": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1806,7 +1712,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "ui_review_browser",
       "service_dependencies": [],
@@ -1816,7 +1721,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "ui_review_parallel",
       "service_dependencies": [],
@@ -1826,7 +1730,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "ui_review_browser",
       "service_dependencies": [],
@@ -1836,7 +1739,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "ui_review_browser",
       "service_dependencies": [],
@@ -1846,7 +1748,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "harness_installed_browser",
       "service_dependencies": [],
@@ -1856,7 +1757,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 5000,
       "resource_profile_id": "harness_installed_browser",
       "service_dependencies": [],
@@ -1866,7 +1766,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "ui_review_browser_pair",
       "service_dependencies": [],
@@ -1874,7 +1773,6 @@
     },
     "harness.reference_pack_module_boundaries": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1882,7 +1780,6 @@
     },
     "harness.visual_registry_check": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1894,7 +1791,6 @@
     },
     "harness.release_evidence_verify": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1905,7 +1801,6 @@
     },
     "harness.test_evidence_audit": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1918,7 +1813,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1928,7 +1822,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1938,7 +1831,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -1948,7 +1840,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1956,7 +1847,6 @@
     },
     "harness.source_surface": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1964,7 +1854,6 @@
     },
     "harness.agent_finalize": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1972,7 +1861,6 @@
     },
     "harness.benchmark_claim_check": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1980,7 +1868,6 @@
     },
     "harness.format_go": {
       "needs": [],
-      "cache_policy": "none",
       "estimated_work_ms": 1000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1990,7 +1877,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
+      "cache_profile": "repository_scan",
       "estimated_work_ms": 3000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -2000,7 +1887,6 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_policy": "none",
       "estimated_work_ms": 10000,
       "resource_profile_id": "harness_contract",
       "service_dependencies": [],
@@ -5457,16 +5343,13 @@
   },
   "row_execution_contexts": {
     "harness.command_surface.unit.scheduler_smoke": {
-      "cpu_tokens": 1,
-      "cache_policy": "none"
+      "cpu_tokens": 1
     },
     "harness.browser.unit.fixture_broker_smoke": {
-      "cpu_tokens": 1,
-      "cache_policy": "none"
+      "cpu_tokens": 1
     },
     "harness.browser.unit.native_review": {
       "cpu_tokens": 1,
-      "cache_policy": "none",
       "go_race": true
     }
   },

@@ -10,6 +10,18 @@ import { resolveHarnessConfig } from "../../harness/contract/harness-contract.mj
 import { loadPerformanceFixtureSnapshotRegistry, postgresMigrationDigest, snapshotKey } from "../../harness/performance-fixture/index.mjs";
 import { fixtureDigest } from "../../harness/performance-fixture/profile-adapters/large-grid.mjs";
 import { loadTestCatalog } from "../../harness/test-catalog/index.mjs";
+import validateBenchmarkEvidenceBundle from "../../harness/contract/generated/schema-validators/validateCartularyBenchmarkEvidenceBundle.cjs";
+import validateBenchmarkManifestSchema from "../../harness/contract/generated/schema-validators/validateCartularyBenchmarkManifest.cjs";
+import validateBrowserExecutionEnvironment from "../../harness/contract/generated/schema-validators/validateCartularyBrowserExecutionEnvironment.cjs";
+import validateFrontendMeasurementObservation from "../../harness/contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateFrontendMeasurementSummary from "../../harness/contract/generated/schema-validators/validateCartularyFrontendMeasurementSummary.cjs";
+import validateHarnessContractEvidence from "../../harness/contract/generated/schema-validators/validateCartularyHarnessContractEvidence.cjs";
+import validateHarnessRunSummary from "../../harness/contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validatePerformanceFixtureSnapshot from "../../harness/contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
+import validatePerformanceFixtureSnapshotKey from "../../harness/contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotKey.cjs";
+import validatePerformanceFixtureSnapshotLease from "../../harness/contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
+import validatePresenceMeasurementProof from "../../harness/contract/generated/schema-validators/validateCartularyPresenceMeasurementProof.cjs";
+import { capabilitySnapshot, runManifest as runManifestDocument } from "../../harness/test-support/run-documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const checker = path.join(root, "tools/release-evidence/check-benchmark-claim.mjs");
@@ -53,7 +65,7 @@ function packet({ criterion = "AC-043", mutate = {} } = {}) {
     const single = criterion !== "AC-043";
     const threshold = predicate.threshold_ms ?? selected.threshold_ms;
     const observation = change("observation", {
-      schema_id: "cartulary.frontend_measurement_observation.v4", fixture_profile_id: fixture.fixture_profile_id,
+      schema_id: validateFrontendMeasurementObservation.schemaID, fixture_profile_id: fixture.fixture_profile_id,
       criterion_id: isPresence ? presence.criterion_ids[0] : criterion, predicate_id: predicate.predicate_id, fixture_id: large.fixture_id, fixture_digest: fixtureDigest(large),
       measurement_policy_id: selected.measurement_policy_id,
       threshold_ms: threshold, warmup_samples: single ? 0 : 1, measured_samples: single ? 1 : 100,
@@ -63,7 +75,7 @@ function packet({ criterion = "AC-043", mutate = {} } = {}) {
         conditions: [{ fact_id: "presence_enabled", value: true }, { fact_id: "target_row_excluded", value: true }] },
       samples: Array.from({ length: single ? 1 : 101 }, (_, sample_index) => ({ sample_index, warmup: !single && sample_index === 0, total_ms: 10, stages_ms: [{ fact_id: "accepted_to_visible_paint", value: 10 }] })),
       predicate_evidence: isPresence ? {
-        schema_id: "cartulary.presence_measurement_proof.v1", kind: "timeline_presence", presence_kind: predicate.kind,
+        schema_id: validatePresenceMeasurementProof.schemaID, kind: "timeline_presence", presence_kind: predicate.kind,
         actor_user_id: "00000000-0000-4000-8000-000000000001", view_schema_id: presence.view_schema_id,
         record_id: predicate.kind === "surface" ? null : "00000000-0000-4000-8000-000000000002", row_version: predicate.kind === "surface" ? null : 1,
         field_key: predicate.kind === "cell" ? presence.field_key : null, consecutive_frames: 2,
@@ -80,8 +92,8 @@ function packet({ criterion = "AC-043", mutate = {} } = {}) {
     const observationRef = { role: "frontend_measurement_observation", path_kind: "file", format: "json", ...write(`${prefix}/observation.json`, observation) };
     const objectSnapshot = { manifest_sha256: source, object_count: fixture.object_population.object_count, total_bytes: fixture.object_population.total_bytes };
     const build = change("build", {
-      schema_id: "cartulary.performance_fixture_snapshot.v3", fixture_profile_id: fixture.fixture_profile_id,
-      fixture_version: fixture.fixture_version, seed: fixture.seed, snapshot_key_schema_id: "cartulary.performance_fixture_snapshot_key.v2", snapshot_key: key,
+      schema_id: validatePerformanceFixtureSnapshot.schemaID, fixture_profile_id: fixture.fixture_profile_id,
+      fixture_version: fixture.fixture_version, seed: fixture.seed, snapshot_key_schema_id: validatePerformanceFixtureSnapshotKey.schemaID, snapshot_key: key,
       migration_digest: migration, source_contract_digest: fixture.source_contract_digest,
       builder_unit_id: `fixture_snapshot:default:${fixture.fixture_profile_id}:${key}`, build_ordinal: 1, state: "sealed", object_snapshot: objectSnapshot,
       contribution_receipts: fixture.contributions.map(c => ({ contribution_id: c.contribution_id, version: c.version, owner_id: c.owner_id, counts: c.expected_receipt_counts.map(n => ({ count_id: n.count_id, actual: n.exact })) })),
@@ -92,7 +104,7 @@ function packet({ criterion = "AC-043", mutate = {} } = {}) {
     });
     const buildRef = { role: "performance_fixture_snapshot_build", path_kind: "file", format: "json", ...write(`${prefix}/build.json`, build) };
     const lease = change("lease", {
-      schema_id: "cartulary.performance_fixture_snapshot_lease.v3", fixture_profile_id: fixture.fixture_profile_id, snapshot_key: key,
+      schema_id: validatePerformanceFixtureSnapshotLease.schemaID, fixture_profile_id: fixture.fixture_profile_id, snapshot_key: key,
       builder_unit_id: build.builder_unit_id, row_id: row.row_id, predicate_id: predicate.predicate_id, lease_identity: source,
       clone_ordinal: 1, creation_state: "created", object_snapshot: objectSnapshot, isolation_result: "isolated",
       cleanup_results: ["bucket", "credential_copy", "database", "process", "session"].map(resource_class => ({ resource_class, outcome: "complete" })),
@@ -100,13 +112,13 @@ function packet({ criterion = "AC-043", mutate = {} } = {}) {
     });
     const leaseRef = { role: "performance_fixture_snapshot_lease", path_kind: "file", format: "json", ...write(`${prefix}/lease.json`, lease) };
     const summary = change("summary", {
-      schema_id: "cartulary.frontend_measurement_summary.v5", row_id: row.row_id, fixture_profile_id: fixture.fixture_profile_id, snapshot_key: key,
+      schema_id: validateFrontendMeasurementSummary.schemaID, row_id: row.row_id, fixture_profile_id: fixture.fixture_profile_id, snapshot_key: key,
       observation_artifact: observationRef, build_artifact: buildRef, lease_artifact: leaseRef, clone_ordinal: 1, scheduler_overlap_count: 0,
       rollup: { predicate_id: predicate.predicate_id, sample_count: observation.measured_samples, statistics: observation.statistics, threshold_ms: observation.threshold_ms, outcome: observation.outcome },
       qualification_outcome: "qualified",
     });
     const environment = change("environment", {
-      schema_id: "cartulary.browser_execution_environment.v1", browser_engine: "chromium", browser_build: profile.environment.browser_build,
+      schema_id: validateBrowserExecutionEnvironment.schemaID, browser_engine: "chromium", browser_build: profile.environment.browser_build,
       browser_mode: "headed", playwright_version: profile.environment.benchmark_harness_version,
       node_version: `v${read("tools/toolchain_pins.json").node_version}`, platform: "linux", architecture: "x64",
     });
@@ -116,25 +128,21 @@ function packet({ criterion = "AC-043", mutate = {} } = {}) {
     ] }] }] }] }] });
     refs.push({ summary: write(`${prefix}/summary.json`, summary), report: write(`${prefix}/report.json`, report), browser_environment: write(`${prefix}/environment.json`, environment) });
   }
-  const runManifest = change("runManifest", {
-    schema_id: "cartulary.harness_run_manifest.v4", run_id: `synthetic-${ordinal}`, target: "test-slice", command_id: "cartulary.harness.command.test_slice.v2",
-    declared_inputs: {}, source_commit: "a".repeat(40), source_state: "clean", source_digest: source, toolchain_digest: source, system_digest: source, graph_digest: source,
-    go_worker_budget: 2, capability_snapshot: { schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024, process_slots: 2, io_tokens: 1,
-      postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1, writable_volume: true, port_lanes: 1, services: {}, sources: {}, snapshot_digest: source },
-    cache_mode: "off", read_boundary: "enforced", instrumentation: { mode: "off", policy_digest: source }, started_at: "2026-10-14T00:00:00.000Z",
-  });
+  const runManifest = change("runManifest", runManifestDocument({ run_id: `synthetic-${ordinal}`, command_id: "cartulary.harness.command.test_slice.v2",
+    source_state: "clean", source_digest: source, toolchain_digest: source, system_digest: source, graph_digest: source,
+    capability_snapshot: capabilitySnapshot({ snapshot_digest: source }), instrumentation: { mode: "off", policy_digest: source }, started_at: "2026-10-14T00:00:00.000Z" }));
   const runSummary = change("runSummary", {
-    schema_id: "cartulary.harness_run_summary.v1", run_id: runManifest.run_id, target: runManifest.target, status: "pass", failure_class: null, failure_reason: null,
+    schema_id: validateHarnessRunSummary.schemaID, run_id: runManifest.run_id, target: runManifest.target, status: "pass", failure_class: null, failure_reason: null,
     unit_counts: { total: refs.length, passed: refs.length, failed: 0, skipped: 0, cancelled: 0 }, wall_duration_ms: 1000, critical_path: [], actual_dependency_critical_path_ms: 1000,
     timing_accounting: { setup_ms: 0, fixture_ms: 0, execution_ms: 1000, collation_ms: 0, wrapper_ms: 0, unattributed_ms: 0, resource_blocking_ms: 0, process_count: 1 },
     resource_pressure: {}, cache: { bypass: refs.length, hit: 0, miss: 0 }, artifact_refs: [],
-    contract_evidence: { schema_id: "cartulary.harness_contract_evidence.v1", record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
+    contract_evidence: { schema_id: validateHarnessContractEvidence.schemaID, record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
   });
-  const bundle = change("bundle", { schema_id: "cartulary.benchmark_evidence_bundle.v1", runs: [{ root: "run", manifest: write("run-manifest.json", runManifest), summary: write("run-summary.json", runSummary), measurements: refs }] });
+  const bundle = change("bundle", { schema_id: validateBenchmarkEvidenceBundle.schemaID, runs: [{ root: "run", manifest: write("run-manifest.json", runManifest), summary: write("run-summary.json", runSummary), measurements: refs }] });
   const bundleBytes = json(bundle);
   fs.writeFileSync(path.join(directory, "bundle.json"), bundleBytes);
   const manifest = change("manifest", {
-    schema_id: "cartulary.benchmark_manifest.v2", claim_bearing: true, benchmark_profile_id: profile.benchmark_profile_id,
+    schema_id: validateBenchmarkManifestSchema.schemaID, claim_bearing: true, benchmark_profile_id: profile.benchmark_profile_id,
     environment: structuredClone(profile.environment), source_digest: source, criterion_ids: [criterion],
     security_controls_state: Object.fromEntries(["authentication", "session_handling", "csrf_protection", "sanitization", "safe_preview_restrictions", "integrity_checks"].map(name => [name, true])),
     bundle: { path: "bundle.json", sha256: digest(bundleBytes) },

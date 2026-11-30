@@ -33,6 +33,13 @@
       "required_marker": "^// Code generated .* DO NOT EDIT\\.$"
     },
     {
+      "path": "internal/testutil/schemaids",
+      "allowed_extensions": [
+        ".go"
+      ],
+      "required_marker": "^// Code generated .* DO NOT EDIT\\.$"
+    },
+    {
       "path": "tools/harness/contract/generated/schema-validators",
       "allowed_extensions": [
         ".cjs"
@@ -78,6 +85,13 @@
     },
     {
       "path": "tools/task_surface.runtime.generated.mk",
+      "allowed_extensions": [
+        ".mk"
+      ],
+      "required_marker": "^# Code generated .* DO NOT EDIT\\.$"
+    },
+    {
+      "path": "tools/toolchain_pins.generated.mk",
       "allowed_extensions": [
         ".mk"
       ],

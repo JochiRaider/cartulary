@@ -20,6 +20,9 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/browsertlstrust"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/frontendvisualrendererattestation"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrendererphysical"
 )
 
 func testRendererOwnership(t *testing.T) {
@@ -341,7 +344,7 @@ func testRendererOwnership(t *testing.T) {
 				for _, key := range []string{"container_image", "platform", "playwright_version", "chromium_revision", "chromium_version", "font_manifest_sha256"} {
 					observed[key] = profile[key]
 				}
-				physical := map[string]any{"schema_id": "cartulary.harness_renderer_physical.v1", "run_id": runtime.RunID, "proof": proof, "container_id": strings.Repeat("a", 64), "diagnostic_binding": nil, "environment": map[string]string{"CARTULARY_VISUAL_RENDERER_ATTESTED": "1", "CARTULARY_VISUAL_RENDERER_PROFILE_ID": profile["profile_id"].(string), "CARTULARY_VISUAL_RENDERER_PROFILE_JSON": string(profileBytes), "CARTULARY_VISUAL_RENDERER_WS_ENDPOINT": "ws://127.0.0.1:1234/private"}, "attestation": map[string]any{"schema_id": "cartulary.frontend_visual_renderer_attestation.v1", "profile": profile, "observed": observed}, "trust": map[string]any{"schema_id": "cartulary.browser_tls_trust.v1", "tool_sha256": strings.Repeat("a", 64), "trust_bundle_sha256": strings.Repeat("b", 64), "authorities_sha256": []string{strings.Repeat("c", 64)}}}
+				physical := map[string]any{"schema_id": harnessrendererphysical.ID, "run_id": runtime.RunID, "proof": proof, "container_id": strings.Repeat("a", 64), "diagnostic_binding": nil, "environment": map[string]string{"CARTULARY_VISUAL_RENDERER_ATTESTED": "1", "CARTULARY_VISUAL_RENDERER_PROFILE_ID": profile["profile_id"].(string), "CARTULARY_VISUAL_RENDERER_PROFILE_JSON": string(profileBytes), "CARTULARY_VISUAL_RENDERER_WS_ENDPOINT": "ws://127.0.0.1:1234/private"}, "attestation": map[string]any{"schema_id": frontendvisualrendererattestation.ID, "profile": profile, "observed": observed}, "trust": map[string]any{"schema_id": browsertlstrust.ID, "tool_sha256": strings.Repeat("a", 64), "trust_bundle_sha256": strings.Repeat("b", 64), "authorities_sha256": []string{strings.Repeat("c", 64)}}}
 				if err := privateJSON(args[2], physical["schema_id"].(string), physical, false); err != nil {
 					t.Fatal(err)
 				}

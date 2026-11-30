@@ -1,5 +1,4 @@
 import { listLocalDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
-import { validateSchemaSync } from "../contract/index.mjs";
 import { playwrightLeafTitle } from "../test-catalog/index.mjs";
 import { createHash } from "node:crypto";
 import {
@@ -15,11 +14,14 @@ import {
   validateFrontendVisualGoldenManifest,
   visualSnapshotRoot,
 } from "./frontend-visual-golden-manifest.mjs";
+import validateFrontendVisualCaptureIntent from "../contract/generated/schema-validators/validateCartularyFrontendVisualCaptureIntent.cjs";
+import validateFrontendVisualReconciliation from "../contract/generated/schema-validators/validateCartularyFrontendVisualReconciliation.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const captureIntentSchemaID =
-  "cartulary.frontend_visual_capture_intent.v3";
+  validateFrontendVisualCaptureIntent.schemaID;
 const reconciliationSchemaID =
-  "cartulary.frontend_visual_reconciliation.v4";
+  validateFrontendVisualReconciliation.schemaID;
 const captureAttachmentPrefix = "cartulary-visual-capture-intent-";
 const snapshotRoot = visualSnapshotRoot;
 const playwrightConfigPath = "apps/web/playwright.config.ts";
@@ -154,7 +156,7 @@ export function visualCaptureID({ row_id, scenario_id, project_id, capture_inten
 }
 
 export function validateCapturePayload(payload) {
-  validateSchemaSync(captureIntentSchemaID, payload);
+  assertSchema(validateFrontendVisualCaptureIntent, payload);
   const requiredStrings = [
     "capture_id",
     "capture_intent",

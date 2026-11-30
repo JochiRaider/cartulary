@@ -1,9 +1,11 @@
 import path from "node:path";
-import { parseStrictJSON, redactionMarker, resolveCommandInputs } from "../contract/index.mjs";
+import { redactionMarker, resolveCommandInputs } from "../contract/harness-contract.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { loadExecutionTopology } from "../generated-artifacts/execution-topology.mjs";
 import { planCommand, planInvocation } from "../runtime/harness-binary.mjs";
 import { loadTestCatalog } from "../test-catalog/index.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
+import validateHarnessTargetPlan from "../contract/generated/schema-validators/validateCartularyHarnessTargetPlan.cjs";
 
 export function readPlanInputs(root, filename) {
   if (!filename) return {};
@@ -23,7 +25,7 @@ export function buildTargetPlan(root, target, suppliedInputs = {}, {
   const { units } = planned.graph;
   const rowIDs = [...new Set(units.flatMap((unit) => unit.row_bindings.map((binding) => binding.row_id)))].sort();
   return {
-    schema_id: "cartulary.harness_target_plan.v7",
+    schema_id: validateHarnessTargetPlan.schemaID,
     target, command_id: entry.command_id,
     inputs: Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key,
       entry.input_contract.inputs.find((input) => input.name === key).summary_emission === "redacted_value" ? redactionMarker() : value])),

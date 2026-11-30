@@ -1,5 +1,5 @@
 import path from "node:path";
-import { browserFixtureDiagnostic } from "../../contract/index.mjs";
+import { browserFixtureDiagnostic } from "../../contract/browser-fixture-diagnostic.mjs";
 import {
   primaryPublicFailure,
   publicExitCodeForFailure,

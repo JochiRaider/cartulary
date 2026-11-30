@@ -5,16 +5,19 @@ import { fileURLToPath } from "node:url";
 
 import { normalizeRuntimeBinaryEntries } from "../contract/runtime-binary-registry.mjs";
 import { loadTestCatalog } from "../test-catalog/index.mjs";
-import { validateSchemaSync } from "../contract/index.mjs";
 import { browserBatchManifestSchemaID, browserCompatibility, browserPartitionContract, browserSelectorStage } from "../browser/browser-compatibility.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..", "..", "..");
-export const executionTopologySchemaID = "cartulary.execution_topology.v17";
+export const executionTopologySchemaID = validateExecutionTopology.schemaID;
 import { projectOperationBindings, readOperationOwner } from "../execution/operations.mjs";
-export const taskSurfaceOwnerSchemaID = "cartulary.task_surface_owner.v4";
-export const taskSurfaceSchemaID = "cartulary.task_surface_manifest.v16";
-const schedulerManifestSchemaID = "cartulary.scheduler_manifest.v3";
+import validateExecutionTopology from "../contract/generated/schema-validators/validateCartularyExecutionTopology.cjs";
+import validateSchedulerManifest from "../contract/generated/schema-validators/validateCartularySchedulerManifest.cjs";
+import validateTaskSurfaceOwner from "../contract/generated/schema-validators/validateCartularyTaskSurfaceOwner.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+export const taskSurfaceOwnerSchemaID = validateTaskSurfaceOwner.schemaID;
+export const taskSurfaceSchemaID = "cartulary.task_surface_manifest.v17";
+const schedulerManifestSchemaID = validateSchedulerManifest.schemaID;
 export const defaultExecutionTopologyManifestPath = path.join(
   repoRoot,
   "tools",
@@ -136,7 +139,7 @@ export function loadExecutionTopology(options = {}) {
   );
   const raw = readJSON(manifestPath);
   requireSchema(raw, executionTopologySchemaID, manifestPath);
-  validateSchemaSync(executionTopologySchemaID, raw);
+  assertSchema(validateExecutionTopology, raw);
   if (typeof raw.task_surface_owner !== "string" || raw.task_surface_owner.includes(".generated.")) {
     throw new Error("task_surface_owner must reference an authored owner input");
   }

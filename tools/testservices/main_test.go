@@ -26,6 +26,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupdiagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesssuiteruntimeowner"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/testcontainersx"
 )
@@ -110,7 +113,7 @@ func TestTerminateSuitePublishesCanonicalCleanupAndIsIdempotent(t *testing.T) {
 		deps := defaultTestDependencies(t)
 		env := cloneEnv(deps.env)
 		env[suiteservices.SuiteIDEnv] = "suite-redaction"
-		lease := leaseproof.Lease{SchemaID: "cartulary.test_services.lease.v3", LeaseID: "recovery-test", SuiteID: "suite-redaction", RunID: "wrapper-tests", ResultRoot: env["CARTULARY_TEST_RESULTS_DIR"], RunRoot: filepath.Join(env["CARTULARY_TEST_RESULTS_DIR"], "wrapper-tests"), OwnershipMode: "attach"}
+		lease := leaseproof.Lease{SchemaID: testserviceslease.ID, LeaseID: "recovery-test", SuiteID: "suite-redaction", RunID: "wrapper-tests", ResultRoot: env["CARTULARY_TEST_RESULTS_DIR"], RunRoot: filepath.Join(env["CARTULARY_TEST_RESULTS_DIR"], "wrapper-tests"), OwnershipMode: "attach"}
 		payload, err := json.Marshal(lease)
 		if err != nil {
 			t.Fatal(err)
@@ -137,7 +140,7 @@ func TestTerminateSuitePublishesCanonicalCleanupAndIsIdempotent(t *testing.T) {
 	}
 	// Attached services exercise terminal publication without owning a Docker
 	// resource. Real owned-service termination uses the same publication path.
-	lease := leaseproof.Lease{SchemaID: "cartulary.test_services.lease.v3", LeaseID: "cleanup-test", SuiteID: "suite-redaction", RunID: "wrapper-tests", ResultRoot: env["CARTULARY_TEST_RESULTS_DIR"], RunRoot: filepath.Join(env["CARTULARY_TEST_RESULTS_DIR"], "wrapper-tests"), OwnershipMode: "attach"}
+	lease := leaseproof.Lease{SchemaID: testserviceslease.ID, LeaseID: "cleanup-test", SuiteID: "suite-redaction", RunID: "wrapper-tests", ResultRoot: env["CARTULARY_TEST_RESULTS_DIR"], RunRoot: filepath.Join(env["CARTULARY_TEST_RESULTS_DIR"], "wrapper-tests"), OwnershipMode: "attach"}
 	payload, err := json.Marshal(lease)
 	if err != nil {
 		t.Fatal(err)
@@ -1411,7 +1414,7 @@ func TestCleanupWebE2ERetiresDatabaseAndClearsOwnedBucket(t *testing.T) {
 			writeBrowserCleanupFailure(&output, "browser_namespace", test.cause)
 			var diagnostic map[string]any
 			if json.Unmarshal([]byte(output.String()), &diagnostic) != nil || len(diagnostic) != 4 ||
-				diagnostic["schema_id"] != "cartulary.harness_cleanup_diagnostic.v4" || diagnostic["stage"] != "browser_namespace" ||
+				diagnostic["schema_id"] != harnesscleanupdiagnostic.ID || diagnostic["stage"] != "browser_namespace" ||
 				diagnostic["cause"] != test.condition || diagnostic["errno"] != float64(test.errno) || strings.Contains(output.String(), "private") {
 				t.Fatal("invalid public cleanup diagnostic", output.String())
 			}
@@ -2233,7 +2236,7 @@ func defaultTestDependencies(t testing.TB) testDeps {
 	}
 	repository := checkout.Root(t)
 	owner := map[string]any{
-		"schema_id":  "cartulary.harness_suite_runtime_owner.v2",
+		"schema_id":  harnesssuiteruntimeowner.ID,
 		"repository": repository, "run_root": filepath.Join(resultsDir, "wrapper-tests"), "output_roots": []string{},
 		"lease_id":   "00000000-0000-4000-8000-000000000001",
 		"run_id":     "wrapper-tests",
@@ -2248,7 +2251,7 @@ func defaultTestDependencies(t testing.TB) testDeps {
 		t.Fatal(err)
 	}
 	serviceLeaseBytes, err := json.Marshal(map[string]any{
-		"schema_id":      "cartulary.test_services.lease.v3",
+		"schema_id":      testserviceslease.ID,
 		"lease_id":       "service-lease-test",
 		"suite_id":       "suite-redaction",
 		"run_id":         "wrapper-tests",

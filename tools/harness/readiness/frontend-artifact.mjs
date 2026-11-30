@@ -7,7 +7,9 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseStrictJSON, publicExitCodeForFailure, validateSchemaSync } from "../contract/index.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { CommandFailure, reportCommandFailure } from "../runtime/command-failure.mjs";
 import { loadExecutionTopology } from "../generated-artifacts/execution-topology.mjs";
 import { runPrivateCapturedProcess } from "../runtime/private-child-process.mjs";
@@ -15,6 +17,7 @@ import { borrowRuntime, createRuntime, runtimeEnvironment, runtimeHandleEnvironm
 import { launchEnvironment } from "../runtime/launch-context.mjs";
 import { buildSourceSnapshot } from "../test-catalog/index.mjs";
 import { producerInvocation, readProducerRegistry } from "../execution/producers.mjs";
+import validateFrontendBuildArtifact from "../contract/generated/schema-validators/validateCartularyFrontendBuildArtifact.cjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const digest = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -98,7 +101,7 @@ function resolveArtifact(repoRoot, target, environment) {
   const receipt = parseStrictJSON(receiptBytes.toString("utf8"));
   validateSchemaSync(receipt.schema_id, receipt);
   const expected = {
-    schema_id: "cartulary.frontend_build_artifact.v2",
+    schema_id: validateFrontendBuildArtifact.schemaID,
     run_id: runtime.runID,
     artifact_id: profile.id,
     producer_unit_id: producerIdentity(repoRoot, target),
@@ -158,7 +161,7 @@ export function sealFrontendArtifact({ repoRoot, runRoot, runtime, profile, stag
     if (!info.isFile() || info.isSymbolicLink()) throw new Error("frontend artifact required entry is invalid");
   }
   const receipt = {
-    schema_id: "cartulary.frontend_build_artifact.v2",
+    schema_id: validateFrontendBuildArtifact.schemaID,
     run_id: runtime.runID,
     artifact_id: profile.id,
     producer_unit_id: producerIdentity(repoRoot, profile.producer_report_key),

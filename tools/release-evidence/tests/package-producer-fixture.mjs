@@ -5,6 +5,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import validateCryptographicBuildReceipt from "../../harness/contract/generated/schema-validators/validateCartularyCryptographicBuildReceipt.cjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -21,7 +22,7 @@ export function createPackageProducerFixture(directory, scenario) {
  for (const name of ["server", "migrate", "operator"]) {
   const bytes = Buffer.from(`independent ${name} binary fixture\n`);
   write(path.join(source, "build/bin", name), bytes);
-  write(path.join(source, "build/bin", `${name}.crypto.json`), { schema_id: "cartulary.cryptographic_build_receipt.v1",
+  write(path.join(source, "build/bin", `${name}.crypto.json`), { schema_id: validateCryptographicBuildReceipt.schemaID,
    binary_sha256: hash(bytes), toolchain: "go1.27.3", selector: "v1.0.0-c2097c7c", service_version: "v1.0.0", archive_sha256: "a".repeat(64),
    build_info: { GoVersion: "go1.27.3", Path: `example.test/${name}`, Main: { Path: "example.test/module", Version: "(devel)" }, Settings: [{ Key: "GOFIPS140", Value: "v1.0.0-c2097c7c" }] } });
  }

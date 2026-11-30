@@ -13,6 +13,7 @@ import { runPrivateCapturedProcess } from "../../runtime/private-child-process.m
 import { adaptShellInvocation, buildShellInvocations } from "./shell.mjs";
 import { publishRowResult } from "./row-results.mjs";
 import { adaptVitestInvocationFile, buildVitestInvocations, vitestInvocationFailure } from "./vitest.mjs";
+import validateHarnessRowResult from "../../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 
@@ -185,7 +186,7 @@ async function main() {
   }
   for (const result of results) {
     publishRowResult(runRoot(), {
-      schema_id: "cartulary.harness_row_result.v6",
+      schema_id: validateHarnessRowResult.schemaID,
       ...result,
       runner: rows[0].runner,
       started_at: startedAt,

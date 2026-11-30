@@ -21,6 +21,7 @@ import (
 	"encoding/base64"
 	"github.com/JochiRaider/cartulary/internal/platform/harnessredact"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore/s3transport"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/seaweedfss3compatibilityreport"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
@@ -28,7 +29,7 @@ import (
 
 const (
 	probeSchemaID         = "cartulary.object_store_capability_probe.v1"
-	compatibilitySchemaID = "cartulary.seaweedfs_s3_compatibility_report.v1"
+	compatibilitySchemaID = seaweedfss3compatibilityreport.ID
 	uploadMode            = "direct_presigned_put"
 	objectStoreBackend    = "seaweedfs_s3"
 )

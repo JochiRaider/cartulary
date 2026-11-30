@@ -7,9 +7,10 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testdatabaseresetdiagnostic"
 )
 
-const databaseResetDiagnosticSchemaID = "cartulary.test.database_reset_diagnostic.v2"
+const databaseResetDiagnosticSchemaID = testdatabaseresetdiagnostic.ID
 
 type databaseResetSettlementFailure struct {
 	Stage    string  `json:"stage"`

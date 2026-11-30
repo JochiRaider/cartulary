@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { cacheExplanation, formatCacheExplanation, maximumExplainedPaths, maximumExplainedUnits, maximumUnitPaths } from "../cache-explanation.mjs";
 
 // G75: a run's cache misses are explained by comparing its retained plan with

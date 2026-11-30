@@ -16,9 +16,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessexecutionindex"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessexecutionrecord"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessprivatelaunchobservation"
 )
 
-const executionRecordSchema = "cartulary.harness_execution_record.v2"
+const executionRecordSchema = harnessexecutionrecord.ID
 
 type executionSession struct {
 	mu                                               sync.Mutex
@@ -153,7 +156,7 @@ func (s *executionSession) capture() {
 			continue
 		}
 		if proof, present := v["process_proof"]; present {
-			if harnessschema.Validate("cartulary.harness_private_launch_observation.v2", v) != nil {
+			if harnessschema.Validate(harnessprivatelaunchobservation.ID, v) != nil {
 				s.partial = true
 				s.omissions++
 				continue
@@ -224,15 +227,15 @@ func (s *executionSession) publish(clock any) error {
 		omissions = nil
 	}
 	b, _ := json.Marshal(records)
-	index := map[string]any{"schema_id": "cartulary.harness_execution_index.v7", "run_id": s.manifest["run_id"], "source_digest": s.manifest["source_digest"], "graph_digest": s.manifest["graph_digest"], "policy_digest": s.manifest["instrumentation"].(map[string]any)["policy_digest"], "status": status, "omitted_records": omissions, "graph_clock": clock, "omitted_refs": append([]string{}, slices.Sorted(maps.Keys(s.missing))...), "records": records, "records_digest": bytesDigest(b), "allocation_lifecycle": s.lifecycle.document(), "host_admission": s.hostAdmission.document()}
-	encoded, err := documentBytes("cartulary.harness_execution_index.v7", index)
+	index := map[string]any{"schema_id": harnessexecutionindex.ID, "run_id": s.manifest["run_id"], "source_digest": s.manifest["source_digest"], "graph_digest": s.manifest["graph_digest"], "policy_digest": s.manifest["instrumentation"].(map[string]any)["policy_digest"], "status": status, "omitted_records": omissions, "graph_clock": clock, "omitted_refs": append([]string{}, slices.Sorted(maps.Keys(s.missing))...), "records": records, "records_digest": bytesDigest(b), "allocation_lifecycle": s.lifecycle.document(), "host_admission": s.hostAdmission.document()}
+	encoded, err := documentBytes(harnessexecutionindex.ID, index)
 	if err != nil {
 		return err
 	}
 	if len(encoded)+1 > s.limit("maximum_metadata_bytes")+s.limit("maximum_allocation_lifecycle_bytes")+s.limit("maximum_host_admission_bytes") {
 		return harnesslocal.ErrUnsafe
 	}
-	return writeEvidence(s.runRoot, "diagnostics/execution-index.json", "cartulary.harness_execution_index.v7", index, false)
+	return writeEvidence(s.runRoot, "diagnostics/execution-index.json", harnessexecutionindex.ID, index, false)
 }
 func (s *executionSession) fixture(v harnessfixtures.Observation) {
 	if v.Kind == "allocation_lifecycle" {

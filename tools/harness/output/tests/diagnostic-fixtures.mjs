@@ -1,6 +1,8 @@
+import validateBrowserStartupDiagnostics from "../../contract/generated/schema-validators/validateCartularyBrowserStartupDiagnostics.cjs";
+import validateGovulncheckFindings from "../../contract/generated/schema-validators/validateCartularyGovulncheckFindings.cjs";
 // Producer payloads used at the real output CLI boundary.
 export const validFindings = {
-    "schema_id": "cartulary.govulncheck_findings.v1",
+    "schema_id": validateGovulncheckFindings.schemaID,
     "tool": "govulncheck",
     "status": "fail",
     "config": null,
@@ -39,7 +41,7 @@ export const validFindings = {
     ]
 };
 export const malformedFindings = {
-    "schema_id": "cartulary.govulncheck_findings.v1",
+    "schema_id": validateGovulncheckFindings.schemaID,
     "tool": "govulncheck",
     "status": "fail",
     "counts": {
@@ -52,7 +54,7 @@ export const malformedFindings = {
     "findings": []
 };
 export const startupFailure = {
-    "schema_id": "cartulary.browser_startup_diagnostics.v3",
+    "schema_id": validateBrowserStartupDiagnostics.schemaID,
     "suite_id": "suite-test",
     "browser_session_id": "session-test",
     "runtime_profile_id": "default",

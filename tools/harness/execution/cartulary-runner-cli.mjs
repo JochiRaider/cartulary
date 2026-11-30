@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "../workspace/child-process.mjs";
 
-import { createRunnerContext, runnerEnv } from "../contract/index.mjs";
+import { createRunnerContext, runnerEnv } from "../contract/runner-context.mjs";
 
 function usage() {
   process.stderr.write(`usage:

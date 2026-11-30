@@ -1,14 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { validateSchemaSync } from "../contract/index.mjs";
+import validateHarnessHelperOwnership from "../contract/generated/schema-validators/validateCartularyHarnessHelperOwnership.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const harnessHelperOwnershipSchemaID =
-  "cartulary.harness_helper_ownership.v1";
+  validateHarnessHelperOwnership.schemaID;
 
 export function loadHarnessHelperOwnership(root = process.cwd()) {
   const file = path.join(root, "tools/harness_helper_ownership.json");
   const owner = JSON.parse(readFileSync(file, "utf8"));
-  validateSchemaSync(harnessHelperOwnershipSchemaID, owner);
+  assertSchema(validateHarnessHelperOwnership, owner);
   if (owner.schema_id !== harnessHelperOwnershipSchemaID) {
     throw new Error(`${file}.schema_id must be ${harnessHelperOwnershipSchemaID}`);
   }

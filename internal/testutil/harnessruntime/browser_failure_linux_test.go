@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessfixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/browserresetattempt"
 )
 
 // Exercise continuation through the real graph engine and fixture broker. The
@@ -24,7 +25,7 @@ func TestRuntimeBrowserFailureContinuation(t *testing.T) {
 		if err := os.Mkdir(run, 0700); err != nil {
 			t.Fatal(err)
 		}
-		const attempt = `{"schema_id":"cartulary.browser_reset_attempt.v2","reset_id":"before-successor","status":"fail","attempt":1,"duration_ms":5,"clock":"linux_boottime_10ms","clock_identity":"clock:test","resolution_ms":10,"availability":"available","runtime_profile_id":"default","stages":[{"stage":"allocation_validated","status":"pass"},{"stage":"backend_stopped","status":"fail"},{"stage":"database_reset","status":"skipped"},{"stage":"object_store_reset","status":"skipped"},{"stage":"browser_state_cleared","status":"skipped"},{"stage":"replacement_backend_ready","status":"skipped"},{"stage":"generation_published","status":"skipped"}],"backend_generation_before":1,"backend_generation_after":1,"failure_stage":"backend_stop_or_preflight","database_diagnostic_ref":null,"database_stage":null,"database_sqlstate":null,"persistent_state_reset":false,"browser_state_cleared":false,"backend_ready":false,"backend_generation_ref":null,"tainted":true,"failure_class":"harness","failure_reason":"fixture_error"}`
+		const attempt = `{"schema_id":"` + browserresetattempt.ID + `","reset_id":"before-successor","status":"fail","attempt":1,"duration_ms":5,"clock":"linux_boottime_10ms","clock_identity":"clock:test","resolution_ms":10,"availability":"available","runtime_profile_id":"default","stages":[{"stage":"allocation_validated","status":"pass"},{"stage":"backend_stopped","status":"fail"},{"stage":"database_reset","status":"skipped"},{"stage":"object_store_reset","status":"skipped"},{"stage":"browser_state_cleared","status":"skipped"},{"stage":"replacement_backend_ready","status":"skipped"},{"stage":"generation_published","status":"skipped"}],"backend_generation_before":1,"backend_generation_after":1,"failure_stage":"backend_stop_or_preflight","database_diagnostic_ref":null,"database_stage":null,"database_sqlstate":null,"persistent_state_reset":false,"browser_state_cleared":false,"backend_ready":false,"backend_generation_ref":null,"tainted":true,"failure_class":"harness","failure_reason":"fixture_error"}`
 		if err := os.WriteFile(filepath.Join(run, "reset.attempt.json"), []byte(attempt), 0600); err != nil {
 			t.Fatal(err)
 		}

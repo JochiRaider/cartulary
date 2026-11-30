@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscommandfailure"
 	"golang.org/x/sys/unix"
 )
 
@@ -28,7 +29,7 @@ func createFailureScope(runtime *os.File, identity map[string]any) (failureScope
 	if err := harnesslocal.CheckDirectory(runtime, runtime.Name()); err != nil {
 		return nil, err
 	}
-	expected := map[string]any{"schema_id": "cartulary.harness_command_failure.v1"}
+	expected := map[string]any{"schema_id": harnesscommandfailure.ID}
 	for _, key := range []string{"run_id", "unit_id", "command_id", "invocation_id"} {
 		expected[key] = identity[key]
 	}
@@ -38,7 +39,7 @@ func createFailureScope(runtime *os.File, identity map[string]any) (failureScope
 	}
 	probe["failure_class"] = "harness"
 	probe["failure_reason"] = "scheduler_accounting_error"
-	if _, err := documentBytes("cartulary.harness_command_failure.v1", probe); err != nil {
+	if _, err := documentBytes(harnesscommandfailure.ID, probe); err != nil {
 		return nil, err
 	}
 	detail, err := harnesslocal.PrivateDirectory(filepath.Join(runtime.Name(), "detail"))
@@ -83,7 +84,7 @@ func (s *privateFailureScope) Read() *failure {
 		return accounting()
 	}
 	value, err := harnessschema.Decode(bytes)
-	if err != nil || harnessschema.Validate("cartulary.harness_command_failure.v1", value) != nil {
+	if err != nil || harnessschema.Validate(harnesscommandfailure.ID, value) != nil {
 		return accounting()
 	}
 	record := value.(map[string]any)

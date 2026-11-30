@@ -6,6 +6,7 @@ import { classifyFrontendVisualGoldens, validateCapturePayload, validateCaptureA
 import { buildFrontendVisualGoldenManifest, validateFrontendVisualGoldenManifest } from "../frontend-visual-golden-manifest.mjs";
 import { assertVisualRendererEnvironmentIsPrivate, loadVisualRendererProfile } from "../visual-renderer-lease.mjs";
 import test from "node:test";
+import validateFrontendVisualCaptureIntent from "../../contract/generated/schema-validators/validateCartularyFrontendVisualCaptureIntent.cjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("visual renderer input is private and manifest matches exact PNG identities", async (t) => {
     const rendererProfile = loadVisualRendererProfile(root);
@@ -115,7 +116,7 @@ test("visual reconciliation classifies every golden and admits selected fixtures
 test("capture attribution binds report catalog source project and safe paths", async (t) => {
     const rendererProfile = loadVisualRendererProfile(root);
     const validCapturePayload = {
-        schema_id: "cartulary.frontend_visual_capture_intent.v3", capture_id: "visual.capture.e78d7d3c42c82475cbdc",
+        schema_id: validateFrontendVisualCaptureIntent.schemaID, capture_id: "visual.capture.e78d7d3c42c82475cbdc",
         row_id: "visual.row", scenario_id: "scenario_0123456789ab",
         capture_intent: "test", expected_golden_path: "apps/web/e2e/visual-goldens/test.png",
         project_id: "chromium", renderer_profile_id: rendererProfile.profile_id, screenshot_assertion_location: "apps/web/e2e/support/visual/capture.ts#assertVisualRegression",

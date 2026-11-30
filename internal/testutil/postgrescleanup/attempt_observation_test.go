@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessgofailurediagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesstestfailure"
 )
 
 func testCleanupBudgetProjection(t *testing.T) {
@@ -37,10 +39,10 @@ func testCleanupBudgetProjection(t *testing.T) {
 			// Shared components are reached through the native reader's public
 			// diagnostic root, not registered as standalone native roots.
 			envelope := map[string]any{
-				"schema_id": "cartulary.harness_go_failure_diagnostic.v3",
+				"schema_id": harnessgofailurediagnostic.ID,
 				"setup":     nil,
 				"cleanup": []any{map[string]any{
-					"schema_id":     "cartulary.harness_test_failure.v5",
+					"schema_id":     harnesstestfailure.ID,
 					"failure_class": "harness", "failure_reason": "cleanup_error",
 					"setup_source": "pgtest", "service": "postgres", "readiness_stage": "delete",
 					"attempt_count": 1, "cleanup_outcome": "failed", "phase": "cleanup", "prior_failure": false,
@@ -55,7 +57,7 @@ func testCleanupBudgetProjection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if nativeValid, schemaValid := value.Validate() == nil, harnessschema.Validate("cartulary.harness_go_failure_diagnostic.v3", decoded) == nil; nativeValid != test.valid || schemaValid != test.valid {
+			if nativeValid, schemaValid := value.Validate() == nil, harnessschema.Validate(harnessgofailurediagnostic.ID, decoded) == nil; nativeValid != test.valid || schemaValid != test.valid {
 				t.Fatalf("budget contract differs: native=%v schema=%v want=%v", nativeValid, schemaValid, test.valid)
 			}
 		})

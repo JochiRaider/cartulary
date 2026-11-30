@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.task_surface_manifest.v16",
+  "schema_id": "cartulary.task_surface_manifest.v17",
   "global_inputs": [
     {
       "name": "CARTULARY_MACHINE_CACHE_DIR",
@@ -70,6 +70,107 @@
       "normalization": "absolute_external_path",
       "invalid_reason": "configuration_error",
       "summary_emission": "source_and_value"
+    }
+  ],
+  "input_types": [
+    {
+      "type": "build_output_path",
+      "kind": "build_output_path",
+      "requirement": "must name a build output path"
+    },
+    {
+      "type": "enum",
+      "kind": "enum",
+      "requirement": "must be one of the declared values"
+    },
+    {
+      "type": "exact_1_bool",
+      "kind": "literal",
+      "value": "1",
+      "requirement": "must be exactly 1 when set"
+    },
+    {
+      "type": "family_id",
+      "kind": "pattern",
+      "pattern": "^(?:module|platform|app|web|package|harness)\\.[a-z][a-z0-9_]{0,62}\\.[a-z][a-z0-9_]{0,62}$",
+      "requirement": "must be an owner-qualified family ID"
+    },
+    {
+      "type": "nonnegative_integer",
+      "kind": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "requirement": "must be a nonnegative safe integer"
+    },
+    {
+      "type": "operation_id",
+      "kind": "pattern",
+      "pattern": "^harness\\.[a-z][a-z0-9_]{0,62}$",
+      "requirement": "must be an operation ID"
+    },
+    {
+      "type": "owner_id",
+      "kind": "pattern",
+      "pattern": "^(?:module|platform|app|web|package|harness)\\.[a-z][a-z0-9_]{0,62}$",
+      "requirement": "must be an owner ID"
+    },
+    {
+      "type": "path",
+      "kind": "path",
+      "requirement": "must name a path"
+    },
+    {
+      "type": "positive_integer",
+      "kind": "integer",
+      "minimum": 1,
+      "maximum": 999999999,
+      "requirement": "must be a positive integer"
+    },
+    {
+      "type": "result_selector",
+      "kind": "path",
+      "requirement": "must name a results directory"
+    },
+    {
+      "type": "retained_target_name",
+      "kind": "pattern",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$",
+      "requirement": "must name a retained target"
+    },
+    {
+      "type": "row_ids",
+      "kind": "list",
+      "separator": ",",
+      "max_length": 4096,
+      "pattern": "^(?:module|platform|app|web|package|harness)\\.[a-z][a-z0-9_]{0,62}\\.[a-z][a-z0-9_]{0,62}\\.[a-z][a-z0-9_]{0,62}$",
+      "forbidden_pattern": "\\.(?:phase[0-9]+|fe_p[0-9]+)(?:\\.|$)",
+      "requirement": "must contain unique owner row IDs"
+    },
+    {
+      "type": "run_id",
+      "kind": "pattern",
+      "pattern": "^[A-Za-z0-9_.-]{1,96}$",
+      "forbidden_values": [
+        ".",
+        ".."
+      ],
+      "requirement": "must be 1-96 characters of A-Z a-z 0-9 _ . -"
+    },
+    {
+      "type": "semantic_text",
+      "kind": "text",
+      "max_length": 500,
+      "requirement": "must be semantic text of at most 500 characters"
+    },
+    {
+      "type": "target_name",
+      "kind": "target",
+      "requirement": "must name a declared target"
+    },
+    {
+      "type": "url",
+      "kind": "url",
+      "requirement": "must be a URL"
     }
   ],
   "observability_policy": {
@@ -641,7 +742,7 @@
         },
         {
           "target": "cache-impact",
-          "usage": "RANGE=<revision>..<revision>",
+          "usage": "WINDOW=100 | RANGE=<revision>..<revision>",
           "description": "list the cached units a change would re-run"
         },
         {
@@ -7617,7 +7718,7 @@
               "makefile_default"
             ],
             "required": false,
-            "type": "path",
+            "type": "build_output_path",
             "default": "$(CURDIR)/build/bin/operator",
             "empty_string": "invalid",
             "normalization": "path_token",
@@ -9244,6 +9345,23 @@
             "child_forwarding": "argv"
           },
           {
+            "name": "WINDOW",
+            "type": "positive_integer",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "min": 1,
+            "max": 500,
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
             "name": "JSON",
             "type": "exact_1_bool",
             "binding": "make_variable",
@@ -10456,7 +10574,7 @@
       "backing_scripts": [
         "contracts/claim-publication/benchmark-profile.v3.json",
         "tools/harness/browser/frontend-measurement-evidence.mjs",
-        "tools/harness/contract/index.mjs",
+        "tools/harness/contract/schema-registry.mjs",
         "tools/harness/performance-fixture/index.mjs",
         "tools/harnessruntime/main.go",
         "tools/release-evidence/check-benchmark-claim.mjs",

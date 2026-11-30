@@ -3,6 +3,7 @@ package suiteservices
 import (
 	"encoding/json"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/postgresreadinessdiagnostic"
 )
 
 const PostgresReadinessExtensionKey = "cartulary.postgres_readiness"
@@ -118,7 +119,7 @@ func postgresReadinessDiagnosticDetail(details map[string]any) (PostgresReadines
 		var value any
 		value, err = harnessschema.Decode(payload)
 		if err == nil {
-			err = harnessschema.Validate("cartulary.postgres_readiness_diagnostic.v6", value)
+			err = harnessschema.Validate(postgresreadinessdiagnostic.ID, value)
 		}
 	}
 	if err == nil {

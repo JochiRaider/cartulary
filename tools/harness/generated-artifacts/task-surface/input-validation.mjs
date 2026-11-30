@@ -6,25 +6,58 @@ const validInputSources = new Set([
   "internal_default",
   "manifest",
 ]);
-const validInputTypes = new Set([
-  "enum",
-  "exact_1_bool",
-  "family_id",
-  "operation_id",
-  "owner_id",
-  "path",
-  "positive_decimal",
-  "positive_integer",
-  "result_selector",
-  "row_ids",
-  "run_id",
-  "semantic_text",
-  "task_surface_report_args",
-  "target_name",
-  "retained_target_name",
-  "nonnegative_integer",
-  "url",
+// Input types are owner data (G119): each is a kind with its parameters.
+// The kinds are what the JavaScript contract and the Go planner interpret.
+const inputTypeKinds = new Map([
+  ["build_output_path", []],
+  ["enum", []],
+  ["integer", ["minimum", "maximum"]],
+  ["list", ["pattern", "separator", "max_length"]],
+  ["literal", ["value"]],
+  ["path", []],
+  ["pattern", ["pattern"]],
+  ["target", []],
+  ["text", ["max_length"]],
+  ["url", []],
 ]);
+
+/** Check the owner's input type table: unique types, known kinds, their parameters and patterns. */
+export function validateInputTypes(errors, manifest) {
+  const types = manifest.input_types;
+  if (!Array.isArray(types) || types.length === 0) {
+    errors.push("input_types must be a non-empty array");
+    return new Set();
+  }
+  const declared = new Set();
+  for (const [index, type] of types.entries()) {
+    const label = `input_types[${index}]`;
+    if (typeof type?.type !== "string" || declared.has(type.type)) {
+      errors.push(`${label}.type must be a unique type name`);
+      continue;
+    }
+    declared.add(type.type);
+    if (!inputTypeKinds.has(type.kind)) {
+      errors.push(`${label}.kind ${JSON.stringify(type.kind)} is not a kind the interpreters know`);
+      continue;
+    }
+    for (const parameter of inputTypeKinds.get(type.kind)) {
+      if (!Object.hasOwn(type, parameter)) errors.push(`${label} of kind ${type.kind} must declare ${parameter}`);
+    }
+    for (const field of ["pattern", "forbidden_pattern"]) {
+      if (Object.hasOwn(type, field)) {
+        try {
+          new RegExp(type[field], "u");
+        } catch {
+          errors.push(`${label}.${field} is not a valid pattern`);
+        }
+        // Both interpreters compile the pattern: it may use no construct
+        // that RE2 lacks.
+        if (/\(\?[=!<]/u.test(type[field])) errors.push(`${label}.${field} uses a lookaround, which the Go interpreter cannot compile`);
+      }
+    }
+  }
+  return declared;
+}
 const validEmptyStringRules = new Set(["invalid", "omitted", "false"]);
 const validInputNormalizations = new Set([
   "none",
@@ -116,7 +149,7 @@ export function validateGlobalInputContract(errors, manifest) {
   }
 }
 
-export function validatePublicInputContract(errors, entry) {
+export function validatePublicInputContract(errors, entry, inputTypes) {
   const contract = entry.input_contract;
   if (!contract || typeof contract !== "object" || Array.isArray(contract)) {
     errors.push(`${entry.name}.input_contract must be declared for public targets`);
@@ -205,7 +238,7 @@ export function validatePublicInputContract(errors, entry) {
     if (typeof input.required !== "boolean") {
       errors.push(`${label}.required must be a boolean`);
     }
-    if (!validInputTypes.has(input.type)) {
+    if (!inputTypes.has(input.type)) {
       errors.push(`${label}.type has invalid value ${JSON.stringify(input.type)}`);
     }
     if (input.type === "enum") {

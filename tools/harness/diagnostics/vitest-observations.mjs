@@ -1,7 +1,7 @@
 import path from "node:path";
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateFailureDetails from "../contract/generated/schema-validators/validateCartularyVitestFailureDetailsV3.cjs";
-import validateRunnerReports from "../contract/generated/schema-validators/validateCartularyVitestRunnerReportsV1.cjs";
+import validateFailureDetails from "../contract/generated/schema-validators/validateCartularyVitestFailureDetails.cjs";
+import validateRunnerReports from "../contract/generated/schema-validators/validateCartularyVitestRunnerReports.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 

@@ -16,6 +16,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupdiagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 )
 
 func TestFixtureBrowserAdapter(t *testing.T) {
@@ -136,8 +138,8 @@ func TestFixtureBrowserAdapter(t *testing.T) {
 	t.Run("closed_cleanup_detail_survives_browser_failure_without_reclassification", func(t *testing.T) {
 		primary := errors.New("private transport sentinel")
 		for index, data := range []string{
-			`{"schema_id":"cartulary.harness_cleanup_diagnostic.v4","stage":"process_authority","cause":"unresolved","errno":0}`,
-			`{"schema_id":"cartulary.harness_cleanup_diagnostic.v4","stage":"process_authority","cause":"unresolved","errno":0,"pid":123}`,
+			`{"schema_id":"` + harnesscleanupdiagnostic.ID + `","stage":"process_authority","cause":"unresolved","errno":0}`,
+			`{"schema_id":"` + harnesscleanupdiagnostic.ID + `","stage":"process_authority","cause":"unresolved","errno":0,"pid":123}`,
 		} {
 			p := ProductionOptions{Environment: map[string]string{"NODE_BIN": node}, Run: func(context.Context, string, []string, map[string]string) (CommandResult, error) {
 				return CommandResult{Exit: 12, Stdout: []byte(`{"failure_class":"harness","failure_reason":"cleanup_error"}`), Stderr: []byte(data)}, primary
@@ -181,7 +183,7 @@ func TestFixtureBrowserAdapter(t *testing.T) {
 		}
 		defer runtime.Close()
 		suite := filepath.Join(runtime.Root, "test-services", "suite-lease.json")
-		writeFixtureJSON(t, suite, map[string]any{"schema_id": "cartulary.test_services.lease.v3", "postgres_provisioning": nil, "run_id": runtime.RunID, "suite_id": "fixture-suite", "lease_id": runtime.LeaseID, "result_root": filepath.Dir(run), "run_root": filepath.Join(filepath.Dir(run), runtime.RunID), "target": "browser-e2e", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
+		writeFixtureJSON(t, suite, map[string]any{"schema_id": testserviceslease.ID, "postgres_provisioning": nil, "run_id": runtime.RunID, "suite_id": "fixture-suite", "lease_id": runtime.LeaseID, "result_root": filepath.Dir(run), "run_root": filepath.Join(filepath.Dir(run), runtime.RunID), "target": "browser-e2e", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
 		sessionRoot, _ := runtime.RecoveryPath("browser-stack-leases", "attempt")
 		directory, err := harnesslocal.PrivateDirectory(sessionRoot)
 		if err != nil {

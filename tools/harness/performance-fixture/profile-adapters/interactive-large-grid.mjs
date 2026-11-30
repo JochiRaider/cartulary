@@ -1,4 +1,6 @@
 import { fixtureDigest, readPerformanceContract, validateLargeGridTraffic } from "./large-grid.mjs";
+import validateMeasurementPolicy from "../../contract/generated/schema-validators/validateCartularyMeasurementPolicy.cjs";
+import validatePerformanceLargeGridContract from "../../contract/generated/schema-validators/validateCartularyPerformanceLargeGridContract.cjs";
 
 const profileID = "timeline_large_grid_snapshot_v2";
 
@@ -14,9 +16,9 @@ export function validateInteractiveMeasurementObservation(root, profile, observa
   const policy = readPerformanceContract(
     root,
     "tools/measurement_policy_owner.json",
-    "cartulary.measurement_policy.v1",
+    validateMeasurementPolicy.schemaID,
   );
-  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", "cartulary.performance_large_grid_contract.v1");
+  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract.schemaID);
   const predicate = contract.predicates.find(
     (candidate) => candidate.predicate_id === observation.predicate_id,
   );

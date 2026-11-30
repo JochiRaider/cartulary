@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { acquireHostAdmission } from "../../runtime/host-admission.mjs";
 import { atomicLocalFile, privateDirectory, removePrivateTree, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { resolvePlaywrightPackages } from "../../readiness/playwright-packages.mjs";
-import { parseStrictJSON } from "../../contract/index.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { diagnosticProcessScope, diagnosticProcesses, stopDiagnosticProcesses, bindDiagnosticProcess } from "./diagnostic-processes.mjs";
 import { boundedCleanup, ownedProcess } from "./ownership.mjs";
 import { workClaims } from "./work-policy.mjs";

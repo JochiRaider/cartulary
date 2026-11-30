@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -61,25 +62,81 @@ func RangeChangeSets(root, revisions string) ([]ChangeSet, error) {
 	}
 	sets := make([]ChangeSet, 0, len(commits))
 	for _, commit := range commits {
-		args := []string{"diff-tree", "-r", "--no-commit-id", "--name-only", "-z"}
-		if len(commit) > 1 {
-			args = append(args, commit[1], commit[0])
-		} else {
-			args = append(args, "--root", commit[0])
-		}
-		names, err := git(root, args...)
+		set, err := commitChangeSet(root, commit)
 		if err != nil {
-			return nil, fmt.Errorf("%w: cache impact: cannot read commit %s: %v", ErrPlan, commit[0], err)
-		}
-		set := ChangeSet{Label: commit[0][:min(len(commit[0]), 9)]}
-		for _, name := range strings.Split(string(names), "\x00") {
-			if name != "" {
-				set.Paths = append(set.Paths, name)
-			}
+			return nil, err
 		}
 		sets = append(sets, set)
 	}
 	return sets, nil
+}
+
+// commitChangeSet is the paths a commit changed against its first parent;
+// commit is the commit followed by its parents.
+func commitChangeSet(root string, commit []string) (ChangeSet, error) {
+	args := []string{"diff-tree", "-r", "--no-commit-id", "--name-only", "-z"}
+	if len(commit) > 1 {
+		args = append(args, commit[1], commit[0])
+	} else {
+		args = append(args, "--root", commit[0])
+	}
+	names, err := git(root, args...)
+	if err != nil {
+		return ChangeSet{}, fmt.Errorf("%w: cache impact: cannot read commit %s: %v", ErrPlan, commit[0], err)
+	}
+	set := ChangeSet{Label: commit[0][:min(len(commit[0]), 9)]}
+	for _, name := range strings.Split(string(names), "\x00") {
+		if name != "" {
+			set.Paths = append(set.Paths, name)
+		}
+	}
+	return set, nil
+}
+
+// impactWindowLimit bounds the commits a window reads.
+const impactWindowLimit = 2000
+
+// ImpactWindow reports the first-parent commits back from HEAD that hold the
+// last wanted product change-sets (D88), however many commits that is, up to
+// impactWindowLimit, oldest first. The summary's product distribution is the
+// everyday metric.
+func (plan *Plan) ImpactWindow(root, target string, wanted int, analysis *ImpactAnalysis) (ImpactReport, error) {
+	if wanted < 1 {
+		return ImpactReport{}, fmt.Errorf("%w: WINDOW must be a positive count of product change-sets", ErrSelection)
+	}
+	listing, err := git(root, "rev-list", "--first-parent", "--parents", fmt.Sprintf("--max-count=%d", impactWindowLimit), "HEAD")
+	if err != nil {
+		return ImpactReport{}, fmt.Errorf("%w: cache impact: cannot list history: %v", ErrPlan, err)
+	}
+	index := plan.impactIndex(analysis)
+	report := index.header(target)
+	window := &ImpactWindow{}
+	var sets []ChangeSetImpact
+	for _, line := range strings.Split(string(listing), "\n") {
+		commit := strings.Fields(line)
+		if len(commit) == 0 {
+			continue
+		}
+		set, err := commitChangeSet(root, commit)
+		if err != nil {
+			return ImpactReport{}, err
+		}
+		impact := index.changeSet(set)
+		sets = append(sets, impact)
+		if impact.Class == ClassProduct {
+			if window.ProductChangeSets++; window.ProductChangeSets == wanted {
+				break
+			}
+		}
+	}
+	slices.Reverse(sets)
+	window.Commits, window.LimitReached = len(sets), window.ProductChangeSets < wanted
+	report.Window, report.ChangeSets = window, sets
+	if report.ChangeSets == nil {
+		report.ChangeSets = []ChangeSetImpact{}
+	}
+	report.Summary = index.summarize(report.ChangeSets)
+	return report, nil
 }
 
 // FileChangeSet reads a change-set from a file of repository-relative paths,

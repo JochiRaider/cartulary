@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateInputPolicy from "../contract/generated/schema-validators/validateCartularyExecutableInputPolicyV1.cjs";
+import validateInputPolicy from "../contract/generated/schema-validators/validateCartularyExecutableInputPolicy.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 
 const policyPath = "tools/executable_input_policy.json";

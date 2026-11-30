@@ -16,7 +16,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { HarnessConfigError, preflightPublicTarget } from "../contract/index.mjs";
+import { HarnessConfigError, preflightPublicTarget } from "../contract/harness-contract.mjs";
 import { inputSourcesEnvironment, runContextEnvironment } from "../contract/run-context.mjs";
 import { operationArgv, operationBindingNames, readOperationOwner } from "../execution/operations.mjs";
 import { childEnvironment } from "../runtime/child-environment.mjs";
@@ -25,6 +25,7 @@ import {
   canonicalInputPaths, defaultTaskSurfaceManifestPath, entryRecipeFamily, graphForwardedInputNames, machineStateNames, publicMakeInputNames,
   requiresLiteralMakeTransport, stepForwardedInputNames, toolInputNames,
 } from "../generated-artifacts/index.mjs";
+import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -141,7 +142,7 @@ export function stepInvocation(target, env, { manifest, root = repositoryRoot })
   const canonical = Object.fromEntries(Object.entries(canonicalInputPaths).map(([name, file]) => [name, path.join(root, file)]));
   const argv = operationArgv(recipe.operation_id ?? target, recipe, { ...env, ...canonical });
   const child = ["env", ...childEnvironmentArgs(manifest, entry, recipe, env, root), ...argv];
-  const reportsStep = recipe.mode === "run_step" || entry.output_policy?.summary_schema === "cartulary.tool_run_summary.v5";
+  const reportsStep = recipe.mode === "run_step" || entry.output_policy?.summary_schema === validateToolRunSummary.schemaID;
   if (!reportsStep) return { command: child[0], args: child.slice(1), env, recipe };
   const sources = parseSources(env.CARTULARY_MAKE_INPUT_SOURCES);
   const forwarded = stepForwardedInputNames(entry);

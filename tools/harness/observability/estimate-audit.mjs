@@ -2,15 +2,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { intervalUnion } from "../evidence-accounting/index.mjs";
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { readOperationOwner } from "../execution/operations.mjs";
 import { readPassedRowResult } from "./retained-selection.mjs";
 import { validateCanonicalRun } from "./canonical-evidence.mjs";
+import validateHarnessEstimateAudit from "../contract/generated/schema-validators/validateCartularyHarnessEstimateAudit.cjs";
 
 // TH-HARNESS-REQ-866: an advisory audit of one exact retained invocation's Go
 // units against the current authored planning inputs. It never gates, never
 // writes, and reports an unqualified run as rejected rather than auditing it.
-export const estimateAuditSchemaID = "cartulary.harness_estimate_audit.v2";
+export const estimateAuditSchemaID = validateHarnessEstimateAudit.schemaID;
 export const maximumEstimateFindings = 50;
 export const maximumDisplayedEstimateFindings = 20;
 const maximumFindingRows = 20;

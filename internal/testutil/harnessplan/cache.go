@@ -15,15 +15,19 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacherecord"
 )
 
 const (
-	cacheRecordSchema = "cartulary.harness_cache_record.v2"
+	cacheRecordSchema = harnesscacherecord.ID
 	// Dependency strategies recorded in cache facts.
 	strategyBroad         = "broad"
 	strategyBroadFallback = "broad_fallback"
 	strategyGoPackages    = "go_packages"
 	strategyWorkspaces    = "typescript_workspaces"
+	// strategySnapshot keys a unit on the whole source snapshot, which its
+	// profile or its row's reuse exception chose: not a fallback.
+	strategySnapshot = "snapshot"
 )
 
 // CacheContext is what every cache key binds besides the unit and its
@@ -50,7 +54,10 @@ type closure struct {
 	indices  []int
 	// origins says, for each index, the origin that brought the file.
 	origins []originID
-	digest  string
+	// also holds, for a tracking planner, the later contributors of the
+	// members more than one brought, by position in indices.
+	also   map[int][]originID
+	digest string
 	// unkeyed are files the unit reads on which no result depends: the Go
 	// files a Go unit does not compile in the directories of the packages it
 	// loads, which the Go command reads to load them. They are outside the
@@ -91,6 +98,11 @@ type cachePlanner struct {
 	// reads audit; obeyed are those it followed.
 	suppressed map[Directive]bool
 	obeyed     map[Directive]bool
+	// track keeps every contributor of each closure member, for cache-impact
+	// (G112); planning a run leaves it off. unknown says why the last import
+	// graph could not be followed.
+	track   bool
+	unknown string
 }
 
 // CacheFacts decides each unit's cache eligibility and, for an eligible unit,
@@ -167,33 +179,27 @@ func (p *cachePlanner) save() {
 	p.packages.Save()
 }
 
+// contentAddressed is the one reuse policy: a result is reused when its key,
+// the content of everything it depends on, is unchanged.
+var contentAddressed = "content_addressed"
+
 func (p *cachePlanner) fact(unit *Unit) (CacheFact, closure, error) {
-	ineligible := func(reason string, profile *CacheProfile) (CacheFact, closure, error) {
-		fact := CacheFact{UnitID: unit.ID, Reason: &reason}
-		if profile != nil {
-			fact.ProfileID, fact.Policy = &profile.ProfileID, &profile.Policy
-		}
-		return fact, closure{}, nil
-	}
 	if unit.CachePolicy == "none" {
-		return ineligible("policy_none", nil)
+		reason := "policy_none"
+		return CacheFact{UnitID: unit.ID, Reason: &reason}, closure{}, nil
 	}
 	profile, err := p.profile(unit)
 	if err != nil {
 		return CacheFact{}, closure{}, err
 	}
-	if len(unit.ArtifactOutputs) == 0 && len(unit.RowBindings) == 0 {
-		return ineligible("reusable_outputs_incomplete", nil)
-	}
+	// A reuse replays the unit's verdict, its row results and its declared
+	// artifacts (G114). No silent refusal (G113): work that names a profile
+	// must publish nothing a reuse would leave stale, and a declaration the
+	// planner cannot honor fails planning.
 	for _, output := range unit.EvidenceOutputs {
 		if !strings.HasPrefix(output, "rows/") && !strings.HasPrefix(output, "unit-results/") {
-			return ineligible("fresh_outputs_incomplete", nil)
+			return CacheFact{}, closure{}, fmt.Errorf("%w: unit %s names cache profile %s but publishes %s fresh", ErrInput, unit.ID, profile.ProfileID, output)
 		}
-	}
-	// The planner proves no vulnerability-database revision, so findings
-	// keyed on one are never reused and the scan always runs.
-	if profile.RequiresVulnerabilityDatabaseRevision {
-		return ineligible("freshness_unknown", profile)
 	}
 	closure, err := p.closure(profile, unit)
 	if err != nil {
@@ -211,18 +217,19 @@ func (p *cachePlanner) fact(unit *Unit) (CacheFact, closure, error) {
 			"selector": p.context.FIPSSelector, "mode": p.context.GoDebug, "toolchain": p.context.GoToolchain,
 		},
 	}, "")
-	fact := CacheFact{UnitID: unit.ID, Eligible: true, ProfileID: &profile.ProfileID, Policy: &profile.Policy,
+	fact := CacheFact{UnitID: unit.ID, Eligible: true, ProfileID: &profile.ProfileID, Policy: &contentAddressed,
 		InputDigest: &inputDigest, DependencyStrategy: &closure.strategy, DependencyDigest: &closure.digest}
 	return fact, closure, nil
 }
 
-// exceptionReasons are the sorted, distinct reasons of the row exceptions a
-// unit holds; none for a unit that holds no exception.
-func (c *CacheProfile) exceptionReasons(unit *Unit) []string {
+// exceptionReasons are the sorted, distinct reuse exceptions of a unit's
+// rows, as the catalog states them; none for a unit whose rows the rule
+// judges.
+func (in *Inputs) exceptionReasons(unit *Unit) []string {
 	var reasons []string
-	for _, row := range c.RowExceptions {
-		if slices.ContainsFunc(unit.RowBindings, func(binding RowBinding) bool { return binding.RowID == row.RowID }) {
-			reasons = append(reasons, row.Reason)
+	for _, binding := range unit.RowBindings {
+		if reason := in.row(binding.RowID).ReuseException; reason != "" {
+			reasons = append(reasons, reason)
 		}
 	}
 	return dedupe(reasons)
@@ -259,13 +266,14 @@ func (p *cachePlanner) profile(unit *Unit) (*CacheProfile, error) {
 	}
 	var profile *CacheProfile
 	if operation, ok := strings.CutPrefix(unit.ID, "operation:"); ok {
-		profile = match(func(c CacheProfile) bool { return slices.Contains(c.OperationIDs, operation) })
+		named := p.in.Owner.PolicyUnits[operation].CacheProfile
+		profile = match(func(c CacheProfile) bool { return named != "" && c.ProfileID == named })
 	} else if len(unit.RowBindings) != 0 {
 		runner := unit.RowBindings[0].Runner
 		profile = match(func(c CacheProfile) bool { return slices.Contains(c.RunnerTypes, runner) })
 	}
-	if profile == nil || profile.Policy != unit.CachePolicy {
-		return nil, fmt.Errorf("%w: unit %s has cache policy %s but no matching cache profile", ErrInput, unit.ID, unit.CachePolicy)
+	if profile == nil {
+		return nil, fmt.Errorf("%w: unit %s has cache policy %s but no registered cache profile", ErrInput, unit.ID, unit.CachePolicy)
 	}
 	return profile, nil
 }
@@ -277,15 +285,18 @@ func (p *cachePlanner) profile(unit *Unit) (*CacheProfile, error) {
 // whole source snapshot.
 func (p *cachePlanner) closure(profile *CacheProfile, unit *Unit) (closure, error) {
 	var snapshot []string
-	for _, reason := range profile.exceptionReasons(unit) {
+	for _, reason := range p.in.exceptionReasons(unit) {
 		if rowExceptionReasons[reason].snapshot {
 			snapshot = append(snapshot, reason)
 		}
 	}
 	if len(snapshot) != 0 {
-		return p.whole(profile, snapshot), nil
+		return p.whole(map[string]any{"reason": "row_exception", "row_exception_reasons": snapshot}), nil
 	}
-	if profile.DependencyStrategy == "unit_aware" {
+	switch profile.DependencyStrategy {
+	case strategySnapshot:
+		return p.whole(map[string]any{"reason": "profile", "profile_id": profile.ProfileID}), nil
+	case "unit_aware":
 		closure, err := p.unitClosure(profile, unit)
 		if err == nil {
 			return closure, nil
@@ -300,18 +311,19 @@ func (p *cachePlanner) closure(profile *CacheProfile, unit *Unit) (closure, erro
 	return p.broad(profile, strategyBroad, "registered_broad"), nil
 }
 
-// whole is the closure of a unit that holds a row exception keyed on the
-// whole source snapshot: every file of it.
-func (p *cachePlanner) whole(profile *CacheProfile, reasons []string) closure {
-	key := "whole\x00" + profile.ProfileID + "\x00" + strings.Join(reasons, ",")
+// whole is the closure of a unit keyed on the whole source snapshot, every
+// file of it, by its profile's strategy or its rows' reuse exceptions; why
+// is part of the key.
+func (p *cachePlanner) whole(why map[string]any) closure {
+	key := "whole\x00" + digest(why)
 	if cached, ok := p.closures[key]; ok {
 		return cached
 	}
-	set, whole := make(members, len(p.source)), p.origin(OriginSnapshot, "", "")
+	set, whole := p.newMembers(len(p.source)), p.origin(OriginSnapshot, "", "")
 	for index := range p.source {
-		set[index] = whole
+		set.add(index, whole)
 	}
-	closure := p.digest(strategyBroadFallback, map[string]any{"reason": "row_exception", "row_exception_reasons": reasons}, set)
+	closure := p.digest(strategySnapshot, why, set)
 	p.closures[key] = closure
 	return closure
 }
@@ -322,7 +334,7 @@ func (p *cachePlanner) broad(profile *CacheProfile, strategy, reason string) clo
 		return cached
 	}
 	roots := dedupe(profile.InputRoots)
-	set := members{}
+	set := p.newMembers(0)
 	for _, root := range roots {
 		p.under(root, set, p.origin(OriginRegisteredRoot, strings.TrimSuffix(root, "/"), ""))
 	}
@@ -369,7 +381,7 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 	if cached, ok := p.closures[key]; ok {
 		return cached, nil
 	}
-	set, unkeyed := members{}, map[int]bool{}
+	set, unkeyed := p.newMembers(0), map[int]bool{}
 	// sources are the Go files the unit compiles, whose directives it obeys.
 	var sources []int
 	strategy, metadata := strategyGoPackages, map[string]any{}
@@ -420,36 +432,8 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 		}
 		strategy, metadata["workspaces"] = strategyWorkspaces, roots
 	}
-	if len(binaries) != 0 {
-		packages, err := p.binaryInputs(binaries, set)
-		if err != nil {
-			return closure{}, err
-		}
-		metadata["runtime_binaries"], metadata["runtime_binary_packages"] = binaries, packages
-	}
-	for _, root := range fixtures {
-		held := members{}
-		p.under(root, held, p.origin(OriginFixtureRoot, root, ""))
-		if len(held) == 0 {
-			return closure{}, fmt.Errorf("fixture root %s is absent", root)
-		}
-		for index := range held {
-			if p.source[index].Kind != "file" {
-				return closure{}, fmt.Errorf("fixture root %s holds a non-regular member", root)
-			}
-		}
-		set.merge(held, reached)
-	}
-	// A service-backed row's result also depends on the services it ran
-	// against: the migrated template its databases are cloned from, and the
-	// helper that starts and seeds them. Service image pins live in the test
-	// support packages its Go closure already holds.
-	if len(services) != 0 {
-		for _, root := range profile.UnitInputs.ServicePaths {
-			p.under(root, set, p.origin(OriginServicePath, strings.TrimSuffix(root, "/"), ""))
-		}
-		metadata["services"] = services
-		metadata["migration_template_digest"] = p.in.MigrationDigest
+	if err := p.rowInputs(profile, rowNeeds{fixtures: fixtures, services: services, binaries: binaries}, set, metadata); err != nil {
+		return closure{}, err
 	}
 	runnerInputs, err := p.runnerClosure(profile)
 	if err != nil {
@@ -463,11 +447,11 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 	}
 	// Planning estimates order work; they never change a result.
 	if index, ok := p.index(estimatesPath); ok {
-		delete(set, index)
+		set.remove(index)
 	}
 	closure := p.digest(strategy, metadata, set)
 	for index := range unkeyed {
-		if _, keyed := set[index]; !keyed {
+		if !set.holds(index) {
 			closure.unkeyed = append(closure.unkeyed, index)
 		}
 	}
@@ -476,10 +460,61 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 	return closure, nil
 }
 
+// rowNeeds are what a unit's rows declare beyond the code they run: fixture
+// roots, services and runtime binaries.
+type rowNeeds struct {
+	fixtures, services, binaries []string
+}
+
+// rowInputs adds what rows declare to a closure: what the runtime binaries
+// they run are built from, their fixture roots, and, for a service-backed
+// row, the paths every service-backed unit holds and the migrated template
+// its databases are cloned from.
+func (p *cachePlanner) rowInputs(profile *CacheProfile, needs rowNeeds, set members, metadata map[string]any) error {
+	if len(needs.binaries) != 0 {
+		packages, err := p.binaryInputs(needs.binaries, set)
+		if err != nil {
+			return err
+		}
+		metadata["runtime_binaries"], metadata["runtime_binary_packages"] = needs.binaries, packages
+	}
+	for _, root := range needs.fixtures {
+		held := p.newMembers(0)
+		p.under(root, held, p.origin(OriginFixtureRoot, root, ""))
+		if held.size() == 0 {
+			return fmt.Errorf("fixture root %s is absent", root)
+		}
+		for index := range held.first {
+			if p.source[index].Kind != "file" {
+				return fmt.Errorf("fixture root %s holds a non-regular member", root)
+			}
+		}
+		set.merge(held, reached)
+	}
+	// A service-backed row's result also depends on the services it ran
+	// against: the migrated template its databases are cloned from, and the
+	// helper that starts and seeds them. Service image pins live in the test
+	// support packages its Go closure already holds.
+	if len(needs.services) != 0 {
+		for _, root := range profile.UnitInputs.ServicePaths {
+			p.under(root, set, p.origin(OriginServicePath, strings.TrimSuffix(root, "/"), ""))
+		}
+		metadata["services"] = needs.services
+		metadata["migration_template_digest"] = p.in.MigrationDigest
+	}
+	return nil
+}
+
 // workspace is one frontend workspace package.
 type workspace struct {
 	root         string
 	dependencies []string
+	// exports map each subpath the package exports ("." or "./name") to the
+	// file it names, relative to the checkout; opaque is set when the
+	// package declares exports the planner does not read, such as
+	// conditional ones.
+	exports map[string]string
+	opaque  bool
 }
 
 var workspaceEntry = regexp.MustCompile(`^\s+-\s+["']?([A-Za-z0-9._/*-]+)["']?\s*$`)
@@ -569,6 +604,7 @@ func (p *cachePlanner) readWorkspaces() (map[string]workspace, error) {
 		DevDependencies      map[string]string `json:"devDependencies"`
 		OptionalDependencies map[string]string `json:"optionalDependencies"`
 		PeerDependencies     map[string]string `json:"peerDependencies"`
+		Exports              json.RawMessage   `json:"exports"`
 	}
 	parsed := map[string]packageJSON{}
 	names := map[string]bool{}
@@ -597,9 +633,37 @@ func (p *cachePlanner) readWorkspaces() (map[string]workspace, error) {
 				}
 			}
 		}
-		workspaces[value.Name] = workspace{root: path.Dir(manifest), dependencies: dedupe(dependencies)}
+		root := path.Dir(manifest)
+		exports, opaque := workspaceExports(root, value.Exports)
+		workspaces[value.Name] = workspace{root: root, dependencies: dedupe(dependencies), exports: exports, opaque: opaque}
 	}
 	return workspaces, nil
+}
+
+// workspaceExports reads a workspace package's exports: a path for the
+// package itself, or a map from subpaths to paths. Anything else, such as a
+// conditional export, is opaque.
+func workspaceExports(root string, raw json.RawMessage) (map[string]string, bool) {
+	exports := map[string]string{}
+	if len(raw) == 0 {
+		return exports, false
+	}
+	var single string
+	if json.Unmarshal(raw, &single) == nil {
+		exports["."] = path.Join(root, single)
+		return exports, false
+	}
+	var listed map[string]string
+	if json.Unmarshal(raw, &listed) != nil {
+		return exports, true
+	}
+	for subpath, target := range listed {
+		if subpath != "." && !strings.HasPrefix(subpath, "./") || strings.Contains(subpath, "*") || !strings.HasPrefix(target, "./") {
+			return exports, true
+		}
+		exports[subpath] = path.Join(root, target)
+	}
+	return exports, false
 }
 
 // index finds a snapshot path.
@@ -660,14 +724,21 @@ func (p *cachePlanner) entry(index int) []byte {
 // strategy}. The canonical document is assembled from each entry's canonical
 // JSON, encoded once per snapshot entry, in canonical key order.
 func (p *cachePlanner) digest(strategy string, metadata map[string]any, set members) closure {
-	indices := make([]int, 0, len(set))
-	for index := range set {
+	indices := make([]int, 0, set.size())
+	for index := range set.first {
 		indices = append(indices, index)
 	}
 	slices.Sort(indices)
 	origins := make([]originID, len(indices))
+	var also map[int][]originID
 	for i, index := range indices {
-		origins[i] = set[index]
+		origins[i] = set.first[index]
+		if later := set.also[index]; len(later) != 0 {
+			if also == nil {
+				also = map[int][]originID{}
+			}
+			also[i] = later
+		}
 	}
 	hash := sha256.New()
 	hash.Write([]byte(`{"entries":[`))
@@ -682,7 +753,7 @@ func (p *cachePlanner) digest(strategy string, metadata map[string]any, set memb
 	hash.Write([]byte(`,"strategy":`))
 	hash.Write(canonicalBytes(strategy, ""))
 	hash.Write([]byte("}"))
-	return closure{strategy: strategy, indices: indices, origins: origins, digest: "sha256:" + hex.EncodeToString(hash.Sum(nil))}
+	return closure{strategy: strategy, indices: indices, origins: origins, also: also, digest: "sha256:" + hex.EncodeToString(hash.Sum(nil))}
 }
 
 func slicesKeys[K comparable](set map[K]bool) []K {

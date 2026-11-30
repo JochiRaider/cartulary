@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunsummary"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
 )
 
 // A service startup that needed more than one attempt is counted in the run
@@ -32,7 +34,7 @@ func TestRuntimeServiceStartups(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		data, err := json.Marshal(map[string]any{"schema_id": "cartulary.test_services.scope.v2", "suite_id": suite, "postgres": postgres, "object_store": objectStore})
+		data, err := json.Marshal(map[string]any{"schema_id": testservicesscope.ID, "suite_id": suite, "postgres": postgres, "object_store": objectStore})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +150,7 @@ func TestRuntimeServiceStartups(t *testing.T) {
 				t.Fatal(err)
 			}
 			value, err := harnessschema.Decode(data)
-			if err != nil || harnessschema.Validate("cartulary.harness_run_summary.v1", value) != nil {
+			if err != nil || harnessschema.Validate(harnessrunsummary.ID, value) != nil {
 				t.Fatal("invalid run summary", err)
 			}
 			section, present := value.(map[string]any)["service_startups"].(map[string]any)

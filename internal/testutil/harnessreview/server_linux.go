@@ -21,11 +21,17 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreviewchannel"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreviewcommand"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewaction"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewanalysisrequest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewcapturerequest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewcommandresult"
 	"golang.org/x/sys/unix"
 )
 
-const commandSchema = "cartulary.harness_review_command.v1"
-const channelSchema = "cartulary.harness_review_channel.v1"
+const commandSchema = harnessreviewcommand.ID
+const channelSchema = harnessreviewchannel.ID
 
 type commandRequest struct {
 	Command     string         `json:"command"`
@@ -50,7 +56,7 @@ type controlRequest struct {
 }
 
 func validateCommand(command string, request jsonRequest, bundle *string) error {
-	kind := map[string]string{"ui-browser": "cartulary.ui_review_action.v3", "ui-capture": "cartulary.ui_review_capture_request.v1", "ui-analyze": "cartulary.ui_review_analysis_request.v1"}[command]
+	kind := map[string]string{"ui-browser": uireviewaction.ID, "ui-capture": uireviewcapturerequest.ID, "ui-analyze": uireviewanalysisrequest.ID}[command]
 	if kind != "" {
 		data, _ := json.Marshal(request)
 		if bundle != nil || len(data) > LimitRequest {
@@ -270,7 +276,7 @@ func control(ctx context.Context, repository string, q commandRequest, environme
 		return result(q.Command), failure("session_lost")
 	}
 	value, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate("cartulary.ui_review_command_result.v2", value) != nil {
+	if err != nil || harnessschema.Validate(uireviewcommandresult.ID, value) != nil {
 		return result(q.Command), failure("invalid_artifact")
 	}
 	var response Result

@@ -893,166 +893,81 @@ function normalizeInputValue(input, raw) {
   return value;
 }
 
-function validatePositiveDecimalInput(name, value, input) {
-  if (!/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/u.test(value)) {
-    throw new HarnessConfigError(`${name} must be a positive decimal`, {
-      reason: input.invalid_reason,
-    });
-  }
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    throw new HarnessConfigError(`${name} must be a positive decimal`, {
-      reason: input.invalid_reason,
-    });
-  }
-  if (Number.isFinite(input.min) && parsed < input.min) {
-    throw new HarnessConfigError(`${name} must be >= ${input.min}`, {
-      reason: input.invalid_reason,
-    });
-  }
-  if (Number.isFinite(input.max) && parsed > input.max) {
-    throw new HarnessConfigError(`${name} must be <= ${input.max}`, {
-      reason: input.invalid_reason,
-    });
-  }
-  return value;
+// Input types are owner data (G119): the task-surface owner's input_types
+// give each type a kind and its parameters, and this one interpreter of
+// kinds names no type. The Go planner interprets the same table.
+const typePatterns = new Map();
+function typePattern(source) {
+  if (!typePatterns.has(source)) typePatterns.set(source, new RegExp(source, "u"));
+  return typePatterns.get(source);
 }
 
-function validateTargetInputValue(name, value, input, manifest) {
-  if (input.type === "exact_1_bool") {
-    if (value !== "1") {
-      throw new HarnessConfigError(`${name} must be exactly 1 when set`, {
-        reason: input.invalid_reason,
-      });
-    }
-    return value;
-  }
-  if (input.type === "enum") {
-    if (!(input.values ?? []).includes(value)) {
-      throw new HarnessConfigError(
-        `${name} must be one of ${(input.values ?? []).join(", ")}`,
-        { reason: input.invalid_reason },
-      );
-    }
-    return value;
-  }
-  if (input.type === "owner_id") {
-    if (!/^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}$/u.test(value)) {
-      throw new HarnessConfigError(`${name} must be an owner ID`, {
-        reason: input.invalid_reason,
-      });
-    }
-    return value;
-  }
-  if (input.type === "operation_id") {
-    if (!/^harness\.[a-z][a-z0-9_]{0,62}$/u.test(value)) {
-      throw new HarnessConfigError(`${name} must be an operation ID`, {
-        reason: input.invalid_reason,
-      });
-    }
-    return value;
-  }
-  if (input.type === "family_id") {
-    if (!/^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$/u.test(value)) {
-      throw new HarnessConfigError(`${name} must be an owner-qualified family ID`, {
-        reason: input.invalid_reason,
-      });
-    }
-    return value;
-  }
-  if (input.type === "semantic_text") {
-    if (value.length > 500 || /[\u0000-\u001f\u007f]/u.test(value)) {
-      throw new HarnessConfigError(`${name} must be semantic text of at most 500 characters`, {
-        reason: input.invalid_reason,
-      });
-    }
-    return value;
-  }
-  if (input.type === "row_ids") {
-    if (value.length > 4096) throw new HarnessConfigError(`${name} exceeds 4096 characters; split the exact selection into bounded slices`, { reason: input.invalid_reason });
-    const rowIDPattern = /^(?:module|platform|app|web|package|harness)\.(?!phase[0-9]+\.|fe_p[0-9]+\.)[a-z][a-z0-9_]{0,62}\.(?!phase[0-9]+\.|fe_p[0-9]+\.)[a-z][a-z0-9_]{0,62}\.(?!phase[0-9]+$|fe_p[0-9]+$)[a-z][a-z0-9_]{0,62}$/u;
-    const tokens = value.split(",").map((token) => token.trim());
-    if (
-      tokens.some((token) => token === "" || !rowIDPattern.test(token)) ||
-      new Set(tokens).size !== tokens.length
-    ) {
-      throw new HarnessConfigError(`${name} must contain unique owner row IDs`, {
-        reason: input.invalid_reason,
-      });
-    }
-    return tokens.sort().join(",");
-  }
-  if (input.type === "retained_target_name") {
-    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/u.test(value)) throw new HarnessConfigError(`${name} must name a retained target`, { reason: input.invalid_reason });
-    return value;
-  }
-  if (input.type === "nonnegative_integer") {
-    if (!/^(0|[1-9][0-9]*)$/u.test(value) || !Number.isSafeInteger(Number(value))) throw new HarnessConfigError(`${name} must be a nonnegative safe integer`, { reason: input.invalid_reason });
-    return value;
-  }
-  if (input.type === "target_name") {
-    const knownTargets = new Set((manifest.targets ?? []).map((entry) => entry.name));
-    if (!knownTargets.has(value)) {
-      throw new HarnessConfigError(`${name} must name a declared target`, {
-        reason: input.invalid_reason,
-      });
-    }
-    return value;
-  }
-  if (input.type === "run_id") {
+function matchesType(type, value) {
+  return typePattern(type.pattern).test(value) &&
+    !(type.forbidden_pattern && typePattern(type.forbidden_pattern).test(value)) &&
+    !(type.forbidden_values ?? []).includes(value);
+}
+
+/** The owner's definition of an input's type. */
+export function inputTypeDefinition(manifest, input) {
+  const type = (manifest.input_types ?? []).find((entry) => entry.type === input.type);
+  if (!type) throw new HarnessConfigError(`${input.name} has undeclared input type ${input.type}`, { reason: "configuration_error" });
+  return type;
+}
+
+/** Check and canonicalize one input value by its type's kind. */
+export function validateTargetInputValue(name, value, input, manifest) {
+  const type = inputTypeDefinition(manifest, input);
+  const refuse = (message) => {
+    throw new HarnessConfigError(`${name} ${message}`, { reason: input.invalid_reason });
+  };
+  const rethrow = (check) => {
     try {
-      return validateRunId(value);
+      return check();
     } catch (error) {
-      if (error instanceof HarnessConfigError) {
-        throw new HarnessConfigError(`${name}: ${error.message}`, {
-          reason: input.invalid_reason,
-        });
-      }
+      if (error instanceof HarnessConfigError) throw new HarnessConfigError(error.message, { reason: input.invalid_reason });
       throw error;
     }
-  }
-  if (input.type === "result_selector" || input.type === "path") {
-    try {
-      if (name === "OPERATOR_BIN") {
-        return validateBuildOutputPathToken(name, value);
-      }
-      return validatePathToken(name, value);
-    } catch (error) {
-      if (error instanceof HarnessConfigError) {
-        throw new HarnessConfigError(error.message, { reason: input.invalid_reason });
-      }
-      throw error;
+  };
+  switch (type.kind) {
+    case "literal":
+      if (value !== type.value) refuse(type.requirement);
+      return value;
+    case "enum": {
+      const values = input.values ?? type.values ?? [];
+      if (!values.includes(value)) refuse(`must be one of ${values.join(", ")}`);
+      return value;
     }
-  }
-  if (input.type === "positive_integer") {
-    try {
-      return String(
-        validatePositiveInteger(name, value, {
-          min: Number.isInteger(input.min) ? input.min : 1,
-          max: Number.isInteger(input.max) ? input.max : 999999999,
-        }),
-      );
-    } catch (error) {
-      if (error instanceof HarnessConfigError) {
-        throw new HarnessConfigError(error.message, { reason: input.invalid_reason });
-      }
-      throw error;
+    case "pattern":
+      if (!matchesType(type, value)) refuse(type.requirement);
+      return value;
+    case "text":
+      if (value.length > type.max_length || /[\u0000-\u001f\u007f]/u.test(value)) refuse(type.requirement);
+      return value;
+    case "list": {
+      if (value.length > type.max_length) refuse(`exceeds ${type.max_length} characters; split the exact selection into bounded slices`);
+      const tokens = value.split(type.separator).map((token) => token.trim());
+      if (tokens.some((token) => token === "" || !matchesType(type, token)) || new Set(tokens).size !== tokens.length) refuse(type.requirement);
+      return tokens.sort().join(type.separator);
     }
-  }
-  if (input.type === "positive_decimal") {
-    return validatePositiveDecimalInput(name, value, input);
-  }
-  if (input.type === "task_surface_report_args") {
-    const allowed = new Set(["--all", "--check", "--check --all", "--all --check"]);
-    if (!allowed.has(value)) {
-      throw new HarnessConfigError(
-        `${name} accepts only --all, --check, or --check --all`,
-        { reason: input.invalid_reason },
-      );
+    case "integer":
+      return rethrow(() => String(validatePositiveInteger(name, value, {
+        min: Number.isInteger(input.min) ? input.min : type.minimum,
+        max: Number.isInteger(input.max) ? input.max : type.maximum,
+      })));
+    case "target": {
+      const known = new Set((manifest.targets ?? []).map((entry) => entry.name));
+      if (!known.has(value)) refuse(type.requirement);
+      return value;
     }
-    return value;
+    case "path":
+      return rethrow(() => validatePathToken(name, value));
+    case "build_output_path":
+      return rethrow(() => validateBuildOutputPathToken(name, value));
+    case "url":
+      return value;
   }
-  return value;
+  throw new HarnessConfigError(`${name} has input type ${input.type} of unknown kind ${type.kind}`, { reason: "configuration_error" });
 }
 
 export function resolveDeclaredTargetInputs(target, entry, manifest, env) {

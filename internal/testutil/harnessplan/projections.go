@@ -75,7 +75,7 @@ func (in *Inputs) projections(graph *Graph, selected SurfaceTarget, options Opti
 		if !in.projectable(target, selected) {
 			continue
 		}
-		defaults, err := resolveInputs(target, map[string]string{})
+		defaults, err := in.TaskSurface.resolveInputs(target, map[string]string{})
 		if err != nil {
 			continue
 		}

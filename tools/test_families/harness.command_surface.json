@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.test_family_manifest.v15",
+  "schema_id": "cartulary.test_family_manifest.v16",
   "owner_id": "harness.command_surface",
   "rows": [
     {
@@ -1123,7 +1123,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "full",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.command_surface.unit.reads_audit",
@@ -1206,7 +1207,8 @@
       "preparation_operations": [
         "harness.toolchain_drift"
       ],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "host_state"
     },
     {
       "row_id": "harness.command_surface.unit.stress_command",
@@ -1306,6 +1308,7 @@
           "TestCapabilityCapture",
           "TestCommandSelection",
           "TestInputResolution",
+          "TestInputTypesAreOwnerData",
           "TestObservedEstimates",
           "TestOperationsWaitForTheirProducers",
           "TestOutputRoots",
@@ -1328,7 +1331,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "whole_repository"
     }
   ]
 }

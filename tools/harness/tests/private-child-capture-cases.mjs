@@ -6,10 +6,10 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
 import { createRuntime } from "../runtime/session-client.mjs";
 import { stopOwnedProcess } from "../runtime/owned-process.mjs";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
+import validateHarnessCleanupDiagnostic from "../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnostic.cjs";
 
 const scenarios = ["capture-limits", "capture-release", "overflow-unresolved", "descendant-exit", "pre-cancelled", "cancel", "retired-options", "unresolved-settlement", "allocation", "status", "second-open", "spawn", "spawn-sync", "tail-read", "read-and-cleanup", "cleanup-retry", "close", "parent-mode", "parent-symlink", "parent-owner", "file-mode", "file-symlink", "tail-limits", "component-length", "component-character", "snapshot-caller", "row-adapter", "registration-rejection", "registration-transport", "environment-signal", "environment-empty", "environment-identity", "environment-outcome"];
 
@@ -206,7 +206,7 @@ const args=process.argv.slice(2);
 if(args[0]!=="owned-command"){const result=spawnSync(${JSON.stringify(native)},args,{stdio:"inherit"});process.exit(result.status??12);}
 const child=spawn(${JSON.stringify(native)},args,{stdio:["pipe","inherit","inherit","pipe"]});
 process.stdin.pipe(child.stdin);child.stdin.on("error",()=>{});
-createInterface({input:child.stdio[3]}).on("line",line=>{let event=JSON.parse(line);if(event.event==="settled") event={...(event.capture_failure ? {capture_failure:event.capture_failure}:{}),event:"failed",cause:"cleanup",diagnostic:{schema_id:"cartulary.harness_cleanup_diagnostic.v4",stage:"process_signal",cause:"io",errno:13}};writeSync(3,JSON.stringify(event)+String.fromCharCode(10));});
+createInterface({input:child.stdio[3]}).on("line",line=>{let event=JSON.parse(line);if(event.event==="settled") event={...(event.capture_failure ? {capture_failure:event.capture_failure}:{}),event:"failed",cause:"cleanup",diagnostic:{schema_id:"${validateHarnessCleanupDiagnostic.schemaID}",stage:"process_signal",cause:"io",errno:13}};writeSync(3,JSON.stringify(event)+String.fromCharCode(10));});
 child.on("error",()=>process.exit(12));child.on("close",()=>process.exit(12));
 `, { mode: 0o700 });
       const states = [];

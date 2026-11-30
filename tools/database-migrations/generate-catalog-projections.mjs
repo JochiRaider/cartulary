@@ -4,7 +4,7 @@ import path from "node:path";
 import { ownersByVersion } from "./owner-allocation.mjs";
 import { catalogDDLSource } from "./catalog-ddl-source.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage } from "./foreign-key-coverage.mjs";
-import { validateSchemaSync } from "../harness/contract/index.mjs";
+import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 
 const root = process.cwd();
 const migrationRoot = path.join(root, "db/migrations");

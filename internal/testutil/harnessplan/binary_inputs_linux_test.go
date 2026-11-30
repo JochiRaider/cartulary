@@ -144,12 +144,12 @@ func TestRuntimeBinaryInputsMatchTheBuildKey(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		set := members{}
+		set := planner.newMembers(0)
 		if _, err := planner.binaryInputs([]string{binary.ID}, set); err != nil {
 			t.Fatal(err)
 		}
 		inputs := map[string]bool{}
-		for index := range set {
+		for index := range set.first {
 			inputs[source.Inputs[index].Path] = true
 		}
 		held, generated := 0, 0

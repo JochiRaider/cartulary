@@ -4,7 +4,8 @@ import { closeSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { resolveRetainedArtifactIdentity, secureMkdir } from "../contract/index.mjs";
+import { secureMkdir } from "../contract/artifact-writer.mjs";
+import { resolveRetainedArtifactIdentity } from "../contract/harness-contract.mjs";
 import { runContextEnvironment } from "../contract/run-context.mjs";
 import { ProbeUsageError, loadProbes, recoverProbes, runProbes, selectProbes } from "./cache-probe.mjs";
 

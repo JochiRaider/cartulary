@@ -1,18 +1,18 @@
 import path from "node:path";
 import { redactValue } from "../contract/harness-contract.mjs";
 import { assertSchema, assertSchemaOf } from "../contract/schema-validation.mjs";
-import validateInvocation from "../contract/generated/schema-validators/validateCartularyVitestInvocationV1.cjs";
-import validateFileCheckpoint from "../contract/generated/schema-validators/validateCartularyVitestFileCheckpointV1.cjs";
-import validateDisposition from "../contract/generated/schema-validators/validateCartularyVitestInvocationDispositionV1.cjs";
-import validateFailureDetails from "../contract/generated/schema-validators/validateCartularyVitestFailureDetailsV3.cjs";
-import validateRunnerReports from "../contract/generated/schema-validators/validateCartularyVitestRunnerReportsV1.cjs";
+import validateInvocation from "../contract/generated/schema-validators/validateCartularyVitestInvocation.cjs";
+import validateFileCheckpoint from "../contract/generated/schema-validators/validateCartularyVitestFileCheckpoint.cjs";
+import validateDisposition from "../contract/generated/schema-validators/validateCartularyVitestInvocationDisposition.cjs";
+import validateFailureDetails from "../contract/generated/schema-validators/validateCartularyVitestFailureDetails.cjs";
+import validateRunnerReports from "../contract/generated/schema-validators/validateCartularyVitestRunnerReports.cjs";
 import { semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { atomicLocalFile, listLocalDirectory, readImmutableLocalFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { diagnosticFailure, normalizeVitestObservations, reconcileVitestReport } from "./vitest-observations.mjs";
 
-const fileSchema = "cartulary.vitest_file_checkpoint.v1";
-const dispositionSchema = "cartulary.vitest_invocation_disposition.v1";
+const fileSchema = validateFileCheckpoint.schemaID;
+const dispositionSchema = validateDisposition.schemaID;
 const maxArtifactBytes = 16 * 1024 * 1024;
 const maxCheckpointBytes = 2 * maxArtifactBytes;
 const fileName = (index) => `file-${index}.json`;
@@ -109,7 +109,7 @@ function assertFile(checkpoint, expected, request, index, root) {
 
 function assemble(base, files, finalComplete) {
   const details = { ...base, observations: [], failures: [], completed_files: [], final_complete: finalComplete };
-  const report = { schema_id: "cartulary.vitest_runner_reports.v1", invocation_id: base.invocation_id, run_id: base.run_id, reports: [] };
+  const report = { schema_id: validateRunnerReports.schemaID, invocation_id: base.invocation_id, run_id: base.run_id, reports: [] };
   for (const file of files) {
     details.observations.push(...file.details.observations);
     details.failures.push(...file.details.failures);
@@ -133,7 +133,7 @@ export function createVitestEvidence({ root, request, reportFile, detailsFile, r
   const context = { invocationID, runID, runnerJSON: path.relative(root, reportFile),
     stdoutLog: path.relative(root, path.join(path.dirname(reportFile), "stdout.log")),
     stderrLog: path.relative(root, path.join(path.dirname(reportFile), "stderr.log")) };
-  const raw = { schema_id: "cartulary.vitest_failure_details.v3", invocation_id: invocationID, run_id: runID,
+  const raw = { schema_id: validateFailureDetails.schemaID, invocation_id: invocationID, run_id: runID,
     run_status: "passed", generated_at: startedAt, runner_json: "", stdout_log: "", stderr_log: "",
     observations: [], failures: [], completed_files: [], final_complete: false };
   const files = [];
@@ -153,7 +153,7 @@ export function createVitestEvidence({ root, request, reportFile, detailsFile, r
       const observations = capture.observations.filter((item) => item.scope !== "run");
       const details = normalizeVitestObservations({ ...capture, observations, final_complete: false,
         run_status: observations.some((item) => item.status === "failed") ? "failed" : "passed" }, context);
-      const report = { schema_id: "cartulary.vitest_runner_reports.v1", invocation_id: invocationID, run_id: runID,
+      const report = { schema_id: validateRunnerReports.schemaID, invocation_id: invocationID, run_id: runID,
         reports: [{ project: request.project, file: request.files[index].file, report: nativeReport }] };
       const checkpoint = redactValue({ schema_id: fileSchema, ...identity, file_index: index, details, report });
       assertFile(checkpoint, identity, request, index, root);

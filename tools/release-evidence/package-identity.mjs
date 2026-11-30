@@ -1,6 +1,13 @@
 import path from "node:path";
-import { parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../harness/contract/index.mjs";
+import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
+import validateHarnessRunManifest from "../harness/contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import validateHarnessRunSummary from "../harness/contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateLocalReleaseInspection from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
+import validateLocalReleaseReceipt from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
+import { assertSchema } from "../harness/contract/schema-validation.mjs";
 
 export function readPackageJSON(root, relative, schemaID) {
   try {
@@ -16,7 +23,7 @@ export function packageRunContext(environment = process.env) {
   if (typeof root !== "string" || !path.isAbsolute(root) || typeof runID !== "string" ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(runID)) throw new Error("package requires explicit current run context");
   const runRoot = path.join(root, runID);
-  const manifest = readPackageJSON(runRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
+  const manifest = readPackageJSON(runRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
   if (manifest.run_id !== runID) throw new Error("package run identity mismatch");
   return { runRoot, manifest };
 }
@@ -29,8 +36,8 @@ export function packageReceiptRoot(environment = process.env) {
   const named = environment.RELEASE_RESULTS_DIR;
   if (named === undefined || named === "") return runRoot;
   const releaseRoot = path.resolve(named);
-  const release = readPackageJSON(releaseRoot, "run-manifest.json", "cartulary.harness_run_manifest.v4");
-  const summary = readPackageJSON(releaseRoot, "run-summary.json", "cartulary.harness_run_summary.v1");
+  const release = readPackageJSON(releaseRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
+  const summary = readPackageJSON(releaseRoot, "run-summary.json", validateHarnessRunSummary.schemaID);
   if (release.target !== "release-check" || summary.status !== "pass" || summary.target !== "release-check" ||
       release.source_digest !== manifest.source_digest) {
     throw new Error("package root is not a passing release-check of the current source");
@@ -39,7 +46,7 @@ export function packageReceiptRoot(environment = process.env) {
 }
 
 export function validatePackageReceipt(receipt) {
-  validateSchemaSync("cartulary.local_release_receipt.v1", receipt);
+  assertSchema(validateLocalReleaseReceipt, receipt);
   if (receipt.archive !== `${receipt.manifest_sha256}.tar` ||
       JSON.stringify(receipt.images.map(image => image.role)) !== JSON.stringify(["application", "postgres", "seaweedfs"])) {
     throw new Error("package receipt identity invalid");
@@ -48,15 +55,15 @@ export function validatePackageReceipt(receipt) {
 }
 
 export function readPackageReceipt(runRoot, relative = "package-release/artifacts/package.json") {
-  return validatePackageReceipt(readPackageJSON(runRoot, relative, "cartulary.local_release_receipt.v1"));
+  return validatePackageReceipt(readPackageJSON(runRoot, relative, validateLocalReleaseReceipt.schemaID));
 }
 
 export function publishPackageEvidence(runRoot, kind, value) {
   if (kind === "package") validatePackageReceipt(value);
   else if (kind === "inspection") {
-    validateSchemaSync("cartulary.local_release_inspection.v1", value);
+    assertSchema(validateLocalReleaseInspection, value);
     const { installed_without_build_toolchain: _installed, occupied_destination_rejected: _occupied, ...receipt } = value;
-    validatePackageReceipt({ ...receipt, schema_id: "cartulary.local_release_receipt.v1" });
+    validatePackageReceipt({ ...receipt, schema_id: validateLocalReleaseReceipt.schemaID });
   } else throw new Error("unknown package evidence kind");
   const bytes = `${JSON.stringify(value)}\n`;
   if (Buffer.byteLength(bytes) > 16 * 1024 * 1024) throw new Error("package evidence exceeds byte limit");

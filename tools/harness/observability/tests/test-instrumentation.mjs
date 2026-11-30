@@ -21,8 +21,23 @@ import { formatResourceScopes } from "../resource-presentation.mjs";
 import { exportRetainedObservability, headersFromFile } from "../otel-export-cli.mjs";
 import { hostClaims, processIdentity, transactAdmission } from "../../runtime/host-admission.mjs";
 import { executionRecordsDigest } from "../../runtime/execution-observations.mjs";
-import { parseStrictJSON, semanticJSONDigest } from "../../contract/index.mjs";
+import { semanticJSONDigest } from "../../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { createResourceAccumulator } from "../resource-accumulator.mjs";
+import validateFixtureReport from "../../contract/generated/schema-validators/validateCartularyFixtureReport.cjs";
+import validateHarnessCleanupResults from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
+import validateHarnessContractEvidence from "../../contract/generated/schema-validators/validateCartularyHarnessContractEvidence.cjs";
+import validateHarnessExecutionIndex from "../../contract/generated/schema-validators/validateCartularyHarnessExecutionIndex.cjs";
+import validateHarnessInvocationEnvelope from "../../contract/generated/schema-validators/validateCartularyHarnessInvocationEnvelope.cjs";
+import validateHarnessPostgresCheckpoints from "../../contract/generated/schema-validators/validateCartularyHarnessPostgresCheckpoints.cjs";
+import validateHarnessResourceIndex from "../../contract/generated/schema-validators/validateCartularyHarnessResourceIndex.cjs";
+import validateHarnessResourceSample from "../../contract/generated/schema-validators/validateCartularyHarnessResourceSample.cjs";
+import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateHarnessTargetSummary from "../../contract/generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
+import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import validateHarnessUnitResult from "../../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
+import { runManifest } from "../../test-support/run-documents.mjs";
 
 test("strict JSON retains prototype-named members for closed schema rejection", () => {
   for (const text of [
@@ -101,11 +116,11 @@ test("queue time changes the dependency path; overlapping wall time is a union",
 
 function retainedSamples(t, records) {
   const dir = temporary(t), bytes = records.map((record, index) => JSON.stringify({
-    schema_id: "cartulary.harness_resource_sample.v2", seq: index + 1, segment: 0,
+    schema_id: validateHarnessResourceSample.schemaID, seq: index + 1, segment: 0,
     scope: "process", scope_ref: "process:1", identity_digest: digest, availability: "available", ...record,
   })).join("\n") + "\n";
   const identity = { run_id: "synthetic", source_digest: digest, graph_digest: digest, policy_digest: digest };
-  const index = { schema_id: "cartulary.harness_resource_index.v3", ...identity,
+  const index = { schema_id: validateHarnessResourceIndex.schemaID, ...identity,
     status: "complete", clock: "graph_process_monotonic", coverage: "observed_partial",
     samples: records.length, sample_bytes: Buffer.byteLength(bytes), sample_digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
     omitted_observations: 0, discovery_truncations: 0, failed_sweeps: 0, sweeps: records.length,
@@ -232,27 +247,21 @@ test("retained validation reconstructs path and target fields and rejects tamper
     ["eligible", 0], ["wait_started", 0, started], ["wait_ended", 2, ended],
     ["admitted", 2], ["started", 2], ["completed", 9],
     ["cleanup_started", 9], ["cleanup_completed", 10], ["run_completed", 10],
-  ].map(([event, monotonic_ms, extra = {}], index) => ({ schema_id: "cartulary.harness_unit_event.v5",
+  ].map(([event, monotonic_ms, extra = {}], index) => ({ schema_id: validateHarnessUnitEvent.schemaID,
     seq: index + 1, monotonic_ms, event, unit_id: /^(run_|cleanup_)/u.test(event) ? "harness:run" : "a",
     status: ["completed", "run_completed", "cleanup_completed"].includes(event) ? "passed" : "running",
     needs: [], resource_claims: /^(run_|cleanup_)/u.test(event) ? {} : { cpu: 1, process: 1 }, service_dependencies: [], ...extra }));
-  const capability = { schema_id: "cartulary.harness_capability_snapshot.v2", cpu_tokens: 2, memory_bytes: 1024,
-    process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,
-    writable_volume: true, port_lanes: 1, services: {}, sources: {}, snapshot_digest: digest };
-  const manifest = { schema_id: "cartulary.harness_run_manifest.v4", run_id: "synthetic", target: "test-slice",
-    command_id: "cartulary.harness.command.test_slice.v2", declared_inputs: {}, source_commit: "a".repeat(40), source_state: "dirty",
-    source_digest: digest, toolchain_digest: digest, system_digest: digest, graph_digest: digest, capability_snapshot: capability, go_worker_budget: 2,
-    cache_mode: "off", read_boundary: "enforced", instrumentation: { mode: "basic", policy_digest: digest }, started_at: "2026-10-09T00:00:00.000Z" };
+  const manifest = runManifest({ run_id: "synthetic", target: "test-slice", command_id: "cartulary.harness.command.test_slice.v2", instrumentation: { mode: "basic", policy_digest: digest } });
   const timing = { setup_ms: 2, fixture_ms: 0, execution_ms: 7, collation_ms: 0, wrapper_ms: 1, unattributed_ms: 0, resource_blocking_ms: 0, process_count: 1 };
-  const summary = { schema_id: "cartulary.harness_run_summary.v1", run_id: "synthetic", target: "test-slice", status: "pass",
+  const summary = { schema_id: validateHarnessRunSummary.schemaID, run_id: "synthetic", target: "test-slice", status: "pass",
     failure_class: null, failure_reason: null, unit_counts: { total: 1, passed: 1, failed: 0, skipped: 0, cancelled: 0 },
     wall_duration_ms: 10, critical_path: ["a"], actual_dependency_critical_path_ms: 9, timing_accounting: timing,
     resource_pressure: {
       requested_capacity: { browser_stack: 0, cpu: 1, io: 0, memory_mb: 0, object_store: 0, port_lane: 0, postgres: 0, process: 1, service_stack: 0, volume: 0 },
       resolved_capacity: { browser_stack: 1, cpu: 2, io: 1, memory_mb: 1, object_store: 1, port_lane: 1, postgres: 1, process: 2, service_stack: 1, volume: 1 },
       peak_use: { cpu: 1, process: 1 }, saturation_ms: {}, wait_events: 1, blocked_units: [], resource_holders: [],
-    }, cache: {}, contract_evidence: { schema_id: "cartulary.harness_contract_evidence.v1", record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 }, artifact_refs: ["target-summaries/test-slice.json"] };
-  const target = { schema_id: "cartulary.harness_target_summary.v1", target: "test-slice", command_id: manifest.command_id,
+    }, cache: {}, contract_evidence: { schema_id: validateHarnessContractEvidence.schemaID, record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 }, artifact_refs: ["target-summaries/test-slice.json"] };
+  const target = { schema_id: validateHarnessTargetSummary.schemaID, target: "test-slice", command_id: manifest.command_id,
     status: "pass", failure_class: null, failure_reason: null, workload_digest: digest, unit_ids: ["a"],
     inclusive_wall_ms: 7, exclusive_wall_ms: 7, actual_dependency_critical_path_ms: 9,
     timing_accounting: { ...timing, setup_ms: 0, wrapper_ms: 0 }, children: [], evidence_refs: [] };
@@ -263,7 +272,7 @@ test("retained validation reconstructs path and target fields and rejects tamper
   const records = [{ kind: "activity", local_start_ms: null, local_end_ms: null, anchors: [], ref: "activity:example", activity: "report_parse", unit_id: "a", invocation_id: null,
     allocation_ref: null, clock: "node_monotonic", clock_identity: "clock:example", resolution_ms: 0.000001, duration_ms: 5,
     availability: "available", outcome: "failed" }];
-  atomicLocalFile(path.join(dir, "diagnostics/execution-index.json"), JSON.stringify({ schema_id: "cartulary.harness_execution_index.v7", host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null,
+  atomicLocalFile(path.join(dir, "diagnostics/execution-index.json"), JSON.stringify({ schema_id: validateHarnessExecutionIndex.schemaID, host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null,
     run_id: manifest.run_id, source_digest: digest, graph_digest: digest, policy_digest: digest, status: "complete", omitted_records: 0,
     omitted_refs: [], records, records_digest: executionRecordsDigest(records) }));
   await validateCanonicalRun(dir);
@@ -348,7 +357,7 @@ test("retained validation reconstructs path and target fields and rejects tamper
   assert.deepEqual(await new Promise((resolve, reject) => { isolated.once("message", resolve); isolated.once("error", reject); }), { duration: 9, traversals: 4, artifactExit: 0 });
 
   const envelopeFile = path.join(dir, "diagnostics/invocation-envelope.json");
-  const envelope = { schema_id: "cartulary.harness_invocation_envelope.v2",
+  const envelope = { schema_id: validateHarnessInvocationEnvelope.schemaID,
     run_id: "synthetic", source_digest: digest, graph_digest: digest,
     invocation_digest: null, boundary: "graph_main_entry_to_pre_scan", clock: "graph_process_monotonic", canonical_ref: "unit-events.ndjson",
     intervals: [{ phase: "configuration_catalog", start_ms: 0, end_ms: 2 }],
@@ -448,8 +457,8 @@ test("instrumentation schemas validate without loading the runtime AJV compiler"
     import(workerData.contract).then(({ validateSchemaSync }) => {
       const policy = JSON.parse(require('node:fs').readFileSync(new URL(workerData.policy), 'utf8'));
       validateSchemaSync(policy.schema_id, policy);
-      validateSchemaSync('cartulary.harness_resource_sample.v2', {
-        schema_id: 'cartulary.harness_resource_sample.v2', seq: 1, elapsed_ms: 0, segment: 0,
+      validateSchemaSync("${validateHarnessResourceSample.schemaID}", {
+        schema_id: "${validateHarnessResourceSample.schemaID}", seq: 1, elapsed_ms: 0, segment: 0,
         scope: 'guest_context', scope_ref: 'guest:cpu', identity_digest: null,
         availability: 'unsupported', metrics: {},
       });
@@ -461,7 +470,7 @@ test("instrumentation schemas validate without loading the runtime AJV compiler"
       parentPort.postMessage('validated');
     });
   `, { eval: true, workerData: {
-    contract: new URL("../../contract/index.mjs", import.meta.url).href,
+    contract: new URL("../../contract/schema-registry.mjs", import.meta.url).href,
     policy: new URL("../../../harness_instrumentation_policy.json", import.meta.url).href,
   } });
   t.after(() => worker.terminate());
@@ -606,10 +615,10 @@ test("complete observability rejects duplicate, unsafe and incomplete evidence a
   const { checkRetainedObservability } = await import("../retained-checks.mjs");
   const { buildCompleteEvidence, loadFixtureIdentity, persistEvidence, writeEvidenceFile } = await import("./retained-fixture.mjs");
   for (const mutation of [
-    (dir, f) => writeEvidenceFile(dir, "cleanup-results.json", { schema_id: "cartulary.harness_cleanup_results.v2", run_id: f.manifest.run_id, results: [] }),
+    (dir, f) => writeEvidenceFile(dir, "cleanup-results.json", { schema_id: validateHarnessCleanupResults.schemaID, run_id: f.manifest.run_id, results: [] }),
     (dir, f) => writeEvidenceFile(dir, "plan.json", { ...f.plan, graph: { ...f.plan.graph, units: [...f.plan.graph.units, ...f.plan.graph.units] } }),
     (dir, f) => { rmSync(path.join(dir, "unit-results/a.json")); symlinkSync("/dev/null", path.join(dir, "unit-results/a.json")); },
-    (dir, f) => writeEvidenceFile(dir, "unit-results/a.json", { schema_id: "cartulary.harness_unit_result.v1", unit_id: "a", semantic_digest: f.plan.graph.units[0].semantic_digest,
+    (dir, f) => writeEvidenceFile(dir, "unit-results/a.json", { schema_id: validateHarnessUnitResult.schemaID, unit_id: "a", semantic_digest: f.plan.graph.units[0].semantic_digest,
       status: "failed", exit_code: 1, signal: null, failure_class: "harness", failure_reason: "tool_diagnostic_failure", evidence_outputs: [], missing_outputs: [] }),
   ]) {
     const dir = mkdtempSync(path.join(os.tmpdir(), "cartulary-invalid-evidence-"));
@@ -638,7 +647,7 @@ test("fixture explanation preserves JSON filters, exact invocation and secure re
   const result = invoke("--json", "--fixture-threshold-ms", "17", "--fixture-top", "2");
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout);
-  assert.equal(report.schema_id, "cartulary.fixture_report.v1");
+  assert.equal(report.schema_id, validateFixtureReport.schemaID);
   assert.equal(report.run_id, path.basename(dir));
   assert.equal(report.threshold_ms, 17);
   assert.deepEqual(fs.readdirSync(dir, { recursive: true }).sort(), before);
@@ -683,13 +692,13 @@ test("a failed run's explanation repeats what the read boundary said about its u
 
 test("a run's explanation lists the service startups that needed more than one attempt", async (t) => {
   const { buildCompleteEvidence, loadFixtureIdentity, persistEvidence } = await import("./retained-fixture.mjs");
-  const { validateSchemaSync } = await import("../../contract/index.mjs");
+  const { validateSchemaSync } = await import("../../contract/schema-registry.mjs");
   const script = path.resolve(import.meta.dirname, "../../diagnostics/explain-run-cli.mjs");
   const explain = (section) => {
     const dir = temporary(t);
     const evidence = buildCompleteEvidence({ runID: path.basename(dir), identity: loadFixtureIdentity() });
     if (section) evidence.files["run-summary.json"].service_startups = section;
-    validateSchemaSync("cartulary.harness_run_summary.v1", evidence.files["run-summary.json"]);
+    assertSchema(validateHarnessRunSummary, evidence.files["run-summary.json"]);
     persistEvidence(dir, evidence);
     const result = spawnSync(process.execPath, [script, "--results-dir", dir], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
@@ -712,7 +721,7 @@ test("a run's explanation lists the service startups that needed more than one a
   for (const invalid of [{ retried: 0, startups: [], omitted: 0 }, { retried: 1, omitted: 0 },
     { retried: 1, omitted: 0, startups: [{ service: "redis", suite_id: "s", attempts: 2, first_attempt: "x", scope_ref: scope("s") }] },
     { retried: 1, omitted: 0, startups: [{ service: "postgres", suite_id: "s", attempts: 1, first_attempt: "x", scope_ref: scope("s") }] }])
-    assert.throws(() => validateSchemaSync("cartulary.harness_run_summary.v1", { ...summary, service_startups: invalid }));
+    assert.throws(() => assertSchema(validateHarnessRunSummary, { ...summary, service_startups: invalid }));
 });
 
 test("complete retained evidence rejects altered plan preimages independently of qualification", async (t) => {
@@ -768,7 +777,7 @@ test("optional completeness is reported independently while every published reco
         writeEvidenceFile(dir, "diagnostics/resource-index.json", index);
         if (status !== "collector_failed") atomicLocalFile(path.join(dir, "diagnostics/resource-samples.ndjson"), readFileSync(path.join(sampled.dir, "diagnostics/resource-samples.ndjson")));
         writeEvidenceFile(dir, "diagnostics/execution-index.json", {
-          schema_id: "cartulary.harness_execution_index.v7", host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null,
+          schema_id: validateHarnessExecutionIndex.schemaID, host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null,
           run_id: f.manifest.run_id, source_digest: f.manifest.source_digest, graph_digest: f.manifest.graph_digest,
           policy_digest: f.manifest.instrumentation.policy_digest, status: "partial", omitted_records: 1,
           omitted_refs: [], records: [], records_digest: executionRecordsDigest([]),
@@ -801,7 +810,7 @@ test("prelaunch absence is explainable while dispatched or malformed required ev
   const target = JSON.parse(readFileSync(path.join(dir, "target-summaries/test-slice.json")));
   Object.assign(target, { status: "fail", failure_class: "infra", failure_reason: "resource_conflict", evidence_refs: [output, "unit-results/a.json"] });
   Object.assign(f.summary, { status: "fail", failure_class: "infra", failure_reason: "resource_conflict", unit_counts: { total: 1, passed: 0, failed: 1, skipped: 0, cancelled: 0 } });
-  const result = { schema_id: "cartulary.harness_unit_result.v1", unit_id: "a", semantic_digest: digest, status: "failed", exit_code: null, signal: null, failure_class: "infra", failure_reason: "resource_conflict", evidence_outputs: [output, "unit-results/a.json"], missing_outputs: [] };
+  const result = { schema_id: validateHarnessUnitResult.schemaID, unit_id: "a", semantic_digest: digest, status: "failed", exit_code: null, signal: null, failure_class: "infra", failure_reason: "resource_conflict", evidence_outputs: [output, "unit-results/a.json"], missing_outputs: [] };
   write("unit-results/a.json", result); write("run-summary.json", f.summary); write("target-summaries/test-slice.json", target);
   const events = f.events.map((event) => structuredClone(event));
   const terminal = events.find((event) => event.event === "completed");
@@ -827,7 +836,7 @@ test("checkpoint generations retain independent clocks and exact completeness", 
   const { buildReaderEvidence, loadFixtureIdentity, persistEvidence } = await import("./retained-fixture.mjs");
   const dir = temporary(t), f = buildReaderEvidence({ runID: path.basename(dir), ...loadFixtureIdentity() }); persistEvidence(dir, f);
   const checkpoint = {
-    schema_id: "cartulary.harness_postgres_checkpoints.v2", run_id: f.manifest.run_id,
+    schema_id: validateHarnessPostgresCheckpoints.schemaID, run_id: f.manifest.run_id,
     source_digest: f.manifest.source_digest, graph_digest: f.manifest.graph_digest,
     policy_digest: f.manifest.instrumentation.policy_digest, clock: "owned_service_start",
     status: "observed", services: 2, unavailable: 0, unavailable_causes: [], truncated: false,

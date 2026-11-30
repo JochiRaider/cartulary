@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.test_family_manifest.v15",
+  "schema_id": "cartulary.test_family_manifest.v16",
   "owner_id": "module.revisions",
   "rows": [
     {
@@ -2397,7 +2397,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "whole_repository"
     },
     {
       "row_id": "module.revisions.support_unit.conflict_field_catalog_guards_51f2a6b3c4",
@@ -2590,7 +2591,8 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "reuse_exception": "whole_repository"
     },
     {
       "row_id": "module.revisions.unit.decode_stored_target_requires_exact_positive_int_ce58cbde3a",

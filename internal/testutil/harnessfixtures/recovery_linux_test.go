@@ -16,6 +16,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 )
@@ -422,7 +423,7 @@ func testOwnedLeaseWithoutStartupEnvironment(t *testing.T) {
 			runtime, root, run := runtimeFixture(t)
 			file := filepath.Join(runtime.Root, "suite", "suite-lease.json")
 			lease := leaseproof.Lease{
-				SchemaID: "cartulary.test_services.lease.v3", LeaseID: "original-lease", SuiteID: "original-suite",
+				SchemaID: testserviceslease.ID, LeaseID: "original-lease", SuiteID: "original-suite",
 				RunID: runtime.RunID, RunRoot: run, ResultRoot: filepath.Dir(run), Target: "check",
 				Mode: "owned", OwnershipMode: "owned", OwnerPID: os.Getpid(), CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
 				CleanupState: "not_started", ProofLabels: map[string]string{}, ProofPrefixes: map[string]string{},

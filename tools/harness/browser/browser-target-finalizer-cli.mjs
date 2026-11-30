@@ -6,15 +6,11 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import {
-  primaryPublicFailure,
-  parseStrictJSON,
-  readRetainedArtifactBytes,
-  publicExitCodeForFailure,
-  secureMkdir,
-  secureWriteFile,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { secureMkdir, secureWriteFile } from "../contract/artifact-writer.mjs";
+import { primaryPublicFailure, publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import {
   groupRowsByPerformanceFixture,
   validateProfileMeasurementObservation,
@@ -35,6 +31,9 @@ import { loadTestCatalog } from "../test-catalog/index.mjs";
 import { readBrowserUnitResult, readUnlaunchedBrowserFailures } from "./browser-target-outcomes.mjs";
 import { CommandFailure, reportCommandFailure } from "../runtime/command-failure.mjs";
 import { readRendererEvidence } from "./renderer-attachment.mjs";
+import validateBrowserGroupResult from "../contract/generated/schema-validators/validateCartularyBrowserGroupResult.cjs";
+import validateBrowserTargetResult from "../contract/generated/schema-validators/validateCartularyBrowserTargetResult.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "../../..");
@@ -98,7 +97,7 @@ function groupResult(base, groupID, target) {
   }
   const file = path.join(base, relative);
   const result = parseStrictJSON(bytes.toString("utf8"));
-  validateSchemaSync("cartulary.browser_group_result.v12", result);
+  assertSchema(validateBrowserGroupResult, result);
   if (result.group_id !== groupID || result.target_id !== target) throw new Error("browser group result identity mismatch");
   const renderer = readRendererEvidence(base, result, process.env.CARTULARY_TEST_RUN_ID);
   return {
@@ -382,7 +381,7 @@ async function writeTargetResult(base, options, groups, outcomes) {
     sessionsByID.set(group.result.browser_session_id, session);
   }
   const payload = {
-    schema_id: "cartulary.browser_target_result.v9",
+    schema_id: validateBrowserTargetResult.schemaID,
     target_id: options.target,
     status:
       groups.every((group) => group.result.status === "pass") &&

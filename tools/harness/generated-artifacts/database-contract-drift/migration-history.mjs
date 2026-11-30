@@ -14,8 +14,9 @@ import {
   requireSchemaID,
   requireString,
 } from "../../contract/json-shape.mjs";
+import validateMigrationHistoryManifest from "../../contract/generated/schema-validators/validateCartularyMigrationHistoryManifest.cjs";
 
-const migrationHistorySchemaID = "cartulary.migration_history_manifest.v1";
+const migrationHistorySchemaID = validateMigrationHistoryManifest.schemaID;
 
 const manifestKeys = new Set([
   "schema_id",

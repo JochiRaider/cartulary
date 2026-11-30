@@ -1,11 +1,12 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { atomicLocalFile } from "../../runtime/secure-local-files.mjs";
+import validateHarnessMeasurementTrace from "../../contract/generated/schema-validators/validateCartularyHarnessMeasurementTrace.cjs";
 
 // Test data only: deliberately does not share validation or serialization logic
 // with the reader. Fault fixtures may publish malformed records for rejection.
 export function publishMeasurementFixture(root, identity, measurement) {
-  const schema_id = "cartulary.harness_measurement_trace.v1";
+  const schema_id = validateHarnessMeasurementTrace.schemaID;
   const { samples, ...raw } = measurement;
   const { attempt_id, run_id, source_digest, plan_digest } = identity;
   const records = [{ schema_id, kind: "header", attempt_id, run_id, source_digest, plan_digest },

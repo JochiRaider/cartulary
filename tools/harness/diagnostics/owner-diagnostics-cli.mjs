@@ -4,7 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { buildOwnerTaskGuide } from "./owner-diagnostics.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));

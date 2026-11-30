@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawnSync } from "../workspace/child-process.mjs";
 import { pathToFileURL } from "node:url";
 
-import { redactString } from "../contract/index.mjs";
+import { redactString } from "../contract/harness-contract.mjs";
 import { stageBrowserTrust } from "./browser-trust.mjs";
 import { validateRendererProof, removeOwnedRenderer } from "../runtime/owned-renderer.mjs";
 import { CommandFailure } from "../runtime/command-failure.mjs";
@@ -11,6 +11,7 @@ import { invocationContainerParent, verifyInvocationContainer } from "../runtime
 
 import { resolvePlaywrightPackages } from "../readiness/playwright-packages.mjs";
 import { loadVisualRendererProfile, verifyRendererFonts, validateRendererAttestation, sha256 } from "./visual-renderer-profile.mjs";
+import validateFrontendVisualRendererAttestation from "../contract/generated/schema-validators/validateCartularyFrontendVisualRendererAttestation.cjs";
 export { loadVisualRendererProfile, visualRendererProfilePath } from "./visual-renderer-profile.mjs";
 export const visualRendererEnvironmentKeys = Object.freeze([
   "CARTULARY_VISUAL_RENDERER_ATTESTED",
@@ -248,7 +249,7 @@ export async function startVisualRendererLease({ root, environment, diagnostics 
       failure.rendererState = state;
       throw failure;
     }
-    const attestation = validateRendererAttestation({ schema_id: "cartulary.frontend_visual_renderer_attestation.v1", profile, observed: {
+    const attestation = validateRendererAttestation({ schema_id: validateFrontendVisualRendererAttestation.schemaID, profile, observed: {
       ...image, playwright_version: observed.playwright, core_version: observed.core, chromium_revision: observed.revision, chromium_version: browserVersion,
       font_manifest_sha256: sha256(fonts.manifestBytes), font_files: fonts.files,
     } }, profile, fonts.files);

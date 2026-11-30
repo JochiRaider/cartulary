@@ -124,7 +124,7 @@ const {
   requiredRecipeBackingScripts,
   workGraphRuntimeSource,
 } = await import(pathToFileURL(path.join(root, "tools/harness/generated-artifacts/task-surface/index.mjs")));
-assert.equal(manifest.schema_id, "cartulary.task_surface_manifest.v16", "task surface schema must be v16");
+assert.equal(manifest.schema_id, "cartulary.task_surface_manifest.v17", "task surface schema must be v17");
 assert.deepEqual(
   manifest.global_inputs.map((input) => input.name),
   ["CARTULARY_MACHINE_CACHE_DIR", "GO_CACHE_DIR", "GO_MOD_CACHE_DIR", "GO_TMP_DIR", "CARTULARY_HARNESS_SCRATCH_ROOT"],

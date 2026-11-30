@@ -2,13 +2,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { repoRoot, validateSchemaSync } from '../../contract/index.mjs';
+import { repoRoot } from "../../contract/harness-contract.mjs";
 import { buildEvidenceUnit, buildReaderEvidence, persistEvidence } from '../../observability/tests/retained-fixture.mjs';
 import { outputContext, targetSummary, stepSummary, instant } from './summary-fixtures.mjs';
 import { spawn } from 'node:child_process';
 import { loadServiceJournalEvents } from '../../services/journal-reader.mjs';
 import { readImmutableLocalFile, readReplacedLocalFile } from '../../runtime/secure-local-files.mjs';
 import { validFindings, malformedFindings, startupFailure } from './diagnostic-fixtures.mjs';
+import validateHarnessTargetSummary from "../../contract/generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
+import validateHarnessUnitResult from "../../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import validateSameRunHelperArtifactRef from "../../contract/generated/schema-validators/validateCartularySameRunHelperArtifactRef.cjs";
+import validateTestServicesJournalEvent from "../../contract/generated/schema-validators/validateCartularyTestServicesJournalEvent.cjs";
+import validateTestTargetSummary from "../../contract/generated/schema-validators/validateCartularyTestTargetSummary.cjs";
+import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 function assertExit(result, status = 0) { assert.equal(result.status, status, result.output); return result.output; }
 const resolveArtifact = (ref) => path.isAbsolute(ref) ? ref : path.join(repoRoot, ref);
 test('current finalizer child failure replaces the generic shell failure', (t) => {
@@ -110,7 +117,7 @@ test('missing run and summary-group evidence exits with artifact failure', (t) =
 });
 test('service journals are read while another process appends to them', async (t) => {
     const c = outputContext(t);
-    const record = (seq) => JSON.stringify({ schema_id: 'cartulary.test_services.journal_event.v3', producer_id: 'fixture-append', seq, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'other', bucket: 'service_wait', label: 'append', start_time: instant(1000), end_time: instant(2000), duration_ms: 1, status: 'pass' } }) + '\n';
+    const record = (seq) => JSON.stringify({ schema_id: validateTestServicesJournalEvent.schemaID, producer_id: 'fixture-append', seq, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'other', bucket: 'service_wait', label: 'append', start_time: instant(1000), end_time: instant(2000), duration_ms: 1, status: 'pass' } }) + '\n';
     const initial = 5000;
     const file = c.write('_shared/test-services/suite/journals/other/fixture-append.ndjson', Array.from({ length: initial }, (_, i) => record(i + 1)).join(''));
     // Another unit's fixture appends complete records while this process reads.
@@ -166,7 +173,7 @@ test('a replaced artifact is read whole while another process replaces it', asyn
 test('a target summary reads only its own target\'s service journals', (t) => {
     const c = outputContext(t);
     c.write('own/pass/step-summary.json', stepSummary({ target: 'own' }));
-    const span = (target, producer) => JSON.stringify({ schema_id: 'cartulary.test_services.journal_event.v3', producer_id: producer, seq: 1, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target, bucket: 'service_wait', label: 'start', start_time: instant(1000), end_time: instant(2000), duration_ms: 1000, status: 'pass' } }) + '\n';
+    const span = (target, producer) => JSON.stringify({ schema_id: validateTestServicesJournalEvent.schemaID, producer_id: producer, seq: 1, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target, bucket: 'service_wait', label: 'start', start_time: instant(1000), end_time: instant(2000), duration_ms: 1000, status: 'pass' } }) + '\n';
     c.write('_shared/test-services/suite/journals/own/fixture-own.ndjson', span('own', 'fixture-own'));
     // Another target's journal is corrupt, and one more predates target directories.
     c.write('_shared/test-services/suite/journals/other/fixture-other.ndjson', '{"seq":1,"seq":2}\n');
@@ -183,7 +190,7 @@ test('a target summary reads only its own target\'s service journals', (t) => {
 test('failed infrastructure timing rejects otherwise passing tests; scheduled retry remains nonterminal', (t) => {
     const c = outputContext(t);
     c.write('infra/pass/step-summary.json', stepSummary({ target: 'infra' }));
-    const event = { schema_id: 'cartulary.test_services.journal_event.v3', producer_id: 'fixture-infra', seq: 1, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'infra', bucket: 'service_wait', label: 'test-services start object-store', start_time: instant(1000), end_time: instant(2000), duration_ms: 1000, status: 'fail' } };
+    const event = { schema_id: validateTestServicesJournalEvent.schemaID, producer_id: 'fixture-infra', seq: 1, type: 'timing-span', timestamp: instant(2000), pid: 100, details: { target: 'infra', bucket: 'service_wait', label: 'test-services start object-store', start_time: instant(1000), end_time: instant(2000), duration_ms: 1000, status: 'fail' } };
     c.write('_shared/test-services/suite/journals/infra/fixture-infra.ndjson', JSON.stringify(event) + '\n');
     assertExit(c.output(['target-summary', 'infra', 'pass']));
     let s = c.read('infra/target-summary.json');
@@ -210,7 +217,7 @@ test('child publication preserves own and inclusive counts, detail selection and
     assert.match(quiet, /\[ARTIFACTS\]/);
     const parent = c.read('parent/target-summary.json');
     assert.equal(parent.kind, 'aggregate');
-    assert.equal(parent.schema_id, 'cartulary.test_target_summary.v4');
+    assert.equal(parent.schema_id, validateTestTargetSummary.schemaID);
     assert.equal(parent.duration_ms, undefined);
     assert.match(parent.own.artifacts.timing_json, /target-timing.json$/);
     assert.equal(parent.own.accounting_modes.actual, 1);
@@ -258,7 +265,7 @@ for (const source of ['explicit', 'child', 'scheduler'])
         const skipped = { target: 'later', work_unit: 'later-work', reason: 'schedule_stopped_after_failure', failed_dependency: 'failed' };
         let args = ['--skipped-after-failure', 'later', '--failed-dependency', 'failed'];
         if (source === 'child') {
-            c.write('source/target-summary.json', { schema_id: 'cartulary.test_target_summary.v4', target: 'source', status: 'fail', children: { skipped: [skipped] } });
+            c.write('source/target-summary.json', { schema_id: validateTestTargetSummary.schemaID, target: 'source', status: 'fail', children: { skipped: [skipped] } });
             args = ['--skipped-from-child', 'source'];
         }
         if (source === 'scheduler') {
@@ -296,13 +303,13 @@ test('missing and status-only children reject, while scheduler-only failures nam
 test('same-run helper evidence is digest-bound and later child summaries exclude parent artifacts', (t) => {
     const c = outputContext(t);
     assertExit(c.step('helper-target', ['bash', '-c', 'echo "helper stdout"; echo "helper stderr" >&2'], { CARTULARY_TEST_TARGET: 'helper-target' }));
-    c.write('target-summaries/helper-target.json', { schema_id: 'cartulary.harness_target_summary.v1', target: 'helper-target', status: 'pass' });
+    c.write('target-summaries/helper-target.json', { schema_id: validateHarnessTargetSummary.schemaID, target: 'helper-target', status: 'pass' });
     assertExit(c.output(['run-summary', 'check', 'pass', '1', '1', '-', '--helper-units', 'helper-target', '--completed-helper-units', 'helper-target']));
     const s = c.read('run-summary.json');
     const ref = s.helper_units.same_run_artifact_refs[0];
     assert.equal(s.helper_units.artifacts[0].same_run_output_digest_sha256, ref.output_digest_sha256);
     const artifact = JSON.parse(fs.readFileSync(resolveArtifact(ref.artifact), 'utf8'));
-    validateSchemaSync('cartulary.same_run_helper_artifact_ref.v2', artifact);
+    assertSchema(validateSameRunHelperArtifactRef, artifact);
     assert.equal(artifact.reuse_scope, 'same_run_only');
     assert.equal(artifact.accounting_mode, 'helper_reused');
     assert.equal(artifact.scheduler_reused, false);
@@ -315,7 +322,7 @@ test('same-run helper evidence is digest-bound and later child summaries exclude
 });
 test('tool-only finalizer diagnostics expose actions, children, logs and absent reports', (t) => {
     const c = outputContext(t);
-    c.write('agent-finalize/tool-run-summary.json', { schema_id: 'cartulary.tool_run_summary.v5', target: 'agent-finalize', status: 'pass', exit_code: 0, duration_ms: 1200, output_mode: 'summary', run_root: c.run, summary_artifacts: [], log_artifacts: [], counts: { tests: 0, failed: 0 }, failure_class: null, failure_reason: null, failures: [] });
+    c.write('agent-finalize/tool-run-summary.json', { schema_id: validateToolRunSummary.schemaID, target: 'agent-finalize', status: 'pass', exit_code: 0, duration_ms: 1200, output_mode: 'summary', run_root: c.run, summary_artifacts: [], log_artifacts: [], counts: { tests: 0, failed: 0 }, failure_class: null, failure_reason: null, failures: [] });
     assert.match(assertExit(c.explain()), /\[FINALIZE\] missing/);
     const log = c.write('agent-finalize/agent-finalize/stdout.log', 'finalize child stdout\n');
     c.write('agent-finalize/finalize-summary.json', { target: 'agent-finalize', status: 'pass', results_dir_status: 'valid', generated: { status: 'unchanged', updated_file_count: 0 }, run_checks: { status: 'pass' }, actions: [{ action_id: 'generated_structure_refresh', status: 'pass', execution_state: 'executed', duration_ms: 1200, cache: { state: 'miss', reason_code: 'cache_record_missing' }, substeps: [{ id: 'generate', target: 'generate', status: 'pass', summary_json: 'none', stdout_log: log, stderr_log: null }] }], failures: [] });
@@ -330,7 +337,7 @@ test('canonical reader diagnostics use the shared fixture and reject unknown gen
     const c = outputContext(t);
     const fixture = buildReaderEvidence({ runID: 'run', target: 'sample', commandID: 'cartulary.harness.command.sample.v1', units: [buildEvidenceUnit('row:sample')], outcomes: { 'row:sample': 'failed' } });
     persistEvidence(c.run, fixture);
-    c.write('unit-results/row-sample.json', { schema_id: 'cartulary.harness_unit_result.v1', unit_id: 'row:sample', semantic_digest: `sha256:${'b'.repeat(64)}`, status: 'failed', exit_code: 1, signal: null, failure_class: 'product', failure_reason: 'test_assertion_failure', evidence_outputs: [], missing_outputs: [] });
+    c.write('unit-results/row-sample.json', { schema_id: validateHarnessUnitResult.schemaID, unit_id: 'row:sample', semantic_digest: `sha256:${'b'.repeat(64)}`, status: 'failed', exit_code: 1, signal: null, failure_class: 'product', failure_reason: 'test_assertion_failure', evidence_outputs: [], missing_outputs: [] });
     const summary = assertExit(c.explain(['--target', 'sample']));
     assert.match(summary, /units=1/);
     assert.match(summary, /\[TARGET\] sample status=fail failure_class=product units=1/);
@@ -352,7 +359,7 @@ test('canonical reader diagnostics use the shared fixture and reject unknown gen
 test('owned and service cleanup observations publish the disjoint teardown window and failure', (t) => {
  const c=outputContext(t);const target='browser-e2e-webserver-backed';
  for(const [start,end,label] of [[0,1100,'owned'],[500,1500,'overlap'],[1800,2100,'remove-root']]) assertExit(c.output(['timing-span'],{CARTULARY_TEST_TARGET:target,CARTULARY_TIMING_BUCKET:'teardown',CARTULARY_TIMING_LABEL:label,CARTULARY_TIMING_START_TIME:instant(start),CARTULARY_TIMING_END_TIME:instant(end),CARTULARY_TIMING_DURATION_MS:String(end-start)}));
- c.write(`_shared/test-services/suite/journals/${target}/fixture-cleanup.ndjson`,JSON.stringify({schema_id:'cartulary.test_services.journal_event.v3',producer_id:'fixture-cleanup',seq:1,type:'timing-span',timestamp:instant(1800),pid:100,details:{target,bucket:'teardown',label:'failed service cleanup',start_time:instant(1100),end_time:instant(1800),duration_ms:700,status:'fail'}})+'\n');
+ c.write(`_shared/test-services/suite/journals/${target}/fixture-cleanup.ndjson`,JSON.stringify({schema_id:validateTestServicesJournalEvent.schemaID,producer_id:'fixture-cleanup',seq:1,type:'timing-span',timestamp:instant(1800),pid:100,details:{target,bucket:'teardown',label:'failed service cleanup',start_time:instant(1100),end_time:instant(1800),duration_ms:700,status:'fail'}})+'\n');
  assertExit(c.output(['target-summary',target,'pass']));const s=c.read(`${target}/target-summary.json`);const timing=c.read(`${target}/target-timing.json`);
  assert.equal(s.status,'fail');assert.equal(s.failure_class,'artifact');assert.equal(s.failure_classes.artifact,1);assert.equal(s.own.counts.non_test_failed,1);assert.equal(s.totals.teardown_status,'fail');assert.equal(s.totals.teardown_failures[0].label,'failed service cleanup');assert.equal(s.totals.timing_failures[0].bucket,'teardown');
  for(const key of ['wall_duration_ms','critical_path_wall_duration_ms','teardown_duration_ms'])assert.equal(s.totals[key],2100);

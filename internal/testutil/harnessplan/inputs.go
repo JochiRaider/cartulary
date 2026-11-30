@@ -14,10 +14,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/browsere2ebatchmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executiontopology"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/gomodules"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacheregistry"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessworkgraphowner"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixturebuilderpolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/schedulerresourceregistry"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/tasksurfaceowner"
 )
 
 // Authored input locations, relative to the repository root.
@@ -82,32 +89,32 @@ var ErrInput = errors.New("invalid harness planning input")
 // Load reads and validates every authored planning input under root.
 func Load(root string) (*Inputs, error) {
 	inputs := &Inputs{}
-	if err := readDocument(root, ownerPath, "cartulary.harness_work_graph_owner.v15", &inputs.Owner); err != nil {
+	if err := readDocument(root, ownerPath, harnessworkgraphowner.ID, &inputs.Owner); err != nil {
 		return nil, err
 	}
-	if err := readDocument(root, topologyPath, "cartulary.execution_topology.v17", &inputs.Topology); err != nil {
+	if err := readDocument(root, topologyPath, executiontopology.ID, &inputs.Topology); err != nil {
 		return nil, err
 	}
-	if err := readDocument(root, registryPath, "cartulary.scheduler_resource_registry.v10", &inputs.Registry); err != nil {
+	if err := readDocument(root, registryPath, schedulerresourceregistry.ID, &inputs.Registry); err != nil {
 		return nil, err
 	}
-	if err := readDocument(root, taskSurfacePath, "cartulary.task_surface_owner.v4", &inputs.TaskSurface); err != nil {
+	if err := readDocument(root, taskSurfacePath, tasksurfaceowner.ID, &inputs.TaskSurface); err != nil {
 		return nil, err
 	}
 	inputs.TaskSurface.projectBrowserLanes(inputs.Topology.BrowserLanePolicy)
-	if err := readDocument(root, cacheRegistryPath, "cartulary.harness_cache_registry.v5", &inputs.Cache); err != nil {
+	if err := readDocument(root, cacheRegistryPath, harnesscacheregistry.ID, &inputs.Cache); err != nil {
 		return nil, err
 	}
-	if err := readDocument(root, browserBatchPath, "cartulary.browser_e2e_batch_manifest.v16", &inputs.Browser); err != nil {
+	if err := readDocument(root, browserBatchPath, browsere2ebatchmanifest.ID, &inputs.Browser); err != nil {
 		return nil, err
 	}
-	if err := readDocument(root, fixtureBuilderPath, "cartulary.performance_fixture_builder_policy.v2", &inputs.Fixtures); err != nil {
+	if err := readDocument(root, fixtureBuilderPath, performancefixturebuilderpolicy.ID, &inputs.Fixtures); err != nil {
 		return nil, err
 	}
 	if err := readDocument(root, environmentPath, "cartulary.harness_environment_registry.v1", &inputs.Environment); err != nil {
 		return nil, err
 	}
-	if err := readDocument(root, goModulesPath, "cartulary.go_modules.v1", &inputs.GoModules); err != nil {
+	if err := readDocument(root, goModulesPath, gomodules.ID, &inputs.GoModules); err != nil {
 		return nil, err
 	}
 	if err := inputs.GoModules.validate(root); err != nil {
@@ -218,8 +225,10 @@ type Owner struct {
 
 // PolicyUnit is the scheduling policy of one operation that runs as a unit.
 type PolicyUnit struct {
-	Needs                   []string         `json:"needs"`
-	CachePolicy             string           `json:"cache_policy"`
+	Needs []string `json:"needs"`
+	// CacheProfile names the registered profile whose rule reuses the
+	// operation's result; empty, the operation always runs (G113).
+	CacheProfile            string           `json:"cache_profile,omitempty"`
 	EstimatedWorkMS         int64            `json:"estimated_work_ms"`
 	ResourceProfileID       string           `json:"resource_profile_id"`
 	ServiceDependencies     []string         `json:"service_dependencies"`
@@ -301,9 +310,8 @@ func (m *TargetMember) UnmarshalJSON(data []byte) error {
 
 // RowExecutionContext fixes an explicit execution context for one row.
 type RowExecutionContext struct {
-	CPUTokens   int64  `json:"cpu_tokens"`
-	CachePolicy string `json:"cache_policy"`
-	GoRace      bool   `json:"go_race,omitempty"`
+	CPUTokens int64 `json:"cpu_tokens"`
+	GoRace    bool  `json:"go_race,omitempty"`
 }
 
 // InvocationPolicy is a runner's fixed per-invocation cost and claims.
@@ -379,42 +387,20 @@ type CapacityPolicy struct {
 	FallbackCPUMultiplier int64  `json:"fallback_cpu_multiplier"`
 }
 
-// CacheRegistry binds operations and runners to cache profiles.
+// CacheRegistry holds what each cache profile keys on. Which work a profile
+// covers is said once, by the work: an operation names its profile in the
+// work-graph owner, and a row is covered by the profile of its runner (G113).
 type CacheRegistry struct {
 	Profiles []CacheProfile `json:"profiles"`
 }
 
-// exceptionRow reports whether a profile registers the row as an exception.
-func (r CacheRegistry) exceptionRow(id string) bool {
-	return slices.ContainsFunc(r.Profiles, func(profile CacheProfile) bool {
-		return slices.ContainsFunc(profile.RowExceptions, func(row RowException) bool { return row.RowID == id })
-	})
-}
-
-// CacheProfile is one cache policy: what it keys on and which work it covers.
+// CacheProfile is what one reusable kind of work is keyed on.
 type CacheProfile struct {
 	ProfileID          string      `json:"profile_id"`
-	Policy             string      `json:"policy"`
 	DependencyStrategy string      `json:"dependency_strategy"`
 	InputRoots         []string    `json:"input_roots"`
 	UnitInputs         *UnitInputs `json:"unit_inputs"`
-	// RequiresVulnerabilityDatabaseRevision makes reuse depend on a proven
-	// vulnerability-database revision.
-	RequiresVulnerabilityDatabaseRevision bool     `json:"requires_vulnerability_database_revision"`
-	OperationIDs                          []string `json:"operation_ids"`
-	RunnerTypes                           []string `json:"runner_types"`
-	// RowExceptions are the rows the rule does not fit. The rule is a
-	// narrow key that the read boundary enforces; each exception says why it
-	// stands apart, and the reason decides how its unit is keyed and whether
-	// it is confined.
-	RowExceptions []RowException `json:"row_exceptions"`
-}
-
-// RowException sets one row apart from the rule and says why.
-type RowException struct {
-	RowID string `json:"row_id"`
-	// Reason is one of the row-exception reasons below.
-	Reason string `json:"reason"`
+	RunnerTypes        []string    `json:"runner_types"`
 }
 
 // The row-exception reasons.
@@ -434,6 +420,10 @@ const (
 	// outside the read boundary on its narrow key (D66). Nothing enforces
 	// that key, so the row's code must declare everything it reads.
 	reasonKernelSandbox = "kernel_sandbox"
+	// reasonHostState marks a row whose outcome depends on the host or the
+	// clock. Its result is never reused, so it has no key and runs outside
+	// the read boundary.
+	reasonHostState = "host_state"
 )
 
 // rowExceptionTreatment is how a reason treats its unit: whether the key is

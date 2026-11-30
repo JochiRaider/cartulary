@@ -12,9 +12,10 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrecoverylocator"
 )
 
-const recoveryLocatorSchema = "cartulary.harness_recovery_locator.v1"
+const recoveryLocatorSchema = harnessrecoverylocator.ID
 
 // RecoveryLocator is private owner-issued location evidence, not permission to
 // remove resources. OwnRuntime and each resource owner still admit cleanup.

@@ -2,34 +2,42 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
-import {
-  canonicalJSONString,
-  parseStrictJSON,
-  semanticJSONSHA256,
-} from "../contract/index.mjs";
+import { assertMachineEvidencePath, readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { canonicalJSONString, semanticJSONSHA256 } from "../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
+import validateFrontendMeasurementAggregate from "../contract/generated/schema-validators/validateCartularyFrontendMeasurementAggregate.cjs";
+import validateFrontendMeasurementObservation from "../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateFrontendMeasurementSummary from "../contract/generated/schema-validators/validateCartularyFrontendMeasurementSummary.cjs";
+import validatePerformanceFixtureBuilderPolicy from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureBuilderPolicy.cjs";
+import validatePerformanceFixtureRuntime from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureRuntime.cjs";
+import validatePerformanceFixtureSnapshot from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
+import validatePerformanceFixtureSnapshotKey from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotKey.cjs";
+import validatePerformanceFixtureSnapshotLease from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
+import validatePerformanceFixtureSnapshotOwner from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotOwner.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 export { validateProfileMeasurementObservation } from "./profile-adapters/index.mjs";
 
-const registrySchemaID = "cartulary.performance_fixture_snapshot_owner.v3";
-const builderPolicySchemaID = "cartulary.performance_fixture_builder_policy.v2";
+const registrySchemaID = validatePerformanceFixtureSnapshotOwner.schemaID;
+const builderPolicySchemaID = validatePerformanceFixtureBuilderPolicy.schemaID;
 //cartulary:reads tools/performance_fixture_snapshot_owner.json
 const defaultRegistryPath = "tools/performance_fixture_snapshot_owner.json";
 const defaultBuilderPolicyPath = "tools/performance_fixture_builder_policy.json";
 const migrationRunnerIdentity = "cartulary-postgres-migrate/goose/v3.27.0";
 const supportedArtifactPolicyGenerations = new Set([
   [
-    "cartulary.performance_fixture_snapshot_key.v2",
-    "cartulary.performance_fixture_snapshot.v3",
-    "cartulary.performance_fixture_snapshot_lease.v3",
-    "cartulary.performance_fixture_runtime.v2",
-    "cartulary.frontend_measurement_observation.v4",
-    "cartulary.frontend_measurement_summary.v5",
-    "cartulary.frontend_measurement_aggregate.v5",
+    validatePerformanceFixtureSnapshotKey.schemaID,
+    validatePerformanceFixtureSnapshot.schemaID,
+    validatePerformanceFixtureSnapshotLease.schemaID,
+    validatePerformanceFixtureRuntime.schemaID,
+    validateFrontendMeasurementObservation.schemaID,
+    validateFrontendMeasurementSummary.schemaID,
+    validateFrontendMeasurementAggregate.schemaID,
   ].join("\u0000"),
 ]);
 const snapshotKeyEnvelopeFields = new Map([
   [
-    "cartulary.performance_fixture_snapshot_key.v2",
+    validatePerformanceFixtureSnapshotKey.schemaID,
     [
       "fixture_profile_id",
       "migration_digest",
@@ -218,7 +226,7 @@ function sourceContractProjection(profile) {
 export function loadPerformanceFixtureSnapshotRegistry(root, options = {}) {
   const registryPath = path.resolve(root, options.registryPath ?? defaultRegistryPath);
   const registry = readStrictJSON(registryPath);
-  validateSchemaSync(registrySchemaID, registry);
+  assertSchema(validatePerformanceFixtureSnapshotOwner, registry);
   const profileIDs = registry.profiles.map((entry) => entry.fixture_profile_id);
   assertSortedUnique(profileIDs, registryPath + ".profiles.fixture_profile_id");
   const profiles = new Map();
@@ -272,7 +280,7 @@ export function loadPerformanceFixtureBuilderPolicy(root, options = {}) {
     options.builderPolicyPath ?? defaultBuilderPolicyPath,
   );
   const policy = readStrictJSON(policyPath);
-  validateSchemaSync(builderPolicySchemaID, policy);
+  assertSchema(validatePerformanceFixtureBuilderPolicy, policy);
   const fixtureProfileIDs = policy.builders.map((entry) => entry.fixture_profile_id);
   assertSortedUnique(fixtureProfileIDs, policyPath + ".builders.fixture_profile_id");
   const activeProfileIDs = registry.registry.profiles

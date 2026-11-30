@@ -11,6 +11,7 @@ import { inspectBackendBoundaries } from "../backend-module-boundary-check.mjs";
 import { spawnSync } from "../../workspace/child-process.mjs";
 import { createFixture, repository } from "./fixtures.mjs";
 import { emptyPolicy } from "./backend-boundary-fixtures.mjs";
+import validateTestSupportInventory from "../../contract/generated/schema-validators/validateCartularyTestSupportInventory.cjs";
 
 export function registerBoundariesTests() {
   test("source admission propagates IO failures and rejects nonregular inputs before reads",(t)=>{
@@ -42,7 +43,7 @@ export function registerBoundariesTests() {
         fixture.write('src/read.go','package p\nimport "github.com/jackc/pgx/v5"\nfunc Read(tx pgx.Tx){tx.Exec(ctx,"DELETE FROM host_grid_projection")}');
         const policy=emptyPolicy({scan_roots:['src'],sql_table_access:[{id:'projection-storage-access',table:'host_grid_projection',scan_paths:['src/**'],read_allowed_paths:[],write_allowed_paths:[],lock_allowed_paths:[]} ]});
         policy.migration_source_boundary.scan_roots=['migration'];
-        fixture.write('support.json',{schema_id:'cartulary.test_support_inventory.v1',go_support_roots:[{path:'support',runtime_scan:'excluded',support_scan:'included',service_starting:false}]});
+        fixture.write('support.json',{schema_id:validateTestSupportInventory.schemaID,go_support_roots:[{path:'support',runtime_scan:'excluded',support_scan:'included',service_starting:false}]});
         if(scenario.startsWith('missing')) rmSync(path.join(fixture.root,{'missing authored':'src','missing migration':'migration','missing support':'support','missing generated':'internal/gen'}[scenario]),{recursive:true});
         if(scenario==='linked file' || scenario==='dangling file') {rmSync(path.join(fixture.root,'src/read.go'));symlinkSync(path.join(fixture.root,scenario==='linked file'?'migration/main.go':'absent.go'),path.join(fixture.root,'src/read.go'));}
         if(scenario==='linked directory') symlinkSync(path.join(fixture.root,'migration'),path.join(fixture.root,'src/linked'));
@@ -76,7 +77,7 @@ export function registerBoundariesTests() {
       id: "private-owner", match_kind: "subtree", imports: ["example/private"],
       scan_paths: ["src/**"], allowed_paths: [], production_only: true,
     }] });
-    const support = { schema_id: "cartulary.test_support_inventory.v1", go_support_roots: [{
+    const support = { schema_id: validateTestSupportInventory.schemaID, go_support_roots: [{
       path: "support", runtime_scan: "excluded", support_scan: "included", service_starting: false,
     }] };
     fixture.write("boundaries.json", policy);

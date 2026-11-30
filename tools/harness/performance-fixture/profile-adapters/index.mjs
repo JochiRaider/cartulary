@@ -11,6 +11,8 @@ import { validateImportProgressObservation } from "./import-progress.mjs";
 import { validateReportingProgressObservation } from "./reporting-progress.mjs";
 
 import { validateReferencePackProgressObservation } from "./reference-pack-progress.mjs";
+import validatePerformanceInteractionContract from "../../contract/generated/schema-validators/validateCartularyPerformanceInteractionContract.cjs";
+import validatePerformanceViewChangeContract from "../../contract/generated/schema-validators/validateCartularyPerformanceViewChangeContract.cjs";
 
 const observationValidators = new Map([
   ["timeline_large_grid_reporting_snapshot_v1", validateReportingProgressObservation],
@@ -31,9 +33,9 @@ const observationValidators = new Map([
     } else if (observation.criterion_id === "AC-011") {
       validateHistoryObservation(root, profile, observation);
     } else if (observation.criterion_id === "AC-044") {
-      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac044.v1.json", "cartulary.performance_view_change_contract.v1");
+      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac044.v1.json", validatePerformanceViewChangeContract.schemaID);
     } else {
-      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac043.v2.json", "cartulary.performance_interaction_contract.v2");
+      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac043.v2.json", validatePerformanceInteractionContract.schemaID);
     }
   }],
 ]);

@@ -1,11 +1,17 @@
-import { canonicalJSONString, parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { canonicalJSONString } from "../contract/semantic-json.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
+import validateHarnessCleanupResults from "../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
+import validateHarnessRowResult from "../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
+import validateHarnessUnitResult from "../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const same = (a, b) => canonicalJSONString(a) === canonicalJSONString(b);
 const sorted = (values) => [...values].sort();
 const read = (root, relative) => parseStrictJSON(readRetainedArtifactBytes(root, relative, 16 * 1024 ** 2).toString("utf8"));
 
 export function validateRetainedCleanup(run, cleanup) {
-  validateSchemaSync("cartulary.harness_cleanup_results.v2", cleanup);
+  assertSchema(validateHarnessCleanupResults, cleanup);
   if (cleanup.run_id !== run.manifest.run_id || cleanup.results.some((result) => result.outcome !== "completed")) throw new Error("retained cleanup did not complete");
   if (cleanup.results.some((result, index) => result.sequence !== index + 1 || (result.unit_id !== null && !run.registrations.has(result.unit_id)))) throw new Error("retained cleanup roster is inconsistent");
   for (const id of run.started.keys()) {
@@ -24,7 +30,7 @@ export function validateRetainedSelection(runRoot, run, units, projection, catal
     if (!expected || terminal?.status !== "passed") throw new Error("selected unit has no successful terminal event");
     const reference = `unit-results/${id.replaceAll(/[^A-Za-z0-9_.-]+/gu, "-")}.json`;
     const result = read(runRoot, reference);
-    validateSchemaSync("cartulary.harness_unit_result.v1", result);
+    assertSchema(validateHarnessUnitResult, result);
     if (result.unit_id !== id || result.semantic_digest !== expected.semantic_digest || result.status !== "passed" ||
         (result.exit_code !== 0 && !(result.exit_code === null && terminal.cache_status === "hit")) ||
         result.signal !== null || result.missing_outputs.length || result.failure_class !== null || result.failure_reason !== null) throw new Error("selected unit result is unsuccessful or incompatible");
@@ -46,7 +52,7 @@ export function validateRetainedSelection(runRoot, run, units, projection, catal
 
 export function readPassedRowResult(runRoot, rowID, runner) {
   const result = read(runRoot, `rows/${rowID}.json`);
-  validateSchemaSync("cartulary.harness_row_result.v6", result);
+  assertSchema(validateHarnessRowResult, result);
   if (result.row_id !== rowID || result.runner !== runner || result.terminal_state !== "passed" ||
       result.exit_code !== 0 || result.failure_class !== null || result.failure_reason !== null) {
     throw new Error("required row has no compatible successful terminal result");

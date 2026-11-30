@@ -7,7 +7,9 @@ import process from "node:process";
 import { readBootClock } from "../runtime/boot-clock.mjs";
 import { startActivity, finishActivity } from "../runtime/local-activity.mjs";
 
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import validateBrowserResetAttempt from "../contract/generated/schema-validators/validateCartularyBrowserResetAttempt.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 function parseArgs(argv) {
   if (argv.length % 2 !== 0) throw new Error("browser reset attempt flags require values");
@@ -130,7 +132,7 @@ function main(argv) {
               ? "replacement_backend"
               : "generation_publication";
   const payload = {
-    schema_id: "cartulary.browser_reset_attempt.v2",
+    schema_id: validateBrowserResetAttempt.schemaID,
     reset_id: label,
     status,
     attempt: 1,
@@ -151,7 +153,7 @@ function main(argv) {
     failure_class: status === "fail" ? failureClass : null,
     failure_reason: status === "fail" ? failureReason : null,
   };
-  validateSchemaSync(payload.schema_id, payload);
+  assertSchema(validateBrowserResetAttempt, payload);
   const temporary = `${attemptFile}.tmp-${process.pid}`;
   writeFileSync(temporary, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
   renameSync(temporary, attemptFile);

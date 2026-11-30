@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { workspaceLayout } from "../../../workspace_layout.generated.mjs";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import validateHarnessRunObservation from "../../contract/generated/schema-validators/validateCartularyHarnessRunObservation.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 const root = path.resolve(import.meta.dirname,"../../../..");
 export const nativeBinary = path.join(root,workspaceLayout.toolbin,"cartulary-harness");
 export async function observeRun(inputs) {
@@ -11,7 +12,7 @@ export async function observeRun(inputs) {
   const result = spawnSync(nativeBinary,args,{cwd:root,encoding:"utf8",timeout:35000});
   assert.ok(result.stdout,result.stderr);
   const observation=JSON.parse(result.stdout);
-  validateSchemaSync("cartulary.harness_run_observation.v3",observation);
+  assertSchema(validateHarnessRunObservation,observation);
   assert.equal(result.status,observation.operation_exit_code);
   if (result.status === 11 && result.stderr) process.stderr.write(result.stderr);
   return observation;

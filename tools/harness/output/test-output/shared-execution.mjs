@@ -1,5 +1,5 @@
 
-import { repoRoot } from "../../contract/index.mjs";
+import { repoRoot } from "../../contract/harness-contract.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { failureFieldsForJSON } from "../../contract/failure-taxonomy.mjs";

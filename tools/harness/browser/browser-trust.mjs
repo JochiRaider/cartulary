@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { atomicLocalFile, privateDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
+import validateBrowserTlsTrust from "../contract/generated/schema-validators/validateCartularyBrowserTlsTrust.cjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -90,7 +91,7 @@ export function stageBrowserTrust({ root, environment, containerID, run }) {
 
     }
     return {
-      attestation: { schema_id: "cartulary.browser_tls_trust.v1", tool_sha256: tool.pin.sha256, trust_bundle_sha256: bundle.sha256, authorities_sha256: bundle.roots.map((entry) => entry.sha256) },
+      attestation: { schema_id: validateBrowserTlsTrust.schemaID, tool_sha256: tool.pin.sha256, trust_bundle_sha256: bundle.sha256, authorities_sha256: bundle.roots.map((entry) => entry.sha256) },
       initialize() {
         run(["exec", containerID, "dpkg-deb", "--extract", "/home/pwuser/tools.deb", "/home/pwuser/trust-tools"]);
         run(["exec", containerID, "mkdir", "-p", "-m", "700", "/home/pwuser/.pki/nssdb"]);

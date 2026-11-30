@@ -141,7 +141,6 @@ type cacheFact struct {
 	Policy           *string `json:"policy"`
 	InputDigest      *string `json:"input_digest"`
 	Strategy         *string `json:"dependency_strategy"`
-	Vulnerability    *string `json:"vulnerability_database_revision"`
 }
 type inputEnvironment struct {
 	Inherit         []string          `json:"inherit"`

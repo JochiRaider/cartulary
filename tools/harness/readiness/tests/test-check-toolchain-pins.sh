@@ -88,6 +88,7 @@ copy_minimal_repo() {
   cp "${ROOT_DIR}/internal/platform/cryptography/execution.go" "${dest}/internal/platform/cryptography/execution.go"
   cp "${ROOT_DIR}/tools/task_surface.generated.mk" "${dest}/tools/task_surface.generated.mk"
   cp "${ROOT_DIR}/tools/task_surface.runtime.generated.mk" "${dest}/tools/task_surface.runtime.generated.mk"
+  cp "${ROOT_DIR}/tools/toolchain_pins.generated.mk" "${dest}/tools/toolchain_pins.generated.mk"
   cp "${ROOT_DIR}/tools/workspace_layout.json" "${dest}/tools/workspace_layout.json"
   cp "${ROOT_DIR}/tools/harness_producers.json" "${dest}/tools/harness_producers.json"
   cp "${ROOT_DIR}"/tools/workspace_layout.generated.* "${dest}/tools/"
@@ -294,10 +295,6 @@ fs.writeFileSync(file, version ? `${source}\ntoolchain ${version}\n` : source);
 EOF
 }
 
-mutate_make_go_toolchain() {
-  replace_text "$1/Makefile" "override GO_TOOLCHAIN := $go_toolchain" "override GO_TOOLCHAIN := $go_toolchain_alt"
-}
-
 mutate_go_testcontainers() {
   replace_text "$1/go.mod" "github.com/testcontainers/testcontainers-go $testcontainers_go_version" "github.com/testcontainers/testcontainers-go $testcontainers_go_version_alt"
 }
@@ -372,10 +369,6 @@ expect_drift "inexact-biome-dependency" \
 expect_drift "go-toolchain" \
   "go.mod: toolchain mismatch: expected $go_toolchain, got $go_toolchain_alt" \
   mutate_go_toolchain
-
-expect_drift "make-go-toolchain" \
-  "Makefile: GO_TOOLCHAIN mismatch: expected $go_toolchain, got $go_toolchain_alt" \
-  mutate_make_go_toolchain
 
 expect_drift "go-testcontainers" \
   "go.mod: github.com/testcontainers/testcontainers-go mismatch: expected $testcontainers_go_version, got $testcontainers_go_version_alt" \

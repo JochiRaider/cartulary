@@ -19,6 +19,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessrows"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupresults"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrowresult"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunsummary"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessservicefailurediagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesstargetsummary"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessuniteventprefix"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessunitresult"
 )
 
 type graphPublication struct {
@@ -40,7 +48,7 @@ func newGraphPublication(plan *Plan, runRoot string) (*graphPublication, error) 
 		return nil, err
 	}
 	defer directory.Close()
-	manifest, err := documentBytes("cartulary.harness_run_manifest.v4", plan.facts.Manifest)
+	manifest, err := documentBytes(harnessrunmanifest.ID, plan.facts.Manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +116,7 @@ func (p *graphPublication) publishRows(u unit, terminal canonicalTerminal) error
 		bytes, err := harnesslocal.ReadFile(filepath.Join(p.root, relative), 1024*1024, false)
 		if err == nil {
 			value, err := harnessschema.Decode(bytes)
-			if err != nil || harnessschema.Validate("cartulary.harness_row_result.v6", value) != nil {
+			if err != nil || harnessschema.Validate(harnessrowresult.ID, value) != nil {
 				return errCanonical
 			}
 			result := value.(map[string]any)
@@ -145,13 +153,13 @@ func (p *graphPublication) publishRows(u unit, terminal canonicalTerminal) error
 		// A missing runner record has no observed row-execution duration. Its
 		// equal timestamps denote terminal publication, not invented execution.
 		stamp := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
-		value := map[string]any{"schema_id": "cartulary.harness_row_result.v6", "row_id": row.ID, "runner": row.Runner,
+		value := map[string]any{"schema_id": harnessrowresult.ID, "row_id": row.ID, "runner": row.Runner,
 			"terminal_state": state, "duration_ms": 0, "wall_duration_ms": 0, "exit_code": failureExitCode(failure, ""),
 			"failure_class": failure.Class, "failure_reason": failure.Reason, "failure_diagnostic": nil, "started_at": stamp, "finished_at": stamp}
 		if len(failure.ServiceRefs) > 0 {
-			value["failure_diagnostic"] = map[string]any{"schema_id": "cartulary.harness_service_failure_diagnostic.v1", "service_scope_refs": failure.ServiceRefs}
+			value["failure_diagnostic"] = map[string]any{"schema_id": harnessservicefailurediagnostic.ID, "service_scope_refs": failure.ServiceRefs}
 		}
-		if err := writeEvidence(p.root, relative, "cartulary.harness_row_result.v6", value, false); err != nil {
+		if err := writeEvidence(p.root, relative, harnessrowresult.ID, value, false); err != nil {
 			return err
 		}
 	}
@@ -167,8 +175,8 @@ func (p *graphPublication) Prefix() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := documentBytes("cartulary.harness_unit_event_prefix.v1", map[string]any{
-		"schema_id": "cartulary.harness_unit_event_prefix.v1", "run_id": p.plan.facts.Manifest["run_id"],
+	data, err := documentBytes(harnessuniteventprefix.ID, map[string]any{
+		"schema_id": harnessuniteventprefix.ID, "run_id": p.plan.facts.Manifest["run_id"],
 		"file": prefix.File, "device": prefix.Device, "inode": prefix.Inode,
 		"byte_length": prefix.ByteLength, "last_seq": p.facts.seq,
 	})
@@ -229,7 +237,7 @@ func unitDocument(u unit, r unitResult, evidence []string, executed bool) map[st
 	if missing == nil {
 		missing = []string{}
 	}
-	return map[string]any{"schema_id": "cartulary.harness_unit_result.v1", "unit_id": u.ID, "semantic_digest": u.Digest, "status": r.Status, "exit_code": code, "signal": nullableString(r.Signal), "failure_class": class, "failure_reason": reason, "evidence_outputs": evidence, "missing_outputs": missing}
+	return map[string]any{"schema_id": harnessunitresult.ID, "unit_id": u.ID, "semantic_digest": u.Digest, "status": r.Status, "exit_code": code, "signal": nullableString(r.Signal), "failure_class": class, "failure_reason": reason, "evidence_outputs": evidence, "missing_outputs": missing}
 }
 func (p *graphPublication) Terminal(u unit, r *unitResult) error {
 	if p.closed {
@@ -299,11 +307,11 @@ func (p *graphPublication) publishGoRows(u unit, r *unitResult) error {
 		if outcome.Diagnostic != nil {
 			diagnostic = outcome.Diagnostic
 		}
-		value := map[string]any{"schema_id": "cartulary.harness_row_result.v6", "row_id": outcome.RowID, "runner": "go",
+		value := map[string]any{"schema_id": harnessrowresult.ID, "row_id": outcome.RowID, "runner": "go",
 			"terminal_state": outcome.TerminalState, "duration_ms": outcome.DurationMS, "exit_code": outcome.ExitCode,
 			"failure_class": nullableString(outcome.FailureClass), "failure_reason": nullableString(outcome.FailureReason), "failure_diagnostic": diagnostic,
 			"started_at": stamp(settled.Started), "finished_at": stamp(settled.Finished), "wall_duration_ms": max(0, settled.Finished.Sub(settled.Started).Milliseconds())}
-		if err := writeEvidence(p.root, "rows/"+outcome.RowID+".json", "cartulary.harness_row_result.v6", value, true); err != nil {
+		if err := writeEvidence(p.root, "rows/"+outcome.RowID+".json", harnessrowresult.ID, value, true); err != nil {
 			return err
 		}
 	}
@@ -330,7 +338,7 @@ func (p *graphPublication) writeUnit(u unit, r unitResult, executed, replace boo
 	evidence = slices.Compact(evidence)
 	for _, relative := range u.Evidence {
 		if strings.HasPrefix(relative, "unit-results/") {
-			return writeEvidence(p.root, relative, "cartulary.harness_unit_result.v1", unitDocument(u, r, evidence, executed), replace)
+			return writeEvidence(p.root, relative, harnessunitresult.ID, unitDocument(u, r, evidence, executed), replace)
 		}
 	}
 	return errCanonical
@@ -424,7 +432,7 @@ func (p *graphPublication) Finish(result graphResult) (map[string]any, error) {
 		}
 		cleanup = append(cleanup, map[string]any{"sequence": i + 1, "operation": r.Operation, "unit_id": nullableString(r.UnitID), "fixture_lease_id": nullableString(r.LeaseID), "outcome": r.Outcome, "failure_class": class, "failure_reason": reason, "failures": failures, "artifact_refs": []string{}, "diagnostic": diagnostic})
 	}
-	if err := writeEvidence(p.root, "cleanup-results.json", "cartulary.harness_cleanup_results.v2", map[string]any{"schema_id": "cartulary.harness_cleanup_results.v2", "run_id": p.plan.facts.Manifest["run_id"], "results": cleanup}, true); err != nil {
+	if err := writeEvidence(p.root, "cleanup-results.json", harnesscleanupresults.ID, map[string]any{"schema_id": harnesscleanupresults.ID, "run_id": p.plan.facts.Manifest["run_id"], "results": cleanup}, true); err != nil {
 		return nil, err
 	}
 	projectionNames := []string{}
@@ -491,8 +499,8 @@ func (p *graphPublication) Finish(result graphResult) (map[string]any, error) {
 			class = f.Class
 			reason = f.Reason
 		}
-		summary := map[string]any{"schema_id": "cartulary.harness_target_summary.v1", "target": name, "command_id": projection.CommandID, "status": statusForSelection(selected, result.States), "failure_class": class, "failure_reason": reason, "workload_digest": digest, "unit_ids": selected, "inclusive_wall_ms": duration, "exclusive_wall_ms": intervalUnion(exclusive), "actual_dependency_critical_path_ms": critical, "timing_accounting": p.facts.timing(selected, duration, false), "children": children, "evidence_refs": evidence}
-		if err := writeEvidence(p.root, "target-summaries/"+name+".json", "cartulary.harness_target_summary.v1", summary, false); err != nil {
+		summary := map[string]any{"schema_id": harnesstargetsummary.ID, "target": name, "command_id": projection.CommandID, "status": statusForSelection(selected, result.States), "failure_class": class, "failure_reason": reason, "workload_digest": digest, "unit_ids": selected, "inclusive_wall_ms": duration, "exclusive_wall_ms": intervalUnion(exclusive), "actual_dependency_critical_path_ms": critical, "timing_accounting": p.facts.timing(selected, duration, false), "children": children, "evidence_refs": evidence}
+		if err := writeEvidence(p.root, "target-summaries/"+name+".json", harnesstargetsummary.ID, summary, false); err != nil {
 			return nil, err
 		}
 	}
@@ -548,14 +556,14 @@ func (p *graphPublication) Finish(result graphResult) (map[string]any, error) {
 	if contract == nil {
 		contract, _ = collateContractEvidence(p.root)
 	}
-	summary := map[string]any{"schema_id": "cartulary.harness_run_summary.v1", "run_id": p.plan.facts.Manifest["run_id"], "target": p.plan.facts.Manifest["target"], "status": status, "failure_class": class, "failure_reason": reason, "unit_counts": counts, "wall_duration_ms": result.DurationMS, "critical_path": critical, "actual_dependency_critical_path_ms": duration, "timing_accounting": timing, "resource_pressure": p.facts.pressure(), "cache": p.facts.cache, "contract_evidence": contract, "artifact_refs": refs}
+	summary := map[string]any{"schema_id": harnessrunsummary.ID, "run_id": p.plan.facts.Manifest["run_id"], "target": p.plan.facts.Manifest["target"], "status": status, "failure_class": class, "failure_reason": reason, "unit_counts": counts, "wall_duration_ms": result.DurationMS, "critical_path": critical, "actual_dependency_critical_path_ms": duration, "timing_accounting": timing, "resource_pressure": p.facts.pressure(), "cache": p.facts.cache, "contract_evidence": contract, "artifact_refs": refs}
 	// A service that needed more than one start attempt is counted where
 	// the run's status is read (TH-HARNESS-REQ-878); a run with none carries
 	// no section.
 	if startups := collateServiceStartups(p.root); startups != nil {
 		summary["service_startups"] = startups
 	}
-	if err := writeEvidence(p.root, "run-summary.json", "cartulary.harness_run_summary.v1", summary, false); err != nil {
+	if err := writeEvidence(p.root, "run-summary.json", harnessrunsummary.ID, summary, false); err != nil {
 		return nil, err
 	}
 	return summary, nil

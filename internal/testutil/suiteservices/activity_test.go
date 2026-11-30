@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesssuiteruntimeowner"
 )
 
 func TestMigrationActivityPrivatePublicationAndShutdown(t *testing.T) {
@@ -28,7 +29,7 @@ func TestMigrationActivityPrivatePublicationAndShutdown(t *testing.T) {
 		"CARTULARY_HARNESS_EXECUTION_ENABLED": "1", "CARTULARY_HARNESS_ALLOCATION_REF": "",
 		"CARTULARY_HARNESS_LAUNCH_CONTEXT": `{"run_id":"activity-test","invocation_id":"00000000-0000-4000-8000-000000000001","unit_id":"u"}`}
 	repository := checkout.Root(t)
-	owner, _ := json.Marshal(map[string]any{"schema_id": "cartulary.harness_suite_runtime_owner.v2", "lease_id": env[SuiteRuntimeLeaseIDEnv], "run_id": "activity-test", "owner_uid": os.Getuid(), "created_at": "2026-10-09T00:00:00Z", "repository": repository, "run_root": filepath.Join(env[testResultsDirEnv], "activity-test"), "output_roots": []string{}})
+	owner, _ := json.Marshal(map[string]any{"schema_id": harnesssuiteruntimeowner.ID, "lease_id": env[SuiteRuntimeLeaseIDEnv], "run_id": "activity-test", "owner_uid": os.Getuid(), "created_at": "2026-10-09T00:00:00Z", "repository": repository, "run_root": filepath.Join(env[testResultsDirEnv], "activity-test"), "output_roots": []string{}})
 	write("runtime-owner.json", string(owner))
 	if err := os.MkdirAll(filepath.Join(root, "detail/execution-observations"), 0o700); err != nil {
 		t.Fatal(err)

@@ -25,6 +25,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/browserresetattempt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesslaunchcontext"
 	"golang.org/x/sys/unix"
 )
 
@@ -124,7 +126,7 @@ func freshLaunch(u unit, environment map[string]string, commands map[string]stri
 	}
 	var parent, commandID any
 	if text := environment[launchContextKey]; text != "" {
-		if inherited, err := harnessschema.Decode([]byte(text)); err == nil && harnessschema.Validate("cartulary.harness_launch_context.v1", inherited) == nil {
+		if inherited, err := harnessschema.Decode([]byte(text)); err == nil && harnessschema.Validate(harnesslaunchcontext.ID, inherited) == nil {
 			context := inherited.(map[string]any)
 			if context["run_id"] == run {
 				parent = context["invocation_id"]
@@ -140,8 +142,8 @@ func freshLaunch(u unit, environment map[string]string, commands map[string]stri
 	if id != "" {
 		commandID = id
 	}
-	identity := map[string]any{"schema_id": "cartulary.harness_launch_context.v1", "run_id": run, "invocation_id": uuid(), "parent_invocation_id": parent, "unit_id": u.ID, "command_id": commandID, "row_ids": rowIDs(u), "producer": "unit"}
-	_, err := documentBytes("cartulary.harness_launch_context.v1", identity)
+	identity := map[string]any{"schema_id": harnesslaunchcontext.ID, "run_id": run, "invocation_id": uuid(), "parent_invocation_id": parent, "unit_id": u.ID, "command_id": commandID, "row_ids": rowIDs(u), "producer": "unit"}
+	_, err := documentBytes(harnesslaunchcontext.ID, identity)
 	return identity, err
 }
 func (p *processRunner) Execute(ctx context.Context, request executionRequest) (result unitResult) {
@@ -593,7 +595,7 @@ func retainedLifecycleFailure(u unit, root string, environment map[string]string
 			break
 		}
 		v, err := harnessschema.Decode(bytes)
-		if err != nil || harnessschema.Validate("cartulary.browser_reset_attempt.v2", v) != nil {
+		if err != nil || harnessschema.Validate(browserresetattempt.ID, v) != nil {
 			break
 		}
 		record := v.(map[string]any)

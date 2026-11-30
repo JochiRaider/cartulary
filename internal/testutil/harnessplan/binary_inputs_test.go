@@ -51,10 +51,10 @@ func TestRuntimeBinaryInputs(t *testing.T) {
 	}
 	closure := func(ids ...string) ([]string, []string, error) {
 		p := planner()
-		set := members{}
+		set := p.newMembers(0)
 		packages, err := p.binaryInputs(ids, set)
 		var paths []string
-		for index := range set {
+		for index := range set.first {
 			paths = append(paths, source[index].Path)
 		}
 		slices.Sort(paths)

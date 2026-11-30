@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { parseStrictJSON, validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
+import validateMeasurementPolicy from "../../contract/generated/schema-validators/validateCartularyMeasurementPolicy.cjs";
+import validatePerformanceEvidenceInspectorContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceInspectorContract.cjs";
+import validateViewSchemaSource from "../../contract/generated/schema-validators/validateCartularyViewSchemaSource.cjs";
 
 export function validateEvidenceInspectorCapabilities(contract, viewSchema, policy) {
   const filter = viewSchema.fields.find((field) => field.field_key === contract.workload.filter_field_key);
@@ -25,9 +29,9 @@ export function validateEvidenceInspectorCapabilities(contract, viewSchema, poli
 
 export function renderEvidenceInspectorContract(root) {
   const inputs = [
-    ["contracts/performance/ac045.v3.json", "cartulary.performance_evidence_inspector_contract.v2"],
-    ["contracts/view-schemas/cartulary.view.timeline.v2.json", "cartulary.view_schema_source.v1"],
-    ["tools/measurement_policy_owner.json", "cartulary.measurement_policy.v1"],
+    ["contracts/performance/ac045.v3.json", validatePerformanceEvidenceInspectorContract.schemaID],
+    ["contracts/view-schemas/cartulary.view.timeline.v2.json", validateViewSchemaSource.schemaID],
+    ["tools/measurement_policy_owner.json", validateMeasurementPolicy.schemaID],
   ].map(([relative, schemaID]) => {
     const bytes = readFileSync(path.join(root, relative));
     const value = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes), relative);

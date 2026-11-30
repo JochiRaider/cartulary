@@ -1,4 +1,4 @@
-import { instrumentationSignals } from "../contract/index.mjs";
+import { signals as instrumentationSignals } from "../contract/generated/instrumentation-definitions.mjs";
 
 // Format only the validated projection. Signal semantics remain catalog-owned;
 // the physical roster supplies ownership, never per-unit cost attribution.

@@ -1,4 +1,4 @@
-import { instrumentationSignals } from "../contract/index.mjs";
+import { signals as instrumentationSignals } from "../contract/generated/instrumentation-definitions.mjs";
 
 export function createResourceAccumulator({ signals = instrumentationSignals } = {}) {
   const scopes = new Map();

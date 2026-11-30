@@ -118,7 +118,7 @@ func Compile(in *Inputs, selection Selection, options Options) (*Graph, error) {
 	if err := c.waitForProducers(); err != nil {
 		return nil, err
 	}
-	c.pinGoFlags()
+	c.pinGoEnvironment()
 	graph := &Graph{Units: c.units}
 	if err := graph.validate(); err != nil {
 		return nil, err
@@ -127,12 +127,14 @@ func Compile(in *Inputs, selection Selection, options Options) (*Graph, error) {
 	return graph, nil
 }
 
-// pinGoFlags gives every unit that runs a command the pinned GOFLAGS (G104).
-// A Go unit already runs under the whole pinned Go environment. Any other
-// unit may start a Go command at any depth, and that command must not ask
-// Git for the checkout's state: Git's directory is in no key, and a confined
-// unit cannot read it. A tool that sets GOFLAGS itself extends this value.
-func (c *compiler) pinGoFlags() {
+// pinGoEnvironment gives every unit that runs a command the whole pinned Go
+// environment (G104, G110): the toolchain, the cryptographic module, cgo off,
+// no environment file or workspace, the platform and the one flag. Any unit
+// may start a Go command at any depth, and what that command builds or
+// analyses must follow from the unit's key, not from the host's C compiler or
+// the user's Go environment file. A unit that sets a variable itself keeps
+// its value (a race unit's cgo), and a tool that sets GOFLAGS extends it.
+func (c *compiler) pinGoEnvironment() {
 	for _, unit := range c.units {
 		if unit.Command.Executable == "" {
 			continue
@@ -140,8 +142,10 @@ func (c *compiler) pinGoFlags() {
 		if unit.Command.Environment == nil {
 			unit.Command.Environment = map[string]string{}
 		}
-		if _, set := unit.Command.Environment["GOFLAGS"]; !set {
-			unit.Command.Environment["GOFLAGS"] = c.options.GoEnvironment["GOFLAGS"]
+		for name, value := range c.options.GoEnvironment {
+			if _, set := unit.Command.Environment[name]; !set {
+				unit.Command.Environment[name] = value
+			}
 		}
 	}
 }
@@ -446,7 +450,7 @@ func (c *compiler) operation(id string, stack []string) (string, error) {
 		ID: unitID, OwnerID: "harness.command_surface", Kind: operation.Kind, Needs: needs, Claims: claims,
 		Residents: residents, FixtureLease: lease,
 		ServiceDependencies: slices.Clone(policy.ServiceDependencies), PostgresIsolation: policy.PostgresIsolation,
-		CachePolicy: policy.CachePolicy, TimeoutMS: timeout, ArtifactOutputs: policy.ReusableArtifactOutputs,
+		CachePolicy: operationCachePolicy(policy), TimeoutMS: timeout, ArtifactOutputs: policy.ReusableArtifactOutputs,
 		EvidenceOutputs: slices.Clone(policy.EvidenceOutputs), FailurePolicy: FailurePolicy{BlockDescendants: true},
 		EstimatedWorkMS: c.in.operationEstimate(id),
 		Command: Command{Executable: "node", Args: []string{"tools/harness/execution/operation-runner-cli.mjs", id}, Environment: runcontext.Context{
@@ -610,36 +614,45 @@ func (c *compiler) contract(row *Row) (contract, error) {
 	}
 	result.CPUTokens = min(c.options.CPUTokens, max(1, claims["cpu"]))
 	if context, ok := c.in.Owner.RowExecutionContexts[row.RowID]; ok {
-		result.CPUTokens, result.CachePolicy, result.Race, result.Alone = context.CPUTokens, context.CachePolicy, context.GoRace, row.RowID
+		result.CPUTokens, result.Race, result.Alone = context.CPUTokens, context.GoRace, row.RowID
 	}
-	if row.ProcessIsolation == "exclusive" || row.FixtureCapability == "managed_process" || row.EvidenceClass == "measurement" || c.in.Cache.exceptionRow(row.RowID) {
+	if row.ProcessIsolation == "exclusive" || row.FixtureCapability == "managed_process" || row.EvidenceClass == "measurement" || row.ReuseException != "" {
 		result.Alone = row.RowID
 	}
 	return result, nil
 }
 
+// operationCachePolicy is how an operation's result may be reused: by the
+// rule of the profile the work-graph owner names for it, or never.
+func operationCachePolicy(policy PolicyUnit) string {
+	if policy.CacheProfile != "" {
+		return "content_addressed"
+	}
+	return "none"
+}
+
 // cacheableServiceFixtures are the fixtures whose state a row owns alone: its
-// own PostgreSQL generation, a transaction on the shared one, or its own
-// object-store namespace (TH-HARNESS-REQ-807, amended 2026-11-25).
-var cacheableServiceFixtures = []string{"postgres_dedicated", "postgres_transaction", "object_store_namespace"}
+// own PostgreSQL generation, a transaction on the shared one, its own
+// migration scratch database, or its own object-store namespace
+// (TH-HARNESS-REQ-807, amended 2026-11-25 and 2026-11-30).
+var cacheableServiceFixtures = []string{"postgres_dedicated", "postgres_transaction", "postgres_migration", "object_store_namespace"}
 
 // rowCachePolicy: Go and Vitest rows outside the measurement, security,
 // visual and release classes are cacheable when they are service-free and
 // fixture-free, and Go integration rows also when their only fixture is one
-// they own alone and they are not process-exclusive. Migration, lifecycle,
-// process, browser and destructive work stays uncached; a row whose outcome
-// depends on wall-clock or host state opts out through its row execution
-// context.
+// they own alone. Process exclusivity decides where a row runs, not what its
+// result depends on. Lifecycle, managed-process, browser and destructive
+// work stays uncached, and so does a row whose reuse exception says its
+// outcome depends on the host or the clock.
 func rowCachePolicy(row Row) string {
-	if row.Runner != RunnerGo && row.Runner != RunnerVitest ||
+	if row.Runner != RunnerGo && row.Runner != RunnerVitest || row.ReuseException == reasonHostState ||
 		slices.Contains([]string{"measurement", "security", "visual", "release"}, row.EvidenceClass) {
 		return "none"
 	}
 	if row.FixtureCapability == "none" && len(row.ServiceDependencies) == 0 {
 		return "content_addressed"
 	}
-	if row.Runner == RunnerGo && row.EvidenceClass == "integration" && row.ProcessIsolation != "exclusive" &&
-		slices.Contains(cacheableServiceFixtures, row.FixtureCapability) {
+	if row.Runner == RunnerGo && row.EvidenceClass == "integration" && slices.Contains(cacheableServiceFixtures, row.FixtureCapability) {
 		return "content_addressed"
 	}
 	return "none"

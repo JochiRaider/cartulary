@@ -14,11 +14,8 @@ import {
   collectBlockingWebSurfaceFindings,
 } from "./fallow-policy.mjs";
 
-import {
-  resolveRetainedArtifactIdentity,
-  secureWriteFile,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { secureWriteFile } from "../contract/artifact-writer.mjs";
+import { resolveRetainedArtifactIdentity } from "../contract/harness-contract.mjs";
 import {
   fileArtifactRef,
   buildToolRunSummary,
@@ -32,9 +29,12 @@ import {
 } from "./fallow-reachability.mjs";
 import { rawOutputRequested } from "../contract/run-context.mjs";
 import { removePrivateFile } from "../runtime/secure-local-files.mjs";
+import validateFallowStaticSummary from "../contract/generated/schema-validators/validateCartularyFallowStaticSummary.cjs";
+import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const target = "frontend-fallow-static";
-const fallowSummarySchemaID = "cartulary.fallow_static_summary.v3";
+const fallowSummarySchemaID = validateFallowStaticSummary.schemaID;
 function nowUTC() {
   return new Date().toISOString();
 }
@@ -152,7 +152,7 @@ function makeToolSummary({ root, env, identity, status, startedAt, durationMs, s
     warnings,
     rerunCommands: [`make ${target}`],
   });
-  validateSchemaSync("cartulary.tool_run_summary.v5", summary);
+  assertSchema(validateToolRunSummary, summary);
   secureWriteFile(toolSummaryPath(targetRoot), `${JSON.stringify(summary, null, 2)}\n`);
   return summary;
 }
@@ -481,7 +481,7 @@ export async function runFallowStatic({
         },
       },
     };
-    validateSchemaSync(fallowSummarySchemaID, fallowSummary);
+    assertSchema(validateFallowStaticSummary, fallowSummary);
     const fallowSummaryFile = path.join(targetRoot, "fallow-static-summary.json");
     secureWriteFile(fallowSummaryFile, `${JSON.stringify(fallowSummary, null, 2)}\n`);
     summaryArtifacts.push(

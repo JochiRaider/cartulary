@@ -8,6 +8,7 @@ import { loadVisualRendererProfile, verifyRendererFonts, validateRendererAttesta
 import { rendererRelease, verifyRendererImage, startVisualRendererLease, rendererPublishedPorts, rendererLifecycleFailureReason } from "../visual-renderer-lease.mjs";
 import { removePlaywrightWorkingTraces } from "../playwright-output-cleanup.mjs";
 import { removeOwnedRenderer, validateRendererProof } from "../../runtime/owned-renderer.mjs";
+import validateBrowserTlsTrust from "../../contract/generated/schema-validators/validateCartularyBrowserTlsTrust.cjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const profile = loadVisualRendererProfile(root);
@@ -151,7 +152,7 @@ for (const accountingParent of ["", "/fixture/accounting-parent"]) for (const di
     return "";
   };
   const resources = [];
-  const start = () => startVisualRendererLease({ root, environment: {}, diagnostics, accounting, onOwnedResource: (resource) => resources.push(resource), run, trust: () => ({ attestation: { schema_id: "cartulary.browser_tls_trust.v1" }, initialize() {} }), endpointReady: async (_containerID, binding) => { assert.deepEqual(binding, { containerPort: 3000, hostPort: 43121 }); return "ws://127.0.0.1:43121/private"; }, connect: async (_packages, endpoint) => { assert.equal(endpoint, "ws://127.0.0.1:43121/private"); if (["connect", "state_unavailable", "invalid_state", "cleanup"].includes(failAt)) throw new Error("browserType.connect: private ws://127.0.0.1:43121/private"); return failAt === "browser" ? "0.0.0.0" : profile.chromium_version; } });
+  const start = () => startVisualRendererLease({ root, environment: {}, diagnostics, accounting, onOwnedResource: (resource) => resources.push(resource), run, trust: () => ({ attestation: { schema_id: validateBrowserTlsTrust.schemaID }, initialize() {} }), endpointReady: async (_containerID, binding) => { assert.deepEqual(binding, { containerPort: 3000, hostPort: 43121 }); return "ws://127.0.0.1:43121/private"; }, connect: async (_packages, endpoint) => { assert.equal(endpoint, "ws://127.0.0.1:43121/private"); if (["connect", "state_unavailable", "invalid_state", "cleanup"].includes(failAt)) throw new Error("browserType.connect: private ws://127.0.0.1:43121/private"); return failAt === "browser" ? "0.0.0.0" : profile.chromium_version; } });
   if (["connect", "state_unavailable", "invalid_state", "cleanup"].includes(failAt)) {
     await assert.rejects(start, (error) => {
       assert.equal(error.failure_class, "infra");

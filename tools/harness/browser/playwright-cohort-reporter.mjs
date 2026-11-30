@@ -1,10 +1,11 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { redactValue } from "../contract/index.mjs";
+import { redactValue } from "../contract/harness-contract.mjs";
 import { atomicLocalFile } from "../runtime/secure-local-files.mjs";
 import { publishRowResult } from "../execution/runners/row-results.mjs";
 import { adaptPlaywrightReport, playwrightReportMaximumBytes } from "../execution/runners/playwright.mjs";
 import { loadTestCatalog, playwrightSelection } from "../test-catalog/index.mjs";
+import validateHarnessRowResult from "../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
 
 // Public Reporter callbacks are delivered after test fixtures and applicable
 // afterAll hooks settle. Worker/global teardown errors are invocation failures
@@ -50,7 +51,7 @@ export class PlaywrightCohortCollector {
     for (const result of adaptPlaywrightReport(this.rows, report, 0, null, this.selection)) {
       const selected = this.selection.filter((entry) => entry.row_id === result.row_id);
       if (!selected.every((entry) => this.completed.has(JSON.stringify([entry.row_id, entry.file, entry.title_path])))) continue;
-      publishRowResult(this.runRoot, { schema_id: "cartulary.harness_row_result.v6", ...result,
+      publishRowResult(this.runRoot, { schema_id: validateHarnessRowResult.schemaID, ...result,
         runner: "playwright", started_at: this.started.toISOString(), finished_at: finishedAt,
         wall_duration_ms: Date.now() - this.started.getTime() });
     }

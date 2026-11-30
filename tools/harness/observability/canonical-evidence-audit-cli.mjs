@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 
 import path from "node:path";
-import { parseStrictJSON, readRetainedArtifactBytes, resolveRetainedArtifactIdentity, validateSchemaSync } from "../contract/index.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { resolveRetainedArtifactIdentity } from "../contract/harness-contract.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { atomicLocalFile } from "../runtime/secure-local-files.mjs";
 import { buildSourceSnapshot, loadTestCatalog } from "../test-catalog/index.mjs";
 import { auditOwnerEvidence } from "./owner-evidence-audit.mjs";

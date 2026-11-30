@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessfixturelease"
 )
 
 type Failure struct {
@@ -335,7 +336,7 @@ func validRecord(record LeaseRecord) error {
 	if err != nil {
 		return err
 	}
-	return harnessschema.Validate("cartulary.harness_fixture_lease.v5", v)
+	return harnessschema.Validate(harnessfixturelease.ID, v)
 }
 func (b *Broker) publish(l *Lease) error {
 	b.mu.Lock()
@@ -388,7 +389,7 @@ func (b *Broker) Acquire(ctx context.Context, request Request) (lease *Lease, re
 	if b.options.ID != nil {
 		request.LeaseID = b.options.ID()
 	}
-	probe := LeaseRecord{Schema: "cartulary.harness_fixture_lease.v5", ID: request.LeaseID, Capability: request.Capability, PostgresIsolation: request.PostgresIsolation, Ownership: "borrowed", State: "leased", Cleanup: "not_required", Resources: []string{}, Affinity: request.Affinity, Created: b.options.Clock().UTC().Format(time.RFC3339Nano)}
+	probe := LeaseRecord{Schema: harnessfixturelease.ID, ID: request.LeaseID, Capability: request.Capability, PostgresIsolation: request.PostgresIsolation, Ownership: "borrowed", State: "leased", Cleanup: "not_required", Resources: []string{}, Affinity: request.Affinity, Created: b.options.Clock().UTC().Format(time.RFC3339Nano)}
 	if err := validRecord(probe); err != nil {
 		return nil, fixtureFailure(err)
 	}
@@ -504,7 +505,7 @@ func (b *Broker) Acquire(ctx context.Context, request Request) (lease *Lease, re
 		notify("passed", allocation.Ownership)
 	}
 	a := e.allocation
-	record := LeaseRecord{Schema: "cartulary.harness_fixture_lease.v5", ID: request.LeaseID, Capability: request.Capability, PostgresIsolation: request.PostgresIsolation, Ownership: a.Ownership, State: "leased", Cleanup: "not_required", Resources: slices.Clone(a.ResourceIDs), Affinity: request.Affinity, FixtureProfile: a.FixtureProfile, SnapshotKey: a.SnapshotKey, BuilderUnit: a.BuilderUnit, CloneOrdinal: a.CloneOrdinal, Created: b.options.Clock().UTC().Format("2006-01-02T15:04:05.000Z")}
+	record := LeaseRecord{Schema: harnessfixturelease.ID, ID: request.LeaseID, Capability: request.Capability, PostgresIsolation: request.PostgresIsolation, Ownership: a.Ownership, State: "leased", Cleanup: "not_required", Resources: slices.Clone(a.ResourceIDs), Affinity: request.Affinity, FixtureProfile: a.FixtureProfile, SnapshotKey: a.SnapshotKey, BuilderUnit: a.BuilderUnit, CloneOrdinal: a.CloneOrdinal, Created: b.options.Clock().UTC().Format("2006-01-02T15:04:05.000Z")}
 	lease = &Lease{broker: b, allocation: e, request: request, record: record}
 	b.mu.Lock()
 	if creator {

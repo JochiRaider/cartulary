@@ -26,6 +26,7 @@ import {
 
 import { helpProjection } from "./task-surface/make-renderer.mjs";
 import { producerContext, producerRegistryPath } from "../execution/producers.mjs";
+import validateSchedulerManifest from "../contract/generated/schema-validators/validateCartularySchedulerManifest.cjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..", "..", "..");
@@ -435,7 +436,7 @@ function renderArtifacts(options) {
 
 function renderSchedulerManifest({ topology }) {
   return {
-    schema_id: "cartulary.scheduler_manifest.v3",
+    schema_id: validateSchedulerManifest.schemaID,
     generated: {
       generator: "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
       topology: repoDisplayPath(topology.manifestPath),

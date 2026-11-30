@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixtureruntime"
 )
 
 func TestRuntimeBundleIsSuiteRandomPrivateCopiedAndRemoved(t *testing.T) {
@@ -108,9 +109,9 @@ func TestRuntimeBundleRejectsInsecureAndUnknownContent(t *testing.T) {
 		"nested_duplicate_member": strings.Replace(valid, `"principal":`, `"principal":"ignored","principal":`, 1),
 		"wrong_field_case":        strings.Replace(valid, `"schema_id":`, `"SCHEMA_ID":`, 1),
 		"nested_wrong_field_case": strings.Replace(valid, `"secret":`, `"SECRET":`, 1),
-		"missing_required_member": strings.Replace(valid, `"schema_id":"cartulary.performance_fixture_runtime.v2",`, "", 1),
-		"null_required_member":    strings.Replace(valid, `"schema_id":"cartulary.performance_fixture_runtime.v2"`, `"schema_id":null`, 1),
-		"wrong_schema":            strings.Replace(valid, "cartulary.performance_fixture_runtime.v2", "cartulary.performance_fixture_runtime.v1", 1),
+		"missing_required_member": strings.Replace(valid, `"schema_id":"`+performancefixtureruntime.ID+`",`, "", 1),
+		"null_required_member":    strings.Replace(valid, `"schema_id":"`+performancefixtureruntime.ID+`"`, `"schema_id":null`, 1),
+		"wrong_schema":            strings.Replace(valid, performancefixtureruntime.ID, "cartulary.performance_fixture_runtime.v1", 1),
 		"wrong_profile":           strings.Replace(valid, "synthetic_profile_v1", "another_profile_v1", 1),
 		"wrong_type":              strings.Replace(valid, `"secret":"`+privateMarker+`"`, `"secret":1`, 1),
 		"second_document":         valid + `{}`,
@@ -141,7 +142,7 @@ func runtimeTestProfile() performancefixtureprofile.Profile {
 		FixtureProfileID: "synthetic_profile_v1",
 		Status:           "active",
 		ArtifactPolicy: performancefixtureprofile.ArtifactPolicy{
-			RuntimeSchemaID: "cartulary.performance_fixture_runtime.v2",
+			RuntimeSchemaID: performancefixtureruntime.ID,
 		},
 		RuntimeCredentialSets: []performancefixtureprofile.RuntimeCredentialSet{{
 			SetID: "analysts", CredentialKind: "email_password", AccountCount: 24,

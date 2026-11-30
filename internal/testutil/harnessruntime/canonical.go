@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessunitevent"
 )
 
 var errCanonical = errors.New("canonical graph accounting does not close")
@@ -149,7 +150,7 @@ func (f *canonicalFacts) waitAttribution(id, reason string, duration int64, e ma
 	return ids, nil
 }
 func (f *canonicalFacts) consume(e map[string]any) error {
-	if _, err := documentBytes("cartulary.harness_unit_event.v5", e); err != nil {
+	if _, err := documentBytes(harnessunitevent.ID, e); err != nil {
 		return err
 	}
 	seq, at := integerValue(e["seq"]), integerValue(e["monotonic_ms"])

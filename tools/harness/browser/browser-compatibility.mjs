@@ -1,6 +1,7 @@
 import { rawOutputRequested } from "../contract/run-context.mjs";
+import validateBrowserE2eBatchManifest from "../contract/generated/schema-validators/validateCartularyBrowserE2eBatchManifest.cjs";
 
-export const browserBatchManifestSchemaID = "cartulary.browser_e2e_batch_manifest.v16";
+export const browserBatchManifestSchemaID = validateBrowserE2eBatchManifest.schemaID;
 
 // Execution compatibility is independent of catalog reporting ownership. Keep
 // this projection shared by generation, compilation and runtime admission.

@@ -3,11 +3,11 @@ import path from "node:path";
 import { spawnSync } from "../workspace/child-process.mjs";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateRuntimeSession from "../contract/generated/schema-validators/validateCartularyHarnessRuntimeSessionV3.cjs";
+import validateRuntimeSession from "../contract/generated/schema-validators/validateCartularyHarnessRuntimeSession.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
 
-const schema = "cartulary.harness_runtime_session.v3";
+const schema = validateRuntimeSession.schemaID;
 const rejected = (diagnostic = null) => {
   const error = Object.assign(new Error("native private runtime rejected"), { failure_class: "artifact", failure_reason: "artifact_error" });
   // Deliberate private access only: generic error serialization must not retain

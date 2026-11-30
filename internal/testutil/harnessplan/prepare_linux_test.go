@@ -17,6 +17,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscapacityoverride"
 )
 
 func TestPlanPreparation(t *testing.T) {
@@ -59,7 +60,7 @@ func TestPlanPreparation(t *testing.T) {
 
 	t.Run("the capacity override is resolved once and reaches no unit", func(t *testing.T) {
 		override := filepath.Join(t.TempDir(), "override.json")
-		if err := os.WriteFile(override, []byte(`{"schema_id":"cartulary.harness_capacity_override.v2","postgres_lanes":1}`), 0o600); err != nil {
+		if err := os.WriteFile(override, []byte(`{"schema_id":"`+harnesscapacityoverride.ID+`","postgres_lanes":1}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		plan, err := Prepare(root, command(map[string]string{"OWNER": "harness.command_surface", "ROWS": row, capacityOverrideInput: override}), now, 42)
@@ -168,6 +169,97 @@ func TestPlanPreparation(t *testing.T) {
 		}
 		if rows < 50 || longest > 128 {
 			t.Fatalf("the owner's largest Vitest unit holds %d rows and its longest argument is %d bytes; the case needs a large unit whose command names no row", rows, longest)
+		}
+	})
+
+	t.Run("cache impact analyses the real repository", func(t *testing.T) {
+		plan, err := Prepare(root, Request{Kind: "aggregate", Target: "check", Environment: environment(map[string]string{cacheModeInput: "normal"})}, now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		analysis, err := plan.Analyze()
+		if err != nil {
+			t.Fatal(err)
+		}
+		closures := map[string]map[int]bool{}
+		for _, fact := range plan.Cache {
+			if fact.Eligible && len(plan.CacheInputs[*fact.DependencyDigest]) < len(plan.SourceInputs) {
+				closures[fact.UnitID] = map[int]bool{}
+				for _, index := range plan.CacheInputs[*fact.DependencyDigest] {
+					closures[fact.UnitID][index] = true
+				}
+			}
+		}
+		// A narrowly keyed unit's rows and files hold nothing its own
+		// closure lacks, and most Vitest files hold far less.
+		narrower, files := 0, 0
+		for _, candidate := range analysis.Candidates {
+			unit := closures[candidate.UnitID]
+			if unit == nil || candidate.Kind != CandidateGoRows && candidate.Kind != CandidateVitestFiles {
+				continue
+			}
+			for _, item := range candidate.Items {
+				if item.Closure == "" {
+					continue
+				}
+				for _, index := range analysis.CandidateInputs[item.Closure] {
+					if !unit[index] {
+						t.Fatalf("%s item %s holds %s, which its unit's closure lacks", candidate.UnitID, item.ID, plan.SourceInputs[index].Path)
+					}
+				}
+				if candidate.Kind == CandidateVitestFiles {
+					files++
+					if 4*len(analysis.CandidateInputs[item.Closure]) < len(unit) {
+						narrower++
+					}
+				}
+			}
+		}
+		if files < 100 || 2*narrower < files {
+			t.Fatalf("%d of %d Vitest files have a closure under a quarter of their unit's", narrower, files)
+		}
+		// An origin's exclusive cost is what leaving it out of every closure
+		// would spare, as a planner that leaves the directive out finds.
+		p := newCachePlanner(root, plan.planning.in, plan.SourceInputs, plan.planning.context, plan.planning.memoize)
+		declared, err := p.directives()
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked := 0
+		for _, directive := range declared {
+			changed, ok := p.index(directive.Path)
+			if !ok || p.source[changed].Kind != "file" || checked == 4 {
+				continue
+			}
+			report := plan.Impact("check", []ChangeSet{{Label: "directive", Paths: []string{directive.Path}}}, analysis)
+			origin := Origin{Kind: OriginReadsDirective, Path: directive.Path, File: directive.File}
+			listed := slices.IndexFunc(report.ChangeSets[0].Origins, func(entry ImpactOrigin) bool { return entry.Origin == origin })
+			if listed < 0 || report.ChangeSets[0].InvalidatedUnits < 2 {
+				continue
+			}
+			checked++
+			variant := p.without(directive)
+			var spared int
+			var work int64
+			for _, unit := range plan.Graph.Sorted() {
+				if closures[unit.ID] == nil || !closures[unit.ID][changed] {
+					continue
+				}
+				fact, found, err := variant.fact(unit)
+				if err != nil || !fact.Eligible {
+					t.Fatalf("%s without %+v: %v", unit.ID, directive, err)
+				}
+				if !slices.Contains(found.indices, changed) {
+					spared++
+					work += unit.EstimatedWorkMS
+				}
+			}
+			if got := report.ChangeSets[0].Origins[listed]; got.ExclusiveUnits != spared || got.ExclusiveWorkMS != work {
+				t.Fatalf("directive %+v: exclusive %d units and %d ms, the what-if spares %d and %d", directive, got.ExclusiveUnits, got.ExclusiveWorkMS, spared, work)
+			}
+		}
+		if checked == 0 {
+			t.Fatal("no directive was held by two units to compare")
 		}
 	})
 
@@ -522,7 +614,7 @@ func TestPlanPreparation(t *testing.T) {
 			t.Errorf("closure includes packages the row does not import: %v", foreign)
 		}
 		whole := facts[row]
-		if !whole.Eligible || *whole.DependencyStrategy != strategyBroadFallback || len(plan.CacheInputs[*whole.DependencyDigest]) != len(plan.SourceInputs) {
+		if !whole.Eligible || *whole.DependencyStrategy != strategySnapshot || len(plan.CacheInputs[*whole.DependencyDigest]) != len(plan.SourceInputs) {
 			t.Fatalf("planner row fact = %+v", whole)
 		}
 		// Each confined unit may read exactly its closure; only the unit
@@ -545,7 +637,7 @@ func TestPlanPreparation(t *testing.T) {
 		narrowMates := 0
 		for i, unit := range cohort.Graph.Sorted() {
 			holds := slices.ContainsFunc(unit.RowBindings, func(binding RowBinding) bool { return binding.RowID == exceptionRow })
-			if holds && (len(unit.RowBindings) != 1 || *cohort.Cache[i].DependencyStrategy != strategyBroadFallback) {
+			if holds && (len(unit.RowBindings) != 1 || *cohort.Cache[i].DependencyStrategy != strategySnapshot) {
 				t.Fatalf("row exception's unit holds %d rows, fact %+v", len(unit.RowBindings), cohort.Cache[i])
 			}
 			if !holds && cohort.Cache[i].Eligible && *cohort.Cache[i].DependencyStrategy == strategyGoPackages {
@@ -645,16 +737,16 @@ func TestPlanPreparation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The scan declares no reusable outputs (its reports are fresh run
-		// evidence), so it always runs.
+		// The scan reads a vulnerability database no key identifies, so it
+		// names no cache profile and always runs (TH-HARNESS-REQ-807).
 		for i, unit := range vulncheck.Graph.Sorted() {
-			if fact := vulncheck.Cache[i]; unit.ID == "operation:harness.go_vulncheck" && (fact.Eligible || *fact.Reason != "reusable_outputs_incomplete") {
+			if fact := vulncheck.Cache[i]; unit.ID == "operation:harness.go_vulncheck" && (fact.Eligible || *fact.Reason != "policy_none") {
 				t.Errorf("scan fact = %+v", fact)
 			}
 		}
 	})
 
-	t.Run("no unit of ci falls back to a broad key unless a row exception says so", func(t *testing.T) {
+	t.Run("no unit of ci falls back to a broad key, and only a declaration keys one on the snapshot", func(t *testing.T) {
 		// A fallback is safe and silent: it widens a key instead of failing.
 		// This is where one is noticed, whether a closure rule stopped
 		// resolving a module or the Go command stopped loading a package.
@@ -676,8 +768,14 @@ func TestPlanPreparation(t *testing.T) {
 			case strategyGoPackages, strategyWorkspaces:
 				narrow++
 			case strategyBroadFallback:
-				if !slices.ContainsFunc(unit.RowBindings, func(binding RowBinding) bool { return in.Cache.exceptionRow(binding.RowID) }) {
-					t.Errorf("unit %s (%s) fell back to a broad key", unit.ID, unit.RowBindings[0].RowID)
+				t.Errorf("unit %s fell back to a broad key", unit.ID)
+			case strategySnapshot:
+				// A row's reuse exception or the profile an operation names
+				// keys a unit on the whole snapshot, nothing else.
+				profile := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return c.ProfileID == *fact.ProfileID })
+				if !slices.ContainsFunc(unit.RowBindings, func(binding RowBinding) bool { return in.row(binding.RowID).ReuseException != "" }) &&
+					in.Cache.Profiles[profile].DependencyStrategy != strategySnapshot {
+					t.Errorf("unit %s is keyed on the whole snapshot without a declaration", unit.ID)
 				}
 			}
 		}
@@ -702,16 +800,15 @@ func TestPlanPreparation(t *testing.T) {
 	})
 
 	t.Run("a Vitest unit's key holds the validators its modules import, not the registry of all of them", func(t *testing.T) {
-		// The registry by schema ID names every generated validator, and the
-		// contract facade re-exports it. A module closure that reaches either
-		// holds every validator file, and its unit runs again whenever any
-		// schema changes (G111). The row runners and the modules a frontend
-		// workspace reaches import the validators they use instead.
+		// The registry by schema ID names every generated validator. A module
+		// closure that reaches it holds every validator file, and its unit
+		// runs again whenever any schema changes (G111). The row runners and
+		// the modules a frontend workspace reaches import the validators they
+		// use instead; there is no facade to reach it through (G117).
 		const validators = "tools/harness/contract/generated/schema-validators/"
 		forbidden := []string{
 			"tools/harness/contract/generated/foundation-schema-validators.cjs",
 			"tools/harness/contract/schema-registry.mjs",
-			"tools/harness/contract/index.mjs",
 		}
 		plan, err := Prepare(root, Request{Kind: "aggregate", Target: "ci", Environment: environment(map[string]string{cacheModeInput: "normal"})}, now, 42)
 		if err != nil {

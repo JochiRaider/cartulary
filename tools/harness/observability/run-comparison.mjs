@@ -1,4 +1,4 @@
-import { canonicalJSONString } from "../contract/index.mjs";
+import { canonicalJSONString } from "../contract/semantic-json.mjs";
 
 const same = (a, b) => canonicalJSONString(a) === canonicalJSONString(b);
 const selection = (manifest) => Object.fromEntries(Object.entries(manifest.declared_inputs)

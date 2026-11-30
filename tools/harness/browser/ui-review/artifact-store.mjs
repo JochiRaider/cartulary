@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { atomicLocalFile, privateDirectory, removePrivateTree, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
-import { parseStrictJSON } from "../../contract/index.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { freeze } from "./immutable.mjs";
 import { canonicalComparison } from "./canonical-import.mjs";
 import { FilePayload, StoredFiles, bytesOf } from "./file-payload.mjs";

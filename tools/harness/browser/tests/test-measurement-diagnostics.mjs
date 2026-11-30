@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import test from "node:test";
 import { artifactDigest, measurementContext, writeMeasurementArtifact } from "./measurement-fixtures.mjs";
+import validateBrowserTargetResult from "../../contract/generated/schema-validators/validateCartularyBrowserTargetResult.cjs";
+import validateFrontendMeasurementAggregate from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementAggregate.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("measurement CLI admits current artifacts and rejects historical generations without changing bytes", async (t) => {
     const { measurementEvidenceRoot, persist } = measurementContext(t);
@@ -13,12 +16,12 @@ test("measurement CLI admits current artifacts and rejects historical generation
     const aggregateDirectory = path.join(measurementEvidenceRoot, "browser-e2e-measurement");
     mkdirSync(aggregateDirectory, { mode: 0o700 });
     const aggregateFile = path.join(aggregateDirectory, "frontend-measurement-aggregate.json");
-    const aggregate = { schema_id: "cartulary.frontend_measurement_aggregate.v5", target_id: "browser-e2e-measurement", status: "qualified", profile_groups: [{
+    const aggregate = { schema_id: validateFrontendMeasurementAggregate.schemaID, target_id: "browser-e2e-measurement", status: "qualified", profile_groups: [{
                 fixture_profile_id: summary.fixture_profile_id, snapshot_key: summary.snapshot_key, builder_count: 1, clone_count: 1, scheduler_overlap_count: 0,
                 build_artifact: summary.build_artifact, summary_artifacts: [summaryArtifact.ref], rollups: [{ predicate_id: summary.rollup.predicate_id, sample_count: summary.rollup.sample_count, statistics: summary.rollup.statistics, threshold_ms: summary.rollup.threshold_ms, outcome: summary.rollup.outcome }],
             }] };
     const targetEvidence = {
-        schema_id: "cartulary.browser_target_result.v9", target_id: aggregate.target_id, status: "pass", generated_at: "2026-10-14T00:00:00Z",
+        schema_id: validateBrowserTargetResult.schemaID, target_id: aggregate.target_id, status: "pass", generated_at: "2026-10-14T00:00:00Z",
         group_results: [{ group_id: "measurement", browser_session_id: "measurement", ref: "group.json", sha256: summaryArtifact.ref.sha256 }],
         sessions: [{ browser_session_id: "measurement", runtime_profile_id: "measurement", service_requirement: "test-services", artifacts: [
                     { kind: "stack_v7", ref: "stack.json", sha256: summaryArtifact.ref.sha256 },
@@ -26,7 +29,7 @@ test("measurement CLI admits current artifacts and rejects historical generation
                 ] }],
         artifacts: [{ kind: `frontend_measurement_aggregate_${aggregate.schema_id.split(".").at(-1)}`, ref: "frontend-measurement-aggregate.json", sha256: summaryArtifact.ref.sha256 }],
     };
-    validateSchemaSync(targetEvidence.schema_id, targetEvidence);
+    assertSchema(validateBrowserTargetResult, targetEvidence);
     assert.throws(() => validateSchemaSync(targetEvidence.schema_id, { ...targetEvidence, schema_id: "cartulary.browser_target_result.v4" }), /validation failed/u);
     assert.throws(() => validateSchemaSync(targetEvidence.schema_id, { ...targetEvidence, artifacts: [{ ...targetEvidence.artifacts[0], kind: "frontend_measurement_aggregate_v3" }] }), /validation failed/u);
     const inspect = (resultsDir = path.dirname(measurementEvidenceRoot), runID = path.basename(measurementEvidenceRoot)) => {

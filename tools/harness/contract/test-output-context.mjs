@@ -3,11 +3,14 @@ import {
   validateResultRoot,
   validateRunId,
 } from "./harness-contract.mjs";
+import validateTestRunSummary from "./generated/schema-validators/validateCartularyTestRunSummary.cjs";
+import validateTestStepSummary from "./generated/schema-validators/validateCartularyTestStepSummary.cjs";
+import validateTestTargetSummary from "./generated/schema-validators/validateCartularyTestTargetSummary.cjs";
 
-export const stepSummarySchemaID = "cartulary.test_step_summary.v1";
+export const stepSummarySchemaID = validateTestStepSummary.schemaID;
 export const targetTimingSchemaID = "cartulary.test_target_timing.v1";
-export const targetSummarySchemaID = "cartulary.test_target_summary.v4";
-export const runSummarySchemaID = "cartulary.test_run_summary.v6";
+export const targetSummarySchemaID = validateTestTargetSummary.schemaID;
+export const runSummarySchemaID = validateTestRunSummary.schemaID;
 export const sharedExecutionGroupSchemaID = "cartulary.test_shared_execution_group.v1";
 
 export const testCoverageBuckets = [

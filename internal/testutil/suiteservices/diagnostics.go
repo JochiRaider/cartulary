@@ -19,6 +19,9 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/harnessredact"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/objectstorereadinessdiagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesjournalevent"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
 )
 
 const (
@@ -116,7 +119,7 @@ type ServiceScope struct {
 
 const (
 	ObjectStoreReadinessExtensionKey     = "cartulary.object_store_readiness"
-	ObjectStoreReadinessDiagnosticSchema = "cartulary.object_store_readiness_diagnostic.v2"
+	ObjectStoreReadinessDiagnosticSchema = objectstorereadinessdiagnostic.ID
 )
 
 // ObjectStoreReadinessDiagnostic is the bounded evidence of an object-store
@@ -313,7 +316,7 @@ var producerIdentity = currentProducerIdentity()
 
 // journalEventSchema identifies a journal record. v3 places each journal
 // under its target: journals/<target>/<producer>.ndjson (G79).
-const journalEventSchema = "cartulary.test_services.journal_event.v3"
+const journalEventSchema = testservicesjournalevent.ID
 
 // journalDefaultTarget holds the events of a producer that names no target.
 const journalDefaultTarget = "test-services"
@@ -474,7 +477,7 @@ func Summarize(env map[string]string) (ServiceScope, bool, error) {
 	}
 
 	scope := ServiceScope{
-		SchemaID:    "cartulary.test_services.scope.v2",
+		SchemaID:    testservicesscope.ID,
 		Target:      firstNonEmpty(strings.TrimSpace(LookupEnvValue(env, TargetEnv)), "test-services"),
 		SuiteID:     SuiteID(env),
 		RunID:       ResolveRunID(env),

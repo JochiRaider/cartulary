@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { HarnessConfigError } from "../contract/index.mjs";
+import { HarnessConfigError } from "../contract/harness-contract.mjs";
 import { readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
 import { goRunnerBuildContext } from "./go-build-context.mjs";
 import { discoverRunnerSources, excludedSourcePath, frontendSourceProject, sourceExclusionPolicy } from "./source-discovery.mjs";

@@ -1,13 +1,9 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import {
-  canonicalJSONString,
-  assertMachineEvidencePath,
-  HarnessConfigError,
-  semanticJSONDigest,
-  validateSchemaSync,
-} from "../contract/index.mjs";
+import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { HarnessConfigError } from "../contract/harness-contract.mjs";
+import { canonicalJSONString, semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { normalizeRuntimeBinaryEntries } from "../contract/runtime-binary-registry.mjs";
 import { loadPerformanceFixtureSnapshotRegistry } from "../performance-fixture/index.mjs";
 import { loadVerificationContracts } from "./verification-contracts.mjs";
@@ -15,11 +11,18 @@ import { assertSortedUnique, createRowSelectorResolver } from "./selector-resolu
 import { assertFixtureServiceDependencies } from "./service-dependencies.mjs";
 import { validatePostgresFixturePolicy } from "./postgres-fixture-policy.mjs";
 import { inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
+import validateExecutionTopology from "../contract/generated/schema-validators/validateCartularyExecutionTopology.cjs";
+import validateTestCatalogCheckSummary from "../contract/generated/schema-validators/validateCartularyTestCatalogCheckSummary.cjs";
+import validateTestCatalogRowMigration from "../contract/generated/schema-validators/validateCartularyTestCatalogRowMigration.cjs";
+import validateTestFamilyManifest from "../contract/generated/schema-validators/validateCartularyTestFamilyManifest.cjs";
+import validateTestOwnerRegistry from "../contract/generated/schema-validators/validateCartularyTestOwnerRegistry.cjs";
+import validateTestRunnerRegistry from "../contract/generated/schema-validators/validateCartularyTestRunnerRegistry.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
-const ownerRegistrySchemaID = "cartulary.test_owner_registry.v1";
-const familyManifestSchemaID = "cartulary.test_family_manifest.v15";
-const rowMigrationSchemaID = "cartulary.test_catalog_row_migration.v1";
-const runnerRegistrySchemaID = "cartulary.test_runner_registry.v4";
+const ownerRegistrySchemaID = validateTestOwnerRegistry.schemaID;
+const familyManifestSchemaID = validateTestFamilyManifest.schemaID;
+const rowMigrationSchemaID = validateTestCatalogRowMigration.schemaID;
+const runnerRegistrySchemaID = validateTestRunnerRegistry.schemaID;
 export const evidenceEpoch = "cartulary.test_evidence.nlspec.v1";
 const expectedRunners = Object.freeze({
   go: "go_exact_tests",
@@ -121,7 +124,7 @@ function loadTopologyProfiles(root) {
   //cartulary:reads tools/execution_topology_manifest.json
   const topologyPath = path.join(root, "tools/execution_topology_manifest.json");
   const topology = readExecutableRepositoryJSON(root, path.relative(root, topologyPath));
-  validateSchemaSync("cartulary.execution_topology.v17", topology);
+  assertSchema(validateExecutionTopology, topology);
   for (const [key, ids] of Object.entries(expectedProfiles)) {
     if (!Array.isArray(topology[key])) {
       throw new Error(`${topologyPath}.${key} must be an array`);
@@ -186,7 +189,7 @@ function loadRunnerRegistry(root) {
   //cartulary:reads tools/test_runner_registry.json
   const registryPath = path.join(root, "tools/test_runner_registry.json");
   const registry = readExecutableRepositoryJSON(root, path.relative(root, registryPath));
-  validateSchemaSync(runnerRegistrySchemaID, registry);
+  assertSchema(validateTestRunnerRegistry, registry);
   const runnerIDs = registry.runners.map((entry) => entry.runner);
   assertSortedUnique(runnerIDs, `${registryPath}.runners.runner`);
   if (JSON.stringify(runnerIDs) !== JSON.stringify(Object.keys(expectedRunners).sort(asciiCompare))) {
@@ -438,7 +441,7 @@ function attributed(cause, subjects, operation) {
 function readCatalogDefinition(root) {
   const registryPath = path.join(root, "tools/test_catalog_owner.json");
   const registry = readExecutableRepositoryJSON(root, path.relative(root, registryPath));
-  validateSchemaSync(ownerRegistrySchemaID, registry);
+  assertSchema(validateTestOwnerRegistry, registry);
   const ownerIDs = registry.owners.map((entry) => entry.owner_id);
   const manifestPaths = registry.owners.map((entry) => entry.manifest_path);
   assertSortedUnique(ownerIDs, `${registryPath}.owners.owner_id`);
@@ -470,7 +473,7 @@ function readCatalogDefinition(root) {
       `${registryPath}:${owner.owner_id}.manifest_path`,
     );
     const manifest = readExecutableRepositoryJSON(root, path.relative(root, manifestFile));
-    validateSchemaSync(familyManifestSchemaID, manifest);
+    assertSchema(validateTestFamilyManifest, manifest);
     for (const row of manifest.rows) for (const operationID of row.preparation_operations ?? []) {
       if (!operationIDs.has(operationID)) throw new Error(`${row.row_id} references unknown preparation operation ${operationID}`);
     }
@@ -532,7 +535,7 @@ function readCatalogDefinition(root) {
 
   //cartulary:reads tools/test_catalog_row_migrations.json
   const rowMigrations = readExecutableRepositoryJSON(root, "tools/test_catalog_row_migrations.json");
-  validateSchemaSync(rowMigrationSchemaID, rowMigrations);
+  assertSchema(validateTestCatalogRowMigration, rowMigrations);
   const retiredRowIDs = rowMigrations.migrations.map((entry) => entry.retired_row_id);
   assertSortedUnique(retiredRowIDs, "tools/test_catalog_row_migrations.json.migrations.retired_row_id");
   for (const migration of rowMigrations.migrations) {
@@ -647,7 +650,7 @@ export function loadTestCatalog(root) {
   const { catalog } = definition;
   const selectorCount = resolveSelectors(root, catalog.rows, definition, true);
   const summary = {
-    schema_id: "cartulary.test_catalog_check_summary.v2",
+    schema_id: validateTestCatalogCheckSummary.schemaID,
     evidence_epoch: evidenceEpoch,
     status: "pass",
     owner_count: catalog.registry.owners.length,
@@ -660,7 +663,7 @@ export function loadTestCatalog(root) {
     test_catalog_digest: catalog.test_catalog_digest,
     verification_routing_digest: catalog.verification.routing_digest,
   };
-  validateSchemaSync(summary.schema_id, summary);
+  assertSchema(validateTestCatalogCheckSummary, summary);
   return { ...catalog, summary };
 }
 

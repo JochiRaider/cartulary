@@ -6,19 +6,24 @@ import path from "node:path";
 import test from "node:test";
 import { createScratch } from "../../harness/test-support/scratch.mjs";
 import { buildEvidenceUnit, buildReaderEvidence, buildRowResult, buildUnitResult, writeEvidenceFile } from "../../harness/observability/tests/retained-fixture.mjs";
-import { canonicalJSONString } from "../../harness/contract/index.mjs";
+import { canonicalJSONString } from "../../harness/contract/semantic-json.mjs";
 import { readOperationOwner } from "../../harness/execution/operations.mjs";
 import { loadTestCatalog } from "../../harness/test-catalog/index.mjs";
 import { buildSeaweedfsSummary, publishSeaweedfsSummary, readCurrentSeaweedfsCompatibility, readCurrentSeaweedfsRecovery, readSeaweedfsInventories, readSeaweedfsJSON, scanSeaweedfsPrivacy, seaweedfsRunContext,
   validateSeaweedfsCompatibility, validateSeaweedfsSummary } from "../seaweedfs-artifacts.mjs";
+import validateHarnessRuntimePlan from "../../harness/contract/generated/schema-validators/validateCartularyHarnessRuntimePlan.cjs";
+import validateHarnessUnitResult from "../../harness/contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import validateHarnessWorkGraph from "../../harness/contract/generated/schema-validators/validateCartularyHarnessWorkGraph.cjs";
+import validateLicenseReport from "../../harness/contract/generated/schema-validators/validateCartularyLicenseReport.cjs";
+import validateSeaweedfsS3CompatibilityReport from "../../harness/contract/generated/schema-validators/validateCartularySeaweedfsS3CompatibilityReport.cjs";
 
 const target = "seaweedfs-release-gate";
 const caseIDs = ["SWFS-COMP-001", "SWFS-COMP-002", "SWFS-COMP-003", "SWFS-COMP-004", "SWFS-COMP-005", "SWFS-COMP-006", "SWFS-COMP-007", "SWFS-COMP-008", "SWFS-COMP-009", "SWFS-COMP-010", "SWFS-COMP-011", "SWFS-COMP-012", "SWFS-COMP-013", "SWFS-COMP-014"];
 const checkIDs = ["occurrence_inventory", "release_surface", "dependency_boundary", "inventory_classification", "threat_policy", "storage_ref_policy", "backup_contracts", "compatibility", "recovery", "redaction"];
-const report = () => ({ schema_id: "cartulary.seaweedfs_s3_compatibility_report.v1", probe_id: "fixture", object_store_backend: "seaweedfs_s3",
+const report = () => ({ schema_id: validateSeaweedfsS3CompatibilityReport.schemaID, probe_id: "fixture", object_store_backend: "seaweedfs_s3",
   started_at: "2026-11-11T00:00:00Z", completed_at: "2026-11-11T00:00:01Z", result: "pass", forbidden_skip_rows: [],
   cases: caseIDs.map(case_id => ({ case_id, capability: "fixture", status: "pass", reason_code: null, evidence: { source: "fixture" } })) });
-const unit = () => ({ schema_id: "cartulary.harness_unit_result.v1", unit_id: "operation:harness.seaweedfs_compatibility", semantic_digest: `sha256:${"b".repeat(64)}`,
+const unit = () => ({ schema_id: validateHarnessUnitResult.schemaID, unit_id: "operation:harness.seaweedfs_compatibility", semantic_digest: `sha256:${"b".repeat(64)}`,
   status: "passed", exit_code: 0, signal: null, failure_class: null, failure_reason: null, evidence_outputs: ["seaweedfs-compatibility/object-store-compatibility-report.json"], missing_outputs: [] });
 const manifest = () => buildReaderEvidence({ runID: "seaweed-fixture", target, commandID: "cartulary.harness.command.seaweedfs_release_gate.v2" }).manifest;
 const outcomes = () => Object.fromEntries(checkIDs.map(id => [id, { status: "pass", evidence_refs: [`evidence/${id}.json`] }]));
@@ -33,9 +38,9 @@ function recoveryFixture() {
   gate.current_run_evidence_outputs = ["unit-results/operation-harness.seaweedfs_release_gate.json"];
   const units = [gate, buildEvidenceUnit("recovery", [row])];
   for (const value of units) { value.shared_locks = ["host_activity"]; value.semantic_digest = hash(value); }
-  const graph = { schema_id: "cartulary.harness_work_graph.v11", units, graph_digest: hash({ units }) };
+  const graph = { schema_id: validateHarnessWorkGraph.schemaID, units, graph_digest: hash({ units }) };
   const m = { ...manifest(), graph_digest: graph.graph_digest };
-  const plan = { schema_id: "cartulary.harness_runtime_plan.v12", graph, manifest: structuredClone(m),
+  const plan = { schema_id: validateHarnessRuntimePlan.schemaID, graph, manifest: structuredClone(m),
     projections: {}, capacities: {}, aging_quantum_ms: 1, cache: [], source_inputs: [], cache_inputs: {}, cache_origins: {},
     host_profile: { platform: "linux", architecture: "x64", kernel_release: "fixture", cpu_models: ["fixture"] }, instrumentation_policy_bytes: "{}",
     browser_lane_limit: 1 };
@@ -116,7 +121,7 @@ test("SeaweedFS recovery requires current bound graph, prerequisite execution an
   persistRecovery(root, cacheable);
   assert.equal(readCurrentSeaweedfsRecovery({ ...context, manifest: cacheable.manifest }).unit.exit_code, 0);
   const keyed = { unit_id: "recovery", eligible: true, reason: null, profile_id: "test_rows", policy: "content_addressed",
-    input_digest: `sha256:${"1".repeat(64)}`, dependency_strategy: "go_packages", vulnerability_database_revision: null, dependency_digest: `sha256:${"2".repeat(64)}` };
+    input_digest: `sha256:${"1".repeat(64)}`, dependency_strategy: "go_packages", dependency_digest: `sha256:${"2".repeat(64)}` };
   const reused = structuredClone(cacheable); reused.unit.exit_code = null; reused.plan.cache = [keyed];
   persistRecovery(root, reused);
   assert.equal(readCurrentSeaweedfsRecovery({ ...context, manifest: reused.manifest }).unit.exit_code, null);
@@ -161,7 +166,7 @@ test("SeaweedFS evidence reads are bounded strict private-path independent admis
   const root = createScratch(t, "cartulary-seaweed-read-");
   const file = path.join(root, "input.json");
   fs.writeFileSync(file, JSON.stringify(report()), { mode: 0o600 });
-  assert.deepEqual(readSeaweedfsJSON(root, "input.json", "cartulary.seaweedfs_s3_compatibility_report.v1"), report());
+  assert.deepEqual(readSeaweedfsJSON(root, "input.json", validateSeaweedfsS3CompatibilityReport.schemaID), report());
   for (const bytes of ['{"result":"fail","result":"pass"}', '{"unfinished":', Buffer.from([0xff]), '{}garbage']) {
     fs.writeFileSync(file, bytes);
     assert.throws(() => readSeaweedfsJSON(root, "input.json"), /^Error: SeaweedFS evidence admission failed$/u);
@@ -270,7 +275,7 @@ test("SeaweedFS inventories require the exact canonical typed pair and one seman
     serialNumber: "urn:uuid:aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaaa", metadata: { component: {
       type: "application", name: "fixture", properties: [{ name: "cartulary:semantic_input_digest", value: `sha256:${"a".repeat(64)}` }],
     } } };
-  const license = { schema_id: "cartulary.license_report.v2", semantic_input_digest: `sha256:${"a".repeat(64)}`, entries: [] };
+  const license = { schema_id: validateLicenseReport.schemaID, semantic_input_digest: `sha256:${"a".repeat(64)}`, entries: [] };
   const write = (name, value) => fs.writeFileSync(path.join(directory, name), JSON.stringify(value), { mode: 0o644 });
   assert.throws(() => readSeaweedfsInventories(root), /inventory admission failed/u);
   write("sbom.cyclonedx.json", bom);

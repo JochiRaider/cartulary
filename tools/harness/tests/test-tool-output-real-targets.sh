@@ -37,8 +37,9 @@ parent_diagnostics() {
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 const [repoRoot] = process.argv.slice(2);
-const { parseStrictJSON, readRetainedArtifactBytes, validateSchemaSync } =
-  await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/index.mjs")));
+const { parseStrictJSON } = await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/strict-json.mjs")));
+const { readRetainedArtifactBytes } = await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/artifact-reader.mjs")));
+const { validateSchemaSync } = await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/schema-registry.mjs")));
 const { validateRunId } =
   await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/harness-contract.mjs")));
 const parent = process.env.CARTULARY_TEST_RESULTS_DIR ?? "";

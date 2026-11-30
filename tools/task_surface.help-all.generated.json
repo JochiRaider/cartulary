@@ -3653,7 +3653,7 @@
               "makefile_default"
             ],
             "required": false,
-            "type": "path",
+            "type": "build_output_path",
             "default": "$(CURDIR)/build/bin/operator",
             "empty_string": "invalid",
             "normalization": "path_token",
@@ -4858,6 +4858,23 @@
             "default": null,
             "empty_string": "invalid",
             "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "WINDOW",
+            "type": "positive_integer",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "min": 1,
+            "max": 500,
             "invalid_reason": "usage_error",
             "summary_emission": "value",
             "child_forwarding": "argv"

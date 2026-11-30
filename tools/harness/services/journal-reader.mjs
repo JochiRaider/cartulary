@@ -1,9 +1,10 @@
 import { listLocalDirectory, readAppendedLocalFile } from "../runtime/secure-local-files.mjs";
 import path from "node:path";
-import { parseStrictJSON } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
+import validateTestServicesJournalEvent from "../contract/generated/schema-validators/validateCartularyTestServicesJournalEvent.cjs";
 
 // v3 places each journal under its target: journals/<target>/<producer>.ndjson (G79).
-const journalEventSchemaID = "cartulary.test_services.journal_event.v3";
+const journalEventSchemaID = validateTestServicesJournalEvent.schemaID;
 const targetName = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/u;
 
 function producerFromFilename(filename) {

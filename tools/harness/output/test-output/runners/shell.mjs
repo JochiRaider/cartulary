@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { repoRoot } from "../../../contract/index.mjs";
+import { repoRoot } from "../../../contract/harness-contract.mjs";
 
 import {
   existsSync,
@@ -24,6 +24,7 @@ import {
   writeStepArtifacts,
 } from "../step-artifacts.mjs";
 import { loadGovulncheckFindingsFile } from "../security-diagnostics.mjs";
+import validateBrowserStartupDiagnostics from "../../../contract/generated/schema-validators/validateCartularyBrowserStartupDiagnostics.cjs";
 
 function normalizePath(value) {
   return value.replaceAll("\\", "/");
@@ -245,7 +246,7 @@ function browserStartupDiagnosticFailureDetails(context) {
         try {
           const payload = JSON.parse(readFileSync(file, "utf8"));
           if (
-            payload?.schema_id === "cartulary.browser_startup_diagnostics.v3" &&
+            payload?.schema_id === validateBrowserStartupDiagnostics.schemaID &&
             payload?.status === "failed" &&
             typeof payload?.failure_class === "string" &&
             typeof payload?.failure_reason === "string"

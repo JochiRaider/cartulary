@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "../../workspace/child-process.mjs";
 import net from "node:net";
 import path from "node:path";
-import { parseStrictJSON, validateSchemaSync } from "../../contract/index.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { borrowRuntime } from "../../runtime/session-client.mjs";
 import { inheritedHostLease } from "../../runtime/host-admission.mjs";
 import { readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
@@ -18,6 +18,8 @@ import { limits, emptyCounts, ReviewFailure, failureRecord, parseRequest } from 
 import { preparationFailure } from "./failure.mjs";
 import { repoRoot } from "./policy.mjs";
 import { runContextEnvironment } from "../../contract/run-context.mjs";
+import validateHarnessReviewAdapter from "../../contract/generated/schema-validators/validateCartularyHarnessReviewAdapter.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 export class ReviewAdapter {
   constructor(identity) { this.identity = identity; this.abort = new AbortController(); this.parentLease = inheritedHostLease(); }
@@ -110,11 +112,11 @@ export class ReviewAdapter {
 
 async function main() {
   process.umask(0o077);
-  const schema = "cartulary.harness_review_adapter.v2";
+  const schema = validateHarnessReviewAdapter.schemaID;
   const identity = { session_id: process.env.CARTULARY_REVIEW_SESSION_ID, run_id: process.env.CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID, runtime_lease_id: process.env.CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID };
   const channel = new net.Socket({ fd: 3, readable: true, writable: true });
   const adapter = new ReviewAdapter(identity); let buffered = Buffer.alloc(0), closing = false, sequence = 0;
-  const send = (message) => { validateSchemaSync(schema, message); const bytes = Buffer.from(`${JSON.stringify(message)}\n`); if (bytes.length > limits.frame) throw new ReviewFailure("invalid_artifact"); channel.write(bytes); };
+  const send = (message) => { assertSchema(validateHarnessReviewAdapter, message); const bytes = Buffer.from(`${JSON.stringify(message)}\n`); if (bytes.length > limits.frame) throw new ReviewFailure("invalid_artifact"); channel.write(bytes); };
   adapter.onLost = () => send({ schema_id: schema, ...identity, request_id: 0, kind: "event", operation: "lost", failure: failureRecord(new ReviewFailure("session_lost")) });
   channel.on("error", () => process.exit(15)); channel.on("end", () => process.exit(15));
   process.on("SIGTERM", () => adapter.abort.abort(new ReviewFailure("interrupted"))); process.on("SIGINT", () => adapter.abort.abort(new ReviewFailure("interrupted")));
@@ -125,7 +127,7 @@ async function main() {
       if (at + 1 > limits.frame || closing) { process.exit(11); return; }
       const bytes = buffered.subarray(0, at); buffered = buffered.subarray(at + 1);
       let message;
-      try { message = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); validateSchemaSync(schema, message);
+      try { message = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); assertSchema(validateHarnessReviewAdapter, message);
         if (message.kind !== "request" || Object.entries(identity).some(([key, value]) => message[key] !== value)) throw new Error("binding"); }
       catch { process.exit(11); return; }
       if (message.operation !== "abort") { if (message.request_id <= sequence) { process.exit(11); return; } sequence = message.request_id; }

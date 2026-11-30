@@ -1,6 +1,7 @@
 import { loadTestCatalog } from "../test-catalog/index.mjs";
 import { loadExecutionTopology } from "../generated-artifacts/execution-topology.mjs";
 import { planCommand } from "../runtime/harness-binary.mjs";
+import validateTaskGuideSummary from "../contract/generated/schema-validators/validateCartularyTaskGuideSummary.cjs";
 
 const ownerIDPattern = /^(?:module|platform|app|web|package|harness)\.[a-z][a-z0-9_]{0,62}$/u;
 
@@ -73,7 +74,7 @@ export function buildOwnerTaskGuide(root, ownerID, { plan } = {}) {
   }
   const releaseRequired = evidenceClasses.has("release");
   return {
-    schema_id: "cartulary.task_guide_summary.v7",
+    schema_id: validateTaskGuideSummary.schemaID,
     evidence_epoch: projection.catalog.summary.evidence_epoch,
     owner_id: projection.owner.owner_id,
     test_catalog_digest: projection.catalog.summary.test_catalog_digest,

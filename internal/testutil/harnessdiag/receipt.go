@@ -6,6 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessinvocationenvelope"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessretainedsecretscan"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunsummary"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessterminalreceipt"
 	"io"
 	"math"
 	"os"
@@ -214,7 +219,7 @@ func publishTerminalReceipts(root string, publish func(string, []byte) error) er
 			return errArtifact
 		}
 		runRoot := graph["run_root"].(string)
-		envelope, envelopeDigest, err := boundObject(filepath.Join(runRoot, "diagnostics/invocation-envelope.json"), "cartulary.harness_invocation_envelope.v2", 65536)
+		envelope, envelopeDigest, err := boundObject(filepath.Join(runRoot, "diagnostics/invocation-envelope.json"), harnessinvocationenvelope.ID, 65536)
 		if err != nil {
 			return err
 		}
@@ -231,7 +236,7 @@ func publishTerminalReceipts(root string, publish func(string, []byte) error) er
 			}
 			previous = interval["end_ms"].(float64)
 		}
-		manifest, _, err := boundObject(filepath.Join(runRoot, "run-manifest.json"), "cartulary.harness_run_manifest.v4", 16*1024*1024)
+		manifest, _, err := boundObject(filepath.Join(runRoot, "run-manifest.json"), harnessrunmanifest.ID, 16*1024*1024)
 		if err != nil {
 			return err
 		}
@@ -243,7 +248,7 @@ func publishTerminalReceipts(root string, publish func(string, []byte) error) er
 		if mode := manifest["instrumentation"].(object)["mode"]; mode != "basic" && mode != "raw" {
 			return errArtifact
 		}
-		summary, _, err := boundObject(filepath.Join(runRoot, "run-summary.json"), "cartulary.harness_run_summary.v1", 16*1024*1024)
+		summary, _, err := boundObject(filepath.Join(runRoot, "run-summary.json"), harnessrunsummary.ID, 16*1024*1024)
 		if err != nil {
 			return err
 		}
@@ -251,7 +256,7 @@ func publishTerminalReceipts(root string, publish func(string, []byte) error) er
 			return errArtifact
 		}
 		allPassed = allPassed && summary["status"] == "pass"
-		_, scanDigest, err := boundObject(filepath.Join(runRoot, "retained-secret-scan.json"), "cartulary.harness_retained_secret_scan.v1", 65536)
+		_, scanDigest, err := boundObject(filepath.Join(runRoot, "retained-secret-scan.json"), harnessretainedsecretscan.ID, 65536)
 		if err != nil {
 			return err
 		}
@@ -278,7 +283,7 @@ func publishTerminalReceipts(root string, publish func(string, []byte) error) er
 	} else if completion["exit_code"] == float64(0) && allPassed {
 		outcome = "passed"
 	}
-	receipt := object{"schema_id": "cartulary.harness_terminal_receipt.v1", "invocation_digest": digest([]byte(owner["invocation_id"].(string))), "source_digest": source, "outer_duration_ms": end - start, "child_exit_code": completion["exit_code"], "outcome": outcome, "graph_memberships": members, "publication_start_ms": now - start}
+	receipt := object{"schema_id": harnessterminalreceipt.ID, "invocation_digest": digest([]byte(owner["invocation_id"].(string))), "source_digest": source, "outer_duration_ms": end - start, "child_exit_code": completion["exit_code"], "outcome": outcome, "graph_memberships": members, "publication_start_ms": now - start}
 	if err := Validate(receipt["schema_id"].(string), receipt); err != nil {
 		return err
 	}

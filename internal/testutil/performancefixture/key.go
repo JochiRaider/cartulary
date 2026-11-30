@@ -8,9 +8,10 @@ import (
 	"regexp"
 
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixturesnapshotkey"
 )
 
-const SnapshotKeySchemaID = "cartulary.performance_fixture_snapshot_key.v2"
+const SnapshotKeySchemaID = performancefixturesnapshotkey.ID
 
 var lowercaseDigestPattern = regexp.MustCompile("^[a-f0-9]{64}$")
 var fixtureProfilePattern = regexp.MustCompile("^[a-z][a-z0-9_]*_v[1-9][0-9]*$")

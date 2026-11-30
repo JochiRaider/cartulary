@@ -5,6 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesslivesnapshot"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunobservation"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunsummary"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesstargetsummary"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/toolrunsummary"
 	"io"
 	"os"
 	"path/filepath"
@@ -35,7 +41,7 @@ func validToken(value string, maximum int, initialUnderscore bool) bool {
 	return true
 }
 
-const observationSchema = "cartulary.harness_run_observation.v3"
+const observationSchema = harnessrunobservation.ID
 const observationLimit = 64 * 1024
 
 type Inputs struct{ ResultsDir, RunID, Target, AfterRevision, WaitSeconds string }
@@ -149,7 +155,7 @@ func sortedUnique(values []string) bool {
 	return true
 }
 func validateLive(snapshot, manifest object) error {
-	if err := Validate("cartulary.harness_live_snapshot.v3", snapshot); err != nil {
+	if err := Validate(harnesslivesnapshot.ID, snapshot); err != nil {
 		return rejected("live_snapshot", "schema", "invalid_document")
 	}
 	for key, manifestKey := range map[string]string{"run_id": "run_id", "public_target": "target", "command_id": "command_id", "source_digest": "source_digest", "graph_digest": "graph_digest"} {
@@ -286,7 +292,7 @@ func sample(s selection) (object, error) {
 		return r, rejected("invocation", "opening", "directory_unavailable")
 	}
 	defer directory.Close()
-	manifest, err := readObject(filepath.Join(s.root, "run-manifest.json"), "cartulary.harness_run_manifest.v4", "manifest", true, false)
+	manifest, err := readObject(filepath.Join(s.root, "run-manifest.json"), harnessrunmanifest.ID, "manifest", true, false)
 	if err != nil {
 		return r, err
 	}
@@ -299,7 +305,7 @@ func sample(s selection) (object, error) {
 		}
 		identity["public_target"] = manifest["target"]
 	}
-	summary, err := readObject(filepath.Join(s.root, "run-summary.json"), "cartulary.harness_run_summary.v1", "run_summary", true, false)
+	summary, err := readObject(filepath.Join(s.root, "run-summary.json"), harnessrunsummary.ID, "run_summary", true, false)
 	if err != nil {
 		return r, err
 	}
@@ -314,7 +320,7 @@ func sample(s selection) (object, error) {
 		if !contains(stringsOf(summary["artifact_refs"]), ref) {
 			return r, errUsage
 		}
-		projection, err := readObject(filepath.Join(s.root, ref), "cartulary.harness_target_summary.v1", "target_summary", false, false)
+		projection, err := readObject(filepath.Join(s.root, ref), harnesstargetsummary.ID, "target_summary", false, false)
 		if err != nil {
 			return r, err
 		}
@@ -345,7 +351,7 @@ func sample(s selection) (object, error) {
 		ref := ""
 		for _, candidate := range candidates {
 			candidateRef := candidate + "/tool-run-summary.json"
-			tool, err := readObject(filepath.Join(s.root, candidateRef), "cartulary.tool_run_summary.v5", "tool_summary", true, false)
+			tool, err := readObject(filepath.Join(s.root, candidateRef), toolrunsummary.ID, "tool_summary", true, false)
 			if err != nil {
 				return r, err
 			}

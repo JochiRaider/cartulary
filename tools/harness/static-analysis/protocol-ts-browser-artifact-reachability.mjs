@@ -3,12 +3,13 @@
 import { spawnSync } from "../workspace/child-process.mjs";
 import { resolveFrontendArtifact } from "../readiness/frontend-artifact.mjs";
 import { CommandFailure, reportCommandFailure } from "../runtime/command-failure.mjs";
-import { publicExitCodeForFailure } from "../contract/index.mjs";
+import { publicExitCodeForFailure } from "../contract/failure-taxonomy.mjs";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import validateContractFamilyRegistry from "../contract/generated/schema-validators/validateCartularyContractFamilyRegistry.cjs";
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -132,7 +133,7 @@ async function forbiddenEvidence() {
   const registry = JSON.parse(
     await readFile(path.join(repositoryRoot, "contracts/index.json"), "utf8"),
   );
-  if (registry.schema_id !== "cartulary.contract_family_registry.v5") {
+  if (registry.schema_id !== validateContractFamilyRegistry.schemaID) {
     throw new Error("contracts/index.json has an unexpected schema_id");
   }
   const protectedFamilyIDs = ["audit", "revisions"];

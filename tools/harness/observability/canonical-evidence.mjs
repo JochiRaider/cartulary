@@ -1,10 +1,15 @@
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import path from "node:path";
 
-import { assertRetainedArtifactFile, readRetainedArtifactBytes, validateSchemaSync } from "../contract/index.mjs";
+import { assertRetainedArtifactFile, readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
 import { reduceCanonicalUnitIntervals, notLaunchedUnitIDs } from "../evidence-accounting/index.mjs";
 
 import { actualCriticalPath, intervalUnion, canonicalTimingAccounting, projectResourcePressure } from "../evidence-accounting/index.mjs";
+import validateHarnessRunManifest from "../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import validateHarnessRunSummary from "../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import validateHarnessTargetSummary from "../contract/generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
+import validateHarnessUnitResult from "../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 function readJSON(file) {
   return parseStrictJSON(readRetainedArtifactBytes(path.dirname(file), path.basename(file), 16 * 1024 * 1024).toString("utf8"), "canonical evidence");
@@ -18,8 +23,8 @@ export async function validateCanonicalRun(runRoot, expectedTarget = "", { evide
   };
   const manifest = readJSON(files.manifest);
   const summary = readJSON(files.summary);
-  validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
-  validateSchemaSync("cartulary.harness_run_summary.v1", summary);
+  assertSchema(validateHarnessRunManifest, manifest);
+  assertSchema(validateHarnessRunSummary, summary);
   if (manifest.run_id !== summary.run_id || manifest.target !== summary.target) {
     throw new Error(`${runRoot} manifest and summary identity do not close`);
   }
@@ -91,14 +96,14 @@ export async function validateCanonicalRun(runRoot, expectedTarget = "", { evide
   const targetSummaries = new Map();
   for (const artifact of summary.artifact_refs.filter((value) => value.startsWith("target-summaries/"))) {
     const targetSummary = readJSON(path.join(runRoot, artifact));
-    validateSchemaSync("cartulary.harness_target_summary.v1", targetSummary);
+    assertSchema(validateHarnessTargetSummary, targetSummary);
     if (targetSummary.unit_ids.some((unitID) => !terminal.has(unitID))) {
       throw new Error(`${artifact} references a unit outside the canonical terminal roster`);
     }
     for (const reference of evidence ? targetSummary.evidence_refs.filter((ref) => ref.startsWith("unit-results/")) : []) {
       if (unitEvidence.has(reference)) continue;
       const result = readJSON(path.join(runRoot, reference));
-      validateSchemaSync("cartulary.harness_unit_result.v1", result);
+      assertSchema(validateHarnessUnitResult, result);
       if (!targetSummary.unit_ids.includes(result.unit_id) || result.status !== terminal.get(result.unit_id)?.status) throw new Error("unit evidence contradicts canonical outcome");
       unitEvidence.set(reference, result);
       for (const output of result.evidence_outputs) {

@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacherecord"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrowresult"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,8 +56,8 @@ func nativeCacheFixture(t *testing.T, mode string) (*nativeCache, unit) {
 	if err := os.Chmod(filepath.Join(run, "bundle"), 0750); err != nil {
 		t.Fatal(err)
 	}
-	payload := map[string]any{"schema_id": "cartulary.harness_row_result.v6", "row_id": row, "terminal_state": "passed", "duration_ms": 19, "exit_code": 0, "failure_class": nil, "failure_reason": nil, "failure_diagnostic": nil, "runner": "shell", "started_at": "2026-10-11T00:00:00.000Z", "finished_at": "2026-10-11T00:00:00.019Z", "wall_duration_ms": 19}
-	bytes, err := documentBytes("cartulary.harness_row_result.v6", payload)
+	payload := map[string]any{"schema_id": harnessrowresult.ID, "row_id": row, "terminal_state": "passed", "duration_ms": 19, "exit_code": 0, "failure_class": nil, "failure_reason": nil, "failure_diagnostic": nil, "runner": "shell", "started_at": "2026-10-11T00:00:00.000Z", "finished_at": "2026-10-11T00:00:00.019Z", "wall_duration_ms": 19}
+	bytes, err := documentBytes(harnessrowresult.ID, payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,63 +146,6 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 			t.Fatal("historical execution evidence replayed")
 		}
 	})
-	t.Run("same_run_is_private_and_drained", func(t *testing.T) {
-		c, u := nativeCacheFixture(t, "normal")
-		u.CachePolicy = "same_run"
-		f := c.facts[u.ID]
-		f.Policy = &u.CachePolicy
-		c.facts[u.ID] = f
-		if err := c.Store(ctx, u); err != nil {
-			t.Fatal(err)
-		}
-		if len(c.staging) != 1 {
-			t.Fatal("missing same-run ownership")
-		}
-		stage := c.staging[0].name
-		hit, err := c.Lookup(ctx, u)
-		if err != nil || hit.Outcome != "hit" {
-			t.Fatal(hit, err)
-		}
-		other := newNativeCache(c.plan, c.root, c.run)
-		other.facts[u.ID] = f
-		miss, err := other.Lookup(ctx, u)
-		if err != nil || miss.Outcome != "miss" {
-			t.Fatal("same-run entry escaped", miss, err)
-		}
-		if err := c.Close(); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := os.Lstat(stage); !errors.Is(err, os.ErrNotExist) {
-			t.Fatal("staging survived close", err)
-		}
-	})
-	t.Run("same_run_replacement_is_not_deleted", func(t *testing.T) {
-		c, u := nativeCacheFixture(t, "normal")
-		u.CachePolicy = "same_run"
-		f := c.facts[u.ID]
-		f.Policy = &u.CachePolicy
-		c.facts[u.ID] = f
-		if err := c.Store(ctx, u); err != nil {
-			t.Fatal(err)
-		}
-		stage := c.staging[0].name
-		if err := os.Rename(stage, stage+"-original"); err != nil {
-			t.Fatal(err)
-		}
-		writeFixtureFile(t, filepath.Join(stage, "sentinel"), []byte("foreign"), 0600)
-		if err := c.Close(); err == nil {
-			t.Fatal("replaced stage accepted")
-		}
-		if bytes, err := os.ReadFile(filepath.Join(stage, "sentinel")); err != nil || string(bytes) != "foreign" {
-			t.Fatal("replacement removed", err)
-		}
-		if err := os.RemoveAll(stage); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Rename(stage+"-original", stage); err != nil {
-			t.Fatal(err)
-		}
-	})
 	t.Run("off_skips_all_cache_input_work", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "off")
 		c.Fresh = func(context.Context, cacheFact) error {
@@ -286,7 +231,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 			case "digest":
 				bytes = []byte(strings.Replace(string(bytes), `"output_digest":"sha256:`, `"output_digest":"sha256:0`, 1))
 			case "duplicate":
-				bytes = []byte(strings.Replace(string(bytes), `"schema_id":`, `"schema_id":"cartulary.harness_cache_record.v2","schema_id":`, 1))
+				bytes = []byte(strings.Replace(string(bytes), `"schema_id":`, `"schema_id":"`+harnesscacherecord.ID+`","schema_id":`, 1))
 			case "surplus":
 				writeFixtureFile(t, filepath.Join(directory, "artifacts/0/surplus"), nil, 0600)
 			case "symlink":

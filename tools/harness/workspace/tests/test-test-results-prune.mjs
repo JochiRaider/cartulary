@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { pruneConfirmation, pruneTestResults, renderRetention } from "../test-results-prune.mjs";
+import validateHarnessRetentionPolicy from "../../contract/generated/schema-validators/validateCartularyHarnessRetentionPolicy.cjs";
+import validateHarnessRetentionReport from "../../contract/generated/schema-validators/validateCartularyHarnessRetentionReport.cjs";
 
-const policy = { schema_id: "cartulary.harness_retention_policy.v1", maximum_age_days: 14, maximum_total_bytes: 30 * 1024 ** 3, minimum_recent_per_target: 5 };
+const policy = { schema_id: validateHarnessRetentionPolicy.schemaID, maximum_age_days: 14, maximum_total_bytes: 30 * 1024 ** 3, minimum_recent_per_target: 5 };
 const root = (id, fields = {}) => ({ id, kind: "run", target: "check", age_days: 20, bytes: 64 * 1024 ** 2, decision: "remove", reason: "age", ...fields });
 
 function report(roots, fields = {}) {
   const removed = roots.filter((entry) => entry.decision === "remove");
   return {
-    schema_id: "cartulary.harness_retention_report.v1", results_root: ".cartulary/test-results", applied: false, policy, roots,
+    schema_id: validateHarnessRetentionReport.schemaID, results_root: ".cartulary/test-results", applied: false, policy, roots,
     total_bytes: roots.reduce((total, entry) => total + entry.bytes, 0), remove_bytes: removed.reduce((total, entry) => total + entry.bytes, 0),
     remove_roots: removed.length, unknown_pins: 0, over_budget_by: 0, ...fields,
   };

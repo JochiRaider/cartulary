@@ -18,6 +18,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicespostgresprovisioning"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesstartresult"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/startupproof"
 )
 
@@ -38,7 +42,7 @@ func writeFixtureJSON(t *testing.T, name string, v any) {
 }
 func serviceScope(run, target, suite string) map[string]any {
 	startup := map[string]any{"attempt_count": 1, "retry_count": 0, "slowest_attempt_duration_ms": 1, "final_attempt": 1, "final_retryable": false, "final_retry_blocked_by_context": false}
-	return map[string]any{"schema_id": "cartulary.test_services.scope.v2", "run_id": run, "target": target, "suite_id": suite, "artifact_dir": "_shared/test-services/" + suite, "readiness_generation": "sha256:" + strings.Repeat("a", 64),
+	return map[string]any{"schema_id": testservicesscope.ID, "run_id": run, "target": target, "suite_id": suite, "artifact_dir": "_shared/test-services/" + suite, "readiness_generation": "sha256:" + strings.Repeat("a", 64),
 		"wrapper": map[string]int{"owned_count": 1, "pass_through_count": 0}, "preflight": map[string]any{"docker_ok": true, "reaper_ready": true, "stale_containers_scanned": 0, "stale_containers_removed": 0, "stale_containers_deferred": 0, "ryuk_disabled_for_suite_startup": false}, "failures": map[string]any{}, "cleanup": map[string]any{},
 		"postgres":     map[string]any{"started": true, "startup": startup, "attached_harness_count": 0, "created_database_count": 0, "migrated_database_count": 0, "template_clone_count": 0},
 		"object_store": map[string]any{"started": true, "secure": true, "startup": startup, "attached_harness_count": 0, "bucket_create_count": 0, "bucket_cleanup_count": 0},
@@ -87,12 +91,12 @@ func TestFixtureSuiteOwner(t *testing.T) {
 			var provisioning any
 			environment := map[string]string{}
 			if service == "postgres" {
-				provisioning = map[string]any{"schema_id": "cartulary.test_services.postgres_provisioning.v2", "postgres_isolation": "exclusive", "allocation_ref": "measurement-fixture", "generation": "12345", "policy_digest": strings.Repeat("a", 64), "template_digest": strings.Repeat("b", 64)}
+				provisioning = map[string]any{"schema_id": testservicespostgresprovisioning.ID, "postgres_isolation": "exclusive", "allocation_ref": "measurement-fixture", "generation": "12345", "policy_digest": strings.Repeat("a", 64), "template_digest": strings.Repeat("b", 64)}
 				environment["CARTULARY_PGTEST_GENERATION"] = "12345"
 			} else {
 				environment["CARTULARY_S3TEST_ENDPOINT"] = "https://objects.invalid"
 			}
-			writeFixtureJSON(t, file, map[string]any{"schema_id": "cartulary.test_services.lease.v3", "postgres_provisioning": provisioning, "lease_id": runtime.LeaseID, "suite_id": service, "run_id": runtime.RunID, "result_root": filepath.Dir(run), "run_root": run, "target": "test", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{map[string]any{"kind": "container", "service": service, "container_id": service, "image": "fixture", "labels": map[string]any{}}}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
+			writeFixtureJSON(t, file, map[string]any{"schema_id": testserviceslease.ID, "postgres_provisioning": provisioning, "lease_id": runtime.LeaseID, "suite_id": service, "run_id": runtime.RunID, "result_root": filepath.Dir(run), "run_root": run, "target": "test", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{map[string]any{"kind": "container", "service": service, "container_id": service, "image": "fixture", "labels": map[string]any{}}}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
 			return &Suite{LeaseFile: file, ResourceRef: service, ResourceRefs: []string{service}, Environment: environment}
 		}
 		pg, objects := makeSuite("postgres"), makeSuite("object_store")
@@ -122,7 +126,7 @@ func TestFixtureSuiteOwner(t *testing.T) {
 		if pg.Environment["CARTULARY_S3TEST_ENDPOINT"] != "" || pg.LeaseFile == bound.LeaseFile {
 			t.Fatal("physical owner mutated by a consumer")
 		}
-		proof, err := readObject(bound.LeaseFile, "cartulary.test_services.lease.v3", 1048576)
+		proof, err := readObject(bound.LeaseFile, testserviceslease.ID, 1048576)
 		if err != nil || proof["ownership_mode"] != "attach" || len(proof["resources"].([]any)) != 2 {
 			t.Fatal("consumer acquired physical termination authority", err)
 		}
@@ -203,7 +207,7 @@ func TestFixtureSuiteOwner(t *testing.T) {
 	t.Run("borrowed_suite_proof_and_detach_never_terminate", func(t *testing.T) {
 		runtime, root, run := runtimeFixture(t)
 		detached := 0
-		source := map[string]any{"schema_id": "cartulary.test_services.lease.v3", "postgres_provisioning": nil, "lease_id": "foreign-lease", "suite_id": "persistent-suite", "run_id": "persistent-run", "result_root": "/private/persistent", "run_root": "/private/persistent/persistent-run", "target": "test-services-start", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"}
+		source := map[string]any{"schema_id": testserviceslease.ID, "postgres_provisioning": nil, "lease_id": "foreign-lease", "suite_id": "persistent-suite", "run_id": "persistent-run", "result_root": "/private/persistent", "run_root": "/private/persistent/persistent-run", "target": "test-services-start", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"}
 		p := ProductionOptions{Root: root, RunRoot: run, Target: "browser-e2e", Runtime: runtime, Environment: map[string]string{"NODE_BIN": "node"}}
 		p.Run = func(_ context.Context, _ string, args []string, _ map[string]string) (CommandResult, error) {
 			if len(args) != 2 {
@@ -224,7 +228,7 @@ func TestFixtureSuiteOwner(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lease, err := readObject(suite.LeaseFile, "cartulary.test_services.lease.v3", 1048576)
+		lease, err := readObject(suite.LeaseFile, testserviceslease.ID, 1048576)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -406,8 +410,8 @@ func TestFixtureSuiteOwner(t *testing.T) {
 					t.Fatal("prelaunch recovery authority missing, unbound, or coupled to ready bindings", err)
 				}
 				scope := serviceScope(runtime.RunID, "test", suite)
-				status := map[string]any{"schema_id": "cartulary.test_services.start_result.v2", "recovery_files": []string{}, "status": "ready", "run_id": runtime.RunID, "target": "test", "suite_id": suite, "service_scope_ref": "_shared/test-services/" + suite + "/service-scope.json", "failure_class": nil, "failure_reason": nil}
-				writeFixtureJSON(t, args[4], map[string]any{"schema_id": "cartulary.test_services.lease.v3", "postgres_provisioning": map[string]any{"schema_id": "cartulary.test_services.postgres_provisioning.v2", "postgres_isolation": "exclusive", "allocation_ref": "fixture-owner", "generation": "12345", "policy_digest": pgtest.ProvisioningDigest(), "template_digest": pgtest.TemplateDigest(pgschema.MustHash())}, "lease_id": runtime.LeaseID, "suite_id": suite, "run_id": runtime.RunID, "result_root": filepath.Dir(run), "run_root": run, "target": "test", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{map[string]any{"kind": "container", "service": "postgres", "container_id": "fixture-postgres", "image": "fixture", "labels": map[string]any{}}}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
+				status := map[string]any{"schema_id": testservicesstartresult.ID, "recovery_files": []string{}, "status": "ready", "run_id": runtime.RunID, "target": "test", "suite_id": suite, "service_scope_ref": "_shared/test-services/" + suite + "/service-scope.json", "failure_class": nil, "failure_reason": nil}
+				writeFixtureJSON(t, args[4], map[string]any{"schema_id": testserviceslease.ID, "postgres_provisioning": map[string]any{"schema_id": testservicespostgresprovisioning.ID, "postgres_isolation": "exclusive", "allocation_ref": "fixture-owner", "generation": "12345", "policy_digest": pgtest.ProvisioningDigest(), "template_digest": pgtest.TemplateDigest(pgschema.MustHash())}, "lease_id": runtime.LeaseID, "suite_id": suite, "run_id": runtime.RunID, "result_root": filepath.Dir(run), "run_root": run, "target": "test", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{map[string]any{"kind": "container", "service": "postgres", "container_id": "fixture-postgres", "image": "fixture", "labels": map[string]any{}}}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
 				if strings.HasPrefix(variant, "missing_result") {
 					return CommandResult{Started: true, Exit: 1}, errors.New("worker death")
 				}

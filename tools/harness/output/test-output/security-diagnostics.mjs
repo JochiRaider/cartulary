@@ -6,12 +6,11 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { artifactFailureRecord } from "../../contract/failure-taxonomy.mjs";
-import {
-  repoRoot,
-  validateSchemaSync,
-} from "../../contract/index.mjs";
+import { repoRoot } from "../../contract/harness-contract.mjs";
+import validateGovulncheckFindings from "../../contract/generated/schema-validators/validateCartularyGovulncheckFindings.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
-const govulncheckFindingsSchemaID = "cartulary.govulncheck_findings.v1";
+const govulncheckFindingsSchemaID = validateGovulncheckFindings.schemaID;
 
 function normalizePath(value) {
   return value.replaceAll("\\", "/");
@@ -54,7 +53,7 @@ export function loadGovulncheckFindingsFile(file) {
     };
   }
   try {
-    validateSchemaSync(govulncheckFindingsSchemaID, findings);
+    assertSchema(validateGovulncheckFindings, findings);
   } catch (error) {
     return {
       findings: null,

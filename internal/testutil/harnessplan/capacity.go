@@ -5,11 +5,13 @@ import (
 	"fmt"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscapabilitysnapshot"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscapacityoverride"
 )
 
 const (
-	capabilitySnapshotSchema = "cartulary.harness_capability_snapshot.v2"
-	capacityOverrideSchema   = "cartulary.harness_capacity_override.v2"
+	capabilitySnapshotSchema = harnesscapabilitysnapshot.ID
+	capacityOverrideSchema   = harnesscapacityoverride.ID
 )
 
 // Host is what capture detects about the machine. It is separate from the

@@ -4,7 +4,8 @@ import path from "node:path";
 import { spawn } from "../../workspace/child-process.mjs";
 import { workspaceLayout } from "../../../workspace_layout.generated.mjs";
 import { generateRunId, validateResultRoot, validateRunId } from "../../contract/harness-contract.mjs";
-import { parseStrictJSON, validateSchemaSync } from "../../contract/index.mjs";
+import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { readInput } from "./input-files.mjs";
 import { limits, parseRequest, ReviewFailure } from "./contract.mjs";
 import { emitResult } from "./output.mjs";
@@ -12,6 +13,11 @@ import { repoRoot } from "./policy.mjs";
 import { childEnvironment } from "../../runtime/child-environment.mjs";
 import { reviewForwarded } from "../review-forwarding.mjs";
 import { runtimeBinaryEnvironment } from "../../contract/runtime-binary-registry.mjs";
+import validateHarnessReviewCommand from "../../contract/generated/schema-validators/validateCartularyHarnessReviewCommand.cjs";
+import validateHarnessReviewDesignReady from "../../contract/generated/schema-validators/validateCartularyHarnessReviewDesignReady.cjs";
+import validateHarnessReviewOutput from "../../contract/generated/schema-validators/validateCartularyHarnessReviewOutput.cjs";
+import validateUiReviewCommandResult from "../../contract/generated/schema-validators/validateCartularyUiReviewCommandResult.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 // reviewEnvironment is what the native review owner starts from: the parent's
 // process and tool basics, the names review preparation forwards and the
@@ -22,7 +28,7 @@ export function reviewEnvironment(environment = process.env) {
   return childEnvironment(environment, { pass: reviewForwarded(repoRoot), set: runtimeBinaryEnvironment(repoRoot, environment) });
 }
 export function nativeReview(message, { onProgress = () => {}, environment = process.env } = {}) {
-  const request = { schema_id: "cartulary.harness_review_command.v1", ...message };
+  const request = { schema_id: validateHarnessReviewCommand.schemaID, ...message };
   validateSchemaSync(request.schema_id, request);
   const input = Buffer.from(JSON.stringify(request));
   if (input.length > limits.frame) throw new ReviewFailure("invalid_request");
@@ -44,11 +50,11 @@ export function nativeReview(message, { onProgress = () => {}, environment = pro
         const line = bytes.subarray(0, end); bytes = bytes.subarray(end + 1);
         try {
           const value = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(line));
-          validateSchemaSync("cartulary.harness_review_output.v1", value);
+          assertSchema(validateHarnessReviewOutput, value);
           if (terminal) throw new ReviewFailure("invalid_artifact");
-          if (value.kind === "terminal") { validateSchemaSync("cartulary.ui_review_command_result.v2", value.value); terminal = value.value; }
+          if (value.kind === "terminal") { assertSchema(validateUiReviewCommandResult, value.value); terminal = value.value; }
           else if (["preparing", "ready"].includes(value.kind) && ["ui-review", "browser-design-review", "browser-design-review-smoke"].includes(message.command) && typeof value.value === "string" && value.value.length < 4096 && !/[\u0000-\u001f]/u.test(value.value)) onProgress(value);
-          else if (value.kind === "design_ready" && message.command.startsWith("browser-design-review")) { validateSchemaSync("cartulary.harness_review_design_ready.v1", value.value); onProgress(value); }
+          else if (value.kind === "design_ready" && message.command.startsWith("browser-design-review")) { assertSchema(validateHarnessReviewDesignReady, value.value); onProgress(value); }
           else throw new ReviewFailure("invalid_artifact");
         } catch (error) { fail(error instanceof ReviewFailure ? error : new ReviewFailure("invalid_artifact")); }
       }

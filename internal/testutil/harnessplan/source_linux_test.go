@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executableinputpolicy"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,7 +45,7 @@ func TestSourceSnapshot(t *testing.T) {
 		}
 	}
 	run("init", "-q")
-	write(executableInputPolicyPath, `{"schema_id":"cartulary.executable_input_policy.v1","restricted_roots":["notes"],"documentation_only_sources":[],"machine_evidence_roots":[]}`, 0o644)
+	write(executableInputPolicyPath, `{"schema_id":"`+executableinputpolicy.ID+`","restricted_roots":["notes"],"documentation_only_sources":[],"machine_evidence_roots":[]}`, 0o644)
 	write("main.go", "package main\n", 0o644)
 	write("tools/run.sh", "#!/bin/sh\n", 0o755)
 	write("notes/guide.go", "package notes\n", 0o644)

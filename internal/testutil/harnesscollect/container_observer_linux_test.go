@@ -16,6 +16,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslocalsessionborrower"
 	dockercontainer "github.com/moby/moby/api/types/container"
 	dockerclient "github.com/moby/moby/client"
 )
@@ -52,7 +54,7 @@ func (f *observationFake) ContainerStats(ctx context.Context, id string, options
 func observationFixture() (containerObservationProof, *observationFake) {
 	resource := leaseproof.LeaseResource{Kind: "container", Service: "postgres", ContainerID: "exact-container", Labels: map[string]string{
 		leaseproof.LabelManaged: leaseproof.ManagedValue, leaseproof.LabelRunID: "run", leaseproof.LabelSuiteID: "suite", leaseproof.LabelService: "postgres"}}
-	proof := containerObservationProof{Ownership: "owned", Lease: leaseproof.Lease{SchemaID: "cartulary.test_services.lease.v3", LeaseID: "lease", PostgresProvisioning: &leaseproof.PostgresProvisioning{Generation: "1"}, SuiteID: "suite", RunID: "run", OwnershipMode: "owned", CleanupState: "not_started", Resources: []leaseproof.LeaseResource{resource}}}
+	proof := containerObservationProof{Ownership: "owned", Lease: leaseproof.Lease{SchemaID: testserviceslease.ID, LeaseID: "lease", PostgresProvisioning: &leaseproof.PostgresProvisioning{Generation: "1"}, SuiteID: "suite", RunID: "run", OwnershipMode: "owned", CleanupState: "not_started", Resources: []leaseproof.LeaseResource{resource}}}
 	fake := &observationFake{inspect: func(id string, _ int) (dockercontainer.InspectResponse, error) {
 		return dockercontainer.InspectResponse{ID: id, State: &dockercontainer.State{Running: true, StartedAt: "start:1"}, Config: &dockercontainer.Config{Labels: resource.Labels}}, nil
 	},
@@ -238,7 +240,7 @@ func TestContainerObserverPrivateOwnershipAndBorrowerProof(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	borrower := map[string]any{"schema_id": "cartulary.test_services.local_session_borrower.v2", "session_id": proof.Lease.SuiteID, "borrower_id": proof.BorrowerID, "owner_uid": os.Getuid(), "run_id": "run", "pid": os.Getpid(), "process_start_proof": "linux-proc-start:" + identity["start"].(string), "created_at": "2026-10-09T00:00:00Z"}
+	borrower := map[string]any{"schema_id": testserviceslocalsessionborrower.ID, "session_id": proof.Lease.SuiteID, "borrower_id": proof.BorrowerID, "owner_uid": os.Getuid(), "run_id": "run", "pid": os.Getpid(), "process_start_proof": "linux-proc-start:" + identity["start"].(string), "created_at": "2026-10-09T00:00:00Z"}
 	writeBorrower := func(value map[string]any) {
 		t.Helper()
 		raw, err := json.Marshal(value)

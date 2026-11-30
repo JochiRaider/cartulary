@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesssuiteruntimeowner"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/startupproof"
 	"golang.org/x/sys/unix"
 )
@@ -296,7 +297,7 @@ func CleanupStaleRoots(base string, now time.Time) (int, error) {
 // foreign proof fails closed.
 func rootOwner(data []byte) (map[string]any, error) {
 	v, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate("cartulary.harness_suite_runtime_owner.v2", v) != nil {
+	if err != nil || harnessschema.Validate(harnesssuiteruntimeowner.ID, v) != nil {
 		return nil, harnesslocal.ErrUnsafe
 	}
 	owner := v.(map[string]any)

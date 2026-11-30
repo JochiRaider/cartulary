@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { createRunnerContext } from "../../contract/index.mjs";
+import { createRunnerContext } from "../../contract/runner-context.mjs";
 
 export const repository = path.resolve(import.meta.dirname, "../../../..");
 

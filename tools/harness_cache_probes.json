@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.harness_cache_probes.v1",
+  "schema_id": "cartulary.harness_cache_probes.v2",
   "command": "check",
   "probes": [
     {
@@ -20,6 +20,11 @@
       "probe_id": "tooling",
       "path": "internal/testutil/harnessplan/impact.go",
       "description": "Harness tooling that no product unit imports."
+    },
+    {
+      "probe_id": "web_leaf",
+      "path": "apps/web/src/networkFlow/networkFlowImportBinding.ts",
+      "description": "A web module one other module imports."
     }
   ]
 }

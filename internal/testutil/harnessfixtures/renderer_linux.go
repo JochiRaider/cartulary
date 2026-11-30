@@ -20,6 +20,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrendererattachment"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrendererevent"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrendererphysical"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrendererstartup"
 )
 
 type rendererSlot struct {
@@ -120,12 +124,12 @@ func (r *rendererOwner) evidence(slot *rendererSlot, state, unit, borrow string)
 		return err
 	}
 	directory.Close()
-	record := map[string]any{"schema_id": "cartulary.harness_renderer_event.v2", "run_id": r.options.Runtime.RunID, "allocation_id": slot.allocation, "generation": slot.generation, "slot_id": slot.id, "runtime_profile_id": slot.profile, "state": state, "unit_id": unit, "borrow_id": borrow}
+	record := map[string]any{"schema_id": harnessrendererevent.ID, "run_id": r.options.Runtime.RunID, "allocation_id": slot.allocation, "generation": slot.generation, "slot_id": slot.id, "runtime_profile_id": slot.profile, "state": state, "unit_id": unit, "borrow_id": borrow}
 	identity := borrow
 	if identity == "" {
 		identity = identifier()
 	}
-	return privateJSON(filepath.Join(root, fmt.Sprintf("%s-%s.json", state, identity)), "cartulary.harness_renderer_event.v2", record, false)
+	return privateJSON(filepath.Join(root, fmt.Sprintf("%s-%s.json", state, identity)), harnessrendererevent.ID, record, false)
 }
 func (r *rendererOwner) borrow(ctx context.Context, slot *rendererSlot, environment map[string]string) (map[string]string, func(context.Context, bool) (bool, error), error) {
 	p := r.options
@@ -177,8 +181,8 @@ func (r *rendererOwner) borrow(ctx context.Context, slot *rendererSlot, environm
 		physical, err := p.physicalOperation(ctx, "renderer-lifecycle.mjs", "acquire", []string{slot.file}, env)
 		if err != nil {
 			r.setState(slot, "quarantine")
-			if diagnostic, readErr := readObject(filepath.Join(root, "startup-diagnostic.json"), "cartulary.harness_renderer_startup.v1", 4096); readErr == nil {
-				writeErr := privateJSON(filepath.Join(p.RunRoot, "_shared", "renderers", slot.allocation, "startup-diagnostic.json"), "cartulary.harness_renderer_startup.v1", diagnostic, false)
+			if diagnostic, readErr := readObject(filepath.Join(root, "startup-diagnostic.json"), harnessrendererstartup.ID, 4096); readErr == nil {
+				writeErr := privateJSON(filepath.Join(p.RunRoot, "_shared", "renderers", slot.allocation, "startup-diagnostic.json"), harnessrendererstartup.ID, diagnostic, false)
 				err = errors.Join(err, writeErr)
 				if diagnostic["cleanup_failed"] == true {
 					err = errors.Join(err, CleanupFailure(errors.New("renderer startup cleanup failed")))
@@ -186,7 +190,7 @@ func (r *rendererOwner) borrow(ctx context.Context, slot *rendererSlot, environm
 			}
 			return nil, nil, err
 		}
-		if harnessschema.Validate("cartulary.harness_renderer_physical.v1", physical) != nil || physical["run_id"] != p.Runtime.RunID {
+		if harnessschema.Validate(harnessrendererphysical.ID, physical) != nil || physical["run_id"] != p.Runtime.RunID {
 			return nil, nil, harnesslocal.ErrUnsafe
 		}
 		slot.physical = physical
@@ -207,9 +211,9 @@ func (r *rendererOwner) borrow(ctx context.Context, slot *rendererSlot, environm
 		return nil, nil, errors.New("renderer trust generation mismatch")
 	}
 	borrow := identifier()
-	attachment := map[string]any{"schema_id": "cartulary.harness_renderer_attachment.v1", "run_id": p.Runtime.RunID, "unit_id": slot.borrower, "borrow_id": borrow, "allocation_id": slot.allocation, "generation": slot.generation, "runtime_profile_id": slot.profile, "trust_digest": trust["trust_bundle_sha256"], "diagnostic_binding": slot.physical["diagnostic_binding"], "environment": slot.physical["environment"], "trust": trust, "attestation": slot.physical["attestation"], "attestation_ref": "_shared/renderers/" + slot.allocation + "/renderer-profile-attestation.json", "trust_ref": "_shared/renderers/" + slot.allocation + "/tls-trust-attestation.json"}
+	attachment := map[string]any{"schema_id": harnessrendererattachment.ID, "run_id": p.Runtime.RunID, "unit_id": slot.borrower, "borrow_id": borrow, "allocation_id": slot.allocation, "generation": slot.generation, "runtime_profile_id": slot.profile, "trust_digest": trust["trust_bundle_sha256"], "diagnostic_binding": slot.physical["diagnostic_binding"], "environment": slot.physical["environment"], "trust": trust, "attestation": slot.physical["attestation"], "attestation_ref": "_shared/renderers/" + slot.allocation + "/renderer-profile-attestation.json", "trust_ref": "_shared/renderers/" + slot.allocation + "/tls-trust-attestation.json"}
 	file := filepath.Join(root, "borrow-"+borrow+".json")
-	if err := privateJSON(file, "cartulary.harness_renderer_attachment.v1", attachment, false); err != nil {
+	if err := privateJSON(file, harnessrendererattachment.ID, attachment, false); err != nil {
 		return nil, nil, err
 	}
 	r.setState(slot, "borrowed")

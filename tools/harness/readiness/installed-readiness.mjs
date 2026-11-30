@@ -5,12 +5,14 @@ import { accessSync, constants, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseStrictJSON, validateSchemaSync } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { CommandFailure } from "../runtime/command-failure.mjs";
 import { atomicLocalFile, privateDirectory, removePrivateFile, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 
 import { resolvePlaywrightPackages } from "./playwright-packages.mjs";
 import { loadVisualRendererProfile, verifyRendererImage } from "../browser/index.mjs";
+import validateFrontendInstallationSchema from "../contract/generated/schema-validators/validateCartularyFrontendInstallation.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -44,19 +46,19 @@ export function frontendInstallationIdentity(root = repoRoot) {
     try { return [file, hash(readFileSync(path.join(root, file)))]; }
     catch (error) { if (file === ".npmrc" && error.code === "ENOENT") return [file, null]; throw error; }
   });
-  return { schema_id: "cartulary.frontend_installation.v1", node_version: pins.node_version, pnpm_version: pins.pnpm_version,
+  return { schema_id: validateFrontendInstallationSchema.schemaID, node_version: pins.node_version, pnpm_version: pins.pnpm_version,
     inputs_sha256: hash(JSON.stringify(inputs)), installed_lock_sha256: hash(readFileSync(path.join(root, "node_modules/.pnpm/lock.yaml"))) };
 }
 export function publishFrontendInstallation(root = repoRoot) {
   const value = frontendInstallationIdentity(root);
-  validateSchemaSync("cartulary.frontend_installation.v1", value);
+  assertSchema(validateFrontendInstallationSchema, value);
   privateDirectory(path.dirname(receiptFile(root)));
   atomicLocalFile(receiptFile(root), `${JSON.stringify(value)}\n`, { replace: true });
 }
 export function validateFrontendInstallation(root = repoRoot) {
   return probe("frontend_dependencies", "frontend_install", () => {
     const actual = parseStrictJSON(readReplacedLocalFile(receiptFile(root), { maximum: 4096 }).toString());
-    validateSchemaSync("cartulary.frontend_installation.v1", actual);
+    assertSchema(validateFrontendInstallationSchema, actual);
     const expected = frontendInstallationIdentity(root);
     if (Object.keys(actual).sort().join(",") !== Object.keys(expected).sort().join(",") || Object.entries(expected).some(([key, value]) => actual[key] !== value)) {
       throw readinessFailure("frontend_dependencies", "stale_installation", "frontend_install");

@@ -16,10 +16,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessruntimesession"
 	"golang.org/x/sys/unix"
 )
 
-const RequestSchema = "cartulary.harness_runtime_session.v3"
+const RequestSchema = harnessruntimesession.ID
 
 type request struct {
 	Schema          string            `json:"schema_id"`

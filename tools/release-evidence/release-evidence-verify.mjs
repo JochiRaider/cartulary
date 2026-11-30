@@ -1,5 +1,8 @@
 import path from "node:path";
-import { parseStrictJSON, readRetainedArtifactBytes, resolveRetainedArtifactIdentity, validateSchemaSync } from "../harness/contract/index.mjs";
+import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { resolveRetainedArtifactIdentity } from "../harness/contract/harness-contract.mjs";
+import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
+import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
 import { buildSourceSnapshot, loadTestCatalog } from "../harness/test-catalog/index.mjs";
 import { loadExecutionTopology } from "../harness/generated-artifacts/execution-topology.mjs";

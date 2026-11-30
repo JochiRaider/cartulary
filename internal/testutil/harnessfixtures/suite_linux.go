@@ -19,6 +19,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesstartresult"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/startupproof"
 	"golang.org/x/sys/unix"
@@ -177,7 +180,7 @@ func (p ProductionOptions) stopSuitePhysical(ctx context.Context, lease string, 
 	return p.Runtime.AttemptCleanup(ctx, "managed_suite", lease, func(step context.Context) error {
 		// The dependency evaluator may release the physical suite before the
 		// logical Suite.Close handle. Capture while the owned container is live.
-		if proof, err := readObject(lease, "cartulary.test_services.lease.v3", 1048576); err == nil {
+		if proof, err := readObject(lease, testserviceslease.ID, 1048576); err == nil {
 			p.containerProof(step, map[string]any{"lease": proof, "ownership": "owned", "borrower_file": "", "borrower_id": ""}, true)
 		}
 		return p.stopSuiteAttempt(step, lease, environment)
@@ -311,7 +314,7 @@ func (p ProductionOptions) StartSuite(ctx context.Context) (suite *Suite, result
 			result = errors.Join(result, CleanupFailure(settlement))
 		}
 	}()
-	start, err := readObject(resultFile, "cartulary.test_services.start_result.v2", 1048576)
+	start, err := readObject(resultFile, testservicesstartresult.ID, 1048576)
 	if err != nil {
 		if ctx.Err() != nil && startup.Started {
 			return nil, &Failure{Class: "interrupted", Reason: "cancelled_or_interrupted", Cause: ctx.Err()}
@@ -333,7 +336,7 @@ func (p ProductionOptions) StartSuite(ctx context.Context) (suite *Suite, result
 	if suiteID != environment["CARTULARY_TEST_SUITE_ID"] || !component.MatchString(suiteID) || ref != "_shared/test-services/"+suiteID+"/service-scope.json" {
 		return nil, artifactFailure(errors.New("scope reference mismatch"))
 	}
-	scope, err := readObject(filepath.Join(p.RunRoot, ref), "cartulary.test_services.scope.v2", 1048576)
+	scope, err := readObject(filepath.Join(p.RunRoot, ref), testservicesscope.ID, 1048576)
 	if err != nil {
 		return nil, artifactFailure(err)
 	}
@@ -419,7 +422,7 @@ func (p ProductionOptions) StartSuite(ctx context.Context) (suite *Suite, result
 			return nil, artifactFailure(err)
 		}
 	}
-	proof, err := readObject(leaseFile, "cartulary.test_services.lease.v3", 1048576)
+	proof, err := readObject(leaseFile, testserviceslease.ID, 1048576)
 	if err != nil {
 		return nil, artifactFailure(err)
 	}

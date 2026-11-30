@@ -10,6 +10,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscapabilitysnapshot"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunmanifest"
 )
 
 // fixtureUnit is a planner unit that runs `true` with no fixture.
@@ -44,7 +46,7 @@ func fixturePlan(t *testing.T, units ...*harnessplan.Unit) *harnessplan.Plan {
 		t.Fatal(err)
 	}
 	d := "sha256:" + strings.Repeat("a", 64)
-	snapshot := harnessplan.CapabilitySnapshot{SchemaID: "cartulary.harness_capability_snapshot.v2", CPUTokens: 2, MemoryBytes: 104857600, ProcessSlots: 4, IOTokens: 2,
+	snapshot := harnessplan.CapabilitySnapshot{SchemaID: harnesscapabilitysnapshot.ID, CPUTokens: 2, MemoryBytes: 104857600, ProcessSlots: 4, IOTokens: 2,
 		PostgresLanes: 1, PostgresGenerations: 1, PostgresHeavyLanes: 1, ObjectStoreLanes: 1, WritableVolume: true, PortLanes: 1, Services: map[string]bool{}, Sources: map[string]string{}}
 	snapshot.SnapshotDigest, _ = semanticDigest(snapshot)
 	sourceInputs := []harnessplan.SourceInput{{Path: "fixture.go", Kind: "file", Mode: "0644", ByteDigest: d}}
@@ -58,7 +60,7 @@ func fixturePlan(t *testing.T, units ...*harnessplan.Unit) *harnessplan.Plan {
 	}
 	return &harnessplan.Plan{
 		SchemaID: harnessplan.PlanSchema, Graph: graph,
-		Manifest: harnessplan.Manifest{SchemaID: "cartulary.harness_run_manifest.v4", RunID: "fixture", CommandID: commandID, Target: "test-slice",
+		Manifest: harnessplan.Manifest{SchemaID: harnessrunmanifest.ID, RunID: "fixture", CommandID: commandID, Target: "test-slice",
 			DeclaredInputs: map[string]string{}, SourceCommit: strings.Repeat("a", 40), SourceState: "clean", SourceDigest: sourceDigest, ToolchainDigest: d,
 			SystemDigest: snapshot.SnapshotDigest, CapabilitySnapshot: snapshot, GoWorkerBudget: 2, GraphDigest: graph.Digest, CacheMode: "off", ReadBoundary: "enforced",
 			StartedAt: "2026-10-11T00:00:00Z", Instrumentation: harnessplan.Instrumentation{Mode: "off", PolicyDigest: policyDigest}},

@@ -20,10 +20,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executableinputpolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreviewregistry"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewreceipt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewsession"
 	"golang.org/x/sys/unix"
 )
 
-const registrySchema = "cartulary.harness_review_registry.v2"
+const registrySchema = harnessreviewregistry.ID
 
 type runtimeRef struct {
 	Root  string `json:"root"`
@@ -179,7 +183,7 @@ func inputPath(repository, file string) (string, error) {
 		return "", err
 	}
 	value, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate("cartulary.executable_input_policy.v1", value) != nil {
+	if err != nil || harnessschema.Validate(executableinputpolicy.ID, value) != nil {
 		return "", harnessschema.ErrInvalid
 	}
 	for _, root := range value.(map[string]any)["restricted_roots"].([]any) {
@@ -200,7 +204,7 @@ func readLocator(repository, file string) (string, Locator, error) {
 	if err != nil {
 		return "", locator, err
 	}
-	if err = readDocument(absolute, "cartulary.ui_review_session.v1", LimitRequest, &locator); err != nil {
+	if err = readDocument(absolute, uireviewsession.ID, LimitRequest, &locator); err != nil {
 		return "", locator, normalized(err, "unsafe_artifact")
 	}
 	if filepath.Base(absolute) != "session.json" || filepath.Base(filepath.Dir(absolute)) != "ui-review" || filepath.Base(filepath.Dir(filepath.Dir(absolute))) != locator.RunID {
@@ -228,7 +232,7 @@ func terminalResult(file string, locator Locator, command string) (Result, error
 		return v, failure("invalid_artifact")
 	}
 	value, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate("cartulary.ui_review_receipt.v2", value) != nil {
+	if err != nil || harnessschema.Validate(uireviewreceipt.ID, value) != nil {
 		return v, failure("invalid_artifact")
 	}
 	var receipt Receipt

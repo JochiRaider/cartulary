@@ -5,10 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { collectFinalizedMeasurementSummaries, collectFrontendMeasurementObservations } from "../frontend-measurement-evidence.mjs";
 import { activePerformanceFixtureProfile, loadPerformanceFixtureSnapshotRegistry } from "../../performance-fixture/index.mjs";
+import validateFrontendMeasurementObservation from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
+import validateFrontendMeasurementSummary from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementSummary.cjs";
+import validatePerformanceFixtureSnapshot from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
+import validatePerformanceFixtureSnapshotKey from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotKey.cjs";
+import validatePerformanceFixtureSnapshotLease from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 export function measurementObservation(overrides = {}) {
     return {
-        schema_id: "cartulary.frontend_measurement_observation.v4",
+        schema_id: validateFrontendMeasurementObservation.schemaID,
         fixture_profile_id: "timeline_large_grid_snapshot_v2",
         criterion_id: "AC-043",
         predicate_id: "perf.timeline_summary_selection_down.v1",
@@ -48,7 +53,7 @@ export function measurementReport(summary) {
                         tests: [{
                                 results: [{
                                         attachments: [{
-                                                name: `cartulary.frontend_measurement_observation.v4.${summary.predicate_id}`,
+                                                name: `${validateFrontendMeasurementObservation.schemaID}.${summary.predicate_id}`,
                                                 body: Buffer.from(JSON.stringify(summary)).toString("base64"),
                                             }],
                                     }],
@@ -74,11 +79,11 @@ export function buildMeasurementFixture(profile, options = {}) {
     const builderUnitID = `fixture_snapshot:default:${profile.fixture_profile_id}:${snapshotKey}`;
     const observationArtifact = measurementArtifact(files, "frontend-measurement-observation.v4.json", "frontend_measurement_observation", observation);
     const buildArtifact = measurementArtifact(files, "snapshot-build.json", "performance_fixture_snapshot_build", {
-        schema_id: "cartulary.performance_fixture_snapshot.v3",
+        schema_id: validatePerformanceFixtureSnapshot.schemaID,
         fixture_profile_id: profile.fixture_profile_id,
         fixture_version: profile.fixture_version,
         seed: profile.seed,
-        snapshot_key_schema_id: "cartulary.performance_fixture_snapshot_key.v2",
+        snapshot_key_schema_id: validatePerformanceFixtureSnapshotKey.schemaID,
         snapshot_key: snapshotKey,
         migration_digest: "a".repeat(64),
         source_contract_digest: profile.source_contract_digest,
@@ -113,7 +118,7 @@ export function buildMeasurementFixture(profile, options = {}) {
         created_at: "2026-08-14T00:00:00.000Z",
     });
     const leaseArtifact = measurementArtifact(files, "snapshot-lease.json", "performance_fixture_snapshot_lease", {
-        schema_id: "cartulary.performance_fixture_snapshot_lease.v3",
+        schema_id: validatePerformanceFixtureSnapshotLease.schemaID,
         fixture_profile_id: profile.fixture_profile_id,
         snapshot_key: snapshotKey,
         builder_unit_id: builderUnitID,
@@ -137,7 +142,7 @@ export function buildMeasurementFixture(profile, options = {}) {
         ...options.leaseOverrides,
     });
     const summary = {
-        schema_id: "cartulary.frontend_measurement_summary.v5",
+        schema_id: validateFrontendMeasurementSummary.schemaID,
         row_id: rowID,
         fixture_profile_id: profile.fixture_profile_id,
         snapshot_key: snapshotKey,
@@ -178,16 +183,16 @@ export function measurementContext(t) {
     const collect = (summary, expected = [summary.predicate_id]) => {
         writeFileSync(reportPath, `${JSON.stringify(measurementReport(summary))}\n`);
         return collectFrontendMeasurementObservations({ expectedPredicateIDs: expected,
-            observationSchemaID: "cartulary.frontend_measurement_observation.v4", reportPaths: [reportPath], runRoot: measurementEvidenceRoot });
+            observationSchemaID: validateFrontendMeasurementObservation.schemaID, reportPaths: [reportPath], runRoot: measurementEvidenceRoot });
     };
     const finalizedPath = path.join(measurementEvidenceRoot, "frontend-measurement-summary.v5.json");
     const collectWrittenSummary = (summary, validateObservation) => {
         writeFileSync(finalizedPath, `${JSON.stringify(summary)}\n`);
         const profile = activePerformanceFixtureProfile(loadPerformanceFixtureSnapshotRegistry(root), summary.fixture_profile_id);
-        return collectFinalizedMeasurementSummaries({ buildSchemaID: "cartulary.performance_fixture_snapshot.v3",
+        return collectFinalizedMeasurementSummaries({ buildSchemaID: validatePerformanceFixtureSnapshot.schemaID,
             objectPopulation: profile.object_population, expectedPredicateIDs: [summary.rollup.predicate_id],
-            leaseSchemaID: "cartulary.performance_fixture_snapshot_lease.v3", observationSchemaID: "cartulary.frontend_measurement_observation.v4",
-            runRoot: measurementEvidenceRoot, summarySchemaID: "cartulary.frontend_measurement_summary.v5", summaryPaths: [finalizedPath], validateObservation });
+            leaseSchemaID: validatePerformanceFixtureSnapshotLease.schemaID, observationSchemaID: validateFrontendMeasurementObservation.schemaID,
+            runRoot: measurementEvidenceRoot, summarySchemaID: validateFrontendMeasurementSummary.schemaID, summaryPaths: [finalizedPath], validateObservation });
     };
     const persist = (options = {}) => persistMeasurementFixture(measurementEvidenceRoot, buildMeasurementFixture(options.profile ?? fixtureProfile, options));
     const collectFinalized = (options = {}) => collectWrittenSummary(persist(options));

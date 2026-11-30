@@ -27,7 +27,18 @@ import { browserBindingEnvironment } from "./browser-binding.mjs";
 import { resolveBrowserFrontendArtifact } from "../generated-artifacts/execution-topology.mjs";
 import { resolveFrontendArtifact } from "../readiness/frontend-artifact.mjs";
 
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
+import validateBrowserStartupDiagnostics from "../contract/generated/schema-validators/validateCartularyBrowserStartupDiagnostics.cjs";
+import validateBrowserStartupEvent from "../contract/generated/schema-validators/validateCartularyBrowserStartupEvent.cjs";
+import validatePerformanceFixtureSnapshot from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
+import validateTestServicesBrowserAdmission from "../contract/generated/schema-validators/validateCartularyTestServicesBrowserAdmission.cjs";
+import validateTestServicesLease from "../contract/generated/schema-validators/validateCartularyTestServicesLease.cjs";
+import validateTestServicesPostgresProvisioning from "../contract/generated/schema-validators/validateCartularyTestServicesPostgresProvisioning.cjs";
+import validateTestServicesScope from "../contract/generated/schema-validators/validateCartularyTestServicesScope.cjs";
+import validateWebE2eBackendGeneration from "../contract/generated/schema-validators/validateCartularyWebE2eBackendGeneration.cjs";
+import validateWebE2eStack from "../contract/generated/schema-validators/validateCartularyWebE2eStack.cjs";
+import validateWebE2eStackLease from "../contract/generated/schema-validators/validateCartularyWebE2eStackLease.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../..");
@@ -179,7 +190,7 @@ function appendEvent(state, message, failureClass = "", failureReason = "") {
   const events = readEvents(file);
   validateStateTransition(events, state);
   const payload = {
-    schema_id: "cartulary.browser_startup_event.v2",
+    schema_id: validateBrowserStartupEvent.schemaID,
     suite_id: identityEnv("CARTULARY_TEST_SUITE_ID"),
     browser_session_id: identityEnv("CARTULARY_BROWSER_SESSION_GROUP"),
     runtime_profile_id: identityEnv("CARTULARY_BROWSER_RUNTIME_PROFILE_ID"),
@@ -237,7 +248,7 @@ function terminal(status, message, failureClass = "", failureReason = "") {
     throw new Error("browser ready diagnostic requires the complete startup state graph");
   }
   const payload = {
-    schema_id: "cartulary.browser_startup_diagnostics.v3",
+    schema_id: validateBrowserStartupDiagnostics.schemaID,
     suite_id: identityEnv("CARTULARY_TEST_SUITE_ID"),
     browser_session_id: identityEnv("CARTULARY_BROWSER_SESSION_GROUP"),
     runtime_profile_id: identityEnv("CARTULARY_BROWSER_RUNTIME_PROFILE_ID"),
@@ -277,7 +288,7 @@ function writeServiceAdmission() {
   const scope = JSON.parse(scopeBytes);
   validateSchemaSync(scope.schema_id, scope);
   if (
-    scope.schema_id !== "cartulary.test_services.scope.v2" ||
+    scope.schema_id !== validateTestServicesScope.schemaID ||
     scope.suite_id !== identityEnv("CARTULARY_TEST_SUITE_ID") ||
     scope.run_id !== identityEnv("CARTULARY_TEST_RUN_ID")
   ) {
@@ -289,14 +300,14 @@ function writeServiceAdmission() {
   if (!path.isAbsolute(serviceLease) || relative.startsWith("..") || !relative) throw new Error("service binding escapes native owner");
   const activeLease = JSON.parse(readReplacedLocalFile(serviceLease, {maximum:1048576}));
   if (
-    activeLease.schema_id !== "cartulary.test_services.lease.v3" ||
+    activeLease.schema_id !== validateTestServicesLease.schemaID ||
     activeLease.suite_id !== scope.suite_id ||
     activeLease.run_id !== scope.run_id ||
     activeLease.cleanup_state !== "not_started"
   ) {
     throw new Error("private test-services lease does not identify an active suite");
   }
-  validateSchemaSync("cartulary.test_services.postgres_provisioning.v2",activeLease.postgres_provisioning);
+  assertSchema(validateTestServicesPostgresProvisioning,activeLease.postgres_provisioning);
   if (activeLease.postgres_provisioning.postgres_isolation!=="exclusive") throw new Error("browser requires an exclusive PostgreSQL generation");
   const requiredServices = ["object_store", "postgres"];
   const containerProof = requiredServices.map((service) => {
@@ -315,7 +326,7 @@ function writeServiceAdmission() {
   requireRegularNoSymlink(runManifestFile, "current run manifest");
   const runManifest = JSON.parse(readFileSync(runManifestFile, "utf8"));
   const payload = {
-    schema_id: "cartulary.test_services.browser_admission.v2",
+    schema_id: validateTestServicesBrowserAdmission.schemaID,
     suite_id: scope.suite_id,
     browser_session_id: identityEnv("CARTULARY_BROWSER_SESSION_GROUP"),
     readiness_generation: normalizeDigest(
@@ -363,7 +374,7 @@ function processProof(pidValue, processGroupID) {
 function writeLease() {
   const suiteRuntimeLeaseID = identityEnv("CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID");
   const payload = {
-    schema_id: "cartulary.web_e2e_stack_lease.v2",
+    schema_id: validateWebE2eStackLease.schemaID,
     suite_id: identityEnv("CARTULARY_TEST_SUITE_ID"),
     browser_session_id: identityEnv("CARTULARY_BROWSER_SESSION_GROUP"),
     runtime_profile_id: identityEnv("CARTULARY_BROWSER_RUNTIME_PROFILE_ID"),
@@ -440,7 +451,7 @@ function performanceFixtureEvidence(fixture) {
   const build = JSON.parse(readFileSync(buildArtifact, "utf8"));
   validateSchemaSync(build.schema_id, build);
   if (
-    build.schema_id !== "cartulary.performance_fixture_snapshot.v3" ||
+    build.schema_id !== validatePerformanceFixtureSnapshot.schemaID ||
     build.object_snapshot?.manifest_sha256 !== fixture.object_snapshot?.manifest_sha256 ||
     build.object_snapshot?.object_count !== fixture.object_snapshot?.object_count ||
     build.object_snapshot?.total_bytes !== fixture.object_snapshot?.total_bytes ||
@@ -484,7 +495,7 @@ function writeStack() {
   }
   const terminalDiagnostic = JSON.parse(readFileSync(diagnostic, "utf8"));
   if (
-    terminalDiagnostic.schema_id !== "cartulary.browser_startup_diagnostics.v3" ||
+    terminalDiagnostic.schema_id !== validateBrowserStartupDiagnostics.schemaID ||
     terminalDiagnostic.status !== "ready"
   ) {
     throw new Error("v8 stack publication requires a terminal ready diagnostic");
@@ -507,7 +518,7 @@ function writeStack() {
   });
   const performanceFixture = performanceFixtureEvidence(fixture);
   const payload = {
-    schema_id: "cartulary.web_e2e_stack.v8",
+    schema_id: validateWebE2eStack.schemaID,
     tls_trust_sha256: trustSHA,
     suite_id: identityEnv("CARTULARY_TEST_SUITE_ID"),
     browser_session_id: identityEnv("CARTULARY_BROWSER_SESSION_GROUP"),
@@ -589,7 +600,7 @@ function writeBackendGeneration(resetID, generationText) {
     throw new Error("immutable performance fixture stacks cannot publish reset generations");
   }
   const payload = {
-    schema_id: "cartulary.web_e2e_backend_generation.v2",
+    schema_id: validateWebE2eBackendGeneration.schemaID,
     reset_id: resetID,
     generation,
     suite_id: identityEnv("CARTULARY_TEST_SUITE_ID"),
@@ -654,7 +665,7 @@ function activeBackend(stack, stackPath) {
   const generation = JSON.parse(readFileSync(artifact, "utf8"));
   validateSchemaSync(generation.schema_id, generation);
   if (
-    generation.schema_id !== "cartulary.web_e2e_backend_generation.v2" ||
+    generation.schema_id !== validateWebE2eBackendGeneration.schemaID ||
     generation.base_stack_ref !== relativeToRun(stackPath) ||
     generation.base_stack_sha256 !== sha256File(stackPath) ||
     generation.suite_id !== stack.suite_id ||
@@ -715,7 +726,7 @@ export function attachmentAssignments(stackPath) {
   }
   requireRegularNoSymlink(resolvedStack, "v8 browser stack");
   const stack = JSON.parse(readFileSync(resolvedStack, "utf8"));
-  validateSchemaSync("cartulary.web_e2e_stack.v8", stack);
+  assertSchema(validateWebE2eStack, stack);
   const trustFile = path.join(runtimeRoot, "tls", "trust.pem");
   if (`sha256:${readBrowserTrustBundle(trustFile).sha256}` !== stack.tls_trust_sha256) throw new Error("browser fixture trust identity mismatch");
   const currentBackend = activeBackend(stack, resolvedStack);
@@ -744,7 +755,7 @@ export function attachmentAssignments(stackPath) {
   );
   validateSchemaSync(retainedLease.schema_id, retainedLease);
   if (
-    retainedLease.schema_id !== "cartulary.web_e2e_stack_lease.v2" ||
+    retainedLease.schema_id !== validateWebE2eStackLease.schemaID ||
     retainedLease.suite_id !== expected.suite_id ||
     retainedLease.browser_session_id !== expected.browser_session_id ||
     retainedLease.runtime_profile_id !== expected.runtime_profile_id
@@ -791,7 +802,7 @@ export function attachmentAssignments(stackPath) {
   );
   validateSchemaSync(serviceAdmission.schema_id, serviceAdmission);
   if (
-    serviceAdmission.schema_id !== "cartulary.test_services.browser_admission.v2" ||
+    serviceAdmission.schema_id !== validateTestServicesBrowserAdmission.schemaID ||
     serviceAdmission.suite_id !== stack.suite_id ||
     serviceAdmission.browser_session_id !== stack.browser_session_id ||
     serviceAdmission.required_services.join("\0") !== "object_store\0postgres"

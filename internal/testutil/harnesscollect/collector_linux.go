@@ -20,6 +20,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessdiag"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessinstrumentationpolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessresourceindex"
 	"golang.org/x/sys/unix"
 )
 
@@ -386,7 +388,7 @@ func (c *collector) finish(omitted int) error {
 	for _, entry := range c.processes {
 		processes = append(processes, object{"process_ref": entry.ref, "identity_digest": entry.proof.Identity})
 	}
-	facts := object{"schema_id": "cartulary.harness_resource_index.v3", "status": status, "clock": "graph_process_monotonic", "coverage": "observed_partial", "omitted_observations": c.omitted, "discovery_truncations": c.discovery, "failed_sweeps": c.failures, "sweeps": c.sweeps, "processes": processes,
+	facts := object{"schema_id": harnessresourceindex.ID, "status": status, "clock": "graph_process_monotonic", "coverage": "observed_partial", "omitted_observations": c.omitted, "discovery_truncations": c.discovery, "failed_sweeps": c.failures, "sweeps": c.sweeps, "processes": processes,
 		"containers": object{"availability": c.containerAvailability, "identities": c.containerOrder, "omitted_observations": c.containerOmissions, "deadline_overruns": c.overruns},
 		"observer":   object{"qualification": "component_diagnostic_only", "collector_thread_cpu_user_us": cpu.Utime.Nano() / 1000, "collector_thread_cpu_system_us": cpu.Stime.Nano() / 1000, "collector_js_heap_peak_bytes": 0, "read_bytes": bytes, "write_bytes": c.store.bytes, "maximum_sweep_ms": c.maximumSweep, "shutdown_ms": 0, "outside_component_accounting": "startup_parent_helpers_readers_publication"}}
 	for key, value := range c.identity {
@@ -450,7 +452,7 @@ func Main(input io.Reader, output io.Writer) int {
 		return fail()
 	}
 	rawPolicy, ok := config["policy"].(object)
-	if !ok || harnessdiag.Validate("cartulary.harness_instrumentation_policy.v5", rawPolicy) != nil {
+	if !ok || harnessdiag.Validate(harnessinstrumentationpolicy.ID, rawPolicy) != nil {
 		return fail()
 	}
 	p := policy{}

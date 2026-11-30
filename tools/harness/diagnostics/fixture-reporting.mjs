@@ -1,10 +1,11 @@
 import path from "node:path";
 import { listLocalDirectory, readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
-import { parseStrictJSON } from "../contract/index.mjs";
+import { parseStrictJSON } from "../contract/strict-json.mjs";
 
 import { loadServiceJournalEvents } from "../services/journal-reader.mjs";
+import validateFixtureReport from "../contract/generated/schema-validators/validateCartularyFixtureReport.cjs";
 
-export const fixtureReportSchemaID = "cartulary.fixture_report.v1";
+export const fixtureReportSchemaID = validateFixtureReport.schemaID;
 export const defaultFixtureThresholdMS = 30000;
 export const defaultFixtureTop = 5;
 

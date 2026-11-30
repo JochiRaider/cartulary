@@ -21,6 +21,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupdiagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscleanupresults"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessservicefailurediagnostic"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessunitevent"
 )
 
 func canonicalFixture(t *testing.T) (*Plan, []map[string]any) {
@@ -40,7 +44,7 @@ func canonicalFixture(t *testing.T) (*Plan, []map[string]any) {
 		if id == "harness:run" {
 			u = unit{Needs: []string{}, Services: []string{}, Claims: map[string]int64{}}
 		}
-		e := map[string]any{"schema_id": "cartulary.harness_unit_event.v5", "seq": len(events) + 1, "monotonic_ms": at, "event": name, "unit_id": id, "status": status, "needs": u.Needs, "resource_claims": u.Claims, "service_dependencies": u.Services}
+		e := map[string]any{"schema_id": harnessunitevent.ID, "seq": len(events) + 1, "monotonic_ms": at, "event": name, "unit_id": id, "status": status, "needs": u.Needs, "resource_claims": u.Claims, "service_dependencies": u.Services}
 		for k, v := range extra {
 			e[k] = v
 		}
@@ -326,7 +330,7 @@ func TestRuntimeRequiredPublication(t *testing.T) {
 		}
 		defer publisher.Abort()
 		private := &os.PathError{Op: "open", Path: "/private/credential-sentinel", Err: syscall.EACCES}
-		imported := &harnesssession.CleanupDiagnostic{Schema: "cartulary.harness_cleanup_diagnostic.v4", Stage: "browser_namespace", Cause: "deadline"}
+		imported := &harnesssession.CleanupDiagnostic{Schema: harnesscleanupdiagnostic.ID, Stage: "browser_namespace", Cause: "deadline"}
 		result, err := executeGraph(context.Background(), p, enginePorts{
 			Event: publisher.Event, Terminal: publisher.Terminal,
 			Execute: func(context.Context, executionRequest) unitResult {
@@ -357,7 +361,7 @@ func TestRuntimeRequiredPublication(t *testing.T) {
 			t.Fatal("unsafe cleanup evidence", err)
 		}
 		value, err := harnessschema.Decode(data)
-		if err != nil || harnessschema.Validate("cartulary.harness_cleanup_results.v2", value) != nil {
+		if err != nil || harnessschema.Validate(harnesscleanupresults.ID, value) != nil {
 			t.Fatal("invalid cleanup publication", err)
 		}
 		records := value.(map[string]any)["results"].([]any)
@@ -525,7 +529,7 @@ func TestRuntimeRequiredPublication(t *testing.T) {
 					}
 					if mode == "setup" {
 						diagnostic, ok := v["failure_diagnostic"].(map[string]any)
-						if !ok || diagnostic["schema_id"] != "cartulary.harness_service_failure_diagnostic.v1" || !reflect.DeepEqual(diagnostic["service_scope_refs"], []any{"_shared/test-services/fixture/service-scope.json"}) {
+						if !ok || diagnostic["schema_id"] != harnessservicefailurediagnostic.ID || !reflect.DeepEqual(diagnostic["service_scope_refs"], []any{"_shared/test-services/fixture/service-scope.json"}) {
 							t.Fatal("prelaunch service reference lost", v)
 						}
 					}

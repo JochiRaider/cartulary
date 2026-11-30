@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { createRunnerContext, validateSchemaSync } from "../../contract/index.mjs";
+import { createRunnerContext } from "../../contract/runner-context.mjs";
 import { runFallowStatic } from "../fallow-static.mjs";
 import { createReachabilityFixture } from "./fallow-fixtures.mjs";
+import validateFallowStaticSummary from "../../contract/generated/schema-validators/validateCartularyFallowStaticSummary.cjs";
+import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 
 const names = ["dead-code", "dupes", "health", "package-surface-dead-code"];
 function report(name) {
@@ -43,7 +46,7 @@ function setup(t, extraEnv = {}) {
       return { name, command: scenario.command ?? ["fallow", ...args], outputFile, stdoutFile, stderrFile, status: exitCode === 0 ? "pass" : "fail", exitCode };
     } });
     const summary = fixture.readJSON(`${targetRoot}/tool-run-summary.json`);
-    validateSchemaSync("cartulary.tool_run_summary.v5", summary);
+    assertSchema(validateToolRunSummary, summary);
     assert.equal(code, summary.exit_code);
     return { code, summary };
   }
@@ -67,7 +70,7 @@ for (const [name, data] of [
     expectFailure(result, "harness", "tool_diagnostic_failure", 1);
     assert.equal(result.summary.failures.length, 1);
     assert.ok(result.summary.summary_artifacts.some((entry) => entry.role === "fallow_static_summary"));
-    validateSchemaSync("cartulary.fallow_static_summary.v3", fixture.readJSON(`${targetRoot}/fallow-static-summary.json`));
+    assertSchema(validateFallowStaticSummary, fixture.readJSON(`${targetRoot}/fallow-static-summary.json`));
   });
 }
 
@@ -77,7 +80,7 @@ for (const [name, extraEnv, retained] of [["discards", {}, false], ["keeps on a 
     const result = await run();
     assert.equal(result.code, 0, JSON.stringify(result.summary.failures));
     const summary = fixture.readJSON(`${targetRoot}/fallow-static-summary.json`);
-    validateSchemaSync("cartulary.fallow_static_summary.v3", summary);
+    assertSchema(validateFallowStaticSummary, summary);
     assert.equal(summary.raw_reports, retained ? "retained" : "discarded");
     assert.equal(summary.reports.every((report) => (report.artifact === null) === !retained), true);
     for (const file of ["dead-code.json", "dead-code.sarif", "dead-code.md", "dupes.json", "health.json", "package-surface-dead-code.json"]) {

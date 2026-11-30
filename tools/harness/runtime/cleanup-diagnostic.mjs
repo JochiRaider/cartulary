@@ -1,8 +1,8 @@
 import { assertSchema } from "../contract/schema-validation.mjs";
-import validateCleanupDiagnostic from "../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnosticV4.cjs";
+import validateCleanupDiagnostic from "../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnostic.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 
-const schema = "cartulary.harness_cleanup_diagnostic.v4";
+const schema = validateCleanupDiagnostic.schemaID;
 
 export function parseCleanupDiagnostic(data) {
   if (!data || data.length > 4096) return null;

@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreviewoutput"
 )
 
 func installedEnvironment(repository string) (map[string]string, error) {
@@ -135,7 +136,7 @@ func Main(args []string, input io.Reader, output io.Writer) int {
 }
 
 func writeOutput(output io.Writer, kind string, value any) error {
-	data, err := jsonDocument("cartulary.harness_review_output.v1", map[string]any{"kind": kind, "value": value})
+	data, err := jsonDocument(harnessreviewoutput.ID, map[string]any{"kind": kind, "value": value})
 	if err != nil {
 		return err
 	}

@@ -11,6 +11,7 @@ import test from "node:test";
 import { renderLayout, validateLayout } from "../../workspace/layout.mjs";
 import { ownedProcess, stopOwnedProcess } from "../../runtime/owned-process.mjs";
 import { createRuntime } from "../../runtime/session-client.mjs";
+import validateWorkspaceLayout from "../generated/schema-validators/validateCartularyWorkspaceLayout.cjs";
 // Run directly, this test launches tools as a user would, so it clears the
 // unit's run context and presentation inputs. An aggregator that imports it
 // keeps its own environment.
@@ -41,7 +42,7 @@ function fixture(t) {
     const repair = (directory) => { if (!existsSync(directory) || lstatSync(directory).isSymbolicLink()) return; chmodSync(directory, 0o700); for (const item of readdirSync(directory, { withFileTypes: true })) if (item.isDirectory()) repair(path.join(directory, item.name)); };
     repair(root); rmSync(root, { recursive: true, force: true });
   });
-  for (const file of ["Makefile", "tools/task_surface.generated.mk", "tools/task_surface.runtime.generated.mk", "tools/workspace_layout.json", "tools/workspace_layout.generated.sh", "tools/workspace_layout.generated.mk", "tools/schemas/cartulary.workspace_layout.v1.schema.json", "tools/harness/workspace"]) {
+  for (const file of ["Makefile", "tools/task_surface.generated.mk", "tools/task_surface.runtime.generated.mk", "tools/toolchain_pins.generated.mk", "tools/workspace_layout.json", "tools/workspace_layout.generated.sh", "tools/workspace_layout.generated.mk", `tools/schemas/${validateWorkspaceLayout.schemaID}.schema.json`, "tools/harness/workspace"]) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); cpSync(path.join(repo, file), path.join(root, file), { recursive: true });
   }
   const git = (...args) => { const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" }); assert.equal(result.status, 0, result.stderr); return result.stdout; };
@@ -460,7 +461,7 @@ test("mount boundaries reject before mutation", (t) => {
 });
 
 test("workspace projections reject ambiguity and stay independent of Markdown", () => {
-  const owner = JSON.parse(readFileSync(path.join(repo, "tools/workspace_layout.json"))), schema = JSON.parse(readFileSync(path.join(repo, "tools/schemas/cartulary.workspace_layout.v1.schema.json")));
+  const owner = JSON.parse(readFileSync(path.join(repo, "tools/workspace_layout.json"))), schema = JSON.parse(readFileSync(path.join(repo, `tools/schemas/${validateWorkspaceLayout.schemaID}.schema.json`)));
   for (const badPath of ["../outside", "tools", "apps/web", "tmp/../../source", "tmp/$(touch-pwned)", "packages/*/src", "tmp/'quote"]) {
     const changed = structuredClone(owner); changed.directories[0].path = badPath; assert.throws(() => validateLayout(changed, schema));
   }

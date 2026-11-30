@@ -1,4 +1,4 @@
-import { validateSchemaSync } from "../contract/index.mjs";
+import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { formatResourceScopes } from "./resource-presentation.mjs";
 
 export function formatPerformanceExplanation(value, { json = false, resourcesOnly = false } = {}) {

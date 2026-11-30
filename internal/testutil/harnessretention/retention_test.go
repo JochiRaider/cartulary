@@ -3,6 +3,10 @@ package harnessretention
 import (
 	"errors"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessevidencerootmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessretentionpolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrunmanifest"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/releaseevidenceroots"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,7 +43,7 @@ func (f fixture) write(relative, content string) string {
 func (f fixture) run(id, target string, days, bytes int) {
 	f.t.Helper()
 	started := now.Add(-time.Duration(days)*24*time.Hour - time.Hour).Format(time.RFC3339Nano)
-	f.write(id+"/run-manifest.json", fmt.Sprintf(`{"schema_id":"cartulary.harness_run_manifest.v4","run_id":%q,"target":%q,"started_at":%q}`, id, target, started))
+	f.write(id+"/run-manifest.json", fmt.Sprintf(`{"schema_id":"`+harnessrunmanifest.ID+`","run_id":%q,"target":%q,"started_at":%q}`, id, target, started))
 	f.write(id+"/run-summary.json", "{}")
 	f.write(id+"/cleanup-results.json", "{}")
 	f.write(id+"/rows/payload.bin", strings.Repeat("x", bytes))
@@ -68,7 +72,7 @@ func TestRetentionPlanAndApply(t *testing.T) {
 	// An old pinned run, an incomplete run, a tool run, and entries the
 	// harness did not provably write.
 	f.run("pinned-50d", "check", 50, 1000)
-	f.write("live/run-manifest.json", `{"schema_id":"cartulary.harness_run_manifest.v4","run_id":"live","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
+	f.write("live/run-manifest.json", `{"schema_id":"`+harnessrunmanifest.ID+`","run_id":"live","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
 	tool := f.write("20261101T000000Z-p1/generate/tool-run-summary.json", "{}")
 	old := now.Add(-27 * 24 * time.Hour)
 	if err := os.Chtimes(filepath.Dir(filepath.Dir(tool)), old, old); err != nil {
@@ -76,7 +80,7 @@ func TestRetentionPlanAndApply(t *testing.T) {
 	}
 	f.write("someone-elses/notes.txt", "kept")
 	f.write("stray.txt", "kept")
-	f.write("misnamed/run-manifest.json", `{"schema_id":"cartulary.harness_run_manifest.v4","run_id":"other","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
+	f.write("misnamed/run-manifest.json", `{"schema_id":"`+harnessrunmanifest.ID+`","run_id":"other","target":"check","started_at":"2026-10-01T00:00:00Z"}`)
 	if err := os.WriteFile(f.root+PinSuffix, []byte("# kept for the release\npinned-50d\n\nno-such-run\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -213,15 +217,15 @@ func TestRetentionInputs(t *testing.T) {
 		return path
 	}
 
-	write(PolicyPath, `{"schema_id":"cartulary.harness_retention_policy.v1","maximum_age_days":14,"maximum_total_bytes":32212254720,"minimum_recent_per_target":5}`)
+	write(PolicyPath, `{"schema_id":"`+harnessretentionpolicy.ID+`","maximum_age_days":14,"maximum_total_bytes":32212254720,"minimum_recent_per_target":5}`)
 	policy, err := LoadPolicy(repository)
 	if err != nil || policy.MaximumAgeDays != 14 || policy.MaximumTotalBytes != 30<<30 || policy.MinimumRecentPerTarget != 5 {
 		t.Fatalf("policy = %+v, %v", policy, err)
 	}
 	for _, bad := range []string{
-		`{"schema_id":"cartulary.harness_retention_policy.v1","maximum_age_days":0,"maximum_total_bytes":1,"minimum_recent_per_target":5}`,
+		`{"schema_id":"` + harnessretentionpolicy.ID + `","maximum_age_days":0,"maximum_total_bytes":1,"minimum_recent_per_target":5}`,
 		`{"schema_id":"cartulary.harness_retention_policy.v0","maximum_age_days":1,"maximum_total_bytes":1,"minimum_recent_per_target":5}`,
-		`{"schema_id":"cartulary.harness_retention_policy.v1","maximum_age_days":1,"maximum_total_bytes":1,"minimum_recent_per_target":5,"force":true}`,
+		`{"schema_id":"` + harnessretentionpolicy.ID + `","maximum_age_days":1,"maximum_total_bytes":1,"minimum_recent_per_target":5,"force":true}`,
 	} {
 		write(PolicyPath, bad)
 		if _, err := LoadPolicy(repository); !errors.Is(err, ErrInput) {
@@ -240,11 +244,11 @@ func TestRetentionInputs(t *testing.T) {
 
 	// Both evidence-roots forms pin the run roots they name, by root.
 	pins := Pins{}
-	manifest := write("evidence/audit.json", `{"schema_id":"cartulary.harness_evidence_root_manifest.v1","owner_id":"module.example","entries":[{"target":"check","run_root":".cartulary/test-results/audited"},{"target":"ci","run_root":"/elsewhere/outside"}]}`)
+	manifest := write("evidence/audit.json", `{"schema_id":"`+harnessevidencerootmanifest.ID+`","owner_id":"module.example","entries":[{"target":"check","run_root":".cartulary/test-results/audited"},{"target":"ci","run_root":"/elsewhere/outside"}]}`)
 	if err := pins.AddEvidenceRoots(repository, results, manifest); err != nil {
 		t.Fatal(err)
 	}
-	release := write("evidence/release.json", fmt.Sprintf(`{"schema_id":"cartulary.release_evidence_roots.v2","ci":%q,"release_check":".cartulary/test-results/release-check-1/release-check","release_measure":".cartulary/test-results"}`, filepath.Join(results, "release-ci")))
+	release := write("evidence/release.json", fmt.Sprintf(`{"schema_id":"`+releaseevidenceroots.ID+`","ci":%q,"release_check":".cartulary/test-results/release-check-1/release-check","release_measure":".cartulary/test-results"}`, filepath.Join(results, "release-ci")))
 	if err := pins.AddEvidenceRoots(repository, results, "evidence/release.json"); err != nil {
 		t.Fatal(err)
 	}
