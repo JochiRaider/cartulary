@@ -13,10 +13,8 @@ import { readInvocationAccounting } from "../invocation-accounting.mjs";
 import { receiptDigest } from "../terminal-receipt.mjs";
 import { analyzePerformance } from "../performance-analysis.mjs";
 import { buildReaderEvidence, loadFixtureIdentity, persistEvidence } from "./retained-fixture.mjs";
-import validateHarnessCleanupResults from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
 import validateHarnessInvocationAccounting from "../../contract/generated/schema-validators/validateCartularyHarnessInvocationAccounting.cjs";
-import validateHarnessInvocationEnvelope from "../../contract/generated/schema-validators/validateCartularyHarnessInvocationEnvelope.cjs";
-import validateHarnessRetainedSecretScan from "../../contract/generated/schema-validators/validateCartularyHarnessRetainedSecretScan.cjs";
+import { harnessCleanupResults, harnessInvocationEnvelope, harnessRetainedSecretScan } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 const nativeBinary = path.join(root, ".cache/cartulary/toolbin/cartulary-harness");
 function publishTerminalReceipts(directory) {
@@ -84,7 +82,7 @@ function fixture(t) {
     const runRoot = path.join(dir, id), evidence = buildReaderEvidence({ runID: id, ...loadFixtureIdentity() });
     persistEvidence(runRoot, evidence);
     const { manifest } = evidence;
-    write(path.join(runRoot, "cleanup-results.json"), { schema_id: validateHarnessCleanupResults.schemaID, run_id: manifest.run_id, results: [] });
+    write(path.join(runRoot, "cleanup-results.json"), harnessCleanupResults({ run_id: manifest.run_id, results: [] }));
     // Closed protocol data, not a replica of the registration lifecycle owner.
     const invocationDigest = `sha256:${createHash("sha256").update(owner.invocation_id).digest("hex")}`;
     const scanAt = readBootClock().monotonic_ms;
@@ -94,11 +92,11 @@ function fixture(t) {
       scan_start_ms: scan === null ? null : scanAt, scan_end_ms: scan === null ? null : scanAt,
       scan_outcome: scan === null ? null : scan ? "passed" : "failed" };
     write(path.join(privateRoot, `graph-${createHash("sha256").update(runRoot).digest("hex")}.json`), membership);
-    const envelope = { schema_id: validateHarnessInvocationEnvelope.schemaID, run_id: id, source_digest: manifest.source_digest, graph_digest: manifest.graph_digest,
+    const envelope = harnessInvocationEnvelope({ run_id: id, source_digest: manifest.source_digest, graph_digest: manifest.graph_digest,
       invocation_digest: invocationDigest, boundary: "graph_main_entry_to_pre_scan", clock: "graph_process_monotonic", canonical_ref: "unit-events.ndjson",
-      intervals: [], exclusions: ["make_and_preflight", "module_imports", "retained_secret_scan", "command_return", "receipt_publication"] };
+      intervals: [], exclusions: ["make_and_preflight", "module_imports", "retained_secret_scan", "command_return", "receipt_publication"] });
     write(path.join(runRoot, "diagnostics/invocation-envelope.json"), envelope);
-    if (scan) write(path.join(runRoot, "retained-secret-scan.json"), { schema_id: validateHarnessRetainedSecretScan.schemaID, status: "pass", scanned_files: 5, policy_digest: manifest.instrumentation.policy_digest });
+    if (scan) write(path.join(runRoot, "retained-secret-scan.json"), harnessRetainedSecretScan({ status: "pass", scanned_files: 5, policy_digest: manifest.instrumentation.policy_digest }));
     return { runRoot, envelope };
   };
   return { dir, owner, privateRoot, graph, write, complete(code = 0, signal = 0) { write(path.join(dir, "private/completion.json"), { end_ms: readBootClock().monotonic_ms, exit_code: code, signal, boot_id: owner.boot_id, namespace: owner.namespace }); } };
@@ -113,7 +111,7 @@ test("terminal receipt binds one outer duration to multiple graphs and detects l
   f.write(path.join(a.runRoot, "diagnostics/invocation-envelope.json"), { ...a.envelope, intervals: [{ phase: "collector_shutdown", start_ms: 0, end_ms: 1 }] });
   await assert.rejects(loadRetainedObservability(a.runRoot), /receipt envelope mismatch/u);
   f.write(path.join(a.runRoot, "diagnostics/invocation-envelope.json"), a.envelope);
-  f.write(path.join(a.runRoot, "retained-secret-scan.json"), { schema_id: validateHarnessRetainedSecretScan.schemaID, status: "pass", scanned_files: 6, policy_digest: a.envelope.source_digest });
+  f.write(path.join(a.runRoot, "retained-secret-scan.json"), harnessRetainedSecretScan({ status: "pass", scanned_files: 6, policy_digest: a.envelope.source_digest }));
   await assert.rejects(loadRetainedObservability(a.runRoot), /receipt scan mismatch/u);
 });
 test("terminal receipt preserves failure and cancellation, while missing or failed scans cannot publish", async (t) => {

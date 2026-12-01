@@ -26,6 +26,8 @@ function normalizedRepoPath(absolutePath: string): string {
   return path.relative(repoRoot, absolutePath).split(path.sep).join("/");
 }
 
+// The manifest is checked against every web source file.
+//cartulary:reads apps/web/src
 function liveTypeScriptPaths(directory: string): string[] {
   const paths: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {

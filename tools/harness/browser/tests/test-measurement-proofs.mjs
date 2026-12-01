@@ -14,10 +14,10 @@ import validateEvidenceVerificationMeasurementProof from "../../contract/generat
 import validateFrontendMeasurementObservation from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
 import validateHistoryMeasurementProof from "../../contract/generated/schema-validators/validateCartularyHistoryMeasurementProof.cjs";
 import validatePerformancePresenceContract from "../../contract/generated/schema-validators/validateCartularyPerformancePresenceContract.cjs";
-import validatePresenceMeasurementProof from "../../contract/generated/schema-validators/validateCartularyPresenceMeasurementProof.cjs";
 import validateReferencePackProgressMeasurementProof from "../../contract/generated/schema-validators/validateCartularyReferencePackProgressMeasurementProof.cjs";
 import validateReportingProgressMeasurementProof from "../../contract/generated/schema-validators/validateCartularyReportingProgressMeasurementProof.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import { presenceMeasurementProof } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("paste proof preserves exact synthetic identities and threshold", async (t) => {
     const { fixtureProfile, collect, collectWrittenSummary, persist } = measurementContext(t);
@@ -75,15 +75,14 @@ test("presence proof binds each surface row and cell observation", async (t) => 
         const presence = {
             ...paste, criterion_id: "AC-008", predicate_id: `perf.timeline_presence_${kind}.rendered.v1`, threshold_ms: 1000,
             statistics: { kind: "single", elapsed_ms: 1000 }, samples: [{ sample_index: 0, warmup: false, total_ms: 1000, stages_ms: [] }],
-            predicate_evidence: {
-                schema_id: validatePresenceMeasurementProof.schemaID, kind: "timeline_presence", presence_kind: kind,
+            predicate_evidence: presenceMeasurementProof({ kind: "timeline_presence", presence_kind: kind,
                 actor_user_id: "00000000-0000-0000-0000-000000000001", view_schema_id: "cartulary.view.timeline.v2",
                 record_id: kind === "surface" ? null : "00000000-0000-0000-0000-000000000002", row_version: kind === "surface" ? null : 1,
                 field_key: kind === "cell" ? "timeline.activity_synopsis_text" : null,
                 consecutive_frames: 2, clock_domain: "browser_monotonic_time_origin", origins_unchanged: true,
                 initially_absent: true, binding_stable: true, action_count: 1,
                 viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1,
-            },
+            }),
         };
         const validatePresence = value => {
             assertSchema(validateFrontendMeasurementObservation, value);

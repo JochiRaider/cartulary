@@ -110,6 +110,36 @@ func TestSourceSnapshot(t *testing.T) {
 		}
 	})
 
+	t.Run("Git's index is part of the snapshot: tracking a file changes it, documentation does not", func(t *testing.T) {
+		capture := func() SourceSnapshot {
+			t.Helper()
+			snapshot, err := CaptureSource(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if now, err := IndexDigest(root); err != nil || now != snapshot.Index {
+				t.Fatalf("IndexDigest = %s, %v; the snapshot holds %s", now, err, snapshot.Index)
+			}
+			return snapshot
+		}
+		before := capture()
+		write("staged.go", "package staged\n", 0o644)
+		untracked := capture()
+		run("add", "staged.go")
+		tracked := capture()
+		// The files are byte for byte the same; only Git's view moved (G122).
+		if untracked.Index != before.Index || !slices.Equal(tracked.Inputs, untracked.Inputs) || tracked.Index == untracked.Index {
+			t.Fatalf("index before %s, untracked %s, tracked %s", before.Index, untracked.Index, tracked.Index)
+		}
+		write("guide.md", "# staged guide\n", 0o644)
+		write("notes/guide.go", "package notes // staged\n", 0o644)
+		run("add", "guide.md", "notes/guide.go")
+		if documentation := capture(); documentation.Index != tracked.Index {
+			t.Fatal("staging documentation changed the snapshot's index")
+		}
+		run("commit", "-q", "-m", "track")
+	})
+
 	t.Run("a settled file keeps its digest until its identity changes", func(t *testing.T) {
 		defer func(margin time.Duration) { settleMargin = margin }(settleMargin)
 		settleMargin = -time.Hour // every file counts as settled

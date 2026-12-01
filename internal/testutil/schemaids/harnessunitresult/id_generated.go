@@ -4,4 +4,4 @@
 package harnessunitresult
 
 // ID is the schema's current ID.
-const ID = "cartulary.harness_unit_result.v1"
+const ID = "cartulary.harness_unit_result.v2"

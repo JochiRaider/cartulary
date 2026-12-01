@@ -18,6 +18,9 @@ make cache-impact RANGE=<revision>..<revision> JSON=1
 make reads-audit
 make reads-audit RUN=1 DIRECTIVES=<file>:<path>
 make test-slice SUITE=beyond-check
+make test-affected
+make test-affected TARGET=check CHANGES=<paths-file>
+make test-slice AFFECTED=ci CHANGES=<paths-file>
 make cache-probe
 make cache-probe PROBE=<probe-id>
 ```
@@ -26,8 +29,9 @@ make cache-probe PROBE=<probe-id>
 after each change registered in `tools/harness_cache_probes.json` (nothing, a
 leaf package, a hub module, harness tooling). It appends one comment line to
 the probe's file for that run and restores the file afterwards, also when the
-run fails or is interrupted. Each line it prints gives the graph wall and the
-cached units that ran again. `PROBE=all`, the default, is five `check` runs;
+run fails or is interrupted. Each line it prints gives the graph wall, the
+cached units that ran again and the cache items they ran (a unit replays the
+items whose records are valid). `PROBE=all`, the default, is five `check` runs;
 use it for phase measurements, not as verification. Never edit a product file
 by hand to take this measurement.
 
@@ -36,6 +40,16 @@ does not: the units that run inside the read boundary and that no `check`
 exercises. The planner derives its members from the two aggregates, so nothing
 lists them. Use it, in cold mode, as the targeted check for a change to unit
 closures, the read boundary or unit launch.
+
+`test-affected` lists the units of `ci` (or `TARGET=check`) that a change
+affects: the working tree's difference from HEAD, or the paths a `CHANGES` file
+lists, one to a line. Every unit has a selection closure, reusable or not, so
+it finds the `ci`-only rows a change reaches; units the planner cannot follow
+(shell operations, `host_state` rows) are listed as `always`. It runs nothing.
+`test-slice AFFECTED=<check|ci>` runs that set, with the aggregate's own units.
+When the working tree holds other uncommitted work, list the step's own paths
+in a `CHANGES` file. Use it, in cold mode, to select step segments; it does not
+replace the step's own rows.
 
 `make test-results-prune` previews which retained results the retention policy
 would remove; it removes them only with

@@ -10,10 +10,10 @@ import validateFrontendMeasurementSummary from "../../contract/generated/schema-
 import validatePerformanceFixtureSnapshot from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
 import validatePerformanceFixtureSnapshotKey from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotKey.cjs";
 import validatePerformanceFixtureSnapshotLease from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
+import { frontendMeasurementObservation, frontendMeasurementSummary, performanceFixtureSnapshot, performanceFixtureSnapshotLease } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 export function measurementObservation(overrides = {}) {
-    return {
-        schema_id: validateFrontendMeasurementObservation.schemaID,
+    return frontendMeasurementObservation({
         fixture_profile_id: "timeline_large_grid_snapshot_v2",
         criterion_id: "AC-043",
         predicate_id: "perf.timeline_summary_selection_down.v1",
@@ -44,7 +44,7 @@ export function measurementObservation(overrides = {}) {
             stages_ms: [{ fact_id: "apply_to_visible_paint", value: 10 }],
         })),
         ...overrides,
-    };
+    });
 }
 export function measurementReport(summary) {
     return {
@@ -78,8 +78,7 @@ export function buildMeasurementFixture(profile, options = {}) {
     const snapshotKey = "b".repeat(64);
     const builderUnitID = `fixture_snapshot:default:${profile.fixture_profile_id}:${snapshotKey}`;
     const observationArtifact = measurementArtifact(files, "frontend-measurement-observation.v4.json", "frontend_measurement_observation", observation);
-    const buildArtifact = measurementArtifact(files, "snapshot-build.json", "performance_fixture_snapshot_build", {
-        schema_id: validatePerformanceFixtureSnapshot.schemaID,
+    const buildArtifact = measurementArtifact(files, "snapshot-build.json", "performance_fixture_snapshot_build", performanceFixtureSnapshot({
         fixture_profile_id: profile.fixture_profile_id,
         fixture_version: profile.fixture_version,
         seed: profile.seed,
@@ -116,9 +115,8 @@ export function buildMeasurementFixture(profile, options = {}) {
         },
         redaction_policy_id: profile.redaction_policy.policy_id,
         created_at: "2026-08-14T00:00:00.000Z",
-    });
-    const leaseArtifact = measurementArtifact(files, "snapshot-lease.json", "performance_fixture_snapshot_lease", {
-        schema_id: validatePerformanceFixtureSnapshotLease.schemaID,
+    }));
+    const leaseArtifact = measurementArtifact(files, "snapshot-lease.json", "performance_fixture_snapshot_lease", performanceFixtureSnapshotLease({
         fixture_profile_id: profile.fixture_profile_id,
         snapshot_key: snapshotKey,
         builder_unit_id: builderUnitID,
@@ -140,9 +138,8 @@ export function buildMeasurementFixture(profile, options = {}) {
         redaction_policy_id: "cartulary.performance_fixture_redaction.v2",
         finalized_at: "2026-08-14T00:01:00.000Z",
         ...options.leaseOverrides,
-    });
-    const summary = {
-        schema_id: validateFrontendMeasurementSummary.schemaID,
+    }));
+    const summary = frontendMeasurementSummary({
         row_id: rowID,
         fixture_profile_id: profile.fixture_profile_id,
         snapshot_key: snapshotKey,
@@ -160,7 +157,7 @@ export function buildMeasurementFixture(profile, options = {}) {
         },
         qualification_outcome: "qualified",
         ...options.summaryOverrides,
-    };
+    });
     return { summary, files };
 }
 export function persistMeasurementFixture(directory, fixture) {

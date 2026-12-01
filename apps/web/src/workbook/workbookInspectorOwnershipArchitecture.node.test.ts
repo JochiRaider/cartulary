@@ -5,6 +5,8 @@ import type { GridCellAnchor, GridHandle } from "@cartulary/grid-adapter";
 import * as ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
+// The ownership is read from the workbook's source files.
+//cartulary:reads apps/web/src/workbook
 const workbookDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 const roots = [

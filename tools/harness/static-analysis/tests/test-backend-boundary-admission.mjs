@@ -5,7 +5,7 @@ import test from "node:test";
 import { prepareBoundaryPolicy, inspectBackendBoundaries } from "../backend-module-boundary-check.mjs";
 import { emptyPolicy, inspect, repositoryPolicy, evaluateBoundaryPolicy } from "./backend-boundary-fixtures.mjs";
 import { createFixture, repository } from "./fixtures.mjs";
-import validateTestSupportInventory from "../../contract/generated/schema-validators/validateCartularyTestSupportInventory.cjs";
+import { testSupportInventory } from "../../test-support/documents.mjs";
 
 const rawPolicy = () => JSON.parse(readFileSync(path.join(repository, "tools/backend_module_boundaries.json"), "utf8"));
 const tokenRule = (scan_paths) => ({
@@ -89,7 +89,7 @@ export function registerBoundariesTests() {
     const fixture = createFixture(t);
     fixture.write("internal/gen/fixture/types.go", "package fixture");
     fixture.write("policy.json", emptyPolicy({ scan_roots: ["src"], scan_excludes: ["src/generated/**"], forbidden_source_tokens: [tokenRule(["src/**"])] }));
-    fixture.write("support.json", { schema_id: validateTestSupportInventory.schemaID, go_support_roots: [{ path: "support", runtime_scan: "excluded", support_scan: "included" }] });
+    fixture.write("support.json", testSupportInventory({ go_support_roots: [{ path: "support", runtime_scan: "excluded", support_scan: "included" }] }));
     fixture.write("support/helper.go", "package support");
     fixture.write("src/generated/nested/skip.go", "package fixture\n// forbidden");
     fixture.write("src/generatedpeer/check.go", "package fixture\n// forbidden");

@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.harness_affected_set.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "target",
+    "graph_digest",
+    "change_set",
+    "units",
+    "affected_units",
+    "always_units",
+    "rows",
+    "operations",
+    "estimated_work_ms",
+    "affected"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.harness_affected_set.v1"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "graph_digest": {
+      "$ref": "cartulary.harness_execution_defs.v1#/$defs/digest"
+    },
+    "change_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "paths",
+        "outside_paths"
+      ],
+      "properties": {
+        "label": {
+          "enum": [
+            "worktree",
+            "paths"
+          ]
+        },
+        "paths": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outside_paths": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "affected_units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "always_units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "operations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "estimated_work_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "affected": {
+      "type": "array",
+      "maxItems": 16384,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id",
+          "owner_id",
+          "operation",
+          "always",
+          "rows",
+          "paths",
+          "estimated_work_ms"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "owner_id": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "always": {
+            "anyOf": [
+              {
+                "enum": [
+                  "host_state",
+                  "shell_command",
+                  "command_unknown",
+                  "closure_unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 16384,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "cartulary.test_catalog_defs.v1#/$defs/row_id"
+            }
+          },
+          "paths": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "estimated_work_ms": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

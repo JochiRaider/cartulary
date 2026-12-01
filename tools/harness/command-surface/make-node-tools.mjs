@@ -184,6 +184,17 @@ const makeNodeTools = {
       return args;
     },
   },
+  "test-affected": {
+    inputs: ["TARGET", "CHANGES", "JSON"],
+    script: "./tools/harness/diagnostics/test-affected-cli.mjs",
+    usage: "usage: make test-affected [TARGET=check|ci] [CHANGES=<paths-file>] [JSON=1]",
+    buildArgs(env) {
+      const args = ["--target", value(env, "TARGET") || "ci"];
+      optionalFlag(args, env, "CHANGES", "--changes");
+      jsonFlag(args, env);
+      return args;
+    },
+  },
   "cache-probe": {
     inputs: ["PROBE"],
     runtimeEnv: ["CARTULARY_TEST_RESULTS_DIR", "CARTULARY_TEST_RUN_ID"],

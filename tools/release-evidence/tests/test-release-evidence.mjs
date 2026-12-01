@@ -9,11 +9,10 @@ import { verifyPackageIdentity } from "../package-identity.mjs";
 import { composeRelease } from "../release-cli.mjs";
 import { loadExecutionTopology } from "../../harness/generated-artifacts/execution-topology.mjs";
 import { loadTestCatalog } from "../../harness/test-catalog/index.mjs";
-import validateLocalReleaseInspection from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
-import validateLocalReleaseReceipt from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
 import validateReleaseEvidenceClosure from "../../harness/contract/generated/schema-validators/validateCartularyReleaseEvidenceClosure.cjs";
 import validateReleaseEvidenceRoots from "../../harness/contract/generated/schema-validators/validateCartularyReleaseEvidenceRoots.cjs";
 import validateReleaseQualification from "../../harness/contract/generated/schema-validators/validateCartularyReleaseQualification.cjs";
+import { localReleaseInspection, localReleaseReceipt } from "../../harness/test-support/documents.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -36,11 +35,10 @@ test("release obligations resolve current owners and reject duplicate, unknown o
   }
 });
 
-const receipt = {
-  schema_id: validateLocalReleaseReceipt.schemaID, manifest_sha256: "a".repeat(64), archive_sha256: "b".repeat(64), archive: `${"a".repeat(64)}.tar`,
+const receipt = localReleaseReceipt({ manifest_sha256: "a".repeat(64), archive_sha256: "b".repeat(64), archive: `${"a".repeat(64)}.tar`,
   images: ["application", "postgres", "seaweedfs"].map(role => ({role, id: `sha256:${"c".repeat(64)}`})),
   operator_sha256: "d".repeat(64), inventory_disposition: "content_complete_review_unestablished",
-};
+});
 
 // Three complete, passing roots, one per release command, each proving one
 // obligation row; release-measure names the release-check root.
@@ -60,7 +58,7 @@ function fixture(t, { failed = null } = {}) {
     persistEvidence(roots[key], evidence[key]);
   }
   writeEvidenceFile(roots.release_check, "package-release/artifacts/package.json", receipt);
-  writeEvidenceFile(roots.release_check, "package-release/artifacts/inspection.json", {...receipt, schema_id: validateLocalReleaseInspection.schemaID, installed_without_build_toolchain: true, occupied_destination_rejected: true});
+  writeEvidenceFile(roots.release_check, "package-release/artifacts/inspection.json", localReleaseInspection({...receipt, schema_id: localReleaseInspection.schemaID, installed_without_build_toolchain: true, occupied_destination_rejected: true}));
   for (const [key, names] of Object.entries(packageConsumers)) for (const name of names) writeEvidenceFile(roots[key], `${name}/artifacts/package.json`, receipt);
   const policy = { schema_id: validateReleaseQualification.schemaID, obligations: [{
     obligation_id: "release.fixture", normative_owners: ["TestingHarness"], capability: "Fixture", expectation: "Every root proves its row",

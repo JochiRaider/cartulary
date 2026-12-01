@@ -11,11 +11,9 @@ import { readOperationOwner } from "../../harness/execution/operations.mjs";
 import { loadTestCatalog } from "../../harness/test-catalog/index.mjs";
 import { buildSeaweedfsSummary, publishSeaweedfsSummary, readCurrentSeaweedfsCompatibility, readCurrentSeaweedfsRecovery, readSeaweedfsInventories, readSeaweedfsJSON, scanSeaweedfsPrivacy, seaweedfsRunContext,
   validateSeaweedfsCompatibility, validateSeaweedfsSummary } from "../seaweedfs-artifacts.mjs";
-import validateHarnessRuntimePlan from "../../harness/contract/generated/schema-validators/validateCartularyHarnessRuntimePlan.cjs";
-import validateHarnessUnitResult from "../../harness/contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
-import validateHarnessWorkGraph from "../../harness/contract/generated/schema-validators/validateCartularyHarnessWorkGraph.cjs";
 import validateLicenseReport from "../../harness/contract/generated/schema-validators/validateCartularyLicenseReport.cjs";
 import validateSeaweedfsS3CompatibilityReport from "../../harness/contract/generated/schema-validators/validateCartularySeaweedfsS3CompatibilityReport.cjs";
+import { harnessRuntimePlan, harnessUnitResult, harnessWorkGraph } from "../../harness/test-support/documents.mjs";
 
 const target = "seaweedfs-release-gate";
 const caseIDs = ["SWFS-COMP-001", "SWFS-COMP-002", "SWFS-COMP-003", "SWFS-COMP-004", "SWFS-COMP-005", "SWFS-COMP-006", "SWFS-COMP-007", "SWFS-COMP-008", "SWFS-COMP-009", "SWFS-COMP-010", "SWFS-COMP-011", "SWFS-COMP-012", "SWFS-COMP-013", "SWFS-COMP-014"];
@@ -23,8 +21,8 @@ const checkIDs = ["occurrence_inventory", "release_surface", "dependency_boundar
 const report = () => ({ schema_id: validateSeaweedfsS3CompatibilityReport.schemaID, probe_id: "fixture", object_store_backend: "seaweedfs_s3",
   started_at: "2026-11-11T00:00:00Z", completed_at: "2026-11-11T00:00:01Z", result: "pass", forbidden_skip_rows: [],
   cases: caseIDs.map(case_id => ({ case_id, capability: "fixture", status: "pass", reason_code: null, evidence: { source: "fixture" } })) });
-const unit = () => ({ schema_id: validateHarnessUnitResult.schemaID, unit_id: "operation:harness.seaweedfs_compatibility", semantic_digest: `sha256:${"b".repeat(64)}`,
-  status: "passed", exit_code: 0, signal: null, failure_class: null, failure_reason: null, evidence_outputs: ["seaweedfs-compatibility/object-store-compatibility-report.json"], missing_outputs: [] });
+const unit = () => (harnessUnitResult({ unit_id: "operation:harness.seaweedfs_compatibility", semantic_digest: `sha256:${"b".repeat(64)}`,
+  status: "passed", exit_code: 0, signal: null, failure_class: null, failure_reason: null, evidence_outputs: ["seaweedfs-compatibility/object-store-compatibility-report.json"], missing_outputs: [], items_run: [] }));
 const manifest = () => buildReaderEvidence({ runID: "seaweed-fixture", target, commandID: "cartulary.harness.command.seaweedfs_release_gate.v2" }).manifest;
 const outcomes = () => Object.fromEntries(checkIDs.map(id => [id, { status: "pass", evidence_refs: [`evidence/${id}.json`] }]));
 const recoveryRowID = "module.recovery.process.canonical_operator_process_evidence_maps_the_imp_9808fdd4e9";
@@ -38,12 +36,12 @@ function recoveryFixture() {
   gate.current_run_evidence_outputs = ["unit-results/operation-harness.seaweedfs_release_gate.json"];
   const units = [gate, buildEvidenceUnit("recovery", [row])];
   for (const value of units) { value.shared_locks = ["host_activity"]; value.semantic_digest = hash(value); }
-  const graph = { schema_id: validateHarnessWorkGraph.schemaID, units, graph_digest: hash({ units }) };
+  const graph = harnessWorkGraph({ units, graph_digest: hash({ units }) });
   const m = { ...manifest(), graph_digest: graph.graph_digest };
-  const plan = { schema_id: validateHarnessRuntimePlan.schemaID, graph, manifest: structuredClone(m),
+  const plan = harnessRuntimePlan({ graph, manifest: structuredClone(m),
     projections: {}, capacities: {}, aging_quantum_ms: 1, cache: [], source_inputs: [], cache_inputs: {}, cache_origins: {},
     host_profile: { platform: "linux", architecture: "x64", kernel_release: "fixture", cpu_models: ["fixture"] }, instrumentation_policy_bytes: "{}",
-    browser_lane_limit: 1 };
+    browser_lane_limit: 1 });
   return { manifest: m, plan, unit: buildUnitResult(units[1]), row: buildRowResult(row) };
 }
 
@@ -121,11 +119,13 @@ test("SeaweedFS recovery requires current bound graph, prerequisite execution an
   persistRecovery(root, cacheable);
   assert.equal(readCurrentSeaweedfsRecovery({ ...context, manifest: cacheable.manifest }).unit.exit_code, 0);
   const keyed = { unit_id: "recovery", eligible: true, reason: null, profile_id: "test_rows", policy: "content_addressed",
-    input_digest: `sha256:${"1".repeat(64)}`, dependency_strategy: "go_packages", dependency_digest: `sha256:${"2".repeat(64)}` };
+    input_digest: `sha256:${"1".repeat(64)}`, dependency_strategy: "go_packages", dependency_digest: `sha256:${"2".repeat(64)}`,
+    items: [{ item_id: recoveryRowID, row_ids: [recoveryRowID], input_digest: `sha256:${"3".repeat(64)}`,
+      dependency_strategy: "go_packages", dependency_digest: `sha256:${"2".repeat(64)}` }] };
   const reused = structuredClone(cacheable); reused.unit.exit_code = null; reused.plan.cache = [keyed];
   persistRecovery(root, reused);
   assert.equal(readCurrentSeaweedfsRecovery({ ...context, manifest: reused.manifest }).unit.exit_code, null);
-  for (const facts of [[], [{ ...keyed, unit_id: "unrelated" }], [{ ...keyed, eligible: false, reason: "mode_off", input_digest: null }]]) {
+  for (const facts of [[], [{ ...keyed, unit_id: "unrelated" }], [{ ...keyed, eligible: false, reason: "mode_off", input_digest: null, dependency_strategy: null, dependency_digest: null, items: [] }]]) {
     const unkeyed = structuredClone(reused); unkeyed.plan.cache = facts;
     persistRecovery(root, unkeyed);
     assert.throws(() => readCurrentSeaweedfsRecovery({ ...context, manifest: unkeyed.manifest }), /^Error: SeaweedFS recovery admission failed$/u);

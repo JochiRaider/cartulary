@@ -1,24 +1,24 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
-import { createRequire } from "node:module";
 import { mkdirSync, rmSync } from "node:fs";
 import { Writable } from "node:stream";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { primaryPublicFailure, publicExitCodeForFailure, publicExitCodeForFailures } from "../contract/failure-taxonomy.mjs";
 import { redactString } from "../contract/harness-contract.mjs";
 import { createVitestEvidence, diagnosticFailure, readVitestJSON } from "../diagnostics/vitest-failure-details.mjs";
 import VitestCollector from "../diagnostics/vitest-collector.mjs";
 import { adaptVitestInvocation, validateVitestRequest, vitestInvocation } from "./runners/vitest.mjs";
 import { publishRowResult } from "./runners/row-results.mjs";
-import { settledForkPool } from "./runners/vitest-worker-lifecycle.mjs";
+import { loadVitest, selectionPattern } from "./vitest/adapter.mjs";
+import { forkModules, settledForkPool } from "./vitest/pool.mjs";
+import { confinedLaunch, fileClosures, outside, violation } from "./vitest/file-closure.mjs";
 import { reportCommandFailure } from "../runtime/command-failure.mjs";
 import { borrowRuntime } from "../runtime/session-client.mjs";
 import { beginActivity } from "../runtime/local-activity.mjs";
 import validateHarnessRowResult from "../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-function regexEscape(value) { return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"); }
 
 // Vitest pipes each fork's stderr with end=true. The destination belongs to the
 // invocation, so a worker's EOF must not close the coordinator's diagnostic sink.
@@ -76,9 +76,9 @@ async function main() {
   const startup = activity("runner_startup");
   try {
     evidence = createVitestEvidence({ root, request, reportFile, detailsFile, runID, invocationID, startedAt });
-    const require = createRequire(path.join(root, "apps/web/package.json"));
-    const { createVitest, ForksPoolWorker } = await import(pathToFileURL(require.resolve("vitest/node")).href);
-    const workers = settledForkPool(ForksPoolWorker, () => activity("file_teardown"));
+    const vitest = await loadVitest(root);
+    const { createVitest, workerURL } = vitest;
+    const workers = settledForkPool(workerURL, () => activity("file_teardown"));
     // Every Vitest invocation loads the web application's configuration and
     // setup files, whatever workspace its files belong to.
     //cartulary:reads apps/web/package.json apps/web/vite.config.ts apps/web/tsconfig.json apps/web/src/testing/testSetup.ts apps/web/src/testing/testSetup.dom.ts tsconfig.base.json tsconfig.json
@@ -91,20 +91,32 @@ async function main() {
     await ctx.standalone();
     const project = ctx.projects.find((candidate) => candidate.name === request.project);
     if (!project || project.config.isolate !== true || (project.config.maxWorkers ?? ctx.config.maxWorkers) !== 1 || ctx.config.maxWorkers !== 1 || ctx.config.fileParallelism !== false || project.config.pool !== workers.policy.name) throw diagnosticFailure(`Vitest project does not satisfy isolated single-worker execution: ${JSON.stringify({ selected: request.project, projects: ctx.projects.map((item) => item.name), isolate: project?.config.isolate, maxWorkers: project?.config.maxWorkers ?? ctx.config.maxWorkers, fileParallelism: ctx.config.fileParallelism, pool: project?.config.pool })}`, "scheduler_accounting_error");
+    // Files the runtime keys apart are each held to their own closure (G115).
+    const closures = fileClosures(request);
     const specifications = request.files.map((file) => {
       const absolute = path.resolve(root, file.file);
       if (!ctx.getModuleSpecifications(absolute).some((spec) => spec.project === project)) throw diagnosticFailure("Selected Vitest file is excluded from its registered project", "scheduler_accounting_error");
-      return project.createSpecification(absolute, { testNamePattern: new RegExp(`^(?:${file.rows.flatMap((row) => row.selectors).map(regexEscape).join("|")})$`) });
+      return project.createSpecification(absolute, { testNamePattern: selectionPattern(vitest, file.rows.flatMap((row) => row.selectors)) });
     });
     startup.finish("passed");
     for (let index = 0; index < specifications.length && !signal; index++) {
       collector.latest = undefined;
-      const settleFile = workers.beginFile();
+      const file = request.files[index].file, granted = closures.get(file);
+      const settleFile = workers.beginFile(granted ? confinedLaunch({ root, launcher: process.env.CARTULARY_HARNESS_RUNTIME_BIN, roots: request.reads.roots,
+        granted, listFile: path.join(privateRoot, `read-list-${index}`), forkModules }) : null);
       await ctx.runTestSpecifications([specifications[index]]);
       const current = collector.latest;
       if (!current) throw diagnosticFailure("Vitest did not settle a file report");
       if (current.run_status === "interrupted") { signal ||= "SIGINT"; break; }
-      const teardownError = await settleFile();
+      const { teardownError, observed, modules } = await settleFile();
+      // A held file's fork reports the modules it evaluated; one outside the
+      // file's closure fails the file, naming it, and a fork that reports
+      // none cannot show the file kept to its closure (G115).
+      const outsideModules = granted ? [...new Set(modules.map((module) => outside(root, granted, module)).filter(Boolean))].sort() : [];
+      if (granted && !observed) outsideModules.push("(the fork reported no modules)");
+      for (const module of outsideModules) {
+        process.stderr.write(`[FILE-CLOSURE] file=${file} imported=${module}: the file imports a module its cache key does not hold (TH-HARNESS-REQ-876)\n`);
+      }
       if (signal) break;
       if (current.completed_files.length !== 1 || current.completed_files[0].owner_path !== request.files[index].file || current.completed_files[0].project !== request.project) throw diagnosticFailure("Vitest settled a different file", "scheduler_accounting_error");
       if (teardownError) {
@@ -118,6 +130,9 @@ async function main() {
           return errors.length ? [{ ...item, errors }] : [];
         });
         current.observations.push({ project: request.project, owner_path: request.files[index].file, title: "(environment teardown)", test_name: "", scope: "suite", status: "failed", duration_ms: 0, timeout_ms: null, errors: [error] });
+      }
+      if (outsideModules.length) {
+        current.observations.push({ project: request.project, owner_path: file, title: "(file closure)", test_name: "", scope: "suite", status: "failed", duration_ms: 0, timeout_ms: null, errors: [violation(file, outsideModules)] });
       }
       const runObservations = current.observations.filter((item) => item.scope === "run");
       evidence.recordRunFailures(runObservations);

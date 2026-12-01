@@ -8,12 +8,10 @@ import {
   readCanonicalUnitEvents,
   reduceCanonicalUnitIntervals,
 } from "../canonical-unit-events.mjs";
-import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
-import validateHarnessUnitEventPrefix from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEventPrefix.cjs";
+import { harnessUnitEvent, harnessUnitEventPrefix } from "../../test-support/documents.mjs";
 
 function event(seq, monotonicMs, kind, unitID, status, extra = {}) {
-  return {
-    schema_id: validateHarnessUnitEvent.schemaID,
+  return harnessUnitEvent({
     seq,
     monotonic_ms: monotonicMs,
     event: kind,
@@ -25,7 +23,7 @@ function event(seq, monotonicMs, kind, unitID, status, extra = {}) {
     ...(kind === "queued" ? { unit_kind: "runner", row_ids: [] } : {}),
     ...(kind === "wait_ended" ? { blocked_resources: [], blocking_units: [], blocking_units_omitted: 0 } : {}),
     ...extra,
-  };
+  });
 }
 
 const wait = { wait_reason: "rank" };
@@ -138,8 +136,8 @@ test("native event prefixes bind a complete inode range without following append
     const file = writeEvents(directory, "events", events);
     chmodSync(file, 0o600);
     const stat = lstatSync(file, { bigint: true });
-    const prefix = { schema_id: validateHarnessUnitEventPrefix.schemaID, run_id: "fixture", file,
-      device: stat.dev.toString(), inode: stat.ino.toString(), byte_length: Number(stat.size), last_seq: 2 };
+    const prefix = harnessUnitEventPrefix({ run_id: "fixture", file,
+      device: stat.dev.toString(), inode: stat.ino.toString(), byte_length: Number(stat.size), last_seq: 2 });
     const collect = async (authority = prefix) => {
       const records = [];
       for await (const record of readCanonicalUnitEvents(file, { prefix: authority })) records.push(record);

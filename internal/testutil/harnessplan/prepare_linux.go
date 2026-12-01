@@ -113,7 +113,28 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 		return nil, fmt.Errorf("%w: %v", ErrInput, err)
 	}
 	options := Options{CPUTokens: budget, GoEnvironment: goEnvironment, GoShuffleSeed: value("GO_SHUFFLE_SEED", ""), AttachedServices: mode == "attach", BrowserLanes: int(lanes)}
-	selection, err := in.settle(resolved.selection, options)
+	source, err := CaptureSource(root)
+	if err != nil {
+		return nil, err
+	}
+	toolchainSum := sha256.Sum256(pins)
+	toolchainDigest := "sha256:" + hex.EncodeToString(toolchainSum[:])
+	// Closures are computed in every cache mode: they decide what a unit
+	// may read as well as what its key holds.
+	context := CacheContext{
+		ToolchainDigest: toolchainDigest, Platform: runtime.GOOS + "/" + runtime.GOARCH,
+		FIPSSelector: goEnvironment["GOFIPS140"], GoDebug: request.Environment["GODEBUG"], GoToolchain: goEnvironment["GOTOOLCHAIN"],
+		Go: goTool(request.Environment, goEnvironment), Suppressed: request.SuppressedReads, GitIndex: source.Index,
+	}
+	selection := resolved.selection
+	if selection.affected != nil {
+		forwarded := selection.Forwarded
+		if selection, err = in.affectedSelection(root, *selection.affected, options, source, context); err != nil {
+			return nil, err
+		}
+		selection.Forwarded = forwarded
+	}
+	selection, err = in.settle(selection, options)
 	if err != nil {
 		return nil, err
 	}
@@ -143,19 +164,7 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %v", ErrInput, instrumentationPolicyPath, err)
 	}
-	source, err := CaptureSource(root)
-	if err != nil {
-		return nil, err
-	}
-	toolchainSum := sha256.Sum256(pins)
-	toolchainDigest := "sha256:" + hex.EncodeToString(toolchainSum[:])
-	// Closures are computed in every cache mode: they decide what a unit
-	// may read as well as what its key holds.
-	context := CacheContext{
-		ToolchainDigest: toolchainDigest, Platform: runtime.GOOS + "/" + runtime.GOARCH,
-		FIPSSelector: goEnvironment["GOFIPS140"], GoDebug: request.Environment["GODEBUG"], GoToolchain: goEnvironment["GOTOOLCHAIN"],
-		Go: goTool(request.Environment, goEnvironment), Suppressed: request.SuppressedReads,
-	}
+	context.Environment = UnitEnvironment(environment, bindings, request.Environment)
 	cache, found, err := cacheFacts(root, in, graph, source.Inputs, context, source.Memoized)
 	if err != nil {
 		return nil, err
@@ -164,7 +173,7 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 	if err != nil {
 		return nil, err
 	}
-	boundary := readBoundary(in, graph, cache, found.inputs, found.unkeyed, roots)
+	boundary := readBoundary(in, graph, cache, found.inputs, found.unkeyed, found.generated, roots)
 	if unconfined {
 		boundary.Units = map[string]UnitReads{}
 	}

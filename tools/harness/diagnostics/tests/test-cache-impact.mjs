@@ -35,7 +35,10 @@ function report(changeSets, window = null) {
       median_invalidated_work_ms: 4000, p90_invalidated_work_ms: 4000,
       product_distribution: { change_sets: changeSets.length, median_invalidated_work_ms: 4000, p90_invalidated_work_ms: 4000, median_longest_ms: 4000, p90_longest_ms: 4000 },
       candidates: candidateKinds.map((kind) => ({ kind, affected: kind === "go_rows" ? changeSets.length : 0, mean_rerun_permille: kind === "go_rows" ? 375 : 0,
-        median_rerun_permille: kind === "go_rows" ? 375 : 0, reusing_all: kind === "go_rows" ? 0 : changeSets.length, product_reusing_all: kind === "go_rows" ? 0 : changeSets.length })) },
+        median_rerun_permille: kind === "go_rows" ? 375 : 0, reusing_all: kind === "go_rows" ? 0 : changeSets.length, product_reusing_all: kind === "go_rows" ? 0 : changeSets.length })),
+      // What the product change-sets re-run, by origin (G125).
+      drivers: [{ kind: "imported_package", path: "internal/testutil/pgtest", file: "", change_sets: changeSets.length, work_ms: 9000, exclusive_work_ms: 3000 }],
+      drivers_omitted: 0 },
   };
 }
 
@@ -107,9 +110,10 @@ test("cache impact reports validate and render inside the command's output budge
     "product change_sets=500 median_work_s=4.0 p90_work_s=4.0 median_longest_s=4.0 p90_longest_s=4.0",
     "candidate kind=go_rows affected=500 mean_rerun=37.5% median_rerun=37.5% reusing_all=0 product_reusing_all=0",
   ]);
+  assert.ok(lines.includes("driver change_sets=500 work_s=9.0 exclusive_work_s=3.0 kind=imported_package path=internal/testutil/pgtest"), "the summary names its drivers");
   assert.ok(lines.length <= 120 && Buffer.byteLength(text) + 1 <= 8000, `${lines.length} lines, ${Buffer.byteLength(text)} bytes`);
   assert.match(lines.at(-1), /^\d+ more change-sets; JSON=1 lists every one$/u);
-  assert.equal(lines.length - 13 + Number(lines.at(-1).split(" ")[0]), 500, "every change-set is listed or counted");
+  assert.equal(lines.length - 14 + Number(lines.at(-1).split(" ")[0]), 500, "every change-set is listed or counted");
 
   for (const invalid of [{ ...single, change_sets: [] }, { ...single, extra: true },
     report([changeSet("worktree", { class: "some" })]), report([changeSet("worktree", { reach: "most" })]),

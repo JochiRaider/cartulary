@@ -13,10 +13,10 @@ import { createScratch } from "../../harness/test-support/scratch.mjs";
 import { createRuntime } from "../../harness/runtime/session-client.mjs";
 import { finalizePackageResources, inspect } from "../package-release.mjs";
 import { buildReaderEvidence, writeEvidenceFile } from "../../harness/observability/tests/retained-fixture.mjs";
-import validateCryptographicBuildReceipt from "../../harness/contract/generated/schema-validators/validateCartularyCryptographicBuildReceipt.cjs";
 import validateDistributionNotices from "../../harness/contract/generated/schema-validators/validateCartularyDistributionNotices.cjs";
 import validateImageInventoryTool from "../../harness/contract/generated/schema-validators/validateCartularyImageInventoryTool.cjs";
 import validateLocalReleaseManifest from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseManifest.cjs";
+import { cryptographicBuildReceipt } from "../../harness/test-support/documents.mjs";
 const root=path.resolve(import.meta.dirname,"../../..");
 const work=mkdtempSync(path.join(tmpdir(),"cartulary-release-contract-"));
 const release=path.join(work,"release"), bin=path.join(work,"bin");
@@ -83,9 +83,9 @@ try {
  const binaries={};
  for(const name of ["migrate","operator","server"]) {
   binaries[name]={sha256:"a".repeat(64),receipt:`receipts/${name}.crypto.json`};
-  write(binaries[name].receipt,{schema_id:validateCryptographicBuildReceipt.schemaID,binary_sha256:binaries[name].sha256,
+  write(binaries[name].receipt,cryptographicBuildReceipt({binary_sha256:binaries[name].sha256,
    toolchain:"go1.27.3",selector:"v1.0.0-c2097c7c",service_version:"v1.0.0",archive_sha256:"b".repeat(64),
-   build_info:{GoVersion:"go1.27.3",Path:`example.test/${name}`,Main:{Path:"example.test/module",Version:"(devel)"},Settings:[{Key:"GOFIPS140",Value:"v1.0.0-c2097c7c"}]}});
+   build_info:{GoVersion:"go1.27.3",Path:`example.test/${name}`,Main:{Path:"example.test/module",Version:"(devel)"},Settings:[{Key:"GOFIPS140",Value:"v1.0.0-c2097c7c"}]}}));
  }
  for(const image of images) { write(image.archive,"fixture image");write(image.inventory,{descriptor:{name:"syft",version:"1.44.0"},source:{type:"image",metadata:{imageID:image.id}},artifacts:[{name:"component",licenses:[]}]}); }
  write("inventories/scanner.json",{schema_id:validateImageInventoryTool.schemaID,module:"github.com/anchore/syft",version:"v1.44.0",binary_sha256:"e".repeat(64)});

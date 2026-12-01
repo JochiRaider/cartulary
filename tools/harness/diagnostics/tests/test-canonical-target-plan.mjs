@@ -9,9 +9,8 @@ import { redactionMarker } from "../../contract/harness-contract.mjs";
 import { loadExecutionTopology } from "../../generated-artifacts/execution-topology.mjs";
 import { loadTestCatalog } from "../../test-catalog/index.mjs";
 import { buildTargetPlan, renderTargetPlan } from "../target-plan.mjs";
-import validateHarnessRuntimePlan from "../../contract/generated/schema-validators/validateCartularyHarnessRuntimePlan.cjs";
 import validateHarnessTargetPlan from "../../contract/generated/schema-validators/validateCartularyHarnessTargetPlan.cjs";
-import validateHarnessWorkGraph from "../../contract/generated/schema-validators/validateCartularyHarnessWorkGraph.cjs";
+import { harnessRuntimePlan, harnessWorkGraph } from "../../test-support/documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const digest = (character) => `sha256:${character.repeat(64)}`;
@@ -42,15 +41,14 @@ function stubPlanner(rows) {
   });
   const plan = (args, options) => {
     calls.push({ args, options });
-    return {
-      schema_id: validateHarnessRuntimePlan.schemaID,
-      graph: { schema_id: validateHarnessWorkGraph.schemaID, graph_digest: digest("d"), units: [operation, runner] },
+    return harnessRuntimePlan({
+      graph: harnessWorkGraph({ graph_digest: digest("d"), units: [operation, runner] }),
       manifest: { capability_snapshot: { cpu_tokens: 4, postgres_lanes: 2, snapshot_digest: digest("e") }, go_worker_budget: 3 },
       projections: {
         "test-slice": { command_id: "cartulary.harness.command.test_slice.v5", unit_ids: [operation.unit_id, runner.unit_id] },
         "backend-integration": { command_id: "cartulary.harness.command.test_slice.v5", unit_ids: [runner.unit_id] },
       },
-    };
+    });
   };
   return { plan, calls, operation, runner };
 }

@@ -2,18 +2,20 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { primaryPublicFailure, publicExitCodeForFailures } from "../../contract/failure-taxonomy.mjs";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { createVitestEvidence, normalizeVitestObservations, readVitestEvidence, readVitestJSON, reconcileVitestReport } from "../../diagnostics/vitest-failure-details.mjs";
 import { adaptVitestInvocation, adaptVitestInvocationFile, buildVitestInvocations, vitestInvocation, vitestInvocationFailure } from "../runners/vitest.mjs";
+import { loadVitest, selectionPattern, supportedMajors } from "../vitest/adapter.mjs";
 import { atomicLocalFile } from "../../runtime/secure-local-files.mjs";
 import { publishRowResult } from "../runners/row-results.mjs";
 import { createRuntime } from "../../runtime/session-client.mjs";
 import { openExecutionChannel } from "../../test-support/execution-channel-fixture.mjs";
-import validateHarnessRowResult from "../../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
 import validateVitestInvocation from "../../contract/generated/schema-validators/validateCartularyVitestInvocation.cjs";
+import { harnessRowResult } from "../../test-support/documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const fixture = path.join(root, "tmp", `vitest-diagnostics-${randomUUID()}`);
@@ -235,8 +237,8 @@ describe('right', () => { test('same name', () => expect(2).toBe(2)); });`);
   assert.ok(adaptVitestInvocationFile(corrupt.invocation, { status: 11,
     commandFailure: { failure_class: "artifact", failure_reason: "artifact_error" } }).every((row) => row.failure_reason === "artifact_error"), "private command failure must not be erased by a null disposition failure");
   const rowRoot = path.join(output, "stable-row");
-  const row = { schema_id: validateHarnessRowResult.schemaID, ...full.rows[5], row_id: "harness.command_surface.behavior.stable_fixture", runner: "vitest",
-    started_at: "2026-01-01T00:00:00.000Z", finished_at: "2026-01-01T00:00:01.000Z", wall_duration_ms: 1000 };
+  const row = harnessRowResult({ ...full.rows[5], row_id: "harness.command_surface.behavior.stable_fixture", runner: "vitest",
+    started_at: "2026-01-01T00:00:00.000Z", finished_at: "2026-01-01T00:00:01.000Z", wall_duration_ms: 1000 });
   publishRowResult(rowRoot, row, { preserveEquivalent: true });
   const rowFile = path.join(rowRoot, "rows", `${row.row_id}.json`), before = statSync(rowFile);
   publishRowResult(rowRoot, { ...row, finished_at: "2026-01-01T00:00:02.000Z", wall_duration_ms: 2000 }, { preserveEquivalent: true });
@@ -370,7 +372,59 @@ describe('right', () => { test('same name', () => expect(2).toBe(2)); });`);
   assert.equal(existsSync(unsettled.detailsFile), false);
   config();
 
-  process.stdout.write("Vitest exact cohorts, file settlement, diagnostic attribution, interruption and privacy contracts passed\n");
+  // Each file the runtime keys apart is held to its own closure (G115). An
+  // import outside it is refused inside the file, which then fails to load,
+  // naming the module; a read outside it is refused by the file's confined
+  // fork, naming the path; a file inside its closure passes; a file the
+  // request does not hold runs as its unit does.
+  const inside = path.join(fixture, "inside.mjs"), outsideModule = path.join(fixture, "outside.mjs");
+  const secret = path.join(groupedFixture, "secret.txt"), granted = path.join(groupedFixture, "granted.txt");
+  writeFileSync(inside, "export const inside = 1;\n");
+  writeFileSync(outsideModule, "export const outside = 1;\n");
+  writeFileSync(secret, "secret\n");
+  writeFileSync(granted, "granted\n");
+  const importer = path.join(fixture, "importer.test.mjs"), reader = path.join(fixture, "reader.test.mjs");
+  const heldFile = path.join(fixture, "held.test.mjs"), freeFile = path.join(fixture, "free.test.mjs");
+  writeFileSync(importer, `import { test } from ${JSON.stringify(api)}; import { inside } from './inside.mjs'; import { outside } from './outside.mjs'; test('ok', () => inside + outside);`);
+  writeFileSync(reader, `import { test } from ${JSON.stringify(api)}; import { readFileSync } from 'node:fs'; test('ok', () => readFileSync(${JSON.stringify(secret)}, 'utf8'));`);
+  writeFileSync(heldFile, `import { test, expect } from ${JSON.stringify(api)}; import { readFileSync } from 'node:fs'; import { inside } from './inside.mjs'; test('ok', () => expect(readFileSync(${JSON.stringify(granted)}, 'utf8') + inside).toBe('granted\\n1'));`);
+  writeFileSync(freeFile, `import { test } from ${JSON.stringify(api)}; import { readFileSync } from 'node:fs'; import { outside } from './outside.mjs'; test('ok', () => readFileSync(${JSON.stringify(secret)}, 'utf8') + outside);`);
+  config();
+  const closed = request([[importer, ["ok"]], [reader, ["ok"]], [heldFile, ["ok"]], [freeFile, ["ok"]]]);
+  // The stores and the Node runtime are registered roots, and so is the
+  // temporary directory Vitest transforms into when it lies in the checkout.
+  const temporary = relative(tmpdir());
+  closed.reads = { roots: ["node_modules", "apps/web/node_modules", ".cache/cartulary", ...(temporary.startsWith("..") ? [] : [temporary])],
+    paths: [importer, inside, reader, heldFile, granted].map(relative) };
+  closed.files[0].reads = [0, 1];
+  closed.files[1].reads = [2];
+  closed.files[2].reads = [3, 1, 4];
+  const enforced = run("closures", closed);
+  assert.deepEqual(enforced.rows.map((row) => row.terminal_state), ["infrastructure_failed", "failed", "passed", "passed"], enforced.result.stderr);
+  assert.ok(enforced.result.stderr.includes(`[FILE-CLOSURE] file=${relative(importer)} imported=${relative(outsideModule)}`), enforced.result.stderr);
+  const failure = (file) => enforced.details.failures.filter((item) => item.owner_path === relative(file)).map((item) => item.message).join("\n");
+  assert.ok(failure(importer).includes(`imports ${relative(outsideModule)}, which its cache key does not hold`), failure(importer));
+  assert.ok(failure(reader).includes(`EACCES: permission denied, open '${secret}'`), failure(reader));
+
+  // The adapter is the one way to Vitest (G128): the installed Vitest is a
+  // supported major with the interfaces the harness uses, and a Vitest of
+  // another major is refused as a configuration error naming its version.
+  const installed = await loadVitest(root);
+  assert.ok(supportedMajors.includes(Number(installed.version.split(".")[0])) && installed.workerURL.startsWith("file:"), installed.version);
+  const foreign = path.join(fixture, "foreign-vitest");
+  save(path.join(foreign, "apps/web/package.json"), { name: "web", private: true });
+  save(path.join(foreign, "apps/web/node_modules/vitest/package.json"), { name: "vitest", version: "99.0.0", exports: { "./package.json": "./package.json" } });
+  await assert.rejects(loadVitest(foreign), (error) => error.failure_class === "config" && error.failure_reason === "configuration_error" && /Vitest 99\.0\.0/u.test(error.message));
+  // A catalog title selects exactly the tests whose names, joined by a
+  // space, are the title, under either separator Vitest has used (G129).
+  const catalogTitles = ["left same name", "x a > b", "a.b (c)"];
+  for (const [separator, name, selected] of [[" ", "left same name", true], [" > ", "left > same name", true], [" > ", "left same > name", true],
+    [" > ", "right > same name", false], [" > ", "x > a > b", true], [" ", "x a > b", true], [" > ", "a.b (c)", true], [" > ", "aXb (c)", false],
+    [" ", "left same names", false]]) {
+    assert.equal(selectionPattern({ nameSeparator: separator }, catalogTitles).test(name), selected, `${JSON.stringify(separator)} ${name}`);
+  }
+
+  process.stdout.write("Vitest exact cohorts, file settlement, diagnostic attribution, interruption, privacy, file closure and adapter contracts passed\n");
 } finally {
   ownedRuntime?.close();
   try {

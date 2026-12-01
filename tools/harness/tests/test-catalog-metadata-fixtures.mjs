@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { goRunnerBuildContext, loadTestCatalog, playwrightSelection, restrictedExecutableInputRoots } from "../test-catalog/index.mjs";
 import { createContractTestContext } from "./contract-test-context.mjs";
+import { readCatalogRoutes, validateCatalogRoutes } from "../test-catalog/catalog-routes.mjs";
 import { loadCatalogMetadata, sourceExclusionPolicy } from "../test-support/owner-fixtures.mjs";
 import { createScratch } from "../test-support/scratch.mjs";
 
@@ -383,4 +384,38 @@ test("runtime binary declarations are row-owned, registered and sorted for proce
     fs.readFileSync = read;
     syncBuiltinESMExports();
   }
+});
+
+// TH-HARNESS-REQ-807: the routes a product boundary depends on are catalog
+// routes the catalog check holds, since no product test reads the catalog.
+// Each assertion the product tests made is seeded to fail here.
+test("catalog routes hold their rows' selection, verification and posture, and route claims their rows", () => {
+  const catalog = loadCatalogMetadata(root);
+  const routes = readCatalogRoutes(root);
+  assert.deepEqual(validateCatalogRoutes(root, catalog, routes), { routes: routes.routes.length, claims: routes.route_claims.length });
+  const routed = (subject) => routes.routes.find((route) => route.subject === subject);
+  const changed = (rowID, change) => {
+    const row = structuredClone(catalog.rowByID.get(rowID));
+    change(row);
+    return { ...catalog, rowByID: new Map([...catalog.rowByID, [rowID, row]]) };
+  };
+  const boundary = routed("module.extensions.BC-001");
+  const moved = routed("module.extensions.BC-013");
+  const browser = routes.routes.find((route) => route.subject === "module.extensions.BC-015" && route.selector.stage);
+  for (const [label, mutated, failure] of [
+    ["a routed test leaves its row", changed(boundary.row_id, (row) => { row.selector.tests = row.selector.tests.filter((test) => test !== boundary.selector.tests[0]); }), /does not select its test TestExtensionBC001EmptyStatePolicy_Unit/u],
+    ["a moved boundary's test leaves another owner's row", changed(moved.row_id, (row) => { row.selector.tests = row.selector.tests.slice(1); }), /route module\.extensions\.BC-013: .* does not select its test/u],
+    ["a routed row changes its verification", changed(boundary.row_id, (row) => { row.verification_ids = ["module.extensions.verification.source_contracts"]; }), /does not carry module\.extensions\.verification\.behavior_contract/u],
+    ["a routed row stops being implementation evidence", changed(boundary.row_id, (row) => { row.claim_posture = "informative"; }), /not implementation evidence/u],
+    ["a routed browser row changes its stage", changed(browser.row_id, (row) => { row.selector.stage = "stateless"; }), /does not select its selector\.stage/u],
+    ["a routed row is removed", { ...catalog, rowByID: new Map([...catalog.rowByID].filter(([id]) => id !== boundary.row_id)) }, /names no active row module\.extensions\.unit\.bc001/u],
+  ]) assert.throws(() => validateCatalogRoutes(root, mutated, routes), failure, label);
+
+  // A route claim: an owner fixture names the row and test that execute it.
+  const claimed = JSON.parse(fs.readFileSync(path.join(root, "contracts/reference-pack-fixtures/fixtures/owner_entra_lifecycle.v1.json"), "utf8"));
+  assert.throws(() => validateCatalogRoutes(root, changed(claimed.row_id, (row) => { row.selector.tests = row.selector.tests.filter((test) => test !== claimed.test_name); }), routes),
+    /route claim contracts\/reference-pack-fixtures\/fixtures\/owner_entra_lifecycle\.v1\.json: .* does not select TestEntraCanonicalProductionLifecycle_Integration/u);
+  assert.throws(() => validateCatalogRoutes(root, changed(claimed.row_id, (row) => { row.owner_id = "module.reporting"; }), routes), /is owned by module\.reporting, not module\.reference_data/u);
+  assert.throws(() => validateCatalogRoutes(root, catalog, { ...routes, route_claims: [{ directory: "contracts/verification", schema_id: routes.route_claims[0].schema_id }] }), /holds no cartulary\.reference_pack_owner_fixture\.v1 document/u);
+  assert.throws(() => validateCatalogRoutes(root, catalog, { ...routes, routes: [...routes.routes].reverse() }), /must be sorted by subject and row/u);
 });

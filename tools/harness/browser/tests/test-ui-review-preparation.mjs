@@ -14,7 +14,7 @@ import { failureRecord, preparationFailure, failureFromRecord, ReviewFailure } f
 import { repoRoot } from "../ui-review/policy.mjs";
 import { resolveHarnessConfig } from "../../contract/harness-contract.mjs";
 import { workspaceLayout } from "../../../workspace_layout.generated.mjs";
-import validateHarnessCleanupDiagnostic from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnostic.cjs";
+import { harnessCleanupDiagnostic } from "../../test-support/documents.mjs";
 
 const scratch = () => mkdtempSync(path.join(os.tmpdir(), "cartulary-preparation-"));
 function write(root, file, value) { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), typeof value === "string" ? value : JSON.stringify(value)); }
@@ -80,7 +80,7 @@ test("browser producer callers preserve unresolved process registrations", async
   const binary = path.join(root, "controller");
   const native = process.env.CARTULARY_HARNESS_RUNTIME_BIN || path.join(repoRoot, workspaceLayout.toolbin, "cartulary-harness");
   const ready = { event: "ready", proof: { boot: "11111111-2222-3333-4444-555555555555", pid: 100, start: "1", group: true, pgid: 100, sid: 2 } };
-  const failure = { event: "failed", cause: "cleanup", diagnostic: { schema_id: validateHarnessCleanupDiagnostic.schemaID, stage: "process_signal", cause: "io", errno: 13 } };
+  const failure = { event: "failed", cause: "cleanup", diagnostic: harnessCleanupDiagnostic({ stage: "process_signal", cause: "io", errno: 13 }) };
   writeFileSync(binary, `#!${process.execPath}\nimport {writeSync} from 'node:fs';import {spawnSync} from ${JSON.stringify(new URL("../../workspace/child-process.mjs", import.meta.url).href)};
 if(process.argv[2]!=="owned-command"){const result=spawnSync(${JSON.stringify(native)},process.argv.slice(2),{stdio:"inherit"});process.exit(result.status??12);}
 process.stdin.resume();writeSync(3,${JSON.stringify(JSON.stringify(ready) + "\n" + JSON.stringify(failure) + "\n")});process.exit(12);\n`, { mode: 0o700 });

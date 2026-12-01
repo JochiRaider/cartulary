@@ -10,6 +10,6 @@
     "@cartulary/protocol-ts": "workspace:*"
   },
   "devDependencies": {
-    "vitest": "4.1.4"
+    "vitest": "5.1.2"
   }
 }

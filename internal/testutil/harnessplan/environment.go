@@ -1,6 +1,7 @@
 package harnessplan
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -64,4 +65,45 @@ func validEnvironmentName(name string) bool {
 		return false
 	}
 	return strings.Trim(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == ""
+}
+
+// launchOwned are names the runtime gives a unit itself, or keeps from it,
+// whatever its graph's environment holds: the service session it binds at
+// launch, its own diagnostics and accounting, and Make's recursion state.
+var launchOwned = []string{
+	"CARTULARY_TEST_SERVICES_MODE", "CARTULARY_TEST_SERVICES_PERSISTENT_BORROWER", "CARTULARY_TEST_SERVICES_SESSION_FILE",
+	"HARNESS_DIAGNOSTICS", "HARNESS_ACCOUNTING", "MAKEFLAGS", "MAKEOVERRIDES", "MFLAGS",
+}
+
+// Derive is the environment a unit takes from its graph's: only the inherited
+// names (exact or by prefix), without the cleared ones, with the forwarded
+// values set. An operator's shell, agent and desktop variables never reach a
+// unit (default-deny).
+func (e InputEnvironment) Derive(parent map[string]string) map[string]string {
+	child := make(map[string]string, len(e.Inherit)+len(e.Forward))
+	for name, value := range parent {
+		if _, inherited := slices.BinarySearch(e.Inherit, name); inherited ||
+			slices.ContainsFunc(e.InheritPrefixes, func(prefix string) bool { return strings.HasPrefix(name, prefix) }) {
+			child[name] = value
+		}
+	}
+	for _, name := range e.Clear {
+		delete(child, name)
+	}
+	maps.Copy(child, e.Forward)
+	return child
+}
+
+// UnitEnvironment is the environment every unit of a plan starts from: what
+// it derives from its graph's environment, without the names the runtime
+// owns, with the plan's launch bindings set. The runtime launches units from
+// it, and the planner keys what units read from it (G123); a unit's own
+// planned environment is applied over it.
+func UnitEnvironment(input InputEnvironment, bindings, parent map[string]string) map[string]string {
+	child := input.Derive(parent)
+	for _, name := range launchOwned {
+		delete(child, name)
+	}
+	maps.Copy(child, bindings)
+	return child
 }

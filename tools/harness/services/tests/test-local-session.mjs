@@ -15,11 +15,11 @@ import {
 } from "../local-session.mjs";
 import { acquireHostAdmission, hostClaims, processIdentity, transactAdmission } from "../../runtime/host-admission.mjs";
 import { lifecyclePolicy } from "../../contract/generated/lifecycle-policy.mjs";
-import validateTestServicesLease from "../../contract/generated/schema-validators/validateCartularyTestServicesLease.cjs";
 import validateTestServicesLocalSession from "../../contract/generated/schema-validators/validateCartularyTestServicesLocalSession.cjs";
 import validateTestServicesLocalSessionBorrower from "../../contract/generated/schema-validators/validateCartularyTestServicesLocalSessionBorrower.cjs";
 import validateTestServicesPostgresProvisioning from "../../contract/generated/schema-validators/validateCartularyTestServicesPostgresProvisioning.cjs";
 import validateTestServicesStartResult from "../../contract/generated/schema-validators/validateCartularyTestServicesStartResult.cjs";
+import { testServicesLease } from "../../test-support/documents.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../../../..");
 const taskSurface = JSON.parse(
@@ -148,8 +148,7 @@ function sessionFixture({ ageMS = 0 } = {}) {
         State: { Running: true },
       });
       privateJSON(envFile, environmentValue);
-      privateJSON(leaseFile, {
-        schema_id: validateTestServicesLease.schemaID,
+      privateJSON(leaseFile, testServicesLease({
  postgres_provisioning: {schema_id:validateTestServicesPostgresProvisioning.schemaID, generation:"12345",postgres_isolation:"shared",allocation_ref:`session:${environment.CARTULARY_TEST_SUITE_ID}`,policy_digest:"d".repeat(64),template_digest:"e".repeat(64)},
         lease_id: "session-service-lease",
         suite_id: environment.CARTULARY_TEST_SUITE_ID,
@@ -166,7 +165,7 @@ function sessionFixture({ ageMS = 0 } = {}) {
         proof_labels: { "cartulary.test-services.session-id": environment.CARTULARY_TEST_SUITE_ID },
         proof_prefixes: {},
         cleanup_state: "active",
-      });
+      }));
       privateJSON(resultFile, {
         schema_id: validateTestServicesStartResult.schemaID,
         recovery_files: [],

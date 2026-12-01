@@ -13,16 +13,6 @@
       ]
     },
     {
-      "verification_id": "module.extensions.verification.behavior_routing",
-      "behavior_class": "architecture",
-      "profile": "base",
-      "evidence_kinds": [
-        "artifact_audit",
-        "go_test",
-        "static_check"
-      ]
-    },
-    {
       "verification_id": "module.extensions.verification.incident_portability_jobs",
       "behavior_class": "product",
       "profile": "base",

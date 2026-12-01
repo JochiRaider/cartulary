@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -33,6 +34,111 @@ type readBoundary struct {
 	// snapshot holds the sources by path, built on the first refusal.
 	snapshot     map[string]bool
 	snapshotOnce sync.Once
+	// below counts the sources beneath each directory, built on the first
+	// item closure the boundary hands a runner.
+	below     map[string]int
+	belowOnce sync.Once
+}
+
+// fileReads is what a unit's runner holds each of its files to (G115): the
+// paths a file may read inside the checkout are its own closure and the
+// registered roots. Paths are relative to the checkout and sorted; a file's
+// closure names its paths by position, and a directory stands for a closure
+// that holds every source beneath it.
+type fileReads struct {
+	Roots []string         `json:"roots"`
+	Paths []string         `json:"paths"`
+	Files map[string][]int `json:"files"`
+}
+
+// fileReads are the closures of a confined unit's items keyed apart from it,
+// for the files among them that the unit runs; nil when there are none.
+func (b *readBoundary) fileReads(u unit) *fileReads {
+	if b == nil {
+		return nil
+	}
+	reads, ok := b.units[u.ID]
+	if !ok || len(reads.Items) == 0 {
+		return nil
+	}
+	b.belowOnce.Do(func() {
+		b.below = map[string]int{}
+		for _, source := range b.sources {
+			for directory := path.Dir(source); directory != "."; directory = path.Dir(directory) {
+				b.below[directory]++
+			}
+		}
+	})
+	result := &fileReads{Roots: b.resolvedRoots(), Files: map[string][]int{}}
+	positions := map[string]int{}
+	for _, binding := range u.Rows {
+		indices, ok := reads.Items[binding.File]
+		if !ok || result.Files[binding.File] != nil {
+			continue
+		}
+		list := []int{}
+		for _, granted := range b.collapse(indices) {
+			position, known := positions[granted]
+			if !known {
+				position = len(result.Paths)
+				positions[granted] = position
+				result.Paths = append(result.Paths, granted)
+			}
+			list = append(list, position)
+		}
+		result.Files[binding.File] = list
+	}
+	if len(result.Files) == 0 {
+		return nil
+	}
+	return result
+}
+
+// collapse names a closure's sources by the fewest paths: a directory whose
+// every source the closure holds stands for them all. Nothing beneath a
+// named path is named again, which Node's permission model requires.
+func (b *readBoundary) collapse(indices []int) []string {
+	held := map[string]int{}
+	for _, index := range indices {
+		for directory := path.Dir(b.sources[index]); directory != "."; directory = path.Dir(directory) {
+			held[directory]++
+		}
+	}
+	var granted []string
+	for _, index := range indices {
+		source := b.sources[index]
+		top := source
+		for directory := path.Dir(source); directory != "."; directory = path.Dir(directory) {
+			if held[directory] == b.below[directory] {
+				top = directory
+			}
+		}
+		if len(granted) == 0 || granted[len(granted)-1] != top {
+			granted = append(granted, top)
+		}
+	}
+	slices.Sort(granted)
+	return slices.Compact(granted)
+}
+
+// resolvedRoots are the registered roots as a launch sees them now: a root
+// with "*" segments names each directory it matches.
+func (b *readBoundary) resolvedRoots() []string {
+	var roots []string
+	for _, root := range b.roots {
+		if !strings.Contains(root, "*") {
+			roots = append(roots, root)
+			continue
+		}
+		// Resolved at each launch: an earlier unit may have made the root.
+		matches, _ := filepath.Glob(filepath.Join(b.root, root))
+		for _, match := range matches {
+			if relative, err := filepath.Rel(b.root, match); err == nil {
+				roots = append(roots, relative)
+			}
+		}
+	}
+	return roots
 }
 
 // newReadBoundary is the run's boundary, or nil when the plan confines no
@@ -69,20 +175,7 @@ func (b *readBoundary) reads(unitID string) ([]string, bool) {
 	if unit.Git {
 		reads = append(reads, gitMetadata)
 	}
-	for _, root := range b.roots {
-		if !strings.Contains(root, "*") {
-			reads = append(reads, root)
-			continue
-		}
-		// Resolved at each launch: an earlier unit may have made the root.
-		matches, _ := filepath.Glob(filepath.Join(b.root, root))
-		for _, match := range matches {
-			if relative, err := filepath.Rel(b.root, match); err == nil {
-				reads = append(reads, relative)
-			}
-		}
-	}
-	return reads, true
+	return append(reads, b.resolvedRoots()...), true
 }
 
 // confine rewrites a unit's command to start inside its boundary and

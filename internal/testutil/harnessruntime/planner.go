@@ -39,8 +39,13 @@ func adoptPlan(source *harnessplan.Plan) (*Plan, error) {
 		facts.Projections[name] = projection{CommandID: p.CommandID, Units: slices.Clone(p.UnitIDs)}
 	}
 	for _, fact := range source.Cache {
-		facts.Cache = append(facts.Cache, cacheFact{UnitID: fact.UnitID, Eligible: fact.Eligible, Reason: fact.Reason, Profile: fact.ProfileID, Policy: fact.Policy,
-			InputDigest: fact.InputDigest, Strategy: fact.DependencyStrategy, DependencyDigest: fact.DependencyDigest})
+		adopted := cacheFact{UnitID: fact.UnitID, Eligible: fact.Eligible, Reason: fact.Reason, Profile: fact.ProfileID, Policy: fact.Policy,
+			InputDigest: fact.InputDigest, Strategy: fact.DependencyStrategy, DependencyDigest: fact.DependencyDigest}
+		for _, item := range fact.Items {
+			adopted.Items = append(adopted.Items, cacheItem{ID: item.ItemID, Rows: slices.Clone(item.RowIDs), InputDigest: item.InputDigest,
+				Strategy: item.DependencyStrategy, DependencyDigest: item.DependencyDigest})
+		}
+		facts.Cache = append(facts.Cache, adopted)
 	}
 	for _, u := range source.Graph.Sorted() {
 		adopted := unit{
@@ -55,7 +60,7 @@ func adoptPlan(source *harnessplan.Plan) (*Plan, error) {
 		}
 		for _, binding := range u.RowBindings {
 			adopted.Rows = append(adopted.Rows, rowBinding{ID: binding.RowID, Runner: binding.Runner, Selectors: slices.Clone(binding.Selectors),
-				ProjectID: binding.ProjectID, File: binding.File})
+				ProjectID: binding.ProjectID, File: binding.File, ScenarioIDs: slices.Clone(binding.ScenarioIDs)})
 		}
 		for _, output := range u.ArtifactOutputs {
 			adopted.Artifacts = append(adopted.Artifacts, artifact{Type: output.ArtifactType, Path: output.RelativePath, Destination: output.DestinationClass, Mode: output.Mode, Producer: output.ProducerIdentity})
@@ -69,7 +74,7 @@ func adoptPlan(source *harnessplan.Plan) (*Plan, error) {
 		}
 		facts.Graph.Units = append(facts.Graph.Units, adopted)
 	}
-	return &Plan{facts: facts, source: source}, nil
+	return &Plan{facts: facts, source: source, gitIndex: source.GitIndex()}, nil
 }
 
 // planRequest reads the runtime's graph arguments as a planner request.

@@ -25,6 +25,9 @@ function usage() {
 // runtime hands it its unit's row bindings on standard input, as the plan
 // states them: each names its row and what the row selects. The runner reads
 // neither the plan nor the test catalog; planning resolved every selector.
+// Beside the rows, the runtime may name the closure each Vitest file is held
+// to (G115): the registered roots, a table of paths, and each file's paths
+// by position in it.
 const maximumBindingsBytes = 16 * 1024 * 1024;
 const bindingMembers = { vitest: ["file", "project_id", "row_id", "runner", "selectors"], shell: ["row_id", "runner", "selectors"] };
 
@@ -32,13 +35,29 @@ function text(value) {
   return typeof value === "string" && value !== "";
 }
 
+function readReads(reads, rows) {
+  if (reads === undefined) return undefined;
+  const files = new Set(rows.map((row) => row.file));
+  if (reads === null || typeof reads !== "object" || JSON.stringify(Object.keys(reads).sort()) !== JSON.stringify(["files", "paths", "roots"]) ||
+    !Array.isArray(reads.roots) || !reads.roots.every(text) || !Array.isArray(reads.paths) || !reads.paths.every(text) ||
+    reads.files === null || typeof reads.files !== "object" || Array.isArray(reads.files) || rows[0].runner !== "vitest" ||
+    !Object.entries(reads.files).every(([file, positions]) => files.has(file) && Array.isArray(positions) &&
+      positions.every((position) => Number.isInteger(position) && position >= 0 && position < reads.paths.length))) {
+    throw new Error(usage());
+  }
+  return reads;
+}
+
 function readBindings(argv) {
   if (argv.length !== 0) throw new Error(usage());
-  let rows;
+  let rows, reads;
   try {
     const input = readFileSync(0);
     if (input.length > maximumBindingsBytes) throw new Error("oversized");
-    rows = JSON.parse(input.toString("utf8"));
+    const document = JSON.parse(input.toString("utf8"));
+    if (document === null || typeof document !== "object" || Array.isArray(document) ||
+      !Object.keys(document).every((key) => key === "rows" || key === "reads")) throw new Error("malformed");
+    ({ rows, reads } = document);
   } catch {
     throw new Error(usage());
   }
@@ -53,7 +72,7 @@ function readBindings(argv) {
     }
   }
   if (new Set(rows.map((row) => row.row_id)).size !== rows.length) throw new Error(usage());
-  return rows.sort((a, b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0);
+  return { rows: rows.sort((a, b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0), reads: readReads(reads, rows) };
 }
 
 function runRoot() {
@@ -100,10 +119,10 @@ async function execute(invocation, producer) {
 
 // The rows are of one runner, Vitest or shell. Go rows run under the harness
 // runtime's Go row runner and Playwright rows under a browser group.
-function invocationsForRows(rows) {
+function invocationsForRows(rows, reads) {
   if (rows[0].runner === "vitest") {
     return {
-      invocations: buildVitestInvocations(root, rows, runRoot()),
+      invocations: buildVitestInvocations(root, rows, runRoot(), reads),
       adapt: adaptVitestInvocationFile,
     };
   }
@@ -151,8 +170,8 @@ function canonicalFailure(result) {
 }
 
 async function main() {
-  const rows = readBindings(process.argv.slice(2));
-  const { invocations, adapt } = invocationsForRows(rows);
+  const { rows, reads } = readBindings(process.argv.slice(2));
+  const { invocations, adapt } = invocationsForRows(rows, reads);
   const startedAt = new Date().toISOString();
   const started = Date.now();
   const results = [], invocationFailures = [];

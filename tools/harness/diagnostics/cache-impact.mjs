@@ -7,11 +7,11 @@ const maximumBytes = 7400;
 
 /**
  * The cache-impact report of public command target: which of its cached units
- * a change-set would re-run, what owns the units it reaches, and what each
- * candidate kind would re-run if its results were reused (G112). The
- * change-set is the paths listed in input, each first-parent commit of range,
- * the commits that hold the last window product change-sets, or, with none,
- * the working tree's difference from HEAD.
+ * a change-set would re-run, whether it touches source a product owner
+ * owns, and what each candidate kind would re-run if its results were reused
+ * (G112). The change-set is the paths listed in input, each first-parent
+ * commit of range, the commits that hold the last window product change-sets,
+ * or, with none, the working tree's difference from HEAD.
  */
 export function buildCacheImpact(root, target, { input = "", range = "", window = "" } = {}, {
   impact = impactInvocation, surface = loadExecutionTopology({ root }).taskSurface,
@@ -67,6 +67,12 @@ export function renderCacheImpact(report) {
   for (const candidate of summary.candidates) {
     lines.push(`candidate kind=${candidate.kind} affected=${candidate.affected} mean_rerun=${permille(candidate.mean_rerun_permille)} median_rerun=${permille(candidate.median_rerun_permille)} reusing_all=${candidate.reusing_all} product_reusing_all=${candidate.product_reusing_all}`);
   }
+  // What the product change-sets re-run, by origin: the hub packages and
+  // declarations whose changes cost most (G125).
+  for (const driver of summary.drivers.slice(0, 10)) {
+    lines.push(`driver change_sets=${driver.change_sets} work_s=${seconds(driver.work_ms)} exclusive_work_s=${seconds(driver.exclusive_work_ms)} kind=${driver.kind}${driver.path ? ` path=${driver.path}` : ""}${driver.file ? ` file=${driver.file}` : ""}`);
+  }
+  if (summary.drivers.length + summary.drivers_omitted > 10) lines.push(`${summary.drivers.length + summary.drivers_omitted - 10} more drivers; JSON=1 lists ${summary.drivers.length}`);
   let bytes = lines.join("\n").length;
   for (const [index, set] of report.change_sets.entries()) {
     const line = changeSetLine(set, report.eligible_units);

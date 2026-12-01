@@ -18,15 +18,15 @@ import {
   playwrightGroupFailure,
   playwrightReportMaximumBytes,
 } from "../execution/runners/playwright.mjs";
-import { groupRowsByPerformanceFixture } from "../performance-fixture/index.mjs";
+import { activePerformanceFixtureProfile, loadPerformanceFixtureSnapshotRegistry } from "../performance-fixture/index.mjs";
 import { publishCommandFailure, reportCommandFailure } from "../runtime/command-failure.mjs";
 import { runPrivateCapturedProcess } from "../runtime/private-child-process.mjs";
 import { enforcePrivateProcessUmask } from "../runtime/private-process.mjs";
-import { loadTestCatalog, playwrightLeafTitle, playwrightSelection } from "../test-catalog/index.mjs";
+import { playwrightLeafTitle, playwrightSelection } from "../test-catalog/playwright-titles.mjs";
 import { resolveBrowserBatchPartition } from "./browser-batch-manifest.mjs";
 import { removePrivateFile, removePrivateTree, readReplacedLocalFile } from "../runtime/secure-local-files.mjs";
 import { publishRowResult } from "../execution/runners/row-results.mjs";
-import { browserCohort, playwrightFailureArguments } from "./browser-cohorts.mjs";
+import { browserCohort, playwrightBindingRows, playwrightBindings, playwrightFailureArguments } from "./browser-cohorts.mjs";
 import { attachmentAssignments } from "./browser-session-evidence.mjs";
 import { collectFrontendMeasurementObservations } from "./frontend-measurement-evidence.mjs";
 import { readRendererAttachment } from "./renderer-attachment.mjs";
@@ -42,21 +42,20 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "../../..");
 
 function usage() {
-  return "usage: browser-catalog-group-cli.mjs --manifest <path> --stage <stage> --partition <partition> --group <group> --rows <row-id,...>";
+  return "usage: browser-catalog-group-cli.mjs --manifest <path> --stage <stage> --partition <partition> --group <group> (the group's Playwright bindings on standard input)";
 }
 
 function parseArgs(argv) {
-  const options = { manifest: "", stage: "", partition: "", group: "", rows: [] };
+  const options = { manifest: "", stage: "", partition: "", group: "" };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--manifest") options.manifest = argv[++index] ?? "";
     else if (arg === "--stage") options.stage = argv[++index] ?? "";
     else if (arg === "--partition") options.partition = argv[++index] ?? "";
     else if (arg === "--group") options.group = argv[++index] ?? "";
-    else if (arg === "--rows") options.rows = (argv[++index] ?? "").split(",").filter(Boolean);
     else throw new Error(usage());
   }
-  if (!options.manifest || !options.stage || !options.partition || !options.group || !options.rows.length) throw new Error(usage());
+  if (!options.manifest || !options.stage || !options.partition || !options.group) throw new Error(usage());
   return options;
 }
 
@@ -121,7 +120,9 @@ function validateCurrentSessionAttachment() {
       "browser group requires CARTULARY_WEB_E2E_STACK_JSON_FILE",
     );
   }
-  const assignments = attachmentAssignments(stackPath);
+  // The fixture broker proved the stack's processes for this lease; a
+  // group confined to its key checks the broker's attestation (G116).
+  const assignments = attachmentAssignments(stackPath, { processes: "attested" });
   if (
     !assignments ||
     typeof assignments !== "object" ||
@@ -151,34 +152,30 @@ function readPlaywrightReport(reportPath) {
   }).toString("utf8"));
 }
 
-function groupRows(catalog, group) {
-  const selectedRowIDs = group.selectedRowIDs;
-  const rows = selectedRowIDs.map((rowID) => {
-    const row = catalog.rowByID.get(rowID);
-    if (!row || row.runner !== "playwright") {
-      throw new Error(`browser group ${group.name} references non-Playwright catalog row ${rowID}`);
-    }
-    if (row.runtime_profile_id !== group.runtimeProfileID) {
-      throw new Error(`browser group ${group.name} mixes runtime profile ${row.runtime_profile_id}`);
-    }
-    if ((row.fixture_profile_id ?? "") !== group.fixtureProfileID) {
-      throw new Error(
-        `browser group ${group.name} fixture profile diverges for ${rowID}`,
-      );
-    }
-    if (!group.specs.includes(row.selector.file)) {
-      throw new Error(`browser group ${group.name} omits selector file for ${rowID}`);
-    }
-    return row;
-  });
-  const selected = [...selectedRowIDs].sort();
-  const resolved = rows.map((row) => row.row_id).sort();
-  if (JSON.stringify(selected) !== JSON.stringify(resolved)) {
-    throw new Error(`browser group ${group.name} catalog selection is ambiguous`);
+const maximumBindingsBytes = 16 * 1024 * 1024;
+
+// A browser group takes its rows from the plan (TH-HARNESS-REQ-807): the
+// runtime hands the unit's Playwright bindings to it on standard input, and
+// it reads no catalog file.
+function readGroupRows() {
+  let document;
+  try {
+    const input = readFileSync(0);
+    if (input.length > maximumBindingsBytes) throw new Error("oversized");
+    document = JSON.parse(input.toString("utf8"));
+  } catch {
+    throw new Error(usage());
   }
-  return rows;
+  if (document === null || typeof document !== "object" || Array.isArray(document) ||
+      JSON.stringify(Object.keys(document)) !== JSON.stringify(["rows"])) {
+    throw new Error(usage());
+  }
+  return playwrightBindingRows(document.rows);
 }
 
+// Playwright loads the cohort reporter by path, so the group declares it:
+// a cohort's key holds the reporter's module closure (G116).
+//cartulary:reads tools/harness/browser/playwright-cohort-reporter.mjs
 function commandForGroup(rows, selection, group, artifactRoot) {
   const pnpm = process.env.PNPM || path.join(root, `${workspaceLayout.node_runtime}/bin/pnpm`);
   const selectionFile = path.join(artifactRoot, "playwright-test-list.txt");
@@ -227,11 +224,11 @@ async function main() {
   const manifest = path.resolve(root, options.manifest);
   const { partition, invocationPolicy } = resolveBrowserBatchPartition(manifest, options.partition);
   if (partition.stageName !== options.stage) throw new Error("browser execution stage mismatch");
-  const catalog = loadTestCatalog(root);
-  // A group names its rows and its cohort in its own command; the cohort is
-  // validated against the partition, never read from the published plan.
+  // A group names its cohort in its command and takes its rows from its
+  // bindings; both are validated against the partition.
   if (!/^cohort-[a-f0-9]{64}$/u.test(options.group)) throw new Error("invalid browser cohort identity");
-  const group = { ...browserCohort(partition, options.rows.map((id) => catalog.rowByID.get(id)), invocationPolicy), name: options.group };
+  const rows = readGroupRows();
+  const group = { ...browserCohort(partition, rows, invocationPolicy), name: options.group };
   validateCurrentSessionAttachment();
   const attachedSessionID =
     process.env.CARTULARY_BROWSER_SESSION_GROUP?.trim() ?? "";
@@ -248,7 +245,6 @@ async function main() {
   ) {
     throw new Error(`browser group ${group.name} session attachment mismatch`);
   }
-  const rows = groupRows(catalog, group);
   const snapshotKey = process.env.CARTULARY_FIXTURE_SNAPSHOT_KEY?.trim() ?? "";
   if (
     group.fixtureProfileID &&
@@ -294,7 +290,7 @@ async function main() {
         PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
         // The cohort reporter reads its cohort from here.
         CARTULARY_BROWSER_COHORT: group.name,
-        CARTULARY_BROWSER_COHORT_ROWS: group.selectedRowIDs.join(","),
+        CARTULARY_BROWSER_COHORT_ROWS: JSON.stringify(playwrightBindings(rows)),
         ...browserBindingEnvironment({ runtimeProfile: group.runtimeProfileID }),
         CARTULARY_VISUAL_SELECTED_CASES: group.kind === "visual" ? JSON.stringify(rows.flatMap((row) => row.selector.titles.map((title, index) => ({ row_id: row.row_id, scenario_id: row.selector.scenario_ids[index], file: row.selector.file, title: playwrightLeafTitle(title), project_id: row.selector.project_id })))) : "[]",
         CARTULARY_VISUAL_SNAPSHOT_ROOT: visualSnapshotScratch(target),
@@ -346,7 +342,11 @@ async function main() {
   ); parsing.finish(!report || rowResults.some((row) => row.failure_class === "artifact" || row.failure_class === "harness") ? "failed" : "passed"); }
   catch (error) { parsing.finish("failed"); throw error; }
   let measurementEvidenceError = null;
-  const fixtureGroups = groupRowsByPerformanceFixture(root, rows);
+  // A fixture cohort measures the one predicate its binding names.
+  const fixtureGroups = group.fixtureProfileID ? [{
+    profile: activePerformanceFixtureProfile(loadPerformanceFixtureSnapshotRegistry(root), group.fixtureProfileID),
+    predicate_ids: [process.env.CARTULARY_FIXTURE_PREDICATE_ID ?? ""],
+  }] : [];
   if (fixtureGroups.length > 0) {
     try {
       for (const fixtureGroup of fixtureGroups) {
@@ -393,9 +393,10 @@ async function main() {
     browser_session_id: attachedSessionID,
     runtime_profile_id: group.runtimeProfileID,
     service_requirement: group.serviceRequirement,
-    fixture_capabilities: [...new Set(rows.map((row) => row.fixture_capability))].sort(),
-    service_dependencies: [...new Set(rows.flatMap((row) => row.service_dependencies))].sort(),
-    resource_profile_ids: [...new Set(rows.map((row) => row.resource_profile_id))].sort(),
+    // Every row of a partition shares its compatibility.
+    fixture_capabilities: [partition.fixtureCapability],
+    service_dependencies: [...partition.serviceDependencies].sort(),
+    resource_profile_ids: [partition.resourceProfileID],
     ...(group.fixtureProfileID
       ? {
           fixture_profile_id: group.fixtureProfileID,

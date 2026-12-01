@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { closeSync, openSync, readFileSync } from "node:fs";
+import { closeSync, openSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,12 +35,17 @@ function checkRunner({ root, env, resultsDir, logRoot, runID, command, interrupt
   });
 }
 
-// What a finished check says about the cache: its graph wall, and how many
-// of its cache-eligible units ran again.
+// What a finished check says about the cache: its graph wall, how many of
+// its cache-eligible units ran again, and how many of their items ran, as
+// each unit's result names them (G127).
 function measure(runRoot) {
   try {
     const summary = JSON.parse(readFileSync(path.join(runRoot, "run-summary.json"), "utf8"));
-    return { graphMS: summary.wall_duration_ms, reran: summary.cache.miss, eligible: summary.cache.hit + summary.cache.miss };
+    let items = 0;
+    for (const name of readdirSync(path.join(runRoot, "unit-results"))) {
+      items += JSON.parse(readFileSync(path.join(runRoot, "unit-results", name), "utf8")).items_run.length;
+    }
+    return { graphMS: summary.wall_duration_ms, reran: summary.cache.miss, items, eligible: summary.cache.hit + summary.cache.miss };
   } catch {
     return null;
   }
@@ -87,7 +92,7 @@ export async function main({ root = repoRoot, argv = process.argv.slice(2), env 
       runCheck: checkRunner({ root, env, resultsDir: identity.result_root, logRoot, runID: identity.run_id, command: registry.command, interrupt }),
       report: ({ probe, outcome: run }) => {
         const measured = measure(run.runRoot);
-        const facts = measured ? ` graph_ms=${measured.graphMS} reran=${measured.reran} eligible=${measured.eligible}` : "";
+        const facts = measured ? ` graph_ms=${measured.graphMS} reran=${measured.reran} items_reran=${measured.items} eligible=${measured.eligible}` : "";
         const changed = probe.path ? ` file=${probe.path}` : "";
         stdout.write(`[CACHE-PROBE] probe=${probe.probe_id} status=${run.status === 0 ? "pass" : "fail"}${facts}${changed} root=${display(root, run.runRoot)}\n`);
       } });

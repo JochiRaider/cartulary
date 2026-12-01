@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacherecord"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrowresult"
@@ -39,18 +41,20 @@ type semanticRows struct {
 	Status string      `json:"status"`
 	Rows   []cachedRow `json:"rows"`
 }
+
+// cacheRecord is one item's record (G115): the result of a Go row, of a
+// Vitest file's rows, or of a whole unit with no such rows, kept under the
+// item's key.
 type cacheRecord struct {
-	Schema     string           `json:"schema_id"`
-	Profile    string           `json:"profile_id"`
-	Policy     string           `json:"policy"`
-	Producer   string           `json:"producer_identity"`
-	UnitID     string           `json:"unit_id"`
-	UnitDigest string           `json:"unit_digest"`
-	Input      string           `json:"input_digest"`
-	Semantic   semanticRows     `json:"semantic_result"`
-	Output     string           `json:"output_digest"`
-	Artifacts  []cachedArtifact `json:"artifacts"`
-	Created    string           `json:"created_at"`
+	Schema    string           `json:"schema_id"`
+	Profile   string           `json:"profile_id"`
+	Policy    string           `json:"policy"`
+	ItemID    string           `json:"item_id"`
+	Input     string           `json:"input_digest"`
+	Semantic  semanticRows     `json:"semantic_result"`
+	Output    string           `json:"output_digest"`
+	Artifacts []cachedArtifact `json:"artifacts"`
+	Created   string           `json:"created_at"`
 }
 type cacheEntry struct {
 	record    cacheRecord
@@ -67,10 +71,17 @@ type nativeCache struct {
 	// unchanged is not hashed again.
 	verified map[int]unix.Stat_t
 	// fresh names rows whose units always execute (RunOptions.FreshRows).
-	fresh        map[string]bool
+	fresh map[string]bool
+	// indexFile is Git's index file, once found, and indexProof its identity
+	// when this run last proved the plan's index digest against it.
+	indexFile  string
+	indexProof *unix.Stat_t
+	// replayed are, by unit, the items a lookup replayed from their records:
+	// the unit runs the rest, and only the rest are recorded after it passes.
+	replayed     map[string]map[string]bool
 	Now          func() time.Time
 	BeforeRename func(int) error
-	Fresh        func(context.Context, cacheFact) error
+	Fresh        func(context.Context, cacheItem) error
 }
 
 // racyMargin exceeds filesystem timestamp granularity; a file changed within
@@ -78,7 +89,8 @@ type nativeCache struct {
 const racyMargin = time.Second
 
 func newNativeCache(plan *Plan, root, run string) *nativeCache {
-	c := &nativeCache{plan: plan, root: root, run: run, mode: plan.facts.Manifest["cache_mode"].(string), facts: map[string]cacheFact{}, verified: map[int]unix.Stat_t{}, fresh: map[string]bool{}, Now: time.Now}
+	c := &nativeCache{plan: plan, root: root, run: run, mode: plan.facts.Manifest["cache_mode"].(string), facts: map[string]cacheFact{}, verified: map[int]unix.Stat_t{}, fresh: map[string]bool{},
+		replayed: map[string]map[string]bool{}, Now: time.Now}
 	for _, fact := range plan.facts.Cache {
 		c.facts[fact.UnitID] = fact
 	}
@@ -92,8 +104,8 @@ func textValue(s *string) string {
 	return *s
 }
 func (c *nativeCache) base() string { return filepath.Join(c.root, ".cache/cartulary/graph-v2") }
-func (c *nativeCache) directory(f cacheFact) string {
-	return filepath.Join(c.base(), textValue(f.Profile), strings.TrimPrefix(textValue(f.InputDigest), "sha256:"))
+func (c *nativeCache) directory(f cacheFact, item cacheItem) string {
+	return filepath.Join(c.base(), textValue(f.Profile), strings.TrimPrefix(item.InputDigest, "sha256:"))
 }
 
 // freshInputs proves that the closure's files still match the run's source
@@ -104,9 +116,14 @@ func (c *nativeCache) directory(f cacheFact) string {
 // margin wider than filesystem timestamp granularity: a later write must then
 // move the change time, so an edit during the run still blocks reuse.
 // Callers hold c.mu, which also guards verified.
-func (c *nativeCache) freshInputs(ctx context.Context, f cacheFact) error {
+func (c *nativeCache) freshInputs(ctx context.Context, item cacheItem) error {
 	settled := c.Now().Add(-racyMargin)
-	for _, index := range c.plan.facts.CacheInputs[textValue(f.DependencyDigest)] {
+	if item.Strategy == "snapshot" {
+		if err := c.freshIndex(settled); err != nil {
+			return err
+		}
+	}
+	for _, index := range c.plan.facts.CacheInputs[item.DependencyDigest] {
 		entry := c.plan.facts.SourceInputs[index]
 		if !safeRelative(entry.Path) {
 			return errPlan
@@ -126,6 +143,40 @@ func (c *nativeCache) freshInputs(ctx context.Context, f cacheFact) error {
 		if unix.Lstat(name, &after) == nil && stableStat(identity, after) && time.Unix(identity.Ctim.Unix()).Before(settled) {
 			c.verified[index] = identity
 		}
+	}
+	return nil
+}
+
+// freshIndex proves that Git's index over the snapshot's paths is still the
+// one the plan's whole-snapshot keys hold (G122): a unit keyed on the whole
+// snapshot may ask Git which files it tracks, so a file Git began or stopped
+// tracking during the run blocks its reuse and its record, as an edit does.
+// The index is digested again only when its file's identity differs from the
+// identity of the last proof, under the same racy-timestamp rule as a file.
+func (c *nativeCache) freshIndex(settled time.Time) error {
+	if c.plan.gitIndex == "" {
+		return harnesslocal.ErrUnsafe
+	}
+	if c.indexFile == "" {
+		output, err := exec.Command("git", "-C", c.root, "rev-parse", "--path-format=absolute", "--git-path", "index").Output()
+		if err != nil {
+			return harnesslocal.ErrUnsafe
+		}
+		c.indexFile = strings.TrimSpace(string(output))
+	}
+	var identity unix.Stat_t
+	known := unix.Lstat(c.indexFile, &identity) == nil
+	if known && c.indexProof != nil && stableStat(*c.indexProof, identity) {
+		return nil
+	}
+	c.indexProof = nil
+	digest, err := harnessplan.IndexDigest(c.root)
+	if err != nil || digest != c.plan.gitIndex {
+		return harnesslocal.ErrUnsafe
+	}
+	var after unix.Stat_t
+	if known && unix.Lstat(c.indexFile, &after) == nil && stableStat(identity, after) && time.Unix(identity.Ctim.Unix()).Before(settled) {
+		c.indexProof = &identity
 	}
 	return nil
 }
@@ -166,6 +217,13 @@ func verifyInput(ctx context.Context, name string, entry sourceInput) error {
 	}
 	return nil
 }
+
+// Lookup replays an eligible unit's items whose records are valid (G115).
+// When every item's record is valid the unit is a hit: its rows, artifacts
+// and result are published at once. When some are, their rows are published
+// and the unit is a miss whose result names the rows it still runs. Every
+// item's closure is proved first: a change after the source snapshot is a
+// configuration error, never a stale reuse.
 func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -194,11 +252,16 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		}
 		return result, nil
 	}
-	if err := c.Fresh(ctx, f); err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return cacheResult{}, err
+	if len(f.Items) == 0 || len(f.Items) > 1 && len(u.Artifacts) != 0 {
+		return cacheResult{}, errPlan
+	}
+	for _, item := range f.Items {
+		if err := c.Fresh(ctx, item); err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return cacheResult{}, err
+			}
+			return cacheResult{}, failed("config", "configuration_error")
 		}
-		return cacheResult{}, failed("config", "configuration_error")
 	}
 	result.Outcome = "miss"
 	result.Reason = "record_missing"
@@ -206,28 +269,50 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		result.Reason = "cold_read_bypass"
 		return result, nil
 	}
-	directory := c.directory(f)
-	if _, err := os.Lstat(directory); errors.Is(err, os.ErrNotExist) {
-		return result, nil
-	} else if err != nil {
-		return cacheResult{}, err
-	}
-	entry, err := c.readEntry(ctx, directory, u, f)
-	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	var entries []cacheEntry
+	var hits []cacheItem
+	outputs := map[string]string{}
+	for _, item := range f.Items {
+		directory := c.directory(f, item)
+		if _, err := os.Lstat(directory); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
 			return cacheResult{}, err
 		}
-		result.Reason = "record_invalid"
-		if err := c.quarantine(directory, f); err != nil {
-			return cacheResult{}, err
+		entry, err := c.readEntry(ctx, directory, u, f, item)
+		if err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return cacheResult{}, err
+			}
+			result.Reason = "record_invalid"
+			if err := c.quarantine(directory); err != nil {
+				return cacheResult{}, err
+			}
+			continue
 		}
+		entries, hits = append(entries, entry), append(hits, item)
+		outputs[item.ID] = entry.record.Output
+	}
+	if len(hits) == 0 {
 		return result, nil
 	}
-	items, err := semanticEvidence(u, entry.record.Semantic, c.Now())
-	if err != nil {
-		return cacheResult{}, err
+	whole := len(hits) == len(f.Items)
+	var items []publishItem
+	for _, entry := range entries {
+		rows, err := rowEvidence(u, entry.record.Semantic, c.Now())
+		if err != nil {
+			return cacheResult{}, err
+		}
+		items = append(append(items, entry.items...), rows...)
 	}
-	if err := publishOutputs(ctx, c.root, c.run, append(entry.items, items...), c.BeforeRename); err != nil {
+	if whole {
+		unitResult, err := unitEvidence(u)
+		if err != nil {
+			return cacheResult{}, err
+		}
+		items = append(items, unitResult)
+	}
+	if err := publishOutputs(ctx, c.root, c.run, items, c.BeforeRename); err != nil {
 		if errors.Is(err, errIncompletePublication) {
 			return cacheResult{}, failed("artifact", "artifact_error")
 		}
@@ -237,12 +322,44 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		result.Reason = "restore_rejected"
 		return result, nil
 	}
+	if !whole {
+		replayed := map[string]bool{}
+		for _, item := range hits {
+			replayed[item.ID] = true
+		}
+		c.replayed[u.ID] = replayed
+		for _, item := range f.Items {
+			if !replayed[item.ID] {
+				result.Rows = append(result.Rows, item.Rows...)
+			}
+		}
+		slices.Sort(result.Rows)
+		result.Reason = "items_missing"
+		return result, nil
+	}
 	result.Outcome = "hit"
 	result.Reason = "record_valid"
-	result.OutputDigest = entry.record.Output
+	result.OutputDigest = outputs[f.Items[0].ID]
+	if len(f.Items) > 1 {
+		digest, err := semanticDigest(outputs)
+		if err != nil {
+			return cacheResult{}, err
+		}
+		result.OutputDigest = digest
+	}
 	return result, nil
 }
-func (c *nativeCache) readEntry(ctx context.Context, directory string, u unit, f cacheFact) (cacheEntry, error) {
+
+// itemArtifacts are the reusable artifacts an item's record holds: the
+// unit's, when the unit is one item, and none otherwise.
+func itemArtifacts(u unit, f cacheFact) []artifact {
+	if len(f.Items) != 1 {
+		return nil
+	}
+	return u.Artifacts
+}
+
+func (c *nativeCache) readEntry(ctx context.Context, directory string, u unit, f cacheFact, item cacheItem) (cacheEntry, error) {
 	root, err := harnesslocal.OpenDirectory(directory, true)
 	if err != nil {
 		return cacheEntry{}, err
@@ -260,10 +377,11 @@ func (c *nativeCache) readEntry(ctx context.Context, directory string, u unit, f
 	if err := json.Unmarshal(bytes, &record); err != nil {
 		return cacheEntry{}, err
 	}
-	if record.Schema != cacheSchema || record.Profile != textValue(f.Profile) || record.Policy != u.CachePolicy || record.Producer != u.ID || record.UnitID != u.ID || record.UnitDigest != u.Digest || record.Input != textValue(f.InputDigest) || len(record.Artifacts) != len(u.Artifacts) {
+	declared := itemArtifacts(u, f)
+	if record.Schema != cacheSchema || record.Profile != textValue(f.Profile) || record.Policy != u.CachePolicy || record.ItemID != item.ID || record.Input != item.InputDigest || len(record.Artifacts) != len(declared) {
 		return cacheEntry{}, harnesslocal.ErrUnsafe
 	}
-	if err := validateSemanticRows(u, record.Semantic); err != nil {
+	if err := validateSemanticRows(u, item, record.Semantic); err != nil {
 		return cacheEntry{}, err
 	}
 	artifactsRoot := filepath.Join(directory, "artifacts")
@@ -274,7 +392,7 @@ func (c *nativeCache) readEntry(ctx context.Context, directory string, u unit, f
 	expected := map[string]string{}
 	items := []publishItem{}
 	for i, manifest := range record.Artifacts {
-		if manifest.artifact != u.Artifacts[i] || manifest.Input != record.Input {
+		if manifest.artifact != declared[i] || manifest.Input != record.Input {
 			return cacheEntry{}, harnesslocal.ErrUnsafe
 		}
 		prefix := strconv.Itoa(i)
@@ -349,7 +467,10 @@ func (c *nativeCache) readEntry(ctx context.Context, directory string, u unit, f
 	}
 	return cacheEntry{record: record, items: items, directory: directory}, nil
 }
-func validateSemanticRows(u unit, result semanticRows) error {
+
+// validateSemanticRows proves a record's rows are exactly its item's, each
+// with the runner its unit binds it to.
+func validateSemanticRows(u unit, item cacheItem, result semanticRows) error {
 	ids := []string{}
 	bindings := map[string]string{}
 	for _, row := range u.Rows {
@@ -362,15 +483,14 @@ func validateSemanticRows(u unit, result semanticRows) error {
 		ids = append(ids, row.ID)
 	}
 	slices.Sort(ids)
-	if result.Status != "passed" || !slices.Equal(ids, rowIDs(u)) {
+	if result.Status != "passed" || !slices.Equal(ids, item.Rows) {
 		return harnesslocal.ErrUnsafe
 	}
 	return nil
 }
-func semanticEvidence(u unit, result semanticRows, now time.Time) ([]publishItem, error) {
-	if err := validateSemanticRows(u, result); err != nil {
-		return nil, err
-	}
+
+// rowEvidence is the current-run row results a record replays.
+func rowEvidence(u unit, result semanticRows, now time.Time) ([]publishItem, error) {
 	items := []publishItem{}
 	stamp := now.UTC().Format("2006-01-02T15:04:05.000Z")
 	for _, row := range result.Rows {
@@ -381,23 +501,30 @@ func semanticEvidence(u unit, result semanticRows, now time.Time) ([]publishItem
 		}
 		items = append(items, publishItem{Type: "file", Path: "rows/" + row.ID + ".json", Destination: "run_root", Mode: "0600", Bytes: append(bytes, '\n')})
 	}
+	return items, nil
+}
+
+// unitEvidence is the result of a unit whose every item was replayed.
+func unitEvidence(u unit) (publishItem, error) {
 	for _, name := range u.Evidence {
 		if strings.HasPrefix(name, "unit-results/") {
-			value := map[string]any{"schema_id": harnessunitresult.ID, "unit_id": u.ID, "semantic_digest": u.Digest, "status": "passed", "exit_code": nil, "signal": nil, "failure_class": nil, "failure_reason": nil, "evidence_outputs": u.Evidence, "missing_outputs": []string{}}
+			value := map[string]any{"schema_id": harnessunitresult.ID, "unit_id": u.ID, "semantic_digest": u.Digest, "status": "passed", "exit_code": nil, "signal": nil, "failure_class": nil, "failure_reason": nil, "evidence_outputs": u.Evidence, "missing_outputs": []string{}, "items_run": []string{}}
 			bytes, err := documentBytes(harnessunitresult.ID, value)
 			if err != nil {
-				return nil, err
+				return publishItem{}, err
 			}
-			items = append(items, publishItem{Type: "file", Path: name, Destination: "run_root", Mode: "0600", Bytes: append(bytes, '\n')})
-			return items, nil
+			return publishItem{Type: "file", Path: name, Destination: "run_root", Mode: "0600", Bytes: append(bytes, '\n')}, nil
 		}
 	}
-	return nil, harnesslocal.ErrUnsafe
+	return publishItem{}, harnesslocal.ErrUnsafe
 }
-func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact) (cacheRecord, []publishItem, error) {
-	record := cacheRecord{Schema: cacheSchema, Profile: textValue(f.Profile), Policy: u.CachePolicy, Producer: u.ID, UnitID: u.ID, UnitDigest: u.Digest, Input: textValue(f.InputDigest), Semantic: semanticRows{Status: "passed", Rows: []cachedRow{}}, Artifacts: []cachedArtifact{}, Created: c.Now().UTC().Format("2006-01-02T15:04:05.000Z")}
+
+// snapshot is the record of one item a passed run executed: its rows'
+// published results and, for a unit that is one item, its artifacts.
+func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact, item cacheItem) (cacheRecord, []publishItem, error) {
+	record := cacheRecord{Schema: cacheSchema, Profile: textValue(f.Profile), Policy: u.CachePolicy, ItemID: item.ID, Input: item.InputDigest, Semantic: semanticRows{Status: "passed", Rows: []cachedRow{}}, Artifacts: []cachedArtifact{}, Created: c.Now().UTC().Format("2006-01-02T15:04:05.000Z")}
 	items := []publishItem{}
-	for _, row := range rowIDs(u) {
+	for _, row := range item.Rows {
 		bytes, err := harnesslocal.ReadFile(filepath.Join(c.run, "rows", row+".json"), 16*1024*1024, false)
 		if err != nil {
 			return cacheRecord{}, nil, err
@@ -412,7 +539,7 @@ func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact) (cacheR
 		}
 		record.Semantic.Rows = append(record.Semantic.Rows, cachedRow{ID: row, Runner: object["runner"].(string)})
 	}
-	for i, declared := range u.Artifacts {
+	for i, declared := range itemArtifacts(u, f) {
 		base := c.root
 		if declared.Destination == "run_root" {
 			base = c.run
@@ -455,6 +582,11 @@ func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact) (cacheR
 	record.Output, err = semanticDigest(map[string]any{"semantic_result": record.Semantic, "artifacts": record.Artifacts})
 	return record, items, err
 }
+
+// Store records each item of a passed unit that its run executed; the
+// items a lookup replayed already have their records. An item whose
+// closure changed during the run, or whose result cannot be read back, is
+// not recorded, and no other item depends on it.
 func (c *nativeCache) Store(ctx context.Context, u unit) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -462,13 +594,27 @@ func (c *nativeCache) Store(ctx context.Context, u unit) error {
 	if !ok {
 		return errPlan
 	}
+	replayed := c.replayed[u.ID]
+	delete(c.replayed, u.ID)
 	if c.mode == "off" || !f.Eligible {
 		return nil
 	}
-	if c.Fresh(ctx, f) != nil {
+	for _, item := range f.Items {
+		if replayed[item.ID] {
+			continue
+		}
+		if err := c.storeItem(ctx, u, f, item); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *nativeCache) storeItem(ctx context.Context, u unit, f cacheFact, item cacheItem) error {
+	if c.Fresh(ctx, item) != nil {
 		return nil
 	}
-	record, items, err := c.snapshot(ctx, u, f)
+	record, items, err := c.snapshot(ctx, u, f, item)
 	if err != nil {
 		return nil
 	}
@@ -515,13 +661,13 @@ func (c *nativeCache) Store(ctx context.Context, u unit) error {
 	if err := harnesslocal.PublishNew(filepath.Join(staging, "record.json"), append(bytes, '\n')); err != nil {
 		return err
 	}
-	if _, err := c.readEntry(ctx, staging, u, f); err != nil {
+	if _, err := c.readEntry(ctx, staging, u, f, item); err != nil {
 		return err
 	}
-	if c.Fresh(ctx, f) != nil {
+	if c.Fresh(ctx, item) != nil {
 		return nil
 	}
-	destination := filepath.Base(c.directory(f))
+	destination := filepath.Base(c.directory(f, item))
 	for attempt := 0; attempt < 2; attempt++ {
 		if err := harnesslocal.CheckDirectory(parent, base); err != nil {
 			return err
@@ -534,16 +680,16 @@ func (c *nativeCache) Store(ctx context.Context, u unit) error {
 		if !errors.Is(err, unix.EEXIST) && !errors.Is(err, unix.ENOTEMPTY) {
 			return err
 		}
-		if _, err := c.readEntry(ctx, c.directory(f), u, f); err == nil {
+		if _, err := c.readEntry(ctx, c.directory(f, item), u, f, item); err == nil {
 			return nil
 		}
-		if err := c.quarantine(c.directory(f), f); err != nil {
+		if err := c.quarantine(c.directory(f, item)); err != nil {
 			return err
 		}
 	}
 	return harnesslocal.ErrUnsafe
 }
-func (c *nativeCache) quarantine(directory string, f cacheFact) error {
+func (c *nativeCache) quarantine(directory string) error {
 	parent, err := openOutputParent(directory, false)
 	if err != nil {
 		return err

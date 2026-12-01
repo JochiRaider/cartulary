@@ -232,12 +232,8 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 		return nil, 11, errors.Join(err, cleanupErr)
 	}
 	publication.Forbidden = runtime.ForbiddenValues
-	child := plan.unitEnvironment(env)
-	for _, k := range []string{"CARTULARY_TEST_SERVICES_MODE", "CARTULARY_TEST_SERVICES_PERSISTENT_BORROWER", "CARTULARY_TEST_SERVICES_SESSION_FILE", "HARNESS_DIAGNOSTICS", "HARNESS_ACCOUNTING", "MAKEFLAGS", "MAKEOVERRIDES", "MFLAGS"} {
-		delete(child, k)
-	}
+	child := plan.launchEnvironment(env)
 	target := plan.facts.Manifest["target"].(string)
-	maps.Copy(child, plan.facts.Bindings)
 	delete(child, "CARTULARY_TEST_SERVICES_MODE")
 	delete(child, "CARTULARY_TEST_SERVICES_SESSION_FILE")
 	maps.Copy(child, runtime.Environment())
@@ -268,7 +264,9 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 	maps.Copy(fixtureEnv, plan.facts.Bindings)
 	declared := plan.facts.Manifest["declared_inputs"].(map[string]any)
 	sources := strings.Fields(env["CARTULARY_MAKE_INPUT_SOURCES"])
-	for _, k := range []string{"OWNER", "ROWS", "SCOPE", "SUITE"} {
+	// Nested harness tools in a fixture resolve the command as Make passed
+	// it, so the fixture's environment restores its selection inputs.
+	for _, k := range []string{"AFFECTED", "CHANGES", "OPERATION", "OWNER", "ROWS", "SCOPE", "SUITE"} {
 		if v, ok := declared[k].(string); ok {
 			fixtureEnv[k] = v
 			if k != "SCOPE" {
@@ -402,6 +400,9 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 	defer stopPressure()
 	go pressure.run(pressureCtx)
 	publication.Pressure = pressure
+	// Units that build a sandbox of their own are held to their closures by
+	// the inputs that sandbox binds (G120).
+	attested := plan.attested()
 	ports := enginePorts{ConsumerTerminal: production.ConsumerTerminal, Now: graphNow, Execute: func(ctx context.Context, r executionRequest) unitResult {
 		artifact := filepath.Join(runRoot, "unit-artifacts", safeUnitName.ReplaceAllString(r.Unit.ID, "-"))
 		d, err := harnesslocal.PrivateDirectory(artifact)
@@ -419,7 +420,11 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 			return unitResult{Status: "failed", ExitCode: 11, Failure: failed("artifact", "artifact_error")}
 		}
 		r.Environment["CARTULARY_HARNESS_UNIT_EVENT_PREFIX"] = prefix
-		return processes.Execute(ctx, r)
+		result := processes.Execute(ctx, r)
+		if closure, ok := attested[r.Unit.ID]; ok {
+			result = attest(result, artifact, r.Unit.ID, closure)
+		}
+		return result
 	}, Fixtures: fixtures, Cache: cache, Admit: func(ctx context.Context, u unit) (*hostLease, error) {
 		if diagnostics.enabled {
 			ctx = harnessadmission.WithObservation(ctx, u.ID, func() float64 { return float64(monotonicNS()-diagnostics.canonicalEpoch) / 1e6 }, diagnostics.execution.admission)

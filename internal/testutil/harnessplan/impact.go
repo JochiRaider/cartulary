@@ -21,14 +21,30 @@ const (
 	impactRootLimit = 16
 	// impactOriginLimit bounds the origins a change-set lists, heaviest first.
 	impactOriginLimit = 8
+	// impactDriverLimit bounds the drivers a summary lists, heaviest first.
+	impactDriverLimit = 20
 )
 
-// The classes of a change-set (G112): what owns the units it reaches.
+// The classes of a change-set (G112): whether it touches source a product
+// owner holds for itself.
 const (
 	ClassNone    = "none"
 	ClassHarness = "harness"
 	ClassProduct = "product"
 )
+
+// ownedOrigins are the origins through which a unit holds source its owner
+// owns, as the owner declares it: the packages its rows select, its
+// workspaces, the fixture roots its rows declare, and the module and package
+// manager manifests that pin what it builds from. Reading a file is not
+// owning it, nor is importing code others select: a reads directive, an
+// imported package or repository module, a row runner, service helpers, a
+// registered root, the whole snapshot and a binary the unit runs are how a
+// harness change reaches product units, and they confer no ownership
+// (19.19).
+var ownedOrigins = map[string]bool{
+	OriginSelectedPackage: true, OriginWorkspace: true, OriginFixtureRoot: true, OriginModuleFiles: true, OriginPackageManager: true,
+}
 
 // ChangeSet is a named set of repository-relative paths.
 type ChangeSet struct {
@@ -37,8 +53,8 @@ type ChangeSet struct {
 }
 
 // ImpactReport says, for each change-set, which cache-eligible units of one
-// plan would miss and how much estimated work they hold, what owns the units
-// it reaches, the longest unit it runs, and what each candidate kind would
+// plan would miss and how much estimated work they hold, whether it touches
+// source a product owner owns, the longest unit it runs, and what each candidate kind would
 // re-run if its results were reused. It comes from the plan's dependency
 // closures and its impact analysis alone: nothing is executed and no cache
 // record is read. A change-set is applied to the plan as it stands, so a
@@ -107,9 +123,10 @@ type ChangeSetImpact struct {
 	OutsidePaths int `json:"outside_paths"`
 	// Roots are the top-level directories or files the change-set touches.
 	Roots []string `json:"roots"`
-	// Class says what owns the units the change-set reaches through any
-	// closure, eligible or candidate: a product owner, the harness alone, or
-	// nothing.
+	// Class is "product" when the change-set touches a file a product-owned
+	// eligible unit holds through an owned origin, "harness" when it reaches
+	// units through any closure, eligible or candidate, but no such file, and
+	// "none" when it reaches no unit.
 	Class string `json:"class"`
 	// Reach is "none", "some" or "all" of the eligible units.
 	Reach             string `json:"reach"`
@@ -129,6 +146,8 @@ type ChangeSetImpact struct {
 	// counts the rest.
 	Origins        []ImpactOrigin `json:"origins"`
 	OriginsOmitted int            `json:"origins_omitted"`
+	// origins are every origin of the change-set, for the summary's drivers.
+	origins []ImpactOrigin
 	// Candidates say, for each candidate kind, what the change-set would
 	// re-run if the kind's items were reused, beside what it runs of the
 	// same units today.
@@ -177,8 +196,8 @@ type CandidateImpact struct {
 	// invalidated unit's overhead.
 	InvalidatedWorkMS int64 `json:"invalidated_work_ms"`
 	// CurrentWorkMS is what the change-set runs of the same units today:
-	// the work of each eligible unit it invalidates and of each unit whose
-	// result is never reused.
+	// the work of the items it re-runs of each eligible unit it invalidates
+	// (G115), and the work of each unit whose result is never reused.
 	CurrentWorkMS int64 `json:"current_work_ms"`
 	// CurrentNarrowUnits counts the units of the kind the change-set
 	// re-runs today whose key is narrower than the whole snapshot: those
@@ -204,6 +223,24 @@ type ImpactSummary struct {
 	// change-sets alone: the everyday metric (D88).
 	ProductDistribution ImpactDistribution `json:"product_distribution"`
 	Candidates          []CandidateSummary `json:"candidates"`
+	// Drivers are what the product change-sets re-run, by origin (G125):
+	// for each origin, the product change-sets that re-run work through it,
+	// that work, and the work it alone brings, which its leaving every
+	// closure would spare. At most impactDriverLimit, by exclusive work and
+	// then by work; DriversOmitted counts the rest. A Go row is keyed on its
+	// package's closure, so what a change re-runs of Go work is decided by
+	// the packages it reaches; the drivers name them.
+	Drivers        []ImpactDriver `json:"drivers"`
+	DriversOmitted int            `json:"drivers_omitted"`
+}
+
+// ImpactDriver is one origin's share of what a report's product change-sets
+// re-run.
+type ImpactDriver struct {
+	Origin
+	ChangeSets      int   `json:"change_sets"`
+	WorkMS          int64 `json:"work_ms"`
+	ExclusiveWorkMS int64 `json:"exclusive_work_ms"`
 }
 
 // ImpactDistribution is the invalidated work and longest unit over a class
@@ -244,6 +281,15 @@ type impactIndex struct {
 	// whose closure contains it.
 	eligible, digests []string
 	readers           map[int][]int
+	// keyed are, for each eligible unit by ordinal, its items' IDs; holders
+	// holds, for each source index, the eligible units whose items' closures
+	// contain it, with the positions of those items. A unit re-runs only the
+	// items a change reaches (G115).
+	keyed, itemDigests [][]string
+	holders            map[int][]itemRef
+	// shares are, for each eligible unit by ordinal, the work of each of its
+	// items and of its runner's overhead, when the analysis gives them.
+	shares map[int]itemShares
 	// items are the candidate items in analysis order; itemReaders holds,
 	// for each source index, the items whose closure contains it.
 	items       []candidateRef
@@ -252,6 +298,19 @@ type impactIndex struct {
 	isEligible  map[string]bool
 	// narrow are the eligible units keyed on less than the whole snapshot.
 	narrow map[string]bool
+}
+
+// itemRef is one item of an eligible unit, by the unit's ordinal and the
+// item's position among its items.
+type itemRef struct {
+	unit, item int
+}
+
+// itemShares is an eligible unit's estimated work by item, after its
+// runner's overhead.
+type itemShares struct {
+	overhead int64
+	items    []int64
 }
 
 // candidateRef is one candidate item with its unit's position.
@@ -276,7 +335,7 @@ func (plan *Plan) Impact(target string, sets []ChangeSet, analysis *ImpactAnalys
 
 func (plan *Plan) impactIndex(analysis *ImpactAnalysis) *impactIndex {
 	units := plan.Graph.Sorted()
-	index := &impactIndex{plan: plan, analysis: analysis, work: make(map[string]*Unit, len(units)), readers: map[int][]int{}, itemReaders: map[int][]int{}}
+	index := &impactIndex{plan: plan, analysis: analysis, work: make(map[string]*Unit, len(units)), readers: map[int][]int{}, itemReaders: map[int][]int{}, holders: map[int][]itemRef{}}
 	for _, unit := range units {
 		index.work[unit.ID] = unit
 	}
@@ -293,6 +352,18 @@ func (plan *Plan) impactIndex(analysis *ImpactAnalysis) *impactIndex {
 		for _, source := range plan.CacheInputs[*fact.DependencyDigest] {
 			index.readers[source] = append(index.readers[source], ordinal)
 		}
+		items := fact.Items
+		if len(items) == 0 {
+			items = []CacheItem{{ItemID: fact.UnitID, DependencyDigest: *fact.DependencyDigest}}
+		}
+		ids, digests := make([]string, len(items)), make([]string, len(items))
+		for position, item := range items {
+			ids[position], digests[position] = item.ItemID, item.DependencyDigest
+			for _, source := range plan.CacheInputs[item.DependencyDigest] {
+				index.holders[source] = append(index.holders[source], itemRef{unit: ordinal, item: position})
+			}
+		}
+		index.keyed, index.itemDigests = append(index.keyed, ids), append(index.itemDigests, digests)
 	}
 	for _, unit := range units {
 		if !eligible[unit.ID] {
@@ -300,6 +371,26 @@ func (plan *Plan) impactIndex(analysis *ImpactAnalysis) *impactIndex {
 		}
 	}
 	if analysis != nil {
+		index.shares = map[int]itemShares{}
+		ordinals := map[string]int{}
+		for ordinal, id := range index.eligible {
+			ordinals[id] = ordinal
+		}
+		for _, candidate := range analysis.Candidates {
+			ordinal, ok := ordinals[candidate.UnitID]
+			if !ok || candidate.Kind != CandidateGoRows && candidate.Kind != CandidateVitestFiles {
+				continue
+			}
+			work := map[string]int64{}
+			for _, item := range candidate.Items {
+				work[item.ID] = item.WorkMS
+			}
+			shares := itemShares{overhead: candidate.OverheadMS, items: make([]int64, len(index.keyed[ordinal]))}
+			for position, id := range index.keyed[ordinal] {
+				shares.items[position] = work[id]
+			}
+			index.shares[ordinal] = shares
+		}
 		for position, candidate := range analysis.Candidates {
 			for _, item := range candidate.Items {
 				ordinal := len(index.items)
@@ -405,9 +496,15 @@ func (x *impactIndex) changeSet(set ChangeSet) ChangeSetImpact {
 	sole := map[int]*soleOrigin{}
 	roots := map[string]bool{}
 	invalidatedItems := map[int]bool{}
-	// today are the eligible units the change-set invalidates; reached adds
-	// the units whose candidate items it invalidates.
-	today, reached := map[string]bool{}, map[string]bool{}
+	// rerun holds, for each eligible unit by ordinal, the positions of its
+	// items whose closures hold a changed path.
+	rerun := map[int]map[int]bool{}
+	// today are the eligible units the change-set invalidates, with the work
+	// they re-run; reached adds the units whose candidate items it
+	// invalidates.
+	today, reached := map[string]int64{}, map[string]bool{}
+	// owned says the change-set touches source a product owner holds.
+	owned := false
 	for _, changedPath := range cleanPaths(set.Paths) {
 		impact.Paths++
 		root, _, _ := strings.Cut(changedPath, "/")
@@ -418,18 +515,35 @@ func (x *impactIndex) changeSet(set ChangeSet) ChangeSetImpact {
 			continue
 		}
 		for _, index := range indices {
+			// Whether a change touches source a product owner owns is read
+			// from the units' own closures: a Vitest unit's owner owns its
+			// workspace, whatever each file reaches of it.
 			for _, ordinal := range x.readers[index] {
-				origin := plan.originOf(x.digests[ordinal], index)
+				if !owned && x.product(x.eligible[ordinal]) && owns(x.contributors(x.digests[ordinal], index)) {
+					owned = true
+				}
+			}
+			// What a change re-runs, and why, is read from the items'
+			// closures (G115).
+			for _, held := range x.holders[index] {
+				ordinal, digest := held.unit, x.itemDigests[held.unit][held.item]
+				if rerun[ordinal] == nil {
+					rerun[ordinal] = map[int]bool{}
+				}
+				rerun[ordinal][held.item] = true
+				origin := plan.originOf(digest, index)
 				if through[origin] == nil {
 					through[origin] = map[int]bool{}
 				}
 				through[origin][ordinal] = true
-				if paths := changed[ordinal]; len(paths) < impactPathLimit {
-					changed[ordinal] = append(paths, ImpactPath{Path: plan.SourceInputs[index].Path, Origin: origin})
-				} else if paths == nil {
-					changed[ordinal] = []ImpactPath{}
+				if !slices.ContainsFunc(changed[ordinal], func(entry ImpactPath) bool { return entry.Path == plan.SourceInputs[index].Path }) {
+					if paths := changed[ordinal]; len(paths) < impactPathLimit {
+						changed[ordinal] = append(paths, ImpactPath{Path: plan.SourceInputs[index].Path, Origin: origin})
+					} else if paths == nil {
+						changed[ordinal] = []ImpactPath{}
+					}
 				}
-				contributors := x.contributors(x.digests[ordinal], index)
+				contributors := x.contributors(digest, index)
 				entry := sole[ordinal]
 				switch {
 				case entry == nil:
@@ -446,11 +560,7 @@ func (x *impactIndex) changeSet(set ChangeSet) ChangeSetImpact {
 	for origin, units := range through {
 		entry := ImpactOrigin{Origin: origin, Units: len(units)}
 		for ordinal := range units {
-			planned := x.work[x.eligible[ordinal]]
-			var work int64
-			if planned != nil {
-				work = planned.EstimatedWorkMS
-			}
+			work := x.rerunWork(ordinal, rerun[ordinal])
 			entry.EstimatedWorkMS += work
 			if only := sole[ordinal]; only != nil && only.only && only.origin == origin {
 				entry.ExclusiveUnits++
@@ -463,6 +573,7 @@ func (x *impactIndex) changeSet(set ChangeSet) ChangeSetImpact {
 		return cmp.Or(cmp.Compare(b.EstimatedWorkMS, a.EstimatedWorkMS), cmp.Compare(b.Units, a.Units),
 			strings.Compare(a.Kind, b.Kind), strings.Compare(a.Path, b.Path), strings.Compare(a.File, b.File))
 	})
+	impact.origins = slices.Clone(impact.Origins)
 	if len(impact.Origins) > impactOriginLimit {
 		impact.OriginsOmitted = len(impact.Origins) - impactOriginLimit
 		impact.Origins = impact.Origins[:impactOriginLimit]
@@ -477,9 +588,9 @@ func (x *impactIndex) changeSet(set ChangeSet) ChangeSetImpact {
 	}
 	for ordinal, paths := range changed {
 		unit := ImpactUnit{UnitID: x.eligible[ordinal], Paths: paths}
-		today[unit.UnitID], reached[unit.UnitID] = true, true
+		reached[unit.UnitID] = true
 		if planned := x.work[unit.UnitID]; planned != nil {
-			unit.EstimatedWorkMS, unit.Rows = planned.EstimatedWorkMS, len(planned.RowBindings)
+			unit.EstimatedWorkMS, unit.Rows = x.rerunWork(ordinal, rerun[ordinal]), len(planned.RowBindings)
 			for _, binding := range planned.RowBindings {
 				if unit.FirstRow == "" || binding.RowID < unit.FirstRow {
 					unit.FirstRow = binding.RowID
@@ -487,6 +598,7 @@ func (x *impactIndex) changeSet(set ChangeSet) ChangeSetImpact {
 			}
 			impact.Longest = longer(impact.Longest, planned)
 		}
+		today[unit.UnitID] = unit.EstimatedWorkMS
 		impact.InvalidatedWorkMS += unit.EstimatedWorkMS
 		impact.Units = append(impact.Units, unit)
 	}
@@ -511,21 +623,50 @@ func (x *impactIndex) changeSet(set ChangeSet) ChangeSetImpact {
 		}
 		impact.Candidates = x.candidateImpacts(invalidatedItems, today)
 	}
-	impact.Class = ClassNone
-	for unitID := range reached {
-		if x.product(unitID) {
-			impact.Class = ClassProduct
-			break
-		}
+	switch {
+	case owned:
+		impact.Class = ClassProduct
+	case len(reached) != 0:
 		impact.Class = ClassHarness
+	default:
+		impact.Class = ClassNone
 	}
 	return impact
+}
+
+// rerunWork is the estimated work an eligible unit re-runs when the items at
+// the given positions miss: all of it when every item does, and otherwise its
+// runner's overhead with those items' shares of the rest, as the analysis's
+// candidate items give them. Without them, the share is the items' count.
+func (x *impactIndex) rerunWork(ordinal int, items map[int]bool) int64 {
+	planned := x.work[x.eligible[ordinal]]
+	if planned == nil || len(items) == 0 {
+		return 0
+	}
+	ids := x.keyed[ordinal]
+	if len(items) == len(ids) {
+		return planned.EstimatedWorkMS
+	}
+	if shares, ok := x.shares[ordinal]; ok {
+		work := shares.overhead
+		for position := range items {
+			work += shares.items[position]
+		}
+		return work
+	}
+	return planned.EstimatedWorkMS * int64(len(items)) / int64(len(ids))
+}
+
+// owns reports whether a file's contributors to a closure include an owned
+// origin.
+func owns(contributors []Origin) bool {
+	return slices.ContainsFunc(contributors, func(origin Origin) bool { return ownedOrigins[origin.Kind] })
 }
 
 // candidateImpacts is what a change-set re-runs of each candidate kind,
 // given the items whose closures hold a changed path and the eligible units
 // it invalidates today. An item that is never reused always re-runs.
-func (x *impactIndex) candidateImpacts(invalidated map[int]bool, today map[string]bool) []CandidateImpact {
+func (x *impactIndex) candidateImpacts(invalidated map[int]bool, today map[string]int64) []CandidateImpact {
 	impacts := make([]CandidateImpact, len(CandidateKinds))
 	byKind := map[string]*CandidateImpact{}
 	for i, kind := range CandidateKinds {
@@ -554,10 +695,13 @@ func (x *impactIndex) candidateImpacts(invalidated map[int]bool, today map[strin
 			entry.InvalidatedUnits++
 			entry.InvalidatedWorkMS += work + candidate.OverheadMS
 		}
-		if unit := x.work[candidate.UnitID]; unit != nil && (!x.isEligible[candidate.UnitID] || today[candidate.UnitID]) {
+		work, invalidatedToday := today[candidate.UnitID]
+		if unit := x.work[candidate.UnitID]; unit != nil && !x.isEligible[candidate.UnitID] {
 			entry.CurrentWorkMS += unit.EstimatedWorkMS
+		} else if invalidatedToday {
+			entry.CurrentWorkMS += work
 		}
-		if today[candidate.UnitID] && x.narrow[candidate.UnitID] {
+		if invalidatedToday && x.narrow[candidate.UnitID] {
 			entry.CurrentNarrowUnits++
 		}
 	}
@@ -565,8 +709,9 @@ func (x *impactIndex) candidateImpacts(invalidated map[int]bool, today map[strin
 }
 
 func (x *impactIndex) summarize(sets []ChangeSetImpact) ImpactSummary {
-	summary := ImpactSummary{ChangeSets: len(sets), Candidates: []CandidateSummary{}}
+	summary := ImpactSummary{ChangeSets: len(sets), Candidates: []CandidateSummary{}, Drivers: []ImpactDriver{}}
 	var invalidated, productWork, productLongest []int64
+	drivers := map[Origin]*ImpactDriver{}
 	for _, set := range sets {
 		switch set.Class {
 		case ClassNone:
@@ -577,6 +722,16 @@ func (x *impactIndex) summarize(sets []ChangeSetImpact) ImpactSummary {
 			summary.Product++
 			productWork = append(productWork, set.InvalidatedWorkMS)
 			productLongest = append(productLongest, set.Longest.EstimatedWorkMS)
+			for _, origin := range set.origins {
+				driver := drivers[origin.Origin]
+				if driver == nil {
+					driver = &ImpactDriver{Origin: origin.Origin}
+					drivers[origin.Origin] = driver
+				}
+				driver.ChangeSets++
+				driver.WorkMS += origin.EstimatedWorkMS
+				driver.ExclusiveWorkMS += origin.ExclusiveWorkMS
+			}
 		}
 		switch set.Reach {
 		case "none":
@@ -595,6 +750,17 @@ func (x *impactIndex) summarize(sets []ChangeSetImpact) ImpactSummary {
 	summary.ProductDistribution = ImpactDistribution{ChangeSets: len(productWork),
 		MedianInvalidatedWorkMS: nearestRank(productWork, 50), P90InvalidatedWorkMS: nearestRank(productWork, 90),
 		MedianLongestMS: nearestRank(productLongest, 50), P90LongestMS: nearestRank(productLongest, 90)}
+	for _, driver := range drivers {
+		summary.Drivers = append(summary.Drivers, *driver)
+	}
+	slices.SortFunc(summary.Drivers, func(a, b ImpactDriver) int {
+		return cmp.Or(cmp.Compare(b.ExclusiveWorkMS, a.ExclusiveWorkMS), cmp.Compare(b.WorkMS, a.WorkMS),
+			strings.Compare(a.Kind, b.Kind), strings.Compare(a.Path, b.Path), strings.Compare(a.File, b.File))
+	})
+	if len(summary.Drivers) > impactDriverLimit {
+		summary.DriversOmitted = len(summary.Drivers) - impactDriverLimit
+		summary.Drivers = summary.Drivers[:impactDriverLimit]
+	}
 	if x.analysis == nil {
 		return summary
 	}
@@ -647,7 +813,10 @@ func (plan *Plan) originOf(digest string, index int) Origin {
 // sourceIndices returns the snapshot entries a changed path names: the file
 // itself, or everything beneath it when it is a directory.
 func (plan *Plan) sourceIndices(changed string) []int {
-	source := plan.SourceInputs
+	return sourceIndices(plan.SourceInputs, changed)
+}
+
+func sourceIndices(source []SourceInput, changed string) []int {
 	start := sort.Search(len(source), func(i int) bool { return source[i].Path >= changed })
 	if start < len(source) && source[start].Path == changed {
 		return []int{start}

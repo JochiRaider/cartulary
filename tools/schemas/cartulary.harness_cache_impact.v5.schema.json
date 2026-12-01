@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.harness_cache_impact.v3",
+  "$id": "cartulary.harness_cache_impact.v5",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,7 +23,7 @@
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.harness_cache_impact.v3"
+      "const": "cartulary.harness_cache_impact.v5"
     },
     "target": {
       "type": "string",
@@ -305,6 +305,7 @@
                           "kind": {
                             "enum": [
                               "fixture_root",
+                              "import_graph",
                               "imported_package",
                               "module_files",
                               "package_manager",
@@ -313,9 +314,10 @@
                               "runner",
                               "runtime_binary",
                               "selected_package",
-                              "service_path",
+                              "service_package",
                               "snapshot",
                               "workspace",
+                              "workspace_config",
                               "workspace_import"
                             ]
                           },
@@ -354,6 +356,7 @@
                 "kind": {
                   "enum": [
                     "fixture_root",
+                    "import_graph",
                     "imported_package",
                     "module_files",
                     "package_manager",
@@ -362,9 +365,10 @@
                     "runner",
                     "runtime_binary",
                     "selected_package",
-                    "service_path",
+                    "service_package",
                     "snapshot",
                     "workspace",
+                    "workspace_config",
                     "workspace_import"
                   ]
                 },
@@ -467,7 +471,9 @@
         "median_invalidated_work_ms",
         "p90_invalidated_work_ms",
         "product_distribution",
-        "candidates"
+        "candidates",
+        "drivers",
+        "drivers_omitted"
       ],
       "properties": {
         "change_sets": {
@@ -584,6 +590,67 @@
               }
             }
           }
+        },
+        "drivers": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path",
+              "file",
+              "change_sets",
+              "work_ms",
+              "exclusive_work_ms"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "fixture_root",
+                  "import_graph",
+                  "imported_package",
+                  "module_files",
+                  "package_manager",
+                  "reads_directive",
+                  "registered_root",
+                  "runner",
+                  "runtime_binary",
+                  "selected_package",
+                  "service_package",
+                  "snapshot",
+                  "workspace",
+                  "workspace_config",
+                  "workspace_import"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "file": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "change_sets": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "work_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "exclusive_work_ms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "drivers_omitted": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     }

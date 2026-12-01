@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildOperationInvocation, readOperationOwner } from './tools/harness/execution/operations.mjs';
+import validateLicenseReport from './tools/harness/contract/generated/schema-validators/validateCartularyLicenseReport.cjs';
 import { loadExecutionTopology } from './tools/harness/generated-artifacts/execution-topology.mjs';
 const owner = readOperationOwner(process.cwd());
 const surface = loadExecutionTopology({ root: process.cwd() }).taskSurface;
@@ -33,7 +34,7 @@ for (const name of ['license-report', 'sbom', 'release-readiness-evidence', 'rel
 const directory = mkdtempSync(path.join(tmpdir(), 'release-artifact-consumers-'));
 try {
   for (const [operation, label, valid, legacy] of [
-    ['harness.license_report', 'license report', { schema_id: 'cartulary.license_report.v2', semantic_input_digest: `sha256:${'a'.repeat(64)}`, entries: [] }, { schema_id: 'cartulary.license_report.v1', entries: [] }],
+    ['harness.license_report', 'license report', { schema_id: validateLicenseReport.schemaID, semantic_input_digest: `sha256:${'a'.repeat(64)}`, entries: [] }, { schema_id: 'cartulary.license_report.v1', entries: [] }],
     ['harness.sbom', 'SBOM', { bomFormat: 'CycloneDX', specVersion: '1.7', serialNumber: 'urn:uuid:aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaaa', version: 1, metadata: { component: { type: 'application', name: 'fixture', properties: [{ name: 'cartulary:semantic_input_digest', value: `sha256:${'a'.repeat(64)}` }] } } }, null],
   ]) {
     for (const [scenario, bytes] of [['missing', null], ['empty', ''], ['valid', JSON.stringify(valid)], ...(legacy ? [['legacy', JSON.stringify(legacy)]] : [])]) {

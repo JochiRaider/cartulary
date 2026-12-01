@@ -45,10 +45,7 @@ func (p *cachePlanner) binaryInputs(ids []string, set members) ([]string, error)
 		Producers []binaryProducer `json:"producers"`
 	}
 	var layout struct {
-		Directories []struct {
-			ID   string `json:"id"`
-			Path string `json:"path"`
-		} `json:"directories"`
+		Directories []layoutDirectory `json:"directories"`
 	}
 	for file, into := range map[string]any{producerRegistryPath: &registry, workspaceLayoutPath: &layout} {
 		text, err := p.text(file)
@@ -91,25 +88,64 @@ func (p *cachePlanner) binaryInputs(ids []string, set members) ([]string, error)
 		}
 	}
 	directories = dedupe(directories)
+	if _, err := p.embeddedInputs(registry.Producers, layout.Directories, directories, set); err != nil {
+		return nil, err
+	}
+	return directories, nil
+}
+
+// layoutDirectory is a workspace layout entry.
+type layoutDirectory struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+}
+
+// embeddedInputs adds, for each generated directory of embedded assets that
+// lies in one of directories, the declared inputs it is generated from: the
+// web bundle's inputs and the client support source. It returns those
+// generated directories, whose files no source snapshot holds.
+func (p *cachePlanner) embeddedInputs(producers []binaryProducer, layout []layoutDirectory, directories []string, set members) ([]string, error) {
+	var generatedDirectories []string
 	layoutPaths := map[string]string{}
-	for _, entry := range layout.Directories {
+	for _, entry := range layout {
 		layoutPaths[entry.ID] = entry.Path
 	}
-	for _, embedded := range registry.Producers {
+	for _, embedded := range producers {
 		generated := layoutPaths[embedded.Directory]
 		if embedded.Kind != "embedded_assets" || generated == "" ||
 			!slices.ContainsFunc(directories, func(directory string) bool { return strings.HasPrefix(generated, directory+"/") }) {
 			continue
 		}
-		source := slices.IndexFunc(registry.Producers, func(d binaryProducer) bool { return d.Kind == "web_bundle" && d.Target == embedded.Source })
+		source := slices.IndexFunc(producers, func(d binaryProducer) bool { return d.Kind == "web_bundle" && d.Target == embedded.Source })
 		if source < 0 {
 			return nil, fmt.Errorf("embedded assets %s name no web bundle %s", embedded.ID, embedded.Source)
 		}
-		for _, input := range append(slices.Clone(registry.Producers[source].Inputs), embedded.ClientSupport) {
+		for _, input := range append(slices.Clone(producers[source].Inputs), embedded.ClientSupport) {
 			if input != "" {
 				p.under(input, set, p.origin(OriginRuntimeBinary, strings.TrimSuffix(input, "/"), ""))
 			}
 		}
+		generatedDirectories = append(generatedDirectories, generated)
 	}
-	return directories, nil
+	return dedupe(generatedDirectories), nil
+}
+
+// producerDeclarations reads the producer registry and the workspace layout.
+func (p *cachePlanner) producerDeclarations() ([]binaryProducer, []layoutDirectory, error) {
+	var registry struct {
+		Producers []binaryProducer `json:"producers"`
+	}
+	var layout struct {
+		Directories []layoutDirectory `json:"directories"`
+	}
+	for file, into := range map[string]any{producerRegistryPath: &registry, workspaceLayoutPath: &layout} {
+		text, err := p.text(file)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := json.Unmarshal([]byte(text), into); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", file, err)
+		}
+	}
+	return registry.Producers, layout.Directories, nil
 }

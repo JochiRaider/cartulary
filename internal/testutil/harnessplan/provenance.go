@@ -27,8 +27,9 @@ const (
 	OriginRuntimeBinary = "runtime_binary"
 	// OriginFixtureRoot is a fixture root a row declares.
 	OriginFixtureRoot = "fixture_root"
-	// OriginServicePath is a path every service-backed unit holds.
-	OriginServicePath = "service_path"
+	// OriginServicePackage is a package of a service a service-backed unit
+	// uses, by the registry's services.
+	OriginServicePackage = "service_package"
 	// OriginRunner is the row runner: a Go package of it, or a Node entry
 	// module with the modules it imports.
 	OriginRunner = "runner"
@@ -48,11 +49,19 @@ const (
 	// OriginSnapshot is the whole source snapshot, for a row exception keyed
 	// on it.
 	OriginSnapshot = "snapshot"
+	// OriginImportGraph is a Vitest file's import graph (G115): the file, the
+	// modules it reaches, what they declare and the file's snapshot file;
+	// Path is the file. A browser group's candidate closure names its first
+	// spec.
+	OriginImportGraph = "import_graph"
+	// OriginWorkspaceConfig are the configuration files directly beneath a
+	// workspace a Vitest file's graph enters.
+	OriginWorkspaceConfig = "workspace_config"
 )
 
 var originKinds = []string{
-	OriginFixtureRoot, OriginImportedPackage, OriginModuleFiles, OriginPackageManager, OriginReadsDirective, OriginRegisteredRoot,
-	OriginRunner, OriginRuntimeBinary, OriginSelectedPackage, OriginServicePath, OriginSnapshot, OriginWorkspace, OriginWorkspaceImport,
+	OriginFixtureRoot, OriginImportGraph, OriginImportedPackage, OriginModuleFiles, OriginPackageManager, OriginReadsDirective, OriginRegisteredRoot,
+	OriginRunner, OriginRuntimeBinary, OriginSelectedPackage, OriginServicePackage, OriginSnapshot, OriginWorkspace, OriginWorkspaceConfig, OriginWorkspaceImport,
 }
 
 // Origin is why files are in a dependency closure.

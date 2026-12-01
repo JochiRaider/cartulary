@@ -5,6 +5,7 @@ import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { inputSourcesEnvironment } from "../contract/run-context.mjs";
+import validateHarnessAffectedSet from "../contract/generated/schema-validators/validateCartularyHarnessAffectedSet.cjs";
 import validateHarnessCacheImpact from "../contract/generated/schema-validators/validateCartularyHarnessCacheImpact.cjs";
 import validateHarnessCapabilitySnapshot from "../contract/generated/schema-validators/validateCartularyHarnessCapabilitySnapshot.cjs";
 import validateHarnessRetentionReport from "../contract/generated/schema-validators/validateCartularyHarnessRetentionReport.cjs";
@@ -47,6 +48,17 @@ export function planInvocation(args, options = {}) {
 export function impactInvocation(args, options = {}) {
   const report = invoke(["cache-impact", ...args], options);
   assertSchema(validateHarnessCacheImpact, report);
+  return report;
+}
+
+/**
+ * The affected set the Go planner computes for graph arguments and change
+ * arguments under environment: the units of the planned target a change
+ * affects (TH-HARNESS-REQ-880). Nothing is launched or published.
+ */
+export function affectedInvocation(args, options = {}) {
+  const report = invoke(["affected", ...args], options);
+  assertSchema(validateHarnessAffectedSet, report);
   return report;
 }
 

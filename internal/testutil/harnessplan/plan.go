@@ -74,6 +74,16 @@ type Plan struct {
 	planning *planningState
 }
 
+// GitIndex is the Git index digest the plan's whole-snapshot keys hold,
+// for the runtime to prove before it reuses or records such a result
+// (G122); empty for a plan this process did not prepare.
+func (p *Plan) GitIndex() string {
+	if p.planning == nil {
+		return ""
+	}
+	return p.planning.context.GitIndex
+}
+
 // LaunchEnvironment is a unit's command environment with its runtime
 // binaries bound: each binary the unit consumes is set to its bound path and
 // every other runtime binary is cleared, so a unit cannot reach a binary its
@@ -152,17 +162,48 @@ type SourceInput struct {
 }
 
 // CacheFact is a unit's cache eligibility. An eligible unit names its cache
-// profile, policy, input digest and dependency closure; an ineligible one
-// names only its reason.
+// profile, policy, dependency closure and items; an ineligible one names
+// only its reason. The unit's closure is what it may read (its read
+// boundary); each item's key is what a record of that item is kept under,
+// and the unit's input digest names its items' keys together, so it changes
+// exactly when one of them does.
 type CacheFact struct {
-	UnitID             string  `json:"unit_id"`
-	Eligible           bool    `json:"eligible"`
-	Reason             *string `json:"reason"`
-	ProfileID          *string `json:"profile_id"`
-	Policy             *string `json:"policy"`
-	InputDigest        *string `json:"input_digest"`
-	DependencyStrategy *string `json:"dependency_strategy"`
-	DependencyDigest   *string `json:"dependency_digest"`
+	UnitID             string      `json:"unit_id"`
+	Eligible           bool        `json:"eligible"`
+	Reason             *string     `json:"reason"`
+	ProfileID          *string     `json:"profile_id"`
+	Policy             *string     `json:"policy"`
+	InputDigest        *string     `json:"input_digest"`
+	DependencyStrategy *string     `json:"dependency_strategy"`
+	DependencyDigest   *string     `json:"dependency_digest"`
+	Items              []CacheItem `json:"items"`
+}
+
+// MarshalJSON writes an absent item list as an empty one: an ineligible
+// fact has no items.
+func (f CacheFact) MarshalJSON() ([]byte, error) {
+	type document CacheFact
+	if f.Items == nil {
+		f.Items = []CacheItem{}
+	}
+	return json.Marshal(document(f))
+}
+
+// CacheItem is one indivisible result of an eligible unit (G115): a Go row,
+// every row of one Vitest file (the runner runs a file once), or the whole
+// of a unit with no such rows. The cache keeps one record per item. A unit
+// replays the items whose records are valid and runs the rest, so an item's
+// key never depends on which items share its unit.
+type CacheItem struct {
+	ItemID string `json:"item_id"`
+	// RowIDs are the item's rows, sorted; a unit's items partition its rows.
+	RowIDs      []string `json:"row_ids"`
+	InputDigest string   `json:"input_digest"`
+	// DependencyStrategy and DependencyDigest name the item's closure, a key
+	// of the plan's cache inputs: its unit's, or a Vitest file's own, which
+	// the runner holds the file to (TH-HARNESS-REQ-876).
+	DependencyStrategy string `json:"dependency_strategy"`
+	DependencyDigest   string `json:"dependency_digest"`
 }
 
 // Invocation is what one invocation binds into its plan besides the graph.
@@ -468,7 +509,11 @@ func (p *Plan) validateCache() error {
 		if !slices.ContainsFunc(units, func(unit *Unit) bool { return unit.ID == id }) {
 			return fmt.Errorf("%w: read boundary names unknown unit %s", ErrPlan, id)
 		}
-		for _, index := range slices.Concat(reads.Sources, reads.Unkeyed) {
+		held := slices.Concat(reads.Sources, reads.Unkeyed)
+		for _, item := range reads.Items {
+			held = append(held, item...)
+		}
+		for _, index := range held {
 			if index < 0 || index >= len(p.SourceInputs) {
 				return fmt.Errorf("%w: read boundary of %s reaches outside the source snapshot", ErrPlan, id)
 			}
@@ -485,9 +530,41 @@ func (p *Plan) validateCache() error {
 			if _, ok := p.CacheInputs[*fact.DependencyDigest]; !ok {
 				return fmt.Errorf("%w: cache fact for %s names unknown dependencies", ErrPlan, fact.UnitID)
 			}
-		} else if fact.Reason == nil || fact.InputDigest != nil || fact.DependencyStrategy != nil || fact.DependencyDigest != nil {
+			if err := p.validateItems(units[i], fact); err != nil {
+				return err
+			}
+		} else if fact.Reason == nil || fact.InputDigest != nil || fact.DependencyStrategy != nil || fact.DependencyDigest != nil || len(fact.Items) != 0 {
 			return fmt.Errorf("%w: ineligible cache fact for %s must give only its reason", ErrPlan, fact.UnitID)
 		}
+	}
+	return nil
+}
+
+// validateItems checks an eligible unit's items: each names a known closure
+// and a key, item IDs are distinct, and the items partition the unit's rows.
+func (p *Plan) validateItems(unit *Unit, fact CacheFact) error {
+	if len(fact.Items) == 0 {
+		return fmt.Errorf("%w: eligible cache fact for %s has no items", ErrPlan, fact.UnitID)
+	}
+	var rows, items []string
+	for _, item := range fact.Items {
+		if item.ItemID == "" || !strictlySorted(item.RowIDs) || !strings.HasPrefix(item.InputDigest, "sha256:") || item.DependencyStrategy == "" {
+			return fmt.Errorf("%w: cache item %q of %s is malformed", ErrPlan, item.ItemID, fact.UnitID)
+		}
+		if _, ok := p.CacheInputs[item.DependencyDigest]; !ok {
+			return fmt.Errorf("%w: cache item %s of %s names unknown dependencies", ErrPlan, item.ItemID, fact.UnitID)
+		}
+		rows = append(rows, item.RowIDs...)
+		items = append(items, item.ItemID)
+	}
+	want := make([]string, 0, len(unit.RowBindings))
+	for _, binding := range unit.RowBindings {
+		want = append(want, binding.RowID)
+	}
+	slices.Sort(rows)
+	slices.Sort(want)
+	if !strictlySorted(items) || !slices.Equal(rows, want) {
+		return fmt.Errorf("%w: cache items of %s must be sorted, distinct and partition its rows", ErrPlan, fact.UnitID)
 	}
 	return nil
 }

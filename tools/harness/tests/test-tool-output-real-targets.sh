@@ -39,7 +39,9 @@ import { pathToFileURL } from "node:url";
 const [repoRoot] = process.argv.slice(2);
 const { parseStrictJSON } = await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/strict-json.mjs")));
 const { readRetainedArtifactBytes } = await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/artifact-reader.mjs")));
-const { validateSchemaSync } = await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/schema-registry.mjs")));
+const { assertSchema } = await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/schema-validation.mjs")));
+const { default: validateRunManifest } =
+  await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs")));
 const { validateRunId } =
   await import(pathToFileURL(path.join(repoRoot, "tools/harness/contract/harness-contract.mjs")));
 const parent = process.env.CARTULARY_TEST_RESULTS_DIR ?? "";
@@ -48,7 +50,7 @@ if (!path.isAbsolute(parent) || validateRunId(runID) !== runID) {
   throw new Error("real-command assertions require an exact parent run identity");
 }
 const manifest = parseStrictJSON(readRetainedArtifactBytes(parent, `${runID}/run-manifest.json`, 1024 * 1024).toString("utf8"));
-validateSchemaSync("cartulary.harness_run_manifest.v4", manifest);
+assertSchema(validateRunManifest, manifest);
 if (manifest.run_id !== runID) throw new Error("real-command parent manifest identity mismatch");
 process.stdout.write(manifest.instrumentation.mode);
 EOF

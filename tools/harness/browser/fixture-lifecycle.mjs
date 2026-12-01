@@ -15,8 +15,16 @@ import validateBrowserResetAttempt from "../contract/generated/schema-validators
 import validateTestServicesBrowserAdmission from "../contract/generated/schema-validators/validateCartularyTestServicesBrowserAdmission.cjs";
 import validateWebE2eStack from "../contract/generated/schema-validators/validateCartularyWebE2eStack.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
+import { proveStackProcesses } from "./browser-session-evidence.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
+// The stack these operations start, reset and settle runs these scripts and
+// the helpers they start by path; a browser cohort attaching to the stack
+// holds them in its key (G116).
+//cartulary:reads tools/harness/browser/start-web-e2e.sh tools/harness/browser/reset-web-e2e-stack.sh tools/harness/browser/web-e2e-lifecycle.sh tools/harness/browser/browser-lifecycle-adapter.sh tools/harness/browser/lifecycle
+//cartulary:reads tools/harness/contract/schema-id.sh tools/harness/execution/step-runtime.sh tools/harness/output/test-output.sh tools/harness/readiness/process-lifecycle.sh tools/workspace_layout.generated.sh
+//cartulary:reads tools/harness/browser/browser-reset-attempt.mjs tools/harness/browser/browser-runtime-profile.mjs tools/harness/browser/server-log-retention.mjs tools/harness/browser/web-e2e-session-cli.mjs
+//cartulary:reads tools/harness/contract/harness-contract-cli.mjs tools/harness/runtime/command-failure-cli.mjs tools/harness/workspace/layout.mjs tools/harness/browser/reference-pack-fixture.mjs
 export async function fixtureLifecycle(operation, args, environment = process.env) {
   const runtime = borrowRuntime({ repoRoot: root,
     runRoot: path.join(environment.CARTULARY_TEST_RESULTS_DIR, environment.CARTULARY_TEST_RUN_ID), environment });
@@ -83,6 +91,12 @@ export async function fixtureLifecycle(operation, args, environment = process.en
     // Trust admission is needed by the physical renderer before a group runs
     // the complete application attachment check.
     return { ...attached, CARTULARY_WEB_E2E_TLS_TRUST_SHA256: stack.tls_trust_sha256 };
+  }
+  // The broker proves the stack's live processes before it hands each lease
+  // over; the group attaches through the attestation (G116).
+  if (operation === "prove" && args.length === 1) {
+    if (args[0] !== environment.CARTULARY_WEB_E2E_STACK_JSON_FILE) throw new Error("foreign stack attachment");
+    return { CARTULARY_WEB_E2E_PROCESS_ATTESTATION: proveStackProcesses(args[0]) };
   }
   throw new Error("unknown fixture lifecycle operation");
 }

@@ -14,7 +14,7 @@ import { ownedProcess, stopOwnedProcess } from "../../runtime/owned-process.mjs"
 import { CommandFailure, createCommandFailureContext, publishCommandFailure } from "../../runtime/command-failure.mjs";
 import { findCleanupDiagnostic } from "../../runtime/cleanup-diagnostic.mjs";
 import validateHarnessCleanupDiagnostic from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnostic.cjs";
-import validateTestServicesLease from "../../contract/generated/schema-validators/validateCartularyTestServicesLease.cjs";
+import { harnessCleanupDiagnostic, testServicesLease } from "../../test-support/documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 function fixture(t, services = []) {
@@ -40,13 +40,13 @@ function fixture(t, services = []) {
   const suiteLease = runtime.recoveryPath("test-services", "suite-lease.json");
   mkdirSync(path.dirname(suiteLease), { mode: 0o700 });
   const resultRoot = path.join(scratch, "results");
-  writeFileSync(suiteLease, JSON.stringify({ schema_id: validateTestServicesLease.schemaID, run_id: runtime.runID, suite_id: "test-suite",
+  writeFileSync(suiteLease, JSON.stringify(testServicesLease({ run_id: runtime.runID, suite_id: "test-suite",
     lease_id: runtime.leaseID, result_root: resultRoot, run_root: path.join(resultRoot, runtime.runID), target: "browser-e2e",
     mode: "owned", ownership_mode: "owned", owner_pid: process.pid, created_at: new Date().toISOString(),
     postgres_provisioning: null, resources: services.map(service => ({kind:"container", service, container_id:`${service}-fixture`, image:"fixture",
       labels:{"cartulary.test-services.managed":"true", "cartulary.test-services.run-id":runtime.runID,
         "cartulary.test-services.suite-id":"test-suite", "cartulary.test-services.service":service}})),
-    proof_labels: {}, proof_prefixes: {}, cleanup_state: "not_started" }), { mode: 0o600 });
+    proof_labels: {}, proof_prefixes: {}, cleanup_state: "not_started" })), { mode: 0o600 });
   const sessionRoot = runtime.recoveryPath("browser-stack-leases", "attempt"); mkdirSync(sessionRoot, { recursive: true, mode: 0o700 });
   const file = path.join(sessionRoot, "acquisition", "owner.json");
   const suiteRef = runtime.record({ kind: "managed_suite", target: suiteLease, depends_on: [] });
@@ -228,7 +228,7 @@ test("explicit browser recovery attempts cannot overwrite earlier immutable reti
 });
 
 test("browser retirement imports only bounded child diagnostics and preserves failed ownership", async (t) => {
-  const valid = { schema_id: validateHarnessCleanupDiagnostic.schemaID, stage: "browser_namespace", cause: "io", errno: 13 };
+  const valid = harnessCleanupDiagnostic({ stage: "browser_namespace", cause: "io", errno: 13 });
   for (const [label, stderr, expected] of [
     ["typed", JSON.stringify(valid), valid],
     ["private", JSON.stringify({ ...valid, credential: "private-sentinel" }), null],

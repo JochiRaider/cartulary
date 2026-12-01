@@ -15,7 +15,7 @@ import (
 // machine state; the memo is never an input to a key.
 const scanMemoPath = GraphCacheDirectory + "/source-scans.json"
 
-const scanMemoSchemaID = "cartulary.harness_source_scan_memo.v6"
+const scanMemoSchemaID = "cartulary.harness_source_scan_memo.v7"
 
 // scannerIdentity names the scanning rules a memo entry was made with, so a
 // change to any pattern discards every entry.
@@ -130,8 +130,10 @@ func (p *cachePlanner) moduleScan(index int) (moduleScan, error) {
 	for _, match := range readsDirective.FindAllStringSubmatch(source, -1) {
 		scan.Reads = append(scan.Reads, strings.Fields(match[1])...)
 	}
+	// A module's own directory and its parent ("." and "..") are relative
+	// specifiers too: they import that directory's index.
 	relative := func(specifier string) bool {
-		return strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../")
+		return specifier == "." || specifier == ".." || strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../")
 	}
 	for _, pattern := range modulePatterns {
 		for _, match := range pattern.FindAllStringSubmatch(source, -1) {

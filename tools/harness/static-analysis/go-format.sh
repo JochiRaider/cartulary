@@ -17,7 +17,6 @@ case "$mode" in
 esac
 
 ROOT_DIR="$(unset CDPATH && cd -- "$(dirname "$0")/../../.." && pwd)"
-GOFMT_BIN="${GOFMT:-gofmt}"
 NODE_BIN="${NODE_BIN:-node}"
 
 # shellcheck source=tools/harness/generated-artifacts/generated-artifacts.sh
@@ -31,8 +30,15 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! command -v "$GOFMT_BIN" >/dev/null 2>&1; then
-  echo "missing gofmt: install Go and ensure gofmt is on PATH, or set GOFMT" >&2
+# gofmt comes from the pinned Go toolchain (GOTOOLCHAIN), whose identity the
+# cache key holds, never from whichever gofmt PATH finds first (G123).
+goroot="$("${GO:-go}" env GOROOT)" || {
+  echo "cannot locate the pinned Go toolchain: run make bootstrap PART=go" >&2
+  exit 1
+}
+GOFMT_BIN="$goroot/bin/gofmt"
+if [[ ! -x "$GOFMT_BIN" ]]; then
+  echo "missing gofmt in the pinned Go toolchain at $goroot" >&2
   exit 1
 fi
 

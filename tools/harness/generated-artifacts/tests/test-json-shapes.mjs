@@ -7,7 +7,7 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { validateContractFamilyRegistryShape } from "../check-json-shapes.mjs";
 import validateHarnessRunManifestSchema from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
-import { findSchemaIdentifierLiterals, findValidationStyleViolations } from "../schema-identifier-literals.mjs";
+import { findHandBuiltDocuments, findSchemaIdentifierLiterals, findValidationStyleViolations, findVitestBoundaryViolations } from "../schema-identifier-literals.mjs";
 import { registeredFamilies, validatorFilename, versionedValidatorFilename } from "../schema-validator-compiler.mjs";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import validateBrowserE2eBatchManifest from "../../contract/generated/schema-validators/validateCartularyBrowserE2eBatchManifest.cjs";
@@ -48,10 +48,15 @@ export function registerJSONShapeTests() {
       write("tools/made.go", 'package a\nconst id = "cartulary.example_report.v2"\n');
       write("tools/nested/go.mod", "module example.com/nested\n");
       write("tools/nested/e.go", 'package nested\nconst id = "cartulary.example_report.v2"\n');
-      const files = ["tools/a.go", "tools/b.mjs", "tools/c.ts", "tools/generated/d.mjs", "tools/made.go", "tools/nested/go.mod", "tools/nested/e.go"];
+      // Shell has no tokens to tell apart: an ID anywhere in a script is
+      // refused, and the script asks cartulary_schema_id instead.
+      write("tools/f.sh", '#!/usr/bin/env bash\n# cartulary.example_report.v2 in a comment\nid="$(cartulary_schema_id example_report)"\nprintf \'{"schema_id":"cartulary.example_report.v2"}\'\n');
+      write("tools/g.sh", 'id="$(cartulary_schema_id example_report)"\n');
+      const files = ["tools/a.go", "tools/b.mjs", "tools/c.ts", "tools/generated/d.mjs", "tools/made.go", "tools/nested/go.mod", "tools/nested/e.go", "tools/f.sh", "tools/g.sh"];
       assert.deepEqual(findSchemaIdentifierLiterals(fixture, { files }), [
         "tools/a.go:3 cartulary.example_report.v2", "tools/a.go:4 cartulary.example_report.v2",
         "tools/b.mjs:3 cartulary.example_report.v2", "tools/b.mjs:4 cartulary.example_report.v2",
+        "tools/f.sh:2 cartulary.example_report.v2", "tools/f.sh:4 cartulary.example_report.v2",
       ]);
       // One validation style: no facade, and no registry call on an
       // imported validator's own schemaID; a document's own schema_id is data.
@@ -72,6 +77,43 @@ export function registerJSONShapeTests() {
         "tools/harness/x/style.mjs:7 validates by ID with validateReport's own schemaID; call assertSchema(validateReport, value)",
       ]);
       assert.deepEqual(findValidationStyleViolations(root), [], "the repository's harness code keeps one validation style");
+      // Vitest is reached through its adapter alone (G128): its Node API and
+      // worker interface are named there and nowhere else; a path into
+      // Vitest's test API, as a fixture test file imports it, is not.
+      write("tools/harness/x/runner.mjs", [
+        'const node = await import(require.resolve("vitest/node"));',
+        "// vitest/worker in a comment names nothing",
+        'const api = "apps/web/node_modules/vitest/dist/index.js";',
+        'const worker = "vitest/worker";',
+      ].join("\n"));
+      write("tools/harness/execution/vitest/adapter.mjs", 'const node = await import(require.resolve("vitest/node"));\n');
+      assert.deepEqual(findVitestBoundaryViolations(fixture, { files: ["tools/harness/x/runner.mjs", "tools/harness/execution/vitest/adapter.mjs"] }), [
+        "tools/harness/x/runner.mjs:1 vitest/node", "tools/harness/x/runner.mjs:4 vitest/worker",
+      ]);
+      assert.deepEqual(findVitestBoundaryViolations(root), [], "the repository reaches Vitest through its adapter alone");
+      // One builder per document family (G131): a family's documents are
+      // written by hand in one test module at most; a production writer, a
+      // literal whose schema_id is data, and two literals in one module are
+      // not findings.
+      const report = 'import validateReport from "../contract/generated/schema-validators/validateCartularyExampleReport.cjs";';
+      const other = 'import validateOther from "../contract/generated/schema-validators/validateCartularyExampleOther.cjs";';
+      write("tools/harness/x/tests/test-one.mjs", [report, other,
+        "export const a = { schema_id: validateReport.schemaID, rows: [] };",
+        "export const b = { nested: { schema_id: validateReport.schemaID } };",
+        "export const c = { schema_id: validateOther.schemaID };"].join("\n"));
+      write("tools/harness/x/tests/test-two.mjs", [report, "export const d = { ...base, schema_id: validateReport.schemaID };",
+        "export const e = { schema_id: document.schema_id };"].join("\n"));
+      write("tools/harness/test-support/x-documents.mjs", [report, "export const f = () => ({ schema_id: validateReport.schemaID });"].join("\n"));
+      write("tools/harness/x/writer.mjs", [report, "export const g = { schema_id: validateReport.schemaID };"].join("\n"));
+      // A builder module's document(validateX) builds family X.
+      write("tools/harness/test-support/y-documents.mjs", [other, "const document = (validator) => () => ({ schema_id: validator.schemaID });",
+        "export const exampleOther = document(validateOther);"].join("\n"));
+      assert.deepEqual(findHandBuiltDocuments(fixture, { files: ["tools/harness/x/tests/test-one.mjs", "tools/harness/x/tests/test-two.mjs",
+        "tools/harness/test-support/x-documents.mjs", "tools/harness/test-support/y-documents.mjs", "tools/harness/x/writer.mjs"] }), [
+        "ExampleOther: tools/harness/test-support/y-documents.mjs, tools/harness/x/tests/test-one.mjs",
+        "ExampleReport: tools/harness/test-support/x-documents.mjs, tools/harness/x/tests/test-one.mjs, tools/harness/x/tests/test-two.mjs",
+      ]);
+      assert.deepEqual(findHandBuiltDocuments(root), [], "each document family is built by hand in one test module at most");
     } finally {
       rmSync(fixture, { recursive: true, force: true });
     }

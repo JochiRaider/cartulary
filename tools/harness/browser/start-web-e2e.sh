@@ -7,6 +7,8 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../../workspace_layout.generated.sh"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 # shellcheck source=tools/harness/browser/browser-lifecycle-adapter.sh
 source "${ROOT_DIR}/tools/harness/browser/browser-lifecycle-adapter.sh"
+# shellcheck source=tools/harness/contract/schema-id.sh
+source "${ROOT_DIR}/tools/harness/contract/schema-id.sh"
 
 GO_BIN="${GO:-go}"
 NODE_RUNTIME_DIR="${NODE_RUNTIME_DIR:-${ROOT_DIR}/${CARTULARY_LAYOUT_NODE_RUNTIME}}"
@@ -979,9 +981,12 @@ probe_backend_identity() {
     node_bin="node"
   fi
 
+  local identity_schema
+  identity_schema="$(cartulary_schema_id test.runtime_identity)"
   CARTULARY_WEB_E2E_API_ORIGIN="${API_ORIGIN}" \
   CARTULARY_TEST_ROUTE_TOKEN="${TEST_ROUTE_TOKEN}" \
-    "${node_bin}" <<'EOF'
+    "${node_bin}" - "${identity_schema}" <<'EOF'
+const identitySchema = process.argv[2];
 const apiOrigin = process.env.CARTULARY_WEB_E2E_API_ORIGIN;
 const requestOrigin = process.env.CARTULARY_WEB_E2E_PUBLIC_ORIGIN || apiOrigin;
 const token = process.env.CARTULARY_TEST_ROUTE_TOKEN;
@@ -1004,7 +1009,7 @@ const token = process.env.CARTULARY_TEST_ROUTE_TOKEN;
   const body = await response.json();
   const data = body?.data;
   if (
-    data?.schema_id !== "cartulary.test.runtime_identity.v1" ||
+    data?.schema_id !== identitySchema ||
     data?.runtime_marker !== "harness-owned" ||
     data?.test_routes_enabled !== true ||
     !Number.isInteger(data?.server_pid)

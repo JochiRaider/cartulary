@@ -272,3 +272,70 @@ func TestRuntimeReadBoundary(t *testing.T) {
 		}
 	})
 }
+
+// TestRuntimeFileReads covers what a Vitest unit's runner is handed to hold
+// each file to its own closure (G115): the closure names the fewest paths,
+// a directory standing for every source beneath it, and only the files the
+// unit runs and the boundary keys apart are held.
+func TestRuntimeFileReads(t *testing.T) {
+	root := t.TempDir()
+	sources := []string{"apps/web/src/a.test.ts", "apps/web/src/a.ts", "apps/web/src/b.test.ts", "apps/web/src/shared/one.ts", "apps/web/src/shared/two.ts", "package.json", "packages/x/index.ts"}
+	inputs := make([]harnessplan.SourceInput, len(sources))
+	for i, source := range sources {
+		inputs[i] = harnessplan.SourceInput{Path: source}
+	}
+	plan := &harnessplan.Plan{SourceInputs: inputs, ReadBoundary: harnessplan.ReadBoundary{
+		Units: map[string]harnessplan.UnitReads{"vitest:unit": {Sources: []int{0, 1, 2, 3, 4, 5, 6}, Items: map[string][]int{
+			"apps/web/src/a.test.ts": {0, 1, 3, 4, 5},
+			"apps/web/src/b.test.ts": {2, 3, 4, 5, 6},
+		}}},
+		Roots: []string{"node_modules", "packages/*/node_modules"},
+	}}
+	if err := os.MkdirAll(filepath.Join(root, "packages/x/node_modules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	boundary, err := newReadBoundary(plan, "/harness", root, filepath.Join(root, "results"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := engineUnit("vitest:unit", 1)
+	u.Command = command{Executable: "node", Args: []string{"tools/runner-cli.mjs"}, Environment: map[string]string{}}
+	u.Rows = []rowBinding{{ID: "web.fixture.unit.a", Runner: "vitest", Selectors: []string{"a"}, ProjectID: "node-unit", File: "apps/web/src/a.test.ts"},
+		{ID: "web.fixture.unit.c", Runner: "vitest", Selectors: []string{"c"}, ProjectID: "node-unit", File: "apps/web/src/c.test.ts"}}
+	reads := boundary.fileReads(u)
+	if reads == nil {
+		t.Fatal("a unit with files keyed apart was handed no closures")
+	}
+	granted := func(file string) []string {
+		var paths []string
+		for _, position := range reads.Files[file] {
+			paths = append(paths, reads.Paths[position])
+		}
+		return paths
+	}
+	// The shared directory is held whole; the source directory is not, so
+	// its files are named. A file the unit does not run is not held, and a
+	// file the boundary does not key apart runs as its unit does.
+	if got := granted("apps/web/src/a.test.ts"); !slices.Equal(got, []string{"apps/web/src/a.test.ts", "apps/web/src/a.ts", "apps/web/src/shared", "package.json"}) {
+		t.Fatalf("a.test.ts holds %v", got)
+	}
+	if _, held := reads.Files["apps/web/src/b.test.ts"]; held || len(reads.Files) != 1 {
+		t.Fatalf("files held %v", reads.Files)
+	}
+	if !slices.Equal(reads.Roots, []string{"node_modules", "packages/x/node_modules", "results"}) {
+		t.Fatalf("roots %v", reads.Roots)
+	}
+	// The runner's input carries the closures beside the rows.
+	input := u.runnerInput(reads)
+	if !bytes.Contains(input, []byte(`"reads":{"roots":["node_modules","packages/x/node_modules","results"],"paths":[`)) ||
+		!bytes.Contains(input, []byte(`"files":{"apps/web/src/a.test.ts":[0,1,2,3]}`)) {
+		t.Fatalf("runner input %s", input)
+	}
+	// A unit no item of which is keyed apart is handed none.
+	plain := plan.ReadBoundary.Units["vitest:unit"]
+	plain.Items = nil
+	boundary.units["vitest:unit"] = plain
+	if boundary.fileReads(u) != nil || bytes.Contains(u.runnerInput(nil), []byte(`"reads"`)) {
+		t.Fatal("a unit without files keyed apart was handed closures")
+	}
+}

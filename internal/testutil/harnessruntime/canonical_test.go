@@ -390,7 +390,7 @@ func TestRuntimeRequiredPublication(t *testing.T) {
 			root := t.TempDir()
 			publisher := &graphPublication{plan: p, root: root, facts: newCanonicalFacts(p)}
 			publisher.facts.starts[u.ID] = 0
-			items, err := semanticEvidence(unit{ID: u.ID, Digest: "sha256:" + strings.Repeat("a", 64), Evidence: []string{"rows/" + completed.ID + ".json", "unit-results/a.json"}, Rows: []rowBinding{completed}}, semanticRows{Status: "passed", Rows: []cachedRow{{ID: completed.ID, Runner: runner}}}, time.Now())
+			items, err := rowEvidence(unit{ID: u.ID, Digest: "sha256:" + strings.Repeat("a", 64), Evidence: []string{"rows/" + completed.ID + ".json", "unit-results/a.json"}, Rows: []rowBinding{completed}}, semanticRows{Status: "passed", Rows: []cachedRow{{ID: completed.ID, Runner: runner}}}, time.Now())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -487,7 +487,7 @@ func TestRuntimeRequiredPublication(t *testing.T) {
 				file := filepath.Join(root, "rows", row.ID+".json")
 				var original []byte
 				if mode == "passed_existing" || mode == "foreign_runner" {
-					items, err := semanticEvidence(unit{ID: "unit:a", Digest: "sha256:" + strings.Repeat("a", 64), Evidence: []string{"rows/" + row.ID + ".json", "unit-results/a.json"}, Rows: u.Rows}, semanticRows{Status: "passed", Rows: []cachedRow{{ID: row.ID, Runner: "go"}}}, time.Now())
+					items, err := rowEvidence(unit{ID: "unit:a", Digest: "sha256:" + strings.Repeat("a", 64), Evidence: []string{"rows/" + row.ID + ".json", "unit-results/a.json"}, Rows: u.Rows}, semanticRows{Status: "passed", Rows: []cachedRow{{ID: row.ID, Runner: "go"}}}, time.Now())
 					if err != nil {
 						t.Fatal(err)
 					}

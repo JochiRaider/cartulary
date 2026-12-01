@@ -10,8 +10,8 @@ import { atomicLocalFile, readImmutableLocalFile } from "../../runtime/secure-lo
 import { createRuntime } from "../../runtime/session-client.mjs";
 import { createLaunchContext } from "../../runtime/launch-context.mjs";
 import { openExecutionChannel } from "../../test-support/execution-channel-fixture.mjs";
-import validateHarnessExecutionIndex from "../../contract/generated/schema-validators/validateCartularyHarnessExecutionIndex.cjs";
 import validateHarnessFixtureLease from "../../contract/generated/schema-validators/validateCartularyHarnessFixtureLease.cjs";
+import { harnessExecutionIndex } from "../../test-support/documents.mjs";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const id = "00000000-0000-4000-8000-000000000001";
@@ -22,8 +22,8 @@ function fixture(t) {
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const manifest = { run_id: "execution", source_digest: digest, graph_digest: digest, instrumentation: { mode: "basic", policy_digest: digest } };
   const run = { manifest, registrations: new Map([["u", { row_ids: ["r"] }]]) };
-  const index = { schema_id: validateHarnessExecutionIndex.schemaID, host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null, run_id: "execution", source_digest: digest, graph_digest: digest,
-    policy_digest: digest, status: "complete", omitted_records: 0, omitted_refs: [], records: [structuredClone(launch)] };
+  const index = harnessExecutionIndex({ host_admission: { status: "complete", omitted_records: 0, records: [], records_digest: executionRecordsDigest([]) }, allocation_lifecycle: { status: "complete", omitted_records: 0, omitted_refs: [], records: [], records_digest: executionRecordsDigest([]) }, graph_clock: null, run_id: "execution", source_digest: digest, graph_digest: digest,
+    policy_digest: digest, status: "complete", omitted_records: 0, omitted_refs: [], records: [structuredClone(launch)] });
   const file = path.join(root, "diagnostics/execution-index.json");
   const save = () => atomicLocalFile(file, JSON.stringify({ ...index, records_digest: executionRecordsDigest(index.records) }), { replace: true });
   save();

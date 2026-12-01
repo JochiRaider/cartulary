@@ -78,6 +78,8 @@ async function strictJSON(data: Buffer): Promise<unknown> {
 // Called within a test, never at module load or discovery. Consumers receive
 // only listed, verified copies. This helper neither creates product state nor
 // interprets the supplemental record descriptions.
+// The IR corpus and the orientation corpus it depends on.
+//cartulary:reads fixtures/ir-incident/v1 fixtures/network-flow-orientation/v1
 export async function admitIRCorpus(
   destination: string,
   fixtureRoot = path.join(repoRoot, "fixtures"),

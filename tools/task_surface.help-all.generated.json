@@ -967,6 +967,40 @@
             "child_forwarding": "argv"
           },
           {
+            "name": "AFFECTED",
+            "type": "enum",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv",
+            "values": [
+              "check",
+              "ci"
+            ]
+          },
+          {
+            "name": "CHANGES",
+            "type": "path",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "path_token",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
             "name": "READ_BOUNDARY",
             "type": "enum",
             "binding": "make_variable",
@@ -1066,13 +1100,19 @@
             "inputs": [
               "OWNER",
               "SUITE",
-              "OPERATION"
+              "OPERATION",
+              "AFFECTED"
             ]
           },
           {
             "kind": "requires",
             "input": "ROWS",
             "required_input": "OWNER"
+          },
+          {
+            "kind": "requires",
+            "input": "CHANGES",
+            "required_input": "AFFECTED"
           }
         ]
       },
@@ -4875,6 +4915,89 @@
             "normalization": "trim",
             "min": 1,
             "max": 500,
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          },
+          {
+            "name": "JSON",
+            "type": "exact_1_bool",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": false,
+            "empty_string": "false",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
+          }
+        ]
+      },
+      "output_policy": {
+        "output_class": "human_summary",
+        "artifact_policy": "none",
+        "success_budget": {
+          "stdout_lines": 120,
+          "stdout_bytes": 8000,
+          "stderr_lines": 0,
+          "stderr_bytes": 0
+        },
+        "failure_budget": {
+          "stderr_lines": 35,
+          "stderr_bytes": 6000,
+          "excerpt_lines": 25,
+          "excerpt_bytes": 4096
+        },
+        "raw_stream_policy": "explicit_detail_only",
+        "summary_schema": null
+      },
+      "side_effects": [
+        {
+          "class": "none",
+          "owner_section": "Section 4"
+        }
+      ]
+    },
+    {
+      "name": "test-affected",
+      "command_id": "cartulary.harness.command.test_affected.v1",
+      "inputs": {
+        "undeclared_make_command_line": "usage_error",
+        "undeclared_inherited_env": "ignore",
+        "inputs": [
+          {
+            "name": "TARGET",
+            "type": "enum",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": "ci",
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv",
+            "values": [
+              "check",
+              "ci"
+            ]
+          },
+          {
+            "name": "CHANGES",
+            "type": "path",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "path_token",
             "invalid_reason": "usage_error",
             "summary_emission": "value",
             "child_forwarding": "argv"

@@ -7,6 +7,8 @@ unset CARTULARY_TEST_TARGET VERBOSE CI_VERBOSE
 ROOT_DIR="$(unset CDPATH && cd -- "$(dirname "$0")/../../../.." && pwd)"
 # shellcheck source=tools/harness/test-support/harness-scratch.sh
 source "$ROOT_DIR/tools/harness/test-support/harness-scratch.sh"
+# shellcheck source=tools/harness/contract/schema-id.sh
+source "$ROOT_DIR/tools/harness/contract/schema-id.sh"
 SCRIPT="$ROOT_DIR/tools/harness/generated-artifacts/check-generate-drift.sh"
 cleanup_paths=()
 
@@ -248,7 +250,7 @@ prepare_generate_fixture() {
   for layout_file in workspace_layout.json workspace_layout.generated.sh workspace_layout.generated.mk workspace_layout.generated.mjs; do
     cp -p "$ROOT_DIR/tools/$layout_file" "$fixture/tools/$layout_file"
   done
-  cp -p "$ROOT_DIR/tools/schemas/cartulary.workspace_layout.v1.schema.json" "$fixture/tools/schemas/"
+  cp -p "$ROOT_DIR/tools/schemas/$(cartulary_schema_id workspace_layout).schema.json" "$fixture/tools/schemas/"
   case "$foundation_behavior" in
     fail) printf 'process.stderr.write("fixture foundation failure\\n");\nprocess.exit(1);\n' ;;
     *) printf '// fixture foundation renderer\n' ;;

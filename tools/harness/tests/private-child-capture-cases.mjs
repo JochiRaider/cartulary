@@ -389,7 +389,7 @@ child.on("error",()=>process.exit(12));child.on("close",()=>process.exit(12));
           CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID: wrapperRuntime.leaseID,
           CARTULARY_HARNESS_SUITE_RUNTIME_RUN_ID: wrapperRuntime.runID,
           CARTULARY_OUTPUT_MODE: "summary",
-        }, JSON.stringify([{ row_id: rowID, runner: "shell", selectors: ["harness.protocol_ts_browser_artifact_reachability"] }]));
+        }, JSON.stringify({ rows: [{ row_id: rowID, runner: "shell", selectors: ["harness.protocol_ts_browser_artifact_reachability"] }] }));
         assert.equal(outcome.exit_code, 11, JSON.stringify(outcome));
         assert.match(outcome.stderr, /cleanup_error/u, "row adapter retains the bounded secondary release failure");
         assert.ok(!outcome.stderr.includes(fixture));

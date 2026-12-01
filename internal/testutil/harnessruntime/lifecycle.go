@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
 )
 
@@ -146,6 +147,9 @@ func (e *graphEngine) work(u unit, c cacheResult, granted *hostLease) {
 			return err
 		})
 		if err != nil {
+			// The unit never runs, so the runtime says why in its log: a
+			// failure class alone does not name what the fixture refused.
+			r.Stderr = fixtureFailureLine(u, err)
 			setFailure(err)
 			return
 		}
@@ -162,12 +166,21 @@ func (e *graphEngine) work(u unit, c cacheResult, granted *hostLease) {
 	if lease != nil {
 		maps.Copy(environment, lease.Environment)
 	}
+	// A unit whose other items the cache replayed runs the rest alone.
+	run := u
+	if c.Rows != nil {
+		var ok bool
+		if run, ok = u.only(c.Rows); !ok {
+			setFailure(failed("harness", "scheduler_accounting_error"))
+			return
+		}
+	}
 	activity("executing", "")
 	err = e.workerPhase(u, "runner", func() error {
 		if err := e.ctx.Err(); err != nil {
 			return err
 		}
-		r = e.ports.Execute(e.ctx, executionRequest{Unit: u, Environment: environment, Host: host})
+		r = e.ports.Execute(e.ctx, executionRequest{Unit: run, Environment: environment, Host: host})
 		r.Cache = c
 		for _, secondary := range r.Cleanup {
 			_ = e.send(engineMessage{ID: u.ID, Cleanup: &cleanupRecord{Operation: "runtime_close", UnitID: u.ID, Outcome: "failed", Cause: secondary, Failure: cleanupFailureOf(secondary)}})
@@ -193,10 +206,40 @@ func (e *graphEngine) work(u unit, c cacheResult, granted *hostLease) {
 			setFailure(failed("artifact", "artifact_error"))
 		}
 	}
-	if r.Status == "passed" && !r.RetainedFixture && e.ports.Cache != nil {
+	if recordable(r) && !r.RetainedFixture && e.ports.Cache != nil {
 		err = e.workerPhase(u, "cache_publish", func() error { return e.ports.Cache.Store(e.ctx, u) })
 		if err != nil {
 			setFailure(failed("artifact", "artifact_error"))
 		}
 	}
+}
+
+// fixtureFailureLine is the log line of a unit whose fixture could not be
+// acquired. It carries the failure's closed projection (stage, cause and
+// errno), never the provider's own text, which may name private paths or
+// process identities.
+func fixtureFailureLine(u unit, err error) []byte {
+	return fmt.Appendf(nil, "[FIXTURE] unit=%s capability=%s acquisition failed: %s\n", u.ID, u.Fixture, harnesssession.DescribeCleanupFailure(err))
+}
+
+// recordable reports whether a unit's items may be recorded (G126): it
+// passed, or it failed only through its own rows' results (a row's
+// assertion, or a Vitest file that failed to load) with no cleanup or
+// evidence failure of its own. A cancelled or timed-out unit, and one whose
+// runner, fixture, configuration or harness failed, records nothing. Each
+// item's key asserts that its result does not depend on the unit's other
+// items, so a sibling row's failure leaves it standing; the cache records
+// only the items whose rows all passed, and proves each item's closure first.
+func recordable(r unitResult) bool {
+	if r.Status == "passed" {
+		return true
+	}
+	if r.Status != "failed" || r.Failure == nil || len(r.Cleanup) != 0 || len(r.MissingOutputs) != 0 {
+		return false
+	}
+	switch r.Failure.Class + "/" + r.Failure.Reason {
+	case "product/test_assertion_failure", "infra/preflight_error":
+		return true
+	}
+	return false
 }

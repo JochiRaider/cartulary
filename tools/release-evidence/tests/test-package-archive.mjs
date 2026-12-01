@@ -7,13 +7,13 @@ import { spawnSync } from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { createScratch } from "../../harness/test-support/scratch.mjs";
 import { hashPackageFile, packageFileLimit, preparePackageArchiveDirectory, publishPackageArchive, withVerifiedPackageArchive } from "../package-archive.mjs";
-import validateLocalReleaseReceipt from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
+import { localReleaseReceipt } from "../../harness/test-support/documents.mjs";
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
-const receipt = bytes => ({ schema_id: validateLocalReleaseReceipt.schemaID, manifest_sha256: "a".repeat(64),
+const receipt = bytes => (localReleaseReceipt({ manifest_sha256: "a".repeat(64),
  archive_sha256: hash(bytes), archive: `${"a".repeat(64)}.tar`, operator_sha256: "c".repeat(64),
  images: ["application", "postgres", "seaweedfs"].map(role => ({ role, id: `sha256:${"d".repeat(64)}` })),
- inventory_disposition: "content_complete_review_unestablished" });
+ inventory_disposition: "content_complete_review_unestablished" }));
 
 test("package cache migration is limited to its exact owned legacy leaf", t => {
  const root = createScratch(t, "cartulary-package-cache-");

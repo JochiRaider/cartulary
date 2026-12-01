@@ -4,7 +4,8 @@ import { redactValue } from "../contract/harness-contract.mjs";
 import { atomicLocalFile } from "../runtime/secure-local-files.mjs";
 import { publishRowResult } from "../execution/runners/row-results.mjs";
 import { adaptPlaywrightReport, playwrightReportMaximumBytes } from "../execution/runners/playwright.mjs";
-import { loadTestCatalog, playwrightSelection } from "../test-catalog/index.mjs";
+import { playwrightSelection } from "../test-catalog/playwright-titles.mjs";
+import { playwrightBindingRows } from "./browser-cohorts.mjs";
 import validateHarnessRowResult from "../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
 
 // Public Reporter callbacks are delivered after test fixtures and applicable
@@ -62,16 +63,17 @@ export default class PlaywrightCohortReporter extends PlaywrightCohortCollector 
   constructor() {
     const root = fileURLToPath(new URL("../../../", import.meta.url));
     const runRoot = path.resolve(root, process.env.CARTULARY_TEST_RESULTS_DIR, process.env.CARTULARY_TEST_RUN_ID);
-    // The browser group CLI hands its validated cohort to the reporter.
+    // The browser group CLI hands its validated cohort to the reporter: its
+    // name and its rows' Playwright bindings, as the plan states them. The
+    // reporter reads no catalog file (TH-HARNESS-REQ-807).
     const group = process.env.CARTULARY_BROWSER_COHORT ?? "";
-    const rowIDs = (process.env.CARTULARY_BROWSER_COHORT_ROWS ?? "").split(",").filter(Boolean);
     const target = process.env.CARTULARY_TEST_TARGET ?? "";
-    if (!/^cohort-[a-f0-9]{64}$/u.test(group) || !rowIDs.length || !/^[A-Za-z0-9_.-]+$/u.test(target)) {
+    let rows;
+    try { rows = playwrightBindingRows(JSON.parse(process.env.CARTULARY_BROWSER_COHORT_ROWS ?? "")); }
+    catch { rows = []; }
+    if (!/^cohort-[a-f0-9]{64}$/u.test(group) || !rows.length || !/^[A-Za-z0-9_.-]+$/u.test(target)) {
       throw new Error("Playwright reporter requires its browser cohort");
     }
-    const catalog = loadTestCatalog(root);
-    const rows = rowIDs.map((id) => catalog.rowByID.get(id));
-    if (rows.some((row) => row?.runner !== "playwright")) throw new Error("Playwright reporter requires Playwright rows");
     const checkpointFile = path.join(runRoot, target, "browser-groups", group, "playwright-checkpoint.json");
     super({ rows, selection: playwrightSelection(rows), runRoot, checkpointFile });
   }

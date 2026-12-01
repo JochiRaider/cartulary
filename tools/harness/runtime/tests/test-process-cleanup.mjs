@@ -6,10 +6,10 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { runOwnedCommand } from "../owned-command.mjs";
-import validateHarnessCleanupDiagnostic from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupDiagnostic.cjs";
 import validateHarnessCleanupResults from "../../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
 import validateHarnessRuntimeResource from "../../contract/generated/schema-validators/validateCartularyHarnessRuntimeResource.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import { harnessCleanupDiagnostic } from "../../test-support/documents.mjs";
 
 test("native command descriptor output retains caller ownership and exact exit versus signal facts", async t => {
   const scratch = mkdtempSync(path.join(os.tmpdir(), "owned-command-output-"));
@@ -185,7 +185,7 @@ test("physical cleanup diagnostics remain bounded and cannot authorize success",
   const { findCleanupDiagnostic, withCleanupDiagnostic } = await import("../cleanup-diagnostic.mjs");
   const scratch = mkdtempSync(path.join(os.tmpdir(), "cleanup-diagnostic-"));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  const valid = { schema_id: validateHarnessCleanupDiagnostic.schemaID, stage: "process_signal", cause: "io", errno: 13 };
+  const valid = harnessCleanupDiagnostic({ stage: "process_signal", cause: "io", errno: 13 });
   const cases = [
     [JSON.stringify(valid), "process_signal"],
     [JSON.stringify({ ...valid, process_id: 123 }), "process_protocol"],

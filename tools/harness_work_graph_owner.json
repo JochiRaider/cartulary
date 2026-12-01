@@ -1645,7 +1645,8 @@
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
-      "postgres_isolation": "none"
+      "postgres_isolation": "none",
+      "cache_profile": "reference_pack_application"
     },
     "harness.assurance_markdown_biome": {
       "needs": [
@@ -3802,6 +3803,18 @@
         ],
         "runtime_readiness": "installed_only",
         "tool_id": "cache-impact"
+      },
+      "kind": "policy"
+    },
+    "harness.test_affected": {
+      "report_key": "test-affected",
+      "execution": {
+        "type": "node_tool",
+        "prerequisites": [
+          "$(HARNESS_RUNTIME_BIN)"
+        ],
+        "runtime_readiness": "installed_only",
+        "tool_id": "test-affected"
       },
       "kind": "policy"
     },

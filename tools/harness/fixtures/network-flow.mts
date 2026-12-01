@@ -284,6 +284,7 @@ export async function runNetworkFlowFixture(
   let failure: unknown;
   let failed = false;
   try {
+    //cartulary:reads fixtures/network-flow
     const fixture = await admit(
       config.corpusRoot ?? path.join(repoRoot, "fixtures/network-flow"),
       config.fixtureID,

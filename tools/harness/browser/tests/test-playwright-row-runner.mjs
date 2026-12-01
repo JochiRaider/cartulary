@@ -1,5 +1,6 @@
 import { publishRendererFixture } from "./renderer-evidence-fixture.mjs";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, linkSync, renameSync, symlinkSync } from "node:fs";
@@ -18,10 +19,10 @@ import {
   playwrightGroupExitCode,
   playwrightReportMaximumBytes,
 } from "../../execution/runners/playwright.mjs";
-import validateBrowserGroupResult from "../../contract/generated/schema-validators/validateCartularyBrowserGroupResult.cjs";
 import validateHarnessUnitResult from "../../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
 import validateBrowserFixtureEvent from "../../contract/generated/schema-validators/validateCartularyBrowserFixtureEvent.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import { browserGroupResult, harnessUnitResult } from "../../test-support/documents.mjs";
 
 const file = "apps/web/e2e/keyboard.spec.ts";
 
@@ -70,8 +71,7 @@ test("Playwright row adapter distinguishes primary asset failure from secondary 
   ];
   const assetResult = adapt(row("harness.browser.boundary_support.asset_probe", "assets"), report(broken));
   assert.equal(assetResult.failure_class, "artifact");
-  const group = {
-    schema_id: validateBrowserGroupResult.schemaID, renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: "browser-e2e-visual",
+  const group = browserGroupResult({ renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: "browser-e2e-visual",
     stage_id: "visual", group_id: "asset-probe", browser_session_id: "session",
     runtime_profile_id: "default", service_requirement: "test-services",
     fixture_capabilities: ["browser_stack"], service_dependencies: ["postgres"],
@@ -82,7 +82,7 @@ test("Playwright row adapter distinguishes primary asset failure from secondary 
       kind, ref: `${kind}.json`, sha256: `sha256:${"0".repeat(64)}`,
     })),
     artifacts: { playwright_report: "report.json", stdout: "stdout.log", stderr: "stderr.log" },
-  };
+  });
   validateSchemaSync(group.schema_id, group);
   assert.throws(() => validateSchemaSync(group.schema_id, {
     ...group, session_artifacts: group.session_artifacts.map((entry) => ({ ...entry, kind: "stack_v5" })),
@@ -457,8 +457,7 @@ test("browser target finalization preserves typed row failures and cleanup prece
         const rowID = `harness.browser.boundary_support.probe_${index}`;
         const directory = path.join(scratch, id, target, "browser-groups", groupID);
         mkdirSync(directory, { recursive: true, mode: 0o700 });
-        const group = {
-          schema_id: validateBrowserGroupResult.schemaID, renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: target,
+        const group = browserGroupResult({ renderer_borrow: { unit_id:"fixture:group", borrow_id:"11111111-1111-4111-8111-111111111111", allocation_id:"22222222-2222-4222-8222-222222222222", generation:"33333333-3333-4333-8333-333333333333", attestation_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/renderer-profile-attestation.json", trust_ref:"_shared/renderers/22222222-2222-4222-8222-222222222222/tls-trust-attestation.json" }, target_id: target,
           stage_id: "webserver-backed", group_id: groupID, browser_session_id: `session-${index}`,
           runtime_profile_id: "default", service_requirement: "test-services",
           fixture_capabilities: ["browser_stack"], service_dependencies: ["postgres"],
@@ -471,7 +470,7 @@ test("browser target finalization preserves typed row failures and cleanup prece
           session_artifacts: ["stack_v7", "startup_diagnostics_v2"].map(kind => ({
             kind, ref: `${kind}.json`, sha256: `sha256:${"0".repeat(64)}`,
           })), artifacts: { playwright_report: "report.json", stdout: "stdout.log", stderr: "stderr.log" },
-        };
+        });
         group.renderer_borrow.borrow_id = `11111111-1111-4111-8111-${String(index).padStart(12,"0")}`;
         group.renderer_borrow.unit_id = `browser_group:probe:${groupID}`;
         publishRendererFixture(path.join(scratch,id),group,id);
@@ -479,10 +478,10 @@ test("browser target finalization preserves typed row failures and cleanup prece
         writeFileSync(path.join(directory, "browser-group-result.json"), JSON.stringify(group), { mode: 0o600 });
         const unitDirectory = path.join(scratch, id, "unit-results");
         mkdirSync(unitDirectory, { recursive: true, mode: 0o700 });
-        const outcome = { schema_id: validateHarnessUnitResult.schemaID, unit_id: group.renderer_borrow.unit_id,
+        const outcome = harnessUnitResult({ unit_id: group.renderer_borrow.unit_id,
           semantic_digest: `sha256:${"a".repeat(64)}`, status: "failed", exit_code: group.exit_code, signal: null,
           failure_class: failure?.failure_class ?? "harness", failure_reason: failure?.failure_reason ?? "cleanup_error",
-          evidence_outputs: [`${target}/browser-groups/${groupID}/browser-group-result.json`], missing_outputs: [] };
+          evidence_outputs: [`${target}/browser-groups/${groupID}/browser-group-result.json`], missing_outputs: [], items_run: [] });
         assertSchema(validateHarnessUnitResult, outcome);
         writeFileSync(path.join(unitDirectory, `${outcome.unit_id.replaceAll(/[^A-Za-z0-9_.+-]+/gu, "-")}.json`), JSON.stringify(outcome), { mode: 0o600 });
         return groupID;
@@ -737,9 +736,9 @@ test("browser target distinguishes canonical non-launch from missing required ru
       if (mode === "duplicate_terminal") events.splice(events.indexOf(terminal)+1, 0, { ...terminal });
       writeFileSync(path.join(directory, "unit-events.ndjson"), events.map((event, index) => JSON.stringify({ ...event, seq: index+1 })).join("\n")+"\n", { mode: 0o600 });
       mkdirSync(path.join(directory, "unit-results"), { mode: 0o700 });
-      const result = { schema_id: validateHarnessUnitResult.schemaID, unit_id: unit, semantic_digest: `sha256:${"a".repeat(64)}`,
+      const result = harnessUnitResult({ unit_id: unit, semantic_digest: `sha256:${"a".repeat(64)}`,
         status: terminal.status, exit_code: null, signal: null, ...(mode === "skipped" ? { failure_class:null,failure_reason:null } : failure),
-        evidence_outputs: [`${target}/browser-groups/${group}/browser-group-result.json`], missing_outputs: [] };
+        evidence_outputs: [`${target}/browser-groups/${group}/browser-group-result.json`], missing_outputs: [], items_run: [] });
       if (mode === "malformed_unit") result.unknown = true;
       if (mode === "contradictory_unit") result.failure_reason = "service_start_error";
       if (mode !== "missing_unit") writeFileSync(path.join(directory, "unit-results", `${unit.replaceAll(/[^A-Za-z0-9_.+-]+/gu,"-")}.json`), JSON.stringify(result), { mode: 0o600 });
@@ -779,4 +778,47 @@ test("a passing cohort keeps raw Playwright output only where a finalizer reads 
   }
   for (const kind of ["visual", "measurement"]) assert.equal(cohortRetainsRawOutput({ exitCode: 0, kind, environment: {} }), true, kind);
   assert.throws(() => cohortRetainsRawOutput({ exitCode: 0, kind: "unknown", environment: {} }), /selector-stage/u);
+});
+
+
+// TH-HARNESS-REQ-807: a reused browser group launches nothing. The target
+// takes its unit result as a replayed entry, with no renderer borrow, group
+// result or session; visual and measurement targets never take one.
+test("browser target takes a replayed group from its unit result", async (t) => {
+  const { buildReaderEvidence, loadFixtureIdentity, persistEvidence } = await import("../../observability/tests/retained-fixture.mjs");
+  const { finalizeBrowserTarget } = await import("../browser-target-finalizer-cli.mjs");
+  const scratch = mkdtempSync(path.join(os.tmpdir(), "browser-replayed-"));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  for (const target of ["browser-e2e-stateful", "browser-e2e-visual"]) {
+    const directory = path.join(scratch, target), group = "cohort-probe", unit = `browser_group:probe:${group}`;
+    mkdirSync(directory, { mode: 0o700 });
+    const fixture = buildReaderEvidence({ runID: target, commandID: loadFixtureIdentity().commandID });
+    persistEvidence(directory, fixture);
+    const digest = `sha256:${"c".repeat(64)}`;
+    const events = structuredClone(fixture.events).filter((event) => !(event.unit_id === "a" && ["admitted", "started"].includes(event.event)))
+      .map((event) => ({ ...event, unit_id: event.unit_id === "a" ? unit : event.unit_id }));
+    const completed = events.findIndex((event) => event.event === "completed");
+    Object.assign(events[completed], { output_digest: digest });
+    events.splice(completed, 0, { ...events[completed], event: "cache_hit", cache_profile_id: "browser_cohorts", cache_reason: "record_valid", output_digest: digest });
+    writeFileSync(path.join(directory, "unit-events.ndjson"), events.map((event, index) => JSON.stringify({ ...event, seq: index + 1 })).join("\n") + "\n", { mode: 0o600 });
+    mkdirSync(path.join(directory, "unit-results"), { mode: 0o700 });
+    const result = harnessUnitResult({ unit_id: unit, semantic_digest: `sha256:${"a".repeat(64)}`, status: "passed", exit_code: null, signal: null,
+      failure_class: null, failure_reason: null, evidence_outputs: [`${target}/browser-groups/${group}/browser-group-result.json`], missing_outputs: [], items_run: [] });
+    const resultFile = path.join(directory, "unit-results", `${unit.replaceAll(/[^A-Za-z0-9_.+-]+/gu, "-")}.json`);
+    writeFileSync(resultFile, JSON.stringify(result), { mode: 0o600 });
+    const options = { target, groups: [group], groupTargets: new Map([[group, target]]), groupUnits: new Map([[group, unit]]) };
+    const source = { file: path.join(directory, "unit-events.ndjson") };
+    if (target === "browser-e2e-visual") {
+      await assert.rejects(finalizeBrowserTarget(options, directory, source), /cannot take a replayed group/u);
+      continue;
+    }
+    await finalizeBrowserTarget(options, directory, source);
+    const published = JSON.parse(readFileSync(path.join(directory, target, "browser-target-result.json"), "utf8"));
+    validateSchemaSync(published.schema_id, published);
+    assert.equal(published.status, "pass");
+    assert.deepEqual(published.group_results, []);
+    assert.deepEqual(published.sessions, []);
+    assert.deepEqual(published.replayed_groups, [{ group_id: group, unit_id: unit, unit_result_ref: path.relative(directory, resultFile),
+      unit_result_sha256: `sha256:${createHash("sha256").update(readFileSync(resultFile)).digest("hex")}` }]);
+  }
 });

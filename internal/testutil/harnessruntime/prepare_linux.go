@@ -50,6 +50,32 @@ func PlanInvocation(root string, args, environment []string) (*harnessplan.Plan,
 	return plan, nil
 }
 
+// AffectedInvocation plans the invocation as PlanInvocation does and reports
+// the units a change affects (TH-HARNESS-REQ-880): the paths changesFile
+// lists, or the working tree's difference from HEAD. Nothing is executed or
+// published, and no cache record is read.
+func AffectedInvocation(root string, args, environment []string, changesFile string) (*harnessplan.AffectedReport, error) {
+	set, err := harnessplan.AffectedRequest{ChangesFile: changesFile}.ChangeSet(root)
+	if err != nil {
+		return nil, plannerFailure(err)
+	}
+	plan, err := PlanInvocation(root, args, environment)
+	if err != nil {
+		return nil, err
+	}
+	target := ""
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "--target" {
+			target = args[i+1]
+		}
+	}
+	report, err := plan.Affected(target, set)
+	if err != nil {
+		return nil, plannerFailure(err)
+	}
+	return &report, nil
+}
+
 // ImpactChanges names the change-sets of a cache-impact report: the paths
 // listed in PathsFile, the first-parent commits of Range, the commits that
 // hold the last Window product change-sets, or, when all are empty, the

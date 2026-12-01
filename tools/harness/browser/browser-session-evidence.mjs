@@ -697,6 +697,32 @@ function verifyProcessProof(proof, label) {
   }
 }
 
+// The stack's process attestation: what the fixture broker proved, bound to
+// the exact stack and the backend generation the stack is serving. It is
+// computed from files alone, so a confined group can recompute it.
+function processAttestation(stackPath, backendReference) {
+  return canonicalDigest({ stack_sha256: sha256File(stackPath), backend_generation_ref: backendReference });
+}
+
+// Proves the stack's live backend and frontend processes and returns the
+// attestation a group attaching through a lease checks. The fixture broker
+// runs this outside every unit, immediately before it hands a lease over: a
+// group confined to its key cannot inspect processes outside its domain
+// (TH-HARNESS-REQ-876, G116).
+export function proveStackProcesses(stackPath) {
+  const resolvedStack = path.resolve(stackPath);
+  if (resolvedStack !== path.join(sessionRoot(), "stack-v8.json")) {
+    throw new Error("browser stack path does not identify the current session");
+  }
+  requireRegularNoSymlink(resolvedStack, "v8 browser stack");
+  const stack = JSON.parse(readFileSync(resolvedStack, "utf8"));
+  assertSchema(validateWebE2eStack, stack);
+  const currentBackend = activeBackend(stack, resolvedStack);
+  verifyProcessProof(currentBackend.backend, "backend");
+  verifyProcessProof(stack.frontend, "frontend");
+  return processAttestation(resolvedStack, currentBackend.reference);
+}
+
 function resolveRunArtifact(reference) {
   const resolved = path.resolve(runRoot(), reference);
   const root = runRoot();
@@ -710,7 +736,11 @@ function shellQuote(value) {
   return `'${String(value).replaceAll("'", "'\"'\"'")}'`;
 }
 
-export function attachmentAssignments(stackPath) {
+// A group attaching through a fixture lease checks the broker's process
+// attestation; a local attachment outside a lease (a local session, UI
+// review) proves the processes itself.
+export function attachmentAssignments(stackPath, { processes = "prove" } = {}) {
+  if (!["prove", "attested"].includes(processes)) throw new Error("unknown process proof mode");
   const resolvedStack = path.resolve(stackPath);
   const expectedRoot = sessionRoot();
   const runtimeRoot = path.resolve(requiredEnv("CARTULARY_WEB_E2E_RUNTIME_ROOT"));
@@ -843,8 +873,14 @@ export function attachmentAssignments(stackPath) {
   }
   const artifact = resolveBrowserFrontendArtifact(repoRoot, requiredEnv("CARTULARY_BROWSER_STAGE"));
   validateFrontendAttachment(repoRoot, artifact, stack.frontend);
-  verifyProcessProof(currentBackend.backend, "backend");
-  verifyProcessProof(stack.frontend, "frontend");
+  if (processes === "attested") {
+    if (requiredEnv("CARTULARY_WEB_E2E_PROCESS_ATTESTATION") !== processAttestation(resolvedStack, currentBackend.reference)) {
+      throw new Error("browser v8 attachment process attestation mismatch");
+    }
+  } else {
+    verifyProcessProof(currentBackend.backend, "backend");
+    verifyProcessProof(stack.frontend, "frontend");
+  }
   mkdirSync(playwrightStateDir, { recursive: true, mode: 0o700 });
   const stateDirInfo = lstatSync(playwrightStateDir);
   if (!stateDirInfo.isDirectory() || stateDirInfo.isSymbolicLink()) {

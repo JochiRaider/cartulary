@@ -4,8 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { currentUnitEventSource, readMeasurementSchedulerEvidence, readMeasurementSchedulerEvidenceForGroups } from "../frontend-measurement-evidence.mjs";
 import test from "node:test";
-import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
-import validateHarnessUnitEventPrefix from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEventPrefix.cjs";
+import { harnessUnitEvent, harnessUnitEventPrefix } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("scheduler evidence admits bounded private prefixes and rejects overlap and incomplete intervals", async (t) => {
     const measurementGroupResult = {
@@ -20,8 +19,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         let seq = 0;
         const writeEvent = (event) => {
             seq += 1;
-            writeSync(file, `${JSON.stringify({
-                schema_id: validateHarnessUnitEvent.schemaID,
+            writeSync(file, `${JSON.stringify(harnessUnitEvent({
                 seq,
                 monotonic_ms: seq,
                 resource_claims: {},
@@ -30,7 +28,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
                 status: "running",
                 ...(event.event === "queued" ? { unit_kind: "runner", row_ids: [] } : {}),
                 ...event,
-            })}\n`);
+            }))}\n`);
         };
         for (let index = 0; index < 20000; index += 1) {
             writeEvent({ event: "queued", unit_id: `row:release-prefix-${index}` });
@@ -47,9 +45,9 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         const liveEventFile = path.join(schedulerStreamRoot, ".opaque-publisher-stream");
         writeFileSync(liveEventFile, readFileSync(eventFile), { mode: 0o600 });
         const stat = lstatSync(liveEventFile, { bigint: true });
-        const prefix = { schema_id: validateHarnessUnitEventPrefix.schemaID, run_id: "prefix-fixture",
+        const prefix = harnessUnitEventPrefix({ run_id: "prefix-fixture",
             file: liveEventFile, device: stat.dev.toString(), inode: stat.ino.toString(),
-            byte_length: Number(stat.size), last_seq: seq };
+            byte_length: Number(stat.size), last_seq: seq });
         const configure = (change = {}) => { process.env.CARTULARY_HARNESS_UNIT_EVENT_PREFIX = JSON.stringify({ ...prefix, ...change }); };
         try {
             process.env.CARTULARY_TEST_RUN_ID = prefix.run_id;
@@ -103,15 +101,14 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
             { event: "started", status: "running", unit_id: "row:ordinary" },
             { event: "completed", status: "passed", unit_id: "row:ordinary" },
             { event: "completed", status: "passed", unit_id: measurementUnitID },
-        ].map((entry, index) => ({
-            schema_id: validateHarnessUnitEvent.schemaID,
+        ].map((entry, index) => (harnessUnitEvent({
             seq: index + 1,
             monotonic_ms: index + 1,
             resource_claims: {},
             needs: [],
             service_dependencies: [],
             ...entry,
-        }));
+        })));
         writeFileSync(overlapFile, `${overlapEvents.map((entry) => JSON.stringify(entry)).join("\n")}\n`);
         assert.equal((await readMeasurementSchedulerEvidence({ file: overlapFile }, measurementGroupResult))
             .overlap_count, 1, "ordinary work beginning inside a measurement session must disqualify it");
@@ -132,11 +129,10 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
             ] },
         ]) {
             const file = path.join(schedulerStreamRoot, `${scenario.name}.ndjson`);
-            const events = scenario.events.map(([event, unit_id], index) => ({
-                schema_id: validateHarnessUnitEvent.schemaID, event, unit_id,
+            const events = scenario.events.map(([event, unit_id], index) => (harnessUnitEvent({ event, unit_id,
                 status: event === "started" ? "running" : "passed", seq: index + 1, monotonic_ms: index + 1,
                 resource_claims: {}, needs: [], service_dependencies: [],
-            }));
+            })));
             writeFileSync(file, `${events.map(event => JSON.stringify(event)).join("\n")}\n`);
             const evidence = await readMeasurementSchedulerEvidenceForGroups({ file }, scenario.groups);
             assert.deepEqual([...evidence.values()].map(group => group.overlap_count), scenario.expected, scenario.name);
@@ -145,8 +141,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
         writeFileSync(incompleteFile, `${JSON.stringify(overlapEvents[0])}\n`);
         await assert.rejects(readMeasurementSchedulerEvidence({ file: incompleteFile }, measurementGroupResult), /lacks a closed scheduler interval/u, "incomplete scheduler proof must fail closed");
         const skippedFile = path.join(schedulerStreamRoot, "skipped-events.ndjson");
-        writeFileSync(skippedFile, `${JSON.stringify({
-            schema_id: validateHarnessUnitEvent.schemaID,
+        writeFileSync(skippedFile, `${JSON.stringify(harnessUnitEvent({
             event: "skipped",
             failure_reason: "dependency_failure",
             monotonic_ms: 1,
@@ -156,12 +151,11 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
             service_dependencies: [],
             status: "skipped",
             unit_id: measurementUnitID,
-        })}\n`);
+        }))}\n`);
         const skippedEvidence = await readMeasurementSchedulerEvidence({ file: skippedFile }, measurementGroupResult);
         assert.equal(skippedEvidence.dependency_skipped, true);
         const invalidSequenceFile = path.join(schedulerStreamRoot, "invalid-sequence-events.ndjson");
-        writeFileSync(invalidSequenceFile, `${JSON.stringify({
-            schema_id: validateHarnessUnitEvent.schemaID,
+        writeFileSync(invalidSequenceFile, `${JSON.stringify(harnessUnitEvent({
             event: "started",
             monotonic_ms: 1,
             resource_claims: {},
@@ -170,7 +164,7 @@ test("scheduler evidence admits bounded private prefixes and rejects overlap and
             service_dependencies: [],
             status: "running",
             unit_id: measurementUnitID,
-        })}\n`);
+        }))}\n`);
         await assert.rejects(readMeasurementSchedulerEvidence({ file: invalidSequenceFile }, measurementGroupResult), /sequence 2 is not contiguous/u);
     }
     finally {

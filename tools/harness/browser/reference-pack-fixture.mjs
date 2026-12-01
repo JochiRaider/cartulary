@@ -112,6 +112,7 @@ export function referencePackBundle({
     new Date(preparedAt).toISOString().slice(0, 10) !== preparationDate
   )
     throw new Error("Reference Pack fixture preparation date is invalid");
+  //cartulary:reads contracts/reference-packs/builtins/release.v3.json
   const release = JSON.parse(
     readFileSync(
       new URL(

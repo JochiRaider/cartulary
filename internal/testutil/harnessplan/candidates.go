@@ -38,13 +38,6 @@ const (
 // CandidateKinds are the candidate kinds in report order.
 var CandidateKinds = []string{CandidateGoRows, CandidateVitestFiles, CandidateBrowserCohorts, CandidateOperations}
 
-// The origins of candidate closures. They name what an import graph or a
-// workspace's configuration brings; no plan records them yet.
-const (
-	originImportGraph     = "import_graph"
-	originWorkspaceConfig = "workspace_config"
-)
-
 // playwrightConfiguration is the configuration every browser group runs
 // Playwright with; what it loads is declared beside it.
 const playwrightConfiguration = "apps/web/playwright.config.ts"
@@ -53,6 +46,15 @@ const playwrightConfiguration = "apps/web/playwright.config.ts"
 // browser group's stack: the cohort's result depends on them as a Go row's
 // depends on the Go row runner.
 var cohortRunnerPackages = []string{"internal/testutil/harnessfixtures"}
+
+// browserLifecycleModule is what the fixture broker runs to start, reset and
+// prove a browser stack; stackBinaries are the binaries every stack runs.
+const browserLifecycleModule = "tools/harness/browser/fixture-lifecycle.mjs"
+
+var stackBinaries = []string{"server-harness"}
+
+// rendererProfilePath pins the renderer a browser cohort borrows.
+const rendererProfilePath = "tools/frontend_visual_renderer_profile.json"
 
 // CandidateUnit is one unit's candidate items.
 type CandidateUnit struct {
@@ -82,7 +84,8 @@ type CandidateItem struct {
 // plan prepared for a run carries none; Analyze computes it from the
 // plan's planning state.
 type ImpactAnalysis struct {
-	// Contributors are, for each eligible closure by dependency digest, the
+	// Contributors are, for each eligible unit's closure and each closure of
+	// an item keyed apart from its unit, by dependency digest, the
 	// origins beyond the first of every member more than one contributor
 	// brought, by the member's snapshot index.
 	Contributors map[string]map[int][]Origin
@@ -108,10 +111,10 @@ func (plan *Plan) Analyze() (*ImpactAnalysis, error) {
 	p.track = true
 	defer p.save()
 	analysis := &ImpactAnalysis{Contributors: map[string]map[int][]Origin{}, CandidateInputs: map[string][]int{}, Product: map[string]bool{}}
-	eligible := map[string]string{}
+	eligible, items := map[string]string{}, map[string][]CacheItem{}
 	for _, fact := range plan.Cache {
 		if fact.Eligible && fact.DependencyDigest != nil {
-			eligible[fact.UnitID] = *fact.DependencyDigest
+			eligible[fact.UnitID], items[fact.UnitID] = *fact.DependencyDigest, fact.Items
 		}
 	}
 	for _, unit := range plan.Graph.Sorted() {
@@ -127,8 +130,17 @@ func (plan *Plan) Analyze() (*ImpactAnalysis, error) {
 			if _, known := analysis.Contributors[found.digest]; !known && len(found.also) != 0 {
 				analysis.Contributors[found.digest] = p.laterOrigins(found)
 			}
+			if !slices.EqualFunc(fact.Items, items[unit.ID], func(a, b CacheItem) bool { return a.ItemID == b.ItemID && a.DependencyDigest == b.DependencyDigest }) {
+				return nil, fmt.Errorf("%w: cache impact: unit %s's items differ from the plan's", ErrPlan, unit.ID)
+			}
+			for _, item := range fact.Items {
+				held, apart := p.itemClosures[item.DependencyDigest]
+				if _, known := analysis.Contributors[item.DependencyDigest]; apart && !known && len(held.also) != 0 {
+					analysis.Contributors[item.DependencyDigest] = p.laterOrigins(held)
+				}
+			}
 		}
-		candidate, err := p.candidate(unit, fact.Eligible, analysis.CandidateInputs)
+		candidate, err := p.candidate(unit, fact, found, analysis.CandidateInputs)
 		if err != nil {
 			return nil, fmt.Errorf("unit %s: %w", unit.ID, err)
 		}
@@ -174,8 +186,12 @@ func (p *cachePlanner) profileFor(runner string) *CacheProfile {
 }
 
 // candidate is a unit's candidate items, or nil for a unit of no candidate
-// kind (a finalizer or a shell row).
-func (p *cachePlanner) candidate(unit *Unit, eligible bool, inputs map[string][]int) (*CandidateUnit, error) {
+// kind (a finalizer or a shell row). An eligible unit's rows and files are
+// its cache items (G115), keyed on their own closures: its candidates are
+// those items, so a candidate kind differs from today's reuse only for the
+// units not reused.
+func (p *cachePlanner) candidate(unit *Unit, fact CacheFact, found closure, inputs map[string][]int) (*CandidateUnit, error) {
+	eligible := fact.Eligible
 	keep := func(c closure) string {
 		if _, known := inputs[c.digest]; !known {
 			inputs[c.digest] = c.indices
@@ -190,7 +206,17 @@ func (p *cachePlanner) candidate(unit *Unit, eligible bool, inputs map[string][]
 	case strings.HasPrefix(unit.ID, "browser_group:"):
 		return p.cohortCandidate(unit, keep)
 	case runner == RunnerGo || runner == RunnerVitest:
-		return p.rowCandidates(unit, runner, keep)
+		var keyed map[string]closure
+		if eligible {
+			keyed = map[string]closure{}
+			for _, item := range fact.Items {
+				keyed[item.ItemID] = found
+				if item.DependencyDigest != found.digest {
+					keyed[item.ItemID] = p.itemClosures[item.DependencyDigest]
+				}
+			}
+		}
+		return p.rowCandidates(unit, runner, keyed, keep)
 	case strings.HasPrefix(unit.ID, "operation:") && !eligible:
 		return operationCandidate(unit), nil
 	}
@@ -198,8 +224,9 @@ func (p *cachePlanner) candidate(unit *Unit, eligible bool, inputs map[string][]
 }
 
 // rowCandidates are a Go unit's rows, each keyed on its package's closure,
-// or a Vitest unit's files, each keyed on its import graph.
-func (p *cachePlanner) rowCandidates(unit *Unit, runner string, keep func(closure) string) (*CandidateUnit, error) {
+// or a Vitest unit's files, each keyed on its import graph; keyed holds an
+// eligible unit's items by ID, each with the closure its key holds.
+func (p *cachePlanner) rowCandidates(unit *Unit, runner string, keyed map[string]closure, keep func(closure) string) (*CandidateUnit, error) {
 	profile := p.profileFor(runner)
 	if profile == nil {
 		return nil, fmt.Errorf("no cache profile runs %s rows", runner)
@@ -230,11 +257,13 @@ func (p *cachePlanner) rowCandidates(unit *Unit, runner string, keep func(closur
 		items += item.WorkMS
 		single := *unit
 		single.RowBindings = groups[id]
-		var found closure
+		found, held := keyed[id]
 		var err error
-		if runner == RunnerGo {
+		switch {
+		case held:
+		case runner == RunnerGo:
 			found, err = p.closure(profile, &single)
-		} else {
+		default:
 			found, err = p.fileClosure(profile, &single, id)
 		}
 		if err != nil {
@@ -277,11 +306,13 @@ func operationCandidate(unit *Unit) *CandidateUnit {
 	return &CandidateUnit{Kind: CandidateOperations, UnitID: unit.ID, Items: []CandidateItem{item}}
 }
 
-// fileClosure is one Vitest file's candidate closure: its import graph, the
-// configuration of every workspace the graph enters, the row runner with
-// what the runner reaches inside the workspaces, what the file's rows
-// declare, and the package manager's manifests. A graph the planner cannot
-// follow gives no closure: the file is then keyed as its unit is.
+// fileClosure is one Vitest file's closure (G115): its import graph, its
+// snapshot file, the configuration of every workspace the graph enters, the
+// row runner with what the runner reaches inside the workspaces, what the
+// file's rows declare, and the package manager's manifests. It is the key of
+// the file's record, and the runner holds the file to it. A graph the
+// planner cannot follow gives no closure: the file is then keyed as its unit
+// is.
 func (p *cachePlanner) fileClosure(profile *CacheProfile, unit *Unit, file string) (closure, error) {
 	needs := unitNeeds(p.in, unit)
 	key := digest(map[string]any{"candidate": CandidateVitestFiles, "profile": profile.ProfileID, "file": file, "fixtures": needs.fixtures, "services": needs.services, "binaries": needs.binaries})
@@ -289,11 +320,16 @@ func (p *cachePlanner) fileClosure(profile *CacheProfile, unit *Unit, file strin
 		return cached, nil
 	}
 	set := p.newMembers(0)
-	graph, ok, err := p.importGraph([]string{file}, profile.UnitInputs.RunnerExternalImports, p.origin(originImportGraph, file, ""), true)
+	from := p.origin(OriginImportGraph, file, "")
+	graph, ok, err := p.importGraph([]string{file}, profile.UnitInputs.RunnerExternalImports, from, true)
 	if err != nil || !ok {
 		return closure{}, err
 	}
 	set.merge(graph, reached)
+	// Vitest looks for a file's snapshot file beside it whether or not the
+	// file asserts a snapshot, so the file's result depends on whether the
+	// snapshot holds one.
+	p.under(path.Join(path.Dir(file), "__snapshots__", path.Base(file)+".snap"), set, from)
 	reach, ok, err := p.runnerReach(profile)
 	if err != nil || !ok {
 		return closure{}, err
@@ -376,29 +412,12 @@ func unitNeeds(in *Inputs, unit *Unit) rowNeeds {
 func (p *cachePlanner) cohortCandidate(unit *Unit, keep func(closure) string) (*CandidateUnit, error) {
 	item := CandidateItem{ID: unit.ID, WorkMS: unit.EstimatedWorkMS}
 	candidate := &CandidateUnit{Kind: CandidateBrowserCohorts, UnitID: unit.ID, Items: []CandidateItem{}}
-	var specs []string
-	artifact := ""
-	for _, binding := range unit.RowBindings {
-		row := p.in.row(binding.RowID)
-		if row.EvidenceClass == "visual" || row.EvidenceClass == "measurement" || strings.Contains(row.ResourceProfileID, "measurement") {
-			item.Fresh = "visual_or_measurement"
-		}
-		specs = append(specs, row.Selector.File)
-		for _, partition := range p.in.Browser.Partitions {
-			if slices.Contains(partition.SelectedRowIDs, binding.RowID) && partition.FrontendArtifactID != "" {
-				artifact = partition.FrontendArtifactID
-			}
-		}
-	}
-	if item.Fresh != "" {
+	if p.cohortFresh(unit) {
+		item.Fresh = "visual_or_measurement"
 		candidate.Items = append(candidate.Items, item)
 		return candidate, nil
 	}
-	profile := p.profileFor(RunnerGo)
-	if profile == nil {
-		return nil, errors.New("no cache profile runs Go rows")
-	}
-	found, err := p.cohortClosure(unit, profile, dedupe(specs), artifact)
+	found, err := p.cohortOf(unit)
 	if err != nil {
 		return nil, err
 	}
@@ -411,10 +430,44 @@ func (p *cachePlanner) cohortCandidate(unit *Unit, keep func(closure) string) (*
 	return candidate, nil
 }
 
+// cohortFresh reports whether a browser group holds a visual or measurement
+// row, which no cohort reuse may replay.
+func (p *cachePlanner) cohortFresh(unit *Unit) bool {
+	return slices.ContainsFunc(unit.RowBindings, func(binding RowBinding) bool {
+		row := p.in.row(binding.RowID)
+		return row.EvidenceClass == "visual" || row.EvidenceClass == "measurement" || strings.Contains(row.ResourceProfileID, "measurement")
+	})
+}
+
+// cohortOf is a browser group's cohort closure: its specs and the web build
+// its partition serves. An empty digest says the closure cannot be followed.
+func (p *cachePlanner) cohortOf(unit *Unit) (closure, error) {
+	var specs []string
+	artifact := ""
+	for _, binding := range unit.RowBindings {
+		specs = append(specs, p.in.row(binding.RowID).Selector.File)
+		for _, partition := range p.in.Browser.Partitions {
+			if slices.Contains(partition.SelectedRowIDs, binding.RowID) && partition.FrontendArtifactID != "" {
+				artifact = partition.FrontendArtifactID
+			}
+		}
+	}
+	// The registry's Playwright profile names the services a cohort's
+	// stack uses; a registry without one is judged by the Go rows' profile.
+	profile := p.profileFor(RunnerPlaywright)
+	if profile == nil {
+		profile = p.profileFor(RunnerGo)
+	}
+	if profile == nil {
+		return closure{}, errors.New("no cache profile runs Go rows")
+	}
+	return p.cohortClosure(unit, profile, dedupe(specs), artifact)
+}
+
 func (p *cachePlanner) cohortClosure(unit *Unit, profile *CacheProfile, specs []string, artifact string) (closure, error) {
 	set := p.newMembers(0)
 	externals := profile.UnitInputs.RunnerExternalImports
-	graph, ok, err := p.importGraph(append(slices.Clone(specs), playwrightConfiguration), externals, p.origin(originImportGraph, specs[0], ""), true)
+	graph, ok, err := p.importGraph(append(slices.Clone(specs), playwrightConfiguration), externals, p.origin(OriginImportGraph, specs[0], ""), true)
 	if err != nil || !ok {
 		return closure{}, err
 	}
@@ -427,6 +480,20 @@ func (p *cachePlanner) cohortClosure(unit *Unit, profile *CacheProfile, specs []
 		return closure{}, nil
 	}
 	set.merge(runner, p.origin(OriginRunner, browserGroupCLI, ""))
+	// The stack a cohort attaches to is the broker's resident, which no row
+	// declares: its server binary and the lifecycle the broker runs to start,
+	// reset and prove it, with the scripts that lifecycle declares (G116).
+	lifecycle, err := p.moduleClosure(browserLifecycleModule, externals)
+	if err != nil {
+		if errors.Is(err, errDeclaration) {
+			return closure{}, err
+		}
+		return closure{}, nil
+	}
+	set.merge(lifecycle, p.origin(OriginRunner, browserLifecycleModule, ""))
+	if _, err := p.binaryInputs(stackBinaries, set); err != nil {
+		return closure{}, nil
+	}
 	stack, err := p.packages.Closure(gopackages.Variant{}, cohortRunnerPackages, false)
 	if err != nil {
 		return closure{}, nil
@@ -451,10 +518,13 @@ func (p *cachePlanner) cohortClosure(unit *Unit, profile *CacheProfile, specs []
 	for _, manifest := range []string{"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"} {
 		p.under(manifest, set, p.origin(OriginPackageManager, manifest, ""))
 	}
+	// The renderer a cohort borrows is pinned, image and profile, in the
+	// renderer profile; what it renders is in the web bundle above.
+	p.under(rendererProfilePath, set, p.origin(OriginRunner, rendererProfilePath, ""))
 	if index, ok := p.index(estimatesPath); ok {
 		set.remove(index)
 	}
-	return p.digest("browser_cohort", metadata, set), nil
+	return p.digest(strategyBrowserCohort, metadata, set), nil
 }
 
 // webBundleInputs are the declared inputs of the web bundle that builds a
@@ -584,7 +654,7 @@ func (p *cachePlanner) importGraph(entries, externals []string, from originID, c
 		}
 		for _, index := range p.rangeOf(root + "/") {
 			if !strings.Contains(strings.TrimPrefix(p.source[index].Path, root+"/"), "/") {
-				set.add(index, p.origin(originWorkspaceConfig, root, ""))
+				set.add(index, p.origin(OriginWorkspaceConfig, root, ""))
 			}
 		}
 	}

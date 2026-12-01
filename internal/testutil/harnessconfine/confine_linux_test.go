@@ -220,3 +220,57 @@ func TestLauncherNeverStartsAnUnconfinedUnit(t *testing.T) {
 		}
 	})
 }
+
+// TestLauncherReadsItsListFromAFile covers a launch whose descriptor 3 is
+// another's, as a Node worker's IPC channel is (G115): the list comes from
+// the named file, and descriptor 3 reaches the command untouched.
+func TestLauncherReadsItsListFromAFile(t *testing.T) {
+	root, _ := checkout(t)
+	list := filepath.Join(t.TempDir(), "read-list")
+	if err := os.WriteFile(list, Boundary{Reads: []string{"keyed.txt"}}.Encode(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	channel, err := os.CreateTemp(t.TempDir(), "channel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer channel.Close()
+	if _, err := channel.WriteString("channel bytes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := channel.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	run := func(t *testing.T, script string, args ...string) (string, string, int) {
+		t.Helper()
+		cmd := exec.Command(os.Args[0], append(append([]string{"--root", root}, args...), "--", tool(t, "sh"), "-c", script)...)
+		cmd.Env = append(os.Environ(), launchEnvironment+"=1")
+		cmd.Dir = root
+		cmd.ExtraFiles = []*os.File{channel}
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err := cmd.Run()
+		if exit, ok := err.(*exec.ExitError); ok {
+			return stdout.String(), stderr.String(), exit.ExitCode()
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stdout.String(), stderr.String(), 0
+	}
+	stdout, stderr, code := run(t, "cat <&3; cat keyed.txt; cat other.txt 2>/dev/null || printf ' refused'", "--reads-from", list)
+	if code != 0 || stdout != "channel byteskeyed refused" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	for name, args := range map[string][]string{
+		"a relative list":  {"--reads-from", "read-list"},
+		"an absent list":   {"--reads-from", filepath.Join(t.TempDir(), "absent")},
+		"no list after it": {"--reads-from"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, stderr, code := run(t, "printf started", args...); code != FailureExit || !strings.HasPrefix(stderr, FailurePrefix) {
+				t.Fatalf("exit %d, stderr %q", code, stderr)
+			}
+		})
+	}
+}

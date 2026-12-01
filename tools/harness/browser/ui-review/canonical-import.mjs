@@ -73,7 +73,8 @@ export async function importCanonical(request) {
     const manifest = readJSON(containedFile(root, "run-manifest.json"), validateHarnessRunManifest.schemaID).value;
     if (manifest.run_id !== path.basename(root)) throw new ReviewFailure("invalid_artifact");
     const target = readJSON(containedFile(root, "browser-e2e-visual/browser-target-result.json"), validateBrowserTargetResult.schemaID).value;
-    if (target.target_id !== "browser-e2e-visual") throw new ReviewFailure("invalid_artifact");
+    // A visual group is never replayed: every group this imports launched.
+    if (target.target_id !== "browser-e2e-visual" || target.replayed_groups.length !== 0) throw new ReviewFailure("invalid_artifact");
     const reference = one((target.artifacts ?? []).filter((entry) => entry.kind === "frontend_visual_reconciliation"));
     const reconciliation = readJSON(containedFile(root, reference.ref), validateFrontendVisualReconciliation.schemaID, reference.sha256);
     const capture = one(reconciliation.value.capture_intents.filter((entry) => entry.capture_id === request.capture_id));

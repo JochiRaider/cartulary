@@ -11,8 +11,12 @@ import { executableRepositoryPaths } from "../test-catalog/index.mjs";
 // code refers to those names, never to the ID as a string, so a version bump
 // edits the schema and its registry entry and no code. This check refuses a
 // registered schema ID inside a string token of harness Go, JavaScript or
-// TypeScript code. Comments and regular expressions are not strings. Data
-// files keep their IDs: a JSON document names its own schema.
+// TypeScript code, where comments and regular expressions are not strings,
+// and anywhere in a harness shell script: shell has no tokens to tell apart,
+// and it asks cartulary_schema_id (contract/schema-id.sh) for an ID. Data
+// files keep their IDs: a JSON document names its own schema. The files are
+// the checkout's executable source, tracked or not, as the source snapshot
+// holds them, so a verdict never depends on what Git has staged (G122).
 
 // Harness code: the harness tools, its binaries and release evidence, test
 // support and scripts. Product generators (contract, protocol and catalog
@@ -24,6 +28,7 @@ const scope = [
 ];
 const goFiles = /\.go$/u;
 const scriptFiles = /\.(?:[cm]?js|[cm]?ts|tsx)$/u;
+const shellFiles = /\.(?:sh|bash)$/u;
 
 /**
  * The roots of the Go modules nested in the checkout: their code cannot
@@ -136,14 +141,21 @@ export function findSchemaIdentifierLiterals(root, { files = null } = {}) {
   const ids = registry.attachments.map((entry) => entry.schema_id).sort((a, b) => b.length - a.length);
   const generated = generatedPaths(root);
   const ts = createRequire(import.meta.url)("typescript");
-  const candidates = files ?? executableRepositoryPaths(root, { includes: scope });
+  const candidates = files ?? executableRepositoryPaths(root, { includes: scope, untracked: true });
   const nested = nestedGoModules(candidates);
   const findings = [];
   for (const file of candidates) {
-    if (generated(file) || file.includes("/testdata/") || !(goFiles.test(file) || scriptFiles.test(file))) continue;
+    if (generated(file) || file.includes("/testdata/") || !(goFiles.test(file) || scriptFiles.test(file) || shellFiles.test(file))) continue;
     if (goFiles.test(file) && nested.some((module) => file.startsWith(`${module}/`))) continue;
     const source = readFileSync(path.join(root, file), "utf8");
     if (!ids.some((id) => source.includes(id))) continue;
+    if (shellFiles.test(file)) {
+      source.split("\n").forEach((text, index) => {
+        const id = ids.find((candidate) => text.includes(candidate));
+        if (id) findings.push(`${file}:${index + 1} ${id}`);
+      });
+      continue;
+    }
     const strings = goFiles.test(file) ? goStrings(source) : scriptStrings(ts, file, source);
     for (const { offset, text } of strings) {
       const id = ids.find((candidate) => text.includes(candidate));
@@ -161,7 +173,7 @@ export function findValidationStyleViolations(root, { files = null } = {}) {
   const generated = generatedPaths(root);
   const ts = createRequire(import.meta.url)("typescript");
   const findings = [];
-  for (const file of files ?? executableRepositoryPaths(root, { includes: scope })) {
+  for (const file of files ?? executableRepositoryPaths(root, { includes: scope, untracked: true })) {
     if (generated(file) || file.includes("/testdata/") || !scriptFiles.test(file)) continue;
     const source = readFileSync(path.join(root, file), "utf8");
     if (!/validateSchema|index\.mjs/u.test(source)) continue;
@@ -170,9 +182,93 @@ export function findValidationStyleViolations(root, { files = null } = {}) {
   return findings;
 }
 
+// Vitest is reached through one adapter (G128): only modules under
+// adapterDirectory name Vitest's Node API or worker interface, so a Vitest
+// release is adopted there and nowhere else.
+const adapterDirectory = "tools/harness/execution/vitest/";
+// Built from parts, so this rule does not find its own definition.
+const vitestEntries = new Set(["node", "worker"].map((entry) => `vitest/${entry}`));
+
 /**
- * Throw when harness code writes a registered schema ID as a string, or
- * breaks the validation style.
+ * Harness scripts outside the Vitest adapter that name Vitest's Node API or
+ * worker interface, as `<file>:<line> <entry>` in file order.
+ */
+export function findVitestBoundaryViolations(root, { files = null } = {}) {
+  const generated = generatedPaths(root);
+  const ts = createRequire(import.meta.url)("typescript");
+  const findings = [];
+  for (const file of files ?? executableRepositoryPaths(root, { includes: scope, untracked: true })) {
+    if (generated(file) || file.startsWith(adapterDirectory) || !scriptFiles.test(file)) continue;
+    const source = readFileSync(path.join(root, file), "utf8");
+    if (![...vitestEntries].some((entry) => source.includes(entry))) continue;
+    for (const { offset, text } of scriptStrings(ts, file, source)) {
+      const entry = text.slice(1, -1);
+      if (vitestEntries.has(entry)) findings.push(`${file}:${source.slice(0, offset).split("\n").length} ${entry}`);
+    }
+  }
+  return findings;
+}
+
+// One builder per document family (G131): a test that needs a harness
+// document builds it through its family's builder, so a field a schema adds is
+// given in one place. A family's documents are written by hand, as an object
+// literal whose schema_id is a generated validator's schemaID, in one test or
+// test-support module at most.
+const testModules = /\/tests\/|\/test-support\/|\/test-[^/]*$|\.test\.|fixture/u;
+
+/** The families each module builds by hand: the validator modules its literals name. */
+export function handBuiltFamilies(ts, file, source) {
+  const kind = /\.(?:[cm]?ts|tsx)$/u.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
+  const validators = new Map();
+  for (const statement of parsed.statements) {
+    if (ts.isImportDeclaration(statement) && statement.moduleSpecifier.text.includes("schema-validators/") && statement.importClause?.name) {
+      validators.set(statement.importClause.name.text, path.posix.basename(statement.moduleSpecifier.text).replace(/^validateCartulary|\.cjs$/gu, ""));
+    }
+  }
+  const families = new Set();
+  const visit = (node) => {
+    // A builder module's `document(validateX)` builds family X.
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "document" && node.arguments.length === 1 &&
+      ts.isIdentifier(node.arguments[0]) && validators.has(node.arguments[0].text)) {
+      families.add(validators.get(node.arguments[0].text));
+    }
+    if (ts.isPropertyAssignment(node) && node.name.getText(parsed) === "schema_id" && ts.isObjectLiteralExpression(node.parent) &&
+      ts.isPropertyAccessExpression(node.initializer) && node.initializer.name.text === "schemaID" &&
+      ts.isIdentifier(node.initializer.expression) && validators.has(node.initializer.expression.text)) {
+      families.add(validators.get(node.initializer.expression.text));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  return families;
+}
+
+/**
+ * The document families harness test code builds by hand in more than one
+ * module, as `<family>: <module>, <module>` findings.
+ */
+export function findHandBuiltDocuments(root, { files = null } = {}) {
+  const generated = generatedPaths(root);
+  const ts = createRequire(import.meta.url)("typescript");
+  const builders = new Map();
+  for (const file of files ?? executableRepositoryPaths(root, { includes: scope, untracked: true })) {
+    if (generated(file) || !scriptFiles.test(file) || !testModules.test(file)) continue;
+    const source = readFileSync(path.join(root, file), "utf8");
+    if (!source.includes(".schemaID")) continue;
+    for (const family of handBuiltFamilies(ts, file, source)) {
+      if (!builders.has(family)) builders.set(family, new Set());
+      builders.get(family).add(file);
+    }
+  }
+  return [...builders].filter(([, modules]) => modules.size > 1).sort(([a], [b]) => a.localeCompare(b))
+    .map(([family, modules]) => `${family}: ${[...modules].sort().join(", ")}`);
+}
+
+/**
+ * Throw when harness code writes a registered schema ID as a string, breaks
+ * the validation style, reaches Vitest outside its adapter, or builds one
+ * document family by hand in more than one test module.
  */
 export function validateSchemaIdentifierLiterals(root) {
   const findings = findSchemaIdentifierLiterals(root);
@@ -181,4 +277,8 @@ export function validateSchemaIdentifierLiterals(root) {
   }
   const style = findValidationStyleViolations(root);
   if (style.length > 0) throw new Error(`harness validation style: ${style.join("; ")}`);
+  const vitest = findVitestBoundaryViolations(root);
+  if (vitest.length > 0) throw new Error(`Vitest reached outside ${adapterDirectory}; take it from the adapter: ${vitest.join("; ")}`);
+  const documents = findHandBuiltDocuments(root);
+  if (documents.length > 0) throw new Error(`harness documents built by hand in more than one test module (give the family one builder and call it): ${documents.join("; ")}`);
 }

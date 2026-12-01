@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.harness_work_graph.v12",
+  "$id": "cartulary.harness_work_graph.v13",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.harness_work_graph.v12"
+      "const": "cartulary.harness_work_graph.v13"
     },
     "units": {
       "type": "array",
@@ -219,7 +219,7 @@
           }
         },
         "row_bindings": {
-          "description": "The catalog rows whose evidence the unit produces. A binding states what its row selects in the unit, in its runner's terms, so a row runner takes its rows from the plan and reads no catalog: a Go row's exact top-level tests, a Vitest row's project, file and exact full titles, a shell row's one operation. A Playwright binding states none: a browser group is never reused and takes its selection from the catalog.",
+          "description": "The catalog rows whose evidence the unit produces. A binding states what its row selects in the unit, in its runner's terms, so a row runner takes its rows from the plan and reads no catalog: a Go row's exact top-level tests, a Vitest or Playwright row's project, file and exact full titles (and, for a Playwright row that has them, the scenario of each title), a shell row's one operation.",
           "type": "array",
           "maxItems": 16384,
           "items": {
@@ -258,6 +258,17 @@
               },
               "file": {
                 "$ref": "cartulary.test_catalog_defs.v1#/$defs/repo_path"
+              },
+              "scenario_ids": {
+                "description": "The scenario of each title, by position, for a Playwright row whose selector names them.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 4096,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
               }
             },
             "allOf": [
@@ -280,7 +291,8 @@
                       }
                     },
                     "project_id": false,
-                    "file": false
+                    "file": false,
+                    "scenario_ids": false
                   }
                 }
               },
@@ -297,7 +309,10 @@
                     "selectors",
                     "project_id",
                     "file"
-                  ]
+                  ],
+                  "properties": {
+                    "scenario_ids": false
+                  }
                 }
               },
               {
@@ -320,7 +335,8 @@
                       }
                     },
                     "project_id": false,
-                    "file": false
+                    "file": false,
+                    "scenario_ids": false
                   }
                 }
               },
@@ -333,11 +349,11 @@
                   }
                 },
                 "then": {
-                  "properties": {
-                    "selectors": false,
-                    "project_id": false,
-                    "file": false
-                  }
+                  "required": [
+                    "selectors",
+                    "project_id",
+                    "file"
+                  ]
                 }
               }
             ]

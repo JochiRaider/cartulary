@@ -3,7 +3,10 @@
 package harnessplan
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -139,7 +142,9 @@ func TestCacheImpact(t *testing.T) {
 				t.Fatalf("%s: longest = %+v", set.Label, set.Longest)
 			}
 		}
-		if !slices.Equal(classes, []string{ClassProduct, ClassProduct, ClassHarness, ClassNone}) {
+		// The shared file reaches the product unit only through a directive:
+		// reading a file is not owning it, so that change-set is the harness's.
+		if !slices.Equal(classes, []string{ClassProduct, ClassHarness, ClassHarness, ClassNone}) {
 			t.Fatalf("classes = %v", classes)
 		}
 		// The directive alone brings the shared file to the heavy unit, so
@@ -170,8 +175,26 @@ func TestCacheImpact(t *testing.T) {
 			t.Fatalf("candidates of an outside change = %+v", got)
 		}
 		summary := report.Summary
-		if summary.None+summary.Harness+summary.Product != summary.ChangeSets || summary.Product != 2 || summary.ProductDistribution.ChangeSets != 2 {
+		if summary.None+summary.Harness+summary.Product != summary.ChangeSets || summary.Product != 1 || summary.ProductDistribution.ChangeSets != 1 {
 			t.Fatalf("class totals = %+v", summary)
+		}
+		// The drivers are the product change-set's origins with their work
+		// (G125); the harness change-set's directive is not among them.
+		if len(summary.Drivers) != len(report.ChangeSets[0].Origins) || summary.DriversOmitted != 0 {
+			t.Fatalf("drivers = %+v, product origins %+v", summary.Drivers, report.ChangeSets[0].Origins)
+		}
+		for _, origin := range report.ChangeSets[0].Origins {
+			if !slices.Contains(summary.Drivers, ImpactDriver{Origin: origin.Origin, ChangeSets: 1, WorkMS: origin.EstimatedWorkMS, ExclusiveWorkMS: origin.ExclusiveWorkMS}) {
+				t.Fatalf("drivers %+v lack %+v", summary.Drivers, origin)
+			}
+		}
+		if slices.ContainsFunc(summary.Drivers, func(driver ImpactDriver) bool { return driver.Origin == declared }) {
+			t.Fatal("a harness change-set's origin counted as a driver")
+		}
+		if !slices.IsSortedFunc(summary.Drivers, func(a, b ImpactDriver) int {
+			return cmp.Or(cmp.Compare(b.ExclusiveWorkMS, a.ExclusiveWorkMS), cmp.Compare(b.WorkMS, a.WorkMS))
+		}) {
+			t.Fatalf("drivers are not heaviest first: %+v", summary.Drivers)
 		}
 		// Per row, the one-row change and the shared file each re-run the
 		// first row and the overhead, 4000 of 5000; the light change re-runs
@@ -183,6 +206,55 @@ func TestCacheImpact(t *testing.T) {
 		// reusable, so it leaves the kind reusing all it could.
 		if got := summary.Candidates[3]; got.ReusingAll != 4 || got.Affected != 0 {
 			t.Fatalf("operation summary = %+v", got)
+		}
+	})
+
+	t.Run("a change-set is product when it touches source a product owner holds for itself", func(t *testing.T) {
+		// The product unit selects package a, declares fixtures/case and holds
+		// the module manifest: its owner owns them. Package a carries a
+		// directive for the catalog, its runner brings tools/run.mjs, and it
+		// imports package support, which only the harness unit selects: it
+		// reads or runs them and owns none of them.
+		owned := &Plan{
+			Graph: &Graph{Units: map[string]*Unit{"row:p": {ID: "row:p", EstimatedWorkMS: 3000}, "row:h": {ID: "row:h", EstimatedWorkMS: 1000}}},
+			SourceInputs: []SourceInput{{Path: "a/p.go"}, {Path: "fixtures/case/in.json"}, {Path: "go.mod"}, {Path: "support/s.go"},
+				{Path: "tools/run.mjs"}, {Path: "tools/test_families/harness.x.json"}},
+			Cache:       []CacheFact{{UnitID: "row:h", Eligible: true, DependencyDigest: text("sha256:h")}, {UnitID: "row:p", Eligible: true, DependencyDigest: text("sha256:p")}},
+			CacheInputs: map[string][]int{"sha256:p": {0, 1, 2, 3, 4, 5}, "sha256:h": {3}},
+			CacheOrigins: map[string]ClosureOrigins{
+				"sha256:p": {Origins: []Origin{
+					{Kind: OriginSelectedPackage, Path: "a"}, {Kind: OriginFixtureRoot, Path: "fixtures/case"},
+					{Kind: OriginModuleFiles, Path: "."}, {Kind: OriginImportedPackage, Path: "support"},
+					{Kind: OriginRunner, Path: "tools/run.mjs"}, {Kind: OriginReadsDirective, Path: "tools/test_families", File: "a/p.go"},
+				}, Runs: [][2]int{{0, 1}, {1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}}},
+				"sha256:h": {Origins: []Origin{{Kind: OriginSelectedPackage, Path: "support"}}, Runs: [][2]int{{0, 1}}},
+			},
+		}
+		analysis := &ImpactAnalysis{Product: map[string]bool{"row:p": true}, Contributors: map[string]map[int][]Origin{}, CandidateInputs: map[string][]int{}}
+		classOf := func(analysis *ImpactAnalysis, paths ...string) string {
+			t.Helper()
+			return owned.Impact("check", []ChangeSet{{Label: paths[0], Paths: paths}}, analysis).ChangeSets[0].Class
+		}
+		for path, want := range map[string]string{
+			"a/p.go":                             ClassProduct, // the package its rows select
+			"fixtures/case/in.json":              ClassProduct, // the fixture root its rows declare
+			"go.mod":                             ClassProduct, // the module manifest it builds from
+			"support/s.go":                       ClassHarness, // shared test support its rows do not select
+			"tools/test_families/harness.x.json": ClassHarness, // read through its own code's directive
+			"tools/run.mjs":                      ClassHarness, // its runner
+			"notes/guide.md":                     ClassNone,
+		} {
+			if got := classOf(analysis, path); got != want {
+				t.Errorf("%s: class %s, want %s", path, got, want)
+			}
+		}
+		// A file a later contributor brings through an owned origin is owned.
+		analysis.Contributors["sha256:p"] = map[int][]Origin{4: {{Kind: OriginSelectedPackage, Path: "tools"}}}
+		if got := classOf(analysis, "tools/run.mjs"); got != ClassProduct {
+			t.Fatalf("a runner file the unit also selects: class %s", got)
+		}
+		if got := classOf(analysis, "support/s.go", "tools/run.mjs"); got != ClassProduct {
+			t.Fatalf("a change-set with one owned file: class %s", got)
 		}
 	})
 
@@ -249,6 +321,10 @@ func TestCacheImpact(t *testing.T) {
 			SourceInputs: []SourceInput{{Path: "a/one.go"}, {Path: "b/two.go"}, {Path: "c/three.go"}},
 			Cache:        []CacheFact{{UnitID: "row:a", Eligible: true, DependencyDigest: text("sha256:a")}, {UnitID: "row:b", Eligible: true, DependencyDigest: text("sha256:b")}},
 			CacheInputs:  map[string][]int{"sha256:a": {0}, "sha256:b": {1, 2}},
+			CacheOrigins: map[string]ClosureOrigins{
+				"sha256:a": {Origins: []Origin{{Kind: OriginSelectedPackage, Path: "a"}}, Runs: [][2]int{{0, 1}}},
+				"sha256:b": {Origins: []Origin{{Kind: OriginSelectedPackage, Path: "b"}}, Runs: [][2]int{{0, 2}}},
+			},
 		}
 		window, err := windowed.ImpactWindow(root, "check", 1, nil)
 		if err != nil || window.Window == nil || *window.Window != (ImpactWindow{ProductChangeSets: 1, Commits: 2}) || len(window.ChangeSets) != 2 ||
@@ -285,6 +361,56 @@ func TestCacheImpact(t *testing.T) {
 		}
 		if _, err := FileChangeSet(root, "absent.txt"); !errors.Is(err, ErrSelection) {
 			t.Fatalf("absent INPUT: %v", err)
+		}
+
+		// Reading change-sets writes nothing in the checkout: every file
+		// beside Git's own directory keeps its bytes, mode and times, and no
+		// file appears or goes.
+		checkout := func() map[string]string {
+			t.Helper()
+			state := map[string]string{}
+			err := filepath.WalkDir(root, func(name string, entry os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if entry.IsDir() && entry.Name() == ".git" {
+					return filepath.SkipDir
+				}
+				info, err := entry.Info()
+				if err != nil {
+					return err
+				}
+				content := ""
+				if info.Mode().IsRegular() {
+					data, err := os.ReadFile(name)
+					if err != nil {
+						return err
+					}
+					content = string(data)
+				}
+				state[name] = fmt.Sprintf("%v %d %d %q", info.Mode(), info.Size(), info.ModTime().UnixNano(), content)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return state
+		}
+		before := checkout()
+		if _, err := WorktreeChangeSet(root); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RangeChangeSets(root, "HEAD~2..HEAD"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := windowed.ImpactWindow(root, "check", 5, nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := FileChangeSet(root, "paths.txt"); err != nil {
+			t.Fatal(err)
+		}
+		if after := checkout(); !maps.Equal(after, before) {
+			t.Fatalf("reading change-sets changed the checkout:\nbefore %v\nafter  %v", before, after)
 		}
 	})
 }

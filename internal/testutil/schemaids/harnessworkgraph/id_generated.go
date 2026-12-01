@@ -4,4 +4,4 @@
 package harnessworkgraph
 
 // ID is the schema's current ID.
-const ID = "cartulary.harness_work_graph.v12"
+const ID = "cartulary.harness_work_graph.v13"

@@ -40,7 +40,8 @@
       "postgres_isolation": "exclusive",
       "runtime_binary_ids": [
         "operator"
-      ]
+      ],
+      "reuse_exception": "whole_repository"
     },
     {
       "row_id": "module.recovery.browser.ir_restored_investigation",
@@ -88,7 +89,8 @@
       ],
       "fixture_input_roots": [
         "fixtures/network-flow/NF-FIX-001-cisco-sna-minimal"
-      ]
+      ],
+      "reuse_exception": "whole_repository"
     },
     {
       "row_id": "module.recovery.browser.ir_transferred_investigation",
@@ -136,7 +138,8 @@
       ],
       "fixture_input_roots": [
         "fixtures/network-flow/NF-FIX-001-cisco-sna-minimal"
-      ]
+      ],
+      "reuse_exception": "whole_repository"
     },
     {
       "row_id": "module.recovery.integration.attack_production_recovery",

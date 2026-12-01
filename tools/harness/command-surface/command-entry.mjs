@@ -21,6 +21,7 @@ import { inputSourcesEnvironment, runContextEnvironment } from "../contract/run-
 import { operationArgv, operationBindingNames, readOperationOwner } from "../execution/operations.mjs";
 import { childEnvironment } from "../runtime/child-environment.mjs";
 import { producerBindings, producerInvocation, readProducerRegistry, splitProducedPrerequisites } from "../execution/producers.mjs";
+import { goRunnerBuildContext } from "../test-catalog/go-build-context.mjs";
 import {
   canonicalInputPaths, defaultTaskSurfaceManifestPath, entryRecipeFamily, graphForwardedInputNames, machineStateNames, publicMakeInputNames,
   requiresLiteralMakeTransport, stepForwardedInputNames, toolInputNames,
@@ -118,15 +119,27 @@ export function graphLaunch(target, env, { manifest, root = repositoryRoot }) {
   return { command: env.HARNESS_RUNTIME_BIN, args: ["graph", ...selection], env: launch, recipe };
 }
 
+// pinnedGoEnvironment is the one Go environment every Go command runs under
+// (TH-HARNESS Section 3.3): the toolchain pins' Go settings, the pinned
+// toolchain and the cryptographic module. A direct entry gives it to its
+// child as the graph gives it to every unit, so a caller's own GOFLAGS,
+// GOWORK, CGO_ENABLED or environment file never changes what a Go command
+// builds (G124).
+export function pinnedGoEnvironment(root = repositoryRoot) {
+  return { ...goRunnerBuildContext(root).environment };
+}
+
 // childEnvironmentArgs are the `env` arguments that give a step's child the
 // environment its recipe gave it: no public input, then the machine state,
-// the forwarded inputs with their origins and the recipe's own variables.
+// the pinned Go environment, the forwarded inputs with their origins and the
+// recipe's own variables.
 function childEnvironmentArgs(manifest, entry, recipe, env, root) {
   const sources = parseSources(env.CARTULARY_MAKE_INPUT_SOURCES);
   const forwarded = stepForwardedInputNames(entry);
   return [
     ...publicMakeInputNames(manifest).flatMap((name) => ["-u", name]),
     ...machineStateNames.map((name) => `${name}=${env[name] ?? ""}`),
+    ...Object.entries(pinnedGoEnvironment(root)).map(([name, value]) => `${name}=${value}`),
     ...forwarded.map((name) => `${name}=${forwardedValue(name, env, root)}`),
     ...(forwarded.length > 0 ? Object.entries(originsOf(forwarded, sources)).map(([name, value]) => `${name}=${value}`) : []),
     ...Object.entries(recipe.env ?? {}).map(([name, value]) => `${name}=${expandMakeValue(value, env, root)}`),
@@ -270,7 +283,10 @@ export async function runCommandEntry(target, inherited = process.env, root = re
   if (produced !== 0) return produced;
   if (family === "bootstrap") {
     const operation = bootstrapOperation(target, env, { manifest });
-    const status = await run(env.NODE_BIN || process.execPath, [path.join(root, "tools/harness/execution/operation-runner-cli.mjs"), "--report", operation], env);
+    // Bootstrap's operations run Go under the pinned environment too; how to
+    // reach the network stays the caller's (install-go-dependencies.sh).
+    const status = await run(env.NODE_BIN || process.execPath, [path.join(root, "tools/harness/execution/operation-runner-cli.mjs"), "--report", operation],
+      { ...env, ...pinnedGoEnvironment(root) });
     return status === 0 ? targetSummary(target, "pass", env, root) : status;
   }
   const invocation = { graph: graphLaunch, step: stepInvocation, tool: toolInvocation }[family](target, env, { manifest, root });

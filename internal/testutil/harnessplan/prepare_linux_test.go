@@ -219,7 +219,10 @@ func TestPlanPreparation(t *testing.T) {
 			t.Fatalf("%d of %d Vitest files have a closure under a quarter of their unit's", narrower, files)
 		}
 		// An origin's exclusive cost is what leaving it out of every closure
-		// would spare, as a planner that leaves the directive out finds.
+		// would spare, as a planner that leaves the directive out finds: the
+		// units none of whose items would then hold the changed file, with
+		// the work of the items that hold it now (G115).
+		index := plan.impactIndex(analysis)
 		p := newCachePlanner(root, plan.planning.in, plan.SourceInputs, plan.planning.context, plan.planning.memoize)
 		declared, err := p.directives()
 		if err != nil {
@@ -241,17 +244,31 @@ func TestPlanPreparation(t *testing.T) {
 			variant := p.without(directive)
 			var spared int
 			var work int64
-			for _, unit := range plan.Graph.Sorted() {
-				if closures[unit.ID] == nil || !closures[unit.ID][changed] {
+			for ordinal, unitID := range index.eligible {
+				holding := map[int]bool{}
+				for position, digest := range index.itemDigests[ordinal] {
+					if slices.Contains(plan.CacheInputs[digest], changed) {
+						holding[position] = true
+					}
+				}
+				if len(holding) == 0 {
 					continue
 				}
-				fact, found, err := variant.fact(unit)
+				fact, found, err := variant.fact(plan.Graph.Units[unitID])
 				if err != nil || !fact.Eligible {
-					t.Fatalf("%s without %+v: %v", unit.ID, directive, err)
+					t.Fatalf("%s without %+v: %v", unitID, directive, err)
 				}
-				if !slices.Contains(found.indices, changed) {
+				still := false
+				for _, item := range fact.Items {
+					indices := found.indices
+					if item.DependencyDigest != found.digest {
+						indices = variant.itemClosures[item.DependencyDigest].indices
+					}
+					still = still || slices.Contains(indices, changed)
+				}
+				if !still {
 					spared++
-					work += unit.EstimatedWorkMS
+					work += index.rerunWork(ordinal, holding)
 				}
 			}
 			if got := report.ChangeSets[0].Origins[listed]; got.ExclusiveUnits != spared || got.ExclusiveWorkMS != work {
@@ -530,7 +547,10 @@ func TestPlanPreparation(t *testing.T) {
 					if unit.FixtureLease != "browser_stack" || unit.RendererRequirement == "" || unit.AffinityKey == "" || unit.FailurePolicy.BlockDescendants {
 						t.Fatalf("%s group %s = %+v", suite, id, unit)
 					}
-					if unit.Command.Args[len(unit.Command.Args)-2] != "--rows" || !slices.ContainsFunc(unit.Residents, func(r Resident) bool { return strings.HasPrefix(r.Key, "stack:") }) {
+					// Its rows are its bindings, with their selection, never
+					// its command's (TH-HARNESS-REQ-807).
+					if len(unit.RowBindings) == 0 || slices.ContainsFunc(unit.RowBindings, func(b RowBinding) bool { return len(b.Selectors) == 0 || b.File == "" || b.ProjectID == "" }) ||
+						slices.Contains(unit.Command.Args, "--rows") || !slices.ContainsFunc(unit.Residents, func(r Resident) bool { return strings.HasPrefix(r.Key, "stack:") }) {
 						t.Fatalf("%s group %s lacks its rows or stack: %v %v", suite, id, unit.Command.Args, unit.Residents)
 					}
 					if !slices.Contains(unit.ExclusiveLocks, "host_activity") && unit.Claims[BrowserLaneResource] != 1 {
@@ -648,9 +668,10 @@ func TestPlanPreparation(t *testing.T) {
 			t.Fatal("no row of the row exception's owner kept a narrow key")
 		}
 		// A reads directive beside the reading code keys what it names: the
-		// extensions tests read the test catalog, and the shared fixtures
-		// helper declares its directory for every unit that compiles it.
-		declared, err := Prepare(root, command(map[string]string{"OWNER": "module.extensions", "ROWS": "module.extensions.static.behavior_routing_e80c9e3dc7", cacheModeInput: "normal"}), now, 42)
+		// pack format tests declare the fixtures they open, and every row of
+		// the package holds them. No product test reads the test catalog
+		// (TH-HARNESS-REQ-807), so its key holds no catalog file.
+		declared, err := Prepare(root, command(map[string]string{"OWNER": "module.reference_data", "ROWS": "module.reference_data.unit.canonical_fixture_manifests", cacheModeInput: "normal"}), now, 42)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -661,9 +682,12 @@ func TestPlanPreparation(t *testing.T) {
 			held := map[string]bool{}
 			for _, index := range declared.CacheInputs[*declared.Cache[i].DependencyDigest] {
 				held[declared.SourceInputs[index].Path] = true
+				if namesCatalog("internal/modules", declared.SourceInputs[index].Path) {
+					t.Fatalf("a product unit's key holds the catalog file %s", declared.SourceInputs[index].Path)
+				}
 			}
-			if *declared.Cache[i].DependencyStrategy != strategyGoPackages || !held["tools/test_families/module.imports.json"] {
-				t.Fatalf("the declared catalog is not in the key: %+v", declared.Cache[i])
+			if *declared.Cache[i].DependencyStrategy != strategyGoPackages || !held["contracts/reference-pack-fixtures/fixtures/tuf.v1.json"] {
+				t.Fatalf("the declared fixture is not in the key: %+v", declared.Cache[i])
 			}
 		}
 		// A Vitest unit is keyed on its workspaces and its runner. The runner
@@ -797,6 +821,43 @@ func TestPlanPreparation(t *testing.T) {
 		if narrow < 250 {
 			t.Fatalf("only %d units of ci have a narrow key", narrow)
 		}
+		// G116: a browser cohort is reusable, confined, and keyed on its own
+		// specs, the stack it attaches to (the server's code, the broker's
+		// lifecycle and the scripts it declares) and the renderer profile;
+		// not on another cohort's spec, which the web bundle no longer
+		// declares as an input.
+		cohorts := 0
+		for i, unit := range plan.Graph.Sorted() {
+			if !strings.HasPrefix(unit.ID, "browser_group:") || *plan.Cache[i].DependencyStrategy != strategyBrowserCohort {
+				continue
+			}
+			cohorts++
+			if _, confined := plan.ReadBoundary.Units[unit.ID]; !confined {
+				t.Errorf("cohort %s runs outside the read boundary", unit.ID)
+			}
+			held := map[string]bool{}
+			for _, index := range plan.CacheInputs[*plan.Cache[i].DependencyDigest] {
+				held[plan.SourceInputs[index].Path] = true
+			}
+			own := map[string]bool{}
+			for _, binding := range unit.RowBindings {
+				own[binding.File] = true
+			}
+			for _, required := range []string{"cmd/server/main.go", "internal/app/server/server.go", browserLifecycleModule, "tools/harness/browser/start-web-e2e.sh", rendererProfilePath, browserBatchPath, "apps/web/e2e/global-setup.ts"} {
+				if !held[required] {
+					t.Errorf("cohort %s's key lacks %s", unit.ID, required)
+				}
+			}
+			for path := range held {
+				if strings.HasPrefix(path, "apps/web/e2e/") && strings.HasSuffix(path, ".spec.ts") && !own[path] {
+					t.Errorf("cohort %s's key holds another cohort's spec %s", unit.ID, path)
+					break
+				}
+			}
+		}
+		if cohorts < 20 {
+			t.Fatalf("only %d browser cohorts of ci have a cohort key", cohorts)
+		}
 	})
 
 	t.Run("a Vitest unit's key holds the validators its modules import, not the registry of all of them", func(t *testing.T) {
@@ -911,6 +972,58 @@ func TestPlanPreparation(t *testing.T) {
 		}
 		if _, planned := diagnostic.Graph.Units["operation:"+inventory]; !planned || diagnostic.Manifest.ReadBoundary != "off" || len(diagnostic.ReadBoundary.Units) != 0 {
 			t.Fatalf("the diagnostic run of an operation: boundary %s, %d confined units", diagnostic.Manifest.ReadBoundary, len(diagnostic.ReadBoundary.Units))
+		}
+	})
+
+	t.Run("a self-sandboxing operation is keyed on what it declares and held by its sandbox's list", func(t *testing.T) {
+		// G120: the reference-pack runtime check builds a bwrap sandbox, which
+		// the kernel refuses inside the boundary. It runs unconfined, keyed on
+		// its registered roots and the closures of the scripts and packages
+		// its profile names, and the runtime holds its sandbox's list to that.
+		const check = "operation:harness.reference_pack_runtime_boundary"
+		plan, err := Prepare(root, command(map[string]string{"OPERATION": "harness.reference_pack_runtime_boundary", cacheModeInput: "normal"}), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fact := plan.Cache[slices.IndexFunc(plan.Cache, func(fact CacheFact) bool { return fact.UnitID == check })]
+		if !fact.Eligible || *fact.ProfileID != "reference_pack_application" || *fact.DependencyStrategy != strategyBroad {
+			t.Fatalf("fact %+v", fact)
+		}
+		if _, confined := plan.ReadBoundary.Units[check]; confined {
+			t.Fatal("a self-sandboxing operation runs inside the boundary")
+		}
+		reads, attested := plan.ReadBoundary.Attested[check]
+		if !attested {
+			t.Fatal("the operation is not attested")
+		}
+		closure := map[string]bool{}
+		for _, index := range reads.Sources {
+			closure[plan.SourceInputs[index].Path] = true
+		}
+		// The server embeds the generated web assets, so what they are
+		// generated from is in the key, and their directory, which no
+		// snapshot holds, is what the sandbox may bind besides.
+		for _, path := range []string{"cmd/server/main.go", "internal/app/server/server.go", "tools/contractgen/main.go", "contracts/index.json",
+			"tools/reference-pack-modules/application-isolation.mjs", "tools/harness/test-catalog/go-build-context.mjs", "go.sum", "apps/web/package.json"} {
+			if !closure[path] {
+				t.Errorf("the closure leaves out %s", path)
+			}
+		}
+		for _, path := range []string{"tools/harness/browser/index.mjs", "internal/testutil/harnessplan/plan.go", "tools/harness/test-support/documents.mjs"} {
+			if closure[path] {
+				t.Errorf("the closure holds %s", path)
+			}
+		}
+		if !slices.ContainsFunc(reads.Generated, func(directory string) bool { return strings.Contains(directory, "webassets") }) {
+			t.Fatalf("generated directories %v", reads.Generated)
+		}
+		// Off, the plan keeps no key, and still holds the operation to its list.
+		off, err := Prepare(root, command(map[string]string{"OPERATION": "harness.reference_pack_runtime_boundary"}), now, 42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(off.ReadBoundary.Attested[check].Sources, reads.Sources) || !slices.Equal(off.ReadBoundary.Attested[check].Generated, reads.Generated) {
+			t.Fatal("the attested closure depends on the cache mode")
 		}
 	})
 

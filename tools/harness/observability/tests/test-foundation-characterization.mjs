@@ -23,9 +23,9 @@ import { readExecutionIndex } from "../execution-reader.mjs";
 import { instrumentationPolicy } from "../instrumentation-policy.mjs";
 import { activityTiming, beginActivity } from "../../runtime/local-activity.mjs";
 import validateHarnessResourceSample from "../../contract/generated/schema-validators/validateCartularyHarnessResourceSample.cjs";
-import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
 import validateHarnessFixtureLease from "../../contract/generated/schema-validators/validateCartularyHarnessFixtureLease.cjs";
 import validateHarnessInstrumentationDefs from "../../contract/generated/schema-validators/validateCartularyHarnessInstrumentationDefs.cjs";
+import { harnessResourceSample, harnessUnitEvent } from "../../test-support/documents.mjs";
 
 
 test("URL redaction removes complete userinfo and preserves unrelated URL components", () => {
@@ -158,10 +158,9 @@ test("canonical phases retain incomplete ends and reject the 129th start", async
   const root = temporary(t), file = path.join(root, "events.ndjson");
   const entries = [{ event: "queued", unit_kind: "runner", row_ids: [], status: "pending" }];
   for (let i = 1; i <= 128; i++) entries.push({ event: "phase_started", interval_id: `phase:${i}`, phase: "runner" });
-  const publish = () => writeFileSync(file, entries.map((entry, i) => JSON.stringify({
-    schema_id: validateHarnessUnitEvent.schemaID, seq: i + 1, monotonic_ms: i,
+  const publish = () => writeFileSync(file, entries.map((entry, i) => JSON.stringify(harnessUnitEvent({ seq: i + 1, monotonic_ms: i,
     unit_id: "a", status: "running", needs: [], resource_claims: {}, service_dependencies: [], ...entry,
-  })).join("\n") + "\n");
+  }))).join("\n") + "\n");
   publish();
   const facts = await reduceCanonicalUnitIntervals(file);
   assert.equal(facts.phases.size, 128);
@@ -172,9 +171,9 @@ test("canonical phases retain incomplete ends and reject the 129th start", async
 });
 
 test("sample acceptance preserves nullable availability and closed vocabulary", () => {
-  const sample = { schema_id: validateHarnessResourceSample.schemaID, seq: 1, elapsed_ms: 0,
+  const sample = harnessResourceSample({ seq: 1, elapsed_ms: 0,
     segment: 0, scope: "process", scope_ref: "process:1", identity_digest: null,
-    availability: "available", metrics: {} };
+    availability: "available", metrics: {} });
   for (const availability of ["available", "unsupported", "permission_denied", "not_observed", "process_gone", "counter_reset", "paused_measurement", "truncated", "collector_failed"]) {
     const value = { ...sample, metrics: { cpu_user_us: { value: availability === "available" ? 0 : null, availability } } };
     validateSchemaSync(sample.schema_id, value);

@@ -68,6 +68,7 @@ else
   author-test-row-id \
   target-plan \
   cache-impact \
+  test-affected \
   reads-audit \
   cache-probe \
   explain-run \
@@ -212,6 +213,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'                                      TARGET=backend-unit explain backend Go execution families; use explain-target for Make targets' \
 	'  make cache-impact' \
 	'                                      WINDOW=100 | RANGE=<revision>..<revision> list the cached units a change would re-run' \
+	'  make test-affected' \
+	'                                      [TARGET=check|ci] [CHANGES=<paths-file>] list the work a change affects; make test-slice AFFECTED=<target> runs it' \
 	'  make reads-audit' \
 	'                                      [RUN=1] [DIRECTIVES=<file>:<path>,... | INPUT=<file>] say what each reads directive adds to cache keys, and with RUN=1 whether it is still read' \
 	'  make cache-probe' \
@@ -277,7 +280,7 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'release-measure inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), RELEASE_RESULTS_DIR=result_selector (required)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
 	'test-slice inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), JSON=exact_1_bool (default false), OWNER=owner_id (optional), ROWS=row_ids (optional), VITEST_MAX_WORKERS=positive_integer (default 4), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), SUITE=backend-unit|backend-store|backend-integration|backend-process|frontend-unit|beyond-check (optional), SCOPE=all|services \
-	  (default all), OPERATION=operation_id (optional), READ_BOUNDARY=enforced|off (default enforced), CARTULARY_TEST_SERVICES_MODE=owned|attach (default owned), CARTULARY_TEST_SERVICES_SESSION_FILE=path (optional), BROWSER_LANES=positive_integer (default 4), GO_SHUFFLE_SEED=positive_integer (optional)' \
+	  (default all), OPERATION=operation_id (optional), AFFECTED=check|ci (optional), CHANGES=path (optional), READ_BOUNDARY=enforced|off (default enforced), CARTULARY_TEST_SERVICES_MODE=owned|attach (default owned), CARTULARY_TEST_SERVICES_SESSION_FILE=path (optional), BROWSER_LANES=positive_integer (default 4), GO_SHUFFLE_SEED=positive_integer (optional)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
 	'test-stress inputs: OWNER=owner_id (required), ROWS=row_ids (required), REPEAT=positive_integer (default 10), LOAD=none|cpu|io|mixed (default mixed), CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), HARNESS_DIAGNOSTICS=off|basic|raw (default off)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
@@ -354,6 +357,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'target-plan inputs: TARGET=target_name (required), INPUTS=path (optional), DETAIL=summary|graph|rows|artifacts (default summary), JSON=exact_1_bool (default false)' \
 	'  side effects: none' \
 	'cache-impact inputs: TARGET=target_name (default check), INPUT=path (optional), RANGE=semantic_text (optional), WINDOW=positive_integer (optional), JSON=exact_1_bool (default false)' \
+	'  side effects: none' \
+	'test-affected inputs: TARGET=check|ci (default ci), CHANGES=path (optional), JSON=exact_1_bool (default false)' \
 	'  side effects: none' \
 	'reads-audit inputs: DIRECTIVES=semantic_text (optional), INPUT=path (optional), RUN=exact_1_bool (default false), JSON=exact_1_bool (default false), HARNESS_DIAGNOSTICS=off|basic|raw (default off)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
@@ -566,6 +571,9 @@ target-plan:
 
 cache-impact:
 	$(Q)$(call RUN_COMMAND_ENTRY,cache-impact,installed,)
+
+test-affected:
+	$(Q)$(call RUN_COMMAND_ENTRY,test-affected,installed,)
 
 test-results-prune:
 	$(Q)$(call RUN_COMMAND_ENTRY,test-results-prune,installed,)

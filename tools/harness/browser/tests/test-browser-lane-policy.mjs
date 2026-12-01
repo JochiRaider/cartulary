@@ -14,6 +14,7 @@ const root = new URL("../../../../", import.meta.url).pathname;
 test("v16 rejects ownership partitions and preserves exact cross-owner selection", async () => {
   const { normalizeBrowserBatchStages } = await import("../browser-batch-manifest.mjs");
   const { browserCohort } = await import("../browser-cohorts.mjs");
+  const { browserCompatibility } = await import("../browser-compatibility.mjs");
   const manifest = JSON.parse(readFileSync(new URL("../../../browser_e2e_batch_manifest.json", import.meta.url), "utf8"));
   assert.equal(manifest.schema_id, validateBrowserE2eBatchManifest.schemaID);
   validateSchemaSync(manifest.schema_id, manifest);
@@ -35,8 +36,12 @@ test("v16 rejects ownership partitions and preserves exact cross-owner selection
   assert.equal(cohort.name, browserCohort(partition, [...selected].reverse(), stage.invocationPolicy).name);
   for (const group of stages.values()) for (const partition of group.groups) {
     const rows = partition.selectedRowIDs.map((id) => rowByID.get(id));
-    // Admission uses the exact same tuple as the generator for every catalog row.
-    for (const row of rows) browserCohort(partition, [row], group.invocationPolicy);
+    // The generator places a row only in the partition of its exact
+    // compatibility tuple, which is why the runner checks membership.
+    for (const row of rows) {
+      assert.deepEqual(browserCompatibility(partition, group.invocationPolicy, row), browserCompatibility(partition, group.invocationPolicy), row.row_id);
+      browserCohort(partition, [row], group.invocationPolicy);
+    }
     if (partition.stateScope !== "test_owned") assert.equal(rows.length, 1);
   }
 });
@@ -116,13 +121,13 @@ test("browser cohorts bind exact cases and execution compatibility independently
   }
   assert.equal(subset.name, browserCohort({ ...partition, name: "another-label", selectedRowIDs: ["unselected", ...partition.selectedRowIDs].reverse(),
     specs: ["apps/web/e2e/unselected.spec.ts", ...partition.specs].reverse() }, [{ ...rows[1], owner_id: "changed.owner" }], policy).name);
+  // The runner holds a cohort to its partition by membership, file and
+  // project; the rest of a row's compatibility is the generator's, which
+  // placed the row in the partition (TH-HARNESS-REQ-807).
   for (const changed of [
-    { ...rows[0], preparation_operations: ["harness.frontend_install"] },
-    { ...rows[0], fixture_capability: "postgres_dedicated" }, { ...rows[0], fixture_profile_id: "changed_v1" },
-    { ...rows[0], postgres_isolation: "shared" }, { ...rows[0], browser_state_scope: "isolated" },
+    { ...rows[0], row_id: "fixture.unselected" },
     { ...rows[0], selector: { ...rows[0].selector, project_id: "other" } },
-    { ...rows[0], service_dependencies: [] }, { ...rows[0], resource_profile_id: "browser_measurement_quiet" },
-    { ...rows[0], runtime_profile_id: "network_flow_claimed" },
+    { ...rows[0], selector: { ...rows[0].selector, file: "apps/web/e2e/unselected.spec.ts" } },
   ]) assert.throws(() => browserCohort(partition, [changed], policy), /compatibility/);
   for (const scope of ["isolated", "measurement"]) {
     assert.throws(() => browserCohort({ ...partition, stateScope: scope }, rows, policy), /compatibility/);
@@ -160,4 +165,42 @@ test("test-owned cohorts run to completion; shared-state cohorts stop at the fir
     assert.deepEqual(playwrightFailureArguments(cohort), partition.stateScope === "test_owned" ? [] : ["--max-failures=1"], partition.name);
   }
   assert.ok(scopes.has("test_owned") && scopes.size > 1, "fixture covers both policies");
+});
+
+// TH-HARNESS-REQ-807: a browser group takes its rows from the plan's
+// Playwright bindings, so its cohort is the same whether it is built from
+// the catalog's rows or from their bindings, and the group runner and its
+// reporter import no catalog module.
+test("browser groups take their rows from Playwright bindings and load no catalog", async () => {
+  const { normalizeBrowserBatchStages } = await import("../browser-batch-manifest.mjs");
+  const { browserCohort, playwrightBindingRows, playwrightBindings } = await import("../browser-cohorts.mjs");
+  const manifest = JSON.parse(readFileSync(new URL("../../../browser_e2e_batch_manifest.json", import.meta.url), "utf8"));
+  const { rowByID } = loadTestCatalog(root);
+  let visual = 0;
+  for (const stage of normalizeBrowserBatchStages(manifest).values()) for (const partition of stage.groups) {
+    const rows = partition.selectedRowIDs.map((id) => rowByID.get(id));
+    const bound = playwrightBindingRows(playwrightBindings(rows));
+    for (const [index, row] of rows.entries()) {
+      assert.deepEqual(bound[index].selector.titles, row.selector.titles);
+      assert.deepEqual(bound[index].selector.scenario_ids, row.selector.scenario_ids);
+      if (row.selector.scenario_ids) visual++;
+    }
+    const size = partition.stateScope === "test_owned" ? rows.length : 1;
+    assert.equal(browserCohort(partition, bound.slice(0, size), stage.invocationPolicy).name,
+      browserCohort(partition, rows.slice(0, size), stage.invocationPolicy).name, partition.name);
+    // A binding of another project or file is outside the partition.
+    assert.throws(() => browserCohort(partition, [{ ...bound[0], selector: { ...bound[0].selector, project_id: "other-project" } }], stage.invocationPolicy), /violates compatibility/u);
+    assert.throws(() => browserCohort(partition, [{ ...bound[0], selector: { ...bound[0].selector, file: "apps/web/e2e/other.spec.ts" } }], stage.invocationPolicy), /violates compatibility/u);
+  }
+  assert.ok(visual > 0, "no binding carried scenario IDs");
+  const binding = { row_id: "web.fixture.e2e.a", runner: "playwright", selectors: ["suite › case"], project_id: "chromium", file: "apps/web/e2e/a.spec.ts" };
+  assert.deepEqual(playwrightBindingRows([binding]), [{ row_id: binding.row_id, runner: "playwright", selector: { file: binding.file, project_id: "chromium", titles: binding.selectors } }]);
+  for (const malformed of [[], [{ ...binding, runner: "vitest" }], [{ ...binding, selectors: [] }], [{ ...binding, extra: 1 }],
+    [{ ...binding, scenario_ids: ["one", "two"] }], [binding, binding], [{ ...binding, file: "" }]]) {
+    assert.throws(() => playwrightBindingRows(malformed), /Playwright binding/u);
+  }
+  for (const module of ["../browser-catalog-group-cli.mjs", "../playwright-cohort-reporter.mjs"]) {
+    const source = readFileSync(new URL(module, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /test-catalog\/index\.mjs|loadTestCatalog|loadCatalogMetadata/u, module);
+  }
 });

@@ -82,7 +82,7 @@ const validator = path.join(root, "tools/reference-pack-modules/generation-outpu
 const outputValidation = {readonly: [...executableInputs(process.execPath), validator, inventoryPath, source, ...[...files, ...outputs].map(file => path.join(root, file))], cwd: source, command: [process.execPath, validator, source, root, inventoryPath]};
 const outputHashes = JSON.parse(isolated(outputValidation));
 const run = args => isolated({ ...manifest, command: [inputs.go, "-C", source, ...args] });
-run(["build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-o", output + "/", "./cmd/..."]);
+run(["build", "-mod=readonly", "-trimpath", "-o", output + "/", "./cmd/..."]);
 validateApplicationClosure(decodeGoPackages(run(["list", "-mod=readonly", "-deps", "-json", "./cmd/..."])));
 // The operator's command surface can execute with only its completed binary;
 // neither sources, corpora, signing dependencies nor build caches are mounted.

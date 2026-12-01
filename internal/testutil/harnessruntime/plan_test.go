@@ -119,4 +119,15 @@ func TestRuntimeUnitInputEnvironment(t *testing.T) {
 		parent["SUITE"] != "runtime" || parent["RUNTIME_VALUE"] != "unvalidated" {
 		t.Fatal("runtime forwarding, inheritance or parent preservation failed")
 	}
+	// Units launch from the planner's one derivation, whose values cache keys
+	// hold (G123): names the runtime owns never pass, and launch bindings are
+	// set over what the graph's environment holds.
+	source.InputEnvironment.Inherit = []string{"HARNESS_DIAGNOSTICS", "HOME", "MAKEFLAGS", "PATH"}
+	source.Bindings = map[string]string{"CARTULARY_TEST_SERVICES_SESSION_FILE": "/bound/session"}
+	graphEnvironment := map[string]string{"HARNESS_DIAGNOSTICS": "full", "MAKEFLAGS": "-j8", "HOME": "/home/operator", "PATH": "/owned/path"}
+	launch := adoptFixture(t, source).launchEnvironment(graphEnvironment)
+	if _, owned := launch["HARNESS_DIAGNOSTICS"]; owned || launch["MAKEFLAGS"] != "" || launch["HOME"] != "/home/operator" || launch["CARTULARY_TEST_SERVICES_SESSION_FILE"] != "/bound/session" ||
+		!maps.Equal(launch, harnessplan.UnitEnvironment(source.InputEnvironment, source.Bindings, graphEnvironment)) {
+		t.Fatalf("launch environment = %v", launch)
+	}
 }

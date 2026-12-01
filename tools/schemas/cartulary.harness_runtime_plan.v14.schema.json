@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.harness_runtime_plan.v13",
+  "$id": "cartulary.harness_runtime_plan.v14",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,10 +20,10 @@
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.harness_runtime_plan.v13"
+      "const": "cartulary.harness_runtime_plan.v14"
     },
     "graph": {
-      "$ref": "cartulary.harness_work_graph.v12"
+      "$ref": "cartulary.harness_work_graph.v13"
     },
     "manifest": {
       "$ref": "cartulary.harness_run_manifest.v4"
@@ -78,7 +78,8 @@
           "policy",
           "input_digest",
           "dependency_strategy",
-          "dependency_digest"
+          "dependency_digest",
+          "items"
         ],
         "properties": {
           "unit_id": {
@@ -136,6 +137,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "browser_cohort",
                   "broad",
                   "broad_fallback",
                   "go_packages",
@@ -157,6 +159,53 @@
                 "type": "null"
               }
             ]
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 16384,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "item_id",
+                "row_ids",
+                "input_digest",
+                "dependency_strategy",
+                "dependency_digest"
+              ],
+              "properties": {
+                "item_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "row_ids": {
+                  "type": "array",
+                  "maxItems": 16384,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "cartulary.test_catalog_defs.v1#/$defs/row_id"
+                  }
+                },
+                "input_digest": {
+                  "$ref": "cartulary.harness_execution_defs.v1#/$defs/digest"
+                },
+                "dependency_strategy": {
+                  "enum": [
+                    "browser_cohort",
+                    "broad",
+                    "broad_fallback",
+                    "go_packages",
+                    "typescript_workspaces",
+                    "typescript_files",
+                    "snapshot"
+                  ]
+                },
+                "dependency_digest": {
+                  "$ref": "cartulary.harness_execution_defs.v1#/$defs/digest"
+                }
+              }
+            }
           }
         }
       }
@@ -241,6 +290,7 @@
                 "kind": {
                   "enum": [
                     "fixture_root",
+                    "import_graph",
                     "imported_package",
                     "module_files",
                     "package_manager",
@@ -249,9 +299,10 @@
                     "runner",
                     "runtime_binary",
                     "selected_package",
-                    "service_path",
+                    "service_package",
                     "snapshot",
                     "workspace",
+                    "workspace_config",
                     "workspace_import"
                   ]
                 },

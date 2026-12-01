@@ -207,6 +207,35 @@ func run() int {
 			return 1
 		}
 		return 0
+	case "affected":
+		// Reports the units a change affects, from every unit's selection
+		// closure; nothing is launched or published.
+		root, err := os.Getwd()
+		if err != nil {
+			return 2
+		}
+		var planArgs []string
+		changes := ""
+		for i := 2; i < len(os.Args); i++ {
+			if os.Args[i] == "--changes-file" && i+1 < len(os.Args) {
+				i++
+				changes = os.Args[i]
+				continue
+			}
+			planArgs = append(planArgs, os.Args[i])
+		}
+		report, err := harnessruntime.AffectedInvocation(root, planArgs, os.Environ(), changes)
+		if err != nil {
+			for _, line := range harnessruntime.PreparationDiagnosticLines(err) {
+				fmt.Fprintln(os.Stderr, line)
+			}
+			fmt.Fprintln(os.Stderr, "affected set failed")
+			return 2
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
+			return 1
+		}
+		return 0
 	case "cache-impact":
 		// Reports which cached units change-sets would re-run, from the
 		// plan's dependency closures; nothing is launched or published.

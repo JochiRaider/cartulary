@@ -4,4 +4,4 @@
 package browsertargetresult
 
 // ID is the schema's current ID.
-const ID = "cartulary.browser_target_result.v9"
+const ID = "cartulary.browser_target_result.v10"

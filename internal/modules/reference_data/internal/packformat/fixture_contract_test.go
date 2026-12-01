@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -152,10 +151,10 @@ func TestExecutableFixtureContracts_Unit(t *testing.T) {
 			} else if strings.HasPrefix(id, "rpfx_lifecycle_") {
 				// The application owner executes these fixtures with PostgreSQL
 				// and its real Job finalizer. This pure-format row validates their
-				// closed inputs and explicit execution routing, not their effects.
-				validateLifecycleFixtureBinding(t, root, id)
+				// closed inputs, not their effects or their routing.
+				validateLifecycleFixtureStep(t, id)
 			} else if strings.HasPrefix(id, "rpfx_owner_") {
-				validateOwnerFixtureBinding(t, root, id)
+				validateOwnerFixture(t, id)
 			} else {
 				t.Fatal("fixture has no expectation runner", id)
 			}
@@ -165,7 +164,7 @@ func TestExecutableFixtureContracts_Unit(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Removing the last case of any required class must fail even when the
-	// remaining corpus is otherwise well formed and every row is routed.
+	// remaining corpus is otherwise well formed.
 	for family, count := range families {
 		families[family] = 0
 		if err := fixtureCoverage(schema, families, profileCases); err == nil {
@@ -207,42 +206,24 @@ func TestExecutableFixtureContracts_Unit(t *testing.T) {
 }
 
 // Other owners execute these scenarios through their actual application
-// boundary. This check establishes input closure and execution routing only.
-func validateOwnerFixtureBinding(t *testing.T, root, id string) {
+// boundary. This check establishes the fixture's closed shape and identity.
+// The row and test it names as its executor are a route claim the test
+// catalog's check holds (TH-HARNESS-REQ-807): a product test reads no catalog.
+func validateOwnerFixture(t *testing.T, id string) {
 	t.Helper()
 	value, err := canonicaljson.DecodeStrict(fixtureProjection("fixtures/" + strings.TrimPrefix(id, "rpfx_") + ".v1.json"))
 	if err != nil || !compileFixtureProjection("owner_fixture.v1.schema.json").matches(value) {
 		t.Fatal("invalid owner fixture", err)
 	}
-	m := value.(map[string]any)
-	if m["fixture_id"] != id {
+	if value.(map[string]any)["fixture_id"] != id {
 		t.Fatal("owner fixture identity mismatch")
 	}
-	//cartulary:reads tools/test_families
-	raw, err := os.ReadFile(root + "tools/test_families/" + m["owner_id"].(string) + ".json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var routing struct {
-		Rows []struct {
-			ID       string `json:"row_id"`
-			Selector struct {
-				Tests []string `json:"tests"`
-			} `json:"selector"`
-		} `json:"rows"`
-	}
-	if err := json.Unmarshal(raw, &routing); err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range routing.Rows {
-		if row.ID == m["row_id"] && slices.Contains(row.Selector.Tests, m["test_name"].(string)) {
-			return
-		}
-	}
-	t.Fatal("owner fixture scenario is not routed", id)
 }
 
-func validateLifecycleFixtureBinding(t *testing.T, root, id string) {
+// The application owner executes each lifecycle case once, through the row
+// the test catalog's routes name for it; this check holds the case to the
+// lifecycle fixture.
+func validateLifecycleFixtureStep(t *testing.T, id string) {
 	t.Helper()
 	value, err := canonicaljson.DecodeStrict(fixtureProjection("fixtures/lifecycle.v1.json"))
 	if err != nil || !compileFixtureProjection("lifecycle_fixture.v1.schema.json").matches(value) {
@@ -256,30 +237,6 @@ func validateLifecycleFixtureBinding(t *testing.T, root, id string) {
 	}
 	if found != 1 {
 		t.Fatal("missing or duplicate lifecycle case", id)
-	}
-	raw, err := os.ReadFile(root + "tools/test_families/module.reference_data.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var routing struct {
-		Rows []struct {
-			ID       string `json:"row_id"`
-			Selector struct {
-				Tests []string `json:"tests"`
-			} `json:"selector"`
-		} `json:"rows"`
-	}
-	if err := json.Unmarshal(raw, &routing); err != nil {
-		t.Fatal(err)
-	}
-	found = 0
-	for _, row := range routing.Rows {
-		if row.ID == "module.reference_data.integration.canonical_persistence" && slices.Contains(row.Selector.Tests, "TestCanonicalLifecycleFixtureManifests_Integration") {
-			found++
-		}
-	}
-	if found != 1 {
-		t.Fatal("lifecycle fixture execution is not routed")
 	}
 }
 

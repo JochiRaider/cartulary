@@ -6,16 +6,14 @@ import path from "node:path";
 import test from "node:test";
 
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
-import validateHarnessContractEvidence from "../../contract/generated/schema-validators/validateCartularyHarnessContractEvidence.cjs";
-import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
-import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
+import { harnessContractEvidence, harnessRunSummary, harnessUnitEvent } from "../../test-support/documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 
 function event(seq, monotonicMs, kind, unitID, status, extra = {}) {
-  return {
-    schema_id: validateHarnessUnitEvent.schemaID,
+  return harnessUnitEvent({
     seq,
     monotonic_ms: monotonicMs,
     event: kind,
@@ -26,7 +24,7 @@ function event(seq, monotonicMs, kind, unitID, status, extra = {}) {
     service_dependencies: [],
     ...(kind === "queued" ? { unit_kind: "runner", row_ids: [] } : {}),
     ...extra,
-  };
+  });
 }
 
 test("canonical event schemas admit representative execution records and reject invalid sequence types", () => {
@@ -53,8 +51,7 @@ test("canonical event schemas admit cache and fixture records and reject invalid
 });
 
 test("canonical summary schema admits a representative record and rejects negative counts", () => {
-  const summary = {
-    schema_id: validateHarnessRunSummary.schemaID,
+  const summary = harnessRunSummary({
     run_id: "contract-run",
     target: "check",
     status: "pass",
@@ -76,9 +73,9 @@ test("canonical summary schema admits a representative record and rejects negati
     },
     resource_pressure: { wait_events: 0 },
     cache: { hit: 0, miss: 2, bypass: 0 },
-    contract_evidence: { schema_id: validateHarnessContractEvidence.schemaID, record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
+    contract_evidence: harnessContractEvidence({ record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 }),
     artifact_refs: ["run-manifest.json", "unit-events.ndjson", "target-summaries/check.json"],
-  };
+  });
   assertSchema(validateHarnessRunSummary, summary);
   assert.throws(() => validateSchemaSync(summary.schema_id, { ...summary, unit_counts: { ...summary.unit_counts, total: -1 } }));
 });

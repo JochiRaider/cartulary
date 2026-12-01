@@ -401,6 +401,23 @@ type CacheProfile struct {
 	InputRoots         []string    `json:"input_roots"`
 	UnitInputs         *UnitInputs `json:"unit_inputs"`
 	RunnerTypes        []string    `json:"runner_types"`
+	// Enforcement is how a unit keyed by the profile is held to its
+	// closure: the read boundary, or, for an operation that builds a
+	// sandbox of its own, the list of inputs that sandbox binds, which the
+	// runtime checks before it records a result (G120).
+	Enforcement string `json:"enforcement,omitempty"`
+}
+
+// The enforcements of a cache profile.
+const (
+	enforcementBoundary = "boundary"
+	enforcementAttested = "attested"
+)
+
+// attested reports whether a profile's units are held to their closures by
+// the inputs their own sandboxes bind.
+func (profile *CacheProfile) attested() bool {
+	return profile != nil && profile.Enforcement == enforcementAttested
 }
 
 // The row-exception reasons.
@@ -449,8 +466,11 @@ type UnitInputs struct {
 	// RunnerPackages are the row runner's Go packages; their import closure,
 	// without tests, joins every unit-aware closure (G36).
 	RunnerPackages []string `json:"runner_packages"`
-	// ServicePaths join the closure of a service-backed unit (G35).
-	ServicePaths []string `json:"service_paths"`
+	// Services are the client packages of each service, by service ID. A
+	// service-backed unit holds the import closure, without tests, of the
+	// packages of each service it uses: its image pin, provisioning digest
+	// and lease protocol, never the service binary's implementation (G133).
+	Services map[string][]string `json:"services"`
 }
 
 // BrowserBatch is the generated browser batch manifest: compatibility

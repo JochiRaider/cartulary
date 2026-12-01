@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { repoRoot } from "../../contract/harness-contract.mjs";
 import os from 'node:os';
 import validateTestStepSummary from "../../contract/generated/schema-validators/validateCartularyTestStepSummary.cjs";
-import validateTestTargetSummary from "../../contract/generated/schema-validators/validateCartularyTestTargetSummary.cjs";
+import { testTargetSummary } from "../../test-support/documents.mjs";
 export const instant = (ms = 0) => new Date(Date.UTC(2026, 0, 1) + ms).toISOString();
 export function stepSummary(overrides = {}) {
     return { schema_id: validateTestStepSummary.schemaID, target: 'sample', label: 'sample', runner: 'shell',
@@ -13,11 +13,11 @@ export function stepSummary(overrides = {}) {
         counts: { tests: 7, support: 7, failed: 0, non_test: 0, non_test_failed: 0 }, owners: ['sample'], inventory: [], failures: [], ...overrides };
 }
 export function targetSummary(target, { tests = 7, steps = 2, executed = 1000, logical = executed, status = 'pass', ...overrides } = {}) {
-    return { schema_id: validateTestTargetSummary.schemaID, target, kind: 'leaf', status,
+    return testTargetSummary({ target, kind: 'leaf', status,
         start_time: instant(), end_time: instant(1000), executed_duration_ms: executed, logical_duration_ms: logical,
         wall_duration_ms: 1000, critical_path_wall_duration_ms: 1000, reused_duration_ms: 0, derived_duration_ms: 0, teardown_duration_ms: 0,
         accounting_modes: { actual: steps, reused: 0, derived: 0 }, counts: { steps, tests, support: tests, failed: 0, non_test: 0, non_test_failed: 0, packages: 1 },
-        failures: [], artifacts: { dir: `fixture/${target}`, timing_json: '' }, ...overrides };
+        failures: [], artifacts: { dir: `fixture/${target}`, timing_json: '' }, ...overrides });
 }
 export function outputContext(t) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cartulary-output-contract-'));

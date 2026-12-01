@@ -36,6 +36,14 @@
       ]
     },
     {
+      "key": "catalog_routes",
+      "boundary_group": "test_catalog",
+      "paths": [
+        "tools/harness/test-catalog/catalog-routes.mjs"
+      ],
+      "allowed_consumers": []
+    },
+    {
       "key": "command_surface_node_tool_dispatch",
       "boundary_group": "command_surface",
       "paths": [
@@ -124,6 +132,14 @@
       "boundary_group": "scheduler_diagnostics",
       "paths": [
         "tools/harness/diagnostics/owner-diagnostics.mjs"
+      ],
+      "allowed_consumers": []
+    },
+    {
+      "key": "playwright_titles",
+      "boundary_group": "test_catalog",
+      "paths": [
+        "tools/harness/test-catalog/playwright-titles.mjs"
       ],
       "allowed_consumers": []
     },

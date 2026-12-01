@@ -33,7 +33,7 @@ type Request struct {
 
 // selectionControls are public inputs the planner consumes to select work;
 // they are never forwarded to an operation's command.
-var selectionControls = []string{"BROWSER_LANES", "CHECK", "COMPONENT", "DETAIL", "GO_SHUFFLE_SEED", "JSON", "OPERATION", "OWNER", "READ_BOUNDARY", "ROWS", "SCOPE", "SUITE"}
+var selectionControls = []string{"AFFECTED", "BROWSER_LANES", "CHANGES", "CHECK", "COMPONENT", "DETAIL", "GO_SHUFFLE_SEED", "JSON", "OPERATION", "OWNER", "READ_BOUNDARY", "ROWS", "SCOPE", "SUITE"}
 
 // command is a request resolved against its public command.
 type command struct {
@@ -278,6 +278,15 @@ func (in *Inputs) commandSelection(entry SurfaceTarget, inputs map[string]resolv
 	binding := entry.SelectionBinding
 	if binding == nil {
 		return Selection{}, fmt.Errorf("%w: %s has no command selection binding", ErrSelection, entry.Name)
+	}
+	// The affected set of a change (REQ-880); the task surface makes it an
+	// alternative to OWNER, SUITE and OPERATION, and CHANGES requires it.
+	if aggregate, ok := inputs["AFFECTED"]; ok && binding.Kind == "owner_or_suite" {
+		if inputs["SCOPE"].Value == "services" {
+			return Selection{}, fmt.Errorf("%w: the selection has no service-only row scope", ErrSelection)
+		}
+		request := AffectedRequest{Aggregate: aggregate.Value, ChangesFile: inputs["CHANGES"].Value}
+		return Selection{affected: &request, Forwarded: forwardedInputs(entry, inputs)}, nil
 	}
 	if operation, ok := inputs["OPERATION"]; ok && binding.Kind == "owner_or_suite" {
 		return in.operationSelection(operation.Value, entry, inputs)

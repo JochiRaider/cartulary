@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+// The policy scans every web source file.
+//cartulary:reads apps/web/src
 const webSourceDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",

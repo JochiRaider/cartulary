@@ -8,7 +8,7 @@ import { buildReaderEvidence, writeEvidenceFile } from "../../harness/observabil
 import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { hashPackageFile } from "../package-archive.mjs";
 import { createPackageProducerFixture, packageWorkerScript } from "./package-producer-fixture.mjs";
-import validateLocalReleaseInspection from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
+import { localReleaseInspection } from "../../harness/test-support/documents.mjs";
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
 test("unpack and inspection use recoverable snapshots while preserving borrowed destinations and archives", t => {
@@ -79,9 +79,9 @@ process.exitCode=result.status??1;
    assert.equal(fs.existsSync(path.join(destination, "release")), operation === "unpack" && scenario === "success");
    const inspection = path.join(runRoot, "package-release/artifacts/inspection.json");
    assert.equal(fs.existsSync(inspection), operation === "inspect" && scenario === "success");
-   if (operation === "inspect" && scenario === "success") assert.deepEqual(JSON.parse(fs.readFileSync(inspection)), {
-    ...receipt, schema_id: validateLocalReleaseInspection.schemaID, installed_without_build_toolchain: true, occupied_destination_rejected: true,
-   });
+   if (operation === "inspect" && scenario === "success") assert.deepEqual(JSON.parse(fs.readFileSync(inspection)), localReleaseInspection({
+    ...receipt, schema_id: localReleaseInspection.schemaID, installed_without_build_toolchain: true, occupied_destination_rejected: true,
+   }));
    assert.equal(hashPackageFile(archive), originalDigest); assert.deepEqual(fs.readdirSync(fixture.archiveRoot), [receipt.archive]);
    assert.deepEqual(fs.readFileSync(fixture.state), state, "consumers and recovery cannot dispose immutable or borrowed images");
    assert.deepEqual(fs.readFileSync(path.join(runRoot, "run-manifest.json")), originalManifest);

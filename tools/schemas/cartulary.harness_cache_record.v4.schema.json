@@ -1,15 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.harness_cache_record.v3",
+  "$id": "cartulary.harness_cache_record.v4",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema_id",
     "profile_id",
     "policy",
-    "producer_identity",
-    "unit_id",
-    "unit_digest",
+    "item_id",
     "input_digest",
     "semantic_result",
     "output_digest",
@@ -18,7 +16,7 @@
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.harness_cache_record.v3"
+      "const": "cartulary.harness_cache_record.v4"
     },
     "profile_id": {
       "type": "string",
@@ -29,18 +27,10 @@
         "content_addressed"
       ]
     },
-    "producer_identity": {
+    "item_id": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 255
-    },
-    "unit_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255
-    },
-    "unit_digest": {
-      "$ref": "#/$defs/digest"
+      "maxLength": 4096
     },
     "input_digest": {
       "$ref": "#/$defs/digest"

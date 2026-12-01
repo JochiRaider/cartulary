@@ -9,6 +9,8 @@ cleanup_paths=()
 
 # shellcheck source=tools/harness/test-support/harness-scratch.sh
 source "${ROOT_DIR}/tools/harness/test-support/harness-scratch.sh"
+# shellcheck source=tools/harness/contract/schema-id.sh
+source "${ROOT_DIR}/tools/harness/contract/schema-id.sh"
 
 cleanup() {
   local path
@@ -73,7 +75,7 @@ SQL
   second_hash="$(sha256_file "${dir}/db/migrations/${second_name}")"
   cat >"${dir}/tools/migration_history_manifest.json" <<JSON
 {
-  "schema_id": "cartulary.migration_history_manifest.v1",
+  "schema_id": "$(cartulary_schema_id migration_history_manifest)",
   "migration_root": "db/migrations",
   "immutable_through_version": 1,
   "entries": [

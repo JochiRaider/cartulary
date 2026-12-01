@@ -17,6 +17,21 @@ export function readBrowserUnitResult(base, unitID) {
 }
 
 
+// The browser groups the canonical lifecycle shows were replayed: a cache
+// hit, then a passed completion, and nothing launched (TH-HARNESS-REQ-807).
+// A replayed group has its unit result and its rows' results and no group
+// result, renderer borrow or session.
+export async function readReplayedBrowserUnits(source, unitIDs) {
+  const wanted = new Set(unitIDs), hits = new Set(), started = new Set(), passed = new Set();
+  for await (const event of readCanonicalUnitEvents(source.file, { prefix: source.prefix })) {
+    if (!wanted.has(event.unit_id)) continue;
+    if (event.event === "cache_hit") hits.add(event.unit_id);
+    if (event.event === "started") started.add(event.unit_id);
+    if (event.event === "completed" && event.status === "passed") passed.add(event.unit_id);
+  }
+  return new Set([...hits].filter((id) => passed.has(id) && !started.has(id)));
+}
+
 // This projection reads the existing canonical lifecycle; it never infers launch
 // from missing files or publishes replacement runner evidence.
 export async function readUnlaunchedBrowserFailures(base, options, groups, source) {

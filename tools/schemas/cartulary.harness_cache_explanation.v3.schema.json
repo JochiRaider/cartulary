@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.harness_cache_explanation.v2",
+  "$id": "cartulary.harness_cache_explanation.v3",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,6 +9,7 @@
     "reference_run_id",
     "target",
     "cache",
+    "items",
     "causes",
     "paths",
     "paths_omitted",
@@ -19,7 +20,7 @@
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.harness_cache_explanation.v2"
+      "const": "cartulary.harness_cache_explanation.v3"
     },
     "run_id": {
       "type": "string",
@@ -63,10 +64,10 @@
         "inputs",
         "closure_metadata",
         "toolchain",
-        "unit",
+        "identity",
         "other",
         "same_key",
-        "new_unit",
+        "new_item",
         "reference_ineligible"
       ],
       "properties": {
@@ -82,7 +83,7 @@
           "type": "integer",
           "minimum": 0
         },
-        "unit": {
+        "identity": {
           "type": "integer",
           "minimum": 0
         },
@@ -94,7 +95,7 @@
           "type": "integer",
           "minimum": 0
         },
-        "new_unit": {
+        "new_item": {
           "type": "integer",
           "minimum": 0
         },
@@ -113,7 +114,7 @@
         "required": [
           "path",
           "change",
-          "units"
+          "items"
         ],
         "properties": {
           "path": {
@@ -127,7 +128,7 @@
               "removed"
             ]
           },
-          "units": {
+          "items": {
             "type": "integer",
             "minimum": 1
           }
@@ -148,12 +149,13 @@
           "kind",
           "path",
           "file",
-          "units"
+          "items"
         ],
         "properties": {
           "kind": {
             "enum": [
               "fixture_root",
+              "import_graph",
               "imported_package",
               "module_files",
               "package_manager",
@@ -162,9 +164,10 @@
               "runner",
               "runtime_binary",
               "selected_package",
-              "service_path",
+              "service_package",
               "snapshot",
               "workspace",
+              "workspace_config",
               "workspace_import"
             ]
           },
@@ -176,7 +179,7 @@
             "type": "string",
             "maxLength": 4096
           },
-          "units": {
+          "items": {
             "type": "integer",
             "minimum": 1
           }
@@ -198,6 +201,8 @@
           "rows",
           "first_row",
           "estimated_work_ms",
+          "items",
+          "items_run",
           "causes",
           "paths",
           "paths_omitted"
@@ -227,10 +232,10 @@
                 "inputs",
                 "closure_metadata",
                 "toolchain",
-                "unit",
+                "identity",
                 "other",
                 "same_key",
-                "new_unit",
+                "new_item",
                 "reference_ineligible"
               ]
             }
@@ -270,6 +275,7 @@
                     "kind": {
                       "enum": [
                         "fixture_root",
+                        "import_graph",
                         "imported_package",
                         "module_files",
                         "package_manager",
@@ -278,9 +284,10 @@
                         "runner",
                         "runtime_binary",
                         "selected_package",
-                        "service_path",
+                        "service_package",
                         "snapshot",
                         "workspace",
+                        "workspace_config",
                         "workspace_import"
                       ]
                     },
@@ -300,6 +307,14 @@
           "paths_omitted": {
             "type": "integer",
             "minimum": 0
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items_run": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }
@@ -307,6 +322,24 @@
     "units_omitted": {
       "type": "integer",
       "minimum": 0
+    },
+    "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ran",
+        "replayed"
+      ],
+      "properties": {
+        "ran": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "replayed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 }

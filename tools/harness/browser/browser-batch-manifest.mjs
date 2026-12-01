@@ -34,6 +34,8 @@ export function validateBrowserBatchManifestShape(fileOrManifest, label = fileOr
   return manifest;
 }
 
+// A browser group reads its partition from the generated manifest.
+//cartulary:reads tools/browser_e2e_batch_manifest.json
 export function loadBrowserBatchManifest(manifestPath) {
   return validateBrowserBatchManifestShape(
     JSON.parse(readFileSync(manifestPath, "utf8")),

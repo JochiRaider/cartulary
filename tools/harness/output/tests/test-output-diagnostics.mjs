@@ -9,13 +9,11 @@ import { spawn } from 'node:child_process';
 import { loadServiceJournalEvents } from '../../services/journal-reader.mjs';
 import { readImmutableLocalFile, readReplacedLocalFile } from '../../runtime/secure-local-files.mjs';
 import { validFindings, malformedFindings, startupFailure } from './diagnostic-fixtures.mjs';
-import validateHarnessTargetSummary from "../../contract/generated/schema-validators/validateCartularyHarnessTargetSummary.cjs";
-import validateHarnessUnitResult from "../../contract/generated/schema-validators/validateCartularyHarnessUnitResult.cjs";
 import validateSameRunHelperArtifactRef from "../../contract/generated/schema-validators/validateCartularySameRunHelperArtifactRef.cjs";
 import validateTestServicesJournalEvent from "../../contract/generated/schema-validators/validateCartularyTestServicesJournalEvent.cjs";
 import validateTestTargetSummary from "../../contract/generated/schema-validators/validateCartularyTestTargetSummary.cjs";
-import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import { harnessTargetSummary, harnessUnitResult, testTargetSummary, toolRunSummary } from "../../test-support/documents.mjs";
 function assertExit(result, status = 0) { assert.equal(result.status, status, result.output); return result.output; }
 const resolveArtifact = (ref) => path.isAbsolute(ref) ? ref : path.join(repoRoot, ref);
 test('current finalizer child failure replaces the generic shell failure', (t) => {
@@ -265,7 +263,7 @@ for (const source of ['explicit', 'child', 'scheduler'])
         const skipped = { target: 'later', work_unit: 'later-work', reason: 'schedule_stopped_after_failure', failed_dependency: 'failed' };
         let args = ['--skipped-after-failure', 'later', '--failed-dependency', 'failed'];
         if (source === 'child') {
-            c.write('source/target-summary.json', { schema_id: validateTestTargetSummary.schemaID, target: 'source', status: 'fail', children: { skipped: [skipped] } });
+            c.write('source/target-summary.json', testTargetSummary({ target: 'source', status: 'fail', children: { skipped: [skipped] } }));
             args = ['--skipped-from-child', 'source'];
         }
         if (source === 'scheduler') {
@@ -303,7 +301,7 @@ test('missing and status-only children reject, while scheduler-only failures nam
 test('same-run helper evidence is digest-bound and later child summaries exclude parent artifacts', (t) => {
     const c = outputContext(t);
     assertExit(c.step('helper-target', ['bash', '-c', 'echo "helper stdout"; echo "helper stderr" >&2'], { CARTULARY_TEST_TARGET: 'helper-target' }));
-    c.write('target-summaries/helper-target.json', { schema_id: validateHarnessTargetSummary.schemaID, target: 'helper-target', status: 'pass' });
+    c.write('target-summaries/helper-target.json', harnessTargetSummary({ target: 'helper-target', status: 'pass' }));
     assertExit(c.output(['run-summary', 'check', 'pass', '1', '1', '-', '--helper-units', 'helper-target', '--completed-helper-units', 'helper-target']));
     const s = c.read('run-summary.json');
     const ref = s.helper_units.same_run_artifact_refs[0];
@@ -322,7 +320,7 @@ test('same-run helper evidence is digest-bound and later child summaries exclude
 });
 test('tool-only finalizer diagnostics expose actions, children, logs and absent reports', (t) => {
     const c = outputContext(t);
-    c.write('agent-finalize/tool-run-summary.json', { schema_id: validateToolRunSummary.schemaID, target: 'agent-finalize', status: 'pass', exit_code: 0, duration_ms: 1200, output_mode: 'summary', run_root: c.run, summary_artifacts: [], log_artifacts: [], counts: { tests: 0, failed: 0 }, failure_class: null, failure_reason: null, failures: [] });
+    c.write('agent-finalize/tool-run-summary.json', toolRunSummary({ target: 'agent-finalize', status: 'pass', exit_code: 0, duration_ms: 1200, output_mode: 'summary', run_root: c.run, summary_artifacts: [], log_artifacts: [], counts: { tests: 0, failed: 0 }, failure_class: null, failure_reason: null, failures: [] }));
     assert.match(assertExit(c.explain()), /\[FINALIZE\] missing/);
     const log = c.write('agent-finalize/agent-finalize/stdout.log', 'finalize child stdout\n');
     c.write('agent-finalize/finalize-summary.json', { target: 'agent-finalize', status: 'pass', results_dir_status: 'valid', generated: { status: 'unchanged', updated_file_count: 0 }, run_checks: { status: 'pass' }, actions: [{ action_id: 'generated_structure_refresh', status: 'pass', execution_state: 'executed', duration_ms: 1200, cache: { state: 'miss', reason_code: 'cache_record_missing' }, substeps: [{ id: 'generate', target: 'generate', status: 'pass', summary_json: 'none', stdout_log: log, stderr_log: null }] }], failures: [] });
@@ -337,7 +335,7 @@ test('canonical reader diagnostics use the shared fixture and reject unknown gen
     const c = outputContext(t);
     const fixture = buildReaderEvidence({ runID: 'run', target: 'sample', commandID: 'cartulary.harness.command.sample.v1', units: [buildEvidenceUnit('row:sample')], outcomes: { 'row:sample': 'failed' } });
     persistEvidence(c.run, fixture);
-    c.write('unit-results/row-sample.json', { schema_id: validateHarnessUnitResult.schemaID, unit_id: 'row:sample', semantic_digest: `sha256:${'b'.repeat(64)}`, status: 'failed', exit_code: 1, signal: null, failure_class: 'product', failure_reason: 'test_assertion_failure', evidence_outputs: [], missing_outputs: [] });
+    c.write('unit-results/row-sample.json', harnessUnitResult({ unit_id: 'row:sample', semantic_digest: `sha256:${'b'.repeat(64)}`, status: 'failed', exit_code: 1, signal: null, failure_class: 'product', failure_reason: 'test_assertion_failure', evidence_outputs: [], missing_outputs: [], items_run: [] }));
     const summary = assertExit(c.explain(['--target', 'sample']));
     assert.match(summary, /units=1/);
     assert.match(summary, /\[TARGET\] sample status=fail failure_class=product units=1/);

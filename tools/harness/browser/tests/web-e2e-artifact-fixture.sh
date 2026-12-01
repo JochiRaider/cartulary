@@ -19,14 +19,14 @@ chmod 700 "$private_suite_root" "$private_session_root" "$runtime_root" "$runtim
 "${GO:-go}" run ./tools/browserpki --directory "$runtime_root/tls"
 cp "$runtime_root/tls/ca.pem" "$runtime_root/tls/trust.pem"
 export CARTULARY_WEB_E2E_TLS_ROOT_CERTIFICATE="$runtime_root/tls/trust.pem"
-printf '{"schema_id":"cartulary.test_services.scope.v2","target":"browser-e2e","suite_id":"%s","run_id":"%s","artifact_dir":"%s","readiness_generation":"sha256:%s","wrapper":{"owned_count":1,"pass_through_count":0},"preflight":{"docker_ok":true,"reaper_ready":true,"stale_containers_scanned":0,"stale_containers_removed":0,"stale_containers_deferred":0,"ryuk_disabled_for_suite_startup":true},"failures":{},"cleanup":{},"postgres":{"started":true,"startup":{"attempt_count":0,"retry_count":0,"slowest_attempt_duration_ms":0,"final_attempt":0,"final_retryable":false,"final_retry_blocked_by_context":false},"attached_harness_count":1,"created_database_count":1,"migrated_database_count":1,"template_clone_count":1},"object_store":{"started":true,"secure":false,"startup":{"attempt_count":0,"retry_count":0,"slowest_attempt_duration_ms":0,"final_attempt":0,"final_retryable":false,"final_retry_blocked_by_context":false},"attached_harness_count":1,"bucket_create_count":1,"bucket_cleanup_count":0},"browser_e2e":{"retired_fixture_count":0,"cleaned_fixture_count":0,"reclaimed_fixture_count":0},"fixture":{"total_count":2,"total_duration_ms":0,"strategy_aggregate_count":0},"started_services":{"names":["object_store","postgres"]}}\n' \
-  "$suite_id" "$run_id" "$suite_root" "$(printf '4%.0s' {1..64})" >"$suite_root/service-scope.json"
-printf '{"schema_id":"cartulary.harness_run_manifest.v4","toolchain_digest":"sha256:2222222222222222222222222222222222222222222222222222222222222222","source_digest":"sha256:%s"}\n' \
-  "$(printf '3%.0s' {1..64})" >"$run_root/run-manifest.json"
+printf '{"schema_id":"%s","target":"browser-e2e","suite_id":"%s","run_id":"%s","artifact_dir":"%s","readiness_generation":"sha256:%s","wrapper":{"owned_count":1,"pass_through_count":0},"preflight":{"docker_ok":true,"reaper_ready":true,"stale_containers_scanned":0,"stale_containers_removed":0,"stale_containers_deferred":0,"ryuk_disabled_for_suite_startup":true},"failures":{},"cleanup":{},"postgres":{"started":true,"startup":{"attempt_count":0,"retry_count":0,"slowest_attempt_duration_ms":0,"final_attempt":0,"final_retryable":false,"final_retry_blocked_by_context":false},"attached_harness_count":1,"created_database_count":1,"migrated_database_count":1,"template_clone_count":1},"object_store":{"started":true,"secure":false,"startup":{"attempt_count":0,"retry_count":0,"slowest_attempt_duration_ms":0,"final_attempt":0,"final_retryable":false,"final_retry_blocked_by_context":false},"attached_harness_count":1,"bucket_create_count":1,"bucket_cleanup_count":0},"browser_e2e":{"retired_fixture_count":0,"cleaned_fixture_count":0,"reclaimed_fixture_count":0},"fixture":{"total_count":2,"total_duration_ms":0,"strategy_aggregate_count":0},"started_services":{"names":["object_store","postgres"]}}\n' \
+  "$(cartulary_schema_id test_services.scope)" "$suite_id" "$run_id" "$suite_root" "$(printf '4%.0s' {1..64})" >"$suite_root/service-scope.json"
+printf '{"schema_id":"%s","toolchain_digest":"sha256:2222222222222222222222222222222222222222222222222222222222222222","source_digest":"sha256:%s"}\n' \
+  "$(cartulary_schema_id harness_run_manifest)" "$(printf '3%.0s' {1..64})" >"$run_root/run-manifest.json"
 mkdir -p "$private_suite_root/test-services/$suite_id"
 chmod 700 "$private_suite_root/test-services/$suite_id"
-printf '{"schema_id":"cartulary.test_services.lease.v3","lease_id":"00000000-0000-4000-8000-000000000001","suite_id":"%s","run_id":"%s","cleanup_state":"not_started","postgres_provisioning":{"schema_id":"cartulary.test_services.postgres_provisioning.v2","generation":"12345","postgres_isolation":"exclusive","allocation_ref":"artifact-fixture","policy_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","template_digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"resources":[{"kind":"container","service":"postgres","container_id":"postgres-container-proof"},{"kind":"container","service":"object_store","container_id":"object-store-container-proof"}]}\n' \
-  "$suite_id" "$run_id" >"$private_suite_root/test-services/$suite_id/service-lease.json"
+printf '{"schema_id":"%s","lease_id":"00000000-0000-4000-8000-000000000001","suite_id":"%s","run_id":"%s","cleanup_state":"not_started","postgres_provisioning":{"schema_id":"%s","generation":"12345","postgres_isolation":"exclusive","allocation_ref":"artifact-fixture","policy_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","template_digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"resources":[{"kind":"container","service":"postgres","container_id":"postgres-container-proof"},{"kind":"container","service":"object_store","container_id":"object-store-container-proof"}]}\n' \
+  "$(cartulary_schema_id test_services.lease)" "$suite_id" "$run_id" "$(cartulary_schema_id test_services.postgres_provisioning)" >"$private_suite_root/test-services/$suite_id/service-lease.json"
 chmod 600 "$private_suite_root/test-services/$suite_id/service-lease.json"
 printf '{"database_name":"ct_web_test","bucket":"ct-web-test"}\n' >"$runtime_root/test-services-web-e2e.json"
 printf 'backend\n' >"$private_session_root/logs/server.log"
@@ -109,7 +109,7 @@ JS
 stack_file="$("$NODE_BIN" "$EVIDENCE_HELPER" stack)"
 export CARTULARY_WEB_E2E_STACK_JSON_FILE="$stack_file"
 
-assert_json "$stack_file" 'value.schema_id === "cartulary.web_e2e_stack.v8"' "v8 schema identity"
+assert_json "$stack_file" "value.schema_id === \"$(cartulary_schema_id web_e2e_stack)\"" "stack schema identity"
 assert_json "$stack_file" 'value.suite_id === "suite-test" && value.browser_session_id === "session-default"' "v7 suite/session identity"
 assert_json "$stack_file" 'value.postgres_identity.database_name === "ct_web_test" && value.object_store_identity.bucket === "ct-web-test"' "v7 isolated resource identity"
 assert_json "$stack_file" 'value.frontend.frontend_command_kind === "vite-preview"' "v7 preview identity"
@@ -197,7 +197,7 @@ if "$NODE_BIN" "$EVIDENCE_HELPER" event service_attached "must not append" >/dev
   fail "terminal diagnostics must close the event stream"
 fi
 assert_json "$failed_session_root/startup-diagnostics.json" \
-  'value.schema_id === "cartulary.browser_startup_diagnostics.v3" && value.status === "failed"' \
+  "value.schema_id === \"$(cartulary_schema_id browser_startup_diagnostics)\" && value.status === \"failed\"" \
   "failed v2 terminal diagnostic"
 
 # Browser reset is a process-replacement lifecycle, not a live HTTP route or

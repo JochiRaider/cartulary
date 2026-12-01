@@ -1,6 +1,50 @@
 {
-  "schema_id": "cartulary.harness_cache_registry.v6",
+  "schema_id": "cartulary.harness_cache_registry.v7",
   "profiles": [
+    {
+      "profile_id": "browser_cohorts",
+      "dependency_strategy": "unit_aware",
+      "input_roots": [
+        "Makefile",
+        "apps",
+        "cmd",
+        "configs",
+        "contracts",
+        "fixtures",
+        "go.mod",
+        "go.sum",
+        "internal",
+        "package.json",
+        "packages",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "referencepacks",
+        "scripts",
+        "tools",
+        "tsconfig.base.json",
+        "tsconfig.json"
+      ],
+      "unit_inputs": {
+        "runner_entries": [],
+        "runner_external_imports": [
+          "tools/harness/browser/visual-renderer-lease.mjs",
+          "tools/harness/readiness/installed-readiness.mjs",
+          "tools/report-renderer/build-runtime.mjs"
+        ],
+        "runner_packages": [],
+        "services": {
+          "object_store": [
+            "internal/testutil/s3test"
+          ],
+          "postgres": [
+            "internal/testutil/pgtest"
+          ]
+        }
+      },
+      "runner_types": [
+        "playwright"
+      ]
+    },
     {
       "profile_id": "frontend_analysis",
       "dependency_strategy": "broad",
@@ -32,6 +76,42 @@
         "staticcheck.conf",
         "tools"
       ],
+      "runner_types": []
+    },
+    {
+      "profile_id": "reference_pack_application",
+      "dependency_strategy": "broad",
+      "enforcement": "attested",
+      "input_roots": [
+        "contracts",
+        "db/migrations",
+        "go.mod",
+        "go.sum",
+        "package.json",
+        "pnpm-lock.yaml",
+        "referencepacks/format",
+        "tools/generate_drift_scratch_inputs.json",
+        "tools/harness/readiness/go-toolchain-readiness.sh",
+        "tools/protocol-ts/generate-protocol-types.mjs",
+        "tools/reference-pack-modules",
+        "tools/toolchain_pins.json"
+      ],
+      "unit_inputs": {
+        "runner_entries": [
+          "tools/reference-pack-modules/application-isolation.mjs",
+          "tools/reference-pack-modules/generation-outputs.mjs",
+          "tools/reference-pack-modules/runtime-qualify.mjs"
+        ],
+        "runner_external_imports": [],
+        "runner_packages": [
+          "cmd/migrate",
+          "cmd/operator",
+          "cmd/render-sandbox",
+          "cmd/server",
+          "tools/contractgen"
+        ],
+        "services": {}
+      },
       "runner_types": []
     },
     {
@@ -96,9 +176,14 @@
         "runner_packages": [
           "internal/testutil/harnessrows"
         ],
-        "service_paths": [
-          "tools/testservices"
-        ]
+        "services": {
+          "object_store": [
+            "internal/testutil/s3test"
+          ],
+          "postgres": [
+            "internal/testutil/pgtest"
+          ]
+        }
       },
       "runner_types": [
         "go"
@@ -131,15 +216,16 @@
         "runner_entries": [
           "tools/harness/diagnostics/vitest-collector.mjs",
           "tools/harness/execution/runners/row-runner-cli.mjs",
-          "tools/harness/execution/runners/vitest-worker-lifecycle.mjs",
-          "tools/harness/execution/vitest-invocation-cli.mjs"
+          "tools/harness/execution/vitest-invocation-cli.mjs",
+          "tools/harness/execution/vitest/fork-entry.mjs"
         ],
         "runner_external_imports": [
           "tools/harness/browser/visual-renderer-lease.mjs",
-          "tools/harness/execution/vitest-invocation-cli.mjs"
+          "tools/harness/execution/vitest/adapter.mjs",
+          "tools/harness/execution/vitest/fork-entry.mjs"
         ],
         "runner_packages": [],
-        "service_paths": []
+        "services": {}
       },
       "runner_types": [
         "vitest"

@@ -268,8 +268,9 @@ func (p *processRunner) Execute(ctx context.Context, request executionRequest) (
 	}
 	defer releaseReads()
 	// The JavaScript row runner takes its rows from the plan: the unit's
-	// bindings are its standard input.
-	if bindings := u.runnerRows(); bindings != nil {
+	// bindings, with the closures it holds each file to, are its standard
+	// input.
+	if bindings := u.runnerInput(p.Boundary.fileReads(u)); bindings != nil {
 		input, err := memoryFile("cartulary-row-bindings", bindings)
 		if err != nil {
 			fail(failed("infra", "service_start_error"))

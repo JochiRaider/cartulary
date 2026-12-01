@@ -257,7 +257,7 @@ func (b *browserProvider) Acquire(ctx context.Context, request Request) (allocat
 			defer done()
 			current := maps.Clone(environment)
 			maps.Copy(current, attached)
-			for _, key := range []string{"OWNER", "ROWS", "SERVICE_BACKED_ONLY"} {
+			for _, key := range []string{"AFFECTED", "CHANGES", "OPERATION", "OWNER", "ROWS", "SERVICE_BACKED_ONLY"} {
 				current[key] = ""
 			}
 			maps.Copy(current, runcontext.InputSources(nil))
@@ -270,7 +270,29 @@ func (b *browserProvider) Acquire(ctx context.Context, request Request) (allocat
 			return err
 		}
 	}
+	// Each consumer attaches through the broker's proof of the stack's live
+	// processes, taken here, outside every unit, after any reset and just
+	// before the lease is exposed: a confined group cannot inspect processes
+	// outside its domain (TH-HARNESS-REQ-876, G116).
+	partial.Attach = func(ctx context.Context, consumer Request) (map[string]string, error) {
+		current := maps.Clone(environment)
+		maps.Copy(current, attached)
+		runcontext.Context{WorkUnit: consumer.UnitID}.Apply(current)
+		proved, err := p.browserOperation(ctx, "prove", []string{attached["CARTULARY_WEB_E2E_STACK_JSON_FILE"]}, current)
+		if err != nil {
+			return nil, err
+		}
+		attestation, ok := proved[processAttestationEnvironment].(string)
+		if !ok || len(proved) != 1 || !strings.HasPrefix(attestation, "sha256:") {
+			return nil, artifactFailure(harnesslocal.ErrUnsafe)
+		}
+		return map[string]string{processAttestationEnvironment: attestation}, nil
+	}
 	partial.ResourceIDs, partial.Environment = ids, attached
 	partial.FixtureProfile, partial.SnapshotKey, partial.BuilderUnit, partial.CloneOrdinal = request.FixtureProfile, request.SnapshotKey, request.BuilderUnit, clone
 	return partial, nil
 }
+
+// processAttestationEnvironment carries the broker's proof of a browser
+// stack's live processes to the consumer of one lease.
+const processAttestationEnvironment = "CARTULARY_WEB_E2E_PROCESS_ATTESTATION"

@@ -28,7 +28,7 @@ import {
 } from "./frontend-measurement-evidence.mjs";
 import { promoteVisualSnapshotCandidate, writeVisualManifestCandidate } from "./visual-snapshot-promotion.mjs";
 import { loadTestCatalog } from "../test-catalog/index.mjs";
-import { readBrowserUnitResult, readUnlaunchedBrowserFailures } from "./browser-target-outcomes.mjs";
+import { readBrowserUnitResult, readReplayedBrowserUnits, readUnlaunchedBrowserFailures } from "./browser-target-outcomes.mjs";
 import { CommandFailure, reportCommandFailure } from "../runtime/command-failure.mjs";
 import { readRendererEvidence } from "./renderer-attachment.mjs";
 import validateBrowserGroupResult from "../contract/generated/schema-validators/validateCartularyBrowserGroupResult.cjs";
@@ -133,7 +133,7 @@ async function measurementSchedulerOverlapCount(base, groups) {
   return [...states.values()].reduce((total, state) => total + state.overlap_count, 0);
 }
 
-async function writeTargetResult(base, options, groups, outcomes) {
+async function writeTargetResult(base, options, groups, outcomes, replayed) {
   if (new Set(groups.map(group => group.result.renderer_borrow.borrow_id)).size !== groups.length) throw new Error("renderer borrow claimed by multiple groups");
   const targetDirectory = path.join(base, options.target);
   const output = path.join(targetDirectory, "browser-target-result.json");
@@ -390,6 +390,7 @@ async function writeTargetResult(base, options, groups, outcomes) {
       (measurementAggregate === null || measurementAggregate.status === "qualified")
         ? "pass"
         : "fail",
+    replayed_groups: replayed,
     group_results: groups
       .map((group) => ({
         group_id: group.result.group_id,
@@ -427,6 +428,22 @@ export async function finalizeBrowserTarget(options, base, eventSource) {
     )
     .filter((group) => group !== null);
   const outcomes = options.groups.map((group) => readBrowserUnitResult(base, options.groupUnits.get(group)));
+  // A group without a result is replayed when its lifecycle says so: its
+  // entry is its unit result, with no renderer or session evidence. Visual
+  // and measurement groups are never reused (TH-HARNESS-REQ-807).
+  const launched = new Set(groups.map((group) => group.result.group_id));
+  const missing = options.groups.filter((group) => !launched.has(group));
+  const replayedUnits = missing.length ? await readReplayedBrowserUnits(eventSource ?? currentUnitEventSource(base), missing.map((group) => options.groupUnits.get(group))) : new Set();
+  const replayed = missing.filter((group) => replayedUnits.has(options.groupUnits.get(group))).map((group) => {
+    const unitID = options.groupUnits.get(group);
+    if (["browser-e2e-visual", "browser-e2e-visual-update", "browser-e2e-measurement"].includes(options.target)) {
+      throw new Error(`browser target ${options.target} cannot take a replayed group: ${group}`);
+    }
+    const outcome = outcomes.find((entry) => entry.unit_id === unitID);
+    const relative = `unit-results/${safeID(unitID)}.json`;
+    if (outcome?.status !== "passed" || outcome.items_run.length !== 0) throw new Error(`replayed browser group ${group} has no passed replay result`);
+    return { group_id: group, unit_id: unitID, unit_result_ref: relative, unit_result_sha256: sha256(readRetainedArtifactBytes(base, relative, 1024 * 1024)) };
+  }).sort((left, right) => left.group_id.localeCompare(right.group_id));
   for (const group of groups) {
     const id = options.groupUnits.get(group.result.group_id);
     const outcome = outcomes.find((entry) => entry.unit_id === id);
@@ -434,7 +451,7 @@ export async function finalizeBrowserTarget(options, base, eventSource) {
       throw new Error("browser result does not belong to its canonical consuming unit");
     }
   }
-  const complete = groups.length === options.groups.length;
+  const complete = groups.length + replayed.length === options.groups.length;
   const failures = groups.flatMap(({ result }) => {
     const rows = result.row_results.filter(row => row.failure_reason !== null);
     if (rows.length || result.status === "pass") return rows;
@@ -444,12 +461,13 @@ export async function finalizeBrowserTarget(options, base, eventSource) {
   });
   failures.push(...outcomes.filter(outcome => outcome.failure_reason !== null));
   if (!complete) {
-    failures.push(...await readUnlaunchedBrowserFailures(base, options, groups, eventSource ?? currentUnitEventSource(base)));
+    const replayedIDs = new Set(replayed.map((entry) => entry.group_id));
+    failures.push(...await readUnlaunchedBrowserFailures(base, { ...options, groups: options.groups.filter((group) => !replayedIDs.has(group)) }, groups, eventSource ?? currentUnitEventSource(base)));
     const failure = primaryPublicFailure(failures);
     process.stderr.write(`browser target ${options.target} has unlaunched groups; complete target evidence unavailable\n`);
     throw new CommandFailure("browser target dependencies did not launch", failure);
   }
-  const targetResult = await writeTargetResult(base, options, groups, outcomes);
+  const targetResult = await writeTargetResult(base, options, groups, outcomes, replayed);
   if (targetResult.status !== "pass") {
     const failure = primaryPublicFailure(failures, { failure_class: "product", failure_reason: "test_assertion_failure" });
     process.stderr.write(`browser target ${options.target} contains failed groups or target artifacts\nfailure_class=${failure.failure_class} failure_reason=${failure.failure_reason}\n`);

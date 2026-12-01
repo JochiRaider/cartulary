@@ -95,6 +95,12 @@ type Request struct {
 type Allocation struct {
 	// Prepare runs only for an actual reused allocation, before exposing its lease.
 	Prepare func(context.Context, Request) error
+	// Attach runs for every lease, after Prepare and before the lease is
+	// exposed, and returns what that consumer alone is given besides the
+	// allocation's environment: for a browser stack, the broker's proof of
+	// the stack's live processes, which a confined consumer cannot inspect
+	// (G116).
+	Attach func(context.Context, Request) (map[string]string, error)
 
 	Ownership                                string
 	ResourceIDs                              []string
@@ -192,6 +198,7 @@ type Lease struct {
 	broker          *Broker
 	allocation      *entry
 	request         Request
+	attached        map[string]string
 	record          LeaseRecord
 	published       bool
 	releaseOnce     sync.Once
@@ -208,7 +215,9 @@ func (l *Lease) Record() LeaseRecord {
 }
 func (l *Lease) AllocationRef() string { return l.allocation.request.AllocationRef }
 func (l *Lease) Environment() map[string]string {
-	return maps.Clone(l.allocation.allocation.Environment)
+	environment := maps.Clone(l.allocation.allocation.Environment)
+	maps.Copy(environment, l.attached)
+	return environment
 }
 func (l *Lease) Release(ctx context.Context, healthy, retain bool) (bool, error) {
 	b := l.broker
@@ -528,6 +537,9 @@ func (b *Broker) Acquire(ctx context.Context, request Request) (lease *Lease, re
 		} else {
 			err = a.Prepare(ctx, request)
 		}
+	}
+	if err == nil && a.Attach != nil {
+		lease.attached, err = a.Attach(ctx, request)
 	}
 	if err == nil {
 		b.observe(Observation{Kind: "lease", AllocationRef: e.request.AllocationRef, LeaseRef: record.ID, UnitID: request.UnitID, Capability: request.Capability, Ownership: a.Ownership, Outcome: "passed"})

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promoteVisualSnapshotCandidate, stageVisualSnapshotCandidate, writeVisualManifestCandidate } from "../visual-snapshot-promotion.mjs";
 import test from "node:test";
-import validateBrowserTargetResult from "../../contract/generated/schema-validators/validateCartularyBrowserTargetResult.cjs";
+import { browserTargetResult } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("visual snapshot promotion rolls back a failed manifest swap and preserves private candidates", async (t) => {
     const promotionRoot = mkdtempSync(path.join(os.tmpdir(), "cartulary-visual-promotion."));
@@ -73,11 +73,11 @@ test("target publication failure cannot promote a visual candidate", () => {
     const directory = mkdtempSync(path.join(os.tmpdir(), "visual-target-publication-"));
     try {
         const digest = `sha256:${"a".repeat(64)}`;
-        const payload = { schema_id: validateBrowserTargetResult.schemaID, target_id: "browser-e2e-visual-update", status: "pass",
+        const payload = browserTargetResult({ target_id: "browser-e2e-visual-update", status: "pass",
             generated_at: "2026-10-26T00:00:00Z", group_results: [{ group_id: "visual", browser_session_id: "visual", ref: "group.json", sha256: digest }],
             sessions: [{ browser_session_id: "visual", runtime_profile_id: "default", service_requirement: "test-services", artifacts: [
                         { kind: "stack_v7", ref: "stack.json", sha256: digest }, { kind: "startup_diagnostics_v2", ref: "startup.json", sha256: digest },
-                    ] }] };
+                    ] }] });
         const destination = path.join(directory, "target.json");
         const candidate = { candidate: "exact candidate" };
         let promoted = 0;

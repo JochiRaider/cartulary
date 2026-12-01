@@ -188,9 +188,36 @@ func (p *cachePlanner) resolveModules(entry string, externals []string) (members
 //	//cartulary:reads fixtures/network-flow tools/toolchain_pins.json
 var readsDirective = regexp.MustCompile(`(?m)^[ \t]*//cartulary:reads[ \t]+(\S.*?)[ \t]*$`)
 
-// errDeclaration reports a reads directive that names nothing in the source
-// snapshot.
-var errDeclaration = errors.New("a reads directive names no source input")
+// errDeclaration reports a reads directive that is an authoring error: one
+// that names nothing in the source snapshot, or one outside the harness that
+// names the test catalog.
+var errDeclaration = errors.New("invalid reads directive")
+
+// catalogPaths are the test catalog's files and directories. Only harness
+// code reads them (TH-HARNESS-REQ-807): a row runner takes its rows from the
+// plan, and the routing a product test depends on is a catalog route the
+// catalog check holds, so no product unit's closure holds the catalog.
+var catalogPaths = []string{
+	catalogRegistryPath,
+	"contracts/verification/owners",
+	"contracts/verification/registry.json",
+	"tools/test_catalog_routes.json",
+	"tools/test_catalog_row_migrations.json",
+	"tools/test_families",
+}
+
+// harnessCode are the roots of the code that may read the test catalog.
+var harnessCode = []string{"internal/testutil/harness", "tools/harness/"}
+
+// namesCatalog reports whether a reads directive in file names the test
+// catalog from outside the harness: a catalog path or a path inside one.
+func namesCatalog(file, read string) bool {
+	if slices.ContainsFunc(harnessCode, func(root string) bool { return strings.HasPrefix(file, root) }) {
+		return false
+	}
+	read = strings.TrimSuffix(read, "/")
+	return slices.ContainsFunc(catalogPaths, func(path string) bool { return read == path || strings.HasPrefix(read, path+"/") })
+}
 
 // declaredInputs adds what the Go code a unit compiles declares it reads
 // (D57). A directive sits beside the reading code, so a helper package's
@@ -231,13 +258,16 @@ func (p *cachePlanner) declaredInputs(sources []int, inputs *UnitInputs, set mem
 func (p *cachePlanner) declare(file string, reads []string, set members) ([]pendingModule, error) {
 	var modules []pendingModule
 	for _, read := range reads {
+		if namesCatalog(file, read) {
+			return nil, fmt.Errorf("%w: %s: //cartulary:reads %s names the test catalog, which only harness code reads", errDeclaration, file, read)
+		}
 		from := p.origin(OriginReadsDirective, strings.TrimSuffix(read, "/"), file)
 		held := p.newMembers(0)
 		if safeRelative(read) {
 			p.under(read, held, from)
 		}
 		if held.size() == 0 {
-			return nil, fmt.Errorf("%w: %s: //cartulary:reads %s", errDeclaration, file, read)
+			return nil, fmt.Errorf("%w: %s: //cartulary:reads %s names no source input", errDeclaration, file, read)
 		}
 		directive := Directive{File: file, Path: read}
 		if p.suppressed[directive] {

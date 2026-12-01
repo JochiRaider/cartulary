@@ -6,10 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacherecord"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrowresult"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +45,8 @@ func nativeCacheFixture(t *testing.T, mode string) (*nativeCache, unit) {
 	u.Rows = []rowBinding{{ID: row, Runner: "shell"}}
 	u.Artifacts = []artifact{{Type: "file", Path: "bin/program", Destination: "repository_artifact", Mode: "0755", Producer: u.ID}, {Type: "directory", Path: "bundle", Destination: "run_root", Mode: "0750", Producer: u.ID}}
 	profile, policy, input, dependency, strategy := "test.fixture", "content_addressed", "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("c", 64), "broad"
-	fact := cacheFact{UnitID: u.ID, Eligible: true, Profile: &profile, Policy: &policy, InputDigest: &input, DependencyDigest: &dependency, Strategy: &strategy}
+	fact := cacheFact{UnitID: u.ID, Eligible: true, Profile: &profile, Policy: &policy, InputDigest: &input, DependencyDigest: &dependency, Strategy: &strategy,
+		Items: []cacheItem{{ID: u.ID, Rows: []string{row}, InputDigest: "sha256:" + strings.Repeat("d", 64), Strategy: strategy, DependencyDigest: dependency}}}
 	source := []byte("current source")
 	writeFixtureFile(t, filepath.Join(root, "input.txt"), source, 0644)
 	p := enginePlan(u)
@@ -76,7 +80,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 			if err := c.Store(context.Background(), u); err != nil {
 				t.Fatal(err)
 			}
-			record := filepath.Join(c.directory(c.facts[u.ID]), "record.json")
+			record := filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")
 			before, err := os.ReadFile(record)
 			if err != nil {
 				t.Fatal(err)
@@ -86,7 +90,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			if phase == "read" {
-				c.Fresh = func(context.Context, cacheFact) error { cancel(); return nil }
+				c.Fresh = func(context.Context, cacheItem) error { cancel(); return nil }
 			} else {
 				c.BeforeRename = func(int) error { cancel(); return ctx.Err() }
 			}
@@ -117,7 +121,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 		if err := c.Store(ctx, u); err != nil {
 			t.Fatal(err)
 		}
-		directory := c.directory(c.facts[u.ID])
+		directory := c.directory(c.facts[u.ID], c.facts[u.ID].Items[0])
 		if _, err := os.Stat(filepath.Join(directory, "record.json")); err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +152,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	})
 	t.Run("off_skips_all_cache_input_work", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "off")
-		c.Fresh = func(context.Context, cacheFact) error {
+		c.Fresh = func(context.Context, cacheItem) error {
 			t.Error("off inspected inputs")
 			return errors.New("unexpected")
 		}
@@ -202,7 +206,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 		if err := c.Store(ctx, u); err != nil {
 			t.Fatal(err)
 		}
-		name := filepath.Join(c.directory(c.facts[u.ID]), "record.json")
+		name := filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")
 		before, _ := os.ReadFile(name)
 		writeFixtureFile(t, filepath.Join(c.root, "bin/program"), []byte("another valid output"), 0755)
 		if err := c.Store(ctx, u); err != nil {
@@ -219,7 +223,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 			if err := c.Store(ctx, u); err != nil {
 				t.Fatal(err)
 			}
-			directory := c.directory(c.facts[u.ID])
+			directory := c.directory(c.facts[u.ID], c.facts[u.ID].Items[0])
 			recordPath := filepath.Join(directory, "record.json")
 			bytes, err := os.ReadFile(recordPath)
 			if err != nil {
@@ -227,7 +231,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 			}
 			switch corruption {
 			case "identity":
-				bytes = []byte(strings.Replace(string(bytes), `"unit_id":"row:fixture"`, `"unit_id":"foreign"`, 1))
+				bytes = []byte(strings.Replace(string(bytes), `"item_id":"row:fixture"`, `"item_id":"foreign"`, 1))
 			case "digest":
 				bytes = []byte(strings.Replace(string(bytes), `"output_digest":"sha256:`, `"output_digest":"sha256:0`, 1))
 			case "duplicate":
@@ -354,7 +358,7 @@ func TestRuntimePublicationRollback(t *testing.T) {
 func TestRuntimeCacheFreshness(t *testing.T) {
 	t.Run("a recently changed entry is read at every lookup", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "normal")
-		fact := c.facts[u.ID]
+		fact := c.facts[u.ID].Items[0]
 		if err := c.freshInputs(context.Background(), fact); err != nil {
 			t.Fatal(err)
 		}
@@ -371,7 +375,7 @@ func TestRuntimeCacheFreshness(t *testing.T) {
 	t.Run("a settled entry is proven once until its identity changes", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "normal")
 		c.Now = func() time.Time { return time.Now().Add(time.Hour) }
-		fact := c.facts[u.ID]
+		fact := c.facts[u.ID].Items[0]
 		if err := c.freshInputs(context.Background(), fact); err != nil {
 			t.Fatal(err)
 		}
@@ -387,6 +391,252 @@ func TestRuntimeCacheFreshness(t *testing.T) {
 		writeFixtureFile(t, filepath.Join(c.root, "input.txt"), []byte("a longer changed source"), 0644)
 		if err := c.freshInputs(context.Background(), fact); err == nil {
 			t.Fatal("an entry whose identity changed was not read again")
+		}
+	})
+	t.Run("a whole-snapshot key also proves Git's index", func(t *testing.T) {
+		c, u := nativeCacheFixture(t, "normal")
+		git := func(args ...string) {
+			t.Helper()
+			command := exec.Command("git", append([]string{"-C", c.root}, args...)...)
+			if output, err := command.CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v: %s", args, err, output)
+			}
+		}
+		git("init", "-q")
+		writeFixtureFile(t, filepath.Join(c.root, "tools/executable_input_policy.json"), []byte(`{"restricted_roots":["notes"]}`), 0644)
+		writeFixtureFile(t, filepath.Join(c.root, "later.txt"), []byte("present before the run\n"), 0644)
+		git("add", "input.txt", "tools/executable_input_policy.json")
+		index, err := harnessplan.IndexDigest(c.root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		strategy := "snapshot"
+		unitFact := c.facts[u.ID]
+		unitFact.Strategy = &strategy
+		unitFact.Items[0].Strategy = strategy
+		c.facts[u.ID] = unitFact
+		fact := unitFact.Items[0]
+		c.plan.gitIndex = index
+		if err := c.freshInputs(context.Background(), fact); err != nil {
+			t.Fatalf("the planned index was not proven: %v", err)
+		}
+		// Git begins tracking a file during the run, its bytes unchanged: the
+		// key no longer describes what the unit may ask Git, so the unit is
+		// neither reused nor recorded (G122).
+		git("add", "later.txt")
+		if err := c.freshInputs(context.Background(), fact); err == nil {
+			t.Fatal("a result keyed on the whole snapshot was proven under a changed index")
+		}
+		if result, err := c.Lookup(context.Background(), u); err == nil {
+			t.Fatalf("lookup under a changed index = %+v", result)
+		}
+		if err := c.Store(context.Background(), u); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Lstat(c.directory(unitFact, fact)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("a result was recorded under a changed index: %v", err)
+		}
+		// A key on any other strategy never asks Git.
+		broad := fact
+		broad.Strategy = "broad"
+		if err := c.freshInputs(context.Background(), broad); err != nil {
+			t.Fatalf("a broad key consulted Git's index: %v", err)
+		}
+		// A plan that holds no index proves no whole-snapshot key.
+		git("reset", "-q", "later.txt")
+		c.plan.gitIndex, c.indexProof = "", nil
+		if err := c.freshInputs(context.Background(), fact); err == nil {
+			t.Fatal("a whole-snapshot key was proven without a planned index")
+		}
+	})
+}
+
+// TestRuntimeCacheItems covers records per item (G115): a unit replays the
+// items whose records are valid, runs the rest alone, and records only what
+// it ran.
+func TestRuntimeCacheItems(t *testing.T) {
+	ctx := context.Background()
+	fixture := func(t *testing.T) (*nativeCache, unit) {
+		t.Helper()
+		root := t.TempDir()
+		run := filepath.Join(root, "results")
+		if err := os.Mkdir(run, 0700); err != nil {
+			t.Fatal(err)
+		}
+		a, b := "harness.fixture.unit.a", "harness.fixture.unit.b"
+		u := engineUnit("go:fixture", 1)
+		u.CachePolicy = "content_addressed"
+		u.Digest = "sha256:" + strings.Repeat("a", 64)
+		u.Command = command{Executable: "go", Args: []string{"test", "-json", "-count=1", "-p=1", "-run", "^(?:TestA|TestB)$", "./internal/fixture"}, Environment: map[string]string{}}
+		u.Rows = []rowBinding{{ID: a, Runner: "go", Selectors: []string{"TestA"}}, {ID: b, Runner: "go", Selectors: []string{"TestB"}}}
+		u.Evidence = []string{"rows/" + a + ".json", "rows/" + b + ".json", "unit-results/go-fixture.json"}
+		profile, policy, input, dependency, strategy := "test.fixture", "content_addressed", "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("c", 64), "go_packages"
+		fact := cacheFact{UnitID: u.ID, Eligible: true, Profile: &profile, Policy: &policy, InputDigest: &input, DependencyDigest: &dependency, Strategy: &strategy,
+			Items: []cacheItem{
+				{ID: a, Rows: []string{a}, InputDigest: "sha256:" + strings.Repeat("1", 64), Strategy: strategy, DependencyDigest: dependency},
+				{ID: b, Rows: []string{b}, InputDigest: "sha256:" + strings.Repeat("2", 64), Strategy: strategy, DependencyDigest: dependency},
+			}}
+		source := []byte("current source")
+		writeFixtureFile(t, filepath.Join(root, "input.txt"), source, 0644)
+		p := enginePlan(u)
+		p.facts.Manifest = map[string]any{"cache_mode": "normal"}
+		p.facts.Cache = []cacheFact{fact}
+		p.facts.SourceInputs = []sourceInput{{Path: "input.txt", Kind: "file", Mode: "0644", Digest: bytesDigest(source)}}
+		p.facts.CacheInputs = map[string][]int{dependency: {0}}
+		for _, row := range []string{a, b} {
+			payload := map[string]any{"schema_id": harnessrowresult.ID, "row_id": row, "terminal_state": "passed", "duration_ms": 19, "exit_code": 0, "failure_class": nil, "failure_reason": nil, "failure_diagnostic": nil, "runner": "go", "started_at": "2026-10-11T00:00:00.000Z", "finished_at": "2026-10-11T00:00:00.019Z", "wall_duration_ms": 19}
+			bytes, err := documentBytes(harnessrowresult.ID, payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFixtureFile(t, filepath.Join(run, "rows", row+".json"), bytes, 0600)
+		}
+		return newNativeCache(p, root, run), u
+	}
+	t.Run("every item's record makes the unit a hit", func(t *testing.T) {
+		c, u := fixture(t)
+		if err := c.Store(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range c.facts[u.ID].Items {
+			if _, err := os.Stat(filepath.Join(c.directory(c.facts[u.ID], item), "record.json")); err != nil {
+				t.Fatalf("item %s was not recorded: %v", item.ID, err)
+			}
+		}
+		if err := os.RemoveAll(filepath.Join(c.run, "rows")); err != nil {
+			t.Fatal(err)
+		}
+		hit, err := c.Lookup(ctx, u)
+		if err != nil || hit.Outcome != "hit" || hit.Rows != nil {
+			t.Fatalf("%+v %v", hit, err)
+		}
+		for _, name := range u.Evidence {
+			if _, err := os.Stat(filepath.Join(c.run, name)); err != nil {
+				t.Fatalf("a hit did not publish %s: %v", name, err)
+			}
+		}
+	})
+	t.Run("a missing item runs alone while the rest replay", func(t *testing.T) {
+		c, u := fixture(t)
+		if err := c.Store(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		missing := c.facts[u.ID].Items[1]
+		if err := os.RemoveAll(c.directory(c.facts[u.ID], missing)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(c.run, "rows")); err != nil {
+			t.Fatal(err)
+		}
+		result, err := c.Lookup(ctx, u)
+		if err != nil || result.Outcome != "miss" || result.Reason != "items_missing" || !slices.Equal(result.Rows, missing.Rows) {
+			t.Fatalf("%+v %v", result, err)
+		}
+		// The replayed item's row is published; the missing item's and the
+		// unit's result are the run's to publish.
+		if _, err := os.Stat(filepath.Join(c.run, "rows", u.Rows[0].ID+".json")); err != nil {
+			t.Fatal("the replayed row was not published", err)
+		}
+		for _, name := range []string{"rows/" + missing.ID + ".json", "unit-results/go-fixture.json"} {
+			if _, err := os.Stat(filepath.Join(c.run, name)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("a partial replay published %s", name)
+			}
+		}
+		// The unit runs the missing item alone.
+		run, ok := u.only(result.Rows)
+		if !ok || len(run.Rows) != 1 || run.Rows[0].ID != missing.ID || run.Command.Args[5] != "^(?:TestB)$" ||
+			!slices.Equal(run.Evidence, []string{"rows/" + missing.ID + ".json", "unit-results/go-fixture.json"}) {
+			t.Fatalf("narrowed unit %+v %v", run, ok)
+		}
+		// After the run passes, only the item it ran is recorded again: the
+		// replayed item's record is untouched.
+		kept := filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")
+		before, err := os.ReadFile(kept)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(kept); err != nil {
+			t.Fatal(err)
+		}
+		writeFixtureFile(t, kept, before, 0600)
+		info, _ := os.Stat(kept)
+		payload := map[string]any{"schema_id": harnessrowresult.ID, "row_id": missing.ID, "terminal_state": "passed", "duration_ms": 3, "exit_code": 0, "failure_class": nil, "failure_reason": nil, "failure_diagnostic": nil, "runner": "go", "started_at": "2026-10-11T00:00:00.000Z", "finished_at": "2026-10-11T00:00:00.003Z", "wall_duration_ms": 3}
+		bytes, err := documentBytes(harnessrowresult.ID, payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFixtureFile(t, filepath.Join(c.run, "rows", missing.ID+".json"), bytes, 0600)
+		if err := c.Store(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(c.directory(c.facts[u.ID], missing), "record.json")); err != nil {
+			t.Fatal("the item the unit ran was not recorded", err)
+		}
+		if after, err := os.Stat(kept); err != nil || !os.SameFile(info, after) {
+			t.Fatal("a replayed item was recorded again", err)
+		}
+		if hit, err := c.Lookup(ctx, u); err != nil || hit.Outcome != "hit" {
+			t.Fatalf("%+v %v", hit, err)
+		}
+	})
+	t.Run("a unit's result names the items it ran", func(t *testing.T) {
+		c, u := fixture(t)
+		a, b := c.facts[u.ID].Items[0].ID, c.facts[u.ID].Items[1].ID
+		for name, want := range map[string][]string{"partial": {b}, "whole": {a, b}, "not run": {}} {
+			var got []string
+			switch name {
+			case "partial":
+				got = c.plan.itemsRun(u.ID, cacheResult{Outcome: "miss", Reason: "items_missing", Rows: []string{b}}, true)
+			case "whole":
+				got = c.plan.itemsRun(u.ID, cacheResult{Outcome: "miss", Reason: "record_missing"}, true)
+			default:
+				got = c.plan.itemsRun(u.ID, cacheResult{Outcome: "hit"}, false)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("%s: items run %v, want %v", name, got, want)
+			}
+		}
+	})
+	t.Run("a failed unit records only its passed items", func(t *testing.T) {
+		c, u := fixture(t)
+		failedRow := c.facts[u.ID].Items[1]
+		payload := map[string]any{"schema_id": harnessrowresult.ID, "row_id": failedRow.ID, "terminal_state": "failed", "duration_ms": 3, "exit_code": 10, "failure_class": "product", "failure_reason": "test_assertion_failure", "failure_diagnostic": nil, "runner": "go", "started_at": "2026-10-11T00:00:00.000Z", "finished_at": "2026-10-11T00:00:00.003Z", "wall_duration_ms": 3}
+		bytes, err := documentBytes(harnessrowresult.ID, payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFixtureFile(t, filepath.Join(c.run, "rows", failedRow.ID+".json"), bytes, 0600)
+		if err := c.Store(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")); err != nil {
+			t.Fatal("the passed item was not recorded", err)
+		}
+		if _, err := os.Stat(c.directory(c.facts[u.ID], failedRow)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("the failed item was recorded")
+		}
+		result, err := c.Lookup(ctx, u)
+		if err != nil || result.Outcome != "miss" || result.Reason != "items_missing" || !slices.Equal(result.Rows, failedRow.Rows) {
+			t.Fatalf("the next lookup = %+v %v", result, err)
+		}
+	})
+	t.Run("a record is the item's alone", func(t *testing.T) {
+		c, u := fixture(t)
+		if err := c.Store(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		first, second := c.facts[u.ID].Items[0], c.facts[u.ID].Items[1]
+		// The first item's record under the second's key names another item.
+		if err := os.RemoveAll(c.directory(c.facts[u.ID], second)); err != nil {
+			t.Fatal(err)
+		}
+		copied := exec.Command("cp", "-a", c.directory(c.facts[u.ID], first), c.directory(c.facts[u.ID], second))
+		if output, err := copied.CombinedOutput(); err != nil {
+			t.Fatal(err, string(output))
+		}
+		result, err := c.Lookup(ctx, u)
+		if err != nil || result.Outcome != "miss" || !slices.Equal(result.Rows, second.Rows) {
+			t.Fatalf("%+v %v", result, err)
 		}
 	})
 }

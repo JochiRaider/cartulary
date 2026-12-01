@@ -228,14 +228,16 @@ type RowBinding struct {
 	RowID  string `json:"row_id"`
 	Runner string `json:"runner"`
 	// Selectors are the exact names the row selects, in its runner's terms:
-	// a Go row's top-level tests, a Vitest row's full titles, a shell row's
-	// one operation. Results are attributed to rows by them. A Playwright
-	// binding has none: a browser group is never reused and takes its
-	// selection from the catalog.
+	// a Go row's top-level tests, a Vitest or Playwright row's full titles,
+	// a shell row's one operation. Results are attributed to rows by them,
+	// and no row runner reads the catalog (TH-HARNESS-REQ-807).
 	Selectors []string `json:"selectors,omitempty"`
-	// ProjectID and File locate a Vitest row's titles.
+	// ProjectID and File locate a Vitest or Playwright row's titles.
 	ProjectID string `json:"project_id,omitempty"`
 	File      string `json:"file,omitempty"`
+	// ScenarioIDs name, for a Playwright row that has them, the scenario
+	// of each title, by position.
+	ScenarioIDs []string `json:"scenario_ids,omitempty"`
 }
 
 // FailurePolicy says whether a unit's failure blocks the units that need it.

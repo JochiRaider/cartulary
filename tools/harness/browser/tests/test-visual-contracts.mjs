@@ -6,7 +6,7 @@ import { classifyFrontendVisualGoldens, validateCapturePayload, validateCaptureA
 import { buildFrontendVisualGoldenManifest, validateFrontendVisualGoldenManifest } from "../frontend-visual-golden-manifest.mjs";
 import { assertVisualRendererEnvironmentIsPrivate, loadVisualRendererProfile } from "../visual-renderer-lease.mjs";
 import test from "node:test";
-import validateFrontendVisualCaptureIntent from "../../contract/generated/schema-validators/validateCartularyFrontendVisualCaptureIntent.cjs";
+import { frontendVisualCaptureIntent } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 test("visual renderer input is private and manifest matches exact PNG identities", async (t) => {
     const rendererProfile = loadVisualRendererProfile(root);
@@ -115,14 +115,13 @@ test("visual reconciliation classifies every golden and admits selected fixtures
 });
 test("capture attribution binds report catalog source project and safe paths", async (t) => {
     const rendererProfile = loadVisualRendererProfile(root);
-    const validCapturePayload = {
-        schema_id: validateFrontendVisualCaptureIntent.schemaID, capture_id: "visual.capture.e78d7d3c42c82475cbdc",
+    const validCapturePayload = frontendVisualCaptureIntent({ capture_id: "visual.capture.e78d7d3c42c82475cbdc",
         row_id: "visual.row", scenario_id: "scenario_0123456789ab",
         capture_intent: "test", expected_golden_path: "apps/web/e2e/visual-goldens/test.png",
         project_id: "chromium", renderer_profile_id: rendererProfile.profile_id, screenshot_assertion_location: "apps/web/e2e/support/visual/capture.ts#assertVisualRegression",
         test_file: "apps/web/e2e/auth.visual.spec.ts", test_title: "test",
         capture_profile: { browser_zoom_percent: 100, color_scheme: "dark", device_scale_factor: 1, reduced_motion: true, project_id: "chromium", snapshot_path_template: "{testDir}/visual-goldens/{arg}{-snapshotSuffix}{ext}", snapshot_suffix: "linux", viewport_css_px: "1280x720", surface_kind: "workbook_shell", density_id: "compact", expected_density_id: "compact", theme_id: "dark_graphite", expected_theme_id: "dark_graphite" },
-    };
+    });
     validateCapturePayload(validCapturePayload);
     for (const density of [undefined, null, "", "unknown", "comfortable"]) {
         assert.throws(() => validateCapturePayload({ ...validCapturePayload, capture_profile: { ...validCapturePayload.capture_profile, density_id: density } }));

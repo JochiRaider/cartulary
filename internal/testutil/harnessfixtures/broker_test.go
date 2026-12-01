@@ -19,6 +19,7 @@ func testRequest() Request {
 }
 func TestFixtureBrokerOwnership(t *testing.T) {
 	testConsumingBrowserPreparation(t)
+	testLeaseAttachment(t)
 	testAllocationLifecycleObservations(t)
 	t.Run("pressure_retires_one_eligible_idle_stack_and_reacquires_fresh_state", func(t *testing.T) {
 		released := []string{}
@@ -394,6 +395,58 @@ func TestFixtureBrokerFaults(t *testing.T) {
 		}
 		if _, err := l.Release(context.Background(), true, false); err != nil {
 			t.Fatal(err)
+		}
+		if err := b.Close(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// G116: every lease of an allocation attaches its consumer: the broker takes
+// the stack's process proof for that consumer alone, after any reset, and a
+// failed proof exposes nothing.
+func testLeaseAttachment(t *testing.T) {
+	t.Run("each_lease_attaches_its_own_consumer", func(t *testing.T) {
+		attachments, releases := []string{}, 0
+		failing := false
+		b := New(Options{Providers: map[string]Provider{
+			"browser_stack": &ProviderFuncs{AcquireFunc: func(_ context.Context, request Request) (*Allocation, error) {
+				a := ownedAllocation(func(context.Context, bool) error { releases++; return nil })
+				a.Prepare = func(context.Context, Request) error {
+					attachments = append(attachments, "reset")
+					return nil
+				}
+				a.Attach = func(_ context.Context, consumer Request) (map[string]string, error) {
+					attachments = append(attachments, consumer.UnitID)
+					if failing {
+						return nil, fixtureFailure(errors.New("proof witness"))
+					}
+					return map[string]string{"ATTESTATION": consumer.UnitID}, nil
+				}
+				return a, nil
+			}},
+		}})
+		request := testRequest()
+		request.Preparation = &BrowserPreparation{Label: "first"}
+		first, err := b.Acquire(t.Context(), request)
+		if err != nil || first.Environment()["ATTESTATION"] != "unit:a" || first.Environment()["FIXTURE"] != "value" {
+			t.Fatal("the first lease was not attached", err)
+		}
+		if _, err := first.Release(t.Context(), true, true); err != nil {
+			t.Fatal(err)
+		}
+		request.UnitID, request.Preparation.Label = "unit:b", "second"
+		second, err := b.Acquire(t.Context(), request)
+		if err != nil || second.Environment()["ATTESTATION"] != "unit:b" || !slices.Equal(attachments, []string{"unit:a", "reset", "unit:b"}) {
+			t.Fatal("a reused lease kept another consumer's attachment or attached before its reset", err, attachments)
+		}
+		if _, err := second.Release(t.Context(), true, true); err != nil {
+			t.Fatal(err)
+		}
+		failing = true
+		request.UnitID, request.Preparation.Label = "unit:c", "third"
+		if third, err := b.Acquire(t.Context(), request); err == nil || third != nil || releases != 1 {
+			t.Fatal("a failed proof exposed or kept its allocation", err, releases)
 		}
 		if err := b.Close(context.Background()); err != nil {
 			t.Fatal(err)

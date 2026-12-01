@@ -7,6 +7,8 @@ import type { TimelineWorkbookPresentationRuntime } from "./presentation/useTime
 
 const timelineDirectory = path.dirname(fileURLToPath(import.meta.url));
 const presentationDirectory = path.join(timelineDirectory, "presentation");
+// The architecture is read from every web source file.
+//cartulary:reads apps/web/src
 const webSourceDirectory = path.resolve(timelineDirectory, "../..");
 const compositionModule = path.join(
   timelineDirectory,

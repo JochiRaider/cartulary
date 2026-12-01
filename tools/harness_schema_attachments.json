@@ -115,8 +115,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.browser_target_result.v9",
-      "path": "tools/schemas/cartulary.browser_target_result.v9.schema.json",
+      "schema_id": "cartulary.browser_target_result.v10",
+      "path": "tools/schemas/cartulary.browser_target_result.v10.schema.json",
       "classification": "public_contract",
       "producer": "browser evidence finalizer",
       "validation": "harness.json_shape_check"
@@ -343,6 +343,13 @@
       "validation": "harness.json_shape_check"
     },
     {
+      "schema_id": "cartulary.harness_affected_set.v1",
+      "path": "tools/schemas/cartulary.harness_affected_set.v1.schema.json",
+      "classification": "public_contract",
+      "producer": "work graph affected set",
+      "validation": "harness.json_shape_check"
+    },
+    {
       "schema_id": "cartulary.harness_allocation_lifecycle.v1",
       "path": "tools/schemas/cartulary.harness_allocation_lifecycle.v1.schema.json",
       "classification": "shared_component",
@@ -358,15 +365,15 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.harness_cache_explanation.v2",
-      "path": "tools/schemas/cartulary.harness_cache_explanation.v2.schema.json",
+      "schema_id": "cartulary.harness_cache_explanation.v3",
+      "path": "tools/schemas/cartulary.harness_cache_explanation.v3.schema.json",
       "classification": "public_contract",
       "producer": "retained run cache explanation",
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.harness_cache_impact.v3",
-      "path": "tools/schemas/cartulary.harness_cache_impact.v3.schema.json",
+      "schema_id": "cartulary.harness_cache_impact.v5",
+      "path": "tools/schemas/cartulary.harness_cache_impact.v5.schema.json",
       "classification": "public_contract",
       "producer": "work graph cache impact",
       "validation": "harness.json_shape_check"
@@ -379,16 +386,16 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.harness_cache_record.v3",
-      "path": "tools/schemas/cartulary.harness_cache_record.v3.schema.json",
+      "schema_id": "cartulary.harness_cache_record.v4",
+      "path": "tools/schemas/cartulary.harness_cache_record.v4.schema.json",
       "classification": "public_contract",
       "producer": "unified harness cache",
       "validation": "harness.json_shape_check",
       "foundation_runtime": true
     },
     {
-      "schema_id": "cartulary.harness_cache_registry.v6",
-      "path": "tools/schemas/cartulary.harness_cache_registry.v6.schema.json",
+      "schema_id": "cartulary.harness_cache_registry.v7",
+      "path": "tools/schemas/cartulary.harness_cache_registry.v7.schema.json",
       "classification": "owner_input",
       "producer": "harness cache registry",
       "validation": "harness.json_shape_check"
@@ -867,8 +874,8 @@
       "foundation_runtime": true
     },
     {
-      "schema_id": "cartulary.harness_runtime_plan.v13",
-      "path": "tools/schemas/cartulary.harness_runtime_plan.v13.schema.json",
+      "schema_id": "cartulary.harness_runtime_plan.v14",
+      "path": "tools/schemas/cartulary.harness_runtime_plan.v14.schema.json",
       "classification": "shared_component",
       "producer": "Go work-graph planner",
       "validation": "harness.json_shape_check",
@@ -968,8 +975,8 @@
       "foundation_runtime": true
     },
     {
-      "schema_id": "cartulary.harness_unit_result.v1",
-      "path": "tools/schemas/cartulary.harness_unit_result.v1.schema.json",
+      "schema_id": "cartulary.harness_unit_result.v2",
+      "path": "tools/schemas/cartulary.harness_unit_result.v2.schema.json",
       "classification": "public_contract",
       "producer": "unified harness runner",
       "validation": "harness.json_shape_check",
@@ -983,8 +990,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.harness_work_graph.v12",
-      "path": "tools/schemas/cartulary.harness_work_graph.v12.schema.json",
+      "schema_id": "cartulary.harness_work_graph.v13",
+      "path": "tools/schemas/cartulary.harness_work_graph.v13.schema.json",
       "classification": "public_contract",
       "producer": "Go work-graph planner",
       "validation": "harness.json_shape_check"
@@ -1643,6 +1650,13 @@
       "validation": "harness.json_shape_check"
     },
     {
+      "schema_id": "cartulary.test_catalog_routes.v1",
+      "path": "tools/schemas/cartulary.test_catalog_routes.v1.schema.json",
+      "classification": "owner_input",
+      "producer": "test catalog owner",
+      "validation": "harness.json_shape_check"
+    },
+    {
       "schema_id": "cartulary.test_catalog_row_migration.v1",
       "path": "tools/schemas/cartulary.test_catalog_row_migration.v1.schema.json",
       "classification": "owner_input",
@@ -1937,8 +1951,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.vitest_invocation.v1",
-      "path": "tools/schemas/cartulary.vitest_invocation.v1.schema.json",
+      "schema_id": "cartulary.vitest_invocation.v2",
+      "path": "tools/schemas/cartulary.vitest_invocation.v2.schema.json",
       "classification": "shared_component",
       "producer": "Vitest invocation adapter",
       "validation": "harness.json_shape_check"

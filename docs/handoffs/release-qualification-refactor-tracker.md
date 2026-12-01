@@ -340,6 +340,12 @@ rows (no placement justification).
    - **The fix.** The findings are now built once, before admission, and the
      validator only returns copies. The row passes in isolation.
 
+   **Retention note (2026-11-30).** The retention prune of 2026-11-30
+   removed the `.ci` and `.release-check` result roots of the sixth to
+   eleventh attempts below, past the 30 GiB budget (test-efficiency tracker
+   19.17 and 19.18). Their figures here are a record, not retrievable
+   evidence; those roots held run manifest v3, which current readers refuse.
+
    **Sixth attempt (2026-11-25, `20261125T023956Z-p97731`).** `ci` passed
    (2,644 rows). `release-check` failed only in the reference-pack package
    smoke, about 69 s into the run, near package startup. The package and

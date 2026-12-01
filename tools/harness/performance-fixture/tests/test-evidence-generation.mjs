@@ -20,6 +20,7 @@ import validatePerformanceFixtureSnapshotLease from "../../contract/generated/sc
 import validatePerformanceFixtureSnapshotOwner from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotOwner.cjs";
 import validateWebE2eStackLease from "../../contract/generated/schema-validators/validateCartularyWebE2eStackLease.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import { frontendMeasurementAggregate } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 function assertPerformanceEvidenceGenerationBoundary() {
   const attachments = readJSON("tools/harness_schema_attachments.json");
@@ -50,8 +51,7 @@ function assertPerformanceEvidenceGenerationBoundary() {
     path: `browser-e2e-measurement/${name}.json`,
     sha256: `sha256:${"a".repeat(64)}`,
   });
-  const aggregate = {
-    schema_id: validateFrontendMeasurementAggregate.schemaID,
+  const aggregate = frontendMeasurementAggregate({
     target_id: "browser-e2e-measurement",
     status: "qualified",
     profile_groups: [{
@@ -70,7 +70,7 @@ function assertPerformanceEvidenceGenerationBoundary() {
             outcome: "passed",
           }],
       }],
-  };
+  });
   assertSchema(validateFrontendMeasurementAggregate, aggregate);
   assert.throws(() => validateSchemaSync(aggregate.schema_id, {
     ...aggregate,

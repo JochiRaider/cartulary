@@ -185,27 +185,35 @@ export function registerCommandFailureTests() {
     // The row runner takes its unit's row bindings on standard input.
     const bindings = [{ row_id: rowID, runner: "shell", selectors: ["harness.protocol_ts_browser_artifact_reachability"] }];
     const runRows = (input, args = []) => spawnSync(process.execPath, ["tools/harness/execution/runners/row-runner-cli.mjs", ...args], {cwd: root, env, input, encoding: "utf8", timeout: 10000});
-    const result = runRows(JSON.stringify(bindings));
+    const result = runRows(JSON.stringify({ rows: bindings }));
     assert.equal(result.error, undefined);
     assert.equal(result.status, 11, result.stderr);
     const row = JSON.parse(readFileSync(path.join(runRoot, "rows", `${rowID}.json`)));
     assert.equal(row.failure_reason, "artifact_error");
     assert.deepEqual(readdirSync(runtime.privatePath("child-captures")), []);
     assert.equal(readdirSync(path.join(runtime.root, "detail")).some((name) => name.startsWith("command-failure-")), false);
-    // Anything but one runner's well-formed bindings is a usage error: the
-    // runner names no row on its command line and reads no catalog.
+    // Anything but one runner's well-formed bindings, with well-formed file
+    // closures for Vitest rows alone (G115), is a usage error: the runner
+    // names no row on its command line and reads no catalog.
     const vitest = { row_id: "fixture.web", runner: "vitest", selectors: ["scope title"], project_id: "browser-unit", file: "apps/web/src/fixture.test.ts" };
+    const reads = { roots: ["node_modules"], paths: ["apps/web/src"], files: { [vitest.file]: [0] } };
+    const rows = (value, extra = {}) => JSON.stringify({ rows: value, ...extra });
     for (const [input, args] of [
-      [JSON.stringify(bindings), ["--row-id", rowID]],
-      ["", []], ["{}", []], ["[]", []],
-      [JSON.stringify([...bindings, ...bindings]), []],
-      [JSON.stringify([...bindings, vitest]), []],
-      [JSON.stringify([{ ...bindings[0], runner: "go" }]), []],
-      [JSON.stringify([{ ...bindings[0], runner: "playwright" }]), []],
-      [JSON.stringify([{ ...bindings[0], selectors: [] }]), []],
-      [JSON.stringify([{ ...bindings[0], file: "apps/web/src/fixture.test.ts" }]), []],
-      [JSON.stringify([{ ...vitest, project_id: "" }]), []],
-      [JSON.stringify([{ row_id: vitest.row_id, runner: "vitest", selectors: vitest.selectors }]), []],
+      [rows(bindings), ["--row-id", rowID]],
+      ["", []], ["{}", []], ["[]", []], [JSON.stringify(bindings), []], [rows([]), []],
+      [rows(bindings, { other: true }), []],
+      [rows([...bindings, ...bindings]), []],
+      [rows([...bindings, vitest]), []],
+      [rows([{ ...bindings[0], runner: "go" }]), []],
+      [rows([{ ...bindings[0], runner: "playwright" }]), []],
+      [rows([{ ...bindings[0], selectors: [] }]), []],
+      [rows([{ ...bindings[0], file: "apps/web/src/fixture.test.ts" }]), []],
+      [rows([{ ...vitest, project_id: "" }]), []],
+      [rows([{ row_id: vitest.row_id, runner: "vitest", selectors: vitest.selectors }]), []],
+      [rows(bindings, { reads: { roots: [], paths: [], files: {} } }), []],
+      [rows([vitest], { reads: { ...reads, files: { "apps/web/src/other.test.ts": [0] } } }), []],
+      [rows([vitest], { reads: { ...reads, files: { [vitest.file]: [1] } } }), []],
+      [rows([vitest], { reads: { roots: reads.roots, paths: reads.paths } }), []],
     ]) {
       const refused = runRows(input, args);
       assert.equal(refused.status, 2, `${input} ${args.join(" ")}: ${refused.stderr}`);

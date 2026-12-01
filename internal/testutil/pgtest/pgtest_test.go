@@ -14,6 +14,21 @@ import (
 func TestPrepareIsolatedDatabaseTReturnsMigratedDatabase(t *testing.T) {
 	harness := Start(t)
 	testDB := harness.PrepareIsolatedDatabaseT(t, "bootstrap_t")
+	// The test services ask the PostgreSQL package how many sessions hold
+	// a fixture's database before they remove it (G133): one held session
+	// counts, the asking session does not, and an absent database has none.
+	held, err := sql.Open("pgx", testDB.DSN)
+	if err != nil {
+		t.Fatalf("open held session: %v", err)
+	}
+	if err := held.PingContext(context.Background()); err != nil {
+		t.Fatalf("hold a session: %v", err)
+	}
+	counts, err := ActiveConnections(context.Background(), harness.AdminDSN(), []string{testDB.Name, "cartulary_absent_database"})
+	_ = held.Close()
+	if err != nil || counts[testDB.Name] < 1 || len(counts) != 1 {
+		t.Fatalf("active connections = %v, %v; want the held session of %s only", counts, err, testDB.Name)
+	}
 
 	db, err := sql.Open("pgx", testDB.DSN)
 	if err != nil {

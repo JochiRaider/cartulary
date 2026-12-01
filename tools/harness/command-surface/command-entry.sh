@@ -14,10 +14,12 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
 [[ ($# == 2 || ($# == 3 && $3 == ui_review)) && -n "$2" ]] || { echo 'usage: command-entry.sh install|installed <target> [ui_review]' >&2; exit 2; }
 envelope="${3:-harness}"
+# shellcheck source=tools/harness/contract/schema-id.sh
+source "$root/tools/harness/contract/schema-id.sh"
 
 node_unavailable() {
   if [[ "$envelope" == ui_review ]]; then
-    printf '{"schema_id":"cartulary.ui_review_command_result.v2","command_id":"cartulary.harness.command.%s.v1","session_id":null,"operation_id":null,"state":null,"epoch":null,"status":"error","exit_code":2,"failures":[{"failure_class":"config","failure_reason":"configuration_error","diagnostic_code":"tool_configuration","phase":"prerequisites","subject_id":"node","condition":"%s","recovery_id":"bootstrap_node"}],"receipt":null,"bundle_id":null,"private_refs":[]}\n' "${2//-/_}" "$1"
+    printf '{"schema_id":"%s","command_id":"cartulary.harness.command.%s.v1","session_id":null,"operation_id":null,"state":null,"epoch":null,"status":"error","exit_code":2,"failures":[{"failure_class":"config","failure_reason":"configuration_error","diagnostic_code":"tool_configuration","phase":"prerequisites","subject_id":"node","condition":"%s","recovery_id":"bootstrap_node"}],"receipt":null,"bundle_id":null,"private_refs":[]}\n' "$(cartulary_schema_id ui_review_command_result)" "${2//-/_}" "$1"
   else
     printf '[FAIL] target=%s failure_class=config failure_reason=configuration_error exit_code=2 subject=node condition=%s recovery="make bootstrap PART=node"\n' "$2" "$1" >&2
   fi

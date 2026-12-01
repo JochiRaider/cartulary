@@ -51,6 +51,10 @@ assert.deepEqual(buildMakeNodeToolInvocation("cache-impact", {
   HOME: process.env.HOME,
   RANGE: "HEAD~3..HEAD", JSON: "1", CARTULARY_MAKE_INPUT_SOURCES: "RANGE=cli JSON=cli",
 }).args, ["--target", "check", "--range", "HEAD~3..HEAD", "--json"], "cache impact defaults its target and forwards the change-set selector");
+assert.deepEqual(buildMakeNodeToolInvocation("test-affected", {
+  HOME: process.env.HOME,
+  CHANGES: "step-paths.txt", CARTULARY_MAKE_INPUT_SOURCES: "CHANGES=cli",
+}).args, ["--target", "ci", "--changes", "step-paths.txt"], "the affected set defaults to ci and forwards the change's paths file");
 assert.deepEqual(buildMakeNodeToolInvocation("test-results-prune", {
   HOME: process.env.HOME,
   CARTULARY_CLEANUP_DRY_RUN: "1", CARTULARY_DESTRUCTIVE_CONFIRM: "test-results-prune", EVIDENCE_ROOTS_FILE: "evidence/release.json",

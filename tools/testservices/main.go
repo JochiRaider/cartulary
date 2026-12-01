@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -2150,41 +2149,15 @@ func detectWebE2EFixtureLeaks(ctx context.Context, fixtures []webE2EMetadata, en
 		return nil
 	}
 
-	admin, err := sql.Open("pgx", adminDSN)
+	counts, err := pgtest.ActiveConnections(ctx, adminDSN, databases)
 	if err != nil {
-		return fmt.Errorf("open postgres admin handle: %w", err)
+		return fmt.Errorf("browser e2e fixture postgres connections: %w", err)
 	}
-	defer admin.Close()
-
-	placeholders := make([]string, 0, len(databases))
-	args := make([]any, 0, len(databases))
-	for index, databaseName := range databases {
-		placeholders = append(placeholders, fmt.Sprintf("$%d", index+1))
-		args = append(args, databaseName)
-	}
-	query := fmt.Sprintf(
-		`SELECT datname, count(*) FROM pg_stat_activity WHERE datname IN (%s) AND pid <> pg_backend_pid() GROUP BY datname ORDER BY datname`,
-		strings.Join(placeholders, ","),
-	)
-	rows, err := admin.QueryContext(ctx, query, args...)
-	if err != nil {
-		return fmt.Errorf("query browser e2e fixture postgres connections: %w", err)
-	}
-	defer rows.Close()
-
 	var errs []error
-	for rows.Next() {
-		var databaseName string
-		var count int
-		if err := rows.Scan(&databaseName, &count); err != nil {
-			return fmt.Errorf("scan browser e2e fixture postgres connections: %w", err)
-		}
-		if count > 0 {
+	for _, databaseName := range databases {
+		if count := counts[databaseName]; count > 0 {
 			errs = append(errs, fmt.Errorf("browser e2e fixture database %q has %d active postgres connection(s)", databaseName, count))
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("read browser e2e fixture postgres connections: %w", err)
 	}
 	return errors.Join(errs...)
 }

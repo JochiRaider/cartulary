@@ -11,11 +11,9 @@ import { liveSnapshotBytes, validateLiveSnapshot } from "../../contract/live-obs
 import { validateResultRoot } from "../../contract/harness-contract.mjs";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import { atomicLocalFile } from "../../runtime/secure-local-files.mjs";
-import validateHarnessContractEvidence from "../../contract/generated/schema-validators/validateCartularyHarnessContractEvidence.cjs";
 import validateHarnessLiveSnapshot from "../../contract/generated/schema-validators/validateCartularyHarnessLiveSnapshot.cjs";
-import validateHarnessRunSummary from "../../contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
-import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 import { runManifest } from "../../test-support/run-documents.mjs";
+import { harnessContractEvidence, harnessRunSummary, toolRunSummary } from "../../test-support/documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const digest = `sha256:${"a".repeat(64)}`;
@@ -49,15 +47,14 @@ function fixture(t, count = 2) {
 }
 
 function terminal(f, status = "fail") {
-  const summary = {
-    schema_id: validateHarnessRunSummary.schemaID, run_id: f.manifest.run_id, target: f.manifest.target,
+  const summary = harnessRunSummary({ run_id: f.manifest.run_id, target: f.manifest.target,
     status, failure_class: status === "fail" ? "product" : null,
     failure_reason: status === "fail" ? "test_assertion_failure" : null,
     unit_counts: { total: 2, passed: status === "pass" ? 2 : 1, failed: status === "fail" ? 1 : 0, skipped: 0, cancelled: 0 },
     wall_duration_ms: 0, critical_path: [], actual_dependency_critical_path_ms: 0,
     timing_accounting: zeroTiming, resource_pressure: {}, cache: {}, artifact_refs: [],
-    contract_evidence: { schema_id: validateHarnessContractEvidence.schemaID, record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 },
-  };
+    contract_evidence: harnessContractEvidence({ record_counts: { undeclared_error_code: 0, security_mismatch: 0, error_emission: 0 }, malformed_record_count: 0, violations: [], omitted_violation_count: 0 }),
+  });
   atomicLocalFile(path.join(f.runRoot, "run-summary.json"), `${JSON.stringify(summary)}\n`, { replace: true });
 }
 
@@ -102,8 +99,7 @@ export function registerRunObservationTests() {
   test("tool-only failures retain normalized exits without synthetic graph evidence", async (t) => {
     const f = fixture(t); rmSync(path.join(f.runRoot, "run-manifest.json"));
     assert.equal((await observeRun({ resultsDir: f.runRoot })).observation, "not_published");
-    const summary = {
-      schema_id: validateToolRunSummary.schemaID, target: "lint-scripts",
+    const summary = toolRunSummary({ target: "lint-scripts",
       command: { cwd: root, argv: ["make", "lint-scripts"], make_target: "lint-scripts", env: {} },
       status: "fail", exit_code: 13, started_at: "2026-10-09T00:00:00Z", completed_at: "2026-10-09T00:00:01Z",
       duration_ms: 1000, output_mode: "summary", result_root: f.parent, run_id: "selected", run_root: f.runRoot,
@@ -111,7 +107,7 @@ export function registerRunObservationTests() {
       counts: { steps: 0, tests: 0, failed: 0, non_test: 0, non_test_failed: 0, packages: 0 },
       step_accounting: Object.fromEntries(["authoritative", "support", "raw", "tooling_support", "unowned_regression", "unmapped", "authoritative_failed", "support_failed", "raw_failed", "tooling_support_failed", "unowned_regression_failed", "unmapped_failed", "missing"].map((key) => [key, 0])),
       failure_class: "timing", failure_reason: "timeout_failure", failures: [], slowest: [], warnings: [], rerun_commands: [], scheduler_timing: null, extensions: {},
-    };
+    });
     const file = path.join(f.runRoot, "lint-scripts/tool-run-summary.json");
     atomicLocalFile(file, `${JSON.stringify(summary)}\n`);
     const result = await observeRun({ resultsDir: f.runRoot });

@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { workbookGridRows } from "../models/workbookContractRows";
 
 const layoutDirectory = path.dirname(fileURLToPath(import.meta.url));
+// The policy scans every workbook source file.
+//cartulary:reads apps/web/src/workbook
 const workbookDirectory = path.resolve(layoutDirectory, "..");
 
 function productionTypeScriptPaths(directory: string): string[] {

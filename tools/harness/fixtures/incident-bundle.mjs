@@ -5,6 +5,7 @@ import { fixtureTar } from "./ustar.mjs";
 
 // Test-only current-format empty-workbook source, using the authored machine inventory.
 // Actual admission, validation, publication and membership run on the server.
+//cartulary:reads contracts/incident-bundles/source_catalog.json
 export function incidentBundleFixture(status = "active", root = path.resolve(import.meta.dirname, "../../..")) {
   if (!["active", "closed"].includes(status)) throw new Error("invalid fixture status");
   const incidentId = randomUUID();

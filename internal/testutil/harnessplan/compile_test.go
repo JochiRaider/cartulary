@@ -343,11 +343,13 @@ func TestPlannerCompilation(t *testing.T) {
 					want.Selectors = row.Selector.Tests
 				case RunnerVitest:
 					want.Selectors, want.ProjectID, want.File = row.Selector.Titles, row.Selector.ProjectID, row.Selector.File
+				case RunnerPlaywright:
+					want.Selectors, want.ProjectID, want.File, want.ScenarioIDs = row.Selector.Titles, row.Selector.ProjectID, row.Selector.File, row.Selector.ScenarioIDs
 				case RunnerShell:
 					want.Selectors = []string{row.Selector.OperationID}
 				}
 				if binding.Runner != want.Runner || binding.ProjectID != want.ProjectID || binding.File != want.File || !slices.Equal(binding.Selectors, want.Selectors) ||
-					(row.Runner != RunnerPlaywright) != (len(binding.Selectors) != 0) {
+					!slices.Equal(binding.ScenarioIDs, want.ScenarioIDs) || len(binding.Selectors) == 0 {
 					t.Fatalf("%s binding %+v\nwant %+v", unit.ID, binding, want)
 				}
 				runners[row.Runner]++
@@ -358,6 +360,12 @@ func TestPlannerCompilation(t *testing.T) {
 				// hands it the unit's bindings.
 				if unit.Command.Executable != "node" || !slices.Equal(unit.Command.Args, []string{rowRunner}) {
 					t.Fatalf("%s command %v names more than the row runner", unit.ID, unit.Command)
+				}
+			case strings.HasPrefix(unit.ID, "browser_group:"):
+				// A browser group takes its rows from its bindings too: its
+				// command names its cohort and no row (TH-HARNESS-REQ-807).
+				if unit.Command.Executable != "node" || slices.Contains(unit.Command.Args, "--rows") || slices.ContainsFunc(unit.Command.Args, func(arg string) bool { return slices.Contains(rows, arg) }) {
+					t.Fatalf("%s command %v names its rows", unit.ID, unit.Command)
 				}
 			case strings.HasPrefix(unit.ID, "go:"):
 				// One package, exactly its rows' tests, under the fixed build context.

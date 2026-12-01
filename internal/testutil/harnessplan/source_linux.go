@@ -38,6 +38,11 @@ type SourceSnapshot struct {
 	Commit   string
 	// State is "clean" when the executable boundary has no changes.
 	State string
+	// Index digests Git's index over the snapshot's paths: which of them Git
+	// tracks, with the mode and object it records for each. A unit keyed on
+	// the whole snapshot may ask Git what it holds, so its key holds this
+	// too (G122).
+	Index string
 }
 
 // CaptureSource enumerates and hashes the executable source under root.
@@ -45,19 +50,9 @@ func CaptureSource(root string) (SourceSnapshot, error) {
 	fail := func(format string, args ...any) (SourceSnapshot, error) {
 		return SourceSnapshot{}, fmt.Errorf("%w: source snapshot: %s", ErrPlan, fmt.Sprintf(format, args...))
 	}
-	var policy struct {
-		RestrictedRoots []string `json:"restricted_roots"`
-	}
-	data, err := readBounded(filepath.Join(root, executableInputPolicyPath))
-	if err != nil || json.Unmarshal(data, &policy) != nil || len(policy.RestrictedRoots) == 0 {
-		return fail("cannot read %s", executableInputPolicyPath)
-	}
-	pathspec := []string{"."}
-	for _, restricted := range policy.RestrictedRoots {
-		pathspec = append(pathspec, ":(top,exclude,literal)"+restricted)
-	}
-	for _, pattern := range []string{"*.md", "*.markdown", "README", "README.*", "**/README", "**/README.*"} {
-		pathspec = append(pathspec, ":(exclude,icase)"+pattern)
+	pathspec, restricted, err := snapshotPathspec(root)
+	if err != nil {
+		return fail("%v", err)
 	}
 	listing, err := git(root, append([]string{"ls-files", "--cached", "--others", "--exclude-standard", "-z", "--"}, pathspec...)...)
 	if err != nil {
@@ -69,7 +64,7 @@ func CaptureSource(root string) (SourceSnapshot, error) {
 		case entry == "":
 		case strings.HasSuffix(entry, "/"):
 			return fail("nested Git repository inside the checkout: %s; move it outside the checkout or ignore it", entry)
-		case documentation(entry, policy.RestrictedRoots):
+		case documentation(entry, restricted):
 		default:
 			paths = append(paths, entry)
 		}
@@ -118,7 +113,65 @@ func CaptureSource(root string) (SourceSnapshot, error) {
 	if len(status) != 0 {
 		snapshot.State = "dirty"
 	}
+	if snapshot.Index, err = indexDigest(root, pathspec, restricted); err != nil {
+		return fail("%v", err)
+	}
 	return snapshot, nil
+}
+
+// snapshotPathspec is the Git pathspec of the executable source, and the
+// restricted documentation roots it leaves out.
+func snapshotPathspec(root string) (pathspec, restricted []string, err error) {
+	var policy struct {
+		RestrictedRoots []string `json:"restricted_roots"`
+	}
+	data, err := readBounded(filepath.Join(root, executableInputPolicyPath))
+	if err != nil || json.Unmarshal(data, &policy) != nil || len(policy.RestrictedRoots) == 0 {
+		return nil, nil, fmt.Errorf("cannot read %s", executableInputPolicyPath)
+	}
+	pathspec = []string{"."}
+	for _, excluded := range policy.RestrictedRoots {
+		pathspec = append(pathspec, ":(top,exclude,literal)"+excluded)
+	}
+	for _, pattern := range []string{"*.md", "*.markdown", "README", "README.*", "**/README", "**/README.*"} {
+		pathspec = append(pathspec, ":(exclude,icase)"+pattern)
+	}
+	return pathspec, policy.RestrictedRoots, nil
+}
+
+// IndexDigest is the snapshot's Index as the checkout stands now. The runtime
+// proves it again before it reuses or records a result keyed on the whole
+// snapshot, as it proves the files.
+func IndexDigest(root string) (string, error) {
+	pathspec, restricted, err := snapshotPathspec(root)
+	if err != nil {
+		return "", fmt.Errorf("%w: source snapshot: %v", ErrPlan, err)
+	}
+	index, err := indexDigest(root, pathspec, restricted)
+	if err != nil {
+		return "", fmt.Errorf("%w: source snapshot: %v", ErrPlan, err)
+	}
+	return index, nil
+}
+
+// indexDigest digests Git's index entries (mode, object, stage and path)
+// for the snapshot's paths. Entries whose files the worktree no longer has
+// stay in it: Git still names them.
+func indexDigest(root string, pathspec, restricted []string) (string, error) {
+	listing, err := git(root, append([]string{"ls-files", "--stage", "-z", "--"}, pathspec...)...)
+	if err != nil {
+		return "", fmt.Errorf("cannot read Git's index: %v", err)
+	}
+	sum := sha256.New()
+	for _, entry := range strings.Split(string(listing), "\x00") {
+		_, path, ok := strings.Cut(entry, "\t")
+		if entry == "" || !ok || documentation(path, restricted) {
+			continue
+		}
+		sum.Write([]byte(entry))
+		sum.Write([]byte{0})
+	}
+	return "sha256:" + hex.EncodeToString(sum.Sum(nil)), nil
 }
 
 func documentation(relative string, restricted []string) bool {

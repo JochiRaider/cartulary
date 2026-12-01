@@ -784,7 +784,8 @@
         "package": "./internal/testutil/harnessconfine",
         "tests": [
           "TestBoundaryConfinesReadsInsideTheCheckout",
-          "TestLauncherNeverStartsAnUnconfinedUnit"
+          "TestLauncherNeverStartsAnUnconfinedUnit",
+          "TestLauncherReadsItsListFromAFile"
         ]
       },
       "evidence_class": "unit",
@@ -1083,15 +1084,19 @@
           "TestGoPlannerAdoption",
           "TestProcTable",
           "TestRunRootLayout",
+          "TestRuntimeAttestation",
           "TestRuntimeBrowserFailureContinuation",
           "TestRuntimeCacheFreshness",
+          "TestRuntimeCacheItems",
           "TestRuntimeCacheTransactions",
           "TestRuntimeCanonicalAccounting",
           "TestRuntimeCanonicalNodeParity",
           "TestRuntimeContractEvidenceGate",
           "TestRuntimeCriticalPathReservation",
           "TestRuntimeErrorCodeCoverageReport",
+          "TestRuntimeFailedUnitRecording",
           "TestRuntimeFailurePrecedence",
+          "TestRuntimeFileReads",
           "TestRuntimeGoRows",
           "TestRuntimeGoTemporaryWork",
           "TestRuntimeHostAdmission",
@@ -1301,10 +1306,12 @@
       "selector": {
         "package": "./internal/testutil/harnessplan",
         "tests": [
+          "TestAffectedSet",
           "TestBrowserPacking",
           "TestBuildClosuresEqualTheGoCommandsDependencyList",
           "TestCacheFacts",
           "TestCacheImpact",
+          "TestCacheItems",
           "TestCapabilityCapture",
           "TestCommandSelection",
           "TestInputResolution",

@@ -145,7 +145,8 @@ function fakeMake(fixture, body) {
   chmodSync(script, 0o700);
   return script;
 }
-const summary = `printf '{"wall_duration_ms":1500,"cache":{"hit":3,"miss":1,"bypass":2}}' > "$root/run-summary.json"`;
+// The one unit that ran again ran two of its items (G127).
+const summary = `printf '{"wall_duration_ms":1500,"cache":{"hit":3,"miss":1,"bypass":2}}' > "$root/run-summary.json"\nmkdir -p "$root/unit-results"\nprintf '{"items_run":["a","b"]}' > "$root/unit-results/u.json"\nprintf '{"items_run":[]}' > "$root/unit-results/v.json"`;
 function environment(fixture, make, runID) {
   const results = path.join(fixture.root, "results");
   mkdirSync(results, { recursive: true });
@@ -170,8 +171,8 @@ test("the command runs a warm-up and each probe as its own check and reports wha
     `probe-run.leaf args=--no-print-directory check flags=unset probe=unset leaf=${probeMarker}`,
   ]);
   assert.deepEqual(stdout.text().trim().split("\n"), [
-    "[CACHE-PROBE] probe=warm status=pass graph_ms=1500 reran=1 eligible=4 root=results/probe-run.warm",
-    `[CACHE-PROBE] probe=leaf status=pass graph_ms=1500 reran=1 eligible=4 file=${leaf} root=results/probe-run.leaf`,
+    "[CACHE-PROBE] probe=warm status=pass graph_ms=1500 reran=1 items_reran=2 eligible=4 root=results/probe-run.warm",
+    `[CACHE-PROBE] probe=leaf status=pass graph_ms=1500 reran=1 items_reran=2 eligible=4 file=${leaf} root=results/probe-run.leaf`,
   ]);
   assert.deepEqual(readdirSync(path.join(fixture.root, "results/probe-run/cache-probe")).sort(), ["leaf.log", "warm.log"]);
   fixture.pristine();

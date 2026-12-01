@@ -293,22 +293,37 @@ func (c *compiler) browserUnit(id string, stack []string) (string, error) {
 		ID: id, OwnerID: browserLifecycleUnit, Kind: "runner", Needs: dedupe(needs), Claims: claims,
 		Residents: residents, SharedLocks: shared, ExclusiveLocks: exclusive,
 		FixtureLease: partition.FixtureCapability, ServiceDependencies: sortedCopy(partition.ServiceDependencies),
-		PostgresIsolation: partition.PostgresIsolation, CachePolicy: "none", TimeoutMS: c.timeout(partition.ResourceProfileID),
+		PostgresIsolation: partition.PostgresIsolation, CachePolicy: cohortCachePolicy(cohort.rows), TimeoutMS: c.timeout(partition.ResourceProfileID),
 		EvidenceOutputs:  []string{target + "/browser-groups/" + safeIdentifier(cohort.name) + "/browser-group-result.json"},
 		RuntimeBinaryIDs: sortedCopy(binaries), FailurePolicy: FailurePolicy{BlockDescendants: false},
 		EstimatedWorkMS: cohort.estimate, RendererRequirement: renderer, AffinityKey: cohort.affinity,
 		Command: Command{Executable: "node", Args: []string{browserGroupCLI, "--manifest", browserBatchPath, "--stage", partition.ExecutionStage,
-			"--partition", partition.Name, "--group", cohort.name, "--rows", strings.Join(rowIDs, ",")}, Environment: environment},
+			"--partition", partition.Name, "--group", cohort.name}, Environment: environment},
 	}
 	if cohort.fixture != nil {
 		unit.FixtureProfileID, unit.SnapshotKey = cohort.fixture.profile.FixtureProfileID, cohort.fixture.key
 	}
-	for _, row := range rowIDs {
-		unit.RowBindings = append(unit.RowBindings, RowBinding{RowID: row, Runner: RunnerPlaywright})
-		unit.EvidenceOutputs = append(unit.EvidenceOutputs, "rows/"+row+".json")
+	// The group runner takes its rows from these bindings on its standard
+	// input and reads no catalog file (TH-HARNESS-REQ-807).
+	for _, id := range rowIDs {
+		row := c.in.row(id)
+		unit.RowBindings = append(unit.RowBindings, RowBinding{RowID: id, Runner: RunnerPlaywright, Selectors: slices.Clone(row.Selector.Titles),
+			ProjectID: row.Selector.ProjectID, File: row.Selector.File, ScenarioIDs: slices.Clone(row.Selector.ScenarioIDs)})
+		unit.EvidenceOutputs = append(unit.EvidenceOutputs, "rows/"+id+".json")
 	}
 	c.units[id] = unit
 	return id, nil
+}
+
+// cohortCachePolicy is a browser group's reuse: its rows' rule, when every
+// row may be reused (TH-HARNESS-REQ-807).
+func cohortCachePolicy(rows []*Row) string {
+	for _, row := range rows {
+		if rowCachePolicy(*row) != "content_addressed" {
+			return "none"
+		}
+	}
+	return "content_addressed"
 }
 
 // browserResidents are a browser group's stack, the shared object store, and

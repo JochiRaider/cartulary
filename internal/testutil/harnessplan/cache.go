@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessrows"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacherecord"
 )
 
@@ -25,6 +26,8 @@ const (
 	strategyBroadFallback = "broad_fallback"
 	strategyGoPackages    = "go_packages"
 	strategyWorkspaces    = "typescript_workspaces"
+	// strategyBrowserCohort keys a browser group on its cohort closure.
+	strategyBrowserCohort = "browser_cohort"
 	// strategySnapshot keys a unit on the whole source snapshot, which its
 	// profile or its row's reuse exception chose: not a fallback.
 	strategySnapshot = "snapshot"
@@ -45,6 +48,12 @@ type CacheContext struct {
 	// closure. Only the reads audit sets them, to ask what a directive adds;
 	// a plan that suppresses one never reads or records the cache.
 	Suppressed []Directive
+	// GitIndex is the source snapshot's Index. A unit keyed on the whole
+	// snapshot may ask Git which files it tracks, so its key holds it (G122).
+	GitIndex string
+	// Environment is what every unit starts from (UnitEnvironment). A unit's
+	// key holds the values its command takes from it (G123).
+	Environment map[string]string
 }
 
 // closure is a dependency closure: the source inputs a cached result depends
@@ -58,6 +67,9 @@ type closure struct {
 	// members more than one brought, by position in indices.
 	also   map[int][]originID
 	digest string
+	// generated are directories of generated files a declared closure
+	// reaches, which no source snapshot holds: their inputs are members.
+	generated []string
 	// unkeyed are files the unit reads on which no result depends: the Go
 	// files a Go unit does not compile in the directories of the packages it
 	// loads, which the Go command reads to load them. They are outside the
@@ -72,6 +84,9 @@ type cachePlanner struct {
 	source   []SourceInput
 	context  CacheContext
 	closures map[string]closure
+	// itemClosures are the closures of items keyed apart from their units,
+	// by dependency digest.
+	itemClosures map[string]closure
 	// workspaces are the frontend workspaces by package name, once read.
 	workspaces map[string]workspace
 	// entries holds each snapshot entry's canonical JSON once computed.
@@ -121,6 +136,8 @@ type closures struct {
 	inputs  map[string][]int
 	unkeyed map[string][]int
 	origins map[string]ClosureOrigins
+	// generated are the generated directories a closure reaches, by digest.
+	generated map[string][]string
 }
 
 // cacheFacts is CacheFacts with everything planning knows about each
@@ -133,7 +150,7 @@ func cacheFacts(root string, in *Inputs, graph *Graph, source []SourceInput, con
 
 // facts decides the cache facts of a graph's units.
 func (p *cachePlanner) facts(graph *Graph) ([]CacheFact, closures, error) {
-	found := closures{inputs: map[string][]int{}, unkeyed: map[string][]int{}, origins: map[string]ClosureOrigins{}}
+	found := closures{inputs: map[string][]int{}, unkeyed: map[string][]int{}, origins: map[string]ClosureOrigins{}, generated: map[string][]string{}}
 	var facts []CacheFact
 	for _, unit := range graph.Sorted() {
 		fact, closure, err := p.fact(unit)
@@ -143,8 +160,17 @@ func (p *cachePlanner) facts(graph *Graph) ([]CacheFact, closures, error) {
 		if fact.Eligible {
 			if _, known := found.inputs[closure.digest]; !known {
 				found.inputs[closure.digest], found.origins[closure.digest] = closure.indices, p.closureOrigins(closure)
+				if len(closure.generated) != 0 {
+					found.generated[closure.digest] = closure.generated
+				}
 				if len(closure.unkeyed) != 0 {
 					found.unkeyed[closure.digest] = closure.unkeyed
+				}
+			}
+			for _, item := range fact.Items {
+				if _, known := found.inputs[item.DependencyDigest]; !known {
+					held := p.itemClosures[item.DependencyDigest]
+					found.inputs[held.digest], found.origins[held.digest] = held.indices, p.closureOrigins(held)
 				}
 			}
 		}
@@ -157,7 +183,7 @@ func (p *cachePlanner) facts(graph *Graph) ([]CacheFact, closures, error) {
 // With memoize, file scans and the Go command's answers are kept in the graph
 // cache between plans.
 func newCachePlanner(root string, in *Inputs, source []SourceInput, context CacheContext, memoize bool) *cachePlanner {
-	p := &cachePlanner{root: root, in: in, source: source, context: context, closures: map[string]closure{}, entries: map[int][]byte{},
+	p := &cachePlanner{root: root, in: in, source: source, context: context, closures: map[string]closure{}, itemClosures: map[string]closure{}, entries: map[int][]byte{},
 		runners: map[string]runnerClosure{}, modules: map[string]moduleSet{}, scans: loadSourceScans(root, memoize)}
 	answers := ""
 	if memoize {
@@ -196,8 +222,12 @@ func (p *cachePlanner) fact(unit *Unit) (CacheFact, closure, error) {
 	// artifacts (G114). No silent refusal (G113): work that names a profile
 	// must publish nothing a reuse would leave stale, and a declaration the
 	// planner cannot honor fails planning.
+	// A browser group's result is launch evidence, its renderer borrow and
+	// session: a replay leaves none rather than a stale one, and the
+	// target's finalizer takes the replay from the unit's lifecycle (G116).
 	for _, output := range unit.EvidenceOutputs {
-		if !strings.HasPrefix(output, "rows/") && !strings.HasPrefix(output, "unit-results/") {
+		launch := len(unit.RowBindings) != 0 && unit.RowBindings[0].Runner == RunnerPlaywright && strings.HasSuffix(output, "/browser-group-result.json")
+		if !strings.HasPrefix(output, "rows/") && !strings.HasPrefix(output, "unit-results/") && !launch {
 			return CacheFact{}, closure{}, fmt.Errorf("%w: unit %s names cache profile %s but publishes %s fresh", ErrInput, unit.ID, profile.ProfileID, output)
 		}
 	}
@@ -205,21 +235,166 @@ func (p *cachePlanner) fact(unit *Unit) (CacheFact, closure, error) {
 	if err != nil {
 		return CacheFact{}, closure, err
 	}
-	inputDigest := semanticDigest(map[string]any{
+	items, err := p.items(profile, unit, closure)
+	if err != nil {
+		return CacheFact{}, closure, err
+	}
+	keys := make([][2]string, len(items))
+	for i, item := range items {
+		keys[i] = [2]string{item.ItemID, item.InputDigest}
+	}
+	inputDigest := semanticDigest(keys, "")
+	fact := CacheFact{UnitID: unit.ID, Eligible: true, ProfileID: &profile.ProfileID, Policy: &contentAddressed,
+		InputDigest: &inputDigest, DependencyStrategy: &closure.strategy, DependencyDigest: &closure.digest, Items: items}
+	return fact, closure, nil
+}
+
+// key is the cache key of one item: what a record of it is kept under. It
+// holds the item's identity, its closure and what every result depends on
+// besides: the platform, the toolchain, the cryptographic settings, the
+// values the unit's command takes from its environment and, for a closure of
+// the whole snapshot, Git's index.
+func (p *cachePlanner) key(profile *CacheProfile, unit *Unit, identity string, c closure) string {
+	key := map[string]any{
 		"cache_schema_id":     cacheRecordSchema,
 		"profile_id":          profile.ProfileID,
-		"dependency_strategy": closure.strategy,
-		"unit_digest":         resultIdentity(unit),
-		"inputs":              closure.digest,
+		"dependency_strategy": c.strategy,
+		"item_digest":         identity,
+		"inputs":              c.digest,
 		"platform":            p.context.Platform,
 		"toolchain_digest":    p.context.ToolchainDigest,
 		"cryptographic_execution": map[string]string{
 			"selector": p.context.FIPSSelector, "mode": p.context.GoDebug, "toolchain": p.context.GoToolchain,
 		},
-	}, "")
-	fact := CacheFact{UnitID: unit.ID, Eligible: true, ProfileID: &profile.ProfileID, Policy: &contentAddressed,
-		InputDigest: &inputDigest, DependencyStrategy: &closure.strategy, DependencyDigest: &closure.digest}
-	return fact, closure, nil
+	}
+	if inherited := p.inherited(unit); len(inherited) != 0 {
+		key["inherited_environment"] = inherited
+	}
+	if c.strategy == strategySnapshot {
+		key["git_index"] = p.context.GitIndex
+	}
+	return semanticDigest(key, "")
+}
+
+// items are an eligible unit's cache items (G115), sorted by ID. A Go row is
+// an item keyed on its unit's closure, which is its package's (unitClosure).
+// A Vitest file is an item keyed on its own closure (fileClosure) when its
+// unit is keyed on its workspaces, and on its unit's when the planner cannot
+// follow the file's graph or the unit is keyed more broadly. A unit with no
+// such rows is one item, keyed as the unit. An item's identity is the unit
+// as planned with that item alone, so its key does not depend on how items
+// were packed into units.
+func (p *cachePlanner) items(profile *CacheProfile, unit *Unit, whole closure) ([]CacheItem, error) {
+	runner := ""
+	if len(unit.RowBindings) != 0 {
+		runner = unit.RowBindings[0].Runner
+	}
+	if runner != RunnerGo && runner != RunnerVitest {
+		rows := make([]string, len(unit.RowBindings))
+		for i, binding := range unit.RowBindings {
+			rows[i] = binding.RowID
+		}
+		slices.Sort(rows)
+		item := CacheItem{ItemID: unit.ID, RowIDs: rows, InputDigest: p.key(profile, unit, resultIdentity(unit), whole),
+			DependencyStrategy: whole.strategy, DependencyDigest: whole.digest}
+		return []CacheItem{item}, nil
+	}
+	groups := map[string][]RowBinding{}
+	for _, binding := range unit.RowBindings {
+		id := binding.RowID
+		if runner == RunnerVitest {
+			id = binding.File
+		}
+		groups[id] = append(groups[id], binding)
+	}
+	items := make([]CacheItem, 0, len(groups))
+	for _, id := range slices.Sorted(maps.Keys(groups)) {
+		bindings := groups[id]
+		identity, err := itemIdentity(unit, bindings)
+		if err != nil {
+			return nil, err
+		}
+		found := whole
+		if runner == RunnerVitest && whole.strategy == strategyWorkspaces {
+			single := *unit
+			single.RowBindings = bindings
+			file, err := p.fileClosure(profile, &single, id)
+			if err != nil {
+				return nil, fmt.Errorf("%w: unit %s: %w", ErrInput, unit.ID, err)
+			}
+			if file.digest != "" {
+				found = file
+			}
+		}
+		rows := make([]string, len(bindings))
+		for i, binding := range bindings {
+			rows[i] = binding.RowID
+		}
+		slices.Sort(rows)
+		items = append(items, CacheItem{ItemID: id, RowIDs: rows, InputDigest: p.key(profile, unit, identity, found),
+			DependencyStrategy: found.strategy, DependencyDigest: found.digest})
+		if found.digest != whole.digest {
+			p.itemClosures[found.digest] = found
+		}
+	}
+	return items, nil
+}
+
+// itemIdentity digests what an item's result depends on besides its
+// inputs: its unit as the compiler would plan it with that item alone. The
+// unit's ID, its owner and the PostgreSQL cluster its rows share name the
+// packing, and a Go unit's -run pattern selects every item it packs, so
+// none of them is part of an item's identity; the item's own selection is.
+func itemIdentity(unit *Unit, bindings []RowBinding) (string, error) {
+	single := *unit
+	single.ID, single.OwnerID = "", ""
+	single.RowBindings = slices.Clone(bindings)
+	single.EvidenceOutputs = make([]string, len(bindings))
+	for i, binding := range bindings {
+		single.EvidenceOutputs[i] = "rows/" + binding.RowID + ".json"
+	}
+	slices.Sort(single.EvidenceOutputs)
+	single.Command.Environment = maps.Clone(unit.Command.Environment)
+	delete(single.Command.Environment, clusterKeyEnvironment)
+	if unit.Command.Executable == "go" {
+		var tests []string
+		for _, binding := range bindings {
+			tests = append(tests, binding.Selectors...)
+		}
+		args, ok := harnessrows.SelectTests(unit.Command.Args, tests)
+		if !ok {
+			return "", fmt.Errorf("%w: Go unit %s selects no tests by -run", ErrInput, unit.ID)
+		}
+		single.Command.Args = args
+	}
+	return resultIdentity(&single), nil
+}
+
+// inherited are the values a unit's command takes from the environment it
+// starts in, which its key holds (G123): the Node runtime of a unit Node
+// runs, and each Make variable its operation's execution names, such as a
+// tool's path or flags. A value the unit's planned environment sets is in its
+// identity already; a name the environment does not hold is left out.
+func (p *cachePlanner) inherited(unit *Unit) map[string]string {
+	var names []string
+	if unit.Command.Executable == "node" {
+		names = append(names, "NODE_BIN")
+	}
+	if operation, ok := strings.CutPrefix(unit.ID, "operation:"); ok {
+		for _, match := range operationBinding.FindAllSubmatch(p.in.Owner.Operations[operation].Execution, -1) {
+			names = append(names, string(match[1]))
+		}
+	}
+	values := map[string]string{}
+	for _, name := range names {
+		if _, planned := unit.Command.Environment[name]; planned {
+			continue
+		}
+		if value, ok := p.context.Environment[name]; ok {
+			values[name] = value
+		}
+	}
+	return values
 }
 
 // exceptionReasons are the sorted, distinct reuse exceptions of a unit's
@@ -296,15 +471,23 @@ func (p *cachePlanner) closure(profile *CacheProfile, unit *Unit) (closure, erro
 	switch profile.DependencyStrategy {
 	case strategySnapshot:
 		return p.whole(map[string]any{"reason": "profile", "profile_id": profile.ProfileID}), nil
+	case strategyBroad:
+		if profile.UnitInputs != nil {
+			return p.declared(profile)
+		}
 	case "unit_aware":
 		closure, err := p.unitClosure(profile, unit)
 		if err == nil {
 			return closure, nil
 		}
-		// A declaration that names nothing is an authoring error, not
-		// missing knowledge: it fails planning instead of widening a key.
+		// A declaration that names nothing, or a service the profile names
+		// no client packages for, is an authoring error, not missing
+		// knowledge: it fails planning instead of widening a key.
 		if errors.Is(err, errDeclaration) {
 			return closure, fmt.Errorf("%w: unit %s: %w", ErrInput, unit.ID, err)
+		}
+		if errors.Is(err, ErrInput) {
+			return closure, fmt.Errorf("unit %s: %w", unit.ID, err)
 		}
 		return p.broad(profile, strategyBroadFallback, "resolution_incomplete"), nil
 	}
@@ -326,6 +509,57 @@ func (p *cachePlanner) whole(why map[string]any) closure {
 	closure := p.digest(strategySnapshot, why, set)
 	p.closures[key] = closure
 	return closure
+}
+
+// declared is the closure of a broad profile that states what its operation
+// runs: its registered roots, and the closures of the scripts and Go packages
+// its unit inputs name, with what their code declares it reads. A script
+// whose imports cannot be followed is an authoring error, not missing
+// knowledge: a broad key would hide a read the declaration omits.
+func (p *cachePlanner) declared(profile *CacheProfile) (closure, error) {
+	key := "declared\x00" + profile.ProfileID
+	if cached, ok := p.closures[key]; ok {
+		return cached, nil
+	}
+	set := p.newMembers(0)
+	roots := dedupe(profile.InputRoots)
+	for _, root := range roots {
+		p.under(root, set, p.origin(OriginRegisteredRoot, strings.TrimSuffix(root, "/"), ""))
+	}
+	runner, err := p.runnerClosure(profile)
+	if err != nil {
+		return closure{}, fmt.Errorf("%w: cache profile %s: %w", ErrInput, profile.ProfileID, err)
+	}
+	set.merge(runner, reached)
+	// A package that embeds a generated directory, as the server embeds the
+	// web assets, depends on what that directory is generated from, as a
+	// runtime binary does (binaryInputs); the generated files themselves are
+	// in no snapshot.
+	producers, layout, err := p.producerDeclarations()
+	if err != nil {
+		return closure{}, err
+	}
+	packages, err := p.packages.Closure(gopackages.Variant{}, profile.UnitInputs.RunnerPackages, false)
+	if err != nil {
+		return closure{}, fmt.Errorf("%w: cache profile %s: %w", ErrInput, profile.ProfileID, err)
+	}
+	generated, err := p.embeddedInputs(producers, layout, slices.Sorted(maps.Keys(packages)), set)
+	if err != nil {
+		return closure{}, err
+	}
+	if len(generated) != 0 {
+		for _, file := range []string{producerRegistryPath, workspaceLayoutPath} {
+			p.under(file, set, p.origin(OriginRuntimeBinary, file, ""))
+		}
+	}
+	if index, ok := p.index(estimatesPath); ok {
+		set.remove(index)
+	}
+	found := p.digest(strategyBroad, map[string]any{"reason": "registered_broad", "registered_roots": roots, "runner_entries": profile.UnitInputs.RunnerEntries,
+		"runner_packages": profile.UnitInputs.RunnerPackages, "generated": generated}, set)
+	found.generated = generated
+	p.closures[key] = found
+	return found, nil
 }
 
 func (p *cachePlanner) broad(profile *CacheProfile, strategy, reason string) closure {
@@ -368,6 +602,16 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 			selected = append(selected, strings.TrimPrefix(strings.TrimSuffix(row.Selector.Package, "/"), "./"))
 		case RunnerVitest:
 			selected = append(selected, row.Selector.File)
+		case RunnerPlaywright:
+			// A browser cohort is keyed on what its group runs: its specs'
+			// and the Playwright configuration's import graphs, the group
+			// runner, its stack's binaries and web bundle, its services
+			// and the renderer it borrows (G116).
+			found, err := p.cohortOf(unit)
+			if err != nil || found.digest == "" {
+				return closure{}, fmt.Errorf("browser cohort %s has no closure: %v", unit.ID, err)
+			}
+			return found, nil
 		default:
 			return closure{}, fmt.Errorf("%s rows have no unit-aware closure", runner)
 		}
@@ -376,6 +620,14 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 		binaries = append(binaries, row.RuntimeBinaryIDs...)
 	}
 	selected, fixtures, services, binaries = dedupe(selected), dedupe(fixtures), dedupe(services), dedupe(binaries)
+	if runner == RunnerGo {
+		// A Go unit's rows share one test process, so one row may read what
+		// only another declares. Each row's record is keyed on its unit's
+		// closure (G115), so the closure holds the fixture roots of every row
+		// of its packages: a row's key is then the same whatever rows it
+		// shares its unit with, and holds everything that unit may read.
+		fixtures = p.in.packageFixtures(selected)
+	}
 	race := runner == RunnerGo && slices.Contains(unit.Command.Args, "-race")
 	key := digest(map[string]any{"profile": profile.ProfileID, "runner": runner, "selected": selected, "fixtures": fixtures, "services": services, "binaries": binaries, "race": race})
 	if cached, ok := p.closures[key]; ok {
@@ -460,6 +712,18 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 	return closure, nil
 }
 
+// packageFixtures are the fixture roots every Go row of the packages
+// declares, sorted.
+func (in *Inputs) packageFixtures(packages []string) []string {
+	var fixtures []string
+	for _, row := range in.Catalog.Rows {
+		if row.Runner == RunnerGo && slices.Contains(packages, strings.TrimPrefix(strings.TrimSuffix(row.Selector.Package, "/"), "./")) {
+			fixtures = append(fixtures, row.FixtureInputRoots...)
+		}
+	}
+	return dedupe(fixtures)
+}
+
 // rowNeeds are what a unit's rows declare beyond the code they run: fixture
 // roots, services and runtime binaries.
 type rowNeeds struct {
@@ -468,8 +732,8 @@ type rowNeeds struct {
 
 // rowInputs adds what rows declare to a closure: what the runtime binaries
 // they run are built from, their fixture roots, and, for a service-backed
-// row, the paths every service-backed unit holds and the migrated template
-// its databases are cloned from.
+// row, the client packages of the services it uses and the migrated
+// template its databases are cloned from.
 func (p *cachePlanner) rowInputs(profile *CacheProfile, needs rowNeeds, set members, metadata map[string]any) error {
 	if len(needs.binaries) != 0 {
 		packages, err := p.binaryInputs(needs.binaries, set)
@@ -492,12 +756,25 @@ func (p *cachePlanner) rowInputs(profile *CacheProfile, needs rowNeeds, set memb
 		set.merge(held, reached)
 	}
 	// A service-backed row's result also depends on the services it ran
-	// against: the migrated template its databases are cloned from, and the
-	// helper that starts and seeds them. Service image pins live in the test
-	// support packages its Go closure already holds.
+	// against, as a client observes them: each service's client packages
+	// (its image pin, provisioning digest and lease protocol) and the
+	// migrated template its databases are cloned from. The service binary
+	// takes what a client observes from those packages, so its own
+	// implementation is in no client's key; its rows run when it changes
+	// (TH-HARNESS-REQ-807, G133).
 	if len(needs.services) != 0 {
-		for _, root := range profile.UnitInputs.ServicePaths {
-			p.under(root, set, p.origin(OriginServicePath, strings.TrimSuffix(root, "/"), ""))
+		for _, service := range needs.services {
+			packages, ok := profile.UnitInputs.Services[service]
+			if !ok {
+				return fmt.Errorf("%w: profile %s names no client packages for service %s", ErrInput, profile.ProfileID, service)
+			}
+			closure, err := p.packages.Closure(gopackages.Variant{}, packages, false)
+			if err != nil {
+				return err
+			}
+			for _, directory := range slices.Sorted(maps.Keys(closure)) {
+				p.goFiles(closure[directory], set, p.origin(OriginServicePackage, directory, ""))
+			}
 		}
 		metadata["services"] = needs.services
 		metadata["migration_template_digest"] = p.in.MigrationDigest

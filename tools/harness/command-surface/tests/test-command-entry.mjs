@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { bootstrapOperation, graphLaunch, publicRecipe, recipeProducers, reviewInvocation, stepInvocation, targetEnvironment, toolInvocation } from "../command-entry.mjs";
+import { bootstrapOperation, graphLaunch, pinnedGoEnvironment, publicRecipe, recipeProducers, reviewInvocation, stepInvocation, targetEnvironment, toolInvocation } from "../command-entry.mjs";
 import validateUiReviewCommandResult from "../../contract/generated/schema-validators/validateCartularyUiReviewCommandResult.cjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
@@ -85,6 +85,15 @@ test("a step command runs its child under the step runner with the recipe's envi
   const child = generate.args.slice(3);
   assert.ok(child.includes("-u") && child.includes("SQLC_BIN=/toolbin/sqlc") && child.includes("GO_CACHE_DIR=/machine/go/build"));
   assert.deepEqual(child.slice(-2), ["bash", "./tools/harness/generated-artifacts/generate-artifacts.sh"]);
+  // The child runs Go under the pinned environment whatever the caller set
+  // (G124): each pinned value follows the inherited environment, so `env`
+  // gives it the last word.
+  const pinned = pinnedGoEnvironment(root);
+  const caller = stepInvocation("generate", { ...env, GOFLAGS: "-mod=mod", GOWORK: "/caller/go.work", CGO_ENABLED: "1", GOENV: "/caller/go.env" }, { manifest, root });
+  for (const [name, value] of Object.entries(pinned)) assert.ok(caller.args.includes(`${name}=${value}`), `${name} is pinned`);
+  assert.deepEqual(Object.keys(pinned).sort(), ["CGO_ENABLED", "GO111MODULE", "GOAMD64", "GOARCH", "GOENV", "GOEXPERIMENT", "GOFIPS140", "GOFLAGS", "GOOS", "GOTOOLCHAIN", "GOWORK"]);
+  assert.equal(pinned.GOENV, "off");
+  assert.match(pinned.GOFLAGS, /-buildvcs=false/u);
   // A run-step recipe reports under its step label.
   const lockfile = stepInvocation("frontend-lockfile-update", env, { manifest, root });
   assert.equal(lockfile.args[0], manifest.make_recipes["frontend-lockfile-update"].step_label);

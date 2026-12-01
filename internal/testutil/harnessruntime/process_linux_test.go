@@ -156,18 +156,22 @@ func TestRuntimeProcessLifecycle(t *testing.T) {
 		arguments, input := run(t,
 			rowBinding{ID: "web.fixture.unit.a", Runner: "vitest", Selectors: []string{"scope one", "scope two"}, ProjectID: "browser-unit", File: "apps/web/src/a.test.ts"},
 			rowBinding{ID: "web.fixture.unit.b", Runner: "vitest", Selectors: []string{"scope three"}, ProjectID: "browser-unit", File: "apps/web/src/b.test.ts"})
-		want := `[{"row_id":"web.fixture.unit.a","runner":"vitest","selectors":["scope one","scope two"],"project_id":"browser-unit","file":"apps/web/src/a.test.ts"},` +
-			`{"row_id":"web.fixture.unit.b","runner":"vitest","selectors":["scope three"],"project_id":"browser-unit","file":"apps/web/src/b.test.ts"}]`
+		want := `{"rows":[{"row_id":"web.fixture.unit.a","runner":"vitest","selectors":["scope one","scope two"],"project_id":"browser-unit","file":"apps/web/src/a.test.ts"},` +
+			`{"row_id":"web.fixture.unit.b","runner":"vitest","selectors":["scope three"],"project_id":"browser-unit","file":"apps/web/src/b.test.ts"}]}`
 		if arguments != "tools/runner-cli.mjs" || input != want {
 			t.Fatalf("arguments %q\ninput %s\nwant  %s", arguments, input, want)
 		}
-		if _, input := run(t, rowBinding{ID: "harness.fixture.static.a", Runner: "shell", Selectors: []string{"harness.fixture_check"}}); input != `[{"row_id":"harness.fixture.static.a","runner":"shell","selectors":["harness.fixture_check"]}]` {
+		if _, input := run(t, rowBinding{ID: "harness.fixture.static.a", Runner: "shell", Selectors: []string{"harness.fixture_check"}}); input != `{"rows":[{"row_id":"harness.fixture.static.a","runner":"shell","selectors":["harness.fixture_check"]}]}` {
 			t.Fatalf("shell input %s", input)
 		}
-		// A browser group's bindings state no selection, and a unit without
-		// rows has none: neither is handed anything.
-		if _, input := run(t, rowBinding{ID: "web.fixture.e2e.a", Runner: "playwright"}); input != "" {
+		// A browser group takes its Playwright bindings the same way
+		// (TH-HARNESS-REQ-807); a binding without a selection and a unit
+		// without rows are handed nothing.
+		if _, input := run(t, rowBinding{ID: "web.fixture.e2e.a", Runner: "playwright", Selectors: []string{"suite › case"}, ProjectID: "chromium", File: "apps/web/e2e/a.spec.ts", ScenarioIDs: []string{"scenario-a"}}); input != `{"rows":[{"row_id":"web.fixture.e2e.a","runner":"playwright","selectors":["suite › case"],"project_id":"chromium","file":"apps/web/e2e/a.spec.ts","scenario_ids":["scenario-a"]}]}` {
 			t.Fatalf("a browser group received %q", input)
+		}
+		if _, input := run(t, rowBinding{ID: "web.fixture.e2e.a", Runner: "playwright"}); input != "" {
+			t.Fatalf("a binding without a selection received %q", input)
 		}
 		if _, input := run(t); input != "" {
 			t.Fatalf("a unit without rows received %q", input)

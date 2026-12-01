@@ -847,7 +847,7 @@
       "selector": {
         "file": "apps/web/src/app/App.landing.test.tsx",
         "titles": [
-          "Incident landing keeps reference-pack deployment administration hidden when 'the profile is unclaimed'"
+          "Incident landing keeps reference-pack deployment administration hidden when the profile is unclaimed"
         ],
         "project_id": "browser-unit"
       },
@@ -873,7 +873,7 @@
       "selector": {
         "file": "apps/web/src/app/App.landing.test.tsx",
         "titles": [
-          "Incident landing keeps reference-pack deployment administration hidden when 'the profile is missing'"
+          "Incident landing keeps reference-pack deployment administration hidden when the profile is missing"
         ],
         "project_id": "browser-unit"
       },
@@ -1496,19 +1496,19 @@
           "fetchHTTPOperation public error decoding decodes multipart operation errors against the same contract",
           "fetchHTTPOperation public error decoding decodes the declared 500 internal_error",
           "fetchHTTPOperation public error decoding surfaces a declared code typed by the operation and status",
-          "fetchHTTPOperation public error decoding turns 'a mismatched envelope status' into the client contract failure",
-          "fetchHTTPOperation public error decoding turns 'a service_unavailable at status 500' into the client contract failure",
-          "fetchHTTPOperation public error decoding turns 'an internal_error outside status 500' into the client contract failure",
-          "fetchHTTPOperation public error decoding turns 'an invalid error envelope' into the client contract failure",
-          "fetchHTTPOperation public error decoding turns 'an undeclared code' into the client contract failure",
+          "fetchHTTPOperation public error decoding turns a mismatched envelope status into the client contract failure",
           "fetchHTTPOperation public error decoding turns a non-JSON error body into the client contract failure",
+          "fetchHTTPOperation public error decoding turns a service_unavailable at status 500 into the client contract failure",
+          "fetchHTTPOperation public error decoding turns an internal_error outside status 500 into the client contract failure",
+          "fetchHTTPOperation public error decoding turns an invalid error envelope into the client contract failure",
+          "fetchHTTPOperation public error decoding turns an undeclared code into the client contract failure",
           "fetchHTTPOperation public error decoding validates success payloads against the received success status",
           "fetchJSON adds JSON content type and CSRF header for mutating requests with included credentials",
           "fetchJSON does not expose a private timing request protocol",
           "fetchJSON leaves GET requests without JSON content type or CSRF header",
           "fetchJSON omits the CSRF header for mutating requests that do not include credentials",
-          "fetchJSON omits the CSRF header when 'the CSRF cookie is absent'",
-          "fetchJSON omits the CSRF header when 'the CSRF cookie value is empty'",
+          "fetchJSON omits the CSRF header when the CSRF cookie is absent",
+          "fetchJSON omits the CSRF header when the CSRF cookie value is empty",
           "readCookie decodes the named cookie value",
           "readCookie distinguishes an empty cookie from a missing cookie"
         ],

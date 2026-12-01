@@ -11,19 +11,21 @@ import validateVitestInvocation from "../../contract/generated/schema-validators
 
 // The rows are a unit's Vitest row bindings: each names its project, its
 // file and the exact full titles it selects. Planning formed the cohort; the
-// runner only requires that it is one project.
-export function buildVitestInvocations(root, rows, runRoot) {
+// runner only requires that it is one project. reads, when the runtime gives
+// them, name the closure each file is held to (G115).
+export function buildVitestInvocations(root, rows, runRoot, reads) {
   if (!rows.length || new Set(rows.map((row) => row.project_id)).size !== 1) throw new Error("Vitest unit must be one compatible project cohort");
   const sortedRows = [...rows].sort((a, b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0);
   const files = new Map();
   for (const row of sortedRows) {
-    const file = files.get(row.file) ?? { file: row.file, rows: [] };
+    const file = files.get(row.file) ?? { file: row.file, rows: [], ...(reads?.files[row.file] ? { reads: reads.files[row.file] } : {}) };
     // The runner selects the titles by exact name.
     file.rows.push({ row_id: row.row_id, selectors: row.selectors });
     files.set(file.file, file);
   }
   const request = { schema_id: validateVitestInvocation.schemaID, project: rows[0].project_id,
-    files: [...files.values()].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0), publish_rows: true };
+    files: [...files.values()].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0), publish_rows: true,
+    ...(reads ? { reads: { roots: reads.roots, paths: reads.paths } } : {}) };
   validateVitestRequest(request);
   const directory = path.join(runRoot, "unit-logs", `row-${sortedRows[0].row_id}`);
   const runnerJSON = path.join(directory, "runner.json");

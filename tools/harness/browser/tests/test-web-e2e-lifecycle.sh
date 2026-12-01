@@ -11,6 +11,8 @@ ATTACH_SCRIPT="$ROOT_DIR/tools/harness/browser/playwright-owned-stack.sh"
 EVIDENCE_HELPER="$ROOT_DIR/tools/harness/browser/browser-session-evidence.mjs"
 PLAYWRIGHT_CONFIG="$ROOT_DIR/apps/web/playwright.shared.config.ts"
 NODE_BIN="${NODE_BIN:-$ROOT_DIR/.cache/cartulary/node-runtime/bin/node}"
+# shellcheck source=tools/harness/contract/schema-id.sh
+source "$ROOT_DIR/tools/harness/contract/schema-id.sh"
 cleanup_groups=()
 
 fail() {
@@ -245,7 +247,7 @@ assert_stack_publication_failure() {
 
   mkdir -p "$public_root" "$runtime_root"
   if [[ "$diagnostic_state" == "present" ]]; then
-    printf '%s\n' '{"schema_id":"cartulary.browser_startup_diagnostics.v3","status":"ready"}' >"$terminal_diagnostic"
+    printf '{"schema_id":"%s","status":"ready"}\n' "$(cartulary_schema_id browser_startup_diagnostics)" >"$terminal_diagnostic"
     chmod 600 "$terminal_diagnostic"
   fi
 

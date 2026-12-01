@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultRepoRoot = path.resolve(scriptDir, "../../..");
+//cartulary:reads apps/web/public/assets/fonts
 const manifestPath = "apps/web/public/assets/fonts/FONT_MANIFEST.json";
 const fontsCSSPath = "apps/web/public/assets/fonts/fonts.css";
 const remoteFontPattern =
@@ -464,6 +465,7 @@ export function checkFontBundle(root = defaultRepoRoot) {
     }
   }
 
+  //cartulary:reads apps/web/index.html apps/web/src packages internal/modules/reporting
   for (const file of collectFiles(root, [
     "apps/web/index.html",
     "apps/web/src",

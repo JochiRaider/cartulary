@@ -11,7 +11,7 @@ import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { createDeploymentFixture, borrowedDeploymentID } from "./package-deployment-fixture.mjs";
 import { assertPackageQualificationSource, packageDestinationProject, packageSourceProjectPattern } from "../package-qualification-project.mjs";
 import { qualifyPackage, retainedFailureLines } from "../package-qualification.mjs";
-import validateLocalReleaseReceipt from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
+import { localReleaseReceipt } from "../../harness/test-support/documents.mjs";
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const source = "cartulary-pq-11111111-2222-4333-8444-555555555555-source";
 
@@ -101,10 +101,9 @@ test("qualification controller owns all modes before work and joins native recov
   const resultParent = path.join(directory, "results"), runRoot = path.join(resultParent, runID);
   writeEvidenceFile(runRoot, "run-manifest.json", buildReaderEvidence({ runID, target: "package-inspect", commandID: "cartulary.harness.command.package_inspect.v1" }).manifest);
   const manifest = fs.readFileSync(path.join(runRoot, "run-manifest.json"));
-  if (scenario !== "missing_receipt") writeEvidenceFile(runRoot, "package-release/artifacts/package.json", {
-   schema_id: validateLocalReleaseReceipt.schemaID, manifest_sha256: "a".repeat(64), archive_sha256: "b".repeat(64), archive: `${"a".repeat(64)}.tar`, operator_sha256: "c".repeat(64),
+  if (scenario !== "missing_receipt") writeEvidenceFile(runRoot, "package-release/artifacts/package.json", localReleaseReceipt({ manifest_sha256: "a".repeat(64), archive_sha256: "b".repeat(64), archive: `${"a".repeat(64)}.tar`, operator_sha256: "c".repeat(64),
    images: ["application", "postgres", "seaweedfs"].map(role => ({ role, id: `sha256:${"c".repeat(64)}` })), inventory_disposition: "content_complete_review_unestablished",
-  });
+  }));
   const workflowRoot = ["setup_failure", "consume_failure"].includes(scenario) ? repoRoot : path.join(directory, "workflow");
   if (workflowRoot !== repoRoot) {
    fs.mkdirSync(path.join(workflowRoot, "tools/release-evidence"), { recursive: true });

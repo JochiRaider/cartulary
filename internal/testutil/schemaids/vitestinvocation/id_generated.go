@@ -4,4 +4,4 @@
 package vitestinvocation
 
 // ID is the schema's current ID.
-const ID = "cartulary.vitest_invocation.v1"
+const ID = "cartulary.vitest_invocation.v2"

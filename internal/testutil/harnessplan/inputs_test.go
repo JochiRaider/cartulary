@@ -90,6 +90,21 @@ func TestPlannerInputs(t *testing.T) {
 			i := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return c.DependencyStrategy == strategySnapshot })
 			in.Cache.Profiles[i].InputRoots = []string{"cmd"}
 		},
+		"snapshot profile naming unit inputs": func(in *Inputs) {
+			i := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return c.DependencyStrategy == strategySnapshot })
+			in.Cache.Profiles[i].UnitInputs = &UnitInputs{}
+		},
+		"attested profile that is not broad": func(in *Inputs) {
+			i := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return c.DependencyStrategy == strategySnapshot })
+			in.Cache.Profiles[i].Enforcement = enforcementAttested
+		},
+		"attested profile of rows": func(in *Inputs) {
+			i := slices.IndexFunc(in.Cache.Profiles, func(c CacheProfile) bool { return len(c.RunnerTypes) != 0 })
+			in.Cache.Profiles[i].Enforcement = enforcementAttested
+		},
+		"unknown enforcement": func(in *Inputs) {
+			in.Cache.Profiles[0].Enforcement = "trusted"
+		},
 		"cache profile nothing uses": func(in *Inputs) {
 			in.Cache.Profiles = append(slices.Clone(in.Cache.Profiles), CacheProfile{ProfileID: "unused", DependencyStrategy: "broad", InputRoots: []string{"cmd"}})
 		},

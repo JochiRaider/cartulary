@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { jobResultSummaryCodes } from "../services/commonJobContract";
 import { clientErrorCodes } from "../shared/publicError";
 
+// The policy scans every web source file.
+//cartulary:reads apps/web/src
 const webSourceDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",

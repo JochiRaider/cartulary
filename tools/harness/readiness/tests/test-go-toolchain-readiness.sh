@@ -189,6 +189,53 @@ set -e
 assert_equals "$download_status" "2" "download failure status"
 assert_contains "$download_output" "Go toolchain readiness failed" "download failure diagnostic"
 
+# install-go-dependencies.sh runs Go under the pinned environment its entry
+# gives it and passes the caller's network settings, read from the caller's
+# own go env with its environment file; other settings in that file are named
+# and left out (G124).
+deps_dir="$scratch/dependencies"
+mkdir -p "$deps_dir/bin" "$deps_dir/cache"
+printf 'GOPROXY=https://proxy.example.test\nGOFLAGS=-mod=mod\nGOPRIVATE=example.test/private\n' >"$deps_dir/goenv"
+cat >"$deps_dir/bin/go" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+# A Go command whose `go env` reads the caller's file unless GOENV=off, as Go
+# does, and which records the settings every other command was given.
+if [[ "$1" == env ]]; then
+  shift
+  for name in "$@"; do
+    if [[ "$name" == GOENV ]]; then
+      if [[ "${GOENV:-}" == off ]]; then echo off; else echo "$FAKE_GOENV_FILE"; fi
+      continue
+    fi
+    value="${!name:-}"
+    if [[ -z "$value" && "${GOENV:-}" != off ]]; then value="$(sed -n "s/^${name}=//p" "$FAKE_GOENV_FILE")"; fi
+    echo "$value"
+  done
+  exit 0
+fi
+printf '%s|GOPROXY=%s|GOPRIVATE=%s|GOFLAGS=%s|GOWORK=%s|GOENV=%s\n' "$*" "${GOPROXY:-}" "${GOPRIVATE:-}" "${GOFLAGS:-}" "${GOWORK:-}" "${GOENV:-}" >>"$FAKE_GO_LOG"
+FAKE
+chmod +x "$deps_dir/bin/go"
+run_dependencies() {
+  env -i PATH="$PATH" HOME="$deps_dir" GO="$deps_dir/bin/go" GO_CACHE_DIR="$deps_dir/cache/build" GO_MOD_CACHE_DIR="$deps_dir/cache/mod" \
+    GO_TMP_DIR="$deps_dir/cache/tmp" FAKE_GOENV_FILE="$deps_dir/goenv" FAKE_GO_LOG="$deps_dir/go.log" "$@" \
+    bash "${ROOT_DIR}/tools/harness/readiness/install-go-dependencies.sh" --analysis
+}
+pinned=(GOENV=off GOWORK=off GOFLAGS=-buildvcs=false GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0)
+deps_output="$(run_dependencies "${pinned[@]}" 2>&1)"
+assert_contains "$deps_output" "[GO-ENV] the pinned Go environment leaves out GOFLAGS from $deps_dir/goenv" "ignored caller settings"
+deps_log="$(cat "$deps_dir/go.log")"
+assert_contains "$deps_log" "mod tidy|GOPROXY=https://proxy.example.test|GOPRIVATE=example.test/private|GOFLAGS=-buildvcs=false|GOWORK=off|GOENV=off" "network settings from the caller's file"
+assert_contains "$deps_log" "mod download all|GOPROXY=https://proxy.example.test" "downloads reach the caller's proxy"
+set +e
+unpinned_output="$(run_dependencies GOFLAGS=-mod=mod 2>&1)"
+unpinned_status=$?
+set -e
+assert_equals "$unpinned_status" "2" "an unpinned installation status"
+assert_contains "$unpinned_output" "needs the pinned Go environment" "an unpinned installation diagnostic"
+
 printf 'go toolchain readiness checks passed\n'
+
 "${ROOT_DIR}/.cache/cartulary/node-runtime/bin/node" \
   "${ROOT_DIR}/tools/harness/contract/tests/test-machine-state-config.mjs"

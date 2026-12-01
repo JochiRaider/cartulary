@@ -25,6 +25,10 @@ export function validateVitestRequest(request) {
   for (const file of request.files) {
     if (files.has(file.file)) throw accountingError("Duplicate Vitest file selection");
     files.add(file.file);
+    // A file held to its own closure names its paths in the request's table.
+    if (file.reads && !(request.reads && file.reads.every((position) => position < request.reads.paths.length))) {
+      throw accountingError("Vitest file closure names no path of the request");
+    }
     const titles = new Set();
     for (const row of file.rows) {
       if (rows.has(row.row_id)) throw accountingError("Duplicate Vitest row selection");

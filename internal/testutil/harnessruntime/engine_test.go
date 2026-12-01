@@ -633,6 +633,25 @@ func TestRuntimeLifecycle(t *testing.T) {
 			t.Fatalf("close %v, stored %v, status %v", closed, cache.stored, r.Status)
 		}
 	})
+	t.Run("fixture_failure_names_its_cause", func(t *testing.T) {
+		u := engineUnit("a", 1)
+		u.Fixture = "browser_stack"
+		u.Affinity = "browser"
+		fixtures := &testFixtures{acquire: func(context.Context, fixtureRequest) (*fixtureLease, error) {
+			return nil, fmt.Errorf("web server stack:\n  port 4173 is\tin use")
+		}, close: func(context.Context) error { return nil }}
+		r := boundedGraph(t, enginePlan(u), enginePorts{Fixtures: fixtures, Execute: func(context.Context, executionRequest) unitResult {
+			t.Error("a unit without its fixture launched")
+			return unitResult{Status: "passed"}
+		}})
+		unit := r.Units["a"]
+		line := string(unit.Stderr)
+		if unit.Failure == nil || unit.Failure.Reason != "fixture_error" ||
+			!strings.HasPrefix(line, "[FIXTURE] unit=a capability=browser_stack acquisition failed: [RUNTIME-CLEANUP] stage=") ||
+			!strings.HasSuffix(line, "\n") || strings.Count(line, "\n") != 1 || strings.Contains(line, "4173") {
+			t.Fatalf("failure %+v, log %q", unit.Failure, line)
+		}
+	})
 	t.Run("cleanup_preserves_product_failure", func(t *testing.T) {
 		r := boundedGraph(t, enginePlan(engineUnit("a", 1)), enginePorts{Execute: func(context.Context, executionRequest) unitResult {
 			return unitResult{Status: "failed", Failure: failed("product", "test_assertion_failure")}
@@ -832,5 +851,52 @@ func testConsumerTerminalTransitions(t *testing.T) {
 				t.Fatal("fault hidden", fault)
 			}
 		})
+	}
+}
+
+// TestRuntimeFailedUnitRecording covers G126: a unit that failed only
+// through its own rows' results is recorded, so its passed items replay in
+// the next run; a unit whose failure is its own, or that was cancelled or
+// timed out, records nothing, on the direct path and on the path that waits
+// for a retained fixture's cleanup.
+func TestRuntimeFailedUnitRecording(t *testing.T) {
+	cases := []struct {
+		name    string
+		result  unitResult
+		records bool
+	}{
+		{"passed", unitResult{Status: "passed"}, true},
+		{"a row's assertion", unitResult{Status: "failed", Failure: failed("product", "test_assertion_failure")}, true},
+		{"a Vitest file that failed to load", unitResult{Status: "failed", Failure: failed("infra", "preflight_error")}, true},
+		{"a row's assertion with a cleanup failure", unitResult{Status: "failed", Failure: failed("product", "test_assertion_failure"), Cleanup: []*failure{failed("harness", "cleanup_error")}}, false},
+		{"a missing output", unitResult{Status: "failed", Failure: failed("product", "test_assertion_failure"), MissingOutputs: []string{"rows/a.json"}}, false},
+		{"a timeout", unitResult{Status: "failed", Failure: failed("timing", "timeout_failure")}, false},
+		{"the runner's own failure", unitResult{Status: "failed", Failure: failed("harness", "scheduler_accounting_error")}, false},
+		{"a configuration error", unitResult{Status: "failed", Failure: failed("config", "configuration_error")}, false},
+		{"a cancellation", unitResult{Status: "cancelled", Failure: failed("interrupted", "cancelled_or_interrupted")}, false},
+	}
+	for _, c := range cases {
+		if got := recordable(c.result); got != c.records {
+			t.Errorf("%s: recordable = %v, want %v", c.name, got, c.records)
+		}
+	}
+	for _, retained := range []bool{false, true} {
+		for _, c := range cases[:4] {
+			t.Run(fmt.Sprintf("%s retained=%v", c.name, retained), func(t *testing.T) {
+				u := engineUnit("a", 1)
+				cache := &testCache{}
+				ports := enginePorts{Cache: cache, Execute: func(context.Context, executionRequest) unitResult { return c.result }}
+				if retained {
+					u.Fixture, u.Affinity = "browser_stack", "browser"
+					ports.Fixtures = &testFixtures{acquire: func(context.Context, fixtureRequest) (*fixtureLease, error) {
+						return &fixtureLease{ID: "lease", Release: func(context.Context, bool) (bool, error) { return true, nil }}, nil
+					}, close: func(context.Context) error { return nil }}
+				}
+				boundedGraph(t, enginePlan(u), ports)
+				if stored := slices.Equal(cache.stored, []string{"a"}); stored != c.records {
+					t.Fatalf("stored %v, want recorded %v", cache.stored, c.records)
+				}
+			})
+		}
 	}
 }

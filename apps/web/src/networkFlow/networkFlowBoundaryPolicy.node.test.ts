@@ -6,6 +6,8 @@ import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const networkFlowDirectory = path.dirname(fileURLToPath(import.meta.url));
+// The policy scans the web sources and the network flow end-to-end support.
+//cartulary:reads apps/web/src apps/web/e2e/network-flow.spec.ts apps/web/e2e/support
 const webSourceDirectory = path.resolve(networkFlowDirectory, "..");
 
 function sourceFiles(directory: string): string[] {

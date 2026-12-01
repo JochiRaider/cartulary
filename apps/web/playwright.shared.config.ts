@@ -79,6 +79,9 @@ export function webE2EBaseConfig(
   return {
     testDir: "./e2e",
     fullyParallel: false,
+    // Playwright loads the global setup by path; a browser cohort's key
+    // holds it and what it imports.
+    //cartulary:reads apps/web/e2e/global-setup.ts
     globalSetup: path.resolve(currentDirectory, "e2e", "global-setup.ts"),
     retries: 0,
     workers: configuredWorkers,

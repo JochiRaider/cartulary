@@ -10,7 +10,7 @@ import { auditOwnerEvidence } from "../owner-evidence-audit.mjs";
 import { buildRowResult, buildUnitResult, buildCleanupResults, persistEvidence, writeEvidenceFile } from "./retained-fixture.mjs";
 import { reduceCanonicalUnitIntervals } from "../../evidence-accounting/index.mjs";
 import validateHarnessEvidenceRootManifest from "../../contract/generated/schema-validators/validateCartularyHarnessEvidenceRootManifest.cjs";
-import validateHarnessUnitEvent from "../../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
+import { harnessUnitEvent } from "../../test-support/documents.mjs";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const foreign = `sha256:${"b".repeat(64)}`;
@@ -197,14 +197,14 @@ test("owner audit accepts cache reuse from canonical events without inventing a 
     const kinds = ["queued", "eligible", "wait_started", "wait_ended",
       ...(index === 0 ? ["cache_hit"] : ["cache_miss", "admitted", "started"]), "completed"];
     for (const kind of kinds) {
-      events.push({ schema_id: validateHarnessUnitEvent.schemaID, seq: events.length + 1,
+      events.push(harnessUnitEvent({ seq: events.length + 1,
         monotonic_ms: index, event: kind, unit_id: unit.unit_id,
         status: kind === "completed" ? "passed" : "pending", needs: [], resource_claims: {}, service_dependencies: [],
         ...(kind === "queued" ? { unit_kind: "runner", row_ids: [f.rows[index].row_id] } : {}),
         ...(kind === "wait_started" ? { wait_reason: "rank" } : {}),
         ...(kind === "wait_ended" ? { wait_reason: "rank", blocked_resources: [], blocking_units: [], blocking_units_omitted: 0 } : {}),
         ...(kind.startsWith("cache_") ? { cache_profile_id: "fixture", cache_reason: "fixture" } : {}),
-      });
+      }));
     }
   }
   const eventFile = path.join(f.root, "run/unit-events.ndjson");

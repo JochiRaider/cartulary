@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/goenv"
+	"github.com/JochiRaider/cartulary/internal/testutil/harnessrows"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
 )
 
@@ -42,6 +42,10 @@ type Selection struct {
 	// aggregates. Its rows and operations are the difference of two compiled
 	// graphs, so preparation settles them once it knows the compile options.
 	difference *AggregateDifference
+	// affected is set for the affected set of a change in an aggregate
+	// (REQ-880). Its rows and operations depend on the source snapshot, so
+	// preparation settles them once it has captured it.
+	affected *AffectedRequest
 }
 
 // Options are the per-invocation facts compilation depends on.
@@ -637,16 +641,25 @@ func operationCachePolicy(policy PolicyUnit) string {
 // (TH-HARNESS-REQ-807, amended 2026-11-25 and 2026-11-30).
 var cacheableServiceFixtures = []string{"postgres_dedicated", "postgres_transaction", "postgres_migration", "object_store_namespace"}
 
-// rowCachePolicy: Go and Vitest rows outside the measurement, security,
-// visual and release classes are cacheable when they are service-free and
-// fixture-free, and Go integration rows also when their only fixture is one
-// they own alone. Process exclusivity decides where a row runs, not what its
-// result depends on. Lifecycle, managed-process, browser and destructive
-// work stays uncached, and so does a row whose reuse exception says its
-// outcome depends on the host or the clock.
+// rowCachePolicy: Go, Vitest and Playwright rows outside the measurement,
+// security, visual and release classes are cacheable when they are
+// service-free and fixture-free; Go integration rows also when their only
+// fixture is one they own alone; and Playwright rows on the browser stack
+// their group owns, without a performance fixture, whose replay republishes
+// their results and no renderer or session evidence (G116). Process
+// exclusivity decides where a row runs, not what its result depends on.
+// Lifecycle, managed-process and destructive work stays uncached, and so
+// does a row whose reuse exception says its outcome depends on the host or
+// the clock.
 func rowCachePolicy(row Row) string {
-	if row.Runner != RunnerGo && row.Runner != RunnerVitest || row.ReuseException == reasonHostState ||
+	if row.Runner != RunnerGo && row.Runner != RunnerVitest && row.Runner != RunnerPlaywright || row.ReuseException == reasonHostState ||
 		slices.Contains([]string{"measurement", "security", "visual", "release"}, row.EvidenceClass) {
+		return "none"
+	}
+	if row.Runner == RunnerPlaywright {
+		if row.FixtureCapability == "browser_stack" && row.FixtureProfileID == "" {
+			return "content_addressed"
+		}
 		return "none"
 	}
 	if row.FixtureCapability == "none" && len(row.ServiceDependencies) == 0 {
@@ -870,10 +883,6 @@ func (c *compiler) goCommand(contract contract, rows []*Row, cpu int64, environm
 	for _, row := range rows {
 		tests = append(tests, row.Selector.Tests...)
 	}
-	tests = dedupe(tests)
-	for i, test := range tests {
-		tests[i] = regexp.QuoteMeta(test)
-	}
 	directory, pkg, err := c.in.goModule(contract.Package)
 	if err != nil {
 		return Command{}, err
@@ -893,7 +902,7 @@ func (c *compiler) goCommand(contract contract, rows []*Row, cpu int64, environm
 	if c.options.GoShuffleSeed != "" {
 		args = append(args, "-shuffle="+c.options.GoShuffleSeed)
 	}
-	args = append(args, fmt.Sprintf("-p=%d", min(cpu, 16)), "-run", "^(?:"+strings.Join(tests, "|")+")$", pkg)
+	args = append(args, fmt.Sprintf("-p=%d", min(cpu, 16)), "-run", harnessrows.RunPattern(tests), pkg)
 	return Command{Executable: "go", Args: args, Environment: environment}, nil
 }
 

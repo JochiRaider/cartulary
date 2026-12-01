@@ -74,7 +74,12 @@ type unitResult struct {
 	// GoRows are a Go unit's settled rows, published with its evidence.
 	GoRows *goRows
 }
-type cacheResult struct{ Outcome, Reason, Profile, OutputDigest string }
+type cacheResult struct {
+	Outcome, Reason, Profile, OutputDigest string
+	// Rows are the rows a missed unit still runs when the cache replayed its
+	// other items (G115); nil when it runs them all.
+	Rows []string
+}
 type graphCache interface {
 	Lookup(context.Context, unit) (cacheResult, error)
 	Store(context.Context, unit) error
@@ -1239,7 +1244,7 @@ func (e *graphEngine) complete(m engineMessage) {
 	e.result.States[m.ID] = r.Status
 	e.result.Units[m.ID] = r
 	e.consumerTerminal(m.ID, r.Status)
-	if r.RetainedFixture {
+	if r.RetainedFixture && recordable(r) {
 		e.deferredCache = append(e.deferredCache, u)
 	}
 	event := "completed"

@@ -662,32 +662,6 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.extensions.static.behavior_routing_e80c9e3dc7",
-      "owner_id": "module.extensions",
-      "family_id": "module.extensions.static",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.extensions.verification.behavior_routing"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/extensions",
-        "tests": [
-          "TestExtensionBehaviorRouting_Static"
-        ]
-      },
-      "evidence_class": "static",
-      "estimated_work_ms": 1000,
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "standard",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
       "row_id": "module.extensions.unit.admission_invocation_v6",
       "owner_id": "module.extensions",
       "family_id": "module.extensions.unit",

@@ -250,11 +250,22 @@ func (in *Inputs) validate() error {
 			return fail(cacheRegistryPath, "duplicate %s", source)
 		}
 		profiles[profile.ProfileID] = profile
-		if !slices.Contains([]string{strategyBroad, strategySnapshot, "unit_aware"}, profile.DependencyStrategy) || (profile.DependencyStrategy == "unit_aware") != (profile.UnitInputs != nil) {
+		// A unit-aware profile states its rows' runner; a broad profile may
+		// state the scripts and packages an operation runs, whose closures
+		// join its roots; a snapshot profile holds everything.
+		if !slices.Contains([]string{strategyBroad, strategySnapshot, "unit_aware"}, profile.DependencyStrategy) ||
+			profile.DependencyStrategy == "unit_aware" && profile.UnitInputs == nil || profile.DependencyStrategy == strategySnapshot && profile.UnitInputs != nil {
 			return fail(cacheRegistryPath, "%s: unknown strategy or unit inputs that disagree with it", source)
 		}
 		if profile.DependencyStrategy == strategySnapshot && len(profile.InputRoots) != 0 {
 			return fail(cacheRegistryPath, "%s: a snapshot profile holds the whole snapshot and names no roots", source)
+		}
+		// An attested profile keys an operation that builds a sandbox of its
+		// own (G120): a broad closure of what it reads, held by the list of
+		// inputs its sandbox binds.
+		if !slices.Contains([]string{"", enforcementBoundary, enforcementAttested}, profile.Enforcement) ||
+			profile.Enforcement == enforcementAttested && (profile.DependencyStrategy != strategyBroad || len(profile.RunnerTypes) != 0) {
+			return fail(cacheRegistryPath, "%s: an attested profile is a broad operation profile", source)
 		}
 		for _, runner := range profile.RunnerTypes {
 			if other, ok := runners[runner]; ok {

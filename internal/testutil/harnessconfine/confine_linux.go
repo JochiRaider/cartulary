@@ -188,26 +188,45 @@ func (b Boundary) Restrict() error {
 	return nil
 }
 
-// Main is `cartulary-harness confine --root <checkout> -- <command> [args]`.
-// It reads the unit's read list from ReadsDescriptor, confines itself, and
-// becomes the command, which keeps its process identity, environment and
-// standard streams. On any failure before that it writes one line starting
-// with FailurePrefix and returns FailureExit: a unit never runs unconfined
-// in a confined unit's place.
+// Main is `cartulary-harness confine --root <checkout> [--reads-from <file>]
+// -- <command> [args]`. It reads the read list from ReadsDescriptor, or from
+// the named file, confines itself, and becomes the command, which keeps its
+// process identity, environment, standard streams and every other descriptor.
+// A process whose descriptor 3 is already taken, such as a Node worker whose
+// IPC channel it is, names a file instead (G115). On any failure before that
+// it writes one line starting with FailurePrefix and returns FailureExit: a
+// unit never runs unconfined in a confined unit's place.
 func Main(args []string, stderr io.Writer) int {
 	fail := func(err error) int {
 		fmt.Fprintf(stderr, "%s%v\n", FailurePrefix, err)
 		return FailureExit
 	}
-	if len(args) < 4 || args[0] != "--root" || args[2] != "--" {
-		return fail(errors.New("usage: confine --root <checkout> -- <command> [arguments]"))
+	usage := errors.New("usage: confine --root <checkout> [--reads-from <file>] -- <command> [arguments]")
+	if len(args) < 4 || args[0] != "--root" {
+		return fail(usage)
 	}
-	root, command := args[1], args[3:]
+	root, rest, from := args[1], args[2:], ""
+	if rest[0] == "--reads-from" {
+		if len(rest) < 4 || !filepath.IsAbs(rest[1]) {
+			return fail(usage)
+		}
+		from, rest = rest[1], rest[2:]
+	}
+	if rest[0] != "--" {
+		return fail(usage)
+	}
+	command := rest[1:]
 	if !filepath.IsAbs(command[0]) {
 		return fail(errors.New("the command must be an absolute path"))
 	}
-	list := os.NewFile(ReadsDescriptor, "read-list")
-	if list == nil {
+	var list *os.File
+	if from != "" {
+		opened, err := os.Open(from)
+		if err != nil {
+			return fail(fmt.Errorf("open the read list: %w", err))
+		}
+		list = opened
+	} else if list = os.NewFile(ReadsDescriptor, "read-list"); list == nil {
 		return fail(errors.New("no read list"))
 	}
 	data, err := io.ReadAll(io.LimitReader(list, maximumListBytes+1))

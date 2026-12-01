@@ -64,6 +64,10 @@ func TestCacheFacts(t *testing.T) {
 		"tools/runner/late.mjs":             "export {};\n",
 		"tools/runner/unused.mjs":           "export {};\n",
 		"tools/testservices/main.go":        "package main\n",
+		"svc/pg/pg.go":                      "package pg\n\nimport _ \"example.com/m/svc/lease\"\n",
+		"svc/pg/pg_test.go":                 "package pg\n",
+		"svc/s3/s3.go":                      "package s3\n\nimport _ \"example.com/m/svc/lease\"\n",
+		"svc/lease/lease.go":                "package lease\n",
 		"tools/harness_work_estimates.json": "{}\n",
 	}
 	write := func(relative, content string) {
@@ -115,7 +119,7 @@ func TestCacheFacts(t *testing.T) {
 
 	unitAware := CacheProfile{ProfileID: "test_rows", DependencyStrategy: "unit_aware",
 		InputRoots: []string{"a", "b", "c", "go.mod", "t"}, RunnerTypes: []string{RunnerGo},
-		UnitInputs: &UnitInputs{RunnerPackages: []string{"r"}, ServicePaths: []string{"tools/testservices"}}}
+		UnitInputs: &UnitInputs{RunnerPackages: []string{"r"}, Services: map[string][]string{"object_store": {"svc/s3"}, "postgres": {"svc/pg"}}}}
 	frontend := CacheProfile{ProfileID: "vitest_rows", DependencyStrategy: "unit_aware",
 		InputRoots: []string{"apps", "packages", "scripts"}, RunnerTypes: []string{RunnerVitest},
 		UnitInputs: &UnitInputs{RunnerEntries: []string{"tools/runner/cli.mjs"}}}
@@ -326,6 +330,7 @@ func TestCacheFacts(t *testing.T) {
 			return *result[0].InputDigest
 		}
 		base := *goUnit
+		base.RowBindings = []RowBinding{{RowID: "module.probe_owner.unit.a", Runner: RunnerGo, Selectors: []string{"TestA"}}}
 		base.Command = Command{Executable: "go", Args: []string{"test", "-json", "-p=1", "-run", "^(?:TestA)$", "./a"}, Environment: map[string]string{"GOMAXPROCS": "1"}}
 		scheduled := base
 		scheduled.EstimatedWorkMS, scheduled.TimeoutMS = 90000, 600000
@@ -338,6 +343,7 @@ func TestCacheFacts(t *testing.T) {
 			t.Fatal("a scheduling field changed a cache key")
 		}
 		selected := base
+		selected.RowBindings = []RowBinding{{RowID: "module.probe_owner.unit.a", Runner: RunnerGo, Selectors: []string{"TestB"}}}
 		selected.Command = Command{Executable: "go", Args: []string{"test", "-json", "-p=1", "-run", "^(?:TestB)$", "./a"}, Environment: map[string]string{"GOMAXPROCS": "1"}}
 		if key(selected) == key(base) {
 			t.Fatal("another test selection kept its cache key")
@@ -356,21 +362,121 @@ func TestCacheFacts(t *testing.T) {
 		}
 	})
 
-	t.Run("a service-backed unit adds its service paths and migration template", func(t *testing.T) {
+	t.Run("a service-backed unit holds the client packages of the services it uses and its migration template", func(t *testing.T) {
 		in.MigrationDigest = "sha256:" + digest("migrations-1")
-		in.Catalog.Rows[0].ServiceDependencies = []string{"postgres"}
+		services := func(ids ...string) ([]CacheFact, map[string][]int) {
+			t.Helper()
+			in.Catalog.Rows[0].ServiceDependencies = ids
+			facts, inputs, err := facts(goUnit)
+			if err != nil || !facts[0].Eligible {
+				t.Fatalf("services %v: fact = %+v, %v", ids, facts, err)
+			}
+			return facts, inputs
+		}
 		defer func() { in.Catalog.Rows[0].ServiceDependencies = nil }()
-		first, inputs, err := facts(goUnit)
-		if err != nil || !first[0].Eligible {
-			t.Fatalf("fact = %+v, %v", first, err)
+		postgres, inputs := services("postgres")
+		got := paths(snapshot(), inputs[*postgres[0].DependencyDigest])
+		for _, member := range []string{"svc/pg/pg.go", "svc/lease/lease.go"} {
+			if !slices.Contains(got, member) {
+				t.Errorf("closure %v lacks the service client file %s", got, member)
+			}
 		}
-		if got := paths(snapshot(), inputs[*first[0].DependencyDigest]); !slices.Contains(got, "tools/testservices/main.go") {
-			t.Fatalf("closure %v lacks the service helper", got)
+		// Not the other service's client, the client's tests or the
+		// service binary: a client observes the binary through its client
+		// packages (G133).
+		for _, member := range []string{"svc/s3/s3.go", "svc/pg/pg_test.go", "tools/testservices/main.go"} {
+			if slices.Contains(got, member) {
+				t.Errorf("a PostgreSQL-only closure holds %s", member)
+			}
 		}
+		both, _ := services("object_store", "postgres")
+		// An object-store client change re-keys its clients and leaves a
+		// PostgreSQL-only unit's key; a change to the service binary or a
+		// shared protocol package is judged the same way.
+		write("svc/s3/s3.go", "package s3\n\nimport _ \"example.com/m/svc/lease\"\n\nconst Changed = 1\n")
+		if again, _ := services("postgres"); *again[0].InputDigest != *postgres[0].InputDigest {
+			t.Error("an object-store change re-keyed a PostgreSQL-only unit")
+		}
+		if again, _ := services("object_store", "postgres"); *again[0].InputDigest == *both[0].InputDigest {
+			t.Error("an object-store change kept an object-store unit's key")
+		}
+		write("tools/testservices/main.go", "package main\n\nconst Changed = 1\n")
+		if again, _ := services("postgres"); *again[0].InputDigest != *postgres[0].InputDigest {
+			t.Error("a service binary change re-keyed a client unit")
+		}
+		write("svc/lease/lease.go", "package lease\n\nconst Changed = 1\n")
+		if again, _ := services("postgres"); *again[0].InputDigest == *postgres[0].InputDigest {
+			t.Error("a lease protocol change kept a PostgreSQL unit's key")
+		}
+		write("svc/s3/s3.go", "package s3\n\nimport _ \"example.com/m/svc/lease\"\n")
+		write("tools/testservices/main.go", "package main\n")
+		write("svc/lease/lease.go", "package lease\n")
+		// A service the profile names no client packages for fails planning.
+		delete(in.Cache.Profiles[0].UnitInputs.Services, "object_store")
+		in.Catalog.Rows[0].ServiceDependencies = []string{"object_store"}
+		if _, _, err := facts(goUnit); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "object_store") {
+			t.Errorf("unregistered service: %v", err)
+		}
+		in.Cache.Profiles[0].UnitInputs.Services["object_store"] = []string{"svc/s3"}
 		in.MigrationDigest = "sha256:" + digest("migrations-2")
-		second, _, err := facts(goUnit)
-		if err != nil || *second[0].InputDigest == *first[0].InputDigest {
-			t.Fatal("a migration change kept a service-backed key", err)
+		second, _ := services("postgres")
+		if *second[0].InputDigest == *postgres[0].InputDigest {
+			t.Fatal("a migration change kept a service-backed key")
+		}
+	})
+
+	t.Run("a migration row's key holds its embedded migrations and the image its test support pins", func(t *testing.T) {
+		// G114's validation: a migration row owns its scratch database, so it
+		// is reused; a changed migration or a changed image must miss.
+		added := map[string]string{
+			"a/mig/mig.go":           "package mig\n\nimport \"embed\"\n\n//go:embed *.sql\nvar Files embed.FS\n",
+			"a/mig/00001_init.sql":   "-- +goose Up\nSELECT 1;\n",
+			"a/pg/pg.go":             "package pg\n\n// Image is the PostgreSQL image the tests start.\nconst Image = \"postgres@sha256:" + strings.Repeat("1", 64) + "\"\n",
+			"a/mr/mr.go":             "package mr\n",
+			"a/mr/mr_test.go":        "package mr\n\nimport (\n\t_ \"example.com/m/a/mig\"\n\t_ \"example.com/m/a/pg\"\n)\n",
+			"configs/unrelated.json": "{}\n",
+		}
+		for relative, content := range added {
+			write(relative, content)
+		}
+		savedRows, savedIndex := in.Catalog.Rows, in.rowIndex
+		row := Row{RowID: "module.probe_owner.integration.migrate", OwnerID: "module.probe_owner", Runner: RunnerGo,
+			Selector: Selector{Package: "./a/mr", Tests: []string{"TestMigrate"}}, ServiceDependencies: []string{"postgres"}}
+		in.Catalog.Rows = append(slices.Clone(savedRows), row)
+		in.rowIndex = map[string]int{row.RowID: len(in.Catalog.Rows) - 1}
+		for id, index := range savedIndex {
+			in.rowIndex[id] = index
+		}
+		t.Cleanup(func() {
+			in.Catalog.Rows, in.rowIndex = savedRows, savedIndex
+			for _, directory := range []string{"a/mig", "a/pg", "a/mr"} {
+				if err := os.RemoveAll(filepath.Join(root, directory)); err != nil {
+					t.Error(err)
+				}
+			}
+			if err := os.Remove(filepath.Join(root, "configs/unrelated.json")); err != nil {
+				t.Error(err)
+			}
+		})
+		migrate := &Unit{ID: "go:migrate", CachePolicy: "content_addressed", RowBindings: []RowBinding{{RowID: row.RowID, Runner: RunnerGo}},
+			EvidenceOutputs: []string{"rows/" + row.RowID + ".json", "unit-results/go-migrate.json"}, SemanticDigest: "sha256:" + digest("go:migrate")}
+		key := func() string {
+			t.Helper()
+			computed, _, err := facts(migrate)
+			if err != nil || !computed[0].Eligible || *computed[0].DependencyStrategy != strategyGoPackages {
+				t.Fatalf("migration row fact = %+v, %v", computed, err)
+			}
+			return *computed[0].InputDigest
+		}
+		first := key()
+		write("a/mig/00001_init.sql", "-- +goose Up\nSELECT 2;\n")
+		migration := key()
+		write("a/pg/pg.go", "package pg\n\n// Image is the PostgreSQL image the tests start.\nconst Image = \"postgres@sha256:"+strings.Repeat("2", 64)+"\"\n")
+		image := key()
+		write("configs/unrelated.json", "{\"changed\":true}\n")
+		unrelated := key()
+		if migration == first || image == migration || unrelated != image {
+			t.Fatalf("migration %t, image %t, unrelated kept %t", migration != first, image != migration, unrelated == image)
 		}
 	})
 
@@ -394,7 +500,7 @@ func TestCacheFacts(t *testing.T) {
 	})
 
 	t.Run("a reads directive joins the closure of every unit that compiles the file", func(t *testing.T) {
-		created := []string{"b/reads.go", "b/b_test.go", "a/reads_test.go", "configs3/declared.json"}
+		created := []string{"b/reads.go", "b/b_test.go", "a/reads_test.go", "configs3/declared.json", "tools/test_families/module.probe.json", "contracts/verification/owners/module.probe.json"}
 		defer func() {
 			for _, name := range created {
 				_ = os.Remove(filepath.Join(root, name))
@@ -428,6 +534,30 @@ func TestCacheFacts(t *testing.T) {
 			if _, _, err := facts(goUnit); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "b/reads.go") || !strings.Contains(err.Error(), read) {
 				t.Errorf("directive %q: %v", read, err)
 			}
+		}
+		// Only harness code reads the test catalog (TH-HARNESS-REQ-807): a
+		// directive elsewhere that names a catalog file, or a path inside the
+		// catalog, fails planning though the file exists.
+		write("tools/test_families/module.probe.json", "{}\n")
+		write("contracts/verification/owners/module.probe.json", "{}\n")
+		for _, read := range []string{"tools/test_families", "tools/test_families/module.probe.json", "contracts/verification/owners/"} {
+			write("b/reads.go", "package b\n\n//cartulary:reads "+read+"\n")
+			if _, _, err := facts(goUnit); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "b/reads.go") || !strings.Contains(err.Error(), "names the test catalog") {
+				t.Errorf("catalog directive %q: %v", read, err)
+			}
+		}
+		for file, want := range map[string]bool{
+			"internal/modules/a/a_test.go":                true,
+			"apps/web/src/a.test.ts":                      true,
+			"internal/testutil/harnessplan/plan_test.go":  false,
+			"tools/harness/test-catalog/test-catalog.mjs": false,
+		} {
+			if got := namesCatalog(file, "tools/test_families/module.probe.json"); got != want {
+				t.Errorf("namesCatalog(%s) = %t, want %t", file, got, want)
+			}
+		}
+		if namesCatalog("internal/modules/a/a_test.go", "tools/test_families_extra.json") || namesCatalog("internal/modules/a/a_test.go", "contracts/verification/release-qualification.v2.json") {
+			t.Error("a path beside the catalog is not the catalog")
 		}
 	})
 
@@ -730,7 +860,7 @@ func TestCacheFacts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return readBoundary(in, graph, computed, found.inputs, found.unkeyed, []string{"build"}), computed, found.inputs
+			return readBoundary(in, graph, computed, found.inputs, found.unkeyed, found.generated, []string{"build"}), computed, found.inputs
 		}
 		// An imported package's test file is readable, because the Go
 		// command reads it to load the package, and stays out of the key.
@@ -819,7 +949,7 @@ func TestCacheFacts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return computed, readBoundary(in, graph, computed, found.inputs, found.unkeyed, nil)
+			return computed, readBoundary(in, graph, computed, found.inputs, found.unkeyed, found.generated, nil)
 		}
 		computed, reads := plan()
 		build, scanned := computed[0], computed[1]
@@ -840,6 +970,62 @@ func TestCacheFacts(t *testing.T) {
 		if *outside[0].InputDigest != *build.InputDigest || *outside[1].InputDigest == *scanned.InputDigest ||
 			*beneath[0].InputDigest == *build.InputDigest || *beneath[1].InputDigest == *scanned.InputDigest {
 			t.Fatal("a whole-snapshot or broad key ignored a change it holds, or held one it does not")
+		}
+	})
+
+	t.Run("a key holds Git's index for a whole-snapshot unit and what a command takes from its environment", func(t *testing.T) {
+		scanUnit := &Unit{ID: "operation:harness.scan", CachePolicy: "content_addressed", EvidenceOutputs: []string{"unit-results/operation-harness.scan.json"},
+			Command: Command{Executable: "node", Environment: map[string]string{"PLANNED": "unit"}}}
+		verdict := &Unit{ID: "operation:harness.build", CachePolicy: "content_addressed", EvidenceOutputs: []string{"unit-results/operation-harness.build.json"}, Command: Command{Executable: "node"}}
+		graph := &Graph{Units: map[string]*Unit{scanUnit.ID: scanUnit, verdict.ID: verdict, goUnit.ID: goUnit}}
+		saved := in.Owner.Operations
+		in.Owner.Operations = map[string]Operation{"harness.scan": {Execution: []byte(`{"command":["$(TOOL_BIN)","$(TOOL_FLAGS)"],"env":{"PLANNED":"$(PLANNED)"}}`)}}
+		t.Cleanup(func() { in.Owner.Operations = saved })
+		base := map[string]string{"TOOL_BIN": "/pinned/tool", "TOOL_FLAGS": "--strict", "NODE_BIN": "/pinned/node", "PLANNED": "environment", "UNBOUND": "x"}
+		type keys struct{ scan, build, goRows string }
+		plan := func(index string, change func(map[string]string)) keys {
+			t.Helper()
+			environment := map[string]string{}
+			for name, value := range base {
+				environment[name] = value
+			}
+			if change != nil {
+				change(environment)
+			}
+			computed, _, err := cacheFacts(root, in, graph, snapshot(), CacheContext{ToolchainDigest: "sha256:" + digest("toolchain"), Platform: "linux/amd64", Go: processGoTool(t),
+				GitIndex: index, Environment: environment}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			byUnit := map[string]string{}
+			for _, fact := range computed {
+				if !fact.Eligible {
+					t.Fatalf("%s is not eligible: %+v", fact.UnitID, fact)
+				}
+				byUnit[fact.UnitID] = *fact.InputDigest
+			}
+			return keys{scan: byUnit[scanUnit.ID], build: byUnit[verdict.ID], goRows: byUnit[goUnit.ID]}
+		}
+		first := plan("sha256:"+digest("index"), nil)
+		// Git's index: only the whole-snapshot key holds it (G122).
+		if staged := plan("sha256:"+digest("staged"), nil); staged.scan == first.scan || staged.build != first.build || staged.goRows != first.goRows {
+			t.Fatalf("the index changed %+v from %+v", staged, first)
+		}
+		// A tool path or flags the operation's command names change its key
+		// alone (G123).
+		for _, name := range []string{"TOOL_BIN", "TOOL_FLAGS"} {
+			if changed := plan("sha256:"+digest("index"), func(e map[string]string) { e[name] = "other" }); changed.scan == first.scan || changed.build != first.build || changed.goRows != first.goRows {
+				t.Fatalf("%s changed %+v from %+v", name, changed, first)
+			}
+		}
+		// The Node runtime changes every unit Node runs, and no Go unit.
+		if node := plan("sha256:"+digest("index"), func(e map[string]string) { e["NODE_BIN"] = "/other/node" }); node.scan == first.scan || node.build == first.build || node.goRows != first.goRows {
+			t.Fatalf("NODE_BIN changed %+v from %+v", node, first)
+		}
+		// A name no command takes, and a bound name the unit's own planned
+		// environment sets, change nothing.
+		if same := plan("sha256:"+digest("index"), func(e map[string]string) { e["UNBOUND"], e["PLANNED"] = "y", "other" }); same != first {
+			t.Fatalf("an unread value changed %+v from %+v", same, first)
 		}
 	})
 
@@ -887,7 +1073,10 @@ func TestRowCachePolicy(t *testing.T) {
 		{"a host-state row", Row{Runner: RunnerGo, EvidenceClass: "unit", FixtureCapability: "none", ReuseException: reasonHostState}, "none"},
 		{"a security row", Row{Runner: RunnerGo, EvidenceClass: "security", FixtureCapability: "postgres_dedicated", ServiceDependencies: []string{"postgres"}}, "none"},
 		{"a measurement row", Row{Runner: RunnerGo, EvidenceClass: "measurement", FixtureCapability: "none"}, "none"},
-		{"a Playwright row", Row{Runner: RunnerPlaywright, EvidenceClass: "browser", FixtureCapability: "browser_stack"}, "none"},
+		{"a Playwright row on its group's stack", Row{Runner: RunnerPlaywright, EvidenceClass: "browser", FixtureCapability: "browser_stack"}, "content_addressed"},
+		{"a Playwright row with a performance fixture", Row{Runner: RunnerPlaywright, EvidenceClass: "browser", FixtureCapability: "browser_stack", FixtureProfileID: "evidence_heavy_v3"}, "none"},
+		{"a visual Playwright row", Row{Runner: RunnerPlaywright, EvidenceClass: "visual", FixtureCapability: "browser_stack"}, "none"},
+		{"a Playwright row on the host's state", Row{Runner: RunnerPlaywright, EvidenceClass: "browser", FixtureCapability: "browser_stack", ReuseException: reasonHostState}, "none"},
 		{"a service-backed Vitest row", Row{Runner: RunnerVitest, EvidenceClass: "integration", FixtureCapability: "postgres_dedicated", ServiceDependencies: []string{"postgres"}}, "none"},
 	} {
 		if got := rowCachePolicy(tc.row); got != tc.want {

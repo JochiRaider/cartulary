@@ -9,8 +9,7 @@ import { helpProjection, renderTaskSurfaceMake, renderTaskSurfaceMakeRuntime } f
 import { projectOperationBindings, readOperationOwner } from "../../execution/operations.mjs";
 import { collectTaskSurfaceManifestErrors } from "../../generated-artifacts/task-surface/index.mjs";
 import { bootstrapOperation, stepInvocation } from "../command-entry.mjs";
-import validateHarnessCapabilitySnapshot from "../../contract/generated/schema-validators/validateCartularyHarnessCapabilitySnapshot.cjs";
-import validateHarnessRunManifest from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
+import { runManifest } from "../../test-support/run-documents.mjs";
 test("native recovery exit retains cleanup classification independently of provider text", () => {
   assert.deepEqual(classifyShellFailureDetails({ target: "test-run-recover", exitStatus: 12 }, [], ["untrusted provider text"], ""), { failure_class: "harness", failure_reason: "cleanup_error" });
 });
@@ -24,19 +23,10 @@ test("real-command assertions forward the published parent diagnostics and rejec
   mkdirSync(artifacts, { recursive: true });
   const manifestFile = path.join(runRoot, "run-manifest.json");
   const digest = `sha256:${"a".repeat(64)}`;
-  const manifest = {
-    schema_id: validateHarnessRunManifest.schemaID, run_id: runID, target: "harness-contract",
-    command_id: "cartulary.harness.command.harness_contract.v1", declared_inputs: {},
-    source_commit: "a".repeat(40), source_state: "dirty", source_digest: digest,
-    toolchain_digest: digest, system_digest: digest, graph_digest: digest,
-    instrumentation: { mode: "basic", policy_digest: digest },
-    cache_mode: "normal", read_boundary: "enforced", started_at: "2026-10-20T00:00:00.000Z", go_worker_budget: 2,
-    capability_snapshot: {
-      schema_id: validateHarnessCapabilitySnapshot.schemaID, cpu_tokens: 2, memory_bytes: 1024,
-      process_slots: 2, io_tokens: 1, postgres_lanes: 1, postgres_generations: 1, object_store_lanes: 1,
-      writable_volume: true, port_lanes: 1, services: {}, sources: {}, snapshot_digest: digest,
-    },
-  };
+  const manifest = runManifest({
+    run_id: runID, target: "harness-contract", command_id: "cartulary.harness.command.harness_contract.v1",
+    instrumentation: { mode: "basic", policy_digest: digest }, cache_mode: "normal", started_at: "2026-10-20T00:00:00.000Z",
+  });
   const receipt = path.join(parent, "make-args");
   const make = path.join(parent, "fake-make");
   // Stop at the child boundary; these are transport tests, not nested run tests.

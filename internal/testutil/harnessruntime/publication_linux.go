@@ -40,6 +40,23 @@ type graphPublication struct {
 	// window beside its logs (TH-HARNESS-REQ-870).
 	Pressure *pressureRing
 	closed   bool
+	// remembered is the last list Forbidden gave Terminal. Finish redacts
+	// the logs of units that never reached Terminal with it, since the suite
+	// runtime that answers Forbidden has closed by then.
+	rememberMu sync.Mutex
+	remembered []string
+}
+
+func (p *graphPublication) remember(forbidden []string) {
+	p.rememberMu.Lock()
+	defer p.rememberMu.Unlock()
+	p.remembered = slices.Clone(forbidden)
+}
+
+func (p *graphPublication) recalled() ([]string, bool) {
+	p.rememberMu.Lock()
+	defer p.rememberMu.Unlock()
+	return slices.Clone(p.remembered), p.remembered != nil
 }
 
 func newGraphPublication(plan *Plan, runRoot string) (*graphPublication, error) {
@@ -224,7 +241,7 @@ func nullableString(value string) any {
 	}
 	return value
 }
-func unitDocument(u unit, r unitResult, evidence []string, executed bool) map[string]any {
+func unitDocument(u unit, r unitResult, evidence []string, executed bool, itemsRun []string) map[string]any {
 	var class, reason, code any
 	if r.Failure != nil {
 		class = r.Failure.Class
@@ -237,7 +254,7 @@ func unitDocument(u unit, r unitResult, evidence []string, executed bool) map[st
 	if missing == nil {
 		missing = []string{}
 	}
-	return map[string]any{"schema_id": harnessunitresult.ID, "unit_id": u.ID, "semantic_digest": u.Digest, "status": r.Status, "exit_code": code, "signal": nullableString(r.Signal), "failure_class": class, "failure_reason": reason, "evidence_outputs": evidence, "missing_outputs": missing}
+	return map[string]any{"schema_id": harnessunitresult.ID, "unit_id": u.ID, "semantic_digest": u.Digest, "status": r.Status, "exit_code": code, "signal": nullableString(r.Signal), "failure_class": class, "failure_reason": reason, "evidence_outputs": evidence, "missing_outputs": missing, "items_run": itemsRun}
 }
 func (p *graphPublication) Terminal(u unit, r *unitResult) error {
 	if p.closed {
@@ -251,6 +268,7 @@ func (p *graphPublication) Terminal(u unit, r *unitResult) error {
 			return err
 		}
 	}
+	p.remember(forbidden)
 	if r.GoRows != nil {
 		if err := p.publishGoRows(u, r); err != nil {
 			return err
@@ -326,9 +344,11 @@ func (p *graphPublication) publishGoRows(u unit, r *unitResult) error {
 func (p *graphPublication) writeUnit(u unit, r unitResult, executed, replace bool) error {
 	evidence := slices.Clone(u.Evidence)
 	evidence = append(evidence, serviceReferences(r)...)
-	if ids := rowIDs(u); len(ids) > 0 {
+	// A runner names its logs for the first row it ran, which is not the
+	// unit's first when the cache replayed that row's item (G115).
+	for _, id := range rowIDs(u) {
 		for _, name := range []string{"runner.json", "vitest-failure-details.json"} {
-			relative := "unit-logs/row-" + ids[0] + "/" + name
+			relative := "unit-logs/row-" + id + "/" + name
 			if info, err := os.Lstat(filepath.Join(p.root, relative)); err == nil && info.Mode().IsRegular() {
 				evidence = append(evidence, relative)
 			}
@@ -338,7 +358,7 @@ func (p *graphPublication) writeUnit(u unit, r unitResult, executed, replace boo
 	evidence = slices.Compact(evidence)
 	for _, relative := range u.Evidence {
 		if strings.HasPrefix(relative, "unit-results/") {
-			return writeEvidence(p.root, relative, harnessunitresult.ID, unitDocument(u, r, evidence, executed), replace)
+			return writeEvidence(p.root, relative, harnessunitresult.ID, unitDocument(u, r, evidence, executed, p.plan.itemsRun(u.ID, r.Cache, executed)), replace)
 		}
 	}
 	return errCanonical
@@ -398,15 +418,26 @@ func (p *graphPublication) Finish(result graphResult) (map[string]any, error) {
 			return nil, errCanonical
 		}
 		_, executed := p.facts.starts[u.ID]
-		if !executed {
-			logRoot := filepath.Join(p.root, "unit-logs", safeUnitName.ReplaceAllString(u.ID, "-"))
+		// A unit that never reached Terminal (not launched, or failed in
+		// admission or fixture acquisition) keeps what the runtime said of
+		// it: its logs hold that, and nothing else.
+		logRoot := filepath.Join(p.root, "unit-logs", safeUnitName.ReplaceAllString(u.ID, "-"))
+		if _, err := os.Lstat(filepath.Join(logRoot, "stderr.log")); errors.Is(err, os.ErrNotExist) {
 			directory, err := harnesslocal.PrivateDirectory(logRoot)
 			if err != nil {
 				return nil, err
 			}
 			directory.Close()
-			for _, name := range []string{"stdout.log", "stderr.log"} {
-				if err := harnesslocal.PublishNew(filepath.Join(logRoot, name), nil); err != nil {
+			// With no list to redact with, what the runtime said is left out.
+			forbidden, known := p.recalled()
+			if !known && p.Forbidden == nil {
+				forbidden, known = []string{}, true
+			}
+			for name, bytes := range map[string][]byte{"stdout.log": r.Stdout, "stderr.log": r.Stderr} {
+				if !known {
+					bytes = nil
+				}
+				if err := harnesslocal.PublishNew(filepath.Join(logRoot, name), redactDiagnostic(bytes, forbidden)); err != nil {
 					return nil, err
 				}
 			}

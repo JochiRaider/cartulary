@@ -1,0 +1,423 @@
+{
+  "schema_id": "cartulary.test_catalog_routes.v1",
+  "routes": [
+    {
+      "subject": "module.extensions.BC-001",
+      "row_id": "module.extensions.unit.bc001_empty_state_7ca75ba0bc",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC001EmptyStatePolicy_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-002",
+      "row_id": "module.extensions.unit.bc002_validation_precedence_af944dca6e",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC002ValidationPrecedence_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-003",
+      "row_id": "module.incidentbundles.integration.extension_portability_matrix_and_atomic_import_1b27fc2d91",
+      "verification_id": "module.incidentbundles.verification.extensions_portability",
+      "selector": {
+        "tests": [
+          "TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration",
+          "TestIncidentBundlePortabilityStateAndClaimMatrix_Integration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-004",
+      "row_id": "module.extensions.static.bc004_dependency_declarations_7dd570e1e4",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC004DependencyDeclarations_Static"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-005",
+      "row_id": "module.extensions.unit.bc005_descriptor_projection_1e0ea91df8",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC005DescriptorProjection_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-006",
+      "row_id": "module.extensions.unit.bc006_validation_inventory_6e85895643",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC006ValidationInventory_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-009",
+      "row_id": "platform.config.unit.inactive_extension_values_discarded_fa9b985016",
+      "verification_id": "platform.config.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestInactiveExtensionConfiguration_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-010",
+      "row_id": "module.extensions.process.bc010_lease_lifecycle_4be7ab1e5d",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC010LeaseLifecycle_Process"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-011",
+      "row_id": "module.extensions.integration.bc011_deadline_precedence_ef23af86ac",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC011DeadlinePrecedence_Integration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-012",
+      "row_id": "module.crossownertransaction.integration.postgres_atomicity_7f6ad80724",
+      "verification_id": "module.crossownertransaction.verification.final_commit_protocol",
+      "selector": {
+        "tests": [
+          "TestCrossOwnerTransaction_Integration_CommitAndRollbackAtomicity",
+          "TestCrossOwnerTransaction_Integration_OrderedAdvisoryLocks"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-013",
+      "row_id": "module.stagedobjects.integration.allocation_publication_cleanup_7f6ad80724",
+      "verification_id": "module.stagedobjects.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestStagedObjects_Integration_AllocationPublicationAndCleanup",
+          "TestStagedObjects_Integration_PublicationRollbackLeavesReadyAndInaccessible",
+          "TestStagedObjects_Integration_ReferenceContradictionIsFatalBeforeDelete",
+          "TestStagedObjects_Integration_ReservedOwnerAndCompetingAttempts"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-014",
+      "row_id": "module.recovery.integration.selected_backup_restore_fails_before_readiness_w_3a6ccb7d7a",
+      "verification_id": "module.recovery.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestFailClosedRestoreVerificationBlocked_Unit",
+          "TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Integration",
+          "TestRestoreRejectsNonemptyTargetBeforeMutation_Integration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-015",
+      "row_id": "module.extensions.browser_stateful.bc015_availability_continuity_d538000c38",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "file": "apps/web/e2e/extensions.stateful.spec.ts",
+        "stage": "stateful"
+      }
+    },
+    {
+      "subject": "module.extensions.BC-015",
+      "row_id": "module.extensions.integration.bc015_browser_availability_e0a71bee5d",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC015BrowserAvailability_Integration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-016",
+      "row_id": "module.extensions.unit.bc016_capabilities_disabled_77bb995602",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC016CapabilitiesDisabled_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.BC-017",
+      "row_id": "module.extensions.process.bc017_component_loss_755919c8d7",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionBC017PublishedComponentLoss_Process"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.coordinator",
+      "row_id": "module.extensions.unit.coordinator_binding_admission_c2d8beffdb",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestCoordinatorBindingAdmission_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.coordinator",
+      "row_id": "module.extensions.unit.coordinator_claim_resolution_6cfce6db24",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestCoordinatorClaimResolution_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.coordinator",
+      "row_id": "module.extensions.unit.coordinator_collision_admission_590bd27481",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestCoordinatorCollisionAdmission_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.coordinator",
+      "row_id": "module.extensions.unit.coordinator_publication_plan_05ae1ed79d",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestCoordinatorPublicationPlan_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.coordinator",
+      "row_id": "module.extensions.unit.coordinator_registry_1dce9a539a",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestCoordinatorGeneratedRegistry_Unit",
+          "TestCoordinatorPortabilityPolicyProjection_Unit",
+          "TestExtensionProfileAdoptionMatrix_Static"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.inactive_configuration",
+      "row_id": "module.extensions.unit.inactive_configuration_catalog",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestInactiveConfigurationCatalog_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.incident_portability_jobs",
+      "row_id": "module.extensions.integration.jobs_runner_composition_rejects_invalid_and_dupl_5be27f087d",
+      "verification_id": "module.extensions.verification.incident_portability_jobs",
+      "selector": {
+        "tests": [
+          "TestRunnerNamedCompositionRejectsInvalidAndDuplicateRegistration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.incident_portability_jobs",
+      "row_id": "module.extensions.integration.jobs_runner_dispatch_and_recovery_preserve_durab_f126232e74",
+      "verification_id": "module.extensions.verification.incident_portability_jobs",
+      "selector": {
+        "tests": [
+          "TestRunnerDispatchesDurableHandlerAndCompletesJob",
+          "TestRunnerRecoversQueuedDurableHandlerJob"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.integration.admission_preflight_v6",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestClaimAdmissionPreflightBeforeState_ServiceBacked"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.integration.clean_job_cutover_migration_4917a0cdef",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionJobHeadSchemaContract_Integration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.integration.inactive_job_reconciliation_adapter_5c3e201b45",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestInactiveExtensionJobReconciliation_ServiceBacked"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.integration.job_finalization_cancellation_and_reconciliation_2c712826c2",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestExtensionCancellationObservationIsAtomic_Integration",
+          "TestOwnerFinalizerAtomicSuccessAndFailure_Integration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.integration.job_progress_intent_persistence_characterization_a2b3c4d5e6",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestManagerPersistsCanonicalIncidentProgressIntents_Integration",
+          "TestManagerProgressIntentFailureRollsBackJobMutation_Integration"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.unit.admission_invocation_v6",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestAdmissionAlgorithmResultAndDeadline_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.unit.job_admission_and_terminal_contracts_64d299b374",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestCanonicalExtensionTerminalSuccessValidatesResourceContracts_Unit",
+          "TestExtensionJobAdmissionMetadataIsClosedAndInternal_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.jobs",
+      "row_id": "module.extensions.unit.job_inactive_reconciliation_49b5990495",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestReconcileInactiveExtensionJobsFailsBeforeMutation_Unit",
+          "TestReconcileInactiveExtensionJobs_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.network_flow_projection",
+      "row_id": "module.extensions.unit.network_flow_v5_state_jobs_reporting_projection",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestNetworkFlowV8StateJobsAndReportingProjection_Unit"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.state_admission",
+      "row_id": "module.extensions.integration.managed_service_assertions_for_state_admission_m_55b90ea265",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestStateRuntimeAdmit_ServiceBacked_AlgorithmInitialization",
+          "TestStateRuntimeAdmit_ServiceBacked_AlreadyCurrentValidation",
+          "TestStateRuntimeAdmit_ServiceBacked_BorrowedSessionLifecycle",
+          "TestStateRuntimeAdmit_ServiceBacked_CancellationDeadlineTie",
+          "TestStateRuntimeAdmit_ServiceBacked_CommitOutcomeAbsent",
+          "TestStateRuntimeAdmit_ServiceBacked_CommitOutcomeCommitted",
+          "TestStateRuntimeAdmit_ServiceBacked_CommitOutcomeIndeterminate",
+          "TestStateRuntimeAdmit_ServiceBacked_CrashResumeLedger",
+          "TestStateRuntimeAdmit_ServiceBacked_FinalValidationFailureResumable",
+          "TestStateRuntimeAdmit_ServiceBacked_ForbiddenEmptyState",
+          "TestStateRuntimeAdmit_ServiceBacked_FreshEmptyInitialization",
+          "TestStateRuntimeAdmit_ServiceBacked_InitializationValidationRollback",
+          "TestStateRuntimeAdmit_ServiceBacked_LineageAndVersionPreflight",
+          "TestStateRuntimeAdmit_ServiceBacked_MigrationDefinitionClosure",
+          "TestStateRuntimeAdmit_ServiceBacked_MigrationSequence",
+          "TestStateRuntimeAdmit_ServiceBacked_MigrationStepRollback",
+          "TestStateRuntimeAdmit_ServiceBacked_StepAndProfileDeadlines"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.state_admission",
+      "row_id": "module.extensions.integration.network_flow_state_v4",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestStateRuntimeAdmit_ServiceBacked_NetworkFlowFinalValidator",
+          "TestStateRuntimeAdmit_ServiceBacked_NetworkFlowOldStatesFailBeforeExecution",
+          "TestStateRuntimeAdmit_ServiceBacked_NetworkFlowRejectsOldStateWithoutMutation"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.state_admission",
+      "row_id": "module.extensions.integration.service_free_contract_assertions_for_state_admis_e2f242ee26",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestStateMetadataCanonicalIdentity_Unit",
+          "TestStateRuntimeAdmit_ServiceBacked_StatePresenceMatrix"
+        ]
+      }
+    },
+    {
+      "subject": "module.extensions.state_admission",
+      "row_id": "module.extensions.integration.state_concurrent_admission",
+      "verification_id": "module.extensions.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestStateRuntimeAdmit_ServiceBacked_ConcurrentAdmissionAndLockLifetime"
+        ]
+      }
+    },
+    {
+      "subject": "module.reference_data.lifecycle_fixtures",
+      "row_id": "module.reference_data.integration.canonical_persistence",
+      "verification_id": "module.reference_data.verification.behavior_contract",
+      "selector": {
+        "tests": [
+          "TestCanonicalLifecycleFixtureManifests_Integration"
+        ]
+      }
+    }
+  ],
+  "route_claims": [
+    {
+      "directory": "contracts/reference-pack-fixtures/fixtures",
+      "schema_id": "cartulary.reference_pack_owner_fixture.v1"
+    }
+  ]
+}

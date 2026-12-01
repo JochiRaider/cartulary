@@ -68,7 +68,7 @@ type planningState struct {
 // out. It shares what does not depend on directives: the file scans, the Go
 // command's answers and the snapshot's encoded entries.
 func (p *cachePlanner) without(directive Directive) *cachePlanner {
-	return &cachePlanner{root: p.root, in: p.in, source: p.source, context: p.context, closures: map[string]closure{}, entries: p.entries,
+	return &cachePlanner{root: p.root, in: p.in, source: p.source, context: p.context, closures: map[string]closure{}, itemClosures: map[string]closure{}, entries: p.entries,
 		runners: map[string]runnerClosure{}, modules: map[string]moduleSet{}, workspaces: p.workspaces, scans: p.scans, packages: p.packages,
 		suppressed: map[Directive]bool{directive: true}}
 }

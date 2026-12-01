@@ -21,6 +21,7 @@ const forbiddenBrowserTelemetryPackages = [
 
 function runtimeDependencies(directory: string): string[] {
   const manifest = JSON.parse(
+    //cartulary:reads apps/web/package.json packages/grid-adapter/package.json packages/protocol-ts/package.json packages/ui-contracts/package.json packages/view-contracts/package.json
     readFileSync(path.join(repoRoot, directory, "package.json"), "utf8"),
   ) as { dependencies?: Record<string, string> };
   return Object.keys(manifest.dependencies ?? {});
