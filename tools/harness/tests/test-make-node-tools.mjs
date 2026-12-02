@@ -62,3 +62,16 @@ assert.deepEqual(buildMakeNodeToolInvocation("task-guide", {
   HOME: process.env.HOME,
   OWNER: "module.networkflow", JSON: "", CARTULARY_MAKE_INPUT_SOURCES: "OWNER=cli JSON=unset",
 }).args, ["--mode", "task-guide", "--owner", "module.networkflow", "--detail", "summary"], "false boolean defaults are not forwarded as explicit flags");
+
+// A tool that plans keeps the machine state, which is the task surface's
+// global inputs: its planner gives the Go command the Go caches among them.
+// It keeps no native Go alias and no other tool's input. A tool that does not
+// plan loses the machine state with every other public name.
+const globalInputs = JSON.parse(readFileSync(path.join(root, "tools/task_surface_manifest.json"))).global_inputs;
+const machineState = Object.fromEntries(globalInputs.map((input) => [input.name, `/machine/${input.name}`]));
+for (const name of ["GO_CACHE_DIR", "GO_MOD_CACHE_DIR", "GO_TMP_DIR"]) assert.ok(Object.hasOwn(machineState, name), name);
+const launcher = { ...machineState, PATH: "/bin", TARGET: "check", GOMODCACHE: "/caller/mod", CARTULARY_MAKE_INPUT_SOURCES: "TARGET=cli" };
+for (const name of ["cache-impact", "target-plan", "task-guide", "test-affected"]) {
+  assert.deepEqual(buildMakeNodeToolChildEnv(name, launcher), { ...machineState, PATH: "/bin" }, `${name} plans under the machine state`);
+}
+assert.deepEqual(buildMakeNodeToolChildEnv("explain-run", launcher), { PATH: "/bin" }, "a tool that does not plan keeps no machine state");

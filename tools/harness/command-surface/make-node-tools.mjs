@@ -90,6 +90,7 @@ export class UsageError extends Error {
 function ownerDiagnosticTool(mode, target) {
   return {
     inputs: mode === "task-guide" ? ["OWNER", "DETAIL", "JSON"] : ["OWNER", "JSON"],
+    plans: true,
     script: "./tools/harness/diagnostics/owner-diagnostics-cli.mjs",
     usage: mode === "task-guide"
       ? `usage: make ${target} OWNER=<owner-id> [DETAIL=summary|rows|coverage] [JSON=1]`
@@ -158,6 +159,7 @@ const makeNodeTools = {
   },
   "target-plan": {
     inputs: ["TARGET", "INPUTS", "DETAIL", "JSON"],
+    plans: true,
     script: "./tools/harness/diagnostics/target-plan-cli.mjs",
     usage: "usage: make target-plan TARGET=<command> [INPUTS=<json-file>] [DETAIL=summary|graph|rows|artifacts] [JSON=1]",
     buildArgs(env) {
@@ -169,6 +171,7 @@ const makeNodeTools = {
   },
   "cache-impact": {
     inputs: ["TARGET", "INPUT", "RANGE", "WINDOW", "JSON"],
+    plans: true,
     script: "./tools/harness/diagnostics/cache-impact-cli.mjs",
     usage: "usage: make cache-impact [TARGET=<command>] [INPUT=<paths-file> | RANGE=<revision>..<revision> | WINDOW=<product change-sets>] [JSON=1]",
     buildArgs(env) {
@@ -182,6 +185,7 @@ const makeNodeTools = {
   },
   "test-affected": {
     inputs: ["TARGET", "CHANGES", "JSON"],
+    plans: true,
     script: "./tools/harness/diagnostics/test-affected-cli.mjs",
     usage: "usage: make test-affected [TARGET=check|ci] [CHANGES=<paths-file>] [JSON=1]",
     buildArgs(env) {
@@ -326,13 +330,20 @@ function contractInputNames(name, env = process.env) {
   return makeNodeTool(name).inputs ?? [];
 }
 
+// machineStateInputNames are the task surface's global inputs: the resolved
+// machine-state locations, which are the machine cache root, the Go build,
+// module and temporary directories and the harness scratch root.
+function machineStateInputNames(env = process.env) {
+  return (loadTaskSurfaceManifest(env)?.global_inputs ?? []).map((input) => input.name);
+}
+
 function publicContractInputNames(env = process.env) {
   const manifest = loadTaskSurfaceManifest(env);
   if (!manifest?.targets) {
     return [];
   }
   return [
-    ...(manifest.global_inputs ?? []).map((input) => input.name),
+    ...machineStateInputNames(env),
     ...manifest.targets.flatMap((entry) =>
       entry?.target_class === "public"
         ? (entry.input_contract?.inputs ?? []).map((input) => input.name)
@@ -413,12 +424,22 @@ function makeNodeToolKnownEnvVars() {
   ]);
 }
 
+// buildMakeNodeToolChildEnv is the environment a tool's process starts with:
+// the launcher's, without the public names the tool does not keep. A tool
+// keeps its runtime names. A tool that plans (`plans`) also keeps the machine
+// state: the planner hands its Go command the Go caches among them, and plans
+// under the locations its graph would run with. Without them the planner's Go
+// command read Go's default module cache, which holds no copy of the
+// checkout's own modules, and asked the network for them.
 export function buildMakeNodeToolChildEnv(name, env = process.env) {
   const childEnv = { ...env };
   delete childEnv.CARTULARY_MAKE_INPUT_SOURCES;
-  const runtimeEnv = new Set(makeNodeToolRuntimeEnvVars(name));
+  const kept = new Set([
+    ...makeNodeToolRuntimeEnvVars(name),
+    ...(makeNodeTool(name).plans === true ? machineStateInputNames() : []),
+  ]);
   for (const envVar of makeNodeToolKnownEnvVars()) {
-    if (!runtimeEnv.has(envVar)) {
+    if (!kept.has(envVar)) {
       delete childEnv[envVar];
     }
   }
