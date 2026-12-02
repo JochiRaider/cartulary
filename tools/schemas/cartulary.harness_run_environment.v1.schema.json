@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.harness_run_environment.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.harness_run_environment.v1"
+    },
+    "kernel_release": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "version_id": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "version_id"
+      ]
+    },
+    "uptime_seconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "go_temporary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "enum": [
+            "memory",
+            "disk",
+            "none"
+          ]
+        },
+        "memory_available_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "base",
+        "memory_available_bytes"
+      ]
+    },
+    "stores": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "package_archives": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "package_archive_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retained_runs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "package_archives",
+        "package_archive_bytes",
+        "retained_runs"
+      ]
+    },
+    "docker": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "server_version": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "storage_driver": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "images": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "application_images": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seed_images": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "volumes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "build_cache_entries": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "server_version",
+            "storage_driver",
+            "images",
+            "application_images",
+            "seed_images",
+            "volumes",
+            "build_cache_entries"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_id",
+    "kernel_release",
+    "distribution",
+    "uptime_seconds",
+    "go_temporary",
+    "stores",
+    "docker"
+  ]
+}

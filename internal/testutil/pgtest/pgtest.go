@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -24,22 +25,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescatalog"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
-	"github.com/JochiRaider/cartulary/internal/testutil/testcontainersx"
 	"github.com/JochiRaider/cartulary/internal/testutil/testfailure"
 )
 
-const postgresImage = "docker.io/library/postgres:18.6-alpine@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2"
-
 const (
-	postgresStartupTimeout          = 180 * time.Second
-	postgresStartupAttemptTimeout   = 35 * time.Second
-	postgresPortMappingTimeout      = 15 * time.Second
-	postgresHealthPollInterval      = 250 * time.Millisecond
-	postgresClientAttemptTimeout    = 5 * time.Second
 	postgresCatalogAdmissionTimeout = 15 * time.Second
 
 	postgresFixturePolicyTemplateClone = "template_clone"
@@ -58,15 +52,10 @@ const (
 	PostgresFixturePolicyTemplateClone = postgresFixturePolicyTemplateClone
 )
 
-func ContainerImage() string {
-	return postgresImage
-}
-
 // Harness grants database fixture access, never physical cluster ownership.
 type Harness struct {
 	binding     fixtureBinding
 	generation  string
-	retired     atomic.Bool
 	operations  *databaseOperations
 	adminDSN    string
 	dsnTemplate string
@@ -76,12 +65,9 @@ type Harness struct {
 	processHash string
 	counter     uint64
 
-	templateMu      sync.Mutex
 	ownedDatabaseMu sync.Mutex
 	ownedDatabases  map[string]struct{}
 	quarantined     atomic.Bool
-
-	events func(suiteservices.Event) error
 
 	transactionDBMu sync.Mutex
 	transactionDBs  map[string]*transactionDatabase
@@ -192,6 +178,8 @@ func (h *Harness) AdminDSN() string {
 	return h.adminDSN
 }
 
+func (h *Harness) ProvisioningGeneration() string { return h.generation }
+
 func (h *Harness) NewDatabaseT(t testing.TB, prefix string) *TestDatabase {
 	t.Helper()
 	attribution := fixtureAttributionFor(t, "pgtest")
@@ -223,12 +211,8 @@ func (h *Harness) prepareDatabase(ctx context.Context, prefix string, reuseScope
 	if err := h.admitPreparation(); err != nil {
 		return nil, err
 	}
-	h.templateMu.Lock()
+	// An attachment is admitted only with its owner's sealed template.
 	template := h.templateDB
-	h.templateMu.Unlock()
-	if template == "" {
-		return nil, ErrTemplateNotPrepared
-	}
 	name := h.nextDatabaseName(prefix)
 	if err := h.createDatabase(ctx, name, template, reuseScope, attribution); err != nil {
 		return nil, err
@@ -483,10 +467,6 @@ func (db *MigrationDatabase) RollbackThrough(ctx context.Context, version int64)
 	return db.operations.rollbackThrough(ctx, db.db, source, version)
 }
 
-// ErrTemplateNotPrepared rejects ordinary fixture preparation before an
-// explicit sealed template exists; preparation never provisions one.
-var ErrTemplateNotPrepared = errors.New("postgres fixture requires an explicitly prepared sealed template")
-
 var (
 	errMigrationCapabilityNotIssued    = errors.New("migration database capability is not harness-issued")
 	errMigrationScratchIdentityMissing = errors.New("migration database capability has no scratch identity")
@@ -670,17 +650,6 @@ func (h *Harness) ownsDatabase(name string) bool {
 	return ok
 }
 
-func cloneLabels(labels map[string]string) map[string]string {
-	if len(labels) == 0 {
-		return nil
-	}
-	cloned := make(map[string]string, len(labels))
-	for key, value := range labels {
-		cloned[key] = value
-	}
-	return cloned
-}
-
 func (db *TestDatabase) Env() map[string]string {
 	return map[string]string{
 		suiteservices.PostgresDSNEnv: db.DSN,
@@ -780,14 +749,6 @@ func (h *Harness) createDatabase(ctx context.Context, name, template string, reu
 	})
 }
 
-// adoptDatabase takes ownership of a seeded generation's sealed template under
-// name, through the same ownership ledger and creation event as creation.
-func (h *Harness) adoptDatabase(ctx context.Context, name, seed string, reuseScope string, attribution fixtureAttribution) error {
-	return h.provisionDatabase(ctx, name, "", reuseScope, attribution, func(confirmed func() error) (bool, error) {
-		return h.databaseOperations().adopt(ctx, h.adminDSN, name, seed, confirmed)
-	})
-}
-
 func (h *Harness) provisionDatabase(ctx context.Context, name, template string, reuseScope string, attribution fixtureAttribution, provision func(func() error) (bool, error)) error {
 	if err := suiteservices.CheckServiceDependencies(h.binding.environment(), "postgres"); err != nil {
 		return err
@@ -835,9 +796,6 @@ func (h *Harness) disposeDatabase(ctx context.Context, name, reuseScope string, 
 }
 
 func (h *Harness) admitPreparation() error {
-	if h.retired.Load() {
-		return errors.New("postgres owner is closed")
-	}
 	if h.quarantined.Load() {
 		return errGenerationQuarantined
 	}
@@ -861,24 +819,8 @@ func postgresSetupEnvelope(defaultStage string, err error) testfailure.Envelope 
 	failureClass := "harness"
 	failureReason := "fixture_error"
 	stage := defaultStage
-	attempts := 0
 	if errors.Is(err, errGenerationQuarantined) {
 		stage = "capability"
-	}
-
-	var readinessErr *postgresReadinessError
-	if errors.As(err, &readinessErr) {
-		attempts = readinessErr.Attempts
-		if readinessErr.DeadlineExpired {
-			failureClass = "infra"
-			failureReason = "service_readiness_timeout"
-		} else if isNonRetryablePostgresReadinessError(readinessErr.LastErr) {
-			stage = "capability"
-		}
-	}
-	var startErr *testcontainersx.StartFailure
-	if errors.As(err, &startErr) && attempts == 0 {
-		attempts = startErr.AttemptsStarted
 	}
 	if errors.Is(err, context.Canceled) {
 		failureClass = "interrupted"
@@ -895,50 +837,10 @@ func postgresSetupEnvelope(defaultStage string, err error) testfailure.Envelope 
 		"pgtest",
 		"postgres",
 		stage,
-		attempts,
+		// A borrower starts nothing, so it has no acquisition attempts to count.
+		0,
 		"not_required",
 	)
-}
-
-func pingAdminDSN(ctx context.Context, dsn string, connected func(context.Context)) error {
-	var db *sql.DB
-	var err error
-	if trace, ok := ctx.Value(endpointTraceKey{}).(*endpointTrace); ok {
-		config, parseErr := pgx.ParseConfig(dsn)
-		if parseErr != nil {
-			return parseErr
-		}
-		trace.observeConfig(config)
-		db = stdlib.OpenDB(*config)
-	} else {
-		db, err = sql.Open("pgx", dsn)
-	}
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	if err := db.PingContext(ctx); err != nil {
-		return err
-	}
-	if connected != nil {
-		connected(ctx)
-	}
-	var version int
-	var checksums string
-	var lz4 bool
-	if err := db.QueryRowContext(ctx, `SELECT current_setting('server_version_num')::integer, current_setting('data_checksums')::text, COALESCE((SELECT 'lz4' = ANY(enumvals) FROM pg_catalog.pg_settings WHERE name = 'default_toast_compression'), false)`).Scan(&version, &checksums, &lz4); err != nil {
-		return errors.New(postgres.ReasonAdmissionFailed)
-	}
-	if version != postgres.RequiredServerVersionNum {
-		return errors.New(postgres.ReasonServerVersionMismatch)
-	}
-	if checksums != "on" {
-		return errors.New(postgres.ReasonDataChecksumsDisabled)
-	}
-	if !lz4 {
-		return errors.New(postgres.ReasonLZ4CompressionUnsupported)
-	}
-	return nil
 }
 
 func createDatabase(ctx context.Context, adminDSN string, name string, templateDB string, confirmed func() error) (bool, error) {
@@ -958,9 +860,8 @@ func createDatabase(ctx context.Context, adminDSN string, name string, templateD
 			name,
 			postgresCatalogAdmissionTimeout,
 			func(admin *sql.Conn) error {
-				statement := fmt.Sprintf(`CREATE DATABASE "%s"`, name)
-				if _, err := admin.ExecContext(ctx, statement); err != nil {
-					return fmt.Errorf("create test database %s: %w", name, err)
+				if err := pgcontract.CreateDatabase(ctx, admin, name); err != nil {
+					return err
 				}
 				created = true
 				return confirmed()
@@ -968,9 +869,53 @@ func createDatabase(ctx context.Context, adminDSN string, name string, templateD
 		)
 	}
 	if err == nil && templateDB == "" {
-		err = PrepareFreshDatabase(ctx, adminDSN, name)
+		err = prepareFreshDatabase(ctx, adminDSN, name)
 	}
 	return created, err
+}
+
+// prepareFreshDatabase establishes database-local prerequisites before
+// migrations, on a handle and transaction of its own. The cluster's owner has
+// already initialized cluster prerequisites.
+func prepareFreshDatabase(ctx context.Context, adminDSN, name string) (resultErr error) {
+	config, err := pgx.ParseConfig(adminDSN)
+	if err != nil {
+		return err
+	}
+	config.Database = name
+	db := stdlib.OpenDB(*config)
+	defer func() {
+		if err := db.Close(); err != nil {
+			resultErr = errors.Join(resultErr, fmt.Errorf("close fresh database prerequisites handle: %w", err))
+		}
+	}()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = pgcontract.PrepareFreshDatabase(ctx, tx, name); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func finalizeClone(ctx context.Context, admin *sql.Conn, name string) error {
+	return pgcontract.GrantDatabase(ctx, admin, name)
+}
+
+// CloneDatabase finalizes database-specific grants under the creation lock.
+// created remains true on a later failure, granting the caller exact cleanup duty.
+func CloneDatabase(ctx context.Context, adminDSN, name, template string) (bool, error) {
+	return cloneDatabase(ctx, adminDSN, name, template, finalizeClone)
+}
+
+func cloneDatabase(ctx context.Context, adminDSN, name, template string, finalize func(context.Context, *sql.Conn, string) error) (bool, error) {
+	if template == "" {
+		return false, errors.New("template identity required")
+	}
+	return postgrescatalog.CloneDatabase(ctx, adminDSN, name, template, postgresCatalogAdmissionTimeout,
+		func(admin *sql.Conn) error { return finalize(ctx, admin, name) })
 }
 
 // OpenPurposeDatabase opens a test-only database handle through the same
@@ -982,7 +927,7 @@ func OpenPurposeDatabase(ctx context.Context, dsn string, purpose postgres.Purpo
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	contract, ok := testPurposeContracts[purpose]
+	login, ok := purposeLogin(purpose)
 	if !ok {
 		return nil, errors.New("unsupported test postgres purpose")
 	}
@@ -994,7 +939,7 @@ func OpenPurposeDatabase(ctx context.Context, dsn string, purpose postgres.Purpo
 		BindingKind:  "managed_service",
 		DSN:          selectedDSN,
 		Purpose:      purpose,
-		ExpectedRole: contract.role,
+		ExpectedRole: login.Role,
 	})
 	if err != nil {
 		return nil, errors.Join(err, ctx.Err())
@@ -1002,98 +947,80 @@ func OpenPurposeDatabase(ctx context.Context, dsn string, purpose postgres.Purpo
 	return db, nil
 }
 
-type testPurposeContract struct {
-	login string
-	role  string
-}
-
-var testPurposeContracts = map[postgres.Purpose]testPurposeContract{
-	postgres.PurposeRuntime: {
-		login: "cartulary_runtime_login",
-		role:  "cartulary_runtime",
-	},
-	postgres.PurposeMigration: {
-		login: "cartulary_migration_login",
-		role:  "cartulary_schema_owner",
-	},
-	postgres.PurposeRecovery: {
-		login: "cartulary_recovery_login",
-		role:  "cartulary_recovery",
-	},
+// purposeLogin is the login and role the cluster grants a production
+// purpose.
+func purposeLogin(purpose postgres.Purpose) (pgcontract.PurposeLogin, bool) {
+	switch purpose {
+	case postgres.PurposeRuntime:
+		return pgcontract.RuntimeLogin(), true
+	case postgres.PurposeMigration:
+		return pgcontract.MigrationLogin(), true
+	case postgres.PurposeRecovery:
+		return pgcontract.RecoveryLogin(), true
+	}
+	return pgcontract.PurposeLogin{}, false
 }
 
 func purposeDSN(dsn string, purpose postgres.Purpose) (string, error) {
-	contract, ok := testPurposeContracts[purpose]
+	login, ok := purposeLogin(purpose)
 	if !ok {
 		return "", errors.New("unsupported test postgres purpose")
 	}
-	return purposeCertificateDSN(dsn, contract.login)
+	return purposeCertificateDSN(dsn, login.Login)
 }
 
-func templateDatabaseName(suiteHash string, schemaHash string) string {
-	if suiteHash == "" {
-		suiteHash = suiteservices.ShortHash("local-suite", 8)
+func purposeCertificateDSN(dsn, login string) (string, error) {
+	u, err := url.Parse(dsn)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.User == nil {
+		return "", errors.New("test postgres binding must be a certificate URI")
 	}
-	return truncateIdentifier(fmt.Sprintf("ct_tpl_%s_%s", suiteHash, pgschema.ShortHash(TemplateDigest(schemaHash))), 63)
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil || q.Get("sslmode") != "verify-full" || q.Get("require_auth") != "none" || q.Get("sslrootcert") == "" {
+		return "", errors.New("test postgres certificate binding missing")
+	}
+	if _, password := u.User.Password(); password {
+		return "", errors.New("test postgres password binding rejected")
+	}
+	directory := filepath.Dir(q.Get("sslrootcert"))
+	u.User = url.User(login)
+	q.Set("sslcert", filepath.Join(directory, pgcontract.ClientCertificateFile(login)))
+	q.Set("sslkey", filepath.Join(directory, pgcontract.ClientKeyFile(login)))
+	u.RawQuery = q.Encode()
+	return u.String(), nil
 }
 
 func (h *Harness) recordEvent(event suiteservices.Event) error {
-	if h.events != nil {
-		return h.events(event)
-	}
 	return suiteservices.RecordEvent(h.binding.environment(), event)
 }
 
+// postgresPreparationDetails is the detail of a preparation event; templateDB
+// names the template a clone was copied from.
 func (h *Harness) postgresPreparationDetails(strategy string, templateDB string, reuseScope string, attribution fixtureAttribution, duration time.Duration) map[string]any {
-	details := h.postgresFixtureDetails(strategy, reuseScope, attribution, duration)
-	details["preparation_strategy"] = strategy
-	if templateDB != "" {
-		details["template_database"] = templateDB
-	}
-	return details
-}
-
-func (h *Harness) postgresFixtureDetails(strategy string, reuseScope string, attribution fixtureAttribution, duration time.Duration) map[string]any {
-	if reuseScope == "" {
-		reuseScope = suiteservices.FixtureReusePerTest
-	}
-	details := map[string]any{
-		"duration_ms":          duration.Milliseconds(),
-		"reuse_scope":          reuseScope,
-		"strategy":             strategy,
-		"preparation_strategy": strategy,
-		"target":               h.binding.inputs[suiteservices.TargetEnv],
-	}
-	if attribution.TestName != "" {
-		details["test_name"] = attribution.TestName
-	}
-	if attribution.CallerFile != "" {
-		details["caller_file"] = attribution.CallerFile
-	}
 	callerPackage := attribution.CallerPackage
 	if callerPackage == "" && attribution.HarnessPackage != "" {
 		callerPackage = "internal/testutil/" + attribution.HarnessPackage
-	}
-	if callerPackage != "" {
-		details["caller_package"] = callerPackage
-	}
-	if attribution.PostgresFixturePolicy != "" {
-		details["fixture_policy"] = attribution.PostgresFixturePolicy
 	}
 	hash := h.schemaHash
 	if hash == "" {
 		hash = fixtureSchemaHash()
 	}
-	if hash != "" {
-		details["schema_hash"] = hash
-	}
-	if fixtureClass := postgresFixtureClass(attribution.PostgresFixturePolicy, reuseScope); fixtureClass != "" {
-		details["fixture_class"] = fixtureClass
-	}
-	if attribution.ReuseGroup != "" {
-		details["reuse_group"] = attribution.ReuseGroup
-	}
-	return details
+	return suiteservices.PostgresFixtureDetails{
+		Strategy:         strategy,
+		TemplateDatabase: templateDB,
+		ReuseScope:       reuseScope,
+		Target:           h.binding.inputs[suiteservices.TargetEnv],
+		TestName:         attribution.TestName,
+		CallerFile:       attribution.CallerFile,
+		CallerPackage:    callerPackage,
+		FixturePolicy:    attribution.PostgresFixturePolicy,
+		SchemaHash:       hash,
+		ReuseGroup:       attribution.ReuseGroup,
+		Duration:         duration,
+	}.Details()
+}
+
+func (h *Harness) postgresFixtureDetails(strategy string, reuseScope string, attribution fixtureAttribution, duration time.Duration) map[string]any {
+	return h.postgresPreparationDetails(strategy, "", reuseScope, attribution, duration)
 }
 
 func fixtureSchemaHash() string {
@@ -1104,24 +1031,6 @@ func fixtureSchemaHash() string {
 		return ""
 	}
 	return schemaHashValue
-}
-
-func postgresFixtureClass(policy string, reuseScope string) string {
-	switch policy {
-	case postgresFixturePolicyTransaction:
-		return "transaction"
-	case postgresFixturePolicyTemplateClone:
-		return "isolated_clone"
-	case "suite_template":
-		return "suite_template"
-	}
-	switch reuseScope {
-	case suiteservices.FixtureReuseMigrationScratch:
-		return "migration_scratch"
-	case suiteservices.FixtureReuseTransaction:
-		return "transaction"
-	}
-	return ""
 }
 
 func resolvePostgresFixturePolicy(inputs map[string]string, attribution fixtureAttribution) string {

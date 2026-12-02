@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.harness_cache_probes.v3",
+  "description": "The everyday probes: in order, the changes the everyday metric is measured after, each with the public commands it is measured for. A probe with a path appends one comment line to that file for its run; a probe without one changes nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "probes"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.harness_cache_probes.v3"
+    },
+    "probes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "probe_id",
+          "commands",
+          "description"
+        ],
+        "properties": {
+          "probe_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "commands": {
+            "description": "The public commands the probe is measured for; make cache-probe TARGET selects one.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "check",
+                "ci"
+              ]
+            }
+          },
+          "path": {
+            "description": "A tracked Go, TypeScript or JavaScript file of the checkout, relative to its root: a language whose line comment the probe marker is.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:go|ts|tsx|mts|cts|js|mjs|cjs)$",
+            "maxLength": 240
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      }
+    }
+  }
+}

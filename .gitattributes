@@ -19,11 +19,11 @@
 *.db binary
 *.sqlite binary
 
-# Original IR source bytes (including quoted CRLF) are immutable fixture inputs.
-fixtures/ir-incident/v1/*.csv -text whitespace=cr-at-eol
-fixtures/ir-incident/v1/*.tsv -text whitespace=cr-at-eol
-fixtures/network-flow-orientation/v1/*.csv -text whitespace=cr-at-eol
-fixtures/network-flow/NF-FIX-029-cisco-sna-flow-search/source/*.csv -text whitespace=cr-at-eol
+# Fixture CSV and TSV sources are immutable inputs pinned by digest: their
+# bytes (quoted CRLF and lone CR included) are never converted. One rule for
+# the tree, so a new fixture needs none of its own.
+fixtures/**/*.csv -text whitespace=cr-at-eol
+fixtures/**/*.tsv -text whitespace=cr-at-eol
 
 # Signed reference-pack USTAR containers are immutable binary artifacts.
 *.pack binary

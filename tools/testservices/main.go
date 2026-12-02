@@ -34,9 +34,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgservice"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
+	"github.com/JochiRaider/cartulary/internal/testutil/s3contract"
+	"github.com/JochiRaider/cartulary/internal/testutil/s3service"
 	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/startupproof"
@@ -57,7 +61,7 @@ const (
 	suitePreflightTimeout        = 3 * time.Second
 	suiteObjectStoreAttemptLimit = 2 * time.Minute
 	staleSuiteContainerRecheck   = 2 * time.Second
-	templateStartupTimeout       = pgtest.TemplatePreparationTimeout
+	templateStartupTimeout       = pgservice.TemplatePreparationTimeout
 	cleanupTimeout               = 2 * time.Minute
 	webE2ELeakCheckTimeout       = 5 * time.Second
 	signalWaitTimeout            = 15 * time.Second
@@ -91,12 +95,15 @@ const (
 	bucketTeardown    = "teardown"
 )
 
+// postgresService is a started PostgreSQL cluster as the suite commands use
+// it. binding returns what a client attaches to the cluster with, once its
+// template is prepared; a suite without PostgreSQL has none.
 type postgresService struct {
 	generation      string
 	cleanupFiles    []string
-	prepareTemplate func(context.Context, string) (*pgtest.TestDatabase, error)
+	prepareTemplate func(context.Context, string) (string, error)
+	binding         func() (map[string]string, error)
 	adminDSN        string
-	dsnTemplate     string
 	host            string
 	port            string
 	user            string
@@ -107,21 +114,17 @@ type postgresService struct {
 	labels          map[string]string
 }
 
+// objectStoreService is a started object store as the suite commands use it.
+// binding is what the suite publishes for the store; a suite without an
+// object store has the zero binding.
 type objectStoreService struct {
-	endpoint             string
-	accessKey            string
-	secretKey            string
-	secure               bool
-	rootCertificatePath  string
-	proxyCertificatePath string
-	proxyPrivateKeyPath  string
-	probeBucket          string
-	cleanupProbe         func(context.Context) error
-	close                func(context.Context) error
-	containerID          string
-	name                 string
-	image                string
-	labels               map[string]string
+	binding      s3service.Binding
+	cleanupProbe func(context.Context) error
+	close        func(context.Context) error
+	containerID  string
+	name         string
+	image        string
+	labels       map[string]string
 }
 
 type postgresStartResult struct {
@@ -422,7 +425,7 @@ func runWrappedCommand(args []string, env map[string]string, deps dependencies) 
 		return 1
 	}
 	ownedEnv[suiteservices.PGSchemaHashEnv] = schemaHash
-	templateDB := templateDatabaseName(suiteID, schemaHash)
+	templateDB := pgservice.TemplateName(suiteID, schemaHash)
 	deps.recordEvent(ownedEnv, suiteservices.Event{
 		Type:    suiteservices.EventServiceStarted,
 		Service: suiteservices.ServicePostgres,
@@ -459,7 +462,7 @@ func runWrappedCommand(args []string, env map[string]string, deps dependencies) 
 		Type:    suiteservices.EventServiceStarted,
 		Service: suiteservices.ServiceObjectStore,
 		Details: map[string]any{
-			"secure": objectStoreSvc.secure,
+			"secure": objectStoreSvc.binding.Secure,
 		},
 	})
 	deps.refreshSummary(ownedEnv)
@@ -490,26 +493,12 @@ func runWrappedCommand(args []string, env map[string]string, deps dependencies) 
 	}
 
 	childEnv := cloneEnv(ownedEnv)
-	childEnv[suiteservices.PGAdminDSNEnv] = postgresSvc.adminDSN
-	childEnv[suiteservices.PGDSNTemplateEnv] = postgresSvc.dsnTemplate
-	childEnv[suiteservices.PGTemplateDBEnv] = templateDB
-	childEnv[suiteservices.PGSchemaHashEnv] = schemaHash
-	childEnv[suiteservices.PGGenerationEnv] = postgresSvc.generation
-	childEnv[suiteservices.PGProvisioningDigestEnv] = pgtest.ProvisioningDigest()
-	childEnv[suiteservices.PGTemplateDigestEnv] = pgtest.TemplateDigest(schemaHash)
-	childEnv[suiteservices.S3EndpointEnv] = objectStoreSvc.endpoint
-	childEnv[suiteservices.S3AccessKeyEnv] = objectStoreSvc.accessKey
-	childEnv[suiteservices.S3SecretKeyEnv] = objectStoreSvc.secretKey
-	childEnv[suiteservices.S3SecureEnv] = fmt.Sprintf("%t", objectStoreSvc.secure)
-	childEnv["CARTULARY_S3TEST_PROXY_CERTIFICATE_PATH"] = objectStoreSvc.proxyCertificatePath
-	childEnv["CARTULARY_S3TEST_PROXY_PRIVATE_KEY_PATH"] = objectStoreSvc.proxyPrivateKeyPath
-	if objectStoreSvc.rootCertificatePath != "" {
-		childEnv["SSL_CERT_FILE"] = objectStoreSvc.rootCertificatePath
-		delete(childEnv, "SSL_CERT_DIR")
+	if err := publishPostgresBinding(childEnv, postgresSvc); err != nil {
+		recordFailureAndRefresh(deps, ownedEnv, failureSummary(suiteservices.ServicePostgres, stageChildStart, "publish suite binding", err))
+		cleanupStatus = "startup_failed"
+		return 1
 	}
-	if objectStoreSvc.probeBucket != "" {
-		childEnv[suiteservices.S3ProbeBucketEnv] = objectStoreSvc.probeBucket
-	}
+	publishObjectStoreBinding(childEnv, objectStoreSvc.binding)
 
 	child, err := deps.startChild(command, childEnv)
 	if err != nil {
@@ -651,7 +640,7 @@ func runStartSuite(args []string, env map[string]string, deps dependencies) (exi
 		objectStoreSvc = result.service
 		recordTimingSpanStatusAt(deps, ownedEnv, bucketServiceWait, "test-services start object-store", result.start, result.end, result.err)
 		if result.err == nil {
-			deps.recordEvent(ownedEnv, suiteservices.Event{Type: suiteservices.EventServiceStarted, Service: suiteservices.ServiceObjectStore, Details: map[string]any{"secure": objectStoreSvc.secure}})
+			deps.recordEvent(ownedEnv, suiteservices.Event{Type: suiteservices.EventServiceStarted, Service: suiteservices.ServiceObjectStore, Details: map[string]any{"secure": objectStoreSvc.binding.Secure}})
 			deps.refreshSummary(ownedEnv)
 		}
 		return result.err
@@ -692,7 +681,7 @@ func runStartSuite(args []string, env map[string]string, deps dependencies) (exi
 			return 1
 		}
 		ownedEnv[suiteservices.PGSchemaHashEnv] = schemaHash
-		templateDB = templateDatabaseName(suiteID, schemaHash)
+		templateDB = pgservice.TemplateName(suiteID, schemaHash)
 		deps.recordEvent(ownedEnv, suiteservices.Event{
 			Type:    suiteservices.EventServiceStarted,
 			Service: suiteservices.ServicePostgres,
@@ -720,8 +709,8 @@ func runStartSuite(args []string, env map[string]string, deps dependencies) (exi
 		return 1
 	}
 	recoveryFiles = append(recoveryFiles, postgresSvc.cleanupFiles...)
-	if objectStoreSvc.rootCertificatePath != "" {
-		recoveryFiles = append(recoveryFiles, objectStoreSvc.rootCertificatePath)
+	if objectStoreSvc.binding.RootCertificatePath != "" {
+		recoveryFiles = append(recoveryFiles, objectStoreSvc.binding.RootCertificatePath)
 	}
 
 	generatedLeasePath, err = writeServiceLease(ownedEnv, postgresSvc, objectStoreSvc)
@@ -753,26 +742,11 @@ func runStartSuite(args []string, env map[string]string, deps dependencies) (exi
 		return 1
 	}
 	childEnv := cloneEnv(ownedEnv)
-	childEnv[suiteservices.PGAdminDSNEnv] = postgresSvc.adminDSN
-	childEnv[suiteservices.PGDSNTemplateEnv] = postgresSvc.dsnTemplate
-	childEnv[suiteservices.PGTemplateDBEnv] = templateDB
-	childEnv[suiteservices.PGSchemaHashEnv] = schemaHash
-	childEnv[suiteservices.PGGenerationEnv] = postgresSvc.generation
-	childEnv[suiteservices.PGProvisioningDigestEnv] = pgtest.ProvisioningDigest()
-	childEnv[suiteservices.PGTemplateDigestEnv] = pgtest.TemplateDigest(schemaHash)
-	childEnv[suiteservices.S3EndpointEnv] = objectStoreSvc.endpoint
-	childEnv[suiteservices.S3AccessKeyEnv] = objectStoreSvc.accessKey
-	childEnv[suiteservices.S3SecretKeyEnv] = objectStoreSvc.secretKey
-	childEnv[suiteservices.S3SecureEnv] = fmt.Sprintf("%t", objectStoreSvc.secure)
-	childEnv["CARTULARY_S3TEST_PROXY_CERTIFICATE_PATH"] = objectStoreSvc.proxyCertificatePath
-	childEnv["CARTULARY_S3TEST_PROXY_PRIVATE_KEY_PATH"] = objectStoreSvc.proxyPrivateKeyPath
-	if objectStoreSvc.rootCertificatePath != "" {
-		childEnv["SSL_CERT_FILE"] = objectStoreSvc.rootCertificatePath
-		delete(childEnv, "SSL_CERT_DIR")
+	if err := publishPostgresBinding(childEnv, postgresSvc); err != nil {
+		recordStartupFailureAndRefresh(deps, ownedEnv, failureSummary(suiteservices.ServicePostgres, stageChildStart, "publish suite binding", err))
+		return 1
 	}
-	if objectStoreSvc.probeBucket != "" {
-		childEnv[suiteservices.S3ProbeBucketEnv] = objectStoreSvc.probeBucket
-	}
+	publishObjectStoreBinding(childEnv, objectStoreSvc.binding)
 	if err := writeEnvJSON(envFile, childEnv); err != nil {
 		recordFailureAndRefresh(deps, ownedEnv, failureSummary("", stageChildStart, "write suite child environment", err))
 		return 1
@@ -1378,8 +1352,8 @@ func defaultDependencies() dependencies {
 
 func serviceImages() []string {
 	return []string{
-		pgtest.ContainerImage(),
-		s3test.ContainerImage(),
+		pgcontract.Image(),
+		s3contract.Image(),
 	}
 }
 
@@ -1572,13 +1546,13 @@ func writeServiceLease(env map[string]string, postgresSvc postgresService, objec
 		if !slices.Contains([]string{"shared", "exclusive"}, env[suiteservices.PGIsolationEnv]) || env[suiteservices.PGAllocationRefEnv] == "" {
 			return "", errors.New("PostgreSQL isolation and allocation binding required")
 		}
-		lease.PostgresProvisioning = &leaseproof.PostgresProvisioning{SchemaID: testservicespostgresprovisioning.ID, Generation: postgresSvc.generation, PostgresIsolation: env[suiteservices.PGIsolationEnv], AllocationRef: env[suiteservices.PGAllocationRefEnv], PolicyDigest: pgtest.ProvisioningDigest(), TemplateDigest: pgtest.TemplateDigest(pgschema.MustHash())}
+		lease.PostgresProvisioning = &leaseproof.PostgresProvisioning{SchemaID: testservicespostgresprovisioning.ID, Generation: postgresSvc.generation, PostgresIsolation: env[suiteservices.PGIsolationEnv], AllocationRef: env[suiteservices.PGAllocationRefEnv], PolicyDigest: pgcontract.ProvisioningDigest(), TemplateDigest: pgcontract.TemplateDigest(pgschema.MustHash())}
 	}
 	lease.Resources = slices.DeleteFunc(lease.Resources, func(resource leaseproof.LeaseResource) bool {
 		return !slices.Contains(services, resource.Service) || resource.ContainerID == ""
 	})
-	if objectStoreSvc.probeBucket != "" {
-		lease.ProofPrefixes["object_store_probe_bucket"] = objectStoreSvc.probeBucket
+	if objectStoreSvc.binding.ProbeBucket != "" {
+		lease.ProofPrefixes["object_store_probe_bucket"] = objectStoreSvc.binding.ProbeBucket
 	}
 	payload, err := json.MarshalIndent(lease, "", "  ")
 	if err != nil {
@@ -1734,11 +1708,45 @@ func (ioDiscard) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func startPostgresService(ctx context.Context, env map[string]string) (postgresService, error) {
-	return startPostgresServiceWith(ctx, env, pgtest.StartOwned)
+// publishPostgresBinding lays the PostgreSQL binding over a child
+// environment. The cluster alone writes the binding names. A suite without
+// PostgreSQL publishes them with no endpoint, so a binding its environment
+// inherited never reaches a client.
+func publishPostgresBinding(childEnv map[string]string, service postgresService) error {
+	binding := pgservice.NoBinding()
+	if service.binding != nil {
+		var err error
+		if binding, err = service.binding(); err != nil {
+			return err
+		}
+	}
+	maps.Copy(childEnv, binding)
+	return nil
 }
 
-func startPostgresServiceWith(ctx context.Context, env map[string]string, start func(context.Context, pgtest.StartOptions) (*pgtest.OwnedCluster, error)) (postgresService, error) {
+// publishObjectStoreBinding lays the object-store binding over a child
+// environment. The binding alone writes the binding names. A suite without an
+// object store publishes them with no endpoint, so a binding its environment
+// inherited never reaches a client.
+func publishObjectStoreBinding(childEnv map[string]string, binding s3service.Binding) {
+	maps.Copy(childEnv, binding.Environment())
+	dropInheritedAuthorityDirectory(childEnv, binding)
+}
+
+// dropInheritedAuthorityDirectory keeps an environment that names the store's
+// certificate authority from also naming a directory of authorities it
+// inherited.
+func dropInheritedAuthorityDirectory(env map[string]string, binding s3service.Binding) {
+	if binding.RootCertificatePath != "" {
+		delete(env, "SSL_CERT_DIR")
+	}
+}
+
+func startPostgresService(ctx context.Context, env map[string]string) (postgresService, error) {
+	return startPostgresServiceWith(ctx, env, pgservice.Start)
+}
+
+func startPostgresServiceWith(ctx context.Context, env map[string]string, start func(context.Context, pgservice.Options) (*pgservice.Cluster, error)) (postgresService, error) {
 	labels := suiteServiceLabels(env, suiteservices.ServicePostgres)
 	// Broker generations are discarded with their run, so their data lives in
 	// memory with unchanged durability settings (TH-HARNESS-REQ-804).
@@ -1746,7 +1754,7 @@ func startPostgresServiceWith(ctx context.Context, env map[string]string, start 
 	if err != nil {
 		return postgresService{}, err
 	}
-	harness, err := start(ctx, pgtest.StartOptions{
+	harness, err := start(ctx, pgservice.Options{
 		Labels:          labels,
 		MemoryDataBytes: dataBytes,
 		Observer:        suiteServiceStartObserver(env, suiteservices.ServicePostgres),
@@ -1754,14 +1762,14 @@ func startPostgresServiceWith(ctx context.Context, env map[string]string, start 
 		Readiness: func(diagnostic suiteservices.PostgresReadinessDiagnostic) {
 			_ = suiteservices.RecordEvent(env, suiteservices.Event{Type: suiteservices.EventPostgresReady, Details: map[string]any{suiteservices.PostgresReadinessExtensionKey: diagnostic}})
 		},
-		BeforeAcquire: func(harness *pgtest.OwnedCluster) error {
+		BeforeAcquire: func(harness *pgservice.Cluster) error {
 			return beginPartialSuite(ctx, suiteservices.ServicePostgres, labels, harness.CleanupFiles())
 		},
-		Settled: func(harness *pgtest.OwnedCluster) error {
+		Settled: func(harness *pgservice.Cluster) error {
 			return settlePartialAttempt(ctx, suiteservices.ServicePostgres, harness.ContainerID() == "")
 		},
-		Acquired: func(harness *pgtest.OwnedCluster) error {
-			return publishPartialSuite(ctx, postgresService{containerID: harness.ContainerID(), image: pgtest.ContainerImage(), labels: labels, cleanupFiles: harness.CleanupFiles()}, objectStoreService{})
+		Acquired: func(harness *pgservice.Cluster) error {
+			return publishPartialSuite(ctx, postgresService{containerID: harness.ContainerID(), image: pgcontract.Image(), labels: labels, cleanupFiles: harness.CleanupFiles()}, objectStoreService{})
 		},
 	})
 	if harness == nil {
@@ -1770,9 +1778,9 @@ func startPostgresServiceWith(ctx context.Context, env map[string]string, start 
 	return postgresService{
 		cleanupFiles:    harness.CleanupFiles(),
 		prepareTemplate: harness.PrepareTemplate,
-		generation:      harness.ProvisioningGeneration(),
+		binding:         harness.Binding,
+		generation:      harness.Generation(),
 		adminDSN:        harness.AdminDSN(),
-		dsnTemplate:     harness.DSNTemplate(),
 		host:            harness.Host,
 		port:            harness.Port,
 		user:            harness.User,
@@ -1784,7 +1792,7 @@ func startPostgresServiceWith(ctx context.Context, env map[string]string, start 
 		},
 		containerID: harness.ContainerID(),
 		name:        containerName(ctx, harness.Container),
-		image:       pgtest.ContainerImage(),
+		image:       pgcontract.Image(),
 		labels:      labels,
 	}, err
 }
@@ -1796,7 +1804,7 @@ func generationDataBytes(env map[string]string) (int64, error) {
 	if err != nil || dataBytes > 0 {
 		return dataBytes, err
 	}
-	return pgtest.GenerationMemoryDataBytes, nil
+	return pgcontract.GenerationMemoryDataBytes, nil
 }
 
 // recordPostgresFootprint observes a generation's peak memory before its
@@ -1818,28 +1826,28 @@ func recordPostgresFootprint(ctx context.Context, env map[string]string, contain
 }
 
 func startObjectStoreService(ctx context.Context, env map[string]string) (objectStoreService, error) {
-	return startObjectStoreServiceWith(ctx, env, s3test.StartOwned, func(ctx context.Context, owner *s3test.OwnedStore) (string, error) {
-		return owner.BootstrapProbeBucket(ctx)
+	return startObjectStoreServiceWith(ctx, env, s3service.Start, func(ctx context.Context, owner *s3service.Store) (string, error) {
+		return owner.Client.BootstrapProbeBucket(ctx)
 	})
 }
 
 func startObjectStoreServiceWith(ctx context.Context, env map[string]string,
-	start func(context.Context, s3test.StartOptions) (*s3test.OwnedStore, error),
-	probe func(context.Context, *s3test.OwnedStore) (string, error),
+	start func(context.Context, s3service.Options) (*s3service.Store, error),
+	probe func(context.Context, *s3service.Store) (string, error),
 ) (objectStoreService, error) {
 	labels := suiteServiceLabels(env, suiteservices.ServiceObjectStore)
-	harness, err := start(ctx, s3test.StartOptions{
+	harness, err := start(ctx, s3service.Options{
 		Labels:         labels,
 		Observer:       suiteServiceStartObserver(env, suiteservices.ServiceObjectStore),
 		AttemptTimeout: suiteObjectStoreAttemptLimit,
-		BeforeAcquire: func(harness *s3test.OwnedStore) error {
+		BeforeAcquire: func(harness *s3service.Store) error {
 			return beginPartialSuite(ctx, suiteservices.ServiceObjectStore, labels, nil)
 		},
-		Settled: func(harness *s3test.OwnedStore) error {
+		Settled: func(harness *s3service.Store) error {
 			return settlePartialAttempt(ctx, suiteservices.ServiceObjectStore, harness.ContainerID() == "")
 		},
-		Acquired: func(harness *s3test.OwnedStore) error {
-			return publishPartialSuite(ctx, postgresService{}, objectStoreService{containerID: harness.ContainerID(), image: s3test.ContainerImage(), labels: labels})
+		Acquired: func(harness *s3service.Store) error {
+			return publishPartialSuite(ctx, postgresService{}, objectStoreService{containerID: harness.ContainerID(), image: s3contract.Image(), labels: labels})
 		},
 	})
 	if harness == nil {
@@ -1861,20 +1869,13 @@ func startObjectStoreServiceWith(ctx context.Context, env map[string]string,
 			err = errors.Join(err, closeErr)
 		}
 	}
-	proxyCertificate, proxyPrivateKey := harness.ProxyTLSFiles()
 	return objectStoreService{
-		endpoint:             harness.Fixture.Endpoint,
-		accessKey:            harness.Fixture.AccessKey,
-		secretKey:            harness.Fixture.SecretKey,
-		secure:               harness.Fixture.Secure,
-		rootCertificatePath:  harness.Fixture.RootCertificatePath(),
-		proxyCertificatePath: proxyCertificate, proxyPrivateKeyPath: proxyPrivateKey,
-		probeBucket: probeBucket,
+		binding: harness.Binding(probeBucket),
 		cleanupProbe: func(cleanupCtx context.Context) error {
 			if probeBucket == "" {
 				return nil
 			}
-			return harness.Fixture.CleanupBucket(cleanupCtx, probeBucket)
+			return harness.Client.CleanupBucket(cleanupCtx, probeBucket)
 		},
 		close: func(closeCtx context.Context) error {
 			if err := harness.Close(closeCtx); err != nil {
@@ -1884,7 +1885,7 @@ func startObjectStoreServiceWith(ctx context.Context, env map[string]string,
 		},
 		containerID: harness.ContainerID(),
 		name:        containerName(ctx, harness.Container),
-		image:       s3test.ContainerImage(),
+		image:       s3contract.Image(),
 		labels:      labels,
 	}, err
 }
@@ -1942,7 +1943,7 @@ func recordServiceStartupAttempt(env map[string]string, service string, event te
 	if event.Err != nil {
 		if service == suiteservices.ServicePostgres {
 			details["message"] = "postgres startup attempt failed"
-		} else if diagnostic, bounded := s3test.ReadinessDiagnosticText(event.Err); bounded {
+		} else if diagnostic, bounded := s3service.ReadinessDiagnosticText(event.Err); bounded {
 			// A replaced container leaves no failure behind it; its attempt
 			// record is where the reason for the replacement is kept.
 			details["message"] = diagnostic
@@ -2149,7 +2150,7 @@ func detectWebE2EFixtureLeaks(ctx context.Context, fixtures []webE2EMetadata, en
 		return nil
 	}
 
-	counts, err := pgtest.ActiveConnections(ctx, adminDSN, databases)
+	counts, err := postgrescleanup.ActiveConnections(ctx, adminDSN, databases)
 	if err != nil {
 		return fmt.Errorf("browser e2e fixture postgres connections: %w", err)
 	}
@@ -2778,7 +2779,7 @@ func terminateLeasedService(ctx context.Context, cli *dockerclient.Client, lease
 	var errs []error
 	for _, containerID := range containers {
 		if service.Service == suiteservices.ServicePostgres {
-			recordPostgresFootprint(ctx, env, containerID, pgtest.ContainerMemoryPeakBytes)
+			recordPostgresFootprint(ctx, env, containerID, pgservice.ContainerMemoryPeakBytes)
 		}
 		_, err := cli.ContainerRemove(ctx, containerID, dockerclient.ContainerRemoveOptions{
 			RemoveVolumes: true,
@@ -3029,20 +3030,14 @@ func serviceBackedCleanupEnv(env map[string]string, postgresSvc postgresService,
 	if postgresSvc.adminDSN != "" {
 		cleanupEnv[suiteservices.PGAdminDSNEnv] = postgresSvc.adminDSN
 	}
-	if objectStoreSvc.endpoint != "" {
-		cleanupEnv[suiteservices.S3EndpointEnv] = objectStoreSvc.endpoint
+	// Cleanup reaches the store by its connection alone. A name the store has
+	// no value for keeps what the environment inherited.
+	for name, value := range objectStoreSvc.binding.Connection() {
+		if value != "" {
+			cleanupEnv[name] = value
+		}
 	}
-	if objectStoreSvc.accessKey != "" {
-		cleanupEnv[suiteservices.S3AccessKeyEnv] = objectStoreSvc.accessKey
-	}
-	if objectStoreSvc.secretKey != "" {
-		cleanupEnv[suiteservices.S3SecretKeyEnv] = objectStoreSvc.secretKey
-	}
-	cleanupEnv[suiteservices.S3SecureEnv] = fmt.Sprintf("%t", objectStoreSvc.secure)
-	if objectStoreSvc.rootCertificatePath != "" {
-		cleanupEnv["SSL_CERT_FILE"] = objectStoreSvc.rootCertificatePath
-		delete(cleanupEnv, "SSL_CERT_DIR")
-	}
+	dropInheritedAuthorityDirectory(cleanupEnv, objectStoreSvc.binding)
 	return cleanupEnv
 }
 
@@ -3070,13 +3065,13 @@ func failureSummary(service string, stage string, operation string, err error) s
 	if stage == stageStartupPreflight {
 		failure.Message = "suite service preflight failed"
 	}
-	if diagnostic, present := s3test.ReadinessDiagnosticFromError(err); present {
+	if diagnostic, present := s3service.ReadinessDiagnosticFromError(err); present {
 		failure.ObjectStoreReadiness = &diagnostic
-		if message, messagePresent := s3test.ReadinessDiagnosticText(err); messagePresent {
+		if message, messagePresent := s3service.ReadinessDiagnosticText(err); messagePresent {
 			failure.Message = message
 		}
 	}
-	if diagnostic, present := pgtest.ReadinessDiagnosticFromError(err); present {
+	if diagnostic, present := pgservice.ReadinessDiagnosticFromError(err); present {
 		failure.PostgresReadiness = &diagnostic
 		failure.Message = "postgres acquisition " + diagnostic.Stage + ": " + diagnostic.Outcome
 	}
@@ -3086,7 +3081,7 @@ func failureSummary(service string, stage string, operation string, err error) s
 }
 
 func classifyFailureReason(stage string, operation string, err error) string {
-	if diagnostic, present := pgtest.ReadinessDiagnosticFromError(err); present {
+	if diagnostic, present := pgservice.ReadinessDiagnosticFromError(err); present {
 		switch diagnostic.Outcome {
 		case "deadline_expired":
 			return "service_readiness_timeout"
@@ -3096,7 +3091,7 @@ func classifyFailureReason(stage string, operation string, err error) string {
 			return "cancelled_or_interrupted"
 		}
 	}
-	if diagnostic, present := s3test.ReadinessDiagnosticFromError(err); present {
+	if diagnostic, present := s3service.ReadinessDiagnosticFromError(err); present {
 		switch diagnostic.Outcome {
 		case "deadline_expired":
 			return "service_readiness_timeout"
@@ -3274,10 +3269,6 @@ func generateLeaseID() (string, error) {
 		return "", fmt.Errorf("read random lease id bytes: %w", err)
 	}
 	return hex.EncodeToString(data[:]), nil
-}
-
-func templateDatabaseName(suiteID string, schemaHash string) string {
-	return fmt.Sprintf("ct_tpl_%s_%s", suiteservices.ShortHash(suiteID, 8), pgschema.ShortHash(pgtest.TemplateDigest(schemaHash)))
 }
 
 func writeFileAtomic(path string, payload []byte, mode os.FileMode) error {

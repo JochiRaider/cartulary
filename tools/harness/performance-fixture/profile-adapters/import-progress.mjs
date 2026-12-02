@@ -5,13 +5,13 @@ import validatePerformanceLargeGridContract from "../../contract/generated/schem
 
 export function validateImportProgressObservation(root, profile, observation) {
   const contracts = [
-    ["discovery", readPerformanceContract(root, "contracts/performance/import-discovery.v2.json", validatePerformanceImportDiscoveryContract.schemaID)],
-    ["apply", readPerformanceContract(root, "contracts/performance/import-apply.v2.json", validatePerformanceImportApplyContract.schemaID)],
+    ["discovery", readPerformanceContract(root, "contracts/performance/import-discovery.v2.json", validatePerformanceImportDiscoveryContract)],
+    ["apply", readPerformanceContract(root, "contracts/performance/import-apply.v2.json", validatePerformanceImportApplyContract)],
   ];
   const admitted = contracts.find(([, value]) => value.predicates.some(predicate => predicate.predicate_id === observation.predicate_id));
   if (!admitted) throw new Error("Import predicate is not admitted");
   const [purpose, contract] = admitted;
-  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract.schemaID);
+  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract);
   const predicate = contract.predicates.find(value => value.predicate_id === observation.predicate_id);
   if (!predicate || profile.fixture_profile_id !== contract.fixture_profile_id || observation.fixture_profile_id !== profile.fixture_profile_id ||
       contract.fixture_contract_id !== shared.contract_id || observation.criterion_id !== contract.criterion_id ||

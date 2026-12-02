@@ -81,10 +81,15 @@ export function runPackageFixtureTool(tool) {
   output(Object.values(state.containers).filter(value => value.Name === `/${name}`).map(value => value.Id).join("\n")); return;
  }
  if (args[0] === "image" && args[1] === "ls") { output(state.tags[args.at(-1).slice("reference=".length)] ?? ""); return; }
- if (args[0] === "build") {
+ if (args[0] === "buildx" && args[1] === "build") {
+  // The build is reproducible by its options: no attestations, one epoch,
+  // rewritten timestamps (TH-HARNESS-REQ-884).
+  const output = args[args.indexOf("--output") + 1];
+  assert.deepEqual(args.slice(2, 8), ["--platform", "linux/amd64", "--provenance=false", "--sbom=false", "--build-arg", "SOURCE_DATE_EPOCH=0"]);
+  assert.match(output, /^type=docker,name=cartulary\/package-build:[a-f0-9-]{36},rewrite-timestamp=true$/u);
   state.stages.push(path.dirname(args.at(-1))); save();
   if (scenario === "death_pending") die();
-  state.tags[args[args.indexOf("--tag") + 1]] = imageIDs[0]; save();
+  state.tags[output.slice("type=docker,name=".length, -",rewrite-timestamp=true".length)] = imageIDs[0]; save();
   if (scenario === "death_build") die();
   if (scenario === "lost_build") fail();
   return;
@@ -119,7 +124,8 @@ export function runPackageFixtureTool(tool) {
   delete state.containers[id]; save(); return;
  }
  if (args[0] === "image" && args[1] === "rm") {
-  assert.match(args[2], /^cartulary\/package-build:/u);
+  assert.match(args[2], /^cartulary\/(?:package-build:|local:sha256-)/u);
+  assert.equal(Object.hasOwn(borrowedTags, args[2]), false, "a borrowed tag is never removed");
   if (scenario === "all_cleanup_fail") fail();
   delete state.tags[args[2]]; save(); return;
  }
@@ -130,7 +136,7 @@ export function runPackageFixtureTool(tool) {
 export const packageWorkerScript = `
 import fs from "node:fs";
 import { createRuntime } from ${JSON.stringify(new URL("../../harness/runtime/session-client.mjs", import.meta.url).href)};
-import { produce, inspect, unpack } from ${JSON.stringify(new URL("../package-release.mjs", import.meta.url).href)};
+import { produce, produceImage, inspect, unpack } from ${JSON.stringify(new URL("../package-release.mjs", import.meta.url).href)};
 const options = JSON.parse(process.env.PACKAGE_FIXTURE_OPTIONS);
 const runtime = createRuntime(options.runtime);
 fs.writeFileSync(options.identity, JSON.stringify({root:runtime.root,leaseID:runtime.leaseID}));
@@ -139,6 +145,7 @@ let failure;
 try {
  if(options.operation === "inspect") inspect(options.producer);
  else if(options.operation === "unpack") unpack(options.destination, options.producer);
+ else if(options.operation === "image") produceImage({ sourceRoot: options.producer.sourceRoot });
  else produce(options.producer);
 }
 catch(error) { failure = error; }

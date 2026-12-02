@@ -81,6 +81,17 @@ export const harnessRowResult = document(validateHarnessRowResult);
 export const harnessRunSummary = document(validateHarnessRunSummary);
 /** A HarnessRuntimePlan document. */
 export const harnessRuntimePlan = document(validateHarnessRuntimePlan);
+
+// A runtime plan's cache fact has no schema ID of its own, so the rule that
+// keeps each family in one module cannot see it. Tests that build a plan
+// take the fact from here, and a field the plan's schema adds to it is given
+// once. A fact says a unit is not reused, with the reason, or is keyed, with
+// the caller's key and items.
+export const ineligibleCacheFact = (unitID, reason = "mode_off") => ({
+  unit_id: unitID, eligible: false, reason, profile_id: null, policy: null,
+  input_digest: null, dependency_strategy: null, dependency_digest: null, items: [],
+});
+export const eligibleCacheFact = (fields) => ({ eligible: true, reason: null, policy: "content_addressed", ...fields });
 /** A HarnessTargetSummary document. */
 export const harnessTargetSummary = document(validateHarnessTargetSummary);
 /** A HarnessUnitEvent document. */

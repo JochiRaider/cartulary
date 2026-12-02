@@ -5,14 +5,15 @@ import path from "node:path";
 import { helperArtifactReferences } from "../../contract/artifact-discovery.mjs";
 import { failureFieldsForJSON, publicExitCodeForSummary } from "../../contract/failure-taxonomy.mjs";
 import { combineFixtureSummaries } from "../../diagnostics/fixture-reporting.mjs";
-import { compactJSONString, prettyJSONString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { compactJSONString } from "../../contract/harness-contract.mjs";
 import { artifactLine, directoryArtifactRef, fileArtifactRef, buildToolRunSummary, machineOutput, normalizeOutputMode, quietLikeOutput, resultLine, slowestTargetRef, terminalArtifactPath, toolSummaryPath, verboseOutput } from "../tool-output.mjs";
 import { resolveResultsRoot, resolveRunId, runSummarySchemaID } from "../../contract/test-output-context.mjs";
 import { buildSharedExecutionGroups } from "./shared-execution.mjs";
 import { writeSameRunHelperArtifactRefs } from "./same-run-helper-artifacts.mjs";
 import { durationFieldsForJSON, teardownStatus } from "./timing.mjs";
 import { loadTargetSummary, parseTargetList, targetSummaryPath, writeFailureHeadline, writeFixtureLine, writeToolSummary } from "./target-summary.mjs";
+import { writeValidatedJson } from "./validated-json.mjs";
+import validateTestRunSummary from "../../contract/generated/schema-validators/validateCartularyTestRunSummary.cjs";
 
 const resultsRoot = resolveResultsRoot();
 
@@ -52,20 +53,6 @@ function relToRepo(value) {
     return relative;
   }
   return normalized;
-}
-
-function ensureDir(dir) {
-  secureMkdir(dir);
-}
-
-function writeJson(file, value) {
-  ensureDir(path.dirname(file));
-  secureWriteFile(file, prettyJSONString(value));
-}
-
-function writeValidatedJson(file, schemaID, value) {
-  validateSchemaSync(schemaID, value);
-  writeJson(file, value);
 }
 
 function formatDuration(durationMs) {
@@ -646,7 +633,7 @@ export function handleRunSummary(args) {
             }
             : {}),
     };
-    writeValidatedJson(path.join(resultsRoot, runId, "run-summary.json"), runSummarySchemaID, runSummary);
+    writeValidatedJson(path.join(resultsRoot, runId, "run-summary.json"), validateTestRunSummary, runSummary);
     const runToolSummaryFile = toolSummaryPath(path.join(resultsRoot, runId));
     const runToolSummaryRel = writeToolSummary(runToolSummaryFile, runToolSummary(runSummary, relToRepo(runToolSummaryFile)));
     const shouldSuppressMachineOutput = suppressMachineOutput;

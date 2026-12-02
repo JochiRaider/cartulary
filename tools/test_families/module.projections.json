@@ -86,8 +86,7 @@
       "fixture_capability": "none",
       "aggregate_placement": "standard",
       "service_dependencies": [],
-      "postgres_isolation": "none",
-      "reuse_exception": "whole_repository"
+      "postgres_isolation": "none"
     },
     {
       "row_id": "module.projections.construction.artifact_typed_variants_iteration3",

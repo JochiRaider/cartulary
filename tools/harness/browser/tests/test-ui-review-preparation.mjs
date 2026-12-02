@@ -10,7 +10,7 @@ import { createRuntime } from "../../runtime/session-client.mjs";
 import { recipeEnvironment } from "../review-recipes.mjs";
 import { reviewChild } from "../review-child.mjs";
 import { acquireProcess } from "../acquire-process.mjs";
-import { failureRecord, preparationFailure, failureFromRecord, ReviewFailure } from "../ui-review/failure.mjs";
+import { failureRecord, preparationFailure, failureFromRecord } from "../ui-review/failure.mjs";
 import { repoRoot } from "../ui-review/policy.mjs";
 import { resolveHarnessConfig } from "../../contract/harness-contract.mjs";
 import { workspaceLayout } from "../../../workspace_layout.generated.mjs";

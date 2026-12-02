@@ -1200,7 +1200,7 @@ export function registerBoundariesTests() {
   const rule = manifest.forbiddenSourceTokens.find(
     (candidate) => candidate.id === "retired-timeline-facade-calls",
   );
-  if (!rule || rule.exactFileSetID !== "imports-transport-bindings") {
+  if (rule?.exactFileSetID !== "imports-transport-bindings") {
     throw new Error("retired-timeline-facade-calls must use the Imports transport exact file set");
   }
   const relative = "internal/modules/imports/http_handlers.go";

@@ -4,10 +4,12 @@ LABEL org.opencontainers.image.title="Cartulary MVP on-prem package"
 LABEL org.opencontainers.image.description="Cartulary application and isolated pinned Reporting runtime"
 LABEL org.opencontainers.image.source="github.com/JochiRaider/cartulary"
 
+# The Reporting runtime is the largest layer and changes least: it comes before
+# the binaries, so a changed binary does not rebuild it.
+COPY --chown=root:root build/report-renderer/ /opt/cartulary/report-renderer/
 COPY --chown=nonroot:nonroot --chmod=0555 build/bin/server /usr/local/bin/cartulary-server
 COPY --chown=nonroot:nonroot --chmod=0555 build/bin/migrate /usr/local/bin/cartulary-migrate
 COPY --chown=nonroot:nonroot --chmod=0555 build/bin/operator /usr/local/bin/cartulary-operator
-COPY --chown=root:root build/report-renderer/ /opt/cartulary/report-renderer/
 COPY --chown=nonroot:nonroot deploy/mvp/runtime-roots/ /var/lib/cartulary/
 
 USER nonroot:nonroot

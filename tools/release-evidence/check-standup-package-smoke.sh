@@ -64,7 +64,10 @@ case "$qualification" in package|reference-pack|credential-capacity) ;; *) fail 
 
 # shellcheck source=tools/release-evidence/consume-package.sh
 source "$ROOT_DIR/tools/release-evidence/consume-package.sh"
+# Each step below is a stage of the unit's execution record, to the next one.
+trap end_stage EXIT
 consume_package_release "$ROOT_DIR" "$work_dir" "$artifact_dir"
+next_stage "prepare configuration"
 image="$package_image"
 postgres_image="$package_postgres_image"
 compose_file="$PACKAGE_DIR/docker-compose.yml"
@@ -120,7 +123,7 @@ fi
 
 "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/package-platform.mjs" prepare "$work_dir" "$artifact_dir" "$project" "$public_origin"
 
-
+next_stage "inspect image"
 container_id="$(docker create --label "com.docker.compose.project=${project}" "$image")"
 docker export "$container_id" | tar -tf - >"$image_listing"
 "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/package-platform.mjs" layout "$work_dir" "$artifact_dir" "$project" "$container_id"
@@ -147,6 +150,7 @@ for root in backups reference-packs tmp exports; do
   fi
 done
 
+next_stage "reject legacy data and disabled cryptography"
 docker volume create --label "com.docker.compose.project=${project}" --label "com.docker.compose.volume=legacy-postgres-v16" "$legacy_postgres_volume" >/dev/null
 docker run --rm --label "com.docker.compose.project=${project}" --entrypoint sh -v "${legacy_postgres_volume}:/var/lib/postgresql" "$postgres_image" -c \
   'mkdir -p /var/lib/postgresql/18/docker && printf "16\n" >/var/lib/postgresql/18/docker/PG_VERSION'
@@ -179,6 +183,7 @@ for binary in server migrate operator; do
   grep -Fq "$rejection" "$artifact_dir/${binary}-disabled.log" || fail "$binary disabled mode rejected at wrong boundary"
 done
 
+next_stage "start package"
 CARTULARY_MVP_DIR="$work_dir" "$PACKAGE_DIR/scripts/package.sh" start >"$work_dir/startup.log" || {
   compose logs --no-color --tail 80 postgres seaweedfs-s3 migrate object-store-init >&2 || true
   fail "package initialization failed"
@@ -203,18 +208,23 @@ wait_for_http_status() {
   return 1
 }
 
+next_stage "wait for readiness"
 wait_for_http_status "/healthz" "200" "$work_dir/healthz.txt" || fail "/healthz did not become live"
 wait_for_http_status "/readyz" "200" "$ready_body" || fail "/readyz did not become ready"
+next_stage "observe platform"
 "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/package-platform.mjs" observe "$work_dir" "$artifact_dir" "$project" "$public_origin"
 if [[ "$qualification" == package ]]; then
+  next_stage "replace certificates"
   "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/package-platform.mjs" replace "$work_dir" "$artifact_dir" "$project" "$public_origin"
 fi
 
 grep -Fq '"status":"ready"' "$ready_body" || fail "/readyz did not report structured ready status"
 if [[ "$qualification" == credential-capacity ]]; then
+  next_stage "measure credential capacity"
   "${NODE_BIN:-node}" "$ROOT_DIR/tools/harness/readiness/credential-capacity-assessment.mjs" measure "$work_dir" "$artifact_dir" "$(compose ps -q app)" "$public_origin"
 fi
 
+next_stage "check runtime"
 wait_for_http_status "/" "200" "$root_body" || fail "embedded frontend root did not load"
 grep -Fq '<div id="root"></div>' "$root_body" || fail "embedded root shell is missing"
 if grep -Fq '@vite/client' "$root_body"; then
@@ -311,6 +321,7 @@ trusted_status="$(curl --cacert "$work_dir/tls/ca.pem" --tlsv1.3 -sS -o "$work_d
 
 # Qualify the optional shipped administration setup against the same binaries.
 # The exact optional overlay is part of the installed manifest.
+next_stage "reference-pack administration"
 "${NODE_BIN:-node}" --input-type=module - "$ROOT_DIR" "$work_dir/reference-pack-incoming" <<'EOF'
 import { pathToFileURL } from "node:url";
 const [root, destination] = process.argv.slice(2);
@@ -361,6 +372,7 @@ sha256sum "$work_dir/config.toml" "$PACKAGE_DIR/docker-compose.reference-packs.y
 cp "$work_dir/import.json" "$artifact_dir/reference-pack-import.json"
 
 if [[ "$qualification" == reference-pack ]]; then
+  next_stage "reference-pack scenarios"
   NODE_EXTRA_CA_CERTS="$work_dir/tls/ca.pem" "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/standup-reference-pack-scenarios.mjs" "$ROOT_DIR" "$work_dir" "$project" "$public_origin" "$artifact_dir"
   echo "standup-reference-pack-smoke verified installed package and independent recovery"
   exit 0
@@ -368,6 +380,7 @@ fi
 
 # Corrupt only this disposable deployment after all positive scenarios. Never repair
 # or stamp it: cleanup destroys it after the rejection assertions.
+next_stage "reject incompatible state"
 compose stop app >/dev/null
 state_counts() {
   compose exec -T --user postgres postgres psql -U postgres -d cartulary -Atc \

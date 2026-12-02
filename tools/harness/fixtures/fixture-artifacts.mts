@@ -170,7 +170,7 @@ export function releaseTree(directory: string): void {
   while (pending.length > 0) {
     const current = pending.pop() ?? "";
     const info = lstatSync(current, { throwIfNoEntry: false });
-    if (!info || !info.isDirectory()) continue;
+    if (!info?.isDirectory()) continue;
     chmodSync(current, 0o700);
     for (const entry of readdirSync(current, { withFileTypes: true }))
       if (entry.isDirectory()) pending.push(path.join(current, entry.name));

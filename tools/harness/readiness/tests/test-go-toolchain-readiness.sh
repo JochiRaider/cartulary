@@ -195,7 +195,7 @@ assert_contains "$download_output" "Go toolchain readiness failed" "download fai
 # and left out (G124).
 deps_dir="$scratch/dependencies"
 mkdir -p "$deps_dir/bin" "$deps_dir/cache"
-printf 'GOPROXY=https://proxy.example.test\nGOFLAGS=-mod=mod\nGOPRIVATE=example.test/private\n' >"$deps_dir/goenv"
+printf 'GOPROXY=https://proxy.example.test\nGOFLAGS=-mod=mod\nGOPRIVATE=example.test/private\nGOSUMDB=off\n' >"$deps_dir/goenv"
 cat >"$deps_dir/bin/go" <<'FAKE'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -214,7 +214,7 @@ if [[ "$1" == env ]]; then
   done
   exit 0
 fi
-printf '%s|GOPROXY=%s|GOPRIVATE=%s|GOFLAGS=%s|GOWORK=%s|GOENV=%s\n' "$*" "${GOPROXY:-}" "${GOPRIVATE:-}" "${GOFLAGS:-}" "${GOWORK:-}" "${GOENV:-}" >>"$FAKE_GO_LOG"
+printf '%s|GOPROXY=%s|GOPRIVATE=%s|GOFLAGS=%s|GOWORK=%s|GOENV=%s|GOSUMDB=%s\n' "$*" "${GOPROXY:-}" "${GOPRIVATE:-}" "${GOFLAGS:-}" "${GOWORK:-}" "${GOENV:-}" "${GOSUMDB:-}" >>"$FAKE_GO_LOG"
 FAKE
 chmod +x "$deps_dir/bin/go"
 run_dependencies() {
@@ -226,7 +226,7 @@ pinned=(GOENV=off GOWORK=off GOFLAGS=-buildvcs=false GOTOOLCHAIN=go1.27.4 CGO_EN
 deps_output="$(run_dependencies "${pinned[@]}" 2>&1)"
 assert_contains "$deps_output" "[GO-ENV] the pinned Go environment leaves out GOFLAGS from $deps_dir/goenv" "ignored caller settings"
 deps_log="$(cat "$deps_dir/go.log")"
-assert_contains "$deps_log" "mod tidy|GOPROXY=https://proxy.example.test|GOPRIVATE=example.test/private|GOFLAGS=-buildvcs=false|GOWORK=off|GOENV=off" "network settings from the caller's file"
+assert_contains "$deps_log" "mod tidy|GOPROXY=https://proxy.example.test|GOPRIVATE=example.test/private|GOFLAGS=-buildvcs=false|GOWORK=off|GOENV=off|GOSUMDB=off" "network settings from the caller's file"
 assert_contains "$deps_log" "mod download all|GOPROXY=https://proxy.example.test" "downloads reach the caller's proxy"
 set +e
 unpinned_output="$(run_dependencies GOFLAGS=-mod=mod 2>&1)"

@@ -48,22 +48,32 @@ function admittedPath(root, relative) {
   return file;
 }
 
-function readJSON(root, relative, schemaID, limit = artifactLimit) {
+// Machine evidence of a schema this checker knows: `validate` is the schema's
+// generated validator, or null for a document that has no registered schema.
+function readJSON(root, relative, validate, limit = artifactLimit) {
   admittedPath(root, relative);
   const bytes = readRetainedArtifactBytes(root, relative, limit);
   const value = parseStrictJSON(bytes.toString("utf8"), "benchmark machine evidence");
-  if (schemaID) validateSchemaSync(schemaID, value);
+  if (validate) assertSchema(validate, value);
   return { value, bytes };
 }
 
-function readReference(root, reference, schemaID, limit = artifactLimit) {
-  const result = readJSON(root, reference.path, schemaID, limit);
+// A product contract a fixture profile refers to. The reference names the
+// contract's schema, so the registry by schema ID validates it.
+function readSourceContract(root, reference) {
+  const result = readJSON(root, reference.path, null);
+  validateSchemaSync(reference.schema_id, result.value);
+  return result;
+}
+
+function readReference(root, reference, validate, limit = artifactLimit) {
+  const result = readJSON(root, reference.path, validate, limit);
   if (hash(result.bytes) !== reference.sha256) throw new Error("benchmark artifact digest mismatch");
   return result;
 }
 
 export function loadBenchmarkProfile(root = repoRoot) {
-  return readJSON(root, "contracts/claim-publication/benchmark-profile.v3.json", validateBenchmarkProfile.schemaID, envelopeLimit).value;
+  return readJSON(root, "contracts/claim-publication/benchmark-profile.v3.json", validateBenchmarkProfile, envelopeLimit).value;
 }
 
 // Derive publication membership from the existing product contracts and active
@@ -74,7 +84,7 @@ function currentPredicates(root, registry) {
     if (profile.status !== "active") continue;
     const candidates = new Map();
     for (const ref of profile.source_contract_refs) {
-      const contract = readJSON(root, ref.path, ref.schema_id).value;
+      const contract = readSourceContract(root, ref).value;
       const criteria = contract.criterion_ids ?? (contract.criterion_id ? [contract.criterion_id] : []);
       if (!criteria.length) continue;
       for (const predicate of contract.predicates ?? (contract.predicate_id ? [contract] : [])) {
@@ -148,7 +158,7 @@ export function validateBenchmarkManifest(manifest, manifestDir, { root = repoRo
       throw new Error("benchmark environment differs from the exact current profile");
     }
     const bundleFile = admittedPath(manifestDir, manifest.bundle.path);
-    const bundle = readReference(manifestDir, manifest.bundle, validateBenchmarkEvidenceBundle.schemaID, envelopeLimit).value;
+    const bundle = readReference(manifestDir, manifest.bundle, validateBenchmarkEvidenceBundle, envelopeLimit).value;
     const registry = loadPerformanceFixtureSnapshotRegistry(root);
     const predicates = currentPredicates(root, registry);
     const catalog = loadTestCatalog(root);
@@ -170,8 +180,8 @@ export function validateBenchmarkManifest(manifest, manifestDir, { root = repoRo
       if (roots.has(runRoot)) throw new Error("duplicate benchmark evidence root");
       roots.add(runRoot);
       if (run.manifest.path !== "run-manifest.json" || run.summary.path !== "run-summary.json") throw new Error("noncanonical run evidence paths");
-      const identity = readReference(runRoot, run.manifest, validateHarnessRunManifest.schemaID).value;
-      const result = readReference(runRoot, run.summary, validateHarnessRunSummary.schemaID).value;
+      const identity = readReference(runRoot, run.manifest, validateHarnessRunManifest).value;
+      const result = readReference(runRoot, run.summary, validateHarnessRunSummary).value;
       if (runIDs.has(identity.run_id) || identity.run_id !== result.run_id || identity.target !== result.target ||
           identity.source_digest !== manifest.source_digest || result.status !== "pass" || result.cache.hit !== 0 ||
           result.unit_counts.total === 0 || result.unit_counts.passed !== result.unit_counts.total ||
@@ -180,9 +190,9 @@ export function validateBenchmarkManifest(manifest, manifestDir, { root = repoRo
       }
       runIDs.add(identity.run_id);
       for (const measurement of run.measurements) {
-        const summary = readReference(runRoot, measurement.summary, validateFrontendMeasurementSummary.schemaID).value;
+        const summary = readReference(runRoot, measurement.summary, validateFrontendMeasurementSummary).value;
         const binding = predicates.get(summary.rollup.predicate_id);
-        if (!binding || !binding.criteria.some(criterion => manifest.criterion_ids.includes(criterion)) || observed.includes(summary.rollup.predicate_id)) {
+        if (!binding?.criteria.some(criterion => manifest.criterion_ids.includes(criterion)) || observed.includes(summary.rollup.predicate_id)) {
           throw new Error("unknown, undeclared or duplicate measurement predicate");
         }
         const fixture = activePerformanceFixtureProfile(registry, summary.fixture_profile_id);
@@ -207,7 +217,7 @@ export function validateBenchmarkManifest(manifest, manifestDir, { root = repoRo
         if (adaptPlaywrightReport([row], report, 0, null, selected)[0].terminal_state !== "passed") {
           throw new Error("browser result differs from its exact catalog selection");
         }
-        const environment = readReference(runRoot, measurement.browser_environment, validateBrowserExecutionEnvironment.schemaID, envelopeLimit);
+        const environment = readReference(runRoot, measurement.browser_environment, validateBrowserExecutionEnvironment, envelopeLimit);
         if (environment.value.node_version !== `v${pins.node_version}`) throw new Error("browser runner Node version differs from its pin");
         validateBrowserResult(report, environment.value, environment.bytes, profile);
         const [observation] = collectFrontendMeasurementObservations({
@@ -230,7 +240,7 @@ function main() {
   assertMachineEvidencePath(file);
   let manifest;
   try {
-    manifest = readJSON(path.dirname(file), path.basename(file), validateBenchmarkManifestSchema.schemaID, envelopeLimit).value;
+    manifest = readJSON(path.dirname(file), path.basename(file), validateBenchmarkManifestSchema, envelopeLimit).value;
   } catch (error) {
     if (error.code === "ENOENT" && file === defaultManifest) {
       console.log("benchmark claim manifest absent: no claim-bearing benchmark publication requested");

@@ -2,17 +2,20 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { publicExitCodeForFailure } from "../harness/contract/failure-taxonomy.mjs";
 import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
+import { assertSchema } from "../harness/contract/schema-validation.mjs";
+import { beginStage, recordWork } from "../harness/runtime/unit-execution-record.mjs";
 import { CommandFailure, reportCommandFailure } from "../harness/runtime/command-failure.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
-import { reservePackageResources } from "./package-resources.mjs";
+import { containerRoles, imageRoles, reservePackageResources } from "./package-resources.mjs";
 import { stageRendererInstallation } from "../report-renderer/stage-installation.mjs";
 import { packageReceiptRoot, packageRunContext, publishPackageEvidence, readPackageJSON, readPackageReceipt } from "./package-identity.mjs";
-import { hashPackageFile as hashFile, preparePackageArchiveDirectory, publishPackageArchive, withVerifiedPackageArchive } from "./package-archive.mjs";
+import { collectPackageArchives, hashPackageFile as hashFile, preparePackageArchiveDirectory, publishPackageArchive, withVerifiedPackageArchive } from "./package-archive.mjs";
+import validateApplicationImageReceipt from "../harness/contract/generated/schema-validators/validateCartularyApplicationImageReceipt.cjs";
 import validateCryptographicBuildReceipt from "../harness/contract/generated/schema-validators/validateCartularyCryptographicBuildReceipt.cjs";
 import validateDistributionNotices from "../harness/contract/generated/schema-validators/validateCartularyDistributionNotices.cjs";
 import validateImageInventoryTool from "../harness/contract/generated/schema-validators/validateCartularyImageInventoryTool.cjs";
@@ -65,6 +68,102 @@ export function finalizePackageResources({ allocation, stage, runtime }, primary
   }
 }
 
+// The application image has its own producer (TH-HARNESS-REQ-884, G156, G157).
+// It is a function of its inputs: the Containerfile, the three binaries, the
+// reporting-runtime installation and the build's fixed options. The build
+// attaches no attestation and rewrites every timestamp to one epoch, so two
+// builds of one context give one image ID whether or not a layer was cached.
+// The receipt names the image those inputs gave; the package producer reads
+// it and builds nothing.
+const applicationImageReceipt = ".cartulary/release-artifacts/application-image.json";
+const imageBuildEpoch = "0";
+const imageRuntimeRoots = Object.freeze(["backups", "exports", "reference-packs", "tmp"]);
+
+function applicationImageKey(sourceRoot) {
+  const runtime = JSON.parse(readFileSync(path.join(sourceRoot, "build/report-renderer/installation.json"), "utf8"));
+  return sha(JSON.stringify({
+    platform: "linux/amd64", epoch: imageBuildEpoch, attestations: false,
+    containerfile: hashFile(path.join(sourceRoot, "deploy/mvp/Containerfile")),
+    binaries: ["server", "migrate", "operator"].map((binary) => [binary, hashFile(path.join(sourceRoot, "build/bin", binary))]),
+    reporting_runtime: runtime.manifest_sha256, runtime_roots: imageRuntimeRoots,
+  }));
+}
+
+// The producer bounds what it leaves in the engine (TH-HARNESS-REQ-885): the
+// images of its last three sets of inputs, newest first. recentImages is the
+// list after `reference` is built, and the references it drops.
+const recentImageBound = 3;
+export function recentImages(previous, reference) {
+  const recent = [reference, ...previous.filter((earlier) => earlier !== reference)];
+  return { recent: recent.slice(0, recentImageBound), dropped: recent.slice(recentImageBound) };
+}
+
+// The receipt the image producer left, or null when there is none to trust.
+function readApplicationImage(sourceRoot) {
+  let receipt;
+  try { receipt = JSON.parse(readFileSync(path.join(sourceRoot, applicationImageReceipt), "utf8")); }
+  catch { return null; }
+  return validateApplicationImageReceipt(receipt) ? receipt : null;
+}
+const presentImage = (reference) => {
+  const found = spawnSync("docker", ["image", "inspect", "--format", "{{.Id}}", reference], { encoding: "utf8" });
+  return found.status === 0 ? found.stdout.trim() : null;
+};
+
+export function produceImage({ sourceRoot = root } = {}) {
+  const { runRoot } = packageRunContext();
+  const runtime = borrowRuntime({ repoRoot: root, runRoot });
+  let allocation, stage, primary;
+  try {
+    const key = applicationImageKey(sourceRoot), prior = readApplicationImage(sourceRoot);
+    // Why the image is built again goes to the unit's execution record (G160).
+    let reason = "receipt_absent";
+    if (prior) {
+      if (prior.input_key !== key) reason = "inputs_changed";
+      else if (presentImage(prior.reference) !== prior.image_id) reason = "image_absent";
+      else {
+        recordWork("application-image", "reused", "image_present");
+        return prior;
+      }
+    }
+    const workspace = runtime.producerPath("application-image");
+    mkdirSync(workspace, { recursive: true, mode: 0o700 });
+    stage = mkdtempSync(path.join(workspace, "stage-"));
+    let endStage = beginStage("stage context");
+    const context = path.join(stage, "image-context");
+    mkdirSync(path.join(context, "build/bin"), { recursive: true });
+    for (const binary of ["server", "migrate", "operator"]) copy(path.join(sourceRoot, "build/bin", binary), path.join(context, "build/bin", binary));
+    copy(path.join(sourceRoot, "deploy/mvp/Containerfile"), path.join(context, "Containerfile"));
+    for (const directory of imageRuntimeRoots) mkdirSync(path.join(context, "deploy/mvp/runtime-roots", directory), { recursive: true });
+    stageRendererInstallation(path.join(sourceRoot, "build/report-renderer"), path.join(context, "build/report-renderer"));
+    allocation = reservePackageResources(runtime, imageRoles);
+    const appTag = allocation.identity("build_tag").name;
+    endStage();
+    endStage = beginStage("build image");
+    run("docker", ["buildx", "build", "--platform", "linux/amd64", "--provenance=false", "--sbom=false", "--build-arg", `SOURCE_DATE_EPOCH=${imageBuildEpoch}`,
+      "--output", `type=docker,name=${appTag},rewrite-timestamp=true`, "--file", path.join(context, "Containerfile"), context]);
+    const application = imageInfo(appTag);
+    const reference = `cartulary/local:sha256-${application.Id.slice(7)}`;
+    const existing = presentImage(reference);
+    assert.ok(existing === null || existing === application.Id, "immutable application tag contaminated");
+    run("docker", ["tag", application.Id, reference]);
+    endStage();
+    const { recent, dropped } = recentImages(prior?.recent ?? [], reference);
+    const receipt = { schema_id: validateApplicationImageReceipt.schemaID, input_key: key, image_id: application.Id, reference, recent };
+    assertSchema(validateApplicationImageReceipt, receipt);
+    const receiptFile = path.join(sourceRoot, applicationImageReceipt);
+    mkdirSync(path.dirname(receiptFile), { recursive: true });
+    writeFileSync(`${receiptFile}.${process.pid}`, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o644 });
+    renameSync(`${receiptFile}.${process.pid}`, receiptFile);
+    recordWork("application-image", "built", reason);
+    // Only a tag this producer recorded is removed; one that is already gone
+    // or still in use stays as it is.
+    for (const stale of dropped) spawnSync("docker", ["image", "rm", stale], { encoding: "utf8" });
+    return receipt;
+  } catch (error) { primary = error; throw error; }
+  finally { finalizePackageResources({ allocation, stage, runtime }, primary); }
+}
+
 export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } = {}) {
   const { runRoot } = packageRunContext();
   const runtime = borrowRuntime({ repoRoot: root, runRoot });
@@ -74,40 +173,45 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
     const workspace = runtime.producerPath("package-production");
     mkdirSync(workspace, { recursive: true, mode: 0o700 });
     stage = mkdtempSync(path.join(workspace, "stage-"));
+    // The producer's stages go to the unit's execution record (G160).
+    let endStage = beginStage("stage inputs");
     const payload = path.join(stage, "release"); mkdirSync(payload);
     const scanner = process.env.SYFT_BIN;
     assert.ok(scanner && path.isAbsolute(scanner), "Make must supply the pinned inventory tool");
     const scannerBuild = run(process.env.GO || "go", ["version", "-m", scanner]);
     assert.match(scannerBuild, /mod\s+github\.com\/anchore\/syft\s+v1\.44\.0\s/);
     write(path.join(payload,"inventories/scanner.json"), {schema_id:validateImageInventoryTool.schemaID, module:"github.com/anchore/syft", version:"v1.44.0", binary_sha256:hashFile(scanner)});
-    const context = path.join(stage, "image-context");
-    mkdirSync(path.join(context, "build/bin"), { recursive: true });
-    for (const binary of ["server", "migrate", "operator"]) copy(path.join(sourceRoot, "build/bin", binary), path.join(context, "build/bin", binary));
-    copy(path.join(sourceRoot, "deploy/mvp/Containerfile"), path.join(context, "Containerfile"));
-    for (const directory of ["backups", "exports", "reference-packs", "tmp"]) mkdirSync(path.join(context, "deploy/mvp/runtime-roots", directory), { recursive: true });
-    stageRendererInstallation(path.join(sourceRoot, "build/report-renderer"), path.join(context, "build/report-renderer"));
-    allocation = reservePackageResources(runtime);
-    const appTag = allocation.identity("build_tag").name;
-    run("docker", ["build", "--platform", "linux/amd64", "--file", path.join(context, "Containerfile"), "--tag", appTag, context]);
-    const application = imageInfo(appTag);
-    const immutableTag = `cartulary/local:sha256-${application.Id.slice(7)}`;
-    const prior = spawnSync("docker", ["image", "inspect", "--format", "{{.Id}}", immutableTag], { encoding: "utf8" });
-    assert.ok(prior.status !== 0 || prior.stdout.trim() === application.Id, "immutable application tag contaminated");
-    run("docker", ["tag", application.Id, immutableTag]);
+    // The image is its producer's: this one packages the image built from
+    // exactly these inputs, and builds nothing.
+    const image = readApplicationImage(sourceRoot);
+    assert.ok(image && image.input_key === applicationImageKey(sourceRoot), "the application image was not built from these inputs");
+    allocation = reservePackageResources(runtime, containerRoles);
+    const application = imageInfo(image.reference);
+    assert.equal(application.Id, image.image_id, "the application image changed after its producer ran");
+    const immutableTag = image.reference;
+    endStage();
     const source = path.join(sourceRoot, "deploy/mvp");
     const compose = readFileSync(path.join(source, "docker-compose.yml"), "utf8");
-    const references = [...compose.matchAll(/^    image: (docker\.io\/[^\n]+)$/gm)].map((m) => m[1]);
+    const references = [...compose.matchAll(/^ {4}image: (docker\.io\/[^\n]+)$/gm)].map((m) => m[1]);
     assert.equal(references.length, 2);
     const images = [];
     const binaries = {};
     const notices = { schema_id: validateDistributionNotices.schemaID, review_disposition: "unestablished", images: [] };
     for (const [role, reference] of [["application", immutableTag], ["postgres", references[0]], ["seaweedfs", references[1]]]) {
-      if (role !== "application") run("docker", ["pull", "--platform", "linux/amd64", reference]);
+      // A companion image is pinned by digest: the registry is asked only
+      // when the image is absent.
+      if (role !== "application" && presentImage(reference) === null) {
+        endStage = beginStage(`${role} pull`);
+        run("docker", ["pull", "--platform", "linux/amd64", reference]);
+        endStage();
+      }
       const info = imageInfo(reference);
       const archive = `images/${role}.tar`, inventory = `inventories/${role}.syft.json`;
       mkdirSync(path.join(payload, "images"), { recursive: true });
       mkdirSync(path.join(payload, "inventories"), { recursive: true });
+      endStage = beginStage(`${role} save`);
       run("docker", ["image", "save", "--output", path.join(payload, archive), reference]);
+      endStage();
       chmodSync(path.join(payload, archive), 0o644);
       const entries=JSON.parse(run("tar",["-xOf",path.join(payload,archive),"manifest.json"]));
       assert.equal(entries.length,1,"image archive must contain one selected image");
@@ -119,13 +223,16 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
       assert.deepEqual(config.rootfs.diff_ids,info.RootFS.Layers);
       // Scan the exact shipped archive. Docker's manifest ID and the OCI config
       // digest are distinct identities; Syft reports the latter as imageID.
+      endStage = beginStage(`${role} scan`);
       const scan = run(scanner, ["scan", `docker-archive:${archive}`, "--output", "syft-json", "--quiet"], { cwd: payload, env: { ...process.env, SYFT_CHECK_FOR_APP_UPDATE: "false" } });
+      endStage();
       const inventoryData = JSON.parse(scan);
       assert.equal(inventoryData.descriptor.name, "syft");
       assert.ok(["1.44.0", "[not provided]"].includes(inventoryData.descriptor.version));
       assert.equal(inventoryData.source.metadata.imageID, `sha256:${configSHA256}`);
       assert.ok(inventoryData.artifacts.length > 0, "empty shipped-content inventory");
       write(path.join(payload, inventory), inventoryData);
+      endStage = beginStage(`${role} export`);
       const identity = allocation.identity(role);
       const temporaryContainer = run("docker", ["create", "--name", identity.name,
         ...Object.entries(identity.labels).flatMap(([key, value]) => ["--label", `${key}=${value}`]), reference]);
@@ -133,7 +240,7 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
       if (role === "application") for (const binary of ["migrate", "operator", "server"]) {
         const output = path.join(stage, binary);
         run("docker", ["cp", `${temporaryContainer}:/usr/local/bin/cartulary-${binary}`, output]);
-        const receipt = readPackageJSON(sourceRoot, `build/bin/${binary}.crypto.json`, validateCryptographicBuildReceipt.schemaID);
+        const receipt = readPackageJSON(sourceRoot, `build/bin/${binary}.crypto.json`, validateCryptographicBuildReceipt);
         assert.equal(receipt.binary_sha256, hashFile(output), "shipped binary differs from admitted receipt");
         write(path.join(payload, "receipts", `${binary}.crypto.json`), receipt);
         binaries[binary] = { sha256: receipt.binary_sha256, receipt: `receipts/${binary}.crypto.json` };
@@ -153,9 +260,11 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
         noticeFiles.push({ source_path: member, path: relative, sha256: sha(content.stdout) });
       }
       rmSync(exported);
+      endStage();
       notices.images.push({ image_id: info.Id, role, notice_files: noticeFiles, components: inventoryData.artifacts.map((component) => ({ id: component.id, name: component.name, version: component.version || null, type: component.type, licenses: component.licenses || [], review_disposition: "unestablished", findings: [...(!component.version ? ["version_metadata_missing"] : []), ...(!component.licenses?.length ? ["license_metadata_missing"] : []), "component_notice_association_requires_review"] })) });
       images.push({ role, reference, id: info.Id, config_sha256: configSHA256, archive, inventory });
     }
+    endStage = beginStage("assets and manifest");
     write(path.join(payload, "inventories/notices.json"), notices);
     const assets = ["application-seccomp.v1.json", ".env.example", "config.toml.example", "bootstrap-admin.json.example", "revisions-conflict-token-key-ring.json.example", "restore-verification-target.toml.example", "reference-pack-administration.toml.example", "docker-compose.yml", "docker-compose.reference-packs.yml", "postgres-entrypoint.sh", "postgres-hba.conf", "postgres-ident.conf", "postgres-provision.sh", "postgres-provision.sql", "seaweed-entrypoint.sh"];
     for (const name of assets) copy(path.join(source, name), path.join(payload, "assets", name));
@@ -164,7 +273,7 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
       let shippedCompose = readFileSync(path.join(payload, "assets",name), "utf8").replaceAll("${CARTULARY_PACKAGE_APPLICATION_IMAGE:?immutable release required}", application.Id);
       for (const image of images.slice(1)) shippedCompose = shippedCompose.replaceAll(image.reference, image.id);
       assert.ok(!/^\s+build:|context:|cartulary\/mvp:local/m.test(shippedCompose));
-      for (const match of shippedCompose.matchAll(/^    image: (.+)$/gm)) assert.ok(images.some(image=>image.id===match[1]),"Compose image is outside the immutable release");
+      for (const match of shippedCompose.matchAll(/^ {4}image: (.+)$/gm)) assert.ok(images.some(image=>image.id===match[1]),"Compose image is outside the immutable release");
       writeFileSync(path.join(payload, "assets",name), shippedCompose);
     }
     const manifest = { schema_id: validateLocalReleaseManifest.schemaID, platform: "linux/amd64", binaries, images, assets: files(payload).sort((a, b) => a.path.localeCompare(b.path, "en", { sensitivity: "variant" })) };
@@ -172,9 +281,13 @@ export function produce({ sourceRoot = root, archiveRoot = packageArchiveRoot } 
     validateSchemaSync(manifest.schema_id, manifest);
     write(path.join(payload, "release-manifest.json"), manifest);
     const digest = run(path.join(payload, "assets/scripts/release-verify.sh"), [payload, "images"]);
+    endStage();
+    endStage = beginStage("archive");
     const archive = path.join(stage, "package.tar");
     run("tar", ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "-cf", archive, "-C", stage, "release"]);
     const published = publishPackageArchive(archiveRoot, digest, archive);
+    collectPackageArchives(archiveRoot, { keep: published.archive, resultsRoot: path.dirname(runRoot) });
+    endStage();
     const receipt = { schema_id: validateLocalReleaseReceipt.schemaID, manifest_sha256: digest, ...published, images: images.map(({role,id}) => ({role,id})), operator_sha256: binaries.operator.sha256, inventory_disposition: "content_complete_review_unestablished" };
     publishPackageEvidence(runRoot, "package", receipt);
     return receipt;
@@ -219,6 +332,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   try {
     const command = process.argv[2];
     if (command === "produce") produce();
+    else if (command === "image") produceImage();
     else if (command === "inspect") inspect();
     else if (command === "unpack") { const {receipt} = unpack(process.argv[3]); process.stdout.write(JSON.stringify(receipt)+"\n"); }
     else throw new CommandFailure("unsupported package operation", { failure_class: "config", failure_reason: "usage_error" });

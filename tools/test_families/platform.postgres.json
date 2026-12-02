@@ -101,13 +101,15 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/testutil/pgtest",
+        "package": "./internal/testutil/pgservice",
         "tests": [
           "TestOwnedPostgresAppliesContainerLabels",
           "TestOwnedPostgresDoesNotRetryAuthenticationReadinessFailure",
           "TestOwnedPostgresReadinessAndInitializationFailuresAreTerminal",
+          "TestPostgresContainerWaitStrategyOnlyWaitsForPortMapping",
           "TestPostgresSeedResolution",
-          "TestPrepareDatabaseTemplateModeClonesWithoutMigrationReplay"
+          "TestPostgresWaitReadyRespectsContextCancellation",
+          "TestTemplatePreparationContract"
         ]
       },
       "evidence_class": "unit",
@@ -141,6 +143,34 @@
           "TestPostgresFilesystemCredentialSafety",
           "TestPostgresPurposeContracts",
           "TestPostgresResolutionPrecedence"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "platform.postgres.support_unit.template_clone_without_migration_replay_91a041763e",
+      "owner_id": "platform.postgres",
+      "family_id": "platform.postgres.support_unit",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.database_migrations"
+      ],
+      "verification_ids": [
+        "platform.postgres.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/pgtest",
+        "tests": [
+          "TestPrepareDatabaseTemplateModeClonesWithoutMigrationReplay"
         ]
       },
       "evidence_class": "unit",

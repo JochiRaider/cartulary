@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -6,7 +6,6 @@ import {
   realpathSync,
   readFileSync,
   statSync,
-  unlinkSync,
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +13,7 @@ export {
   secureMkdir,
   secureWriteFile,
 } from "./artifact-writer.mjs";
-import { secureMkdir, secureWriteFile } from "./artifact-writer.mjs";
+import { secureMkdir } from "./artifact-writer.mjs";
 import {
   applyValueRules,
   compileRedactionVocabulary,
@@ -211,10 +210,6 @@ export class HarnessConfigError extends Error {
     this.diagnostic_cause = diagnosticCause;
     this.diagnostic_subjects = subjects;
   }
-}
-
-function defaultResultsRoot(root = repoRoot) {
-  return path.join(root, ".cartulary", "test-results");
 }
 
 function isPresent(value) {
@@ -1060,7 +1055,7 @@ export function resolveDeclaredTargetInputs(target, entry, manifest, env) {
 // A plan file cannot inject shared configuration, internal flags, or arguments.
 export function resolveCommandInputs(target, values, manifest) {
   const entry = targetPolicy(target, manifest);
-  if (!entry || entry.target_class !== "public") throw new HarnessConfigError(`unknown public target ${target}`);
+  if (entry?.target_class !== "public") throw new HarnessConfigError(`unknown public target ${target}`);
   if (!values || typeof values !== "object" || Array.isArray(values)) throw new HarnessConfigError("command inputs must be a JSON object");
   const declared = new Set(inputRows(entry).map((input) => input.name));
   for (const [name, value] of Object.entries(values)) {
@@ -1103,7 +1098,7 @@ function rejectUndeclaredPublicInputs(target, entry, manifest, env) {
 export function resolveHarnessConfig(target, env = process.env, options = {}) {
   const manifest = options.manifest ?? loadResolverTaskSurfaceManifest(env);
   const entry = targetPolicy(target, manifest);
-  if (!entry || entry.target_class !== "public") {
+  if (entry?.target_class !== "public") {
     throw new HarnessConfigError(`unknown public target ${JSON.stringify(target)}`);
   }
   const preparedArtifactIdentity = validatePreparedArtifactIdentity(target, env, options);
@@ -1339,15 +1334,6 @@ export function testRouteTokenValid(token) {
 
 export function generateTestRouteToken() {
   return randomBytes(32).toString("base64url");
-}
-
-function timingSafeTokenEqual(left, right) {
-  const leftBuffer = Buffer.from(String(left ?? ""));
-  const rightBuffer = Buffer.from(String(right ?? ""));
-  if (leftBuffer.length !== rightBuffer.length) {
-    return false;
-  }
-  return timingSafeEqual(leftBuffer, rightBuffer);
 }
 
 // Schema validation is not this module's. A module validates with the

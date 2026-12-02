@@ -7,8 +7,6 @@ import { inspectGoImports, inspectGoSQL } from "./go-import-inspection.mjs";
 import { sqlStatements, analyzedSQLStatements } from "./sql-relations.mjs";
 import validateBackendModuleBoundaries from "../contract/generated/schema-validators/validateCartularyBackendModuleBoundaries.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-
-const manifestSchemaID = validateBackendModuleBoundaries.schemaID;
 const sourceExtensions = new Set([".go", ".mjs", ".js", ".sh", ".sql"]);
 function strings(values) {
   return values.map((value) => value.trim());
@@ -433,7 +431,7 @@ function checkForbiddenSourceMappings(files, rules) {
       }
       for (const prefix of rule.prefixes) {
         const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const mappingPattern = new RegExp(`[\"'\u0060]${escaped}[A-Za-z0-9_]+[\"'\u0060]\\s*:`, "m");
+        const mappingPattern = new RegExp(`["'\u0060]${escaped}[A-Za-z0-9_]+["'\u0060]\\s*:`, "m");
         if (mappingPattern.test(file.content)) {
           violations.push(violation("source_mapping", file, prefix));
         }

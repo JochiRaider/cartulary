@@ -16,8 +16,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicespostgresprovisioning"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
@@ -411,7 +411,7 @@ func TestFixtureSuiteOwner(t *testing.T) {
 				}
 				scope := serviceScope(runtime.RunID, "test", suite)
 				status := map[string]any{"schema_id": testservicesstartresult.ID, "recovery_files": []string{}, "status": "ready", "run_id": runtime.RunID, "target": "test", "suite_id": suite, "service_scope_ref": "_shared/test-services/" + suite + "/service-scope.json", "failure_class": nil, "failure_reason": nil}
-				writeFixtureJSON(t, args[4], map[string]any{"schema_id": testserviceslease.ID, "postgres_provisioning": map[string]any{"schema_id": testservicespostgresprovisioning.ID, "postgres_isolation": "exclusive", "allocation_ref": "fixture-owner", "generation": "12345", "policy_digest": pgtest.ProvisioningDigest(), "template_digest": pgtest.TemplateDigest(pgschema.MustHash())}, "lease_id": runtime.LeaseID, "suite_id": suite, "run_id": runtime.RunID, "result_root": filepath.Dir(run), "run_root": run, "target": "test", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{map[string]any{"kind": "container", "service": "postgres", "container_id": "fixture-postgres", "image": "fixture", "labels": map[string]any{}}}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
+				writeFixtureJSON(t, args[4], map[string]any{"schema_id": testserviceslease.ID, "postgres_provisioning": map[string]any{"schema_id": testservicespostgresprovisioning.ID, "postgres_isolation": "exclusive", "allocation_ref": "fixture-owner", "generation": "12345", "policy_digest": pgcontract.ProvisioningDigest(), "template_digest": pgcontract.TemplateDigest(pgschema.MustHash())}, "lease_id": runtime.LeaseID, "suite_id": suite, "run_id": runtime.RunID, "result_root": filepath.Dir(run), "run_root": run, "target": "test", "mode": "owned", "ownership_mode": "owned", "owner_pid": os.Getpid(), "created_at": time.Now().UTC().Format(time.RFC3339Nano), "resources": []any{map[string]any{"kind": "container", "service": "postgres", "container_id": "fixture-postgres", "image": "fixture", "labels": map[string]any{}}}, "proof_labels": map[string]any{}, "proof_prefixes": map[string]any{}, "cleanup_state": "not_started"})
 				if strings.HasPrefix(variant, "missing_result") {
 					return CommandResult{Started: true, Exit: 1}, errors.New("worker death")
 				}
@@ -447,9 +447,9 @@ func TestFixtureSuiteOwner(t *testing.T) {
 						credentialFiles = append(credentialFiles, file)
 					}
 					writeFixtureJSON(t, filepath.Join(runtime.Root, "unrelated-secret.json"), map[string]string{"unneeded": "secret"})
-					writeFixtureJSON(t, args[2], map[string]string{"CARTULARY_PGTEST_ISOLATION": "exclusive", "CARTULARY_PGTEST_ALLOCATION_REF": "fixture-owner", "CARTULARY_PGTEST_GENERATION": "12345", "CARTULARY_PGTEST_PROVISIONING_DIGEST": pgtest.ProvisioningDigest(), "CARTULARY_PGTEST_TEMPLATE_DIGEST": pgtest.TemplateDigest(pgschema.MustHash()), "CARTULARY_PGTEST_ADMIN_DSN": "postgres://fixture@localhost/postgres?sslrootcert=" + credentialFiles[0] + "&sslcert=" + credentialFiles[1] + "&sslkey=" + credentialFiles[2]})
+					writeFixtureJSON(t, args[2], map[string]string{"CARTULARY_PGTEST_ISOLATION": "exclusive", "CARTULARY_PGTEST_ALLOCATION_REF": "fixture-owner", "CARTULARY_PGTEST_GENERATION": "12345", "CARTULARY_PGTEST_PROVISIONING_DIGEST": pgcontract.ProvisioningDigest(), "CARTULARY_PGTEST_TEMPLATE_DIGEST": pgcontract.TemplateDigest(pgschema.MustHash()), "CARTULARY_PGTEST_ADMIN_DSN": "postgres://fixture@localhost/postgres?sslrootcert=" + credentialFiles[0] + "&sslcert=" + credentialFiles[1] + "&sslkey=" + credentialFiles[2]})
 				} else {
-					writeFixtureJSON(t, args[2], map[string]string{"CARTULARY_PGTEST_ISOLATION": "exclusive", "CARTULARY_PGTEST_ALLOCATION_REF": "fixture-owner", "CARTULARY_PGTEST_GENERATION": "12345", "CARTULARY_PGTEST_PROVISIONING_DIGEST": pgtest.ProvisioningDigest(), "CARTULARY_PGTEST_TEMPLATE_DIGEST": pgtest.TemplateDigest(pgschema.MustHash()), "CARTULARY_PGTEST_ADMIN_DSN": "private-password", "IGNORE_THIS": "foreign"})
+					writeFixtureJSON(t, args[2], map[string]string{"CARTULARY_PGTEST_ISOLATION": "exclusive", "CARTULARY_PGTEST_ALLOCATION_REF": "fixture-owner", "CARTULARY_PGTEST_GENERATION": "12345", "CARTULARY_PGTEST_PROVISIONING_DIGEST": pgcontract.ProvisioningDigest(), "CARTULARY_PGTEST_TEMPLATE_DIGEST": pgcontract.TemplateDigest(pgschema.MustHash()), "CARTULARY_PGTEST_ADMIN_DSN": "private-password", "IGNORE_THIS": "foreign"})
 				}
 				if variant == "recovery_proof" {
 					status["recovery_files"] = credentialFiles

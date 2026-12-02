@@ -18,13 +18,13 @@ import { executableRepositoryPaths } from "../test-catalog/index.mjs";
 // the checkout's executable source, tracked or not, as the source snapshot
 // holds them, so a verdict never depends on what Git has staged (G122).
 
-// Harness code: the harness tools, its binaries and release evidence, test
-// support and scripts. Product generators (contract, protocol and catalog
+// Harness code: the harness tools, its binaries and release evidence, and
+// test support. Product generators (contract, protocol and catalog
 // generation, OpenAPI tooling, reference-pack modules) own product contracts
 // and run in hermetic copies that hold none of the harness's generated names.
 const scope = [
   "tools/harness", "tools/harnessruntime", "tools/harnessbuild", "tools/testservices", "tools/objectstoreprobe", "tools/sourcecheck",
-  "tools/otel", "tools/release-evidence", "internal/testutil", "scripts",
+  "tools/otel", "tools/release-evidence", "internal/testutil",
 ];
 const goFiles = /\.go$/u;
 const scriptFiles = /\.(?:[cm]?js|[cm]?ts|tsx)$/u;
@@ -85,18 +85,32 @@ export function scriptStrings(ts, file, source) {
 // schema_id; a registry call whose schema is an imported validator's
 // schemaID, directly or through a constant, names a validator the module
 // already holds. The contract facade that re-exported the registry is gone.
+//
+// A helper that takes a schema ID and validates through the registry hides
+// the same thing one call away: its caller holds the validator and hands over
+// only the ID. So a call that passes an imported validator's schemaID to a
+// function that validates by ID with that parameter is refused as well,
+// whether the function calls the registry itself or passes the parameter on
+// to one that does. Such a helper takes the validator; a helper whose callers
+// read the ID from data keeps its ID parameter.
 const registryCalls = new Set(["validateSchemaSync", "validateSchema"]);
 const facadePath = "tools/harness/contract/index.mjs";
 
 /**
  * A script's string tokens, and its findings against the validation style:
  * an import of the deleted facade, and a registry call on a validator's own
- * schemaID.
+ * schemaID. For the forwarding rule, which crosses scripts, it also reports
+ * the functions the script declares (`functions`), the parameters they hand
+ * to the registry (`validates`) or to another function (`forwards`), and the
+ * calls that pass a validator's schemaID (`passes`). A parameter or argument
+ * is named by its slot: its position, or position and property where an
+ * object is destructured or written out, as in "2" and "0.schemaID".
  */
 export function scanScript(ts, file, source) {
   const kind = /\.(?:[cm]?ts|tsx)$/u.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const strings = [], style = [];
+  const functions = new Set(), validates = [], forwards = [], passes = [];
   const line = (node) => parsed.getLineAndCharacterOfPosition(node.getStart(parsed)).line + 1;
   const validators = new Set(), constants = new Map();
   for (const statement of parsed.statements) {
@@ -116,20 +130,105 @@ export function scanScript(ts, file, source) {
     ts.forEachChild(node, declare);
   };
   declare(parsed);
-  const visit = (node) => {
+  const validatorOf = (node) => validatorID(node) ?? (ts.isIdentifier(node) ? constants.get(node.text) ?? null : null);
+  // The name a function is called by: its own, or the variable it is bound to.
+  const calledAs = (node) => {
+    if (ts.isFunctionDeclaration(node)) return node.name?.text ?? null;
+    const named = (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && ts.isVariableDeclaration(node.parent);
+    return named && ts.isIdentifier(node.parent.name) ? node.parent.name.text : null;
+  };
+  const boundNames = (name) => ts.isIdentifier(name) ? [name.text]
+    : (name.elements ?? []).flatMap((element) => ts.isOmittedExpression(element) ? [] : boundNames(element.name));
+  const parameterSlots = (node) => node.parameters.flatMap((parameter, index) => {
+    if (parameter.dotDotDotToken) return [];
+    if (ts.isIdentifier(parameter.name)) return [[parameter.name.text, String(index)]];
+    if (!ts.isObjectBindingPattern(parameter.name)) return [];
+    return parameter.name.elements.flatMap((element) => {
+      const property = element.propertyName ?? element.name;
+      return !element.dotDotDotToken && ts.isIdentifier(element.name) && ts.isIdentifier(property) ? [[element.name.text, `${index}.${property.text}`]] : [];
+    });
+  });
+  const argumentSlots = (call) => call.arguments.flatMap((argument, index) => {
+    if (!ts.isObjectLiteralExpression(argument)) return [[String(index), argument]];
+    return argument.properties.flatMap((property) => {
+      if (ts.isShorthandPropertyAssignment(property)) return [[`${index}.${property.name.text}`, property.name]];
+      return ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) ? [[`${index}.${property.name.text}`, property.initializer]] : [];
+    });
+  });
+  // `parameters` holds the parameters in scope by name: the function and slot
+  // of one a named function declares, null for any other.
+  const visit = (node, parameters) => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) ||
       ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       strings.push({ offset: node.getStart(parsed), text: node.getText(parsed) });
     }
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && registryCalls.has(node.expression.text) && node.arguments.length) {
-      const [id] = node.arguments;
-      const validator = validatorID(id) ?? (ts.isIdentifier(id) ? constants.get(id.text) : null);
-      if (validator) style.push({ line: line(node), finding: `validates by ID with ${validator}'s own schemaID; call assertSchema(${validator}, value)` });
+    let inner = parameters;
+    if (ts.isFunctionLike(node) && node.parameters) {
+      const name = calledAs(node);
+      if (name) functions.add(name);
+      inner = new Map(parameters);
+      for (const parameter of node.parameters) for (const local of boundNames(parameter.name)) inner.set(local, null);
+      if (name) for (const [local, slot] of parameterSlots(node)) inner.set(local, { name, slot });
     }
-    ts.forEachChild(node, visit);
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.arguments.length) {
+      const callee = node.expression.text;
+      if (registryCalls.has(callee)) {
+        const [id] = node.arguments;
+        const validator = validatorOf(id);
+        if (validator) style.push({ line: line(node), finding: `validates by ID with ${validator}'s own schemaID; call assertSchema(${validator}, value)` });
+        else if (ts.isIdentifier(id) && parameters.get(id.text)) validates.push(parameters.get(id.text));
+      } else {
+        for (const [slot, value] of argumentSlots(node)) {
+          if (ts.isIdentifier(value) && parameters.has(value.text)) {
+            if (parameters.get(value.text)) forwards.push({ ...parameters.get(value.text), to: callee, toSlot: slot });
+          } else if (validatorOf(value)) {
+            passes.push({ line: line(node), to: callee, slot, validator: validatorOf(value) });
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, inner));
   };
-  visit(parsed);
-  return { strings, style };
+  visit(parsed, new Map());
+  return { strings, style, functions, validates, forwards, passes };
+}
+
+/**
+ * The functions that validate by ID, as name → script → slots, from the
+ * scanned scripts: those that hand a parameter to the registry, and those
+ * that pass a parameter on to one of them.
+ */
+function functionsValidatingByID(scans) {
+  const helpers = new Map();
+  const add = (file, name, slot) => {
+    if (!helpers.has(name)) helpers.set(name, new Map());
+    if (!helpers.get(name).has(file)) helpers.get(name).set(file, new Set());
+    const slots = helpers.get(name).get(file);
+    if (slots.has(slot)) return false;
+    slots.add(slot);
+    return true;
+  };
+  for (const [file, scan] of scans) for (const { name, slot } of scan.validates) add(file, name, slot);
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const [file, scan] of scans) {
+      for (const { name, slot, to, toSlot } of scan.forwards) {
+        if (slotsValidatingByID(helpers, scan, file, to).has(toSlot) && add(file, name, slot)) grown = true;
+      }
+    }
+  }
+  return helpers;
+}
+
+/**
+ * The slots at which `name`, as the scanned script `file` calls it, validates
+ * by ID. A script's own function of that name is the one it calls; any other
+ * name is matched against every scanned function of that name.
+ */
+function slotsValidatingByID(helpers, scan, file, name) {
+  const scripts = helpers.get(name) ?? new Map();
+  if (scan.functions.has(name)) return scripts.get(file) ?? new Set();
+  return new Set([...scripts.values()].flatMap((slots) => [...slots]));
 }
 
 /**
@@ -172,12 +271,33 @@ export function findSchemaIdentifierLiterals(root, { files = null } = {}) {
 export function findValidationStyleViolations(root, { files = null } = {}) {
   const generated = generatedPaths(root);
   const ts = createRequire(import.meta.url)("typescript");
-  const findings = [];
+  const sources = new Map();
   for (const file of files ?? executableRepositoryPaths(root, { includes: scope, untracked: true })) {
     if (generated(file) || file.includes("/testdata/") || !scriptFiles.test(file)) continue;
-    const source = readFileSync(path.join(root, file), "utf8");
-    if (!/validateSchema|index\.mjs/u.test(source)) continue;
-    for (const { line, finding } of scanScript(ts, file, source).style) findings.push(`${file}:${line} ${finding}`);
+    sources.set(file, readFileSync(path.join(root, file), "utf8"));
+  }
+  // A script can break the style only where it names the registry, the
+  // facade, or a function that validates by ID. Those functions are found as
+  // scripts are scanned, so scanning repeats until no unscanned script names
+  // one that is new.
+  const scans = new Map();
+  let helpers = new Map();
+  for (let names = ["validateSchema", "index.mjs"]; names.length > 0;) {
+    for (const [file, source] of sources) {
+      if (!scans.has(file) && names.some((name) => source.includes(name))) scans.set(file, scanScript(ts, file, source));
+    }
+    const known = helpers;
+    helpers = functionsValidatingByID(scans);
+    names = [...helpers.keys()].filter((name) => !known.has(name));
+  }
+  const findings = [];
+  for (const file of sources.keys()) {
+    const scan = scans.get(file);
+    if (!scan) continue;
+    const forwarded = scan.passes.filter(({ to, slot }) => slotsValidatingByID(helpers, scan, file, to).has(slot)).map(({ line, to, validator }) => ({
+      line, finding: `passes ${validator}'s own schemaID to ${to}, which validates by ID; pass ${validator} and call assertSchema(${validator}, value)`,
+    }));
+    for (const { line, finding } of [...scan.style, ...forwarded].sort((a, b) => a.line - b.line)) findings.push(`${file}:${line} ${finding}`);
   }
   return findings;
 }

@@ -1,19 +1,19 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { fixtureDigest, validateLargeGridTraffic } from "./large-grid.mjs";
 import validatePerformanceLargeGridContract from "../../contract/generated/schema-validators/validateCartularyPerformanceLargeGridContract.cjs";
 import validatePerformancePasteContract from "../../contract/generated/schema-validators/validateCartularyPerformancePasteContract.cjs";
 
 export function validateTimelinePasteObservation(root, profile, observation) {
-  const read = (file, schema) => {
+  const read = (file, validate) => {
     const value = parseStrictJSON(readFileSync(path.join(root, file), "utf8"), file);
-    validateSchemaSync(schema, value);
+    assertSchema(validate, value);
     return value;
   };
-  const contract = read("contracts/performance/ac003.v2.json", validatePerformancePasteContract.schemaID);
-  const shared = read("contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract.schemaID);
+  const contract = read("contracts/performance/ac003.v2.json", validatePerformancePasteContract);
+  const shared = read("contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract);
   if (observation.fixture_profile_id !== profile.fixture_profile_id ||
       contract.fixture_contract_id !== shared.contract_id ||
       observation.criterion_id !== contract.criterion_id || observation.predicate_id !== contract.predicate_id ||

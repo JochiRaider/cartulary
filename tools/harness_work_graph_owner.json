@@ -810,7 +810,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_profile": "repository_scan",
+      "cache_profile": "frontend_analysis",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -820,7 +820,7 @@
       "needs": [
         "harness.frontend_install"
       ],
-      "cache_profile": "repository_scan",
+      "cache_profile": "frontend_analysis",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1092,7 +1092,7 @@
       "needs": [
         "harness.build_web"
       ],
-      "cache_profile": "repository_scan",
+      "cache_profile": "frontend_analysis",
       "estimated_work_ms": 1000,
       "resource_profile_id": "io_heavy",
       "service_dependencies": [],
@@ -1138,11 +1138,20 @@
     },
     "harness.package_release": {
       "needs": [
-        "harness.build_report_renderer",
-        "harness.deployable_shape",
+        "harness.build_application_image",
         "harness.syft_toolchain"
       ],
       "estimated_work_ms": 120000,
+      "resource_profile_id": "package_qualification",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    "harness.build_application_image": {
+      "needs": [
+        "harness.build_report_renderer",
+        "harness.deployable_shape"
+      ],
+      "estimated_work_ms": 30000,
       "resource_profile_id": "package_qualification",
       "service_dependencies": [],
       "postgres_isolation": "none"
@@ -1661,7 +1670,7 @@
       "needs": [
         "harness.sourcecheck_build"
       ],
-      "cache_profile": "repository_scan",
+      "cache_profile": "go_analysis",
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -1689,7 +1698,7 @@
       "needs": [
         "harness.toolchain_drift"
       ],
-      "cache_profile": "repository_scan",
+      "cache_profile": "go_analysis",
       "estimated_work_ms": 10000,
       "resource_profile_id": "standard",
       "service_dependencies": [],
@@ -3451,6 +3460,29 @@
         "test_target": "self",
         "success_summary": true,
         "graph_entry": true
+      },
+      "kind": "artifact"
+    },
+    "harness.build_application_image": {
+      "report_key": "application-image",
+      "execution": {
+        "prerequisites": [
+          "$(MIGRATE_BIN)",
+          "$(NODE_BIN)",
+          "$(OPERATOR_BIN)",
+          "$(REPORT_RENDERER_RECEIPT)",
+          "$(SERVER_BIN)"
+        ],
+        "type": "step_command",
+        "mode": "run_step",
+        "step_label": "application-image",
+        "command": [
+          "$(NODE_BIN)",
+          "./tools/release-evidence/package-release.mjs",
+          "image"
+        ],
+        "test_target": "self",
+        "success_summary": true
       },
       "kind": "artifact"
     },

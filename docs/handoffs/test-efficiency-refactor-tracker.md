@@ -1,12 +1,12 @@
 # Test Execution Efficiency Remediation Plan
 
-**Status.** Active remediation tracker, last updated 2026-11-30. Phases 1 to 9 are closed and handed off. Phase 8's work is commit `f67cebedb`; Phase 9 ([Section 18](#18-phase-9-plan--boundary-coverage-diagnosis-and-web-closures)) is validated and handed off in 18.17, and its work is commit `c140d8180`. Of the plan's steps, P9-6 stopped at its gate (18.15): the owner chose the root fix for G111 (18.16) over the workspace split, which stays open with G109 and G110. Phase 10 ([Section 19](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact)) was approved by the owner on 2026-11-29, with the direction to carry every step through validation and handoff: it plans one reuse rule for every unit kind, one home for each harness fact, and reusable browser cohorts, Vitest files and analysis verdicts behind measured gates. P10-0 to P10-7 and P10-10 are done (19.8 to 19.15, 19.17), P10-8 stopped at its gate (19.9), was reopened by the owner and is done with Go rows included (19.20, 19.21), and P10-9 stopped at its spike (19.16); the phase is validated and handed off in 19.17, and the owner committed it as `2c556b814`. A review after the handoff (19.18) found two cache-key defects, G122 and G123, and residuals; the defects (19.18), the residuals (19.19) and P10-8 (19.21: records per item, each Vitest file held to its own closure) are uncommitted over `2c556b814`; Phase 11 ([Section 20](#20-phase-11-plan--item-reuse-residuals-and-a-version-neutral-vitest-boundary)), approved and done on 2026-11-30, closes 19.21's residuals (G125 to G129) and moves Vitest to 5.1.2 behind one adapter; it is uncommitted too (20.16). Phase 12 ([Section 21](#21-phase-12-plan--validation-reach-keys-every-change-pays-browser-cohorts-and-the-pinned-environment)), approved and done on 2026-11-30, adds the affected set (`make test-affected`), one builder per document family, the pinned Go environment for direct entries (G124), a reusable reference-pack runtime check, catalog routes in place of product tests' catalog reads, services keyed by their client packages and browser rows from the plan; G132 stopped at its gate; G116's reusable browser cohorts, after the owner moved the stack's process proofs to the broker, are done (21.20); it is uncommitted too (21.19, 21.20). `check` runs in about 430 s, `ci` in about 1,165 s, an unchanged `check` in 30 s and an unchanged `ci` in 133 s ([Section 3](#3-principles-and-targets)).
+**Status.** Active remediation tracker, last updated 2026-12-01. Phases 1 to 9 are closed and handed off. Phase 8's work is commit `f67cebedb`; Phase 9 ([Section 18](#18-phase-9-plan--boundary-coverage-diagnosis-and-web-closures)) is validated and handed off in 18.17, and its work is commit `c140d8180`. Of the plan's steps, P9-6 stopped at its gate (18.15): the owner chose the root fix for G111 (18.16) over the workspace split, which stayed open with G109 and G110 until Phase 10 closed all three (G109 in 19.8, G110 in 19.13, the split's gap G105 by G115 in 19.21). Phase 10 ([Section 19](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact)) was approved by the owner on 2026-11-29, with the direction to carry every step through validation and handoff: it plans one reuse rule for every unit kind, one home for each harness fact, and reusable browser cohorts, Vitest files and analysis verdicts behind measured gates. P10-0 to P10-7 and P10-10 are done (19.8 to 19.15, 19.17), P10-8 stopped at its gate (19.9), was reopened by the owner and is done with Go rows included (19.20, 19.21), and P10-9 stopped at its spike (19.16); the phase is validated and handed off in 19.17, and the owner committed it as `2c556b814`. A review after the handoff (19.18) found two cache-key defects, G122 and G123, and residuals; the defects (19.18), the residuals (19.19) and P10-8 (19.21: records per item, each Vitest file held to its own closure) followed; Phase 11 ([Section 20](#20-phase-11-plan--item-reuse-residuals-and-a-version-neutral-vitest-boundary)), approved and done on 2026-11-30, closes 19.21's residuals (G125 to G129) and moves Vitest to 5.1.2 behind one adapter (20.16). Phase 12 ([Section 21](#21-phase-12-plan--validation-reach-keys-every-change-pays-browser-cohorts-and-the-pinned-environment)), approved and done on 2026-11-30, adds the affected set (`make test-affected`), one builder per document family, the pinned Go environment for direct entries (G124), a reusable reference-pack runtime check, catalog routes in place of product tests' catalog reads, services keyed by their client packages and browser rows from the plan; G132 stopped at its gate; G116's reusable browser cohorts, after the owner moved the stack's process proofs to the broker, are done (21.20). The owner committed 19.18 to 21.20 as `a5956a4db` on 2026-11-30 (22.9). Phase 13 ([Section 22](#22-phase-13-plan--closing-the-open-list)), approved on 2026-11-30, validated and handed off on 2026-12-01 (22.24) and uncommitted over `a5956a4db`, closes Phase 12's open list: service fixtures split by role (G133 part 3), whole-snapshot units that state what they read (G132), the probes, and the residuals earlier handoffs recorded (G134 to G139); three levers found while planning are recorded, not scheduled (G140 to G142), with what the work found (G143 to G147). The owner confirmed the two gated steps on 2026-12-01 (22.25): the temporary directories are removed (G139, D116) and bootstrap ran for real, a cold module cache included (G138, D117). That run found the launcher's own Go command outside the pinned environment (G148), and the scratch worktree it ran in found an import fixture that fails on any fresh checkout (G149); both are fixed. The owner decided D113 the same day: `lint CHECK=scripts` now lints the JavaScript under `tools/`, and the 273 findings of its first run are settled (G145, 22.26). A review of this record against the tree, also on 2026-12-01 (22.27), corrected its stale statements and closed four small residuals (G150 to G153). `check` runs in about 430 s, `ci` in about 1,145 s, an unchanged `check` in 30 s and an unchanged `ci` in 122 s ([Section 3](#3-principles-and-targets)).
 
 **Phase 4–7 history.** The Go-planned `check` ran at 593–626 s graph wall from 2026-11-24 (1,341 s at the 2026-11-22 baseline). The release redesign took quiet measurement out of `ci`, which then ran in 1,618–1,735 s (3,279 s in `ws1-ci01`). Phase 4 ([Section 13](#13-phase-4-plan--daily-check-and-ci)) targeted the two everyday commands, `check` and `ci`, and the stability of `ci`, which had passed 3 of its last 11 runs. Phase 5 (Section 14) flattened the catalog and thinned Make. Phase 6 ([Section 15](#15-phase-6-plan--phase-5-residuals)) removed Phase 5's residuals (15.11). Phase 7 ([Section 16](#16-phase-7-plan--run-root-size-and-wall-time-margin), D35 to D53) cut run roots and wall time: P7-0 to P7-4 and G62 (16.6 to 16.12), the P7-5 replan (16.13), P7-5b to P7-5d (16.14 to 16.18), P7-5e closed without a change, P7-5f kept four browser lanes and three-token browser claims, P7-5g closed with G70 (16.19), and P7-6 validated the phase and fixed G71, G72 and G74 (16.20).
 
 **Phase 1–3 history (2026-11-23).** All phase-1 work is committed. Phase 2 ([Section 12](#12-phase-2-plan--check-wall-clock)) landed G7 and G6; G6 brought the `check` graph wall from 1,022–1,157 s to under 900 s. In G17 (phase 3), G17b and G17c landed, G17a was not adopted, and disk stall was identified as the contention the failing tests hit. G17f withdrew A17 and added A18 (WAL compression, −22% container writes), and G17g bounded test-side waits by the test deadline. G17 is closed. G27 (heavy-row test work) is done: graph wall 800–840 s, the best recorded. G28 measured the disk flushes and, with owner-approved options A (session slides persist at most once a minute on every route) and C (Go test temp work in RAM), cut heavy work 14–27% and brought the graph wall to 702–710 s, the best recorded. The run now ends with a late-starting Vitest cohort (G29). `make distclean` on 2026-11-22 deleted every retained run, so the run IDs in Section 11 before that date are a record, not retrievable evidence.
 
-The latest plan is [Section 19](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact), validated and handed off in 19.17, reviewed in 19.18, its residuals fixed in 19.19, and P10-8 reopened (19.20) and done with Go rows included (19.21, uncommitted); [Section 20](#20-phase-11-plan--item-reuse-residuals-and-a-version-neutral-vitest-boundary) is Phase 11, approved on 2026-11-30, done and handed off in 20.16 (uncommitted); [Section 21](#21-phase-12-plan--validation-reach-keys-every-change-pays-browser-cohorts-and-the-pinned-environment) is Phase 12, approved on 2026-11-30 and in progress; [Section 18](#18-phase-9-plan--boundary-coverage-diagnosis-and-web-closures) is the previous completed plan, and Sections 12 to 17 keep the records of Phases 2 to 8. Original framing: this document authorizes no implementation by itself.
+The latest plan is [Section 23](#23-phase-14-plan--the-same-component-runs-the-same-way), Phase 14, approved on 2026-12-01 and in progress (23.9): the same component runs the same way on every run. [Section 22](#22-phase-13-plan--closing-the-open-list) is Phase 13, approved on 2026-11-30, validated and handed off in 22.24 (uncommitted). [Section 21](#21-phase-12-plan--validation-reach-keys-every-change-pays-browser-cohorts-and-the-pinned-environment) is Phase 12, done and handed off in 21.19 and 21.20; [Section 20](#20-phase-11-plan--item-reuse-residuals-and-a-version-neutral-vitest-boundary) is Phase 11, handed off in 20.16; [Section 19](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact) is Phase 10, handed off in 19.17, reviewed in 19.18, with its residuals in 19.19 and P10-8 in 19.21. All three are committed (`2c556b814`, `a5956a4db`). Sections 12 to 18 keep the records of Phases 2 to 9. Original framing: this document authorizes no implementation by itself.
 Each specification amendment in [Section 8](#8-specification-amendment-ledger) needs
 owner approval before its workstream starts. Workstream 0 is the only work that
 needs no new decision.
@@ -67,25 +67,30 @@ was refreshed on 2026-11-30 from the Phase 10 validation (19.17): the paired
 `release-check` (`p10-10-release01`) on the Phase 10 tree, uncommitted over
 `c140d8180`, and four probes through `make cache-probe`, one per invocation.
 Phase 12's validation (21.19) adds one cold `check`, three probes, one `ci`
-with the cache off and one `release-check` on the Phase 12 tree. Single runs vary by
+with the cache off and one `release-check` on the Phase 12 tree. Those trees are
+commit `a5956a4db` (22.9). Phase 13's validation (22.24) adds one cold `check`, one cold
+`ci`, one `release-check` and the probes of both commands on the Phase 13 tree,
+uncommitted over `a5956a4db`. Phase 14's validation (23.20) adds two cold `check`
+runs, one cold `ci`, the probes of both commands and two `release-check` runs on
+the Phase 14 tree, uncommitted over the same commit. Single runs vary by
 about ±30 s for `check` and ±60 s for `ci`; compare treatments with two
 repetitions each.
 
-| Metric | Current (2026-11-30, Phase 10; Phase 12 where stated) | Target |
+| Metric | Current (newest first: Phase 14 on 2026-12-01 where its cell names it, then Phases 13, 12 and 10) | Target |
 | --- | ---: | ---: |
-| `check` graph wall, all units run | 427.6 s, 386 units and 1,904 rows, cold (`p12-11-check-cold`); 428 s and 429 s, 1,905 rows (`p10-10-check01`, `-check02`); 431 s and 434 s in Phase 9 | ≤ 500 s (met) |
-| `check` graph wall after a change, by class (normal cache mode; D55) | Phase 12 (`p12-11-probe-*`, 21.19): unchanged **30.2 s** (nothing re-run, 355 eligible); leaf 167.2 s (42 units, 95 items); web leaf 141.8 s (32 units, 46 items). Unchanged after P12-4 (21.13): 30.4 s (355 hits). Measured by `make cache-probe` (`p10-10-probe-*`): unchanged 44.8 s (354 hits); leaf-module change 163 s (41 misses); hub-module change 383 s (166 misses); web-leaf change 140 s (38 misses); after P10-8 (19.21) unchanged 50.2 s (nothing re-run; the G120 operation ran 4.6 s longer) and web leaf 145.8 s (37 re-ran; 23 Vitest files instead of 412); after Phase 11 (20.16, Vitest 5.1.2) unchanged 49.0 s and web leaf 146.2 s (37 units, 67 items); tooling-only change not run (its file holds the phase's uncommitted work). Phase 9: 62 s, 169 s, 390 s and 63 s | A leaf-module change and the median change-set ≤ 300 s (met); a hub-module change ≤ a full `check` (accepted, G78; met); unchanged ≤ 40 s (met: 30.4 s after P12-4) |
+| `check` graph wall, all units run | Phase 14: 423.7 and 425.5 s, 387 units and 1,907 rows, cold (`p14-11b-check-cold`, `-2`; 23.20). 431.6 s, 387 units and 1,907 rows, cold (`p13-15-check-cold`); 427.6 s, 386 units and 1,904 rows, cold (`p12-11-check-cold`); 428 s and 429 s, 1,905 rows (`p10-10-check01`, `-check02`); 431 s and 434 s in Phase 9 | ≤ 500 s (met) |
+| `check` graph wall after a change, by class (normal cache mode; D55) | Phase 14 (`p14-11b-probes`, 23.20): unchanged **18.9 s** (18.9 to 19.2 s over five runs; nothing re-run, 356 eligible); leaf 151.4 s (36 units, 90 items); hub 379.2 s (162 units, 830 items); tooling 67.0 s (23 units); web leaf 132.0 s (31 units, 61 items). Phase 13 (`p13-15b-probe`, 22.24): unchanged **30.5 s** (nothing re-run, 356 eligible); leaf 165.1 s (37 units, 91 items); hub 388.6 s (163 units, 831 items); tooling 75.7 s (24 units; the planner's row ends it, G143); web leaf 142.1 s (31 units, 61 items). Each probe's line now names its run (G147): figures of Phases 9 to 12 could replay an earlier probe of the same file where a key had not changed, and so under-count. Phase 13 baseline on `a5956a4db` (`p13-1-probe`, 22.10): unchanged **30.9 s** (nothing re-run, 355 eligible); leaf 166.9 s (42 units, 95 items); hub 392.0 s (167 units, 834 items); tooling 78.6 s (30 units, 30 items); web leaf 142.7 s (38 units, 68 items). Phase 12 (`p12-11-probe-*`, 21.19): unchanged **30.2 s** (nothing re-run, 355 eligible); leaf 167.2 s (42 units, 95 items); web leaf 141.8 s (32 units, 46 items). Unchanged after P12-4 (21.13): 30.4 s (355 hits). Measured by `make cache-probe` (`p10-10-probe-*`): unchanged 44.8 s (354 hits); leaf-module change 163 s (41 misses); hub-module change 383 s (166 misses); web-leaf change 140 s (38 misses); after P10-8 (19.21) unchanged 50.2 s (nothing re-run; the G120 operation ran 4.6 s longer) and web leaf 145.8 s (37 re-ran; 23 Vitest files instead of 412); after Phase 11 (20.16, Vitest 5.1.2) unchanged 49.0 s and web leaf 146.2 s (37 units, 67 items); tooling-only change not run (its file holds the phase's uncommitted work). Phase 9: 62 s, 169 s, 390 s and 63 s | A leaf-module change and the median change-set ≤ 300 s (met); a hub-module change ≤ a full `check` (accepted, G78; met); unchanged ≤ 40 s (met: 30.5 s in Phase 13; 30.4 s after P12-4) |
 | Change-set distribution (`make cache-impact WINDOW=100`, the commits that hold the last 100 product change-sets; D55, D88) | Restated on 2026-11-30 under classes by owned source (19.19), and counted by item after P10-8 (19.21): 295 commits hold the last 100 product change-sets; 110 are the harness's and 85 reach no unit. Over the 100 product change-sets the median re-runs 4,075 s of estimated work and the 90th percentile 5,449 s (4,099 s and 5,580 s by unit); their Vitest share is a median of 4 s and a mean of 182 s; the median and 90th percentile longest unit are 199 s. Over all 295: 4 invalidate every eligible unit, the median re-runs 519 s and the 90th percentile 5,231 s. Over 300 product change-sets (563 commits): median 1,429 s, 90th percentile 5,443 s, median longest 166 s. Recent product change-sets are mostly broad commits that also change test support product owners select, so their median is high; the reach-based figure of 19.9 (819 s over 153 commits) counted harness change-sets as product | At most 10 of 150 invalidate every unit after P8-3 (G40; met) |
-| `ci` graph wall | 1,169.2 s cold, 519 units and 2,660 rows (`g116y-ci-cold`); unchanged in normal cache mode **133.1 s** (`g116y-ci-unchanged`, 21.20); 1,163.6 s cache off (`p12-11-ci01`); 1,180 s, 2,661 rows (`p10-10-ci01`); 1,175 s in Phase 11 (`p11-ci01`); 1,186 s in Phase 9 | ≤ 1,450 s after the component work (met); ≤ 1,200 s after G31 (met); unchanged `ci` in normal cache mode ≤ 180 s (met: 133.1 s, G116, 21.20) |
-| `ci` pass rate | 1 of 1 in Phase 12 (`p12-11-ci01`), at the first attempt. 1 of 1 in P10-10, at the first attempt. Phase 11's `p11-ci01` failed one row, a `ci`-only test fixture that P10-8 left without plan v14's `items` (20.16); fixed and the row passed alone | No load-dependent failure in the phase's validation runs; every failure diagnosable from its first occurrence (met) |
-| `check` pass rate | 15 of 15 in Phase 10: `p10-6-check01`, the P10-7 probes' four, the P10-10 pair and the eight P10-10 probe runs. Every failed step run of the phase was a defect of that step, found and fixed on a segment (19.14, 19.15) | No load-dependent failure (met) |
-| `release-check` | 426.2 s, all 7 release rows and the SeaweedFS gate (`p12-11-release01`); 418 s (`p10-10-release01`); 447 s in Phase 11 (`p11-release01`); 435 s in Phase 9 | Met |
+| `ci` graph wall | Phase 14: 1,167.5 s cold, 521 units and 2,664 rows (`p14-11b-ci-cold`, 23.20); by `make cache-probe TARGET=ci`: unchanged **112.3 s** (nothing re-run, 448 eligible) and 197.4 s after a browser-spec change (34 units). 1,145.1 s cold, 521 units and 2,664 rows (`p13-15-ci-cold`); by `make cache-probe TARGET=ci` (`p13-15b-ciprobe`, 22.24): unchanged **121.6 s** (nothing re-run, 448 eligible) and 205.6 s after a browser-spec change (34 units, six of them cohorts). 1,169.2 s cold, 519 units and 2,660 rows (`g116y-ci-cold`); unchanged in normal cache mode **133.1 s** (`g116y-ci-unchanged`, 21.20); 1,163.6 s cache off (`p12-11-ci01`); 1,180 s, 2,661 rows (`p10-10-ci01`); 1,175 s in Phase 11 (`p11-ci01`); 1,186 s in Phase 9 | ≤ 1,450 s after the component work (met); ≤ 1,200 s after G31 (met); unchanged `ci` in normal cache mode ≤ 180 s (met: 121.6 s in Phase 13; 133.1 s, G116, 21.20) |
+| `ci` pass rate | Phase 14: 4 of 4, the cold `ci` and the three runs of its probes, each at its first attempt (23.20). Phase 13: the cold `ci` passed at its first attempt; of the seven `ci` runs the probes made, one failed (`p13-15-ciprobe.spec_leaf`), on a probe test that refused its own line (fixed) and on one load-dependent harness test that passes ten repeats under load (G146). 1 of 1 in Phase 12 (`p12-11-ci01`), at the first attempt. 1 of 1 in P10-10, at the first attempt. Phase 11's `p11-ci01` failed one row, a `ci`-only test fixture that P10-8 left without plan v14's `items` (20.16); fixed and the row passed alone | No load-dependent failure in the phase's validation runs; every failure diagnosable from its first occurrence (met) |
+| `check` pass rate | 23 of 23 in Phase 14's validation: three cold runs and twenty by the probes, seven of them beside another session's run (23.20). 19 of 19 in Phase 13: the cold `check` and the eighteen probe runs. Every failed step run of the phase was a defect of that step, found on a segment. 15 of 15 in Phase 10: `p10-6-check01`, the P10-7 probes' four, the P10-10 pair and the eight P10-10 probe runs. Every failed step run of the phase was a defect of that step, found and fixed on a segment (19.14, 19.15) | No load-dependent failure (met) |
+| `release-check` | Phase 14: 462.7 s with the application image reused and 501.8 s with it built, 27 units (`p14-11b-release-b`, `-a`; 23.20); 446.1 and 491.4 s in the drift pair (23.17). The smokes bound it and are slower than in Phase 13 (the reference-pack smoke 380 to 396 s, 344 to 356 s then); why is open (23.17). 442.9 s, 26 units (`rv-release2`, 2026-12-01: the tree with G148, G149, 22.26's lint pass and G150 to G153); 468.7 s in the run before it (`rv-release`), whose packaging unit rebuilt the image's 1.05 GB reporting-runtime layer after a host library upgrade (22.27, G154); 421.7 s, 26 units (`p13-15-release`); 426.2 s, all 7 release rows and the SeaweedFS gate (`p12-11-release01`); 418 s (`p10-10-release01`); 447 s in Phase 11 (`p11-release01`); 435 s in Phase 9 | Met |
 | Cached one-row slice, outer | 0.77 s after P10-8 (median of five warm runs, a Vitest row; 19.21); 0.55 s in Phase 9, the median of six warm runs on 2026-11-29 | ≤ 0.8 s (met) |
-| Post-graph overhead per invocation | Not re-measured in Phase 10; `check` 5 s, `ci` 7 s in Phase 9 (outer minus graph) | ≤ 15 s (met) |
-| Successful run root | Phase 12: 57 MB `check`, 66 MB `ci`, 3.3 MB `release-check`; event logs 3.2 MB and 4.9 MB. Phase 10: 65 MB, 96 MB and 8 MB; 3 MB and 7 MB | ≤ 150 MB `check`, ≤ 200 MB `ci`; event log ≤ 10 MB and ≤ 20 MB (D38; met) |
-| Harness environment registry | Not re-measured; 251 names at P6-4 (15.9) | Only crossing names (met) |
-| Temporary directories leaked per clean run | Not re-measured; 0 at P4-7 | 0 |
-| Retained results | 29.7 GiB in 2,554 roots after the owner-confirmed prune of 2026-11-30, which removed 60 roots (2.1 GiB) for budget; a second preview removes nothing (19.17) | Bounded by an owner-set budget: 14 days, 30 GiB, five newest per target (D59; met) |
+| Post-graph overhead per invocation | `check` 5.9 s, `ci` 7.7 s in Phase 13 (outer minus graph; `p13-15-check-cold`, `p13-15-ci-cold`); 5 s and 7 s in Phase 9 | ≤ 15 s (met) |
+| Successful run root | Phase 14: 57 MB `check`, 76 MB `ci`, 3.4 MB `release-check`; event logs 3.3 MB and 5.6 MB. Phase 13: 73 MB `check` (with basic diagnostics), 76 MB `ci`, 4 MB `release-check`; event logs 3.3 MB and 6.2 MB. Phase 12: 57 MB `check`, 66 MB `ci`, 3.3 MB `release-check`; event logs 3.2 MB and 4.9 MB. Phase 10: 65 MB, 96 MB and 8 MB; 3 MB and 7 MB | ≤ 150 MB `check`, ≤ 200 MB `ci`; event log ≤ 10 MB and ≤ 20 MB (D38; met) |
+| Harness environment registry | 253 role names on 2026-12-01; 251 at P6-4 (15.9) | Only crossing names (met) |
+| Temporary directories leaked per clean run | 0 after Phase 14's runs; the 101 directories a renderer test had left in `/tmp` are removed and their cause fixed (23.15). 0 after the cold `check` and the cold `ci` of Phase 13 (the invocation-scoped base is empty). The 537 entries from before G10 were removed on 2026-12-01 (G139, 22.25): `GO_TMP_DIR` is empty | 0 |
+| Retained results | 37.1 GiB in 3,031 roots on 2026-12-01 (22.27), about 7 GiB over the budget: Phases 11 to 13 added roots and no prune has run since; the prune is the owner's. 29.7 GiB in 2,554 roots after the owner-confirmed prune of 2026-11-30, which removed 60 roots (2.1 GiB) for budget; a second preview removes nothing (19.17) | Bounded by an owner-set budget: 14 days, 30 GiB, five newest per target (D59; met on 2026-11-30, not met on 2026-12-01 until the next prune) |
 
 ## 4. Gap Register
 
@@ -93,8 +98,8 @@ repetitions each.
 | --- | --- | --- | --- | --- |
 | G1 | `gofmt` drift keeps `make check` red at HEAD (resolved in `3bd5875af`) | Implementation | WS0 | Closed |
 | G2 | Heavy-lane default too low (resolved in `6712f0408`) | Specification, implementation, tests | WS0 follow-up | Closed at three lanes: four lanes rejected twice, before and after G6 (Section 12, G2) |
-| G3 | Heavy tests repeat expensive setup; a few oversized rows dominate | Tests, test support | WS3 / W2-2, W2-3 | Closed for phase 2: fixes 1–3 and 2b committed (`500e3bdda`); G3.5, G3.6 and G3.9 measured no gain and were dropped; G3.7 rejected; G3.4 deferred until G17 gives per-subtest timings |
-| G4 | Graph admission ignores physical footprint (head-of-line blocking) | Specification, implementation, tests | WS2 | G4a (host backfill) committed (`500e3bdda`); G4b (graph footprint) deferred: after G5a, host admission no longer blocks `check` |
+| G3 | Heavy tests repeat expensive setup; a few oversized rows dominate | Tests, test support | WS3 / W2-2, W2-3 | Closed for phase 2: fixes 1–3 and 2b committed (`500e3bdda`); G3.5, G3.6 and G3.9 measured no gain and were dropped; G3.7 rejected; G3.4 deferred until G17 gives per-subtest timings, then closed without a change on 2026-11-30 (22.9): G17 retained the timings (REQ-869) and G27 cut the ATT&CK rows it concerned |
+| G4 | Graph admission ignores physical footprint (head-of-line blocking) | Specification, implementation, tests | WS2 | G4a (host backfill) committed (`500e3bdda`); G4b (graph footprint) deferred: after G5a, host admission no longer blocks `check`. Closed on 2026-11-30 (22.9): G30's one admission authority removed the coupling G4b named |
 | G5 | PostgreSQL concurrency emerges from process-slot arithmetic and double-charged lanes | Specification, machine inputs, implementation | WS2 | G5a (process slots from the OS limit) committed (`500e3bdda`); G5b (single lane) reverted |
 | G6 | Exclusive PostgreSQL generation startup and residency cost | Specification, implementation | W2-4 | Done (`b42e9bf20`): seeded generations and harness-assigned identity; `check` graph 887–889 s |
 | G7 | Retained-secret scan costs ~120 s per `check` | Implementation, tests | WS4 / W2-6 | Done (`75b5ffea5`): memoized matcher, 21.7 s → 0.72 s on a full root |
@@ -222,8 +227,36 @@ repetitions each.
 | G129 | A Vitest row selects its tests by a name pattern built on Vitest's name joining | Specification, catalog data, schemas, implementation, tests | Phase 11 planning | **Closed 2026-11-30 (P11-7, D97 changed, 20.14).** The adapter translates a catalog title into the installed version's selection exactly; no catalog migration. Title paths remain the owner's option |
 | G130 | No command computes the rows a change affects; units without a cache profile have no closure, so P11-9's `ci`-only fixture defect was found by `ci`; REQ-675's affected set is unimplemented and the ID is defined twice | Specification, implementation, tests, documentation | Phase 12 planning, from 20.16 | **Closed 2026-11-30 (P12-1, D100, 21.10).** Every unit has a selection closure; `make test-affected` lists a change's affected set and `make test-slice AFFECTED=<check|ci>` runs it; REQ-675's ledger clause is REQ-880 |
 | G131 | Tests build harness documents by hand (157 literals in 54 test files), so a schema field reaches every test that builds that document | Specification, implementation, tests | Phase 12 planning, from 20.16 | **Closed 2026-11-30 (P12-2, D101, 21.11).** Each family is built by hand in one test module at most, enforced by the literal check; 33 families share builders in `test-support/documents.mjs`. A nested document without its own `schema_id` is not covered; P12-1's affected set reaches its tests |
-| G132 | Whole-snapshot keys: 26 units, 169 s of estimated work, re-run on every change-set | Specification, implementation, machine inputs, tests | Phase 12 planning, from the drivers (20.9) | Open: P12-6 stopped at its gate (21.15; median product change-set would save 32.5 s, no probe's critical path) |
-| G133 | Keys hold the test catalog (two product tests), every service's implementation (`service_paths`) and PostgreSQL provisioning code that clients observe only through its contract | Specification, implementation, machine inputs, product tests, tests | Phase 12 planning, from the drivers (20.9) | Parts 1 and 2 closed (P12-5, P12-7; 21.14, 21.16); part 3 closed for the service binary; the `pgtest` split is the owner's call |
+| G132 | Whole-snapshot keys: 26 units, 169 s of estimated work, re-run on every change-set | Specification, implementation, machine inputs, tests | Phase 12 planning, from the drivers (20.9) | Open: P12-6 stopped at its gate (21.15; median product change-set would save 32.5 s, no probe's critical path). Phase 13 takes it up without an item model (D110; P13-2 to P13-5, Section 22). **Closed 2026-11-30 (22.11 to 22.14).** The Go format check runs in 0.6 s; five rows and four operations name what they read; the whole snapshot keys 8 Go rows and 9 operations of `check`, pinned by a planner case; `cache-impact`'s snapshot driver is 117.0 s a product change-set (168.5 s). The seven wide guards stayed at their gate (22.13), and the planner's row is G143 |
+| G133 | Keys hold the test catalog (two product tests), every service's implementation (`service_paths`) and PostgreSQL provisioning code that clients observe only through its contract | Specification, implementation, machine inputs, product tests, tests | Phase 12 planning, from the drivers (20.9) | Parts 1 and 2 closed (P12-5, P12-7; 21.14, 21.16); part 3 closed for the service binary; the `pgtest` split is the owner's call. Decided on 2026-11-30 (D109): a full split by role, `s3test` included. **Closed 2026-12-01 (P13-6 to P13-10, 22.16 to 22.21).** Each service has a contract, a client and a service package; a client's key holds the first two; `pgtest` and `s3test` link no container library |
+| G134 | The record is stale: the tracker says nothing is committed after the owner committed 19.18 to 21.20 as `a5956a4db`; two decisions were never closed on paper; two specification phrases lag the code | Documentation, specification (wording) | Phase 13, P13-0 | **Closed 2026-11-30 (P13-0, 22.9).** |
+| G135 | The everyday metric is partly unmeasured: the tooling probe has not run since Phase 9 and the hub probe since Phase 10; the unchanged `ci` figure is a hand-run, since the probe registry fixes its command to `check` | Implementation, machine inputs, tests, documentation, specification | Phase 13, P13-1 and P13-14 | **Closed 2026-12-01 (22.10, 22.23, 22.24).** The five `check` probes ran on the committed base; `make cache-probe TARGET=ci` measures an unchanged `ci` (121.6 s) and one after a browser-spec change (205.6 s) |
+| G136 | Helpers forward a known schema ID to the registry (about 26 calls), which the style check does not see; G117's residual | Implementation, tests, specification | Phase 13, P13-11 | **Closed 2026-12-01 (P13-11, 22.18).** Fourteen helpers take the validator; the style check refuses a validator's `schemaID` forwarded to a function that validates by ID; 13 modules dropped the registry |
+| G137 | Nested test shapes without a `schema_id` (a plan unit, its cache fact) are built by hand in three and five test modules, outside the literal rule; the trial bump never ran; G131's limit | Tests, specification (wording), validation | Phase 13, P13-12 | **Closed 2026-12-01 (22.22).** A plan's cache fact has shared builders; partial reader stubs are left by design; the probe registry's bump to v3 is the proof a version bump needs no harness code |
+| G138 | `make bootstrap PART=go` under the pinned environment has only a fake-Go test (21.12) | Validation | Phase 13, P13-12 | **Closed** (22.25): real runs in a scratch worktree of the current tree, with the machine's module cache and with an empty one through a caller's proxy; no tracked file differs; `[GO-ENV]` names what is left out. The run found G148 |
+| G139 | 537 temporary directories from before G10, with test TLS keys, remain under `GO_TMP_DIR` (D4's cleanup never ran for them); three Section 3 cells say "not re-measured" | Host hygiene, documentation | Phase 13, P13-13 and P13-15 | **Closed**: Section 3's cells are filled (22.24); the 537 directories were removed on 2026-12-01 after the preview, by an exact list (22.25) |
+| G140 | An unchanged `ci` (133 s) ends on one never-reused test operation, `harness.assurance_release_readiness_evidence` (116 s); 61 operations name no cache profile | Specification, machine inputs, implementation | Not scheduled | Recorded with a gate (D111, 22.8) |
+| G141 | A `check` after a leaf change (167 s) ends on its longest PostgreSQL unit (up to 199 s) under a 225 s packing target that sets bin counts, not a cap | Scheduling, machine inputs | Not scheduled | Recorded with a gate (D111, 22.8) |
+| G142 | Three `module.recovery.browser.*` rows of `ci` stay on the whole snapshot because their spec compiles a Go tool with `go run` | Machine inputs, tests | Not scheduled | Recorded (D111, 22.8) |
+| G143 | The planner's own row (`harness.command_surface.unit.work_graph_planner`, keyed on the whole snapshot, so it re-runs on every change) takes 69 s inside a `check` (24 s estimated, 34 s run directly) and ends every `check` whose other re-run work is short: a tooling change costs 78.6 s against 30.9 s unchanged | Tests, machine inputs | Found in P13-1 | Recorded (22.10); the owner's to schedule |
+| G144 | Browser cohort keys hold the catalog loader (19 modules), the verification contracts and five registries through three import routes from the group runner's entry (`generated-artifacts/execution-topology.mjs`, `readiness/frontend-artifact.mjs`, `test-catalog/validated-context.mjs`), though the runner reads no catalog file (G121). Over the last 300 commits a cohort re-ran in 165.9 on average and would in 154.4 without them; 13 commits re-ran cohorts for that alone | Implementation, tests | Found in P13-2 | Recorded (22.11); the owner's to schedule |
+| G145 | Nothing lints the harness's JavaScript: `harness.lint_scripts` (`make lint CHECK=scripts`) and Biome's `files.includes` both name `scripts/**`, a directory that no longer exists, and 562 `.mjs` modules under `tools/` are outside every lint. The `*-lint-scripts` runs recorded in Phases 10 to 12 checked nothing | Implementation, machine inputs, decision | Found in P13-5 | **Closed** (22.26): the owner chose to point it at `tools/` (D113). The operation lints 560 authored modules on the `frontend_analysis` profile; 139 findings fixed in 77 modules, four rules switched off for `tools/` with their reasons, three uses kept with a reason each |
+| G146 | `TestFixtureBrowserAdapter/dedicated_waiters_yield_idle_stack_pins_under_pressure` (`harness.browser.unit.native_fixtures`) failed once, in a `ci` after a spec-only change, while six browser cohorts were starting: a waiter was told host admission was unsatisfiable (`deficits port_lane=1`) where it should have waited for an idle stack to yield. It passes in the cold `ci` and in ten repeats under mixed load | Implementation, tests | Found in P13-15 | Open, recorded (22.24): a rare load-dependent failure in code Phase 13 did not change |
+| G147 | A probe's edit was the same bytes every time, so a second probe of the same file found the first one's records wherever a key had not changed, and measured a replay. Probe figures of Phases 9 to 12, and the first probes of 22.24, under-count for that reason | Implementation, specification, tests | Found in P13-15 | **Closed 2026-12-01 (22.24).** A probe's line names its run |
+| G148 | The launcher's own Go command was outside the pinned environment: `command-entry.sh` produces the Node runtime with `go run ./tools/harnessbuild` before the entry that pins every later Go command is running, at the start of every target that installs Node on demand (`check` and `ci` among them). A caller's `GOFLAGS`, `GOWORK`, `CGO_ENABLED` or Go environment file reached that build: `-mod=vendor` stops every target, `-mod=mod` lets it rewrite `go.mod` | Implementation, specification, tests | Found by G138's run | **Closed** (22.25, A79): the launcher reads `go_environment` from the toolchain pins and gives it to that command with the caller's network settings; one shared reader of those settings for the launcher and bootstrap's module installation |
+| G149 | `TestWorkbookCSVInterpretationVectors/multiline-unicode` fails on any fresh checkout: the manifest pins the fixture's CRLF bytes, `.gitattributes` had no `-text` rule for `fixtures/import-preservation/v1`, so the blob is LF, and the main checkout passed on a working copy written before the rule | Product fixture, repository attributes | Found by G138's scratch worktree | **Closed** (22.25): the directory's `.csv` files are `-text`; the commit records the CRLF bytes, and a checkout of that blob passes the test |
+| G150 | A caller's `GOSUMDB` set only in the Go environment file was lost under the pinned `GOENV=off`: the shared list of the caller's network settings (22.25) left it out, so bootstrap's module installation and the launcher's Node producer asked the default checksum database where the caller had turned it off or named another | Specification, implementation, tests | Recorded in 22.25; taken up by the review of 22.27 | **Closed** (22.27, A80): the list holds `GOSUMDB` and equals the Go network names the environment registry inherits |
+| G151 | The scripts lint (22.26) covered `.mjs` and `.cjs` only: the ten TypeScript modules under `tools/harness` (three `.mts` fixture modules, seven `.d.mts` declarations) were in no Biome scope | Machine inputs, implementation | Found by the review of 22.27 | **Closed** (22.27): `biome.json` includes `tools/**/*.mts`; one finding fixed; the lint checks 570 files |
+| G152 | `fixtures/network-flow/NF-FIX-005-csv-parser-edges/source` holds two digest-pinned CSV files with CR bytes and had no `-text` rule: a fresh checkout is right only because Git guesses one binary and keeps the other's committed CRLF. The per-directory rules had missed a directory for the second time (G149) | Repository attributes | Found by the review of 22.27 | **Closed** (22.27): `fixtures/**/*.csv` and `fixtures/**/*.tsv` are `-text` by one rule, in place of five per-directory rules; no file's bytes or status changed |
+| G153 | Dead references to the retired `scripts` directory: an input root of four cache profiles, and a scope entry of the schema-ID literal check with its sentence in the specification | Machine inputs, implementation, specification (wording) | Recorded in 22.26; taken up by the review of 22.27 | **Closed** (22.27, A80): removed. The cleanup-protection entry in `harness-contract.mjs` stays: it is a refusal, not an input, and the module is in every browser cohort's key |
+| G154 | The application image copies the 1.05 GB reporting runtime after the three binaries (`deploy/mvp/Containerfile`), so Docker rebuilds that layer whenever a binary changes, although the runtime did not: about 20 to 30 s of `release-check`. Of the six slow packaging runs among the twelve retained, three rebuilt it for a changed binary alone (2026-11-28 and twice on 2026-11-29), one for a binary and the installation together (2026-11-27), and two for a changed installation alone (the lockfile on 2026-11-30, a host library on 2026-12-01) | Product packaging (the image's layer order), release evidence | Found by the trace of 22.27; Phase 14, P14-7 | **Closed** (23.14). Taken up by G157 (23.2) with D122, approved 2026-12-01: the runtime is copied before the binaries in the same change that makes the image reproducible, so its digests change once. Recorded in 22.27 as a packaging decision for the owner |
+| G155 | The scheduler's decision loop runs cache lookups inline and workers wait for its acknowledgement: 14.2 s of the 30.5 s of an unchanged `check`; six build operations take 0.2 s or about 5 s by when they report; every warm run pays 11 to 21 s | Specification, implementation, tests | Phase 14, P14-1, P14-2 | **Closed** (23.10, A81): lookups run on their own goroutines, four at once, applied in rank order; the cache excludes only what conflicts; an unchanged `check` runs in 18.7 s |
+| G156 | The application image's ID is the digest of an index that holds a build attestation, so every build of one tree gives a new image, a new package manifest digest and a new 720 MB archive | Specification, implementation, tests | Phase 14, P14-6, P14-7 | **Closed** (23.11, 23.14; A84): the build attaches no attestation and rewrites every timestamp to one epoch; two `release-check` runs of one tree give one image ID and one package manifest digest, and the second adds no image and no archive |
+| G157 | Docker's layer cache decides the package unit's work (71 to 80 s or 94 to 107 s), the build is not its own unit, and two digest-pinned images are pulled on every run | Specification, implementation, machine inputs, tests | Phase 14, P14-7 | **Closed** (23.14; A84): `harness.build_application_image` is its own unit and reuses the image its inputs gave; the runtime layer precedes the binaries; a companion image is pulled only when absent. `harness.package_release` runs in 58 to 60 s, in one mode |
+| G158 | The reporting runtime copies 50 libraries, `bwrap` and fonts from the build host, so a host package upgrade changes a shipped artifact and the next run's work | Specification (two owners), implementation, pins, tests | Phase 14, P14-10 | **Closed** (23.18, 23.19, A86, D123): the namespace tool, fonts, loader and libraries come from 40 distribution packages pinned by snapshot date and digest; the installation is unchanged, byte for byte |
+| G159 | Stores grow with use and nothing bounds them: each `release-check` leaves an image tag, a 720 MB archive and five volumes; Docker's build cache and the unit cache have no collector; a test leaves directories in `/tmp`. The release smokes slowed by up to 21% in three days, cause not established | Specification, implementation, machine inputs, tests, host hygiene | Phase 14, P14-8, P14-9 | **Closed except the drift** (23.15, A85): the image and package producers, the container removals and the unit cache bound what they write; the renderer adapter keeps to its own work directory. The drift pair (23.17) rules out what the stores held as the cause of the smokes' slowing; a run after a restart, which is the owner's, tests uptime |
+| G160 | A run does not record how its components executed: no work mode, no stage times, no record of the host and its stores, and no command that compares two runs | Specification, implementation, machine inputs, tests, documentation | Phase 14, P14-3 to P14-5 | **Closed** (23.12, 23.13; A82, A83): each unit records its producers' work and its stages, each run its environment; `explain-run DETAIL=execution` compares two runs and `cache-probe` asserts that an unchanged tree executes the same way twice. The smokes' finer stages wait for P14-9 |
+| G161 | The record of execution does not show a shared host: another checkout's harness run is a second owner in the host admission ledger and takes CPU tokens, so a run's units wait longer although none takes longer. A cold `check` took 728.6 s for 423.7 s on 2026-12-01, and `explain-run DETAIL=execution` named no cause | Specification, implementation, tests | After Phase 14 | Open (23.20). Medium: record the time units waited for resources and whether another owner held claims, and compare both |
 
 ## 5. Gap Remediation Detail
 
@@ -1346,7 +1379,7 @@ Each amendment lands spec-first in one change with its machine projections, rege
 | D4 | One-time removal of existing leaked directories and old results | WS5 exit | Yes, through the new commands' dry-run then apply. |
 | D5 | Confirm or adjust the Section 3 targets | WS1 exit | Keep, then revise with `ci`/`release-check` data. |
 
-Phase 4 decisions (D11–D17) are listed in [Section 13.8](#138-decisions-and-amendments). D2 and D4 are restated as D59 in Section 17.5. Phase 9 leaves three decisions with the owner: the workspace split (G105), the spec's `test_slice` command version (G109) and the pinned Go environment for operations (G110); see 18.17. Phase 10 ([Section 19.5](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact)) proposes D80 to D88, which take up G109 and G110 and fold G105 into G115; the owner approved them with the plan on 2026-11-29.
+Phase 4 decisions (D11–D17) are listed in [Section 13.8](#138-decisions-and-amendments). D2 and D4 are restated as D59 in Section 17.5. Phase 9 leaves three decisions with the owner: the workspace split (G105), the spec's `test_slice` command version (G109) and the pinned Go environment for operations (G110); see 18.17. Phase 10 ([Section 19.5](#19-phase-10-plan--one-reuse-rule-and-one-home-per-fact)) proposes D80 to D88, which take up G109 and G110 and fold G105 into G115; the owner approved them with the plan on 2026-11-29. Phase 13 ([Section 22.5](#22-phase-13-plan--closing-the-open-list)) records D108 to D118 and closes D92 (hub packages) and D97 (Vitest title paths) on paper (D115).
 
 **Handoff checklist for the next session.**
 
@@ -1567,6 +1600,38 @@ Phase 4 decisions (D11–D17) are listed in [Section 13.8](#138-decisions-and-am
 | 2026-11-30 | G116 resumed (owner's decision) | The broker proves the stack per lease and the group attaches through its attestation; replayed groups and cohort keys restored; cohort keys hold the stack; the web bundle declares what its build reads | Broker, planner and finalizer cases; confined trial `g116-*`, `g116b-*`; `g116v-*`, `g116w-*` (failed, fixed); `g116y-*` segments, `g116y-ci-cold`, `g116y-ci-unchanged` | Pass (21.20). Unchanged `ci` 133.1 s, within the 180 s target |
 | 2026-11-27 | P6-1, P6-2 / G48, G52, G53 | Release inventory rows in `ci`; four mode switches removed; one became run-context data, two producer arguments, two reclassified; the diagnostic scan race fixed | `p6-1-*`, `p6-2a`, `p6-2b`, `p6-2c`, `p6-2d`, `p6-2e` (segments), `scan-churn`, `p6-2-check01`, `p6-2-check02` | Pass. `p6-2-check02` passed all 1,899 rows in a 579 s graph; the `mode_switch` role is deleted (15.6, 15.7) |
 | 2026-11-25 | P4-4 / G39 | Wait audit: 31 whole-test hang guards derive from the test deadline (`testdeadline`) | `p44-port-*` (16 owner slices, every row holding a converted guard) | Pass. Committed `bdd8f4e1d` |
+| 2026-11-30 | Commit | The owner committed 19.18 to 21.20 (the review's fixes and residuals, P10-8, Phase 11, Phase 12 and G116) as `a5956a4db`, "Expand offline dataset ingestion and canonical artifact verification"; the message names no phase | `git show --stat a5956a4db` (250 files); the working tree is clean | Recorded (22.9) |
+| 2026-11-30 | Phase 13 plan / G134 to G142, D108 to D118 | Section 22 written: the open list of 21.19 traced to G132, G133 part 3 and six gaps (G134 to G139); three levers recorded (G140 to G142); amendments A74 to A78 drafted; the owner decided the `pgtest` split (full, by role), G132's shape (cost at its source and declared reads) and that the levers are recorded only | Read: `g116y-ci-unchanged`, `p12-11-probe-unchanged`, the plan and registries at `a5956a4db`; read-only timings of `gofmt` and ShellCheck. Nothing run through Make | Approved by the owner on 2026-11-30 (D108) |
+| 2026-11-30 | P13-0 / G134 | The record corrected for `a5956a4db`: status block, dated notes at seven statements, 21.20's count of what an unchanged `ci` runs, register rows G3 and G4, D92 and D97; the specification's origin table says `service_package` and its service clause names `unit_inputs.services` | `make lint-markdown` | Pass (22.9) |
+| 2026-11-30 | P13-1 / G135 | Baseline on the committed base: `make cache-probe PROBE=all`, one invocation (the tree's source was clean) | `p13-1-probe` (`.warm`, `.unchanged`, `.leaf`, `.hub`, `.tooling`, `.web_leaf`) | Pass (22.10). Warm-up 82.3 s (31 units: the commit changed Git's index); unchanged 30.9 s; leaf 166.9 s; hub 392.0 s; tooling 78.6 s; web leaf 142.7 s. The tooling probe and the warm-up end on the planner's own row (G143) |
+| 2026-11-30 | P13-2 / G132, A76 | Authored Go is decided by the generated-artifact policy's paths: the file lister's `--authored` mode, one policy reader, `go-format.sh` without its per-file fork, a converse rule in the policy check, two marked files covered, three shell functions deleted; REQ-004 and AC-218 | `p13-2-gen`; `p13-2-src-generated` (failed: the render index was stale), `-src-generated2`; `p13-2-lint-shell`, `-lint-scripts`, `-lint-go`; `p13-2-affected` (`test-slice AFFECTED=ci` over seven paths, 91 units, 130 s); `p13-2-catalog`, `-cs`, `-browser`, `-release`; `p13-2-format` | Pass (22.11). `harness.lint_go_format` runs in 0.6 s (11.3 s estimated); the authored set is unchanged at 3,949 files; G144 found |
+| 2026-11-30 | P13-3 / G132 | Five rows leave the whole snapshot: `projectionassembly` and the font-bundle row declare what they read; the three `codegenboundary` guards declare the runtime trees, the SQLC guard in a package of its own; one walker (`sourcecheck.WalkGoFiles`) | `p13-3-gen`, `-src-generated`, `-src-schema`, `-lint-go`; `p13-3-projections`, `-codegen`, `-revisions`, `-font` (the rows, cold); `p13-3-affected` (`test-slice AFFECTED=ci`, 113 units, 163 s) | Pass (22.12). Each row ran on a narrow key in under a second; `ci` plans 517 units |
+| 2026-11-30 | P13-4 / G132, D112 | The gate, by measurement and replay: the seven owner guard rows take 17.7 s together (`p13-1-probe.warm`); their declared trees replayed over the last 300 first-parent commits | Read: `p13-1-probe.warm`; `git log --name-only`. Nothing run | Stopped at the gate (22.13): 7.3 s spared per commit that re-runs them, against 15 s. The seven rows keep `whole_repository` |
+| 2026-11-30 | P13-5 / G132, A75 | Four operations name a profile that holds what they read (`lint_biome` and the protocol reachability check on `frontend_analysis`, the error-declaration audit and `projection_sql_check` on `go_analysis`); a planner case pins what the snapshot keys; REQ-807, REQ-876 and AC-219; `lint_scripts` held (G145) | `p13-5-gen`, `-gen2`, `-src-generated`, `-src-schema`, `-lint-go`; `p13-5-op-*` (four, cold); `p13-5-affected` (87 units, 128 s); `p13-5-catalog`, `-cs`, `-browser`, `-release`; `p13-5-beyond` (140 units, 981 s); `make cache-impact WINDOW=100` | Pass (22.14). Snapshot driver 117.0 s a product change-set (168.5 s); `beyond-check` now holds the browser cohorts and takes 16 minutes |
+| 2026-11-30 | P13-6 / G133 | `internal/testutil/pgcontract`: 38 declared values, eight steps, the two digests and generation sizing; `pgtest`, `harnessfixtures` and the service binary take them from it; `ActiveConnections` in `postgrescleanup`; the SBOM reader reads the image from the contract; a new row `harness.browser.unit.postgres_contract_2564fe77d9` | `p13-6-gen`, `-src-generated`, `-src-schema`, `-lint-go`, `-backend-boundary`; `p13-6-browser` (seven rows, cold), `-postgres` (two), `-release` (the inventory contract) | Pass (22.16). The digest covers 22 values it did not; one seed image rebuilt |
+| 2026-12-01 | P13-7 / G133 | The seam inverted in place: the owned cluster holds its own state and template operations and uses no `Harness`; `Binding()` and `pgtest.Attach`; `Fixture()` and unreachable client branches deleted; fixture event details written in `suiteservices`; two rows added | `p13-7-gen`, `-src-generated`, `-src-schema`, `-lint-go`; `p13-7-browser` (16 rows; failed on the new row's catalog properties), `-postgres`, `-evidence`, `-migrations`; `p13-7-gen2`, `-src-schema2`, `-clone` | Pass after the catalog repair (22.17). The stop condition was not hit: `Attach` is the only client export added |
+| 2026-12-01 | P13-11 / G136, A77 | Helpers that validate a known schema take the generated validator; one `writeValidatedJson`; two mixed helpers split; the style check follows a validator's `schemaID` through helper parameters | `p13-7-src-schema` (the check, with both changes); `p13-11-affected` (`test-slice AFFECTED=ci` over 34 paths, 121 units with all 27 browser cohorts, 1,006 s) | Pass (22.18). Forwarding registry calls 19 to 5; registry importers 69 to 56 |
+| 2026-12-01 | P13-8 / G133, D118 | The provisioning half moved to `internal/testutil/pgservice` (16 files, `Start`, `Cluster`, `Options`); one `TemplateName`; `memory_data_directory` declared; a boundary rule for the container runtime; four rows re-pointed and one new `platform.postgres` client row | `p13-8-gen`, `-src-generated`, `-src-schema`, `-lint-go`, `-backend-boundary`; `p13-8-browser` (16 rows, cold), `-postgres` (3), `-migrations` | Pass (22.19). `pgtest` links 557 packages and no container library (675 and 49) |
+| 2026-12-01 | P13-9 / G133 | The object store in three roles: `s3contract`, the client `s3test` with `Open`, and `s3service` with the owned store and a `Binding`; the SBOM reader and the service-start pattern follow; rows re-pointed and a contract row added | `p13-9-gen`, `-src-generated`, `-src-schema`, `-lint-go`; `p13-9-browser` (13 rows, cold), `-release` | Pass (22.20). `s3test` links 605 packages and no container library (722 and 49); `harnessfixtures` 330 (760) |
+| 2026-12-01 | P13-10 / G133, A74 | Guards: the source check runs over the binary and both service packages; a token rule keeps the container runtime out of other test-support packages; a planner case holds client keys to contract and client; REQ-807 and AC-221 | `p13-9-backend-boundary` (failed: the rule's tokens matched the planner test's package names), `-backend-boundary2`, `-src-schema2`; `p13-10-cs` (failed: a probe test of P13-14), `-cs2` | Pass after two repairs (22.21). G133 closed |
+| 2026-12-01 | P13-12 (builders) / G137 | `ineligibleCacheFact` and `eligibleCacheFact` in the shared builders; the two modules that build a validated plan use them; the probe registry's bump to v3 stands in for the trial bump | `p13-9-release` (the SeaweedFS evidence contract), `p13-9-src-schema` | Pass (22.22). The bootstrap of G138 waits for the owner (D117) |
+| 2026-12-01 | P13-14 / G135, A78 | Probe registry v3: each probe lists its commands; `make cache-probe TARGET=ci`; a `ci` probe on a browser spec; REQ-879 and AC-220 | `p13-9-gen`, `-src-schema`; `p13-10-cs` (failed: the new case reused a rewritten fake Make), `-cs2` | Pass (22.23); measured in 22.24 |
+| 2026-12-01 | P13-15 | Phase 13 validated and handed off (22.24); a probe's line names its run (G147); the probe registry's test sets aside a live probe's line | `p13-15-check-cold`; `p13-15-probe` (superseded by `p13-15b-probe`); `p13-15-ci-cold`; `p13-15-ciprobe` (failed at `spec_leaf`: the probe test, and G146), `p13-15-stress-native`, `p13-15-ciprobe2` (replayed the failed run's cohorts: G147); `p13-15-release`; `p13-15-gen`, `-src-generated`, `-src-schema`; `p13-15b-ciprobe`, `p13-15b-probe` | Pass. `check` 431.6 s cold; `ci` 1,145.1 s cold; `release-check` 421.7 s; unchanged `check` 30.5 s and `ci` 121.6 s; leaf 165.1 s; hub 388.6 s; tooling 75.7 s; web leaf 142.1 s; spec leaf 205.6 s. Nothing committed |
+| 2026-12-01 | P13-13 / G139, D116 | The owner confirmed; 537 directories from before G10 previewed (426 process-test directories, 111 `go-build*`, 48 MiB, 406 key or certificate files) and removed by an exact list | Preview and count check before removal; no harness process or container running | Done: `GO_TMP_DIR` holds 0 entries |
+| 2026-12-01 | P13-12 (bootstrap) / G138, D117, G148, G149, A79 | The owner confirmed; bootstrap ran for real in a scratch worktree of the current tree; the launcher's Node producer runs under the pinned Go environment with the caller's network settings (`caller-go-network.sh`); `fixtures/import-preservation/v1/*.csv` are `-text` | `p13-12-bootstrap-node`, `-go-a`; `-go-c`, `-go-b` (failed: `inconsistent vendoring`, G148); `-go-b2`; after the fix `-go-c2` (fails as it must: `GOPROXY=off`), `-go-b3`; `g148-gen`; `g148-affected-ci` (cold) | Pass. Bootstrap changes no tracked file, warm or cold; the affected set, 93 units, 174.2 s. Nothing committed |
+| 2026-12-01 | D113 / G145 | `lint CHECK=scripts` lints the authored JavaScript under `tools/` (560 modules): Biome's includes, the wrapper's scope without Git, the `frontend_analysis` profile; 273 findings settled (139 fixed in 77 modules, 134 under four rules switched off for `tools/`); the planner's exact list loses the operation | `d113-gen`, `d113b-gen`; `d113-lint-scripts` (cold), `-lint-direct`, `-lint-planted` (fails as it must), `-lint-clean`, `-lint-shell`, `-src-schema`, `-src-generated`, `-planner`; `d113-affected-check`, `d113-affected-ci`; `d113b-affected-ci` | Pass. The lint checks 560 files; the affected sets: 63 work units in 91.5 s for `check`, 141 in 987.1 s for `ci`, 86 in 109.6 s for the generated scope. Nothing committed |
+| 2026-12-01 | Review / G150 to G153, A80 | The record reviewed against the tree and its stale statements corrected (status block, Section 3's header and retained-results cell, 22.6, 22.14, 22.22, 22.24's commit note); `GOSUMDB` joins the caller's network settings; the scripts lint includes `tools/**/*.mts`; fixture CSV and TSV files are `-text` by one rule; the dead `scripts` roots are removed | `rv-gen`, `rv-gen2`; `rv-lint-scripts`, `rv-lint-shell`; `rv-affected-check`; `rv-affected-ci`; `rv-release`, `rv-release2` | Pass. The lint checks 570 files; the affected sets: 48 work units in 65.4 s for `check`, 105 in 778.1 s for `ci`; `release-check`, 26 units in 468.7 s and then 442.9 s: the first rebuilt the image's reporting-runtime layer after a host library upgrade (G154). Nothing committed |
+| 2026-12-01 | P14-0 | Phase 14 planned from the retained runs and read-only inspection, approved by the owner (D119) and recorded as Section 23 with the corrections of an independent design check (23.9); register rows G155 to G160; G154 taken up by G157 | `p14-0-lint-markdown` | Pass |
+| 2026-12-01 | P14-1, P14-2 / G155, A81 | Cache lookups leave the scheduler's decision loop: four in flight, applied in rank order; a partial reuse is replayed by the unit's worker; the cache's one mutex becomes three; a publication syncs each directory once | `p14-1-probe`, `p14-1b-probe`, `p14-1c-probe`; `p14-2-affected-check`, `p14-2-runtime-boundary`, `p14-2-beyond-check`, `p14-2-affected-ci` | Pass. Unchanged `check` 30.5 s to 18.7 s; no unit waits on the engine |
+| 2026-12-01 | P14-6 / G156 | Spike: the application image built without attestations, with a fixed build epoch and the exporter's timestamp rewriting | None (a scratch directory; spike images removed) | The gate passes: cached and uncached builds from separately staged contexts give one image ID and byte-identical archives |
+| 2026-12-01 | P14-3, P14-4 / G160, A82 | Each unit records what its producers did and its stage times (`unit-execution/<unit>.json`); each run records the host, its stores and the Docker engine (`environment.json`); the reporting-runtime build names the check that refused reuse | `p14-3-gen`, `p14-4-gen2`; `p14-4-lint-*`, `p14-4-source-*`; `p14-4-affected-check`, `p14-4-runtime-boundary`, `p14-4-affected-ci`, `p14-4b-native-runtime` | Pass, after one fix to the new environment test (a socket path longer than 108 bytes under the harness's temporary directory) |
+| 2026-12-01 | P14-5 / G160, A83 | `explain-run DETAIL=execution` compares how two runs executed, unit by unit; the `unchanged` probe fails when a unit both runs executed did other work or left the band | `p14-5-gen`; `p14-5-lint-scripts`, `p14-5-source-*`; `p14-5-affected-check`, `p14-5-affected-ci`; `p14-5-probe`, `p14-5-probe2` | Pass. Two unchanged `check` runs: 387 units compared, none inconsistent, 18.7 s |
+| 2026-12-01 | P14-7 / G156, G157, G154, A84 | The application image is built reproducibly by its own unit, which reuses the image its inputs gave; the reporting-runtime layer precedes the binaries; companion images are pulled only when absent; the package producer builds nothing | `p14-7-gen`; `p14-7-lint-scripts`, `p14-7-source-*`; `p14-7-affected-check`, `p14-7-affected-ci`; `p14-7-release-a`, `p14-7-release-b` | Pass. One image ID and one manifest digest across the pair; the second run adds no image or archive; `harness.package_release` 58.2 and 59.8 s; `release-check` 479.5 s (every layer built once) and 433.4 s |
+| 2026-12-01 | P14-8 / G159, A85 | The image and package producers, the container removals and the unit cache bound what they write. The renderer adapter gives each render its own Slidev roots and waits for Vite's cancelled dependency bundle, which is what left 101 directories in `/tmp` | `p14-8-gen`; `p14-8-lint-*`, `p14-8-source-*`; `p14-8-affected-check`, `p14-8-affected-ci`, `p14-8-probe`; `p14-8-renderer-affected-check`, `p14-8-renderer-affected-ci` | Pass. An unchanged `check` 19.3 and 19.5 s, `consistency=pass`; no directory added to `/tmp`. No `release-check` until D124 |
+| 2026-12-01 | P14-9 (preparation) / G159 | The release smokes name their steps in the unit's execution record: 10 to 12 in each script, 7 inside the certificate replacement, 9 inside portable recovery and one for each of the 14 reference-pack scenarios | `p14-9-stages-affected-check`, `p14-9-stages-affected-ci` | Pass. The smokes themselves first run in the pair, which waits for D124 |
+| 2026-12-01 | P14-9 (the pair) / G159, D124 | Two `release-check` runs with the residue removed between them: 23 image tags, 66 volumes, the build cache and 7 archives. The shell stages read the shell's clock, after this host's `date` misprinted milliseconds | `p14-9-drift-a`, `p14-9-drift-b`; `p14-9-clock-affected-check`, `p14-9-clock-affected-ci` | Pass, 491.4 and 446.1 s. The smokes are no faster without the residue (264.9 and 270.2 s; 328.8 and 329.7 s; 372.6 and 382.1 s) |
+| 2026-12-01 | P14-10 / G158, A86, D123 | The reporting runtime's namespace tool, fonts, loader and libraries come from 40 pinned distribution packages: the producer acquires them by digest and the build takes nothing of the kind from its host | `p14-10-gen`; `p14-10-lint-*`, `p14-10-source-*`; `p14-10-renderer-row`, `p14-10-affected-check` | Pass. The installation keeps its identity (`e531533b529f…`); the `ci` units are left to P14-11's cold `ci` |
+| 2026-12-01 | P14-11 | The phase's validation on a quiet host, after a first attempt that another session's run shared: two cold `check` runs, the probes of both commands with the `unchanged` probe five times, one cold `ci`, two `release-check` runs | `p14-11b-check-cold`, `-2`; `p14-11b-probes`, `p14-11b-unchanged-2` to `-5`; `p14-11b-ci-cold`, `p14-11b-probes-ci`; `p14-11b-release-a`, `-b`; the first attempt `p14-11-check-cold`, `p14-11-probes` | Pass. Cold `check` 423.7 and 425.5 s; unchanged `check` 18.9 to 19.2 s; cold `ci` 1,167.5 s; unchanged `ci` 112.3 s; `release-check` 501.8 and 462.7 s with one image and one package |
 
 ## 12. Phase 2 Plan — `check` Wall Clock
 
@@ -12170,7 +12235,7 @@ over `c140d8180`, and measured the everyday metric with `make cache-probe`.
   | G120 | The unchanged `check`'s floor: two reference-pack checks that build their own sandboxes (36 s and 21 s) | Decide whether an operation may take a whole-snapshot key unconfined, as a `process_inspection` row does; that would meet the 40 s target |
   | G116, G121 | Browser cohorts, and the cohort runner's catalog read (19.16) | Take stage 1 (rows from the plan) as its own step: it is a conformance fix whatever is decided about reuse. Then decide on the finalizer's replayed group |
   | G115, G105 | Per-file Vitest keys stopped at their gate (19.9) | Leave both unless web churn grows |
-  | Tooling probe | Not run on the uncommitted tree; its file is unchanged since `2c556b814` | Run `make cache-probe PROBE=tooling` |
+  | Tooling probe | Not run on the uncommitted tree; its file is unchanged since `2c556b814` | Run `make cache-probe PROBE=tooling` (the base is committed since `a5956a4db`; P13-1, Section 22) |
   | Commit | Phase 10 was uncommitted over `c140d8180` | Done: the owner committed it as `2c556b814` |
 
 - **Retention, applied.** The owner confirmed the prune on 2026-11-30. It
@@ -12210,6 +12275,7 @@ over `c140d8180`, and measured the everyday metric with `make cache-probe`.
 After the owner committed Phase 10 as `2c556b814`, the owner asked for a
 review of the work against this plan, and then for the two cache-key
 defects it found to be fixed. The fixes are uncommitted over `2c556b814`.
+(Since committed: `a5956a4db`, 22.9.)
 
 - **How the review was made.** Each gap's validation, 19.4's targets and
   19.5's decisions were compared with the step records and the code. A
@@ -12319,7 +12385,8 @@ defects it found to be fixed. The fixes are uncommitted over `2c556b814`.
 
 The owner asked for the residuals 19.18 left open to be fixed. They are,
 uncommitted over `2c556b814`, except two that need the owner: G124 and
-P10-8's gate, which the corrected window reopens.
+P10-8's gate, which the corrected window reopens. (Since committed:
+`a5956a4db`, 22.9.)
 
 - **Schema IDs in shell (G118).**
   - **The fix.** Shell can import neither a Go package nor a validator, so
@@ -13300,7 +13367,7 @@ full suites, cold mode for changed rows, one owner per slice run.
     the six schema renames made with `git mv` and the removal of
     `vitest-worker-lifecycle.mjs`; `tools/harness/execution/vitest/`,
     `harnessrows/selection.go` and `harnessplan/items_test.go` are new and
-    untracked.
+    untracked. (Since committed: `a5956a4db`, 22.9.)
   - **D97.** Title paths as selectors remain available. The adapter's
     translation made them unnecessary for Vitest 5.
   - **Hub packages (D92).** `cache-impact`'s drivers rank the packages
@@ -13933,7 +14000,7 @@ Each amendment gets an acceptance case (from AC-212) in the step that adopts it.
   are adopted by their steps.
 - **The base commit** is the owner's. No step depends on it, so the phase
   proceeds on the uncommitted tree, as Phase 11 did; the tooling probe
-  waits for it.
+  waits for it. (Committed since as `a5956a4db`, 22.9.)
 
 ### 21.10 The Affected Set (P12-1, done)
 
@@ -14425,7 +14492,7 @@ uncommitted over `2c556b814` with the P10-8 and Phase 11 work.
   | `web_leaf` (`p12-11-probe-web_leaf`) | 141.8 s | 32 units, 46 items | 146.2 s, 37 units, 67 items |
 
   The tooling probe needs a committed base and is not run; the hub probe
-  is not part of the plan's set.
+  is not part of the plan's set. (Both are P13-1's, Section 22.)
 - **Targets** (21.4).
 
   | Target | Today | Goal | Result |
@@ -14446,7 +14513,9 @@ uncommitted over `2c556b814` with the P10-8 and Phase 11 work.
     with the figures to revisit (21.15).
   - The tooling probe, once the base is committed.
 - **Nothing is committed.** The phase's work is uncommitted over
-  `2c556b814`, with Phases 10 and 11; the commit is the owner's.
+  `2c556b814`, with Phases 10 and 11; the commit is the owner's. (Since
+  committed: `a5956a4db`, 22.9. The open list above is Phase 13's,
+  Section 22.)
 
 ### 21.20 Reusable Browser Cohorts (G116, resumed and done)
 
@@ -14505,10 +14574,1400 @@ to the fixture broker. The work resumed from that record.
   - **`g116y-ci-cold`** passes: 1,169.2 s, 519 units, 2,660 rows, every one
     of the 27 cohorts eligible, confined and recorded; 76 MB root.
   - **`g116y-ci-unchanged`** (normal cache mode) passes in **133.1 s**: 446
-    units replayed, the 73 that ran are the never-reused operations (the
-    longest the release-readiness evidence, 115 s), no browser group
-    launched, and the four browser targets pass on replayed groups (5, 18,
+    units replayed; the 73 that ran are never reused: 61 operations with no
+    cache profile (the longest the release-readiness evidence, 115 s), 8 Go
+    units whose rows are excluded from reuse and the 4 target finalizers
+    (corrected on 2026-11-30, 22.9); no browser group launched, and the four browser targets pass on replayed groups (5, 18,
     9 and 19 entries); 36 MB root.
 - **Section 3's target is met**: an unchanged `ci` in normal cache mode
   within 180 s. Release evidence keeps refusing a reused root; nothing else
   reads a browser target result.
+
+## 22. Phase 13 Plan — Closing the Open List
+
+**Status.** Approved by the owner on 2026-11-30 (D108), as written; validated and handed off on 2026-12-01 (22.24). P13-0 to P13-3 and P13-5 to P13-11, P13-14 and P13-15 are done (22.9 to 22.24); P13-4 stopped at its gate (22.13); of P13-12 the builders are done and the bootstrap run waits for the owner (22.22), as does P13-13. Written on commit `a5956a4db`, a clean tree. Sized from retained evidence and read-only queries; nothing was run through Make, and nothing was changed but this section and the corrections 22.9 lists.
+
+Phase 12's handoff (21.19, 21.20) left an open list for the owner: the `pgtest` split (G133 part 3), whole-snapshot keys (G132), the tooling probe, and the commit. Earlier handoffs left residuals that no later phase scheduled: helpers that forward a schema ID (G117), nested test documents (G131), a bootstrap that never ran for real (P12-3), and the one-time temporary-directory cleanup (D4).
+
+Since then the owner committed Phases 10 (residuals) to 12 as `a5956a4db`. The tree is clean, but the tracker still says nothing is committed. Every Section 3 target is met, so this phase is not chasing a number: it closes the register, leaves the specification and tracker true to the tree, and makes two structural changes the owner chose on 2026-11-30 (D109, D110):
+
+- **G133 part 3:** full split of the service fixtures by role (contract, client, service), `s3test` included.
+- **G132:** fix cost at its source and have units state what they read with today's directives and profiles; no per-file operation items, no new grammar.
+- **New levers found while planning:** recorded with figures and gates, not scheduled.
+
+Intended outcome: every row of the gap register is closed or recorded with a gate; Section 3 is restated from the committed base with no unmeasured cell.
+
+### 22.1 Findings
+
+All read-only: retained runs `g116y-ci-unchanged` and `p12-11-probe-unchanged`, the plan and registries at `a5956a4db`, source reading, and local timings of two lint tools. Nothing was run through Make.
+
+- **The commit.** `a5956a4db` (250 files) holds 19.18 to 21.20: the Vitest adapter, `harnessplan/items_test.go`, `unit_inputs.services`, the affected set, the document builders and the cohort work. Its message names no phase. Nine tracker statements are now false (lines 3, 9, 12212, 12321, 13298, 13935, 14427, 14447 and the 19.17 residual row), and line 9 still calls Phase 12 "in progress".
+- **The probes.** `tools/harness_cache_probes.json` (schema v2) fixes `command` to `check`. The tooling probe (`internal/testutil/harnessplan/impact.go`) has not run since Phase 9, the hub probe since Phase 10. The unchanged `ci` figure (133.1 s) came from a hand-run, which is what G107 removed for `check`.
+- **The 26 snapshot units are three different things.**
+  - *A wrapper's cost.* `gofmt -l` over every authored Go file takes 0.35 s; `go-format.sh` spends about 13 s forking `sed | grep` once per file to look for a generated marker. ShellCheck is the opposite: the tool takes 11.7 s for the 78 scripts and its wrapper loop 0.4 s.
+  - *Units that read named trees.* Ten guard rows walk named roots under `cmd` and `internal`; four operations read a known scope (`protocol_ts_browser_artifact_reachability`, `lint_biome`, `go_error_declaration_check`, `projection_sql_check`).
+  - *True repository scans.* The planner's row (plans the real repository) and eight operations whose input is "every file with some property", enumerated through Git (`lint_shell`, `json_shape_check`, `lint_go_format`, `environment_registry_check`, `generated_artifact_policy_check`, `test_catalog_check`, `otel_conformance`, `semantic_identity_check`).
+  - *Leftovers.* `projectionassembly` is not a scan: it carries the exception because two reads are undeclared (`contracts/projection-providers/index.json`, `db/migrations`). The Vitest font-bundle row already declares every read. `lint_scripts` lists `scripts/**`, a directory that does not exist, so it lints nothing.
+  - *Why in-place directives are not enough.* No Go row is keyed below its package, so a directive in a product package widens every row of that package (the `extensions` catalog read cost 3,918 s that way). Six guards sit in packages with 1 to 32 ordinary sibling rows.
+  - *Where the gain is.* The lever for guards is `internal/testutil`, not a file kind: of the last 100 non-document commits, 66 touch `cmd` or `internal` but only 15 touch the runtime trees (`cmd`, `internal/app`, `internal/modules`, `internal/platform`). `go_analysis` and `frontend_analysis` both hold `tools` (83 of 100 change-sets), so moving an operation onto them gains little time; it is done for meaning.
+- **`pgtest` holds three roles** (3,817 lines, 3,998 of tests; 57 importing directories).
+  - *Client* (about 1,650 lines): `Start` (217 call sites), `Harness`, `TestDatabase`, `RollbackDB`, `MigrationDatabase`, `OpenPurposeDatabase`, `CloneDatabase`, attachment.
+  - *Contract* (values `ProvisioningDigest` and `TemplateDigest` hash): the image, `initdb` arguments, HBA, server command, prerequisite, grant, template and seed statements, seed layout. They are unexported constants spread over four files. The digest is incomplete today: `CREATE DATABASE`, `clusterIdentitySQL`, the logins and certificate layout, the init-script path, the `POSTGRES_*` environment, the `cluster_name` flag and the server-facts query are client-visible and unhashed.
+  - *Service* (about 2,100 lines, 2,701 of tests): owned clusters, seeding, template preparation, generation sizing, three diagnostics files. Only `tools/testservices` and two tests call it.
+  - *Coupling.* `OwnedCluster` embeds a `Harness` and sets its unexported fields; template preparation calls unexported `Harness` methods (27 accesses from provisioning tests); the client carries readiness branches it can never reach. `ActiveConnections` is service code placed in the client because only client packages may state SQL (21.16). The seven `CARTULARY_PGTEST_*` binding names are written twice in `tools/testservices/main.go`, and the template-name formula is stated twice.
+  - *What links what.* Every testcontainers and moby import is in the service files, yet all 57 importers link them. `harnessfixtures` (non-test) imports both client packages for four contract values: its closure is 763 packages and would be 328. The planner itself does not link `pgtest`.
+  - *Dead exports.* `ErrTemplateNotPrepared`, `(*Harness).DSNTemplate`, `PrepareFreshDatabase`, `InitializeFreshDatabase` and `SealTemplateDatabase` have no caller outside the package.
+  - *Rows.* `harness.browser.unit.pgtest_helper_contract` and `platform.postgres.support_unit.certificate_fixture_lifecycle` mix client and service tests.
+  - *`s3test`* has the same shape, smaller: `owned_store.go` (386 lines) is used only by the binary. Its server command, credentials, port and CORS default are client-visible and are keyed today only because that file sits in the client package.
+  - *Readers by path.* `tools/release-evidence/generate-sbom-license-evidence.mjs` reads `pgtest.go` and `s3test.go` for the images, and its pattern already matches neither; a `check-json-shapes.mjs` rule names `(pgtest|s3test).Start…`.
+- **Residuals on record.**
+  - *G117.* About 26 calls pass an imported validator's `schemaID` to a helper that validates through the registry (`readPerformanceContract`, `loadJSON`, the UI-review and renderer `read` helpers); four copies of `writeValidatedJson` and `readArtifact` mix known and data-driven IDs. The style check sees only direct registry calls. 69 modules import `schema-registry.mjs`.
+  - *G131.* A plan's cache fact is built by hand in three test modules and a plan unit in five; the literal rule cannot see a shape with no `schema_id`. The trial bump never ran.
+  - *P12-3.* `make bootstrap PART=go` has only a fake-Go test; it can rewrite `go.mod` and `go.sum` and has no verify mode.
+  - *D4.* `~/.cache/cartulary/go/tmp` holds 537 entries from before G10 (newest 2026-11-23; 426 process-test directories with test TLS keys, 111 `go-build*`). The invocation-scoped base is empty, so current runs leak nothing.
+  - *Section 3.* Three cells say "not re-measured". The environment registry holds 253 role names (251 at P6-4).
+  - *Specification.* REQ-807 line 1834 names the origin `service_path` (the code says `service_package`); lines 1942 to 1945 say "the registry's `services`" for `unit_inputs.services`.
+  - *21.20* says the 73 units an unchanged `ci` runs are "the never-reused operations". They are 61 operations with no cache profile, 8 Go units whose rows are excluded (security class, `host_state`, PostgreSQL with no fixture capability) and 4 target finalizers.
+  - *Register.* G3.4 and G4b are still worded as deferred; G27 with REQ-869 and G30 superseded them. D92 (hub packages) and D97 (title paths) were never closed on paper; no Vitest title-path code exists.
+- **Found while planning, recorded only** (D111).
+  - *G140.* An unchanged `ci` ends on `harness.assurance_release_readiness_evidence` (116 s; twelve Node test modules in one process; row class `static`; no cache profile). The specification does not require it fresh outside a release.
+  - *G141.* A `check` after a leaf change (167 s) ends on its longest PostgreSQL unit: `module.reference_data` 199 s, `module.recovery` 196 s, under a 225 s packing target that sets bin counts, not a cap.
+  - *G142.* Three `module.recovery.browser.*` rows of `ci` stay on the whole snapshot because their spec compiles a Go tool with `go run`.
+
+### 22.2 Gaps
+
+| ID | Gap | Areas | Steps | Severity |
+| --- | --- | --- | --- | --- |
+| G134 | The record is stale: "uncommitted" after `a5956a4db`, decisions never closed on paper, two stale spec phrases | Documentation, specification (wording) | P13-0 | Medium |
+| G135 | The everyday metric is partly unmeasured: two probes unrun, `ci` by hand | Implementation (instrument), machine inputs, tests, documentation, specification | P13-1, P13-14 | Medium |
+| G132 | Whole-snapshot keys: 26 units, 169 s of work on every change-set (carried) | Specification, implementation, machine inputs, catalog, tests | P13-2 to P13-5 | Medium |
+| G133 part 3 | Service fixtures hold three roles in one package (carried; owner decided) | Specification, implementation, machine inputs, catalog, tests | P13-6 to P13-10 | Medium |
+| G136 | Helpers forward a known schema ID to the registry (G117's residual) | Implementation, tests, specification | P13-11 | Low |
+| G137 | ID-less nested test shapes have several hand-built copies; the trial bump is unproven (G131's limit) | Tests, specification (wording), validation | P13-12 | Low |
+| G138 | Bootstrap under the pinned environment never ran for real (P12-3) | Validation | P13-12 | Medium |
+| G139 | 537 old temporary directories with test keys remain; three Section 3 cells unmeasured | Host hygiene (owner action), documentation | P13-13, P13-15 | Low |
+| G140 to G142 | Levers found while planning | Recorded with gates in 22.8 | None | Recorded |
+
+#### G134 — The record
+
+- **Remediation.** Status block and Section 3 preamble restated for `a5956a4db`; each false statement gets a dated note, not a rewrite of history; an execution-log row names the commit and what it holds; 21.20's sentence corrected; register rows G3 and G4 closed with their successors; D92 and D97 closed (D115). In the specification, the origin list says `service_package` and the service clause names `unit_inputs.services`.
+- **Areas.** Documentation; specification wording only.
+- **Rationale.** The tracker is the handoff. "Nothing is committed" sends a reader looking for a dirty tree and holds back the tooling probe.
+- **Long-term benefit.** The next session starts from the true state; closed decisions stop being re-asked.
+- **Compatibility.** None.
+- **Risk if unresolved.** G108 again; a spec origin name that no generated schema knows.
+- **Validation.** `make lint-markdown`; `git grep` finds "uncommitted over `2c556b814`" only inside dated notes; the spec's origin names equal `harnessplan/provenance.go`'s by reading (no test may read the specification).
+
+#### G135 — The everyday metric
+
+- **Remediation.**
+  1. Run all five registered probes on the committed base before any source edit, one per invocation.
+  2. Probe registry v3: each probe lists the commands it applies to; `make cache-probe TARGET=ci` runs a warm-up `ci` and one `ci` per probe. Two `ci` probes: `unchanged`, and `spec_leaf` (one Playwright spec, `apps/web/e2e/extensions.stateful.spec.ts`, whose six cohorts alone should re-run).
+- **Areas.** Implementation (`tools/harness/diagnostics/cache-probe.mjs`), machine inputs (registry, schema v3, task surface), tests, documentation (the skill's recipes), specification (command table).
+- **Rationale.** G107's: a target Section 3 states is measured by a command. Cohort keys were wrong twice while G116 landed; an unchanged `ci` probe shows that in minutes.
+- **Long-term benefit.** A reuse regression in `ci` (stale replay or needless re-run) is seen without a 20-minute run.
+- **Compatibility.** Schema v3 replaces v2 (cut over); `check` probes unchanged.
+- **Risk if unresolved.** The 180 s target drifts unmeasured.
+- **Validation.** Unit cases (a probe refused for a command it does not list; restore after failure and kill under `ci`); `TARGET=ci PROBE=unchanged` at or under 180 s with no browser group launched; `spec_leaf` re-runs that spec's cohorts only.
+
+#### G132 — Whole-snapshot keys
+
+- **Remediation.**
+  1. **Cost at its source** (P13-2). "Authored Go file" is decided by path from `tools/generated_artifact_policy.json`, applied by the file lister (one JavaScript reader, factored from `sourceExclusionPolicy`); `go-format.sh` becomes lister, `mapfile`, one `gofmt`. Two marker-bearing files join `generated_files`. The policy check gains the converse: a Go file with the marker in its header must be covered. The three per-file shell functions are deleted.
+  2. **Non-scans drop the exception** (P13-3). `projectionassembly` declares its two undeclared reads; the font row drops a leftover exception.
+  3. **One walker, declared beside its call** (P13-3). `internal/testutil/sourcecheck` gains one entry point that takes roots (`ReadImportsUnder` rebuilt on it); the directive naming the same roots sits on the line above each call. `codegenboundary` (already guard-only) declares in place; its SQLC guard, which also walks test support, takes its own package so it does not widen the other two rows.
+  4. **Guard-only packages** (P13-4, gated). A test that walks trees outside its own package lives in `<owner>/architecture`. Seven owners: indicators, projections adapters, recovery, revisions conflicts, administrative audit, jobs, rootedfs. A mixed catalog row is split: the guard part keeps the row ID when the row's name describes the guard; ordinary tests join an ordinary row.
+  5. **Operations name the profile that holds what they read** (P13-5). Reachability and Biome move to `frontend_analysis` (plus `.gitignore` and `biome.json`); the error-declaration audit and `projection_sql_check` move to `go_analysis`. Each move stands only if its cold confined run passes without `.git`; otherwise the operation stays with that reason recorded. `lint_scripts` is retired (D113).
+  6. **The meanings, stated and pinned** (P13-5). `whole_repository`: the row takes the checkout itself as input. `repository_scan`: an operation whose input is every file with some property, enumerated through Git. An operation is one item (no per-file items, D110). A planner case lists exactly the snapshot-keyed units of `check` and `ci`.
+- **Areas.** Specification (REQ-807, REQ-876's table, the generated-artifact clause), implementation (lister, wrapper, `sourcecheck`, guard tests), machine inputs (owner profiles, policy), catalog and verification contracts (row splits), tests.
+- **Rationale.** These units are keyed on everything because nothing finer was stated. Two were never scans, one lints nothing, and the largest single cost is a fork loop. The mechanisms to state reads already exist.
+- **Long-term benefit.** About 10.6 s off every change-set and every `make format`; about 20 to 42 s of the 169 s in all, most on change-sets outside the runtime trees; `whole_repository` and `repository_scan` each mean one thing; guard rows lose a `.git` grant they never needed.
+- **Compatibility.** New row IDs where a mixed row splits (evidence identities; verification contracts follow). Four operations change profile; the two existing `frontend_analysis` operations re-key once. One operation removed.
+- **Risk if unresolved.** Every change-set keeps paying 169 s, most for files it did not touch, and the exception keeps hiding undeclared reads.
+- **Validation.**
+  - *P13-2.* The lister's authored set equals today's set (diffed before the functions are deleted); `lint_go_format` and `generated_artifact_policy_check` pass cold; `make format` on a clean tree changes nothing; the operation's own time is under 2 s.
+  - *P13-3.* The `projectionassembly` row, all eleven font rows and the three `codegenboundary` rows pass cold and confined, each on a narrow key with no Git grant.
+  - *P13-4 gate.* A membership what-if: each candidate row's declared trees replayed against `git log --name-only` over `cache-impact`'s window. Proceed if the declared trees spare at least 15 s of work per change-set, averaged over every class of the window, and no sibling key widens. The gain lies outside the runtime trees by nature, so the gate counts every class, not product change-sets alone (two rough replays gave 3 s and 22 s for the narrow rows; the instrument's window decides). Otherwise the seven rows keep `whole_repository` with the reason "its trees are most of the checkout".
+  - *P13-4.* Each moved row and one sibling row per owner pass cold; a planner case obeys a directive naming `cmd`, `internal` or a child of `internal` only for units whose rows all select guard-only packages; `make test-slice SUITE=beyond-check`.
+  - *P13-5.* Each moved operation and the two existing `frontend_analysis` operations pass cold and confined; moved operations share their profile's closure digest; the exact-set case passes.
+  - *Close.* `make cache-impact WINDOW=100` shows the snapshot driver at or under 160 s for every change-set, and at or under 130 s outside the runtime trees if P13-4 passed.
+
+#### G133 part 3 — Service fixtures by role
+
+- **Remediation.** Three roles, three sibling packages per service: `internal/testutil/{pgcontract,pgtest,pgservice}` and `{s3contract,s3test,s3service}`. Imports run one way: contract, then client, then service, then the binary.
+  1. **Contract** (standard library only). Every client-visible value is made by one constructor, `declare(name, text)`: image, `initdb` arguments, HBA, init script, server command, logins and certificate layout, seed layout, and every statement. The contract exports the steps that use them (`InitializeCluster`, `ClusterIdentity`, `CreateDatabase`, `PrepareFreshDatabase`, `GrantDatabase`, `SealTemplate`, `AdoptSeedTemplate`, `VerifyServer`), the two digests and generation sizing. The digest is computed over the declared entries, so it is complete by construction.
+  2. **The seam is the binding, not `Harness`.** The service owns its cluster state and template operations, built from contract steps. `Cluster.Binding()` is the one Go writer of the `CARTULARY_PGTEST_*` names; the client gains `pgtest.Attach(ctx, binding)`, which is `StartShared` with an explicit binding. `Fixture()` and every service access to `Harness` internals go. The service calls one existing client function, `OpenPurposeDatabase`.
+  3. **Client.** `pgtest` keeps its API (`Start`, `Harness`, `TestDatabase`, `RollbackDB`, `MigrationDatabase`, `OpenPurposeDatabase`, `CloneDatabase`, the policy helpers) source-compatible. The five dead exports, the unreachable readiness branches and the context-carried endpoint trace are deleted, and with them the client's last testcontainers import.
+  4. **Service.** `pgservice` holds `Start`, `Cluster`, seeding, template preparation, the three diagnostics and readiness errors. It states no SQL at all: `ActiveConnections` moves to `postgrescleanup`, which the binary already calls.
+  5. **Object store.** `s3contract` holds the image, server command, credentials, port and CORS default; `s3test` gains `Open(binding)`; `s3service` holds the owned store and imports the client, because readiness is a client round-trip.
+  6. **Guards.** `tools/backend_module_boundaries.json` allows the container runtime and the service packages only in the service packages, `testcontainersx`, `harnesscollect`, the binary and the two owning tests. The source check runs over the binary and both service packages. `unit_inputs.services` keeps its values (the client closure becomes client plus contract); the planner does not change.
+- **Areas.** Specification (REQ-807 service clauses, an acceptance case), implementation, machine inputs (module boundaries, ownership, placeholder directories), catalog (rows re-pointed), tests.
+- **Rationale.** A test observes the database it is handed, and the contract names exactly that. A cluster the service starts is handed to a client the same way the suite hands it to a test, so the role boundary is the binding the harness already has, not a set of hooks.
+- **Long-term benefit.** A provisioning change re-keys the service's rows, not every PostgreSQL test. 57 and 11 importing directories, `harnessfixtures`, the runtime and the review tool stop linking testcontainers, moby and the cloud SDKs. The digest covers every client-visible value. Service code has a home that is not the client.
+- **Compatibility.** No shims or re-exports. The 217 `Start` call sites are unchanged; the binary, `harnessfixtures` and two tests change imports. No existing row ID changes; one row is new (the contract case), and one more if D118 (a) is taken. `ProvisioningDigest` changes once, so each host rebuilds one seed image and a persistent session on an old cluster must restart. Every PostgreSQL and object-store unit re-keys once.
+- **Risk if unresolved.** Service work keeps re-keying every client; the digest keeps missing values a client can see; the "only client packages state SQL" rule keeps pushing service code into the client.
+- **Validation.**
+  - *Contract.* A `go/ast` case finds no SQL, image or path literal outside a `declare` call (with a planted counter-example); perturbing any entry changes the digest.
+  - *Seam.* After P13-7, `git grep Harness` over the provisioning files is empty; the template-preparation tests keep their fault-injection points and pass.
+  - *Links.* The boundary check refuses a testcontainers import in a client package; a planner case finds no service directory or `testcontainersx` in any service's closure and finds its contract.
+  - *Keys.* A service-package change re-keys no client; a contract change re-keys every client of that service and no other.
+  - *Source check.* A planted statement or image in the binary or a service package fails.
+  - *Rows.* The PostgreSQL and object-store rows named in 22.3 pass cold; `make test-slice AFFECTED=ci` and `SUITE=beyond-check` pass.
+  - At P13-15: one cold `check`, one `ci`, one `release-check` (the SeaweedFS gate runs only there).
+
+#### G136 — Helpers that forward a schema ID
+
+- **Remediation.** A helper whose callers know the schema takes the validator and calls `assertSchema`. `writeValidatedJson` becomes one module with two entry points named for intent: a known schema (validator) and a document-declared schema (its own `schema_id`, through the registry); `readArtifact` likewise. The style check refuses a validator's `schemaID` passed as a call argument, so forwarding cannot return.
+- **Areas.** Implementation, tests (style-check cases), specification (AC-199 and AC-201 wording).
+- **Rationale.** It finishes P10-3: validation by ID is for a schema that arrives as data. A parameter hides the registry, which names every validator.
+- **Long-term benefit.** Modules that validate known schemas stop importing the registry, so fewer keys hold all 272 validators; one write helper instead of four.
+- **Compatibility.** Internal helper signatures only.
+- **Risk if unresolved.** The rule is bypassable through a parameter and drifts back.
+- **Validation.** Check cases (a forwarded ID refused, a data ID allowed); registry importers counted before and after (69 today); by membership what-if, the eligible units whose key holds `schema-registry.mjs` before and after; the affected set passes.
+
+#### G137 — Nested shapes and the trial bump
+
+- **Remediation.** One builder each for a plan unit and its cache fact in `tools/harness/test-support/documents.mjs` (`buildEvidenceUnit` folds in); the three and five modules call them. AC-201 states the limit: an ID-less nested shape is outside the literal rule and its control is the affected set (REQ-880). The trial bump runs once in a scratch worktree: one schema's version bumped with its shape unchanged, regenerated, the authored diff recorded.
+- **Areas.** Tests (test support), specification (wording), validation.
+- **Rationale.** P11-9 failed on this shape. Detection is now the affected set's job; edit points still multiply. The bump is the only end-to-end proof of G118's and G131's claim.
+- **Long-term benefit.** One edit point for the plan's nested shapes; a bump procedure that is proven.
+- **Compatibility.** Test code only.
+- **Risk if unresolved.** The next plan-schema change edits three to five fixtures by hand, and the bump's claim is first tested mid-phase.
+- **Validation.** `git grep` finds the cache-fact keys built by hand in the builder module only; the bump's authored diff is the schema, its attachment entry and documents that state the ID; `source-check CHECK=schema` and `CHECK=generated` pass in the worktree, which is then discarded.
+
+#### G138 — Bootstrap, for real
+
+- **Remediation.** One `make bootstrap PART=go` in the scratch worktree with the machine's module cache, then `git diff --exit-code`; a second run under a caller Go environment file that sets a proxy and `GOFLAGS`. A defect found is fixed in place. No verify mode is added.
+- **Areas.** Validation (network; the owner confirms at execution, D117).
+- **Rationale.** P12-3 changed the environment of the one command that reaches the network; a fake `go` covers the script's logic, not Go's behavior under `GOENV=off`.
+- **Long-term benefit.** The next fresh clone, or a proxied one, does not find the defect.
+- **Compatibility.** None; the main checkout is untouched.
+- **Risk if unresolved.** Bootstrap fails or rewrites `go.sum` for the next contributor.
+- **Validation.** Exit 0; no tracked file differs; `[GO-ENV]` names the settings left out.
+
+#### G139 — Residue and unmeasured cells
+
+- **Remediation.** With the owner's confirmation after a preview (D116), remove the 537 entries under `GO_TMP_DIR` dated before G10's fix. Fill Section 3: registry names (253), directories left under the Go temporary base after the final `check` (expected 0), and post-graph overhead from the outer time of the final `check` and `ci`.
+- **Areas.** Host hygiene (owner action), documentation.
+- **Rationale.** D4 approved the one-time cleanup in Phase 1; results were pruned (D59), these were not.
+- **Long-term benefit.** No test key material from old runs on disk; no "not re-measured" cell.
+- **Compatibility.** Destructive, outside the repository, limited to entries older than 2026-11-24.
+- **Risk if unresolved.** Private test keys linger; metrics rot.
+- **Validation.** The directory holds no entry older than the first invocation-scoped run; Section 3 has no "not re-measured".
+
+### 22.3 Workstreams
+
+| Step | Work | Depends on | Exit |
+| --- | --- | --- | --- |
+| P13-0 | Record the approval and Section 22; correct the record; draft A74 to A78 (G134) | Approval | `make lint-markdown` passes |
+| P13-1 | Baseline: five `check` probes on the committed base (G135) | P13-0 | Section 3's class row filled, tooling and hub included |
+| P13-2 | Gofmt at its source (G132) | P13-1 | G132 validation, P13-2 |
+| P13-3 | Non-scan exceptions dropped; the walker; `codegenboundary` (G132) | P13-2 | G132 validation, P13-3 |
+| P13-4 | Gate, then guard-only packages and row splits (G132) | P13-3 | The gate recorded; then G132 validation, P13-4 |
+| P13-5 | Operation profiles, `lint_scripts` retired, meanings pinned (G132) | P13-3 | G132 validation, P13-5 and close |
+| P13-6 | `pgcontract` and the digest; `pgtest`, `harnessfixtures` and the binary consume it; `ActiveConnections` to `postgrescleanup`; the SBOM reader's paths (G133) | P13-1 | Contract cases pass; its rows pass cold |
+| P13-7 | The seam inverted in place: the cluster owns its state and template operations; `Binding` and `Attach`; `Fixture()` and dead code deleted; two outside tests converted (G133) | P13-6 | No `Harness` in the provisioning files; its rows pass cold |
+| P13-8 | Move to `pgservice` with its tests and rows; boundary rules, ownership, placeholder directories (G133) | P13-7 | Seven PostgreSQL rows and both outside rows pass cold; `beyond-check` |
+| P13-9 | Object store in the same shape (G133) | P13-6 | Five object-store rows pass cold |
+| P13-10 | Guards and specification: the source check over binary and service packages, the planner closure case, A74 (G133) | P13-8, P13-9 | G133 validation |
+| P13-11 | Helpers take validators (G136) | P13-1 | G136 validation |
+| P13-12 | Nested builders; trial bump and real bootstrap in one scratch worktree (G137, G138) | P13-1 | G137 and G138 validation |
+| P13-13 | Residue removal after the owner's confirmation (G139) | None | Preview and result recorded |
+| P13-14 | `cache-probe TARGET=ci` (G135) | P13-5, P13-10 | G135 validation |
+| P13-15 | Validation and handoff | All | 22.4 passes; 22.8 written |
+
+- **Workstreams and order.**
+  - **WS-R, record and baseline** (P13-0, P13-1) goes first. The tooling probe needs its file tracked and unmodified, and the baseline is what the phase's results are compared with.
+  - **WS-K, keys** (P13-2 to P13-5) is ordered from certain to gated: the wrapper, the leftovers, the one guard-only package that exists, then the gate.
+  - **WS-S, services by role** (P13-6 to P13-10) is the largest. It shares no code with WS-K, but its steps re-key every PostgreSQL unit, so key-changing steps land one at a time, each followed by its segments. The digest changes in P13-6 only, so one seed image is rebuilt, once.
+  - **WS-H, residuals** (P13-11 to P13-13) is independent and small; P13-12 runs entirely in a scratch worktree.
+  - **WS-V** (P13-14, P13-15) closes: the `ci` probe is built before the final runs so they use it.
+- **Exit criteria by workstream.**
+  - *WS-R.* Tracker and specification wording are true to `a5956a4db`; five probe figures are in Section 3.
+  - *WS-K.* The snapshot-keyed set is pinned by a planner case and the `cache-impact` figure is recorded; G132 closes with D110, or P13-4's gate figures are returned with the rest done.
+  - *WS-S.* Three packages per service; the boundary rule, source check and planner case hold; every PostgreSQL and object-store row named below passes cold; the `ci` affected set passes.
+  - *WS-H.* G136 to G139 closed, with the bump's diff, the bootstrap's result and the removal's preview recorded.
+  - *WS-V.* 22.4's full runs pass, any failure diagnosed and repaired on a segment first; Section 3 restated; 22.8 written.
+- **WS-S rows by step.**
+  - *P13-6.* A new row `harness.browser.unit.postgres_contract` (the digest case); `pgtest_helper_contract`, `certificate_fixture_lifecycle`, `postgres_template_preparation`, `fresh_fixture_admission`, `native_fixtures`, `testservices_lifecycle_contract`.
+  - *P13-7.* Those, plus the transport qualification row, `reset_checkpoint_characterization`, `postgres_owned_barrier_observation` and `postgres_transaction_isolation`.
+  - *P13-8.* `postgres_template_preparation`, the transport qualification row and `certificate_fixture_lifecycle` select `pgservice`; `pgtest_helper_contract` stays client and loses two wait-strategy tests; the client half of the split template test goes to a client row (D118). A large mechanical move (about 2,100 and 2,700 lines), done with `gopls` or `go/ast` tooling, never patterns. Tests are package-internal and rows select package plus test, so code, tests and rows move in one step.
+  - *P13-9.* `object_store_ownership` selects `s3service` (nine tests); its three client tests join `object_store_namespaces`.
+- **Gates and stop conditions.**
+  - P13-4 starts only if its what-if passes; a failed gate stops that step alone and records its figures.
+  - P13-5: an operation whose confined run needs `.git` stays where it is.
+  - P13-7 stops and returns to the owner if the service turns out to need a client export other than `Attach` and `OpenPurposeDatabase`.
+- **Risks by step.**
+  - **P13-1.** A probe refused because a file changed. Run before any edit, one probe per invocation.
+  - **P13-2.** The policy set differs from the marker set. The two sets are diffed before the functions go, and the converse check keeps them equal. A policy reader factored into a new `test-catalog` module needs a facade entry in `tools/harness_helper_ownership.json`, or the boundary contract fails.
+  - **P13-3, P13-4.** A walk that reads outside its declared trees (the boundary refuses it loudly; roots and directive stay adjacent); a sibling key widened (the planner case); a moved test losing package internals (none found; helpers are test-local and travel).
+  - **P13-4.** Row-ID churn. The guard part keeps the ID where the name describes it; the catalog check and verification contracts move in the same change.
+  - **P13-5.** A script that fails without `.git`, or passes silently. Each move is a cold confined run; `lint_scripts` is retired, not moved.
+  - **P13-6.** A client-visible value the source check cannot see (a flag, a login, a file name). The whole container request moves into the contract, and `postgresContainerRequest` is reviewed against it.
+  - **P13-7.** Behavior drift in template preparation, the one step that is not mechanical. Its tests keep the same fault-injection points; the real-cluster row `postgres_template_preparation` and `postgres_owned_barrier_observation` (retirement with the generation under `Attach`) decide.
+  - **P13-8, P13-9.** An import cycle (the compiler; the boundary rule keeps the client off the service); a hidden caller by path (the SBOM reader, the `check-json-shapes.mjs` pattern, the placeholder directories, the SDK allowlist in `seaweedfs-release-evidence.mjs`).
+  - **P13-6 to P13-10.** Key churn for every PostgreSQL unit. Expected once per step; segments, then one cold `check` at the end.
+  - **P13-11.** A conversion that changes what a negative case validates. Converted with the TypeScript parser and reviewed by diff.
+  - **P13-12.** Bootstrap rewrites tracked files. It runs in the scratch worktree and is checked with `git diff --exit-code`.
+  - **P13-13.** Removing a directory a live run owns. Only entries older than 2026-11-24, with no harness invocation running.
+  - **P13-14.** A warm-up `ci` that is cold costs 20 minutes. The step builds and unit-tests the probe; its real runs belong to P13-15, after the cold-mode `ci` has warmed the cache.
+- **Files by gap.**
+  - **Record.** `docs/handoffs/test-efficiency-refactor-tracker.md`; `docs/testing-harness-nlspec.md` (REQ-807 lines 1501 to 2095, REQ-876 near 10697).
+  - **G135.** `tools/harness_cache_probes.json`, `tools/schemas/cartulary.harness_cache_probes.v2.schema.json` (v3 replaces it), `tools/harness/diagnostics/cache-probe.mjs` and `cache-probe-cli.mjs`, `tools/task_surface_owner.json`.
+  - **G132.** `tools/harness/static-analysis/go-format.sh`; `tools/harness/test-catalog/executable-files-cli.mjs` and `source-discovery.mjs` (`sourceExclusionPolicy`); `tools/generated_artifact_policy.json` and `check-generated-artifact-policy.mjs`; `tools/harness/generated-artifacts/generated-artifacts.sh` and its test; `internal/testutil/sourcecheck/imports.go`; the guard tests under `internal/modules/{codegenboundary,indicators,projections/adapters,recovery,revisions/conflicts}`, `internal/app/projectionassembly`, `internal/platform/{administrativeaudit,jobs,rootedfs}`; `tools/test_families/*.json` rows with `reuse_exception`; `tools/harness_work_graph_owner.json` (`cache_profile`); `tools/harness_cache_registry.json` (`frontend_analysis` roots); `internal/testutil/harnessplan/prepare_linux_test.go`.
+  - **G133.** `internal/testutil/pgtest/{provisioning,owned_cluster,template,seed,tls,attachment,pgtest}.go` and the three diagnostics files; `internal/testutil/s3test/{owned_store,s3test,attachment}.go`; `tools/testservices/main.go` and `client_contract_test.go`; `internal/testutil/harnessfixtures/{services,startup,suite}_linux.go`; `internal/testutil/postgrescleanup`; `internal/testutil/suiteservices` (binding names, fixture event details); the two outside tests (`internal/platform/harnessruntime/reset_characterization_test.go`, `internal/testutil/postgrescleanup/forced_drop_integration_test.go`); `tools/backend_module_boundaries.json`; `internal/testutil/OWNERSHIP.md`; `tools/generate_drift_scratch_inputs.json`; `tools/release-evidence/generate-sbom-license-evidence.mjs`; `tools/harness/generated-artifacts/check-json-shapes.mjs`; the family files `harness.browser.json` and `platform.postgres.json`; a planner case beside `internal/testutil/harnessplan/cache.go`'s service closure (near line 765).
+  - **G136, G137.** `tools/harness/generated-artifacts/schema-identifier-literals.mjs` (`scanScript`, `findHandBuiltDocuments`); the helpers named in 22.1; `tools/harness/test-support/documents.mjs`; `tools/harness/observability/tests/retained-fixture.mjs`.
+  - **Reuse, do not rebuild.** `make test-affected` and `test-slice AFFECTED=` for segments; `make cache-impact` drivers for the snapshot figure; `reads-audit` for directive what-ifs; `assertSchema` and `document(validator)`; `gopackages` closures for the link cases.
+
+### 22.4 Validation Protocol
+
+Section 9 applies, with the standing directions: segments before full suites, cold mode for changed rows, no source edits while a run is live, and no `ci` or `release-check` until every step's segments pass.
+
+- **Each step.** The rows it changes, cold; the units `make test-affected` lists for `check` and `ci`, run with `make test-slice AFFECTED=`; `make generate` and `source-check CHECK=generated` when an authored input changed (`CHECK=schema` for a schema or attachment change); the matching `lint` (`go`, `scripts`, and `shell` for any shell change); `make harness-contract SUITE=contract`; `make test-slice SUITE=beyond-check` after a change to closures, the read boundary or unit launch (P13-3 to P13-5, P13-8 to P13-10).
+- **Full runs, at P13-15 only.** One `check` in cold mode; `make cache-probe` for the five `check` probes; one `ci` in cold mode, which runs every unit confined and warms the cache for the probes (reason: browser fixtures and the service binary changed, and only `ci` runs them together); `make cache-probe TARGET=ci`; one `release-check` (reason: the object store's owned-store code moved and the SeaweedFS gate runs only there).
+- **Targets.**
+
+  | Target | Today | Goal |
+  | --- | --- | --- |
+  | Snapshot driver per change-set | 169 s | At most 160 s for every change-set; at most 130 s outside the runtime trees if P13-4's gate passes |
+  | Snapshot-keyed units of `check` | 26 | The planner's row and eight operations, listed exactly (with P13-4; an operation that needs `.git` stays and is listed) |
+  | Importers linking testcontainers through a client package | 57 and 11 directories | None |
+  | `harnessfixtures` link closure | 763 packages | About 328 |
+  | A provisioning-only change re-keys | Every PostgreSQL unit | The service package's rows |
+  | Registry importers | 69 modules | Only modules that validate a schema arriving as data (count recorded) |
+  | Unchanged `check` | 30.2 s | At most 35 s (no regression) |
+  | Unchanged `ci`, by `cache-probe` | 133.1 s, by hand | At most 180 s |
+  | Cold `check`, `ci` | 427.6 s, about 1,165 s | At most 500 s and 1,200 s (no regression) |
+  | "Uncommitted" or "not re-measured" in the tracker | Nine statements, three cells | None |
+
+### 22.5 Decisions
+
+| ID | Decision | Status |
+| --- | --- | --- |
+| D108 | Phase 13 scope and order, as 22.3 | Approved by the owner, 2026-11-30 |
+| D109 | Service fixtures split by role into contract, client and service packages, `s3test` included (G133 part 3) | Decided by the owner, 2026-11-30 |
+| D110 | G132: cost at its source and declared reads with today's mechanisms; no per-file operation items, no file-kind grammar; the remaining floor (the planner's row and the true scans) is accepted | Decided by the owner, 2026-11-30 |
+| D111 | G140 to G142 are recorded with figures and gates, not scheduled | Decided by the owner, 2026-11-30 |
+| D112 | A test that walks trees outside its package lives in a guard-only package; a mixed row is split | Approved with the plan, through P13-4's gate. Not adopted: the gate failed (22.13) |
+| D113 | `lint_scripts` is retired: it lists a directory that does not exist | Approved with the plan; held at P13-5 and returned to the owner with G145: retiring it leaves the harness's JavaScript with no lint (22.14). **Decided by the owner on 2026-12-01: not retired; pointed at `tools/`** (22.26) |
+| D114 | `cache-probe` takes `TARGET=ci`; probe registry v3 | Approved with the plan (the alternative was one hand-run at each handoff) |
+| D115 | D92 and D97 close: no programme of hub-package splits; Vitest title paths not adopted | Approved with the plan |
+| D116 | One-time removal of the 537 temporary entries | Confirmed by the owner on 2026-12-01, after the plan's description of the preview; done (22.25) |
+| D117 | One real `make bootstrap PART=go` in a scratch worktree (network) | Confirmed by the owner on 2026-12-01; done (22.25) |
+| D118 | The client half of `TestPrepareDatabaseTemplateModeClonesWithoutMigrationReplay` leaves a row that moves to the service package. (a) A new `platform.postgres` client row: one new row ID, the verification owner unchanged. (b) Fold it into `harness.browser.unit.pgtest_helper_contract`: no new ID, the evidence changes owner | (a), approved as recommended: a refactor should not move evidence between verification owners |
+
+### 22.6 Specification Amendments
+
+| ID | Clause | Change | Gap |
+| --- | --- | --- | --- |
+| A74 | REQ-807 service clauses (lines 1529 to 1538, 1942 to 1945) and origin list (line 1834) | Three roles; a client's key holds the client and contract packages of each service it uses; client-visible values are stated in the contract package; `service_package`; `unit_inputs.services` | G133, G134 |
+| A75 | REQ-876's row-exception table; REQ-807 (lines 1904 to 1909, items) | What `whole_repository` and `repository_scan` mean; a test that walks named trees declares them and lives in a guard-only package; an operation is one item | G132 |
+| A76 | The generated-artifact policy clause | Authored Go is decided by policy path; a marked file must be covered | G132 |
+| A77 | REQ-807's validation paragraph; AC-199, AC-201 | A helper takes the validator; the literal rule's limit for ID-less shapes and its control (REQ-880) | G136, G137 |
+| A78 | The `cache-probe` clause and command table | `TARGET`; probe registry v3 | G135 |
+| A79 | Section 3.3 (every direct entry); the launcher clause; AC-203 | The launcher's own Go command runs under the pinned Go environment, read from the toolchain pins, with the caller's network settings (added 2026-12-01, 22.25) | G148 |
+| A80 | Section 3.3 (every direct entry); REQ-250 (harness code names schemas through them) | `GOSUMDB` joins the caller's network settings; the literal rule's scope no longer names the retired `scripts` directory (added 2026-12-01, 22.27) | G150, G153 |
+
+Each amendment lands spec-first in the step that adopts it, with an acceptance case from AC-218.
+
+**As adopted** (noted 2026-12-01, 22.27). The table above is the plan's draft with A79 and A80 added. A74, A76 and A78 landed in their steps (22.21, 22.11, 22.23), A79 in 22.25 and A80 in 22.27. A75 landed without the guard-only package rule: P13-4's gate failed (22.13), and the specification states no such rule. A77 landed without a change to AC-201 (22.22).
+
+### 22.7 Rejected Alternatives
+
+| Alternative | Reason |
+| --- | --- |
+| Per-file items for analysis operations (P12-6's design) | ShellCheck's verdict for a file depends on the files it sources, so the planner would mirror its source resolution; an operation item model for 8 s of `gofmt` that P13-2 removes anyway |
+| A suffix filter on profile inputs so ShellCheck is keyed on `*.sh` | A new planner concept, and scan tools would have to take their file list from the plan; about 17 s on change-sets without a script |
+| Reads directives placed in the product packages | Widens the key of every sibling row; the `extensions` catalog read cost 3,918 s that way |
+| A catalog `scan_roots` field on the row | A new schema field that states reads away from the reading code |
+| `git grep -L` for the generated marker | Not the same set (it drops a file whose marker sits in a fixture at line 176), and it keeps content sniffing |
+| Parallel ShellCheck with `-x` | Changes what ShellCheck follows and so its findings; the unit claims one CPU |
+| Narrowing the four wide guards to the runtime trees | They would stop checking test support: a guard-semantics decision, not a key change |
+| A contract package only, mechanics left in `pgtest` | The owner chose the full split; a half split leaves service code in the client |
+| Exported hooks or a constructor so the service can drive a `Harness` | A seam into client internals; the binding is the protocol the harness already has |
+| Service packages beside the binary under `tools/testservices` | Two tests outside the binary start their own cluster, and no `internal/` package imports `tools/` |
+| Service and contract nested under `pgtest/` | A selected package's closure holds everything beneath its directory, and the existing boundary globs would cover them |
+| Naming the contract packages in `unit_inputs.services` | The client imports its contract, so the client's closure already holds it; a second entry is a second home |
+| Re-exports from `pgtest` for moved symbols | Compatibility burden with three callers to change |
+| A verify mode for bootstrap | A mode kept for one verification; a scratch worktree answers it |
+| A literal check that recognizes ID-less shapes by their keys | Brittle; the affected set already selects the tests that build one |
+| Scheduling G140 to G142 now | Every Section 3 target is met; recorded with gates (D111) |
+
+### 22.8 Handoff (P13-15)
+
+- **Record.** One subsection per step with its runs, failures and figures; execution-log rows; register statuses; Section 3 restated with no unmeasured cell; the amendment ledger.
+- **Recorded for a later phase, each with its gate.**
+  - **G140.** Reusable contract-test operations, starting with release-readiness evidence. Gate: its confined trial passes and an unchanged `ci` would end within 100 s.
+  - **G141.** The longest PostgreSQL unit bounds a `check` after a leaf change. Gate: a packing-target experiment on segments brings the leaf probe within 110 s without raising a cold `check` above 450 s.
+  - **G142.** A producer for `tools/recoverybrowserrestore`, so three `ci` rows leave the whole snapshot.
+- **Exit.** Every step's validation passed, or its gate recorded and returned; 22.4's full runs passed; the targets table filled with measured values; `make lint-markdown` passes; the commit is the owner's.
+
+### 22.9 Record (P13-0, done)
+
+- **Approval.** The owner approved the plan as written on 2026-11-30: D108; D112 to D115 and D118 as recommended; D109 to D111 were the owner's choices during planning. D116 and D117 are confirmed when their steps run. A74 to A78 stand as drafted in 22.6 and are adopted by their steps.
+- **The commit.** `a5956a4db` (2026-11-30, 250 files) holds 19.18 to 21.20. Its message, "Expand offline dataset ingestion and canonical artifact verification", names no phase; this record and an execution-log row do.
+- **Corrected in the tracker.** The status block and the latest-plan paragraph; a dated note at each statement that said the work was uncommitted (19.17's residual row, 19.18, 19.19, 20.16, 21.9, 21.19); 21.20's count of the 73 units an unchanged `ci` runs; register rows G3 and G4 (G3.4 and G4b closed by their successors), G132 and G133 (taken up here) and new rows G134 to G142; Section 10 (D92 and D97 closed by D115).
+- **Corrected in the specification** (wording only, part of A74). REQ-807's origin table names `service_package`, as `harnessplan/provenance.go` and the generated schemas do; the service clause names the registry's `unit_inputs.services`.
+- **Validation.** `make lint-markdown` passes. G134 is closed.
+
+### 22.10 Baseline on the Committed Base (P13-1, done)
+
+- **Run.** `make cache-probe PROBE=all` as `p13-1-probe`, on `a5956a4db` with only this tracker and the specification's two phrases changed (Markdown is in no key). One invocation, not five: the plan asked for one probe per invocation to keep a session's own edits out, and no source file was edited before or during the run.
+
+  | Probe | Graph | Re-ran | Before |
+  | --- | ---: | --- | --- |
+  | Warm-up | 82.3 s | 31 units, 34 items | |
+  | `unchanged` | 30.9 s | nothing; 355 eligible | 30.2 s (21.19) |
+  | `leaf`, `internal/app/operator/operator.go` | 166.9 s | 42 units, 95 items | 167.2 s, 42 units, 95 items (21.19) |
+  | `hub`, `internal/modules/assessments/create_service.go` | 392.0 s | 167 units, 834 items | 383 s, 166 units (19.17) |
+  | `tooling`, `internal/testutil/harnessplan/impact.go` | 78.6 s | 30 units, 30 items | 63 s, 14 units (Phase 9) |
+  | `web_leaf`, `apps/web/src/networkFlow/networkFlowImportBinding.ts` | 142.7 s | 38 units, 68 items | 141.8 s, 32 units, 46 items (21.19) |
+
+- **The warm-up re-ran 31 units** although the bytes equal those of 21.20's runs: the commit moved untracked files into Git's index, and a whole-snapshot key holds the index (G122). That is the rule working; it costs one warm-up after a commit.
+- **Found: the planner's own row ends every small `check`** (G143). `harness.command_surface.unit.work_graph_planner` started at 9.5 s and completed at 78.6 s in the tooling probe, and ended the warm-up the same way: 69 s on one CPU with `-p=1`, against 24 s estimated and 34 s when run directly (21.1). It is keyed on the whole snapshot, so it re-runs on every change: a `check` after any source change takes about 79 s at least, where an unchanged one takes 31 s. 21.15 judged that snapshot units reach no probe's critical path from the leaf and web-leaf probes, which end later on a product unit; the tooling probe, not run then, shows the case where they do. P13-2 to P13-5 leave this row whole by design (D110), so the tooling figure will not move with them. Recorded for the owner; not scheduled.
+- **Section 3** carries the five figures. G135's first part is done; the `ci` probes are P13-14.
+
+### 22.11 Gofmt at Its Source (P13-2, done)
+
+- **What changed** (A76).
+  - **One rule.** A Go file is authored when the generated-artifact policy does not cover its path. REQ-004 states it, with TH-HARNESS-AC-218.
+  - **One reader.** `generatedArtifactPolicy` in `tools/harness/test-catalog/source-discovery.mjs` is the predicate; `sourceExclusionPolicy` is built on it.
+  - **The lister.** `executable-files-cli.mjs --authored` leaves out the paths the policy covers.
+  - **The wrapper.** `go-format.sh` is the lister, `mapfile` and one `gofmt`. It no longer sources `generated-artifacts.sh`, and that file loses `cartulary_is_authored_go_file`, `cartulary_has_generated_go_marker` and `cartulary_is_generated_go_path`.
+  - **The converse.** The policy check refuses a Go file that carries the generated marker in its header and that no generated root or file covers, so the path rule and the marker cannot disagree. Two such files join `generated_files`: the gosec fixture `tools/go-analysis/gosec/testdata/fixture/generated/hash.go` and the vendored `tools/networkflow-unicode17/vendor/norm/tables17.0.0.go`.
+  - **The scope guard** for `go-format.sh` in the policy names the lister and `--authored`.
+- **Result.** The authored set is the same 3,949 files (listed before and after, compared). `harness.lint_go_format` runs in 0.6 s in `p13-2-lint-go`, against 11.3 s estimated; the wrapper alone takes 0.34 s where its loop took about 13 s. `make format` is that much faster too.
+- **Validation.**
+  - *Cases.* `test-generated-artifact-policy.sh`: a marked Go file outside the policy fails; a marker below the header passes; a wrapper that lists every Go file fails its guard.
+  - *Checks.* `p13-2-gen`; `p13-2-src-generated` failed on a stale render index, which `make generate` refreshed (`-src-generated2` passes); `p13-2-lint-shell`, `-lint-scripts` and `-lint-go` pass cold.
+  - *Affected set.* `p13-2-affected`: `test-slice AFFECTED=ci` over the step's paths but `source-discovery.mjs`, cold, 91 units in 130 s, all pass. The seven operations only that module reaches ran by their rows: `p13-2-catalog`, `-cs`, `-browser`, `-release` pass.
+  - *Format.* `p13-2-format`: `make format` leaves the tree as it was.
+  - *Not run.* The 24 browser cohorts whose keys hold `source-discovery.mjs`. They execute none of it (see below), and P13-15's `ci` runs every cohort.
+- **Found: cohort keys hold the catalog loader** (G144). The whole affected set of this step was 101 of `ci`'s 519 units, 24 of them browser cohorts (4,652 s), reached through the group runner's entry. Its import closure reaches the catalog facade by three routes: `generated-artifacts/execution-topology.mjs` (for `resolveBrowserFrontendArtifact`), `readiness/frontend-artifact.mjs` and `test-catalog/validated-context.mjs`. With them come 19 modules and, by their reads directives, `contracts/verification`, the task-surface owner and four registries. 21.17's case holds (neither module names the loader) and a family manifest is in no cohort key, but the modules are. A what-if over the last 300 first-parent commits, with `g116y-ci-unchanged`'s closures: a cohort re-ran in 165.9 commits on average and would in 154.4 without those files; 13 commits re-ran cohorts for that alone. Cutting one route removes nothing, since the others hold the same files. Recorded for the owner; not scheduled.
+
+### 22.12 Non-Scans and the Walker (P13-3, done)
+
+- **What changed.**
+  - **Two leftovers.** `internal/app/projectionassembly` declares the two reads it did not (`contracts/projection-providers/index.json`, `db/migrations`), and its row drops `whole_repository`. The font-bundle row drops it with no other change: its checker already declared every read.
+  - **One walker.** `sourcecheck.WalkGoFiles` visits the Go files of a `GoFileScope` (roots, exclusions, tests or not) and hands each file's bytes to the visitor; `ReadImportsUnder` is built on it.
+  - **`codegenboundary`.** `runtimeImports` declares `cmd internal/app internal/modules internal/platform` beside its walk, and the contract guard declares `contracts/index.json`. The walk still starts at `internal`, so a new tree there is refused until it is declared, not left unguarded. The package's three rows drop the exception.
+  - **The SQLC guard** moved to `internal/modules/codegenboundary/sqlcguard`. It walks test support as well, and a directive is obeyed by every unit that compiles its file, so in place it would have put `internal/testutil` in the other two rows' keys. The planner obeys directives only in files a unit compiles (`declaredInputs`), so the nested file is a plain file to its parent. It now uses the walker and fails on an empty scope (2,399 files today).
+- **Result.** Five rows are keyed on what they read and run inside the boundary without Git's directory: each ran cold in 0.25 to 0.95 s. `ci` plans 517 units, two fewer: a row without an exception shares its package's unit.
+- **Changed from 22.2.** No new planner case here: P13-5's exact-set case pins which units the snapshot keys.
+- **Validation.**
+  - *Rows, cold.* `p13-3-projections`, `-codegen`, `-revisions` and `-font` (all eleven rows of the font file) pass; each unit missed, ran and is keyed `go_packages` or `typescript_workspaces`.
+  - *Checks.* `p13-3-gen`, `-src-generated`, `-src-schema` and `-lint-go` pass.
+  - *Affected set.* `p13-3-affected`: `test-slice AFFECTED=ci` over the step's twelve paths, cold, 113 units in 163 s, all pass (the three snapshot-keyed recovery cohorts among them).
+  - *Not run.* `beyond-check`: the planner and the boundary did not change, only what five rows declare.
+
+### 22.13 The Guard-Package Gate (P13-4, stopped at its gate)
+
+- **What was measured.** In `p13-1-probe.warm`, where the snapshot units ran with little else, the seven owner guard rows took 17.7 s together: indicators 4.8 s, projections adapters 3.4 s, recovery 3.3 s, jobs 2.4 s, administrative audit 1.4 s, rootedfs 1.4 s, revisions conflicts 1.0 s. The plan's estimate, from 169 s shared over the units, was about 26 s.
+- **The replay.** Each row's declared trees (22.2's design) against the last 300 first-parent commits, of which 216 re-run the snapshot units today:
+
+  | Row | Trees | Re-runs in | Spared in |
+  | --- | --- | ---: | ---: |
+  | Indicators (its composition test walks all of `internal`) | `internal` | 168 | 48 |
+  | Projections adapters | `cmd`, `internal`, one manifest | 169 | 47 |
+  | Recovery route inventory | `cmd/server`, `internal/app`, `internal/modules`, `internal/platform/httpapi` | 78 | 138 |
+  | Jobs architecture guard | `internal/modules`, its own package | 75 | 141 |
+  | Administrative audit | The runtime trees and `internal/testutil` | 167 | 49 |
+  | Rootedfs containment | The runtime trees | 82 | 134 |
+  | Revisions conflicts | `internal/app`, `internal/modules` | 78 | 138 |
+
+- **Result.** A mean of 7.3 s of work spared per commit that re-runs the rows (5.3 s over all 300; 3.9 s over the 111 that touch product trees). No sibling key would widen, since each guard would have its own package.
+- **Decision.** The step stops. The gate asks 15 s, and the seven rows take 17.7 s even when all of them run: no declaration can reach it. Moving guard tests into seven new packages and splitting mixed catalog rows, with new row IDs, is not worth 7 s of work a commit. The seven rows keep `whole_repository`; D112 is not adopted. Nothing was changed.
+- **What it leaves.** `whole_repository` holds the planner's row and seven source guards whose trees are most of the checkout. After P13-2 and P13-3 the snapshot units of `check` take about 162 s of work when they all run (180.5 s in the warm-up), and the planner's row is 69 s of it (G143).
+
+### 22.14 Operations by What They Read, and the Pin (P13-5, done; G132 closed)
+
+- **What changed** (A75).
+  - **Four operations left `repository_scan`.** `harness.lint_biome` and `harness.protocol_ts_browser_artifact_reachability` name `frontend_analysis`, whose roots gain `.gitignore` and `biome.json`; `harness.go_error_declaration_check` and `harness.projection_sql_check` name `go_analysis`. Each ran cold inside the boundary without Git's directory. Biome checks the same 1,753 files as before.
+  - **The pin.** The planner's `ci` case lists exactly the 11 rows that carry `whole_repository` (the planner's row, the seven guards of 22.13 and the three recovery browser rows of G142) and the 9 operations keyed on the snapshot. A new one fails the case until it is listed, which is where it is argued. (Eight operations since 22.26, where `lint_scripts` names `frontend_analysis`: 16 units of `check` in the table below, not 17.)
+  - **The specification.** REQ-876's table says what `whole_repository` is for and that a row reading named trees declares them; REQ-807 says an operation names the profile that holds what it reads and is one item whatever it checks; TH-HARNESS-AC-219.
+- **Changed from 22.2.**
+  - *`lint_scripts` is not retired* (D113 held). Tracing it showed more than a dead operation: nothing lints the harness's JavaScript at all (G145). Retiring it would make that permanent; pointing it at `tools/` would restore what it was for and may find a great deal. That is the owner's choice, so the operation stays, and the pin lists it.
+  - *No guard-package rule* in the specification: P13-4's gate failed, so `whole_repository` keeps the wide guards.
+- **G132, closed.**
+
+  | Measure | Before | After |
+  | --- | ---: | ---: |
+  | Units of `check` keyed on the whole snapshot | 26 | 17 (8 Go rows, 9 operations) |
+  | `cache-impact WINDOW=100`, snapshot driver per product change-set (from estimates) | 168.5 s | 117.0 s |
+  | What those units take when all run (`p13-1-probe.warm`) | 180.5 s | about 133 s |
+  | `harness.lint_go_format` | 13.1 s | 0.6 s |
+
+  What remains on the snapshot is the planner's row (69 s, G143), ShellCheck (22 s), `json_shape_check` (14 s), the seven guards (18 s) and small scans. D110 accepts that floor; G143 is the part worth another look.
+- **Validation.**
+  - *Operations, cold.* `p13-5-op-lint-biome`, `-protocol-ts-browser-artifact-reachability`, `-go-error-declaration` and `-projection-sql` pass, each a miss on its new profile's `broad` key.
+  - *Checks.* `p13-5-gen`, `-gen2`, `-src-generated`, `-src-schema` and `-lint-go` pass; the planner case passes and fails without a listed unit.
+  - *Affected set.* `p13-5-affected`: `test-slice AFFECTED=ci` over the registry and the planner test, cold, 87 units in 128 s. The owner file alone reaches 24 browser cohorts through the catalog loader (G144) and eight operations; the operations ran by their rows (`p13-5-catalog`, `-cs`, `-browser`, `-release`).
+  - *`beyond-check`.* `p13-5-beyond` passes: 140 units in 981 s. Since G116 made cohorts reusable, the suite holds every browser cohort, so it also ran the cohorts P13-2 left for later. It took 122 s in Phase 9; a step that needs it now pays 16 minutes, close to a `ci`.
+
+### 22.15 Service Fixtures by Role: the Design (WS-S, P13-6 to P13-10)
+
+Written before the work starts, from a reading of `pgtest`, `s3test`, `tools/testservices` and their importers. It fixes the seam that 22.3's stop condition refers to. Line numbers are those of `a5956a4db`.
+
+- **Packages and imports.**
+
+  | Role | PostgreSQL | Object store |
+  | --- | --- | --- |
+  | Contract (standard library only) | `internal/testutil/pgcontract` | `internal/testutil/s3contract` |
+  | Client | `internal/testutil/pgtest` | `internal/testutil/s3test` |
+  | Service | `internal/testutil/pgservice` | `internal/testutil/s3service` |
+
+  - Imports run one way: contract, client, service, then `tools/testservices`, which imports all three. `harnessfixtures` imports the two contracts alone.
+  - Siblings under `internal/testutil`, not nested under `pgtest/` (a selected package's closure holds everything beneath its directory, and the `internal/testutil/pgtest/**` boundary globs would cover them) and not beside the binary (two tests outside it start their own cluster, and no `internal/` package imports `tools/`).
+- **`pgcontract`.**
+  - *Declared values.* One constructor, `declare(name, text)`, makes every client-visible value: the image, `initdb` arguments, HBA, the init script and its path, the server command with its `cluster_name` flag, the `POSTGRES_*` environment, the TLS root, admin and purpose logins and roles, certificate file names, the seed format, data directory and template name, and every statement. All statement text is unexported.
+  - *Steps*, over small `Execer` and `Queryer` interfaces, take their text only from declared values: `InitializeCluster`, `ClusterIdentity`, `CreateDatabase`, `PrepareFreshDatabase`, `GrantDatabase`, `SealTemplate`, `AdoptSeedTemplate`, `VerifyServer(ctx, q, requiredVersionNum)`.
+  - *Exports beside the steps.* `Image()`, `ProvisioningDigest()`, `TemplateDigest(schemaDigest)`, and the sizing constants `GenerationMemoryDataBytes`, `GenerationServerBytes`, `GenerationDataBytes`.
+  - *The digest* is SHA-256 over the declared entries, sorted by name and length-framed. It gains the values a client can see that today's digest omits: `CREATE DATABASE` (`pgtest.go:961`), `clusterIdentitySQL`, the logins and certificate layout (`tls.go:77` against `pgtest.go:1010`), the init-script path, the environment, the `cluster_name` flag and the server-facts query. It changes once, in P13-6.
+- **The seam is the binding.**
+  - `pgservice.Cluster.Binding()` returns the seven `CARTULARY_PGTEST_*` names and is their one Go writer (they are written twice in `tools/testservices/main.go`, at 493 to 499 and 756 to 762).
+  - `pgtest.Attach(ctx, binding)` is `StartShared` with an explicit binding laid over the process inputs, through the same registry and identity checks. It is the only client export the split adds.
+  - A test that starts its own cluster does `pgservice.Start`, `PrepareTemplate`, then `pgtest.Attach(Binding() + suiteservices.PostgresAllocation{...}.Environment())`. `Fixture()` goes.
+  - The service owns its cluster state: endpoint, generation, events sink, a one-entry template ledger and a terminal-failure flag. Its template operations (`create`, `adopt`, `drop`, `open`, `initialize`, `close`, `seal`) run contract steps inside `postgrescatalog.WithMutation`; drops go through `postgrescleanup`. Its one call into the client is the existing `pgtest.OpenPurposeDatabase`.
+  - A fresh database is `CreateDatabase` plus `PrepareFreshDatabase`, defined once in the contract and run by the client (scratch databases) and the service (template, seed).
+- **What each package holds after the split.**
+
+  | Package | Exported | Moved out or deleted |
+  | --- | --- | --- |
+  | `pgtest` | Unchanged: `Start`, `StartShared`, `Harness` and its methods, `TestDatabase`, `MigrationDatabase`, `RollbackDB`, `OpenPurposeDatabase`, `CloneDatabase`, `ExplicitPostgresFixturePolicyT`, `PostgresFixturePolicyTemplateClone`. New: `Attach` | To the contract: `ContainerImage`, both digests, `Generation*`. Deleted: `ErrTemplateNotPrepared`, `(*Harness).DSNTemplate`, `PrepareFreshDatabase`, `Harness.events`, `adoptDatabase`, `databaseOperations.adopt`, the readiness and `StartFailure` branches of `postgresSetupEnvelope` (unreachable: `Start`, `StartShared` and `attach` never return them), the context-carried `endpointTraceKey`, and with them the `testcontainersx` import |
+  | `pgservice` | `Start(ctx, Options) (*Cluster, error)`, `Options`, `Cluster` with `PrepareTemplate(ctx, name) (string, error)`, `Binding()`, `AdminDSN`, `DSNTemplate`, `Generation`, `ContainerID`, `CleanupFiles`, `WaitReady`, `Close`; `TemplateName`, `TemplatePreparationTimeout`, `ReadinessDiagnosticFromError`, `ContainerMemoryPeakBytes` | Unexported: seeding, the three diagnostics, readiness errors, the template ledger, `initializeFreshDatabase`, `sealTemplate`, `adoptSeedTemplate` |
+  | `postgrescleanup` | Gains `ActiveConnections` | |
+  | `suiteservices` | Gains the typed writer of fixture event details (`postgresFixtureDetails`; its reader is `diagnostics.go:1000`) | |
+
+  `StartOwned`, `OwnedCluster` and `StartOptions` are renamed freely: every caller changes its import anyway.
+- **Who may state what.** SQL: `pgcontract` (all of it declared), `pgtest` (client-private: the terminate and rename of `RemoveDatabase`), `postgrescatalog` (the clone statement) and `postgrescleanup`. Images: the two contracts only. The service packages and the binary state no SQL and no image. `TestTestServicesStateNoClientVisibleValues` (`tools/testservices/client_contract_test.go`) runs today's pattern over the binary's directory and both service packages, found with `checkout.Path` and declared with a reads directive. Its limit: the pattern does not see flags, logins or file names, which is why the whole container request moves into the contract.
+- **Registries.**
+  - `tools/backend_module_boundaries.json`: the four new paths join `production-no-pgtest-import`; a `restricted_imports` rule (`production_only: false`) allows `pgservice`, `s3service`, `testcontainersx` and `github.com/testcontainers/testcontainers-go` only in `internal/testutil/{pgservice,s3service,testcontainersx,harnesscollect}/**`, `tools/testservices/**` and the two owning test files.
+  - `internal/testutil/OWNERSHIP.md`: the family, and the sentence that only these packages link the container runtime.
+  - `tools/generate_drift_scratch_inputs.json` `placeholder_dirs`, and its mirror in `tools/harness/readiness/tests/test-check-toolchain-pins.sh` (to confirm when the packages exist).
+  - `tools/harness/generated-artifacts/check-json-shapes.mjs:2826` names `(pgtest|s3test).Start…`; `tools/release-evidence/generate-sbom-license-evidence.mjs:546` reads `pgtest.go` and `s3test.go` by path, and its pattern already matches neither image; `tools/release-evidence/seaweedfs-release-evidence.mjs:81` holds an SDK allowlist.
+  - `unit_inputs.services` keeps `internal/testutil/pgtest` and `internal/testutil/s3test`; the planner does not change. One new planner case: no service's closure holds `testcontainersx` or a service directory, and each holds its contract.
+- **Tests and rows.**
+  - To `pgservice`: `owned_cluster_test`, `seed_test`, `template_contract_test`, `template_preparation_test`, `endpoint_diagnostic_test`, `publication_diagnostic_test`, `publication_qualification_test`, with the helpers `fakePostgresContainer`, `stubOwnedPostgresStartup` and `startTemplatePreparationHarness`. The other seven test files stay, with `fixtureAttachmentRegistry` and `authorizePGSuite`. No test-only export: service integration tests reach the client through `Attach`.
+
+  | Row | Change |
+  | --- | --- |
+  | `harness.browser.integration.postgres_template_preparation` | Selects `pgservice` |
+  | The transport qualification row (`…published_postgre_sql_transport_qualification_ac_38acf197c9`) | Selects `pgservice` |
+  | `platform.postgres.support_unit.certificate_fixture_lifecycle` | Selects `pgservice`; gains the two wait tests and a new `TestTemplatePreparationContract` (two subtests split out); loses `TestPrepareDatabaseTemplateModeClonesWithoutMigrationReplay` |
+  | `harness.browser.unit.pgtest_helper_contract` | Stays client; loses the two wait tests |
+  | A new `platform.postgres` client row (D118, a) | The client half of the split template test |
+  | `postgres_transaction_isolation`, the targeted-operation validation row, `platform.postgres.integration.fresh_fixture_admission` | Unchanged; the `ActiveConnections` assertion retargets in place |
+  | `harness.browser.unit.object_store_ownership` | Selects `s3service` with nine tests; its three client tests join `object_store_namespaces` |
+  | `harness.browser.unit.testservices_lifecycle_contract` | The source check's test is renamed |
+  | A new `harness.browser.unit.postgres_contract` | The digest cases |
+
+- **Object store.** `s3contract`: image, server command, credentials, port, `NoBrowserOrigin`; no digest, since nothing persists by it. `s3test` gains `Open(binding)` (today's `harnessFromBinding`) and `(*Harness).BootstrapProbeBucket`. `s3service`: `Start`, `Options`, `Store{Container, Client}`, `Close`, `Abandon`, `ContainerID`, `ProxyTLSFiles`, `Binding`; it imports the client, because readiness is a client round-trip. Lane facts (listener, container state, lane cleanup) leave the client's readiness error for a service wrapper that `s3service.ReadinessDiagnosticFromError` overlays.
+- **Steps, each compiling.**
+  1. *P13-6.* `pgcontract`; `pgtest`, `harnessfixtures` and the binary consume it; `ActiveConnections` moves; the SBOM reader's paths. A small symbol rewrite.
+  2. *P13-7.* The seam inverted in place, the one behavioral step. Exit: no `Harness` in the provisioning files.
+  3. *P13-8.* The move to `pgservice` with its tests and rows; boundary rules, the pattern, ownership, placeholder directories. Mechanical; with `gopls` or `go/ast` tooling.
+  4. *P13-9.* The object store.
+  5. *P13-10.* The source check's successor, the planner case, A74.
+- **Corrections to 22.1.** The planner does not link `pgtest` (`harnessplan/candidates.go` names `harnessfixtures` as a string); `harnessfixtures`, the runtime and the review tool do. `cache-impact` now ranks `pgtest` thirteenth among the window's drivers, with 2,224 s of exclusive work over 15 change-sets, and `s3test` twentieth with 847 s over 3: the split's value is structure, as D109 decided, not that figure.
+
+### 22.16 The Contract and the Digest (P13-6, done)
+
+- **What changed.**
+  - **`internal/testutil/pgcontract`**, standard library only. `declare(name, text)` is the one constructor of a client-visible value; it refuses an empty or repeated name. 38 entries: the image, `initdb` arguments and environment, HBA, the init script and its path, the server command with its `cluster_name` flag, the TLS root and server files, the logins and roles, client certificate names, the seed format, volume root, data directory and template name, and every statement. Structured values are declared as text and read through typed accessors (`ServerCommand(clusterName)`, `InitdbEnvironment()`, `Logins()`).
+  - **Steps** over `Execer` and `Queryer`: `InitializeCluster`, `ClusterIdentity`, `CreateDatabase`, `PrepareFreshDatabase`, `GrantDatabase`, `SealTemplate`, `AdoptSeedTemplate(seed, name)`, `VerifyServer`. All eight have callers in `pgtest`. `VerifyServer` returns bare sentinel errors, which `pgtest` maps back to the production admission reasons, since the contract imports nothing of the product.
+  - **The digest** is SHA-256 over every entry, sorted by name and length-framed. It covers 22 values the old one did not: `create_database`, `cluster_identity`, `server_facts`, the init-script path, the `initdb` environment, the seed volume root, the eight login and role names, the four client certificate names, the TLS root and four server files, and the `cluster_name` flag. It changed once (`e03ba1c3…` to `adbd8736…`); no value is pinned in the tree.
+  - **Consumers.** `pgtest` no longer defines the image, the digests or `Generation*`; `harnessfixtures` imports no `pgtest` at all; the service binary takes the image, digests and sizing from the contract and `ActiveConnections` from `postgrescleanup`. No re-export.
+  - **The SBOM reader** reads the PostgreSQL image from `internal/testutil/pgcontract/cluster.go` with a pattern that matches it, and a case now proves the match (nothing tested it before; the old pattern matched neither image). The object store's half is P13-9's.
+- **Left for P13-7.** Four values a client can see are still stated in `pgtest`: the exposed port, the entrypoint wrapper, the memory data directory and the `PGDATA` name. The whole container request moves into the contract with the seam. `PrepareFreshDatabase`, `SealTemplateDatabase`, `InitializeFreshDatabase` and `TemplatePreparationTimeout` stay exported from `pgtest` until then.
+- **Result.** `harnessfixtures` links 760 packages and no `pgtest`; testcontainers still reaches it through `s3test` (P13-9).
+- **Validation.**
+  - *Cases.* Eight in `pgcontract`: no SQL, image or path literal outside a `declare` call, with a planted counter-example; perturbing any entry changes the digest and declaration order does not; the template digest follows both of its inputs; the steps run the declared statements through a real `database/sql` handle over a fake driver; `VerifyServer` names the failed fact.
+  - *Parity.* A snapshot of 29 keys before and after (container requests, every statement with its quoting, logins and DSNs, the sizing) shows no difference but the digest.
+  - *Checks.* `p13-6-gen`, `-src-generated`, `-src-schema`, `-lint-go` and `-backend-boundary` pass.
+  - *Rows, cold.* `p13-6-browser`: the contract row, `pgtest_helper_contract`, `postgres_template_preparation` (a real cluster), `postgres_transaction_isolation`, `postgres_owned_barrier_observation`, `native_fixtures` and `testservices_lifecycle_contract`. `p13-6-postgres`: `certificate_fixture_lifecycle` and `fresh_fixture_admission`. `p13-6-release`: the inventory contract. All pass.
+  - *Not run.* The affected set: every PostgreSQL unit re-keys, so it is a `check` and is left to WS-S's end, as 22.3 plans.
+- **A lapse to record.** The implementing agent ran `pgtest`'s Docker-backed tests directly three times, against its instructions. They passed, and left one seed image under an intermediate digest (`cartulary-postgres-seed:d0508ffc…`), which seed retention will prune; no container, volume or network was left. The harness then built the new digest's seed once (`7e8f8a71…`).
+
+### 22.17 The Seam Inverted in Place (P13-7, done)
+
+- **What changed.** The provisioning code is still in package `pgtest`, and no longer uses the client.
+  - **The cluster owns its state**: its endpoint, generation, a snapshot of eleven process inputs, schema and suite hashes, an events sink, its template operations, a one-entry template ledger and `closed` and `failed` flags. The seven template operations (`create`, `adopt`, `drop`, `open`, `initialize`, `close`, `seal`) run contract steps and stay the fault-injection points of its tests.
+  - **`Binding()`** returns the seven `CARTULARY_PGTEST_*` names for a cluster that is ready, open, not failed and holds a published template; `tools/testservices` uses it at both places it wrote them by hand. `PrepareTemplate` returns the template's name.
+  - **`pgtest.Attach(ctx, binding)`** lays the binding over the process inputs and takes the same attachment path as `StartShared`; `Attach(ctx, nil)` is `StartShared(ctx)`. It is the only client export added, and provisioning code calls one other client function, `OpenPurposeDatabase`. The stop condition of 22.3 was not hit.
+  - **Deleted, each proven unreachable from the attach-only client**: `Fixture()`, `Harness.retired`, `ErrTemplateNotPrepared` with its guard and `templateMu`, the readiness and `StartFailure` branches of `postgresSetupEnvelope` (and with them the client's `testcontainersx` import), `endpointTraceKey` and the trace branch of the client ping, `adoptDatabase` and `databaseOperations.adopt`, `Harness.events`, `(*Harness).DSNTemplate`, and the exported `PrepareFreshDatabase`, `SealTemplateDatabase` and `InitializeFreshDatabase`.
+  - **Files split by half.** `provisioning.go` and `tls.go` are provisioning only; their client parts moved to `pgtest.go` and `attachment.go`; `operations.go` is client only. A type cross-reference shows nothing from client to provisioning and no shared unexported identifier.
+  - **Fixture event details** have one typed writer, `suiteservices.PostgresFixtureDetails`, beside their reader.
+  - **The two outside tests** start a cluster, prepare its template and attach through the binding with an exclusive allocation.
+- **Changed from 22.15.**
+  - *`NoBinding()`*, on the provisioning side. `start-suite` for a selection without PostgreSQL wrote all seven names, five of them empty, which overrode an inherited binding; publishing nothing would let an inherited `ADMIN_DSN` reach the environment file. `Binding()` and `NoBinding()` share one writer, and `TestStartSuiteHonorsSelectedServices` pins the values.
+  - *One write remains outside the writer*: `tools/testservices/main.go` sets the schema-hash name in the binary's own environment (two places), from where it reaches the lease, janitor and cleanup environments. Left because it could not be proven safe to remove.
+  - *Duplicated across the halves*, since neither may call the other: the generation read, the ping with its admission-reason mapping, fresh-database preparation, the 15 s catalog admission bound and the quarantine error text.
+  - *The memory data directory* is the one of the four remaining container details a client can observe, to the degree it can observe the declared seed data directory (`SHOW data_directory` on a broker generation). It joins the contract at P13-8, which changes the digest once more.
+- **Behavior that differs, for a test that owns its cluster only.** It needs a prepared template before a client can attach; attaching records one `postgres-attach` event; a client is not told when its cluster closes and sees connection errors instead of "postgres owner is closed". Broker paths run the same statements in the same order with the same events and errors.
+- **Tests and rows.**
+  - `TestTemplatePreparationContract` (new, container-free) joins `platform.postgres.support_unit.certificate_fixture_lifecycle`.
+  - `TestFailedClonePreparationSettlesOnlyItsOwnDatabase` (new, the client half of the template-preparation test) has a row of its own, `harness.browser.integration.postgres_failed_clone_preparation_72bc88a773`.
+  - `TestPostgresSetupEnvelopeNormalizesReadinessAndCancellation` is `TestPostgresSetupEnvelopeNormalizesCancellation`, in `pgtest_helper_contract`.
+- **Validation.**
+  - *Checks.* `p13-7-gen`, `-src-generated`, `-src-schema` and `-lint-go` pass.
+  - *Rows, cold.* `p13-7-browser`, sixteen rows: fifteen passed, among them the real-cluster rows (`postgres_template_preparation`, the transport qualification, `reset_checkpoint_characterization`, `postgres_owned_barrier_observation`, the cleanup rows, `postgres_single_drop`) and `testservices_lifecycle_contract`. The sixteenth, the new client row, failed at setup with `fixture_error`: its catalog entry was copied from the provisioning row and named no PostgreSQL fixture, so `Start` found no binding. With `postgres_dedicated` it passes (`p13-7-clone`). `p13-7-postgres`, `-evidence` and `-migrations` pass.
+  - *The browser stack.* `p13-11-affected` (22.18) ran all 27 cohorts through the service binary with this step in the tree.
+  - *Not run.* The PostgreSQL-backed product units: the client package changed, so that is a `check`, at WS-S's end.
+
+### 22.18 Helpers Take Validators (P13-11, done; G136 closed)
+
+- **What changed** (A77).
+  - **Fourteen helpers take the generated validator** and call `assertSchema`: `readPerformanceContract` (19 call sites), `loadJSON` (15), the UI-review `readJSON`, `readSource` and `read` (16), `readPackageJSON` (9), `readSeaweedfsJSON` (8), `writeValidatedJson` (6), and the small readers in `renderer-attachment.mjs`, `timeline-paste.mjs`, `evidence-inspector-contract.mjs` and `tests/real-command-output.mjs`.
+  - **One `writeValidatedJson`**, in `tools/harness/output/test-output/validated-json.mjs`, in place of four copies. Tool summaries turned out to be a known schema (their builder stamps the validator's ID), so the directory needs no entry point by document ID.
+  - **Two mixed helpers split by intent**: `readArtifact` (validator) and `readPolicyArtifact` (a policy's ID) in the measurement finalizer; `readJSON` and `readReference` (validator) and `readSourceContract` (the reference's own ID) in the benchmark-claim check.
+  - **Four helpers stay as they were**: the measurement collectors and `readReferencedArtifact` take IDs from a fixture profile's artifact policy. Their tests, which had passed validator IDs, now read the IDs from the policy as the finalizers do.
+  - **The style check** (`findValidationStyleViolations`) builds the set of functions that hand a parameter to the registry, to a fixed point through wrappers and across files, and refuses a call that passes an imported validator's `schemaID` (or a constant made from it) into such a parameter. On the tree before this step it reports 94 call sites; now none.
+- **Result.** Registry calls on a forwarded parameter fell from 19 to 5 (the four data-driven helpers and the registry itself). Thirteen modules dropped their registry import; 56 modules import it, against 69.
+- **Limits of the rule.** A constant imported from another module is not resolved, as in the direct rule; array-destructured callbacks and method calls are not matched.
+- **Validation.**
+  - *Cases.* In `test-json-shapes.mjs`: a forwarded validator ID, the same through a constant, a destructured property and a three-file wrapper chain are refused; an ID from a policy or a document, a helper that takes the validator, and a script's own same-named function are allowed.
+  - *Checks.* `p13-7-gen` (the render index), `p13-7-src-schema` (the check itself, zero findings) and `p13-7-src-generated` pass.
+  - *Affected set.* `p13-11-affected`: `test-slice AFFECTED=ci` over the step's 34 paths, cold, 121 units in 1,006 s, all pass, the 27 browser cohorts among them. They hold the renderer attachment and the measurement modules and run them, so here they were the step's own rows.
+  - *Not checked by a lint.* The changed JavaScript has none (G145).
+
+### 22.19 The Service Package (P13-8, done)
+
+- **What changed.**
+  - **`internal/testutil/pgservice`** holds the provisioning half: nine source files and seven test files moved with `git mv`, names kept. `StartOwned`, `OwnedCluster`, `StartOptions` and the cluster's `ProvisioningGeneration` are `Start`, `Cluster`, `Options` and `Generation`. `pgtest` exports its client API and `Attach`, with no re-export.
+  - **One `TemplateName(suiteID, schemaHash)`**, in `pgservice`; the copy in `tools/testservices/main.go` is gone. It cannot live in the contract, which imports the standard library only and would have to restate two hash helpers. Two unreachable branches of the old copy went with it (a fallback for an empty suite hash, and a truncation the 28-character name never needs).
+  - **`memory_data_directory`** is the contract's fortieth entry; the service derives the memory mount point from it. The provisioning digest changed for the second and last time (`adbd8736…` to `f8c6b613…`), and one more seed image was built.
+  - **Callers**: the service binary and the two tests that own a cluster. The compiler found no other.
+  - **Registries.** `tools/backend_module_boundaries.json` names the new packages in the rule that keeps production code off test support, and gains `container-runtime-importers`, a `restricted_imports` rule over `pgservice`, `testcontainersx` and the testcontainers module. The pattern in `check-json-shapes.mjs` that decides whether a support root starts a service matches `pgservice.Start`. `OWNERSHIP.md` lists the package and says who links the container runtime. The placeholder directories did not change: `pgtest` is listed there because the cache registry names it, and nothing names the new packages by path.
+- **What the new boundary rule does not reach.** The checker leaves out every test-support root (`internal/testutil/**` among them), so the rule holds for `cmd`, `db`, `tools` and the runtime trees and cannot stop another test-support package from importing the container runtime. A `forbidden_source_tokens` rule scanning `internal/testutil/**` can; it was tried on a copy of the registry and rejects planted imports. It is added at P13-10, once `s3test` has stopped starting its own store.
+- **Rows.**
+  - `harness.browser.integration.postgres_template_preparation` and the transport qualification row select `pgservice`.
+  - `platform.postgres.support_unit.certificate_fixture_lifecycle` selects `pgservice` with seven tests: its four cluster tests, `TestTemplatePreparationContract` and the two wait tests that left `pgtest_helper_contract`.
+  - D118 (a): `TestPrepareDatabaseTemplateModeClonesWithoutMigrationReplay` has a `platform.postgres` client row of its own, `platform.postgres.support_unit.template_clone_without_migration_replay_91a041763e`, so its verification owner did not change.
+- **Result.** `pgtest` links 557 packages and no container library, against 675 and 49. `pgservice` links 676. `harnessfixtures` and `appsupport` still reach testcontainers through `s3test` (P13-9).
+- **Validation.**
+  - *Checks.* `p13-8-gen`, `-src-generated`, `-src-schema`, `-lint-go` and `-backend-boundary` pass.
+  - *Rows, cold.* `p13-8-browser`, the sixteen rows of 22.17 (real-cluster ones included); `p13-8-postgres`, the lifecycle row, the new client row and `fresh_fixture_admission`; `p13-8-migrations`. All pass.
+  - *Not run.* The PostgreSQL-backed product units and `beyond-check`, left to WS-S's end.
+
+### 22.20 The Object Store in Three Roles (P13-9, done)
+
+- **What changed.**
+  - **`internal/testutil/s3contract`**, standard library only: the image, the listener port, the credentials and server environment, the default for browser origins, the server's certificate paths and `ServerCommand(allowedOrigins)`. Plain constants with accessors and no `declare`: there is no digest for a registry of entries to feed.
+  - **`internal/testutil/s3test`** stays the client. It gains `Open(binding)`, today's attach from a binding, and `(*Harness).BootstrapProbeBucket`; it loses `ContainerImage`, `StartOwned`, `OwnedStore` and `StartOptions`, with no re-export. Its readiness error no longer carries lane facts.
+  - **`internal/testutil/s3service`** holds the owned store: `Start`, `Options`, `Store` (container and client), `Close`, `Abandon`, `ContainerID`, `ProxyTLSFiles` and `Binding`. The service imports the client, because readiness is a client round-trip, and lays the lane facts only it knows (listener, container state, lane cleanup) over the client's diagnostic.
+  - **`Binding` is a struct**, with `Environment()` for a child and `Connection()` for cleanup, and is the one Go writer of the object-store binding names; the zero value is "no store". The service binary uses it at both child-environment sites and for the cleanup environment.
+  - **Readers by path.** The SBOM reader takes the SeaweedFS image from `s3contract/store.go` with a pattern that matches it (the old one matched nothing), and a case proves it. The pattern in `check-json-shapes.mjs` that decides whether a support root starts a service names `pgservice.Start` and `s3service.Start` and no client call; over the 25 support roots no verdict changed.
+- **Changed from 22.15.**
+  - *`s3test` imports its contract with a blank import.* The client uses none of the contract's values, and without the import an image change would re-key no client. The alternative is to name `s3contract` under `unit_inputs.services.object_store`; the import keeps the registry at one client package for each service.
+  - *`ReadinessDiagnosticText`* is exported from the service as well: the binary records bounded text with lane facts in two places.
+- **Behavior that differs.** A store's client is nil until its container has a mapped endpoint (the binary does not use it before); the client's inputs are read at each attempt, not once per start. The container request, readiness sequence, retry decisions, error texts and binding values are the same.
+- **Rows.** `harness.browser.unit.object_store_ownership` selects `s3service` with eleven tests; its three client tests and `TestOpenBindsAStoreWithoutAdmittingIt` join `object_store_namespaces`; the contract's two cases have a row, `harness.browser.unit.object_store_contract_3a67c5514d`.
+- **Result.** `s3test` links 605 packages and no container library, against 722 and 49; `harnessfixtures` 330 against 760; `appsupport` 971 against 1,083.
+- **Validation.** `p13-9-gen`, `-src-generated`, `-src-schema` and `-lint-go` pass. `p13-9-browser`, cold: the four object-store unit rows, the two rows on a real store (`object_store_namespace_lifecycle`, `object_store_stable_reset`), `native_fixtures`, the service binary's rows and the PostgreSQL rows that share the binary. `p13-9-release`: the inventory contract and the SeaweedFS evidence contract. All pass.
+
+### 22.21 Guards (P13-10, done; G133 closed)
+
+- **What changed** (A74).
+  - **The source check** is `TestTestServicesStateNoClientVisibleValues`: no SQL statement and no image in the service binary, `pgservice` or `s3service`.
+  - **A boundary rule for test support.** `test-support-container-runtime-importers` is a `forbidden_source_tokens` rule over `internal/testutil/**`: the import paths of the testcontainers module, `testcontainersx`, `pgservice` and `s3service` may appear only in the two service packages, `testcontainersx` and the one test there that owns a cluster. The import rule of 22.19 covers the trees outside test support.
+  - **A planner case** over the real `ci`: every Go unit that uses a service holds that service's contract, and no unit holds a service package or `testcontainersx` but the rows of those packages, the service binary, the two tests that own a cluster, and the SQLC guard, which reads all of test support by declaration.
+  - **The specification.** REQ-807's service clause states the three roles, the import direction and what a client's key holds; TH-HARNESS-AC-221.
+- **Found on the way.** The first form of the token rule matched package names as text and refused the planner case, which names them as data (`p13-9-backend-boundary`). Its tokens are now whole import paths. That failure is also the evidence that the rule fires inside test support.
+- **G133, closed.**
+
+  | Measure | Before | After |
+  | --- | ---: | ---: |
+  | Packages `pgtest` links | 675, 49 of a container library | 557, none |
+  | Packages `s3test` links | 722, 49 | 605, none |
+  | Packages `harnessfixtures` links | 763 | 330 |
+  | Client-visible PostgreSQL values under the provisioning digest | 16 | 40, by construction |
+  | Go writers of the binding names | The binary, by hand, twice for each service | One method for each service |
+
+- **Validation.** `p13-9-backend-boundary2` and `p13-9-src-schema2` pass. `p13-10-cs2`, cold: the planner's row, the command-surface contract and the boundary contract pass. The planner case fails on a client unit that holds service code (it did, twice, before its exemptions were stated). 22.24 has the full runs.
+
+### 22.22 Nested Shapes (P13-12, builders done; G138 done in 22.25)
+
+- **What changed.** `ineligibleCacheFact` and `eligibleCacheFact` in `tools/harness/test-support/documents.mjs` build a plan's cache fact; the retained-evidence fixture and the SeaweedFS evidence test, the two modules that build a validated plan, use them.
+- **Changed from 22.2.**
+  - *No plan-unit builder.* The four other modules that write a unit by hand build partial stubs for one reader each (the canonical plan, the affected set, instrumentation, the cache explanation), which no schema validates; a required field cannot break them, and a full builder would hide which fields each reader takes. The same holds for the cache explanation's partial facts.
+  - *The trial bump became a real one.* P13-14 bumped `cartulary.harness_cache_probes` from v2 to v3. The ID changed in the schema file (renamed, `$id` and `schema_id`), its attachment entry, the registry document and the specification. No harness code named the ID: the tool and its tests take it from the generated validator. The code that did change, changed for the new field. That is G118's and G131's claim, shown on a real bump.
+  - *AC-201's wording* is unchanged: the literal rule already says what it covers, and 21.11 records the limit.
+- **Not done: G138.** A real `make bootstrap PART=go` needs the network and D117's confirmation. (Done on 2026-12-01: 22.25.)
+- **Validation.** `p13-9-release` runs the SeaweedFS evidence contract, eligible and ineligible facts included; the retained fixture is exercised by the command-surface and evidence contracts of 22.24's `ci`.
+
+### 22.23 The `ci` Probes (P13-14, done)
+
+- **What changed** (A78).
+  - **Probe registry v3.** A probe lists the commands it is measured for; the registry's own `command` is gone. `unchanged` is registered for `check` and `ci`; `leaf`, `hub`, `tooling` and `web_leaf` for `check`; a new `spec_leaf` (`apps/web/e2e/extensions.stateful.spec.ts`) for `ci`.
+  - **`make cache-probe TARGET=ci`.** `TARGET` names the measured command, `check` by default; `PROBE=all` is every probe registered for it, and a probe of another command is a usage error. Each run is `<run ID>.<probe ID>` as before.
+  - **The specification and the skill.** REQ-879, the input table and the schema registry; TH-HARNESS-AC-220; the test-operations recipes.
+- **Found on the way.**
+  - The new case reused a fake Make that an earlier part of the same test had rewritten in place (`p13-10-cs`); it writes its own now.
+  - A `ci` probe with a file runs the registry's own test while that file holds the probe's line, and the test refused the line (22.24's first `spec_leaf` run). The test now sets aside exactly that line at the end of a file.
+- **Validation.** `test-cache-probe.mjs`, eight cases, with and without a probe's line in the spec file; `p13-10-cs2`. 22.24 has the measurements.
+
+### 22.24 Validation and Handoff (P13-15, done)
+
+P13-15 validated Phase 13 under 22.4's protocol on the Phase 13 tree, uncommitted over `a5956a4db`.
+
+- **Segments.** Every step ran its rows cold and its checks before any full run (22.11 to 22.23).
+- **Full runs.**
+
+  | Run | Result | Graph | Notes |
+  | --- | --- | ---: | --- |
+  | `p13-15-check-cold` | Pass | 431.6 s | Cold mode, basic diagnostics; 387 units, 1,907 rows; outer 437.5 s; 73 MB root, 3.3 MB event log |
+  | `p13-15-ci-cold` | Pass | 1,145.1 s | Cold mode; 521 units, 2,664 rows; outer 1,152.8 s; 76 MB root, 6.2 MB event log |
+  | `p13-15-release` | Pass | 421.7 s | 26 units, the 7 release rows and the SeaweedFS gate; 4 MB root |
+
+- **The everyday metric** (`make cache-probe`, normal cache mode; `p13-15b-probe` and `p13-15b-ciprobe`).
+
+  | Command and probe | Graph | Re-ran | Baseline (22.10) |
+  | --- | ---: | --- | --- |
+  | `check`, `unchanged` | 30.5 s | nothing; 356 eligible | 30.9 s |
+  | `check`, `leaf` | 165.1 s | 37 units, 91 items | 166.9 s, 42 units |
+  | `check`, `hub` | 388.6 s | 163 units, 831 items | 392.0 s, 167 units |
+  | `check`, `tooling` | 75.7 s | 24 units | 78.6 s, 30 units |
+  | `check`, `web_leaf` | 142.1 s | 31 units, 61 items | 142.7 s, 38 units |
+  | `ci`, `unchanged` | 121.6 s | nothing; 448 eligible | 133.1 s, by hand (21.20) |
+  | `ci`, `spec_leaf` | 205.6 s | 34 units: the spec's three cohorts, the three snapshot-keyed recovery cohorts (G142), 14 operations, 13 Go units, one Vitest file | Not measured before |
+
+  The wall figures barely moved, as planned: each probe ends on a unit this phase did not shorten (a product unit, or the planner's row for the tooling probe, G143). What moved is how much runs: five to seven fewer units a probe.
+- **Found in the runs.**
+  - **A probe measured a replay** (G147, fixed). The first `spec_leaf` run failed (below) after the spec's three cohorts had run and passed; the second, on the same tree, re-ran none of them and took 167.8 s with 30 units. The probe's edit was the same bytes each time, so the second run found the first one's records. The same holds for any repeated probe wherever a key is unchanged: the first `check` probes of this step (`p13-15-probe`) show it against 22.10's (web leaf 25 units against 38), and so, to a degree nobody measured, do the probe figures of Phases 9 to 12. A probe's line now names its run, recovery removes whichever run's line it finds, and REQ-879 says so. The table above is the re-measurement.
+  - **The probe registry's test refused a live probe** (fixed). A `ci` probe with a file runs that test while the file holds the probe's line; the test now sets aside that one line at the end.
+  - **One load-dependent failure** (G146, open). In the same first `spec_leaf` run, `TestFixtureBrowserAdapter/dedicated_waiters_yield_idle_stack_pins_under_pressure` failed: a waiter got "host admission unsatisfiable: deficits port_lane=1; 0 residents of dead owners, 2 of this owner" where it should have waited for an idle stack to yield. The test uses its own admission root, and it ran while six browser cohorts were starting. It passed in the cold `ci`, in both later `spec_leaf` runs and in ten repeats under mixed load (`p13-15-stress-native`). Phase 13 changed neither the test nor the broker and admission code it exercises.
+- **Targets** (22.4).
+
+  | Target | Before | Goal | Result |
+  | --- | --- | --- | --- |
+  | Snapshot driver per change-set | 169 s | At most 160 s; 130 s outside the runtime trees if P13-4's gate passes | **117.0 s** by `cache-impact`, for every change-set; the gate did not pass (22.13) |
+  | Snapshot-keyed units of `check` | 26 | The planner's row and eight operations | 17: the planner's row, seven guards, nine operations (`lint_scripts` held, D113), pinned by a planner case. 16 since 22.26: `lint_scripts` names `frontend_analysis` |
+  | Importers linking testcontainers through a client package | 57 and 11 directories | None | **None** |
+  | `harnessfixtures` link closure | 763 packages | About 328 | **330** |
+  | A provisioning-only change re-keys | Every PostgreSQL unit | The service package's rows | Met: a planner case holds client keys to contract and client |
+  | Registry importers | 69 modules | Only data-driven ones | 56; forwarding calls 19 to 5 |
+  | Unchanged `check` | 30.2 s | At most 35 s | **30.5 s** |
+  | Unchanged `ci`, by `cache-probe` | 133.1 s, by hand | At most 180 s | **121.6 s** |
+  | Cold `check`, `ci` | 427.6 s, about 1,165 s | At most 500 s and 1,200 s | **431.6 s**, **1,145.1 s** |
+  | "Uncommitted" or "not re-measured" in the tracker | Nine statements, three cells | None | Met (22.9; Section 3) |
+
+- **Closed.** G132 (22.14), G133 (22.21), G134 (22.9), G135 (22.23 and here), G136 (22.18), G137 (22.22), G147 (here).
+- **Open for the owner.**
+  - **D113 and G145.** Retire `lint_scripts`, or point it at `tools/`: nothing lints the harness's 562 JavaScript modules today (22.14). (Decided and done on 2026-12-01: 22.26. The lint's own first run counted 561 files, the generated layout module among them, so 560 authored modules; the 562 here was counted before that run and is one more than it found, a difference nobody traced.)
+  - **G138, D117.** One real `make bootstrap PART=go` in a scratch worktree; it needs the network. (Done on 2026-12-01: 22.25.)
+  - **G139, D116.** Removal of the 537 temporary directories from before G10, which hold test TLS keys; destructive, after a preview. (Done on 2026-12-01: 22.25.)
+  - **G143.** The planner's own row takes 69 s and ends every small `check` (a tooling change costs 75.7 s against 30.5 s unchanged). It is the largest part of what the snapshot still keys.
+  - **G144.** Browser cohort keys hold the catalog loader, the verification contracts and five registries through three import routes; 13 of the last 300 commits re-ran cohorts for that alone, and every edit of the work-graph owner file selects 24 cohorts.
+  - **G146.** The load-dependent fixture test above.
+  - **G140 to G142**, recorded with their gates in 22.8.
+  - **Two choices made inside steps**, each one line to reverse: `s3test` holds its contract through a blank import, not a second registry entry (22.20); the service-start pattern in `check-json-shapes.mjs` no longer matches client calls (22.20).
+  - **The commit.** Nothing is committed. The index holds the renames `git mv` made (the provisioning files, the object-store files, the probe registry's schema); everything else is unstaged. (Corrected on 2026-12-01, 22.27: not everything else is unstaged. Eleven paths are untracked and a commit of tracked changes alone leaves them out, which does not build; 22.27 lists them.)
+- **Limits a reader should know.**
+  - **Every PostgreSQL and object-store key changed**, and the provisioning digest twice: the next run in normal cache mode is warm only for the tree as it stands, and a persistent session on an older cluster must restart. Two seed images of intermediate digests remain until seed retention prunes them.
+  - **`beyond-check` now holds the browser cohorts** and takes about 16 minutes (22.14); for a step that changes no closure rule, the affected set without the cohorts and the rows of the changed code are the cheaper segment.
+  - **A lapse in one delegated step** ran Docker-backed tests outside the harness (22.16); nothing else ran outside it.
+  - **One `ci` and one `check`**, not pairs, as 22.4 called for.
+- **Handoff checklist for the next session.**
+  - Read this section, Section 3 and the open rows of Section 4.
+  - To give a service a client-visible value, declare it in the service's contract package; the PostgreSQL digest then covers it, and the source check refuses it anywhere else on the service side.
+  - A test that owns a cluster or a store starts it through the service package and hands it to a client through `Binding()` and `pgtest.Attach` or `s3test.Open`.
+  - A unit that reads named trees declares them; a new unit on the whole snapshot fails the planner's exact-set case until it is listed there.
+  - Measure with `make cache-probe` for `check` and `make cache-probe TARGET=ci` for `ci`; a repeated probe is a real change now.
+
+### 22.25 The Owner-Gated Steps, and What the Bootstrap Run Found (P13-12, P13-13, done)
+
+The owner confirmed D116 and D117 on 2026-12-01, and asked for G149's fix in the same session.
+
+- **Temporary directories (P13-13, G139, D116).**
+  - *Preview.* 537 entries under `~/.cache/cartulary/go/tmp`, all directories, last modified from 2026-11-21 to 2026-11-23: 426 process-test directories of five tests and 111 `go-build*`; 48 MiB; 406 key or certificate files inside. No harness process or container was running.
+  - *Removal.* By an exact list: top-level directories older than 2026-11-24 with those two name shapes, the count checked against the preview before anything was removed. 0 entries remain.
+- **A fresh clone's view.** The tree is uncommitted, so the runs used a scratch worktree at `a5956a4db` with the working tree applied and staged as its baseline: `git diff` there shows only what a run changes. Comparing every file's digest between the two trees found one stale working copy in the main checkout (G149).
+- **Bootstrap, for real (P13-12, G138, D117).**
+
+  | Run | The caller's Go environment file | Module cache | Result |
+  | --- | --- | --- | --- |
+  | `p13-12-bootstrap-node` | None | Not used | Pass, 4.7 s: Node 24.15.0 downloaded and installed |
+  | `p13-12-bootstrap-go-a` | None | The machine's | Pass, 1.5 s: no tracked file differs, no new unignored file |
+  | `-go-c`, `-go-b` | Sets `GOFLAGS=-mod=vendor` | Empty | **Fail** in 0.1 s: `go: inconsistent vendoring` (G148) |
+  | `-go-b2` | A proxy, `GOFLAGS=-mod=readonly`, `GONOSUMDB` | Empty | Pass, 8.6 s: 1.7 GiB of modules through the caller's proxy; `[GO-ENV]` names `GOFLAGS`; no file differs |
+  | `-go-c2`, after G148's fix | `GOPROXY=off`, `GOFLAGS=-mod=vendor` | Empty | Fails as it must, at the launcher: `module lookup disabled by GOPROXY=off` |
+  | `-go-b3`, after G148's fix | A proxy, `GOFLAGS=-mod=vendor`, `GONOSUMDB` | Empty | Pass, 10.1 s: no file differs |
+
+  - *The proxy.* The caller's proxy was a `file://` view of the machine's download cache without this project's own modules: what a fresh clone can reach. The format module came only from the checkout's own proxy, so the order of bootstrap's steps holds on a fresh clone.
+  - *Not run.* A cold run against the public proxy. It would add the public proxy's availability and nothing about Go's behavior, and a lookup that failed would have sent the project's module path to an outside service. The Node download was the real network use.
+  - *The caller's file* was given through `XDG_CONFIG_HOME`; the owner's own Go configuration was not touched.
+- **G148: the launcher's own Go command was not pinned** (found by `-go-c`; fixed; A79).
+  - *Defect.* `command-entry.sh` produces the Node runtime with `go run ./tools/harnessbuild produce node-runtime`, before the entry that pins every later Go command is running, and gave it only the three cache directories. It runs at the start of every target that installs Node on demand, `check` and `ci` among them. A caller's `GOFLAGS`, `GOWORK`, `CGO_ENABLED` or Go environment file therefore reached a Go build on nearly every invocation: `-mod=vendor` stops every target, and `-mod=mod` lets that build rewrite `go.mod`.
+  - *Fix.* The launcher reads `go_environment` from the toolchain pins, a third reader of the one table beside the build context and `internal/testutil/goenv`, and gives the settings to that command beside the `GOTOOLCHAIN` and `GOFIPS140` Make exports. It runs no Go on a table it cannot read whole. The caller's network settings reach the command too, because it may download a module on a fresh machine: the list and its reading moved from `install-go-dependencies.sh` to `tools/harness/readiness/caller-go-network.sh`, which both scripts source. The launcher prints no `[GO-ENV]` line, since it starts nearly every target.
+  - *Specification.* Section 3.3 gains "The launcher's own command"; AC-203 gains its scenario.
+  - *Tests.* `test-command-entry.mjs`: under a caller with Go settings and a file of its own, the producer starts with each pinned value and the file's proxy and private modules; a non-string setting stops the launcher before any Go runs. `test-go-toolchain-readiness.sh` passes unchanged.
+- **G149: an import fixture fails on any fresh checkout** (found by the tree comparison; fixed).
+  - *Defect.* `fixtures/import-preservation/v1/manifest.json` pins `multiline-unicode.csv` by the digest of its CRLF bytes and expects a record that holds `\r\n`. `.gitattributes` (`* text=auto eol=lf`, since 2026-11-07) had no `-text` rule for that directory, so the blob is LF. The main checkout passed on a working copy written the day before; a fresh checkout fails `TestWorkbookCSVInterpretationVectors/multiline-unicode` with a digest mismatch, as the scratch worktree showed.
+  - *Fix.* `fixtures/import-preservation/v1/*.csv -text whitespace=cr-at-eol`, as the other immutable fixture inputs have. Git now reports the file modified, and the commit records the CRLF bytes; the working copy's bytes did not change. It was the only file in the tree in that state.
+  - *Proof.* In the scratch worktree the staged blob is 51 bytes with three CRs and the manifest's digest, a checkout of it writes the same bytes, and the test passes.
+- **Validation.** `g148-gen` (`make generate`) rewrote no file. `g148-affected-ci`, `make test-slice AFFECTED=ci` over the six changed paths in cold mode, passes: 93 units in 174.2 s, with the command-surface contract, the toolchain-readiness test, ShellCheck, the generated-source check and `module.imports.unit.target_neutral_csv_source_admission` among them. No full `check` or `ci` followed: the change is two scripts, one sourced helper, one test and one attribute rule, and the slice runs every unit whose key holds them.
+- **Seen, not changed.**
+  - `make bootstrap PART=go` prints its `[GO-ENV]` line three times: `--all` runs the script twice more.
+  - `GOSUMDB` is not in the network list, so a caller who sets it only in the Go environment file loses it under `GOENV=off`. (Fixed on 2026-12-01: G150, 22.27.)
+- **Open for the owner.** 22.24's list without G138 and G139 (and, since 22.26, without D113). The commit now also holds `.gitattributes`, the fixture, G148's four files and this record; nothing is committed.
+
+### 22.26 The Scripts Lint Points at `tools/` (D113, G145, done)
+
+The owner decided D113 on 2026-12-01: `lint_scripts` is not retired; it lints the repository's own JavaScript.
+
+- **What changed.**
+  - *Scope.* `biome.json` includes `tools/**/*.mjs` and `tools/**/*.cjs` in place of `scripts/**/*.mjs`, without the generated modules: the roots `tools/harness/contract/generated` and `tools/reference-packs/generated`, and `tools/workspace_layout.generated.mjs`. The generated-artifact policy requires those three exclusions (`lint_scope_checks.biome`), as it does for the frontend's generated roots, so 560 authored modules are linted. `scripts-biome.sh` names the tree `tools` and asks Git nothing; which files are linted is `biome.json`'s alone to say. The wrapper's early exit on an empty list is gone, so an empty scope is Biome's error and no longer a pass.
+  - *Key.* `harness.lint_scripts` names `frontend_analysis`, whose roots hold `tools`, `biome.json`, `.gitignore` and the package files (REQ-807: an operation that reads named trees names a profile whose roots hold them). The planner's exact list of snapshot-keyed operations has eight entries. The specification needed no change.
+  - *Still lint only.* The formatter and the assists stay off for these modules, as before: they are not formatted by Biome.
+- **The first run.** 561 files in 0.6 s, the generated layout module still among them: 273 findings (132 errors, 141 warnings) in about 150 files.
+- **Four rules are off for `tools/`** (an override in `biome.json`), 134 findings. Each flags an idiom these modules use on purpose, and each stays on for the frontend.
+
+  | Rule | Findings | Why it does not fit |
+  | --- | ---: | --- |
+  | `suspicious/noAssignInExpressions` | 52 | 40 are the cleanup-failure idiom `(error.cleanupFailures ??= []).push(failure)`; the rest are `??=` memoization and match or read loops |
+  | `suspicious/noControlCharactersInRegex` | 38 | Input validation that refuses control characters |
+  | `correctness/noUnsafeFinally` | 24 | A cleanup failure thrown from `finally` when nothing else failed |
+  | `suspicious/noTemplateCurlyInString` | 20 | Shell, Make and TypeScript text held in strings |
+
+- **139 findings fixed, in 77 modules** (210 lines removed, 98 added).
+
+  | Rule | Findings | Fix |
+  | --- | ---: | --- |
+  | `noUnusedVariables` | 54 (and 4 that followed) | Removed: 7 dead functions (`inputWasProvided`, `mergeFailureFields`, `defaultResultsRoot`, `timingSafeTokenEqual`, `createTestOutputContext`, `failureLabels`, `govulncheckFindingsPath`), 19 schema-ID constants left behind when helpers began taking validators (P10-3, P13-11), unused patterns and test bindings |
+  | `noUnusedImports` | 25 (and those that followed) | Removed, by Biome's fixer; several modules lose an import of another harness module, so their closures shrink |
+  | `useOptionalChain` | 17 | `!x \|\| x.p !== v` became `x?.p !== v`, by Biome's fixer; each read for equivalence |
+  | `noUnusedFunctionParameters` | 15 | Removed, with the argument at each caller: 8 test contexts, 7 parameters of 5 functions |
+  | `useIterableCallbackReturn` | 8 | `forEach` callbacks take a block body |
+  | `noShadowRestrictedNames` | 6 | `escape`, `unescape` and `constructor` renamed |
+  | `noUselessEscapeInString`, `noAdjacentSpacesInRegex`, `useConst` | 9 | Biome's safe fixes |
+  | `noCatchAssign`, `noFloatingPromises` | 2 | A second binding in place of the reassigned catch parameter; `void` on a promise the test watches |
+  | `noThenProperty`, `noUndeclaredDependencies` | 3 | Kept, each with a `biome-ignore` and its reason: JSON Schema's `then` keyword (2); `@playwright/test` resolved from the web application's package (1) |
+
+  - *How.* Biome's own fixer for the rules whose fix is the wanted one, one rule at a time; a script on TypeScript's parser that removes a reported declaration by statement, repeated with the import fixer until nothing followed; the rest by hand. Every changed module passes `node --check`.
+- **Validation.**
+  - *The lint.* `d113-lint-scripts` (`make test-slice OPERATION=harness.lint_scripts`, cold, confined to the profile's roots) and `d113-lint-direct` (`make lint CHECK=scripts`) pass.
+  - *It is not vacuous.* `d113-lint-planted`: a module with an unused import fails the public check, which names the file and the rule; `d113-lint-clean` passes again. The files in scope on disk are the files Biome reports, and a scope that matches no file is Biome's error.
+  - *Projections and the planner.* `d113-gen` and `d113b-gen` (`make generate`: only the topology render index changed), `d113-src-schema`, `d113-src-generated`, `d113-lint-shell`, and `d113-planner` (the planner's row, cold, with the exact list of snapshot-keyed operations) pass.
+  - *The changed modules.* `d113-affected-check` (`make test-slice AFFECTED=check` over the 82 changed paths: 63 work units, 91.5 s) and `d113-affected-ci` (`AFFECTED=ci`: 141 work units, the 27 browser cohorts among them, 987.1 s) pass. The reason for the `ci` slice: 17 of the changed modules are under `tools/harness/browser`, which only `ci` runs.
+  - *The generated scope.* `d113b-affected-ci` (`AFFECTED=ci` over `biome.json` and the policy: 86 work units, 109.6 s) passes; the lint checks 560 files.
+  - *No full `check` or `ci` followed.* The slices run every unit whose key holds a changed file. (A `release-check` on the tree with these changes followed in 22.27: `rv-release`, pass.)
+- **Seen, not changed.**
+  - Four cache profiles still list `scripts` as an input root, and `schema-identifier-literals.mjs` and `harness-contract.mjs` still name the directory: dead entries that match nothing. (Removed on 2026-12-01 but for the cleanup-protection entry of `harness-contract.mjs`: G153, 22.27.)
+  - `harness.lint_scripts` and `CHECK=scripts` keep their names.
+- **For the next session.** A change to a module under `tools/` is linted by `make lint CHECK=scripts` and inside `check`. A new idiom the lint refuses is fixed, or kept with a `biome-ignore` and its reason; a rule goes off for `tools/` only when the idiom is the norm there.
+
+### 22.27 A Review of the Record, and Four Small Residuals (G150 to G153, done)
+
+The owner asked on 2026-12-01 for a review of this tracker against the tree, and then for the small code items it found. Nothing here changes a decision of Phase 13.
+
+- **Corrected in the tracker**, each at its place.
+  - *Status block.* The workspace split, G109 and G110 no longer read as open: Phase 10 closed all three.
+  - *Section 3.* The header says what the column holds; two target cells quote Phase 13's figures; retained results are 37.1 GiB in 3,031 roots, about 7 GiB over the budget, where the cell said 29.7 GiB and "met". The prune is the owner's.
+  - *22.6.* What landed of each amendment, below the table: A75 without the guard-only package rule, A77 without a change to AC-201.
+  - *22.14, 22.22, 22.24.* Eight snapshot-keyed operations since 22.26; G138 is done; the module count.
+  - *The commit.* 22.24 said everything outside the index was unstaged. Eleven paths are untracked, and a commit of tracked changes alone leaves them out and does not build: `internal/modules/codegenboundary/sqlcguard/`, `internal/testutil/pgcontract/`, `internal/testutil/s3contract/`, `internal/testutil/postgrescleanup/active_connections.go`, four files of `internal/testutil/s3service` (`binding.go`, `binding_test.go`, `lane_failure.go`, `lane_failure_test.go`), `internal/testutil/s3test/attachment_test.go`, `tools/harness/output/test-output/validated-json.mjs` and `tools/harness/readiness/caller-go-network.sh`.
+- **Checked and found as recorded.** HEAD is `a5956a4db` with nothing committed. The planner's exact list holds eight operations. The four rows Phase 13 added are in the catalog. The boundary rules and `OWNERSHIP.md` name the four new packages, and no reference to a moved symbol remains. The source check has its planted case. `GO_TMP_DIR` is empty, the scratch worktree is gone, and three seed images are present: the current one and the two intermediate ones of 22.24.
+- **G150: the caller's `GOSUMDB`** (A80).
+  - *Defect.* 22.25 saw it and left it: the shared list of the caller's network settings had no `GOSUMDB`, so a caller who turned the checksum database off, or named another, only in the Go environment file lost that under `GOENV=off`.
+  - *Fix.* `caller-go-network.sh` lists `GOSUMDB`. The list now equals the Go network names the environment registry inherits, and Section 3.3 names it.
+  - *Tests.* Both tests of the caller's settings put `GOSUMDB=off` in the caller's file: bootstrap's commands and the launcher's producer start with it, and the `[GO-ENV]` line does not name it.
+  - *Left.* The planner's own list of caller variables for Go units (`goToolEnvironment`) is a third list: it holds `GOSUMDB`, `GOVCS` and `GONOSUMCHECK`, no `GOAUTH`, and it reads the process environment only. `GOVCS` is in neither the registry nor the shared list. Not changed: that list decides every Go unit's command environment.
+- **G151: TypeScript under `tools/`.**
+  - *Gap.* 22.26's scope was `.mjs` and `.cjs`. Ten modules under `tools/harness` are TypeScript: `fixture-artifacts.mts`, `ir-incident.mts`, `network-flow.mts` and seven `.d.mts` declarations.
+  - *Fix.* `biome.json` includes `tools/**/*.mts`. The first run of the wider scope, a direct one, failed on a real finding, which shows the scope is live: `useOptionalChain` in `releaseTree` of `fixture-artifacts.mts`, fixed with Biome's own rewrite (`!info?.isDirectory()`), the same test for an absent entry. The lint checks 570 files.
+  - *What holds that module.* The IR and Network Flow fixture modules import it, and browser specs and Vitest node tests import those: 15 browser cohorts and 2 Vitest units hold it, by `make test-affected`, and re-ran for one line.
+- **G152: fixture bytes, by one rule.**
+  - *Exposure.* `fixtures/network-flow/NF-FIX-005-csv-parser-edges/source` pins `crlf-and-cr.csv` and `quoted-newline.csv` by digest, in its manifest and in `cases.json`, and had no `-text` rule. A fresh checkout is right today by Git's guesses alone: lone CRs make Git treat the first as binary, and Git keeps a CRLF that is already committed in the second. `git add --renormalize` would rewrite the second. No test failed.
+  - *Fix.* `fixtures/**/*.csv` and `fixtures/**/*.tsv` are `-text whitespace=cr-at-eol`, in place of the five per-directory rules. All 174 such files are `-text`; no file's bytes changed and Git reports no new modification.
+  - *A choice made in the step.* The review proposed a rule for this directory. Per-directory rules had now missed two directories in two days, so the rule covers the tree and a new fixture needs none. One line narrows it again.
+  - *Still waiting.* G149's fix takes effect with the commit: the index holds the LF blob of `multiline-unicode.csv` until then.
+- **G153: the retired `scripts` directory.**
+  - *Removed.* `scripts` from the input roots of `browser_cohorts`, `go_analysis`, `test_rows` and `vitest_rows`; from the scope of `schema-identifier-literals.mjs`; from REQ-250's sentence (A80). `make generate` rewrote the topology render index only.
+  - *Kept.* `"scripts"` in `protectedCleanupIdentities` of `harness-contract.mjs`. That list refuses a cleanup inside a repository path: an entry for a retired directory refuses nothing today and still protects the path if it returns, so it is not a dead input. The module is in the key of all 27 browser cohorts (113 units and 6,513 s of estimated work, by `make test-affected`), which removing a no-op entry would re-run. The synthetic profile in `harnessplan/cache_test.go` names a directory of its own fixture.
+  - *Unchanged.* `harness.lint_scripts` and `CHECK=scripts` keep their names; the task surface's recipe check still refuses a `scripts/` path.
+- **Validation.**
+  - *Checks.* `rv-gen` and `rv-gen2` (`make generate`: the render index only), `rv-lint-scripts` (`make lint CHECK=scripts`: 570 files) and `rv-lint-shell` pass.
+  - *The `check` side.* `rv-affected-check`, `make test-slice AFFECTED=check` over the ten changed paths: 48 work units in 65.4 s, all pass. `json_shape_check`, the generated-artifact policy check, the environment-registry check, the catalog check, both Biome lints, ShellCheck and the frontend type check are among them.
+  - *The `ci` side.* `rv-affected-ci`, `AFFECTED=ci` over the same paths: 105 work units in 778.1 s, all pass, 18 browser groups among them. The reason for this slice: the cohorts import the changed fixture module and run it, and only `ci` runs them.
+  - *`release-check`.* `rv-release`, confirmed by the owner, in normal cache mode as `p13-15-release` ran: pass, 26 of 26 units, 468.7 s, a 3.3 MB root; 24 units ran and 2 were reused, as before. It is the first run of the release-only units on the tree with G148, G149, 22.26's lint pass and this section. The reason for the broad run: `make test-affected` computes `check` and `ci` only, so no slice selects those units.
+  - *The slowdown, traced from the records of the retained runs.* `rv-release` took 47.0 s more than `p13-15-release`. The graph ends when the reference-pack smoke does, and that smoke starts when packaging ends, so the difference has two parts: packaging ended 35.9 s later, and the smoke took 11.1 s more.
+    - *Packaging, 33 s: one image layer, rebuilt.* `harness.package_release` builds the application image from `deploy/mvp/Containerfile`: three binaries, then the reporting runtime (1.05 GB), then the runtime roots. Docker's layer digests and creation times show that `rv-release` reused the three binaries' layers (built on 2026-11-29) and built the reporting-runtime layer new, at 13:06:34; `p13-15-release` had reused all five.
+    - *Why the layer was new.* The installation store (`build/report-renderer`) shows a new installation, `86bfd7a1…`, built at 06:53 on 2026-12-01, during `g148-affected-ci`. Against the oldest installation still on disk (2026-11-27) its manifest differs in three files of 27,748: the lockfile copy and the renderer's `package.json`, which changed with the lockfile on 2026-11-30 (when `p11-release01` built the layer new), and one host library, `lib/x86_64-linux-gnu/libexpat.so.1`. The host's unattended upgrade replaced `libexpat1` at 06:14 that morning (`/var/log/apt/history.log`), and an installation whose copied host library changed is not reused, by design (`installation-store.mjs`). The installation in between was collected, so that it differed in the library alone is inferred from those two dates. Nothing in the tree caused it; the packaging module's own change is two patterns.
+    - *The second run confirms it.* `rv-release2`, on the same tree 16 minutes later: pass, 26 of 26 units, 442.9 s; packaging took 79.9 s and Docker built no layer.
+    - *The same two modes in every retained run.* Of the twelve retained `release-check` runs since 2026-11-25, this one included, packaging took 70.6 to 79.9 s in six and 93.9 to 106.9 s in six, and each of the slow six coincides with an application image built at that minute (G154).
+    - *The smoke's 11 s, in both runs, not explained.* By the write times of its artifacts, installing the package took 2.4 s more and the scenarios 7.7 s more than in the three runs before (215.5 s against 207.7 to 209.7 s); the stages between are equal, and a passing unit keeps no finer record. The binaries are byte-identical to those of 2026-11-29, so it is not product code. The two sibling smokes, which run beside it, moved by 10 to 25 s between the same runs with no pattern. With packaging back to normal, the run is inside the 418 to 447 s of Phases 9 to 13.
+  - *No full `check` or `ci` followed.* The slices run every unit of `check` and `ci` whose key holds a changed file.
+- **Seen in the review, not changed.**
+  - *No `release-check` had run since `p13-15-release`* when the review began (it has now: `rv-release`, above). G148, G149, 22.26's lint pass and this section came after it, and `make test-affected` computes `check` and `ci` only. The lint pass changed modules of the measurement and packaging paths (`browser-measurement-finalizer-cli.mjs`, `frontend-measurement-evidence.mjs`, `package-release.mjs`, `standup-reference-pack-scenarios.mjs`, `check-benchmark-claim.mjs`). Read again here, those edits are an optional chain, block bodies for `forEach`, `{4}` for four spaces in two patterns, and one dropped unused binding. Which `ci` unit runs each was not traced.
+  - *Three planned checks have no record.* `make harness-contract SUITE=contract` for each step (22.4): the steps ran contract rows by slice, and the cold `check` and `ci` ran them all. G136's membership what-if for `schema-registry.mjs` (22.2). `explain-run DETAIL=cache` on a probe run (the plan's verification list). None was run now.
+- **Open for the owner.** 22.25's list as it stood: G143, G144, G146, and G140 to G142 with their gates; the two choices of 22.20 and this section's one rule for fixture bytes; the four rules off for `tools/` (22.26). Added by this review: the prune of retained results, which are over budget; G154, a lever the trace found; and the commit, which must add the eleven untracked paths above and now also holds this section's eleven files (`.gitattributes`, `biome.json`, the specification, the cache registry, the render index, `caller-go-network.sh`, `scripts-biome.sh`, `schema-identifier-literals.mjs`, `fixture-artifacts.mts` and the two tests). Nothing is committed.
+
+## 23. Phase 14 Plan — The Same Component Runs the Same Way
+
+**Status.** Approved by the owner on 2026-12-01 (D119), as written; in progress. P14-0 is done (23.9), P14-1 and P14-2 (23.10), P14-6, whose gate passes (23.11), P14-3 and P14-4 (23.12), P14-5 (23.13), P14-7 (23.14) and P14-8 (23.15). P14-9's pair is done (23.16, 23.17): the residue is not the cause, and one run after a restart is left, which is the owner's. P14-10 is done (23.18, 23.19) after the owner chose pinned packages (D123), and P14-11 (23.20): the phase is complete except one `release-check` after a restart of the host, which is the owner's. Written on commit `a5956a4db` with Phase 13 and the review of 22.27 uncommitted in the tree. Sized from the retained runs (2,565 run roots; 174 passing `check`, `ci` and `release-check` runs), the engine, the cache, the package producer, the renderer build and Docker's stores, all read-only: nothing was run through Make. Two designs were checked by an independent read after the approval, and this section holds the corrected text (23.9 lists the changes).
+
+A `release-check` on 2026-12-01 took 47 s longer than the one before it with no change in the tree behind it (22.27): Docker rebuilt a 1.05 GB image layer because an operating-system upgrade had replaced a library the reporting runtime copies from the host. The owner asked for a plan to normalize harness runs: the same component should execute the same way every time, with concrete solutions to the abstract problems that cause the differences.
+
+**What is already consistent.** Where the harness controls the inputs, runs agree:
+
+- Two cold runs on one tree: `check` 427.1 and 428.8 s, 431.0 and 433.8 s, 427.9 and 428.8 s; `ci` 1,179.4 and 1,177.9 s. The median unit differs by 0.1 s; of the units that take 10 s or more, 0 to 2 of 69 to 119 differ by more than 10%.
+- The read boundary is enforced in every cache mode, no unit is retried, Vitest and Playwright run one worker, and estimates are a checked-in file: the planner reads no earlier run.
+
+**What is not.** Six abstract problems, each with evidence in 23.1. Intended outcome: each has a structural fix, and a standing instrument proves that two runs of one tree executed the same way, or names the unit, the stage and the cause when they did not.
+
+### 23.1 Findings
+
+| # | Abstract problem | What it does today |
+| --- | --- | --- |
+| 1 | The scheduler does its own I/O on the path that starts and finishes units | A unit's time includes the engine's queue: 14 of the 30.5 s of an unchanged `check` |
+| 2 | An artifact's identity includes the circumstances of its build | Every `release-check` makes a new application image and a new package for the same inputs |
+| 3 | A cache the harness does not own decides how much a unit works | `harness.package_release` takes 71 to 80 s or 94 to 107 s |
+| 4 | The host is an input nobody pinned | An operating-system upgrade changes a shipped artifact and the next run's work |
+| 5 | Stores grow with use and nothing bounds them | Each `release-check` leaves an image tag, a 720 MB archive and five volumes; the release smokes got up to 21% slower in three days |
+| 6 | A run does not record how its components executed | Today's 33 s took Docker's records and the host's package log to explain; 11 s stayed unexplained |
+
+- **1. The decision loop.**
+  - *Mechanism.* `executeGraph` (`internal/testutil/harnessruntime/engine.go:327`) is one goroutine. Its inner loop admits every admissible unit before it reads its mailbox, and `choose` runs each candidate's cache lookup inline before it looks at the ledger (`engine.go:758`, `1094`); `admit` reads the result. Workers report each phase with `send`, which waits for the loop's acknowledgement (`lifecycle.go:14`). The cache holds one mutex for the whole of `Lookup` and `Store`, file reads included (`cache_linux.go:228`, `591`).
+  - *Unchanged `check`* (30.5 s, 31 units run): 387 lookups take 14.2 s one after another (a Go unit 14 ms, a Vitest unit 220 ms). `frontend_install` works for 0.12 s and lasts 5.87 s. Three finished units sat 4.6 s in `evidence_write`.
+  - *Two modes for one unit.* Over nine unchanged runs, six build operations take either a fraction of a second or about 5 s, by whether they report before or during a burst of lookups: `build_migrate` 0.3 or 5.0 s, `sourcecheck_build` 0.2 or 4.7 s, `codegen_toolchain` 0.2 or 4.6 s, `gosec_toolchain` 1.1 or 5.2 s, `build_report_renderer` 2.7 or 6.6 s, `playwright_install` 3.9 or 9.0 s.
+  - *Every warm run pays.* From true phase times, the dependency-only floor is 16.5 s for an unchanged `check` (wall 30.5 s), 100.3 s for an unchanged `ci` (121.6 s), 153.6 s after a leaf change (165.1 s) and 130.5 s after a web leaf change (142.1 s).
+  - *`release-check` too.* In `rv-release2` one 1.2 s lookup held `testservices_build` (0.17 to 1.50 s) and `playwright_install` (0.52 to 1.35 s).
+- **2. The image's identity.**
+  - Two fully cached builds of one tree, 17 minutes apart, gave image IDs `3b3e350b…` and `7511a5fc…` with the same labels, creation time and 19 layers. They differ only in the build record Docker attaches (`Identity.Build`). `package-release.mjs:91` passes no attestation or timestamp option.
+  - The ID is the release identity (`package-release.mjs:93`, `157`, `164`, `178`), so the package manifest digest differs on every run.
+- **3. Docker's layer cache.**
+  - Across twelve retained runs, packaging takes 70.6 to 79.9 s in six and 93.9 to 106.9 s in six; each slow one built the reporting-runtime layer (22.27).
+  - `deploy/mvp/Containerfile` copies the 1.05 GB runtime after the three binaries, so a binary change rebuilds it (G154). Three of the six slow runs had no other cause.
+  - The build is inside `harness.package_release`. Nothing records whether a layer was built.
+  - `package-release.mjs:105` runs `docker pull` for two digest-pinned images on every run.
+- **4. The host as an input.**
+  - `tools/report-renderer/build-runtime.mjs:171-209` copies `bwrap` (pinned by its version string only), twelve Liberation fonts and every shared library its binaries need from the host. The result ships in the application image.
+  - On 2026-12-01 an unattended upgrade of `libexpat1` produced a new installation with no repository change. G23 (a pinned `libnss3-tools` build that the distribution mirror dropped) is the same class.
+  - Smaller cases: the Go temporary directory is memory-backed only while `/dev/shm` has 8 GiB free, chosen silently (`gotemp_linux.go:57`); capacity follows host memory (the owner's change from 33 to 50 GB moved process slots from 95,394 to 144,486, and the manifest records it).
+- **5. Residue.**
+  - Each `release-check` leaves one application image tag (22 now; Docker holds 20.8 GB of images), one package archive of 720 MB under `.cartulary/release-artifacts/packages` (22, 15 GB) and five anonymous volumes (56). The volumes come from containers of images that declare a volume, removed without their volumes (`package-resources.mjs:95`, `package-deployment.mjs:58`, `77`, `package-platform.mjs:66`).
+  - Also unbounded: Docker's build cache (10.5 GB), the unit cache `graph-v2` (338 MB, no collector), 101 `cartulary-renderer-click-test-*` directories in `/tmp` (`packages/report-renderer/src/slidev.test.ts:479`). Retained results are 37.1 GiB against a 30 GiB budget, pruned by hand.
+  - *Drift, cause not established.* Over one host boot (2026-11-28 to 12-01) the operational-recovery smoke went 264, 277, 279, 283, 290, 295, 311, 298, 321 s, and the package smoke rose from 233 s to between 249 and 264 s. Every stage grew, including the first, before any service starts (7.9 to 9.8 s to the smoke's first artifact). The release binaries are byte-identical since 2026-11-29, and `check` units show no such trend. Residue and host uptime are the candidates.
+- **6. No record of how a unit executed.**
+  - A passing unit keeps no log. The artifact store knows whether it reused or built and discards it (`Result.Reused`, `tools/harnessbuild/main_linux.go:153`); the renderer build prints "(reused)" to an output nobody keeps.
+  - Stage times inside the long release units exist only as file write times.
+  - The run manifest's `system_digest` covers capacity only. Nothing records Docker's version or stores, the Go temporary base, or the host files a unit copies.
+  - In today's runs `build_web` worked 4.8 s where it had worked 2.2 s; no record says whether it rebuilt.
+- **Measured and not scheduled.**
+  - *Start order.* On identical trees 92 to 251 of 386 units start in the same position: ranks age with elapsed time (`engine.go:498`) and completions arrive when they arrive. The effect on durations is the 0.1 s median above. Part of it is problem 1; re-measured after it.
+  - *Contention.* The longest PostgreSQL units take about 12% longer in a cold `check` (387 units) than after a hub change (163 units). Earlier phases found the binding resource is disk flush, which this host cannot apportion (G17, G28).
+  - *First users of a service.* The first units to ask for PostgreSQL wait 5.4 to 5.9 s in `fixture_acquire`, the rest about 1 s. It is its own phase and the same in every run.
+  - *The vulnerability database.* `go_vulncheck` reads a live database on every `check`; its verdict can change with no change in the tree. That is its purpose (D125).
+
+### 23.2 Gaps
+
+| ID | Gap | Areas | Steps | Severity |
+| --- | --- | --- | --- | --- |
+| G155 | The decision loop does I/O; units wait on the engine and on each other | Specification, implementation, tests | P14-1, P14-2 | High |
+| G160 | A run does not record how its components executed | Specification, implementation, machine inputs, tests, documentation | P14-3 to P14-5 | High |
+| G156 | The application image is not a function of its inputs | Specification, implementation, tests | P14-6, P14-7 | High |
+| G157 | Docker's layer cache decides the package unit's work (G154 folds in) | Specification, implementation, machine inputs, tests | P14-7 | Medium |
+| G159 | Stores grow with use; nothing bounds them | Specification, implementation, machine inputs, tests, host hygiene | P14-8, P14-9 | Medium |
+| G158 | The reporting runtime copies its system files from the build host | Specification (two owners), implementation, pins, tests | P14-10 | Medium, owner decision |
+
+#### G155 — The decision loop
+
+- **Solution.**
+  1. *One rule:* the decision goroutine only decides. It reads no cache record and proves no file. What it still touches outside memory is bounded and listed: the admission ledger, which is the decision itself (41 ms over the 31 admissions of an unchanged `check`; median 3 ms and 3.1 s summed over a cold one); the publication of a unit's terminal event (about 0.9 ms per reused unit; one synced file per pending row when a cancellation cascades); and the live-status update.
+  2. *Lookups off the loop, applied in rank order.* A unit's lookup is requested when the unit first becomes eligible, runs on a bounded pool, and returns through the mailbox like any worker message. `choose` still takes units by rank, and an unsettled lookup ends the decision, so each result is applied where it is applied today: neither the pool's size nor a lookup's timing can change which unit is admitted. The wait at the head of the line is one lookup, not all of them. The unit stays eligible with its wait reason unchanged, the loop counts the lookups in flight, and the end of the run waits for them.
+  3. *Nothing is published before the decision.* A lookup today also publishes the rows and artifacts it replays. Ahead of the decision that is a side effect: at a stop, a settled result nobody applied leaves row files for a unit that is then cancelled, which row publication refuses (`publication_linux.go:145`). P14-1 settles it with the code in hand. Preferred: the lookup becomes a read-only proof and the replay runs when the result is applied, so a lookup ahead of its turn changes nothing. The alternative is to apply settled hits at a stop.
+  4. *The cache excludes what conflicts, not everything* (P14-2). Records need no lock inside the process: staging names are unique and the rename refuses to replace. A short lock guards the maps (`verified`, `replayed`); the index proof, which runs Git, has its own. Publications into the repository conflict by destination path and must not overlap a freshness proof (`files_linux.go:398`): they are serialized against each other and exclude proofs. Rows in the run root are unique and need nothing.
+  5. *In stages.* A pool of one first, which changes nothing except that the loop answers; then the cache's exclusion; then a pool of four, an authored constant, not the host's CPU count.
+- **Compatibility.** No schema change. Event order for one unit is unchanged (`cache_lookup` before admission); the pool reports the phase through the worker path, so its boundaries stay real. With no cache configured the lookup settles at once, as now.
+- **Validation.**
+  - New engine cases: with a lookup held, another unit's completion is processed (it times out today); lookups released in every order under a fixed clock give the same admissions; a cancellation with lookups in flight leaves valid facts and a clean finish; under the race detector a blocked `Store` does not block another unit's `Lookup`.
+  - The engine and cache tests with the race detector, run directly while iterating; then their rows cold, `make harness-contract SUITE=runtime-boundary` and `make test-slice SUITE=beyond-check`.
+  - Five unchanged `check` runs (`make cache-probe PROBE=unchanged`, repeated): each of the six build operations stays in one mode; no `evidence_write` above 0.3 s; no unit waits more than 0.2 s between `started` and its first phase.
+  - Unchanged `check` at most 20 s (30.5 s today, floor 16.5 s); unchanged `ci` at most 105 s (121.6 s); the leaf probe at most 157 s (165.1 s).
+
+#### G160 — The record of execution
+
+- **Solution.**
+  1. *Work mode.* Every producer and installation unit records what it did and why: `reused`, `built` or `installed`, with the input that differed. The artifact store, the installations, the renderer build, the image build (G157) and service start-up (a seed image reused or built) already know; the record goes in the unit's artifact directory under one schema.
+  2. *Stage spans.* The long multi-stage operations state their stages through the timing-span writer that `start-web-e2e.sh` already uses (`tools/harness/output/test-output/timing.mjs`, `run_timing_span` in `step-runtime.sh`), from JavaScript as well as shell: the package producer (stage, build, pull, save, scan, export, archive) and the three release smokes (unpack, load, install, start, each scenario, teardown).
+  3. *Environment record.* At run start the runtime writes `environment.json` in the run root, beside the manifest and under its own schema: kernel and distribution release, Docker's version and storage driver, counts and bytes of the harness's own Docker objects and stores, the Go temporary base and why, other owners in the admission ledger, and the identity of every host file a unit copies or executes. `tools/harness/readiness/reference-platform.mjs` already reads the Docker and distribution part; it becomes the one reader.
+  4. *The comparison.* `make explain-run RESULTS_DIR=<run> COMPARE_RESULTS_DIR=<run> DETAIL=execution` (the parameter `DETAIL=cache` already takes): per unit, the change of cache outcome and work mode, and the difference in time split by phase and stage; then the environment differences. It is the instrument of record for "why did this run differ".
+  5. *The standing check.* `cache-probe`'s `unchanged` probe already runs one tree twice. It gains the assertion: no unit changes its work mode, and no unit's time leaves its band (the larger of 1 s and 15%, D126). Cold pairs on one tree are inside that band today; unchanged runs are not until G155 lands. A violation prints the comparison.
+- **Compatibility.** Two new schemas (unit execution record, environment record). No existing record or schema changes; the run manifest stays as it is.
+- **Validation.**
+  - Schema, generated and catalog checks (`source-check CHECK=schema`, `CHECK=generated`); unit cases for the comparison on two retained fixtures (a mode change, a stage that grew, an environment difference).
+  - Run against `rv-release` and `rv-release2` after the fact, the comparison names `harness.package_release`; on two new runs it names the stage.
+  - The assertion fails on a planted mode change and passes on five unchanged probes.
+
+#### G156 — The image's identity
+
+- **Solution.** The image ID is the digest of an index with two entries: the linux/amd64 manifest, which both of today's builds share (`50d32112ff40`), and a build attestation, which differs. So:
+  1. *No attestations.* That alone removes the measured difference: the ID becomes the manifest's.
+  2. *Reproducible without the cache.* A fixed build epoch declared beside the Containerfile; the staged context's file times set to it (the context is staged anew on every run, and a copied file keeps its time); timestamps rewritten by the exporter where it supports that.
+  3. *The archive is a function of the ID.* Today a later build's archive also carries the earlier build's attestation as a second index entry. The producer asserts that the archive's index holds one descriptor, equal to the ID.
+- **Gate (P14-6, a spike in a scratch directory, in this order).** Two cached builds give one ID, and it names a manifest. Two saves of it give the same bytes. Untagged and loaded again, it has the same ID. Two builds with the cache disabled, from separately staged contexts, give the same ID (on a mismatch the layer digests say which layer). Two producer runs give one manifest digest. If Docker's save is not byte-stable, the archive is the build's own output, loaded where an image is needed. If the cache-disabled builds cannot be made equal, items 1 and 3 land alone and the figures are returned.
+- **Compatibility.** The image's digests change once. A run on an unchanged tree finds its immutable tag present; the equality checks at `package-release.mjs:95` and in the shipped `install.sh` accept that. The ID also depends on the builder's version, which the environment record carries (G160).
+- **Validation.** Two `release-check` runs on one tree: the same image ID, the same manifest digest, no new image tag and no new archive. A producer test pins the build options; `tests/package-producer-fixture.mjs`, which fakes the build, changes with them.
+
+#### G157 — The layer cache (G154 folds in)
+
+- **Solution.**
+  1. *The build is its own unit.* `harness.build_application_image` is a producer keyed on its inputs (the three binaries, the renderer installation's identity, the Containerfile, the base digest). Its artifact is the image archive in the artifact store, not the daemon's state; the daemon is loaded from the archive where an image is needed, as the shipped installer already does. `harness.package_release` consumes the archive and no longer builds or saves the application image. A rebuild is then a named unit with a recorded reason.
+  2. *Layer order.* The runtime is copied before the binaries, so a binary change does not rebuild 1.05 GB. Done with G156: the image's digests change once, not twice.
+  3. *No pull when present.* The companion images come from the `test_service_images` producer; the package producer pulls nothing.
+- **Compatibility.** One new unit in the `release-check` graph (27 units). The package unit's time no longer includes a build.
+- **Validation.** Producer tests (a changed binary rebuilds only the binary layers; an unchanged tree reuses). In the two final `release-check` runs `harness.package_release` is in one mode, within the band, and the image unit reports `reused` in the second.
+
+#### G159 — Residue
+
+- **Solution.**
+  1. *One ownership rule.* Every store the harness writes has a registered owner, a bound and a collector, and the producer that writes it collects it. The pattern exists twice: seed images keep the newest three (`pgservice/seed.go:277`); the artifact store and the renderer installations collect by age (`tools/harnessbuild/main_linux.go:48`, `installation-store.mjs:121`). `tools/workspace_layout.json` registers directories already; Docker objects join it by label.
+  2. *Applied.* Application images and package archives: the newest three, and whatever a retained receipt of a kept run names. Containers are removed with their volumes at the four sites. The unit cache drops records unused for 30 days. The click test uses a directory the test removes. Retained results stay under the owner's `test-results-prune`, which the specification makes a human's command.
+  3. *Never by pattern.* A collector removes only what the harness labelled or recorded, so another checkout's objects and the owner's own are untouched. No `docker system prune`.
+  4. *The drift, measured.* With stage spans in place (G160): one `release-check`, then the existing residue removed after the owner confirms a preview (D124), then one more. If the smokes return to the 2026-11-28 figures, residue was the cause and the collectors hold it there. If not, the same pair after a restart separates uptime (the Docker engine here is Docker Desktop's, with its own virtual machine, so the restart covers the guest and the engine), and the result is recorded with no further change.
+- **Compatibility.** With G156 an unchanged tree adds nothing; a changed tree adds one image and one archive and the collector removes the fourth.
+- **Validation.** Unit cases per collector (keeps the bound, keeps what a receipt names, ignores unlabelled objects). After the two final `release-check` runs Docker holds no new volume and at most three application images; `/tmp` gains no directory.
+
+#### G158 — The reporting runtime's system files (owner decision, D123)
+
+- **Solution, recommended (a).** The runtime's 50 libraries, `bwrap` and fonts come from distribution packages pinned by URL and digest, not from whatever the build host has installed. One snapshot date of the distribution's archive is the pin; the package list with versions and digests is derived from it into `tools/toolchain_pins.json`, the way `libnss3-tools` is pinned today but from the snapshot archive, which keeps superseded builds (G23). Bootstrap fetches the packages into an archive store like `node-archives`; the build extracts them without installing and copies from there. The installation is then the same on every host and day, the check of host libraries at reuse goes away, and a library update is a reviewed change of the snapshot date.
+- **Alternatives for the owner.** (b) An image pinned by digest that carries the files. The image the repository already pins for visual tests (`tools/frontend_visual_renderer_profile.json`) is not it: the host that builds today is Ubuntu 26.04 with `bwrap` 0.11.1, the pinned version, and that image is Ubuntu 24.04. (c) Keep copying from the host and only record the package versions in the installation manifest and the environment record: the cause is named, the behavior stays.
+- **Gate.** A spike proves the pinned packages provide every file the build copies today (the build refuses a needed library the set does not provide) and that the renderer's own qualification rows pass on the result. Otherwise (c).
+- **Compatibility.** The shipped runtime's library versions change once and its provenance changes from "the build host" to "the pin". This crosses into the Reporting NLSpec, so the amendment is spec-first and the owner's.
+- **Validation.** Two builds whose hosts differ in a library package give one installation identity (simulated in the spike with a substituted host library directory); `module.reporting.integration.renderer_installed_sandbox`, the renderer rows and one `release-check` pass.
+
+### 23.3 Workstreams
+
+| Step | Work | Depends on | Exit |
+| --- | --- | --- | --- |
+| P14-0 | Record the approval and Section 23; draft A81 to A86 | Approval | `make lint-markdown` passes |
+| P14-1 | The loop rule: lookups requested at eligibility on a pool of one and applied in rank order; the proof separated from the replay; the new engine cases (G155) | P14-0 | G155's engine cases; its rows cold |
+| P14-2 | The cache's exclusion by what conflicts; the pool of four (G155) | P14-1 | G155 validation, all items |
+| P14-3 | Work mode and stage spans, one schema; writers in the store, the installations, the renderer build, the package producer and the smokes (G160) | P14-0 | Schema checks; the affected rows pass |
+| P14-4 | The environment record (G160) | P14-3 | Runtime rows; `runtime-boundary` |
+| P14-5 | `explain-run DETAIL=execution` and the `unchanged` probe's assertion (G160) | P14-2, P14-4 | G160 validation |
+| P14-6 | Spike and gate: a reproducible image and archive (G156) | P14-0 | The gate's figures recorded |
+| P14-7 | The image producer unit, layer order, reproducible options, no pulls (G156, G157) | P14-3, P14-6 | Producer tests; the release slice passes |
+| P14-8 | Collectors, volumes removed with containers, the leaking test (G159) | P14-7 | Collector cases pass |
+| P14-9 | The drift pair, with the owner's confirmation for removing existing residue (G159, D124) | P14-5, P14-8 | Result recorded |
+| P14-10 | The reporting runtime's pinned system files, after the owner's choice and the spike (G158, D123) | P14-5 | G158 validation, or (c) recorded |
+| P14-11 | Validation and handoff | All | 23.4 passes; 23.8 written |
+
+- **Order.** The engine goes first: it is independent, and it removes up to 5 s of noise per unit from every later comparison. The record of execution goes next, because the image, residue and host steps are judged with it. The image precedes residue, since a reproducible image removes most of what would be collected.
+- **Gates and stop conditions.**
+  - P14-1 stops and returns if the every-order case shows admissions that depend on the order lookups settle, which the specification's reproducibility clause forbids (lines 482 to 485); the design then keeps one lookup in flight.
+  - P14-6 and P14-10 are spikes with figures; a failed gate stops that step alone.
+  - P14-9 and P14-10 wait for the owner (D124, D123). Nothing destructive runs without a preview and confirmation.
+- **Risks.**
+  - **P14-1, P14-2.** A race in the engine or cache: the race detector on their tests, then a cold `check` and a cold `ci`. A stale reuse: the freshness proof is unchanged, only where it runs; the cancelled-run publication case (`runtime-boundary`) covers a run stopped mid-lookup. A publication that overlaps a freshness proof: the exclusion of item 4, with a case that holds a proof open.
+  - **P14-3, P14-4.** New schemas reach hand-built fixtures: sweep them, `source-check CHECK=schema` after `make generate`. A new harness module imported elsewhere needs its facade entry.
+  - **P14-7.** A moved build changes a release unit's closure: the release rows and `beyond-check`. The first run after the change rebuilds every layer once.
+  - **P14-8.** A collector that removes too much: it acts only on labelled or recorded objects, with a dry-run case and a kept-receipt case.
+  - **P14-10.** A library set that differs from the host's changes rendering: the renderer's qualification and visual rows decide, and the gate returns (c) otherwise.
+
+### 23.4 Validation Protocol
+
+Section 9 applies, with the standing directions: segments before full suites, cold mode for changed rows, no source edits while a run is live, and no `ci` or `release-check` until every step's segments pass.
+
+- **Each step.** Its rows cold; the units `make test-affected` lists for `check` and `ci`, run with `make test-slice AFFECTED=`; `make generate` with `source-check CHECK=generated` (and `CHECK=schema`) when an authored input or schema changed; `make lint CHECK=go`, `CHECK=scripts`, and `CHECK=shell` for shell; `make harness-contract SUITE=runtime-boundary` and `make test-slice SUITE=beyond-check` after a change to the engine, the cache, unit launch or a closure.
+- **Full runs, at P14-11 only.** One cold `check`; `make cache-probe` for the `check` probes, the `unchanged` probe five times; one cold `ci` and `make cache-probe TARGET=ci` (reason: the engine and cache changed, and only `ci` runs browser cohorts through them); two `release-check` runs on one tree (reason: the pair is the acceptance test for one image, one package and one mode). P14-9's pair is separate and waits for the owner.
+- **Targets.**
+
+  | Target | Today | Goal |
+  | --- | --- | --- |
+  | The six build operations on an unchanged `check` | 0.2 s or 5 s | One mode in five of five runs |
+  | Longest `evidence_write` on an unchanged `check` | 4.6 s | At most 0.3 s |
+  | Unchanged `check`; unchanged `ci`; leaf probe | 30.5 s; 121.6 s; 165.1 s | At most 20 s; 105 s; 157 s |
+  | Image ID and package digest, two runs of one tree | Differ | Equal |
+  | Left behind by a `release-check` on an unchanged tree | 1 image tag, 1 archive (720 MB), 5 volumes | Nothing |
+  | `harness.package_release` on unchanged inputs | 71 to 80 s or 94 to 107 s | One mode, within the band; a rebuild is a named unit with its reason |
+  | Network requests on a warm host, unchanged tree | Two image pulls per `release-check`; the vulnerability database | The vulnerability database only |
+  | The reporting runtime after a host package upgrade | A new installation | The same installation (if D123 is (a) or (b)) |
+  | Why two runs differ | A manual trace | One command names the unit, the stage and the cause |
+  | Cold `check`, `ci`; `release-check` | 431.6 s, 1,145.1 s; 418 to 447 s | No regression |
+
+### 23.5 Decisions
+
+| ID | Decision | Status |
+| --- | --- | --- |
+| D119 | Phase 14 scope and order, as 23.3 | Approved by the owner, 2026-12-01 |
+| D120 | The decision goroutine only decides; cache lookups run on a bounded pool | Adopt |
+| D121 | The application image is built reproducibly, and its build is its own producer unit | Adopt through P14-6's gate |
+| D122 | The Containerfile copies the reporting runtime before the binaries (G154) | Adopt with D121, so the digests change once |
+| D123 | Where the reporting runtime's system files come from: (a) pinned distribution packages, (b) a pinned image, (c) the host, recorded | The owner chooses at P14-10; (a) recommended |
+| D124 | One-time removal of existing residue (application images, archives, volumes, build cache) for the drift pair | The owner confirms at execution, after the preview |
+| D125 | The vulnerability database stays live and its identity is recorded in the unit's evidence; no pinned snapshot | Adopt; a snapshot would hide new advisories |
+| D126 | The consistency band: on one tree a unit's time stays within the larger of 1 s and 15%, and its work mode does not change | Adopt; the figure is restated from the five unchanged probes |
+
+### 23.6 Specification Amendments
+
+| ID | Clause | Change | Gap |
+| --- | --- | --- | --- |
+| A81 | The scheduler clause before REQ-803 (lines 455 to 486) | The decision loop only decides; lookups run concurrently and still precede the ledger | G155 |
+| A82 | Unit evidence and run-root records | The unit execution record (work mode, stage spans); the environment record | G160 |
+| A83 | The `explain-run` and `cache-probe` clauses and command table | `DETAIL=execution`; the `unchanged` probe's assertion and band | G160 |
+| A84 | Exact local package qualification (line 4056) | The image is a function of its inputs; its build is a producer unit; companion images are not pulled when present; layer order | G156, G157 |
+| A85 | Retention and the workspace layout | Every harness-written store has an owner, a bound and a collector; Docker objects by label | G159 |
+| A86 | The renderer installation clause (lines 3262 to 3284), with the Reporting NLSpec's matching clause | System files from the pinned packages; the host-library check removed | G158 |
+
+Each amendment lands spec-first in the step that adopts it, with an acceptance case.
+
+### 23.7 Rejected Alternatives
+
+| Alternative | Reason |
+| --- | --- |
+| A fixed schedule (units assigned to lanes at plan time) | A large redesign that gives up work stealing, for a start-order effect of 0.1 s per unit |
+| Asynchronous worker reports with no acknowledgement | Loses the required-publication error path; unnecessary once the loop never blocks |
+| Draining the mailbox inside the admission loop, lookups left inline | About ten lines, and it answers the workers, but the loop still blocks for a whole lookup (up to 0.8 s) and behind `Store` on the cache's mutex |
+| Skipping a unit whose lookup has not settled | A lower-ranked unit could take capacity first: admission would depend on a lookup's timing and the pool's size |
+| Cheaper lookups by proving less | Weakens the freshness proof; the cost is where the work runs, not what it proves |
+| CPU or I/O limits per unit to equalize contention | The binding resource is disk flush, which this host cannot apportion; the CPU attempt failed validation (G17a) |
+| The harness assembling the image itself, without `docker build` | Reimplements image building, and the shipped Containerfile stops being the definition; the fallback only if P14-6 fails |
+| Reusing the package across runs | The specification binds production to the current run; not needed once the image is reproducible |
+| `docker system prune`, or removing by name pattern | Removes what other checkouts and the owner hold |
+| Holding host packages so the library cannot change | Host configuration outside the repository; the next host differs anyway |
+| A pinned vulnerability database | Hides new advisories (D125) |
+| A second "consistency" command | The `unchanged` probe already runs one tree twice |
+
+### 23.8 Handoff (P14-11)
+
+- **Record.** One subsection per step with its runs, failures and figures; execution-log rows; register statuses; Section 3 restated (unchanged `check` and `ci`, the probes, `release-check`); the amendment ledger.
+- **Recorded, not scheduled.** Start-order agreement and the contention spread, re-measured after G155, each with its figure.
+- **Exit.** Every step's validation passed, or its gate recorded and returned; 23.4's full runs passed; the targets table filled with measured values; `make lint-markdown` passes; the commit is the owner's.
+
+### 23.9 Record and the Design Check (P14-0, done)
+
+- **Approval.** The owner approved the plan as written on 2026-12-01: D119; D120 to D122, D125 and D126 as recommended. D123 is the owner's choice at P14-10 and D124 is confirmed at P14-9, after its preview. A81 to A86 stand as drafted in 23.6 and are adopted by their steps.
+- **The design check.** An independent read of the engine and of the package producer was started during planning and returned after the approval. It confirmed both mechanisms and changed the design in these places, all inside the approved steps and gates:
+  - *Where the lookup runs.* The blocking lookup is in `choose` (`engine.go:758`), before the ledger; `admit` only reads its result. 23.1 says so now.
+  - *Rank order, not "whichever has settled".* The approved text let `choose` consider the units whose lookup had settled. A lower-ranked unit could then take capacity first, and admission would depend on a lookup's timing and on the pool's size. Results are applied in rank order instead, and an unsettled lookup ends the decision (G155, item 2). The pool's bound then cannot change the order; it starts at one and goes to four as an authored constant.
+  - *Publication before the decision.* A lookup publishes what it replays. Requested ahead of its turn, it can leave rows for a unit a stop then cancels (G155, item 3, settled in P14-1).
+  - *What the cache must exclude.* Not the item: records are safe by their unique staging and a rename that refuses to replace. The maps, the index proof, and publications into the repository against each other and against freshness proofs (G155, item 4).
+  - *What else the loop does.* The ledger (41 ms over an unchanged `check`), terminal-event publication (about 0.9 ms per reused unit) and the live-status update stay on the loop and are listed in the rule, which the approved text had stated more absolutely.
+  - *The image ID.* Confirmed as the digest of an index of two entries; both of today's builds share the manifest `50d32112ff40` and the configuration. Dropping the attestations alone fixes the measured defect. Reproducibility without the cache is a separate gate and needs the staged context's file times set, since a build epoch alone does not reach copied files. The exporter's timestamp rewriting is unverified on this builder.
+  - *The archive.* Docker's save is byte-stable for images without attached records (four retained packages hold identical companion archives), but the archive of today's second build also carries the first build's attestation, so the producer asserts one descriptor (G156, item 3).
+  - *The image unit's artifact* is the archive, not the daemon's state (G157, item 1). The approved text had a receipt proving the image present.
+  - *The smokes* install with the shipped installer, which loads each image and requires its ID to equal the manifest's; a repeated ID breaks nothing and by itself skips no work.
+- **Recorded in the tracker.** The latest-plan paragraph of the status block; register rows G155 to G160; G154's row (taken up by G157 and D122); an execution-log row.
+- **Not recorded here.** The plan's list of files per gap; each step's section names what it changed.
+- **Validation.** `make lint-markdown` passes (`p14-0-lint-markdown`).
+
+### 23.10 Lookups off the Loop, and a Cache That Excludes What Conflicts (P14-1, P14-2, done; G155 closed)
+
+- **What changed.**
+  - *The loop only decides* (`harnessruntime/engine.go`). `lookup` starts a unit's cache lookup on its own goroutine, as the unit's `cache_lookup` phase, and returns; the result comes back through the mailbox (`settleLookup`). Each decision starts lookups for its ready units in rank order, at most four at once (`maximumLookups`, an authored constant), and ends at the first unit whose lookup is unsettled, so no unit passes one that outranks it. A reused result is applied when it arrives. A stop leaves a unit whose lookup is in flight until its result is known: reused, it passed; otherwise it is cancelled with the rest.
+  - *A lookup publishes only when it settles its unit* (`cache_linux.go`, `lifecycle.go`). For a unit that still runs some items the lookup now publishes nothing. The unit's worker replays the valid items once the unit is admitted (`Replay`, a second `cache_lookup` phase before the runner), and a refused replay leaves the unit to run every item.
+  - *The cache excludes what conflicts.* One mutex over every lookup and record became three: the maps (`state`), the Git index proof (`index`), and repository files (`files`): proofs and records share it, and a lookup of a unit that restores artifacts into the repository holds it alone, for its proof as well. Records and rows need no lock.
+  - *One flush per directory* (`files_linux.go`). A publication syncs each parent directory once, not once per entry: a unit's rows share one directory.
+- **A defect that predates the phase, closed by the second item.** A lookup that found some items valid published their rows at once. If a stop then cancelled the unit before it started, row publication refused those rows ("unstarted work cannot have runner evidence", `publication_linux.go`) and the run's required publication failed. It needed a stop between a lookup and an admission, so it was rare; lookups running ahead of the admission point would have made it routine after a leaf change with a failing test.
+- **In stages, measured** (an unchanged `check`, graph wall; 30.5 s before, floor 16.5 s).
+
+  | Stage | Wall | What it showed |
+  | --- | --- | --- |
+  | One lookup in flight, off the loop (`p14-1-probe`) | 24.3 and 25.2 s | Units report their own time (`frontend_install` 0.24 s, 5.87 s before), but lookups still run one after another, 18.5 s of them, and hold every lower-ranked unit: `toolchain_drift` was eligible at 0.25 s and started at 6.87 s |
+  | Four in flight, the cache's three locks, replays by the worker (`p14-1b-probe`) | 20.0 s | The lookups end at 7.2 s; `toolchain_drift` starts at 3.0 s |
+  | One flush per directory (`p14-1c-probe`) | 18.7 s | The lookups end at 6.1 s; `toolchain_drift` starts at 2.0 s. The rest of the run is `source_generated`'s own 16.4 s |
+
+  In the last run no unit waits more than 16 ms between `started` and its first phase (5.7 s before), and the longest `evidence_write` is 78 ms (4.6 s before).
+- **Where this differs from 23.2's text.**
+  - *"A pool of one first, which changes nothing except that the loop answers."* It was done first and measured: the loop answers, but the wall barely moves, because rank order makes every unit wait for the lookups above it. The pool is what removes that.
+  - *Item 3's choice.* Neither option as written. A whole reuse is applied on arrival, since its publication is the lookup's last act; a partial one publishes nothing until its unit runs. No settled result is ever left unapplied with rows behind it.
+  - *Item 4.* A lookup that may restore into the repository holds the files lock for the whole lookup, not for the publication alone: a proof and a restore are then one step to every other proof, as under the single mutex.
+  - *One flush per directory* was not in the plan. It came from the stage measurements: a Go unit's lookup cost about 14 ms, most of it one directory sync per row.
+- **Still on the loop, as 23.2 lists.** The ledger attempt, a unit's terminal publication and the live-status update.
+- **Tests.** In `TestRuntimeLifecycle`: `lookup_in_flight_does_not_hold_worker_reports`, `stop_settles_the_lookup_in_flight_before_cancelling`, `admissions_do_not_depend_on_the_order_lookups_settle` (all 24 orders of four lookups), `valid_items_are_replayed_once_the_unit_is_admitted`. In the cache tests: `a_restore_into_the_repository_excludes_proofs`, `a record in progress does not hold a lookup`; the partial-replay case now asserts that the lookup publishes nothing and the replay publishes once. The first two engine cases fail on the engine as committed ("engine did not drain"), shown by running them over HEAD's `engine.go` with a source overlay.
+- **Specification** (A81, adopted). The admission paragraph before REQ-803 says where the lookup runs, the bound of four, in-order application and the worker's replay; acceptance case AC-222.
+- **Validation.**
+  - The engine and cache tests under the race detector, run directly, twice.
+  - `make lint CHECK=go` passes (`p14-1c-lint-go`, and `p14-2-lint-go` after the last test).
+  - The units of `check` that hold a changed file, cold: pass, 44 units in 67.6 s (`p14-2-affected-check`).
+  - `make harness-contract SUITE=runtime-boundary`: pass, 80.3 s (`p14-2-runtime-boundary`).
+  - `make test-slice SUITE=beyond-check`, cold: pass, 142 units in 977.8 s (`p14-2-beyond-check`).
+  - The units of `ci` that hold a changed file, cold: pass, 84 units in 124.3 s (`p14-2-affected-ci`). After the last test was added, the units of `check` that hold `engine_test.go`: pass, 67.5 s (`p14-2b-affected-check`).
+  - Probes. Five unchanged `check` runs: 18.7, 18.7, 19.0, 18.8 and 18.8 s (`p14-1c-probe`, `p14-2-probe-a`, `p14-2-probe-b`; goal 20 s). In each, the six build operations stay in one mode (each varies by at most 0.07 s; 0.2 s or about 5 s before), the longest `evidence_write` is 56 to 99 ms, and no unit waits more than 16 ms for its first phase. After a leaf change: 151.5 s (165.1 s before; goal 157 s; `p14-2-probe-leaf`). An unchanged `ci`: 110.0 s (121.6 s before; goal 105 s, not met; `p14-2-ciprobe`). Its longest unit, `harness.assurance_release_readiness_evidence`, now starts at 0.7 s and works 103.6 s, and the target finalizers that wait for it take 5.7 s more. The goal was set from the dependency floor, which leaves the finalizers out; the unit itself is G140.
+- **Open.** Nothing for G155. The cold `check` and cold `ci` run at P14-11, as planned. The proof of a Go unit's closure is now the larger part of its lookup (about 30 ms with four at once); no step is planned for it.
+
+### 23.11 The Reproducible Image: the Gate Passes (P14-6, done)
+
+A spike in a scratch directory, with a context shaped like the package producer's (the pinned base, a directory, three files copied with ownership and mode, an empty tree) and small stand-in files. Docker Engine 29.9.3 with the containerd image store, buildx v0.38.1, the default builder on the docker driver, BuildKit v0.34.2. Every spike image was removed afterwards.
+
+| Step | Result |
+| --- | --- |
+| Two cached builds as today (attestations on) | Two IDs, each an image index |
+| Two cached builds with `--provenance=false --sbom=false` | One ID, and it names an image manifest |
+| Two saves of that ID by one reference | The same bytes; the archive's index holds one descriptor |
+| Two saves by two tags of that ID | Different bytes: the archive's index records the reference it was saved by |
+| Untagged, then loaded from the archive | The same ID |
+| Two builds with the cache disabled, contexts staged 2 s apart, flags only | Different IDs; the five copied layers differ |
+| The same with `--build-arg SOURCE_DATE_EPOCH=0` | The creation time is the epoch; the copied layers still differ |
+| The same with the staged files' times set to the epoch as well | The copied layers still differ: the directories a copy creates carry the build's time |
+| The same with `--output type=docker,name=<tag>,rewrite-timestamp=true`, staged times left alone | One ID, every layer equal |
+| A cached build from a third context, then an uncached one from a fourth after every tag was removed | The same ID again; the archives saved by the ID-derived tag are byte-identical |
+
+- **The invocation.** `docker buildx build --platform linux/amd64 --provenance=false --sbom=false --build-arg SOURCE_DATE_EPOCH=<epoch> --output type=docker,name=<tag>,rewrite-timestamp=true --file <context>/Containerfile <context>`. The docker driver's exporter honours `rewrite-timestamp` here, which the design check had left unverified.
+- **What 23.2's text gets wrong.** G156 item 2 names the staged context's file times as part of the fix. They are neither needed nor enough; the exporter's rewriting is what makes the layers equal. P14-7 does not set them.
+- **What the producer must keep.** It saves the image by the tag derived from its ID, as it does today, so the archive is a function of the ID. A save by the per-run build tag would not be.
+- **Still to show, in P14-7.** Two producer runs give one manifest digest (the gate's last item needs the real producer).
+- **Gate.** Passed. D121 stands.
+
+### 23.12 What a Unit Did and What a Run Ran On (P14-3, P14-4, done)
+
+- **The unit execution record** (REQ-881, `cartulary.harness_unit_execution.v1`).
+  - *How it works.* The runtime names a file in each unit's environment (`CARTULARY_UNIT_EXECUTION_RECORD`). The unit's processes append one JSON line per fact: a producer's work (`reused`, `built` or `installed`, with a short reason) or a named stage's start and duration. When the unit's process ends, the runtime folds the lines into `unit-execution/<unit>.json`, with each stage's offset from the unit's launch, and removes the appended file (`harnessruntime/execution_record_linux.go`). A unit that recorded nothing, and one the cache replayed, has no record.
+  - *An observation.* An appender never fails its caller. A line that is not well formed, names an unknown mode, or exceeds the bounds (64 work entries, 256 stages, 1 MiB) marks the record incomplete and keeps the rest.
+  - *Who records work.* Every producer and installation the artifact store runs (`tools/harnessbuild`, through `artifactstore.RecordWork`): reused because its record or receipt was valid, or built or installed because none was, or because the caller forced it. The reporting-runtime build records the check that refused reuse: `reusableInstallation` now returns that reason (`key_unrecorded`, `record_invalid`, `manifest_missing`, `manifest_changed`, `root_changed`, `host_library_missing`, `host_library_changed`), where it returned only null. The host-library upgrade of 22.27 would now read `built`, `host_library_changed`.
+  - *Who records stages.* The package producer: staging, the image build, and for each image its pull, save, scan and export, then the manifest and the archive. The package qualifications (the three smokes): reserve, unpack, install, the scenario as a whole, release.
+- **The run environment record** (REQ-882, `cartulary.harness_run_environment.v1`). Each graph run publishes `environment.json` in its run root: kernel release and distribution, host uptime, whether Go's temporary work was memory-backed and how much of that memory was free, the count and bytes of retained package archives, the count of retained runs, and the Docker engine's version, storage driver and counts of images (the application's and the seed's among them), volumes and build-cache entries. The runtime reads the host when the graph starts and asks the engine over its socket in the background: it starts no process, and whatever has not answered when the graph ends is null. The first record (`p14-4-lint-go`) shows what 23.1 counted by hand: 22 application images, 58 volumes, 112 build-cache entries, 22 archives of 15.9 GB, 3,085 retained runs.
+- **Where the code went, and why.**
+  - *Not in the run context.* The first version added the file's name to `runcontext` and its Node form. Those two modules are in most units' keys (233 of 387 `check` units, 340 of 521 `ci` units held one or the other), so the name is set by the runtime directly, as `CARTULARY_UNIT_CPU_TOKENS` is, the Go appender lives with the producers in `artifactstore`, and the Node appender is its own module (`tools/harness/runtime/unit-execution-record.mjs`). The shell appender is a function of `consume-package.sh`, its one user.
+  - *The cost that remained.* A schema the runtime validates is compiled into `harnessschema/schema_generated.go`, which 222 `check` units hold. Any such schema re-keys them once, so the two records landed together.
+- **Limits.**
+  - The smokes' scenario scripts record no stage of their own yet: unpack and install are marked, the rest of a scenario is one stage. P14-9 needs them finer and adds them.
+  - The stages of the package producer and the smokes have not run: those units run in `release-check` alone, which waits for P14-7.
+  - Service start-up does not record whether a seed image was reused or built, which 23.2 listed. The fixture is acquired by the runtime, not by the unit's process, so it needs the runtime to write the fact; not done.
+  - The shell appender has no test of its own.
+- **Specification** (A82, adopted). REQ-881 and REQ-882 with AC-223 and AC-224; REQ-874's list gains `unit-execution` and `environment.json`; the schema table gains both families.
+- **Validation.**
+  - Unit tests: the fold (`TestRuntimeUnitExecution`), the environment record against a socket that answers as an engine, and with none (`TestRuntimeRunEnvironment`), the producers' appender (`TestRecordWorkAppendsToTheUnitRecord`), the Node appender, and the reporting-runtime store's reasons.
+  - `make generate` (`p14-3-gen`, `p14-4-gen`, `p14-4-gen2`); `make lint CHECK=go`, `CHECK=scripts`, `CHECK=shell`; `make source-check CHECK=schema` and `CHECK=generated`: pass.
+  - The units of `check` that hold a changed file, cold: pass, 249 units in 468.8 s (`p14-4-affected-check`). `make harness-contract SUITE=runtime-boundary`: pass, 75.3 s (`p14-4-runtime-boundary`).
+  - The units of `ci` that hold a changed file, cold: 360 of 361 passed in 1,106.8 s (`p14-4-affected-ci`). The one failure was the new environment test itself: its engine socket sat in the test's temporary directory, whose path under the harness is longer than the 108 bytes a socket's may be. The row runs in `ci` alone, so the `check` slice had not run it, and a direct run has a short temporary path. The test now names the socket relative to its directory; the row passes cold (`p14-4b-native-runtime`), and directly under a long temporary path.
+  - In those runs: 17, 9 and 20 unit records, no appended file left behind, and an environment record in each.
+
+### 23.13 Comparing Two Runs, and the Probe That Asserts It (P14-5, done; G160 closed)
+
+- **The comparison** (REQ-883, `cartulary.harness_execution_comparison.v1`, `tools/harness/observability/execution-comparison.mjs`). `make explain-run RESULTS_DIR=<run> COMPARE_RESULTS_DIR=<other run> DETAIL=execution` compares the units both runs registered under one ID and names a unit for one or more of three reasons: its cache outcome differs (`cache`), a producer in its execution record did something else (`work`), or both runs executed it and its time left the band (`time`). Each named unit carries both outcomes and durations, the producers that differ with their reasons, and the phases and stages that moved by half a second or more. The report counts what it compared and what it leaves out, largest change first, and ends with the facts of the two environment records that differ. It is advisory and writes nothing.
+- **The band** (D126). The larger of one second and 15% of the longer duration. Across six unchanged `check` runs on the new engine, no pair of runs puts any of the 31 executed units outside it, and no unit's time ranges by more than 0.7 s.
+- **The probe's assertion** (REQ-879, amended). After its `unchanged` run, `cache-probe` compares that run with the warm-up and prints `[CACHE-PROBE] consistency=pass|fail` with the units compared. A unit both runs executed under one cache outcome that did other work or left the band fails the command, which prints the comparison of those units. A changed cache outcome is no violation: the cache explains it (`DETAIL=cache`).
+- **On retained runs.**
+  - `rv-release` against `p13-15-release` (the slow run of 22.27 against the one before): four units, first `harness.package_release` at 106.9 s against 73.8 s in its `runner` phase. Those runs predate the records, so the comparison cannot yet say "build image" or name a producer; a run made now would.
+  - Two unchanged runs on the new engine: none of 387 units.
+  - An unchanged run on the new engine against one on the old (`p13-15b-probe.unchanged`): the nine units that waited on the loop, each with the phase that held the wait (`evidence_write` 4.6 s, `runner` 3.7 to 5.1 s).
+  - Two runs that both hold an environment record: `stores.retained_runs=3107<-3103` and the uptime.
+- **Not flagged, by the band.** The reference-pack smoke's 11 s of 22.27 (355 s against 344 s) is 3%, inside the band. The band is for one tree run twice; a drift over days is P14-9's to measure with stages.
+- **Specification** (A83, adopted). REQ-883 with AC-225; REQ-838 and the `explain-run` input row name `execution`; REQ-879 gains the consistency item; the schema table gains the comparison. The test-operations skill's result-analysis reference has the recipe.
+- **Validation.**
+  - Unit tests: the comparison on synthetic runs through its reader port (reasons, band edges, what is listed and omitted, a run with no environment record, the output budget); the probe's assertion with and without an `unchanged` probe, and through the command with the comparison as a port.
+  - `make generate` (`p14-5-gen`); `make lint CHECK=scripts`; `make source-check CHECK=schema`, `CHECK=generated`, `CHECK=surface`; `make lint-markdown`: pass.
+  - The units of `check` that hold a changed file, cold: pass, 56 units in 127.4 s (`p14-5-affected-check`). Those of `ci`: pass, 130 units in 1,001.9 s (`p14-5-affected-ci`).
+  - `make cache-probe PROBE=unchanged`, twice (`p14-5-probe`, `p14-5-probe2`): 19.3 and 18.7 s, 18.7 and 18.7 s; `consistency=pass units_compared=387 units_inconsistent=0` both times. The two records cost an unchanged `check` nothing measurable.
+- **G160.** Closed, with the limits 23.12 lists: the smokes' finer stages (P14-9), the release-path stages' first run (P14-7), and seed-image work, which stays open as a note there.
+
+### 23.14 The Image Is Its Inputs', and Has Its Own Unit (P14-7, done; G156, G157 and G154 closed)
+
+- **What changed.**
+  - *A reproducible build* (REQ-884). `docker buildx build` with no attestations, `SOURCE_DATE_EPOCH=0` and the exporter's timestamp rewriting, as 23.11 proved. The image's creation time is therefore the epoch: `docker images` shows it as made in 1970.
+  - *Its own producer and unit.* `harness.build_application_image` (`package-release.mjs image`) keys the image on the Containerfile, the three binaries, the reporting-runtime installation and the build's options, and writes `.cartulary/release-artifacts/application-image.json` (`cartulary.application_image_receipt.v1`): the key, the image ID and the tag derived from it. The same key with the image present builds nothing. It records `reused` or `built` with the reason (`receipt_absent`, `inputs_changed`, `image_absent`) and reserves the build tag alone.
+  - *The package producer builds nothing.* It reads the receipt, refuses one whose key its inputs do not give before it reserves anything, and reserves the three containers alone. `release-check` has 27 units.
+  - *Layer order* (G154, D122). The Containerfile copies the reporting runtime before the binaries.
+  - *No pull when present.* A companion image is pulled only when the engine does not hold it.
+- **Where this differs from 23.2's text.** The image unit's artifact is the image in the engine with a receipt that names it, not an archive in the artifact store, which the design check had asked for. An archive is 1.66 GB for each set of inputs, and the store keeps roots for 30 days; the engine shares the 1.05 GB layer between images. What the check wanted is kept another way: the producer proves the image present on every run and builds it again when it is not, and the same inputs give the same ID.
+- **The acceptance pair** (`p14-7-release-a`, `p14-7-release-b`, one tree).
+
+  | | First run | Second run |
+  | --- | --- | --- |
+  | `release-check` | pass, 27 units, 479.5 s | pass, 27 units, 433.4 s |
+  | Application image ID | `8db647cc1450…` | the same |
+  | Package manifest digest | `fa41b6ad6238…` | the same |
+  | `harness.build_application_image` | 55.5 s, `built` (`receipt_absent`): context 6.1 s, build 48.5 s | 0.3 s, `reused` (`image_present`) |
+  | `harness.package_release` | 58.2 s | 59.8 s |
+  | Application images, package archives | 22 to 23 of each | 23, none added |
+  | Anonymous volumes | 58 to 63 | 63 to 68 |
+
+  - `harness.package_release` is in one mode: 58 to 60 s, where it was 71 to 80 s or 94 to 107 s. Its stages agree within a second; the largest is the application image's export at 23 s, then its scan at 10 s.
+  - The first run built every layer once, for the new order and options. A later binary change rebuilds the three binary layers alone.
+  - `make explain-run … DETAIL=execution` on the pair names one unit, `harness.build_application_image` (`work`, `time`: `reused(image_present)<-built(receipt_absent)`), and the environment facts that moved (23 application images against 22, 63 volumes against 58, 23 archives against 22).
+  - Neither run records a pull stage.
+  - The five volumes a run leaves are P14-8's.
+- **The smokes in those runs.** Package 260.0 and 261.1 s; operational recovery 315.4 and 328.3 s; reference pack 362.0 and 369.5 s. Their recorded stages: reserve 0.6 s, unpack 8.5 to 9.1 s, install 16.9 to 18.5 s, the scenario 255 to 256 s, release 4 s. The reference-pack smoke is above every earlier run (344 to 356 s), which is the drift P14-9 measures.
+- **Tests.** The producer tests run the real producers against a synthetic engine under the native runtime, now as two operations: the image producer through success, a lost build, a failed cleanup and death before and after the build, then the same inputs again (one `image inspect`, nothing else) and a changed binary (one more build); the package producer through success and each failure of creation and cleanup, with the build tag no longer its resource; and a package producer given no image, or one of other inputs, which fails before it reserves a name. Run directly, these tests need `NODE_BIN`, which native recovery starts Node from.
+- **Specification** (A84, adopted). REQ-884 with AC-226; the schema table gains the receipt.
+- **Validation.**
+  - `make generate` (`p14-7-gen`); `make lint CHECK=scripts`; `make source-check CHECK=schema` and `CHECK=generated`; `make lint-markdown`: pass.
+  - The units of `check` that hold a changed file, cold: pass, 55 units in 127.4 s (`p14-7-affected-check`). Those of `ci`: pass, 129 units in 1,001.1 s (`p14-7-affected-ci`).
+  - Two `release-check` runs, as above. Reason for the pair: only `release-check` runs these producers, and two runs of one tree are the test of one image and one package.
+- **Gaps.** G156 and G157 are closed, and G154 with them.
+
+### 23.15 Stores That Bound Themselves, and a Renderer That Keeps to Its Own Directory (P14-8, done; G159 closed except the drift)
+
+- **What changed** (REQ-885).
+  - *Application images.* The image producer's receipt lists the images of its last three sets of inputs, newest first (`recent`); when a fourth is built, the producer removes the tag it drops. It removes only tags its own receipt recorded.
+  - *Package archives.* After it publishes, the package producer keeps the archive it published, the newest three, and every archive that the package receipt of a retained run names, and removes the rest (`collectPackageArchives`). It considers only the store's own names (`<manifest digest>.tar`) in the store's own directory.
+  - *Volumes.* The four places that remove a container (`package-resources.mjs`, `package-deployment.mjs` twice, `package-platform.mjs`) pass `--volumes`. Checked on this engine with a probe container: the anonymous volume goes with it.
+  - *The unit cache.* A lookup that finds a record valid touches it. When the cache closes it removes a record no lookup has found valid for 30 days, and a staging or quarantine directory as old; it looks at most once a day (a `.collected` marker) and removes at most 256 entries at a time.
+- **The directories in `/tmp`: two causes, both in the renderer adapter, neither in the test's cleanup.**
+  - *What was there.* 101 `cartulary-renderer-click-test-*` directories. Each held only `node_modules/.slidev/virtual/import-glob.*.ts`, 16 files, and each directory was created by the first of those writes, not by the test: the test had removed its directory, and a later render made it again.
+  - *Cause 1: Slidev resolves its roots once for the process.* `@slidev/cli` 53.0.0 keeps the first entry's directory (`getRoots`) and hands it to every later `resolveOptions`. A later render in the same process therefore used the first render's work directory as its Vite root, as an allowed file root, as its `setup` and `public` source, and as the place it writes its import-glob modules. In the test file the click test's first render is the first by the checkout adapter (the test before it loads the installed copy, which has its own Slidev). The click test removed that directory, and the next test's render wrote 16 files into it. The stage process renders once and exits, so production never met this; the tests did, and the second click render and the literal-text render were reading `setup` and `public` from a directory that was not theirs.
+  - *The fix* (`packages/report-renderer/src/slidev.ts`). `renderSlidevPDF` binds the resolved options' `userRoot`, `userWorkspaceRoot`, `userPkgJson` and `roots` to its own entry's directory, before it rebuilds the derived utilities. Every render then writes into its own directory: 20, 20 and 16 import-glob writes into three directories, where all 56 went into the first.
+  - *What Slidev's memo still decides.* The bases Slidev resolves a theme name, an addon or an optional package from, and the roots of `resolveOptions`' own first read of the entry (they matter to a `src:` include). The adapter passes an absolute theme path and no addons, the canonical source has no includes, and a work directory holds no packages.
+  - *Cause 2: Vite does not wait for a dependency bundle it cancels.* Found while looking for the first. When a Vite 8.3.4 server closes with its dependency bundle in flight, `cancel` sets a flag that is read only before the bundle's write begins, and removes the bundle's directory; a write that has begun finishes after `close()` has resolved. A render that fails as its server starts (the declared port is taken) settled in 0.13 to 0.19 s, and `vite-cache/deps_temp_*` came back 10 to 20 ms after its owner had removed the work directory, in six of six runs. One directory of this kind was left by a timed-out run of mine during this work.
+  - *The fix.* The adapter gives the optimizer's bundle a plugin (`optimizeDeps.rolldownOptions.plugins`) that hears each write begin (`outputOptions`, which the bundler calls within the microtasks of the call that starts the write) and end (`closeBundle`, also after a failed write). Teardown lets the event loop turn once after `server.close()` and then waits for the bundle. After the fix nothing came back in nine of nine early failures (the port taken four times; the browser closed 100 to 400 ms into the render), and a failing render settles no later than before.
+  - *Tests.* The click test removes each work directory once its render has settled and asserts that none exists after the second render; on the adapter as committed it fails (the first directory is back). The packaged-slides test, which drives the installed adapter, gains the failure case with the port taken: `renderer_server_start_failed`, the directory removed, and still absent 500 ms later. Both are cases of existing rows, so the catalog is unchanged.
+  - *Seen and left.* If the browser has died, the `context.close()` in the adapter's teardown throws and replaces the render's own failure, so the stage reports `stage_failed` and not the reason. Teardown still closes the server and the endpoint.
+- **Where this differs from 23.2's text.**
+  - *"The click test uses a directory the test removes."* It already did. The directories came from the adapter, as above.
+  - *"Docker objects join the workspace layout by label."* The image producer removes by its receipt's record, and no label was added: a label would change the image, whose ID is now a function of its inputs (23.14).
+- **Not bounded, and why.**
+  - Docker's build cache (12 GB). The engine owns it and other checkouts share it; REQ-885 forbids pruning an engine as a whole.
+  - Three `cartulary-font-fixture-*` directories in `/tmp`, all from 2026-11-30 (`createFontBundleFixture`, `tools/harness/static-analysis/font-bundle-check-cli.mjs`). Not looked into.
+  - Not done here, and P14-9 needs the second: a work mode for seed images, and finer stages inside the release smokes.
+- **What is already there, for D124** (a preview; nothing was removed). 22 `cartulary/local` image tags that no receipt records; 66 anonymous volumes with no container, created 2026-11-27 to 12-01; 7 package archives (5.1 GB, all of 2026-11-24) that the collector removes the next time a package is published; the build cache; the 101 directories in `/tmp`. No `release-check` has run since the collector landed, so the seven archives are still there. The owner confirmed the 101 directories alone on 2026-12-01, after the fix: they held only the generated modules (1,616 files, 6.4 MB) and are removed. The rest of the list still waits for D124.
+- **Specification** (A85, adopted). REQ-885 with AC-227.
+- **Validation.**
+  - `make generate` (`p14-8-gen`); `make lint CHECK=go` and `CHECK=scripts`; `make source-check CHECK=schema` and `CHECK=generated`; `make lint-markdown`: pass.
+  - The collectors: the units of `check` that hold a changed file, cold: pass, 49 units in 77.0 s (`p14-8-affected-check`). Those of `ci`, cold: pass, 125 units in 1,026.0 s (`p14-8-affected-ci`).
+  - `make cache-probe PROBE=unchanged` (`p14-8-probe`): 19.3 and 19.5 s, nothing rerun, `consistency=pass` over 387 units.
+  - The renderer change: the units of `check` that hold a changed file, cold: pass, 51 units in 139.4 s (`p14-8-renderer-affected-check`). `module.reporting.integration.renderer_slidev` ran its four tests in one process in 18.5 s, with the installed adapter rebuilt from the changed source; `/tmp` held the same 101 directories before and after.
+  - Those of `ci`, in the normal cache mode so that what the cold slice had just run is reused: pass, 89 units in 99.1 s (`p14-8-renderer-affected-ci`); `/tmp` unchanged.
+  - No `release-check`: the first one removes the seven archives, which waits for the owner (D124). The renderer's source is in the reporting runtime, so that run also builds the application image's runtime layer once.
+- **Gaps.** G159 is closed for the stores the harness owns. Its last item, why the release smokes slowed, is P14-9's.
+
+### 23.16 Stages Inside the Smokes (P14-9, prepared; the pair waits for D124)
+
+- **Why.** A package qualification recorded five stages: reserve, unpack, install, the scenario and release. The scenario was 255 s of the package smoke's 260 s (23.14), so the drift pair could have said that a smoke slowed and not where. The write times of the artifacts in `p14-7-release-b` show where the time is:
+
+  | Smoke | Long steps, from artifact write times |
+  | --- | --- |
+  | Package (261 s) | Start to the platform record 46 s; certificate replacement 137 s; runtime checks and reference-pack administration 26 s |
+  | Operational recovery (328 s) | Start 46 s; the interrupted backup 10 s; then 239 s with no artifact between: backup, restore verification, public routes and portable recovery |
+  | Reference pack (370 s) | Start 46 s; administration 26 s; the scenarios 251 s, of which 224 s lie between two artifacts |
+
+- **What changed.**
+  - *Shell* (`tools/release-evidence/consume-package.sh`). `next_stage <name>` ends the stage in progress and begins the next, and `end_stage` ends the last; a script calls it from its EXIT trap, so the step a failing smoke stopped in is recorded with the time it had taken. Both smoke scripts name their steps:
+    - Package and reference pack: `prepare configuration`, `inspect image`, `reject legacy data and disabled cryptography`, `start package`, `wait for readiness`, `observe platform`, `replace certificates` (package only), `measure credential capacity` (that qualification only), `check runtime`, `reference-pack administration`, `reference-pack scenarios` (reference pack only), `reject incompatible state`.
+    - Operational recovery: `prepare configuration`, `start package`, `wait for readiness`, `observe platform`, `interrupt a backup`, `create and inspect a backup`, `verify restore`, `check public routes`, `portable recovery`, `write summary`.
+  - *The three long Node steps* name theirs inside those:
+    - `replace certificates:` probe and stop, start with renewed certificates, reject a wrong certificate purpose, migrate, object-store init, start and probe, kill and recover (`package-platform.mjs`).
+    - `portable recovery:` build the historical helper, export a fresh backup, stop the source, make the historical backup, install the destination, destroy the source, restore the bundle, start the destination, verify the destination (`portable-package-recovery.mjs`). The first of these is a Go build inside the smoke, which no record showed before.
+    - `scenario:` one stage for each of the 14 scenarios the script already reports, from the one before it (`standup-reference-pack-scenarios.mjs`). A scenario is named when it is done, so the appender gains `recordStage(name, start)`.
+  - A stage's name holds what the record's schema allows; a scenario's name drops its commas.
+- **Tests.** `test-package-consumers.mjs` sources the shell functions under `set -euo pipefail`: a command's stage keeps the command's status, the EXIT trap records the step the script stopped in, a process with no record file writes nothing, and a record that cannot be written does not fail the script. The test declares the script with a reads directive, so its unit's key and read boundary hold it; adding it to the unit's `backing_scripts` would have put the work-graph owner in the change, and 97 units of `ci` with it. `test-unit-execution-record.mjs` covers `recordStage`.
+- **Specification.** No change: REQ-881 already requires the package qualifications to record their stages.
+- **Validation.**
+  - The units of `check` that hold a changed file, cold: pass, 47 units in 80.2 s (`p14-9-stages-affected-check`), with the shell, script and Biome lints among them.
+  - Those of `ci`, in the normal cache mode so that what the cold slice had just run is reused: pass, 87 units in 125.6 s (`p14-9-stages-affected-ci`). `harness.assurance_release_readiness_evidence` ran the shell test under the read boundary, and `harness.harness_boundary_contract` the appender test; neither was reused.
+  - *Not run.* The smokes run in `release-check` alone, so their own stage records first appear in the pair's first run.
+- **What the pair does, for D124.** One `release-check`; then the residue of 23.15 is removed, from a list taken again at that moment and shown first; then one more `release-check`, compared with `make explain-run … DETAIL=execution`. The first run itself removes the seven old archives, through the collector.
+
+### 23.17 The Drift Pair: What Was Left Behind Is Not the Cause (P14-9, the pair done; the restart run is the owner's)
+
+- **D124.** The owner confirmed the pair on 2026-12-01, the build cache included.
+- **The pair** (`p14-9-drift-a`, then the removal, then `p14-9-drift-b`).
+
+  | | First run, with the residue | Second run, without it |
+  | --- | --- | --- |
+  | `release-check` | pass, 27 units, 491.4 s | pass, 27 units, 446.1 s |
+  | `harness.build_application_image` | 56.9 s, `built` | 0.3 s, `reused` (`image_present`) |
+  | `harness.package_release` | 58.0 s | 59.9 s |
+  | Package smoke | 264.9 s | 270.2 s |
+  | Operational-recovery smoke | 328.8 s | 329.7 s |
+  | Reference-pack smoke | 372.6 s | 382.1 s |
+  | Application images; all images | 23; 30 (22.4 GB) | 1; 8 (6.6 GB) |
+  | Volumes; build cache entries | 68; 117 (12.1 GB) | 2; none |
+  | Package archives | 23 (16.6 GB) | 17 (12.2 GB) |
+  | Host uptime | 342,571 s | 343,640 s |
+
+- **Result.** No smoke is faster without the residue. `make explain-run … DETAIL=execution` compares 27 units and names one, the image unit (`reused(image_present)<-built(receipt_absent)`); every smoke is inside the band, and the differences the other way (5.2 and 9.5 s) are no larger than two runs of one tree differ (13 s for the recovery smoke in 23.14). The smokes stay where they had drifted to: the recovery smoke took 264 s and the package smoke 233 s on 2026-11-28.
+- **What was removed.** By the collector in the first run: the 7 archives of 2026-11-24. Then, from a list taken after that run: 23 `cartulary/local` tags (every one but the image the receipt records), 66 anonymous volumes with no container, and the build cache (13.7 GB). Kept: the recorded image, the 17 archives the rule keeps, the three seed images, and the development stack's two stopped containers with their volumes.
+- **The collectors hold.** The first run added one image, for new inputs, and no volume (66 before and after). The second added no image, volume or archive.
+- **Where a smoke's time is** (second run; the stages of 23.16).
+
+  | Smoke | Stages of 30 s or more |
+  | --- | --- |
+  | Package (270 s) | Certificate replacement 141 s, in which the stack starts three times at 36 to 41 s each; `start package` 34 s |
+  | Operational recovery (330 s) | Portable recovery 197 s: restore the bundle 93 s, start the destination 46 s; `start package` 34 s |
+  | Reference pack (382 s) | The scenarios 265 s: source-loss restore 138 s, portability 57 s, export and verification 39 s; `start package` 34 s |
+
+  A start of the installed stack costs 34 to 46 s wherever it occurs, and every smoke starts it more than once.
+- **A defect the first run showed: the shell stages' clock.** The reference platform's `date` is uutils 0.10.0, which prints `%3N` without the leading zeros of the nanoseconds (3 ms as `358`), so one reading in ten of `date +%s%3N` was up to 0.9 s late. In the first run the recovery smoke's `wait for readiness` ended before it began; the runtime dropped it and marked that record incomplete, as REQ-881 requires.
+  - *The fix.* The shell stage functions read the shell's own clock (`EPOCHREALTIME`). The consumer test now runs 60 stages over more than a second and asserts that none starts before the one before it ended; it fails on the earlier clock (two of two runs) and passes on the new one. All three smokes' records are complete in the second run.
+  - *What the first run's figures are worth.* Its engine durations and every stage a Node step recorded are exact. The boundaries of its shell stages can be up to 0.9 s late, and so could `unpack package` and `install package` since P14-7.
+  - *Seen and left.* `tools/harness/execution/step-runtime.sh` prints its timestamps with the same format; its durations come from `/proc/uptime` and are not affected. Changing it re-keys 89 units of `ci`.
+- **The image unit's reason.** The first run built with `receipt_absent` although a receipt was there: the receipt of P14-7 has no `recent` list, so it is not a receipt under the schema of 23.15. It happens once.
+- **Validation of the clock fix.** The units of `check` that hold a changed file, cold: pass, 47 units in 79.4 s (`p14-9-clock-affected-check`). Those of `ci`: pass, 87 units in 124.9 s (`p14-9-clock-affected-ci`).
+- **What is left of the question.** Uptime, or anything else a restart resets: the host has been up since 2026-11-27 20:41, and the engine's virtual machine with it. The kernel they share holds 8.4 GB of slab (7.6 GB reclaimable) and 14.9 GB of page cache, with no memory or I/O pressure. As 23.2 says, one `release-check` after a restart decides it, and the result is recorded with no further change. The restart is the owner's.
+- **Gaps.** G159's stores are bounded, and what they held is ruled out as the cause of the drift. The cause itself stays open until the run after a restart.
+
+### 23.18 The Runtime's System Files From Pinned Packages: the Gate Passes (P14-10, the spike)
+
+- **D123.** The owner chose (a) on 2026-12-01: the reporting runtime's system files come from distribution packages pinned by URL and digest.
+- **What the runtime copies from the host today.** 64 files of 40 Ubuntu packages (`dpkg -S` on each file of the installation `e531533b529f…`): the namespace tool (`bubblewrap`), twelve fonts (`fonts-liberation`), the loader and 50 libraries.
+- **The gate, in a scratch directory.**
+  - *Every installed build is in the snapshot archive.* The index of `snapshot.ubuntu.com` at `20261202T000000Z` lists all 40 at the versions this host has: 24 in `resolute`, 14 in `resolute-updates`, 2 in `resolute-security`, all in `main`. Each archive was downloaded and matches the index's size and SHA-256 (13.6 MB together).
+  - *The files are the same bytes.* Extracted without installing, the packages hold all 64 files, each identical to the host's. An installation built from them is therefore the installation of today, file for file.
+  - *A superseded build stays reachable at its date.* `libc6` 2.43-2ubuntu2.4, which 2.43-2ubuntu2.7 replaced, answers at the snapshot of 2026-11-01 and is gone from the live archive and from the later snapshot (404). A pin therefore carries its snapshot date in its URL, which is what G23 lacked.
+  - *No symbolic link in the packages is absolute* (53 links, all relative), so a file can be resolved inside the extracted tree and never on the host.
+- **Two things the spike showed about the present build.**
+  - One of the 64 is not a library: `lib/x86_64-linux-gnu/libc.so` is the linker script of `libc6-dev`. Two prebuilt modules of `zigpty` are built for musl, whose C library has that name, and the build copies whatever the host has under it. The build therefore fails on a host without `libc6-dev`, and ships a text file the runtime never loads.
+  - The host is not at the newest builds (`libsystemd0` is 259.5 where `resolute-updates` has 259.9). The first pin names the builds the runtime ships today, so that the installation does not change; a newer set is a later, reviewed change of the pin.
+- **Decision for the implementation.** The pin is a list of package builds, each with its path in the archive, size and digest, under one snapshot date. The first list is the 40 builds above, `libc6-dev` included, so that the installation keeps its identity.
+
+### 23.19 The Runtime's System Files Come From the Pin (P14-10, done; G158 closed)
+
+- **What changed.**
+  - *The pin* (`tools/toolchain_pins.json`, `reporting_runtime_system`). The snapshot of `snapshot.ubuntu.com/ubuntu` at `20261202T000000Z` and 40 packages, each with its version, its path in the archive, its size and its SHA-256: 13.6 MB together.
+  - *Acquisition.* The report renderer producer keeps each archive in `.cache/cartulary/report-renderer-archives`, a new layout directory that only `distclean` removes, through the store's verified download. An archive it holds with the pinned digest is not requested; a missing or altered one is downloaded from its URL under the snapshot date; bytes of another digest are not kept.
+  - *The build* (`tools/report-renderer/build-runtime.mjs`, `system-packages.mjs`). It verifies each archive again and extracts each package into its own tree, without installing it. The namespace tool, the twelve fonts, the loader and every library an ELF file of the installation names are taken from those trees. A link is followed one component at a time inside its package's tree, so none is followed on the host. A path that leaves the tree, a library no package holds, two packages that hold one path, and a package nothing is taken from are errors. The build no longer runs the host's `bwrap`: the package's version is the pinned release.
+  - *The key and the reuse check.* The key holds the pin, with every package's digest. The reuse check compares no host library, and its reasons `host_library_missing` and `host_library_changed` are gone: an operating-system upgrade neither changes an installation nor makes one.
+  - *The pin check.* `make source-check CHECK=toolchain` validates the pin's form and that it holds `bubblewrap` at `bubblewrap_version`.
+- **The installation did not change.** Built through its producer under the new key (`built`, `key_unrecorded`), the installation is `e531533b529f…`, as before: the same files, byte for byte, now from the packages. The application image changed all the same, once, because the server binary records the pin registry's digest (23.20).
+- **What the build still takes from its host.** Two pinned downloads, the harness's Node executable and Playwright's Chromium headless shell. And the tools it runs: `readelf`, `dpkg-deb` and pnpm. The build also still starts Node and Chromium once each for its own checks, so the host needs their libraries to build; the installation's content does not depend on which.
+- **Where this differs from 23.2's text.**
+  - *"The package list is derived from the snapshot."* The first list names the builds the runtime ships today, not the newest at that date (23.18), so nothing shipped changes. No tool derives a list yet. Until one exists, a new list is made as the spike made this one: read the three indexes of the release at the new date (`dists/<release>`, `-updates` and `-security`, `main/binary-amd64/Packages`), take each package's entry, and let the build verify the result.
+  - *"Bootstrap fetches the packages."* The producer acquires them when it first builds, as the ShellCheck producer acquires its archive. `make bootstrap` gains no part.
+  - *"The check of host libraries at reuse goes away."* It did; nothing replaces it, because the key is complete.
+- **Seen and left.** `libc6-dev` is in the pin for one file, the linker script that stands in for musl's `libc.so` (23.18). Dropping it would change the installation; skipping the two musl modules in the ELF scan is the clean form, and is not done here.
+- **Specification** (A86, adopted). The installation clause before REQ-060's producers names the pinned packages in the key and drops the host-library comparison; REQ-886 with AC-228; AC-174's cases follow.
+  - *Proposed for Core 04, the owner's.* REQ-04-046c says where the runtime's packages come from at build time ("the frozen dependency lock and integrity checks") and nothing of its system files. A sentence for it: "The runtime's namespace tool, fonts, loader and shared libraries come from distribution packages pinned by digest; the build takes none of them from its host." Core 04 is not changed here.
+- **Tests.**
+  - Go, `TestSystemPackagesAreAcquiredByDigest`: an archive missing, held, altered and of another digest at its source, and five invalid archive paths.
+  - Node, `tools/report-renderer/tests/test-system-packages.mjs`, run with the installation store's test: the pin's validation (twelve malformed pins); a library found behind its link and under the system's `/lib64` name; an absolute link resolved inside the tree; a link that leaves the tree; an archive altered at the same size and one missing, each refused before anything is extracted; two packages that hold one path. Its packages are built in a scratch directory with `dpkg-deb`.
+  - The installation store's test loses its host-library cases.
+- **Validation.**
+  - `make generate` (`p14-10-gen`); `make lint CHECK=go` and `CHECK=scripts`; `make source-check CHECK=schema`, `CHECK=generated` and `CHECK=toolchain`; `make lint-markdown`: pass.
+  - The Slidev row, cold, which builds the runtime through its producer from archives it had to download: pass, 86.9 s (`p14-10-renderer-row`); 40 archives acquired, the identity unchanged.
+  - The units of `check` that hold a changed file, cold: 77 of 78 pass in 387.2 s (`p14-10-affected-check`), `module.reporting.integration.renderer_installed_sandbox` among them. The one failure was `harness.command_surface.unit.artifact_store`: its existing test built the renderer producer with no pin. The test now gives it one, held with its digest so that nothing is requested; the row passes cold (`p14-10-artifact-store-row`) and `make lint CHECK=go` passes again.
+  - *Left to P14-11.* The units of `ci` that hold a changed file are 131, of which 27 are browser cohorts that the layout file re-keys (est. 7,465 s of work). P14-11's cold `ci` runs them all, so no separate slice ran. The pin check's own test (`test-check-toolchain-pins.sh`), which only `ci` runs, was run directly and passes.
+- **Gaps.** G158 is closed.
+
+### 23.20 Validation and Handoff (P14-11, done)
+
+- **The runs**, each on a host no other harness run shared (the chain waits for that before a step and records it).
+
+  | Run | Result |
+  | --- | --- |
+  | Cold `check`, twice (`p14-11b-check-cold`, `-2`) | pass, 387 units and 1,907 rows, 423.7 and 425.5 s |
+  | `make cache-probe` (`p14-11b-probes`) | pass: unchanged 18.9 s; leaf 151.4 s (36 units, 90 items); hub 379.2 s (162 units, 830 items); tooling 67.0 s (23 units); web leaf 132.0 s (31 units, 61 items); `consistency=pass` |
+  | The `unchanged` probe four more times (`p14-11b-unchanged-2` to `-5`) | pass: 18.9, 19.2, 18.9 and 18.9 s, `consistency=pass` each time |
+  | Cold `ci` (`p14-11b-ci-cold`) | pass at its first attempt, 521 units and 2,664 rows, 1,167.5 s |
+  | `make cache-probe TARGET=ci` (`p14-11b-probes-ci`) | pass: unchanged 112.3 s (nothing re-run, 448 eligible); 197.4 s after a browser-spec change (34 units); `consistency=pass` over 521 units |
+  | `release-check`, twice (`p14-11b-release-a`, `-b`) | pass, 27 units, 501.8 s with the image built and 462.7 s with it reused |
+
+- **A first attempt shared the host.** The first cold `check` (`p14-11-check-cold`) passed in 728.6 s. Its units took what they take; only 6 to 9 of them ran at once, where 17 do. Another session, started by the owner from the task raised in 23.17, was running a `ci` slice in its own worktree: a second owner in the host admission ledger, with which the 19 CPU tokens are shared. The chain was stopped after its running step, nothing of the other session's was touched, and the validation began again when the host was quiet. The seven `check` runs of that attempt passed and none of their times is used here.
+  - *The comparison does not name this cause* (G161, open). `make explain-run … DETAIL=execution` on the shared run against the quiet one reports the two walls and 51 units outside the band, some faster and some slower, and nothing about the host. The run records no time spent waiting for resources and no other owner. The events hold the sign, uncompared: the shared run's units waited 136,398 s for resources, the two quiet runs' 86,879 and 86,132 s.
+- **Targets** (23.4).
+
+  | Target | Before | Goal | Measured |
+  | --- | --- | --- | --- |
+  | The six build operations on an unchanged `check` | 0.2 s or 5 s | One mode in five of five runs | Met. `build_migrate` 0.27 to 0.29 s; `sourcecheck_build` 0.16 to 0.18 s; `codegen_toolchain` 0.22 to 0.25 s; `gosec_toolchain` 0.17 to 0.20 s; `build_report_renderer` 2.12 to 2.27 s; `playwright_install` 0.45 to 0.49 s |
+  | Longest `evidence_write` on an unchanged `check` | 4.6 s | At most 0.3 s | Met: 60 to 93 ms. No unit waits more than 18 ms between `started` and its first phase |
+  | Unchanged `check`; unchanged `ci`; leaf probe | 30.5 s; 121.6 s; 165.1 s | At most 20 s; 105 s; 157 s | 18.9 to 19.2 s, met; 112.3 s, not met (one unit's own 104 s and the finalizers, as 23.10 found); 151.4 s, met |
+  | Image ID and package digest, two runs of one tree | Differ | Equal | Met: image `3ca6cc7ea455…` and one package in both runs |
+  | Left behind by a `release-check` on an unchanged tree | 1 image tag, 1 archive (720 MB), 5 volumes | Nothing | Met: the second run added no image, archive or volume. The first run's build left 22 entries in Docker's build cache, which the harness does not bound (23.15) |
+  | `harness.package_release` on unchanged inputs | 71 to 80 s or 94 to 107 s | One mode, within the band; a rebuild is a named unit with its reason | Met: 62.6 and 62.9 s; the image unit says `built` (`inputs_changed`) and `reused` (`image_present`) |
+  | Network requests on a warm host, unchanged tree | Two image pulls per `release-check`; the vulnerability database | The vulnerability database only | Met: neither run records a pull stage |
+  | The reporting runtime after a host package upgrade | A new installation | The same installation | Met by construction (23.19): the key holds the pin and no host library is compared. No upgrade happened to test it against |
+  | Why two runs differ | A manual trace | One command names the unit, the stage and the cause | Met for work modes, stages and the recorded environment (23.14, 23.17, the pair below). Not for a shared host (G161) |
+  | Cold `check`, `ci`; `release-check` | 431.6 s, 1,145.1 s; 418 to 447 s | No regression | `check` 423.7 and 425.5 s; `ci` 1,167.5 s, inside its ±60 s. `release-check` 462.7 s with the image reused: above its earlier range, by the smokes (below) |
+
+- **Two cold runs of one tree** (re-measured after G155, as 23.8 asks). The walls differ by 1.8 s. The median unit differs by 0.14 s. Of the 70 units of 10 s or more, 5 differ by more than 10%, and 6 of the 387 leave the band. 120 units start in the same position (92 to 251 before the phase): start order still follows when completions arrive. The ten longest PostgreSQL units take a median 12.8% longer in a cold `check` than after a hub change (4% to 20%), as before: the contention spread is unchanged, and is not scheduled.
+- **The release pair.**
+  - One image and one package. `make explain-run … DETAIL=execution` compares 27 units and names three: the image unit, by its work (`reused(image_present)<-built(inputs_changed)`), and `harness.package_inspect` (43.2 s against 35.9 s) and `harness.cryptographic_policy_assessment` (12.3 s against 16.4 s), by time alone.
+  - *Why the first run built the image* (a correction to 23.19, which expected the image's inputs to be the same). The server binary changed. The extension registry's generated provenance (`internal/gen/contractextensions/artifacts_gen.go`, from `tools/contractgen/extensions_provenance.go`) records the digest of `tools/toolchain_pins.json`, so a change of any pin is a change of the product binaries that link it. The pin of the runtime's system packages says what ships, so that it reaches the binary's provenance is in order; it does mean that the image changed once with P14-10 although the runtime did not.
+  - *The smokes are slower again.* Package 281.7 and 282.7 s; operational recovery 337.0 and 347.7 s; reference pack 380.0 and 395.8 s. Three hours earlier, in 23.17's second run, they took 270.2, 329.7 and 382.1 s. The growth is in the steps that start the stack (`start the destination` 46.1 to 53.5 s in the recovery smoke). The host had been up 4.1 days. This is the drift of 23.17, still open, and it is why `release-check` is above its earlier range.
+- **Counts.** `check`: 23 runs of 23 passed in this validation (three cold, twenty by the probes, seven of them beside the other session). `ci`: 4 of 4. `release-check`: 4 of 4 with the drift pair. Every failed run of the phase was a segment's, and a defect of its step: the last was the artifact store's row in P14-10 (23.19).
+- **What the phase leaves open.**
+  - *The owner's.* One `release-check` after a restart of the host, for the drift (23.17). The sentence proposed for Core 04 (23.19). The commit.
+  - *Gaps.* G161 above. The smokes' drift, under G159.
+  - *Seen and left, each recorded where it was found.* The step runtime's millisecond timestamps (23.17; raised as a task, which the owner started). The renderer adapter's teardown replacing a render's own failure when the browser has died (23.15). `libc6-dev` in the pin for a linker script, and no tool that derives a pin from a snapshot (23.19). Docker's build cache, the font-fixture directories and a work mode for seed images (23.15). The unchanged `ci` at 112 s against a goal of 105 s (23.10).
+- **Exit.** Every step's validation passed, or its gate is recorded; the full runs above passed; the targets are filled with measured values; `make lint-markdown` passes. Nothing is committed: the commit is the owner's.

@@ -5190,6 +5190,25 @@
         "undeclared_inherited_env": "ignore",
         "inputs": [
           {
+            "name": "TARGET",
+            "type": "enum",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": "check",
+            "empty_string": "invalid",
+            "normalization": "trim",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv",
+            "values": [
+              "check",
+              "ci"
+            ]
+          },
+          {
             "name": "PROBE",
             "type": "semantic_text",
             "binding": "make_variable",
@@ -5346,7 +5365,8 @@
               "fixtures",
               "critical-path",
               "estimates",
-              "cache"
+              "cache",
+              "execution"
             ]
           },
           {

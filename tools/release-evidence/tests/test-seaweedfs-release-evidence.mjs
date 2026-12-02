@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import "../../harness/test-support/standalone-environment.mjs";
 import assert from "node:assert/strict";
-import { Buffer } from "node:buffer";
 import fs, { writeFileSync } from "node:fs";
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";

@@ -12,8 +12,9 @@ import { loadTestCatalog } from "../../harness/test-catalog/index.mjs";
 import { buildSeaweedfsSummary, publishSeaweedfsSummary, readCurrentSeaweedfsCompatibility, readCurrentSeaweedfsRecovery, readSeaweedfsInventories, readSeaweedfsJSON, scanSeaweedfsPrivacy, seaweedfsRunContext,
   validateSeaweedfsCompatibility, validateSeaweedfsSummary } from "../seaweedfs-artifacts.mjs";
 import validateLicenseReport from "../../harness/contract/generated/schema-validators/validateCartularyLicenseReport.cjs";
+import validateSeaweedfsReleaseGateSummary from "../../harness/contract/generated/schema-validators/validateCartularySeaweedfsReleaseGateSummary.cjs";
 import validateSeaweedfsS3CompatibilityReport from "../../harness/contract/generated/schema-validators/validateCartularySeaweedfsS3CompatibilityReport.cjs";
-import { harnessRuntimePlan, harnessUnitResult, harnessWorkGraph } from "../../harness/test-support/documents.mjs";
+import { eligibleCacheFact, harnessRuntimePlan, harnessUnitResult, harnessWorkGraph, ineligibleCacheFact } from "../../harness/test-support/documents.mjs";
 
 const target = "seaweedfs-release-gate";
 const caseIDs = ["SWFS-COMP-001", "SWFS-COMP-002", "SWFS-COMP-003", "SWFS-COMP-004", "SWFS-COMP-005", "SWFS-COMP-006", "SWFS-COMP-007", "SWFS-COMP-008", "SWFS-COMP-009", "SWFS-COMP-010", "SWFS-COMP-011", "SWFS-COMP-012", "SWFS-COMP-013", "SWFS-COMP-014"];
@@ -118,14 +119,14 @@ test("SeaweedFS recovery requires current bound graph, prerequisite execution an
   const cacheable = regraph(structuredClone(fixture), units => { units[1].cache_policy = "content_addressed"; });
   persistRecovery(root, cacheable);
   assert.equal(readCurrentSeaweedfsRecovery({ ...context, manifest: cacheable.manifest }).unit.exit_code, 0);
-  const keyed = { unit_id: "recovery", eligible: true, reason: null, profile_id: "test_rows", policy: "content_addressed",
+  const keyed = eligibleCacheFact({ unit_id: "recovery", profile_id: "test_rows",
     input_digest: `sha256:${"1".repeat(64)}`, dependency_strategy: "go_packages", dependency_digest: `sha256:${"2".repeat(64)}`,
     items: [{ item_id: recoveryRowID, row_ids: [recoveryRowID], input_digest: `sha256:${"3".repeat(64)}`,
-      dependency_strategy: "go_packages", dependency_digest: `sha256:${"2".repeat(64)}` }] };
+      dependency_strategy: "go_packages", dependency_digest: `sha256:${"2".repeat(64)}` }] });
   const reused = structuredClone(cacheable); reused.unit.exit_code = null; reused.plan.cache = [keyed];
   persistRecovery(root, reused);
   assert.equal(readCurrentSeaweedfsRecovery({ ...context, manifest: reused.manifest }).unit.exit_code, null);
-  for (const facts of [[], [{ ...keyed, unit_id: "unrelated" }], [{ ...keyed, eligible: false, reason: "mode_off", input_digest: null, dependency_strategy: null, dependency_digest: null, items: [] }]]) {
+  for (const facts of [[], [{ ...keyed, unit_id: "unrelated" }], [ineligibleCacheFact("recovery")]]) {
     const unkeyed = structuredClone(reused); unkeyed.plan.cache = facts;
     persistRecovery(root, unkeyed);
     assert.throws(() => readCurrentSeaweedfsRecovery({ ...context, manifest: unkeyed.manifest }), /^Error: SeaweedFS recovery admission failed$/u);
@@ -166,7 +167,7 @@ test("SeaweedFS evidence reads are bounded strict private-path independent admis
   const root = createScratch(t, "cartulary-seaweed-read-");
   const file = path.join(root, "input.json");
   fs.writeFileSync(file, JSON.stringify(report()), { mode: 0o600 });
-  assert.deepEqual(readSeaweedfsJSON(root, "input.json", validateSeaweedfsS3CompatibilityReport.schemaID), report());
+  assert.deepEqual(readSeaweedfsJSON(root, "input.json", validateSeaweedfsS3CompatibilityReport), report());
   for (const bytes of ['{"result":"fail","result":"pass"}', '{"unfinished":', Buffer.from([0xff]), '{}garbage']) {
     fs.writeFileSync(file, bytes);
     assert.throws(() => readSeaweedfsJSON(root, "input.json"), /^Error: SeaweedFS evidence admission failed$/u);
@@ -307,7 +308,7 @@ test("SeaweedFS publication binds explicit current context and keeps one immutab
   const summary = buildSeaweedfsSummary({ manifest: m, target, outcomes: outcomes() });
   const relative = publishSeaweedfsSummary(context, summary);
   assert.equal(relative, "seaweedfs-release-gate/artifacts/release-gate-summary.json");
-  assert.deepEqual(readSeaweedfsJSON(runRoot, relative, summary.schema_id), summary);
+  assert.deepEqual(readSeaweedfsJSON(runRoot, relative, validateSeaweedfsReleaseGateSummary), summary);
   const bytes = fs.readFileSync(path.join(runRoot, relative));
   assert.equal(fs.statSync(path.join(runRoot, target, "artifacts")).mode & 0o777, 0o700);
   assert.equal(fs.statSync(path.join(runRoot, relative)).mode & 0o777, 0o600);

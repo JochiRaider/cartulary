@@ -42,8 +42,13 @@ func TestObjectStoreFirstContactEndsAtTheFirstConnection(t *testing.T) {
 		if !errors.As(err, &readinessErr) || !readinessErr.DeadlineExpired || readinessErr.Attempts != 4 {
 			t.Fatalf("expected the first-contact bound to expire after four probes, got %v", err)
 		}
-		if readinessErr.RetryForbidden() || !isRetryableObjectStoreStartupFailure(fmt.Errorf("attempt: %w", err)) {
+		if readinessErr.RetryForbidden() {
 			t.Fatal("a container that accepted no connection must be replaceable")
+		}
+		// A startup that ends without contact reaches a test as a wrapped
+		// failure, and is still a readiness timeout of the infrastructure.
+		if envelope := objectStoreSetupEnvelope("start", fmt.Errorf("startup: %w", err)); envelope.FailureClass != "infra" || envelope.FailureReason != "service_readiness_timeout" {
+			t.Fatalf("startup without contact changed class: %#v", envelope)
 		}
 		diagnostic, _ := ReadinessDiagnosticFromError(err)
 		if diagnostic.Phase != "first_contact" || diagnostic.Stage != "list" || diagnostic.Outcome != "deadline_expired" ||
@@ -97,7 +102,7 @@ func TestObjectStoreFirstContactEndsAtTheFirstConnection(t *testing.T) {
 		ops := readinessOperations(client)
 		ops.waitPoll = func(ctx context.Context) error { cancel(); return ctx.Err() }
 		err = (&Harness{ops: ops}).waitForObjectStoreReadiness(ctx, firstContact)
-		if !errors.As(err, &readinessErr) || readinessErr.Outcome != "cancelled" || !readinessErr.RetryForbidden() || isRetryableObjectStoreStartupFailure(err) {
+		if !errors.As(err, &readinessErr) || readinessErr.Outcome != "cancelled" || !readinessErr.RetryForbidden() {
 			t.Fatalf("cancellation before contact must end startup without a replacement: %#v", readinessErr)
 		}
 	})

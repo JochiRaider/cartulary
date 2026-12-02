@@ -100,27 +100,15 @@ const frontendImportBoundariesSchemaID =
   "cartulary.frontend_import_boundaries.v2";
 const bootstrapAdminSchemaID = "cartulary.bootstrap_admin.v1";
 const toolRunSummarySchemaID = validateToolRunSummary.schemaID;
-const fallowReachabilityOwnerSchemaID =
-  validateFallowReachabilityOwner.schemaID;
 const fallowStaticSummarySchemaID = "cartulary.fallow_static_summary.v2";
-const agentFinalizeSummarySchemaID = validateAgentFinalizeSummary.schemaID;
-const testSupportInventorySchemaID = validateTestSupportInventory.schemaID;
 const projectionProviderManifestSchemaID =
   validateProjectionProviderManifest.schemaID;
 const networkFlowFixtureManifestSchemaID =
   validateNetworkFlowFixtureManifest.schemaID;
-const networkFlowFixtureScenarioSchemaID =
-  validateNetworkFlowFixtureScenario.schemaID;
 const networkFlowContractIndexSchemaID =
   validateNetworkFlowContractIndex.schemaID;
-const networkFlowResourceLimitsSchemaID =
-  validateNetworkFlowResourceLimits.schemaID;
-const networkFlowGraphSemanticsSchemaID =
-  validateNetworkFlowGraphSemantics.schemaID;
 const networkFlowTimezoneRulesetProvenanceSchemaID =
   validateNetworkFlowTimezoneRulesetProvenance.schemaID;
-const frontendVisualFixtureRegistrySchemaID =
-  validateFrontendVisualFixtureRegistry.schemaID;
 const frontendVisualDesignContractIDs = Object.freeze(
   Array.from(
     { length: 14 },
@@ -2822,8 +2810,11 @@ function collectTestSupportDirs(root, directory, roots) {
 
 function validateServiceStartingClassification(root, relative, serviceStarting, label) {
   const files = collectFilesUnder(root, relative, { includeGoOnly: true });
+  // A support root starts a service when it starts a cluster or a store, an
+  // application runtime or a test server. The client packages only attach to
+  // what a suite started, so their Start calls start nothing.
   const startsServices = files.some((file) =>
-    /(?:pgtest|s3test)\.Start(?:Owned|Shared|With|\()|apptestsupport\.StartRuntime\(|httptestx\.StartServer\(|func\s+Start(?:Runtime|Server|Store)\s*\(/.test(
+    /(?:pgservice|s3service)\.Start\b|apptestsupport\.StartRuntime\(|httptestx\.StartServer\(|func\s+Start(?:Runtime|Server|Store)\s*\(/.test(
       readFileSync(repoFile(root, file), "utf8"),
     ),
   );
@@ -3789,7 +3780,7 @@ function validateSourceFacts(root, context) {
     }
     for (const rowID of fixture.catalog_row_ids) {
       const row = testCatalog.rowByID.get(rowID);
-      if (!row || row.runner !== "playwright" || row.evidence_class !== "visual") {
+      if (row?.runner !== "playwright" || row.evidence_class !== "visual") {
         throw new Error(
           `visual fixture ${fixture.fixture_id} references non-visual catalog row ${rowID}`,
         );

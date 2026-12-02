@@ -4,8 +4,6 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import { normalizeExactFileSets, resolveExactFileSets } from "../exact-file-sets.mjs";
-import { createContractTestContext } from "../../tests/contract-test-context.mjs";
-const root = path.resolve(import.meta.dirname, "../../../..");
 function assertExactFileSetContract() {
   const fixtureRoot = mkdtempSync(path.join(tmpdir(), "cartulary-exact-file-set."));
   const importsRoot = path.join(fixtureRoot, "internal/modules/imports");

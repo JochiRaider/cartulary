@@ -25,6 +25,7 @@ export function reviewTotp(secret, now = Date.now()) {
 export async function seedDesignReview(options) {
   const { root, environment, signal } = options;
   const require = createRequire(path.join(root, "apps/web/package.json"));
+  // biome-ignore lint/correctness/noUndeclaredDependencies: resolved from the web application's package, which declares it.
   const { chromium, expect } = require("@playwright/test");
   const renderer = readRendererAttachment(environment);
   let browser;

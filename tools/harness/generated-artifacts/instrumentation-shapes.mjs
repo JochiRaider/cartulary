@@ -28,6 +28,7 @@ export const instrumentationShapes = {
             }
           }
         },
+        // biome-ignore lint/suspicious/noThenProperty: JSON Schema's conditional keyword.
         "then": {
           "properties": {
             "value": {
@@ -142,6 +143,7 @@ export const instrumentationShapes = {
         "availability"
       ]
     },
+    // biome-ignore lint/suspicious/noThenProperty: JSON Schema's conditional keyword.
     "then": {
       "properties": {
         "duration_ms": {

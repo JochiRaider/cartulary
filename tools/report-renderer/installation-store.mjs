@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 // The renderer installation store (Testing Harness build-artifact profiles,
@@ -57,42 +57,34 @@ export async function seal(directory) {
   return sha(JSON.stringify(entries));
 }
 
-const hostLibraryDirectories = ["/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib64"];
 const digestPattern = /^[a-f0-9]{64}$/u;
 
-// reusableInstallation returns the installation recorded for key when its
-// manifest still has its digest, its root still has the seal recorded when
-// it was sealed, and every host library it copied still has the copied
-// digest; otherwise null. Anything unreadable is not reusable. A reused
-// record is touched, so collection keeps what is in use.
-export async function reusableInstallation(output, key, { libraryDirectories = hostLibraryDirectories, loader = "/lib64/ld-linux-x86-64.so.2" } = {}) {
+// reusableInstallation says whether the installation recorded for key can be
+// reused, and why: { identity, reason }. It is reusable when its manifest
+// still has its digest and its root still has the seal recorded when it was
+// sealed; otherwise identity is null and reason names the first check that
+// failed. The key holds every input, the pinned system packages included, so
+// nothing on the host is compared (TH-HARNESS-REQ-886). Anything unreadable
+// is not reusable. A reused record is touched, so collection keeps what is in
+// use.
+export async function reusableInstallation(output, key) {
+  const refuse = (reason) => ({ identity: null, reason });
   const recordFile = path.join(output, "keys", `${key}.json`);
   let record;
   try { record = JSON.parse(await readFile(recordFile, "utf8")); }
-  catch { return null; }
+  catch { return refuse("key_unrecorded"); }
   const identity = record?.manifest_sha256;
-  if (!digestPattern.test(identity ?? "") || !digestPattern.test(record.root_seal ?? "")) return null;
+  if (!digestPattern.test(identity ?? "") || !digestPattern.test(record.root_seal ?? "")) return refuse("record_invalid");
   let manifest;
   try { manifest = JSON.parse(await readFile(path.join(output, `${identity}.json`), "utf8")); }
-  catch { return null; }
-  if (sha(JSON.stringify(manifest)) !== identity || !Array.isArray(manifest.files)) return null;
+  catch { return refuse("manifest_missing"); }
+  if (sha(JSON.stringify(manifest)) !== identity || !Array.isArray(manifest.files)) return refuse("manifest_changed");
   try {
-    if (await seal(path.join(output, `${identity}.root`)) !== record.root_seal) return null;
-  } catch { return null; }
-  for (const entry of manifest.files) {
-    let source = null;
-    if (entry.path.startsWith("lib/x86_64-linux-gnu/")) {
-      for (const directory of libraryDirectories) {
-        try { source = await realpath(path.join(directory, path.basename(entry.path))); break; }
-        catch (error) { if (error.code !== "ENOENT") throw error; }
-      }
-      if (!source) return null;
-    } else if (entry.path === loader.slice(1)) source = await realpath(loader);
-    if (source && await fileDigest(source) !== entry.sha256) return null;
-  }
+    if (await seal(path.join(output, `${identity}.root`)) !== record.root_seal) return refuse("root_changed");
+  } catch { return refuse("root_changed"); }
   const now = new Date();
   await utimes(recordFile, now, now).catch(() => {});
-  return identity;
+  return { identity, reason: "key_recorded" };
 }
 
 // publishReceipt points the receipt at identity, atomically through staging.

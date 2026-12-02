@@ -180,6 +180,29 @@ function checkGeneratedFile({ root, relPath, allowedExtensions, marker, ignoredS
   return true;
 }
 
+// The policy decides by path which files are generated, and format and lint
+// checks of authored Go take their file set from it. A Go file that carries a
+// generated marker in its header is therefore one the policy must cover.
+function checkMarkedGoFilesAreCovered(root, policy, failures) {
+  const markers = [...policy.roots, ...policy.files]
+    .filter((entry) => entry.allowedExtensions.has(".go"))
+    .map((entry) => entry.marker);
+  if (markers.length === 0) {
+    return;
+  }
+  const files = new Set(policy.files.map((entry) => entry.path));
+  const covered = (file) => files.has(file) || policy.roots.some((entry) => file.startsWith(`${entry.path}/`));
+  for (const file of generatedFilesForRoot(root, "*.go")) {
+    if (covered(file)) {
+      continue;
+    }
+    const header = firstHeader(path.join(root, file));
+    if (markers.some((marker) => marker.test(header))) {
+      failures.push(`${file}: carries a generated marker but no generated root or file covers it`);
+    }
+  }
+}
+
 function requireStringInFile(root, relPath, needle, failures) {
   const fullPath = path.join(root, relPath);
   if (!existsSync(fullPath)) {
@@ -314,6 +337,7 @@ function main() {
     }
   }
 
+  checkMarkedGoFilesAreCovered(options.root, policy, failures);
   checkLintScopes(options.root, policy.lintScopeChecks, failures);
 
   if (failures.length > 0) {

@@ -213,7 +213,8 @@ type hitCache struct{}
 func (hitCache) Lookup(context.Context, unit) (cacheResult, error) {
 	return cacheResult{Outcome: "hit", Reason: "record_valid", Profile: "test_rows", OutputDigest: "sha256:" + strings.Repeat("0", 64)}, nil
 }
-func (hitCache) Store(context.Context, unit) error { return nil }
+func (hitCache) Replay(context.Context, unit) error { return nil }
+func (hitCache) Store(context.Context, unit) error  { return nil }
 
 func TestRuntimeRefusedEvaluation(t *testing.T) {
 	// The ledger refuses to evaluate "refused": it goes to its own blocking

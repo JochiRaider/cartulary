@@ -17,7 +17,7 @@ test("early notification never proves native process quiescence", async (t) => {
   await earlyNotification;
   assert.equal(child.exitCode, null, "notification arrives while the owned process is live");
   const completion = stopOwnedProcess(proof, { graceMS: 1000 });
-  completion.then(() => { settled = true; });
+  void completion.then(() => { settled = true; });
   await stopping;
   await settle();
   assert.equal(settled, false, "an early event must not establish quiescence");

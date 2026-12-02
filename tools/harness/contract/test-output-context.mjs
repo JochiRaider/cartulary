@@ -47,12 +47,3 @@ export function resolveRunId(env = process.env) {
   }
   return "adhoc";
 }
-
-function createTestOutputContext(env = process.env) {
-  return {
-    repoRoot,
-    resultsRoot: resolveResultsRoot(env),
-    runId: resolveRunId(env),
-    env,
-  };
-}

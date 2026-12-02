@@ -23,6 +23,17 @@ COMPARE_RESULTS_DIR=<earlier-run-dir>`. It names each miss's cause and the
 changed paths. The earlier run must have planned with the cache on. To see what
 a change would re-run before running it, use `make cache-impact`.
 
+To see why a run took longer or did different work than another, compare how
+the two executed: `make explain-run RESULTS_DIR=<run-dir> DETAIL=execution
+COMPARE_RESULTS_DIR=<other-run-dir>`. It names each unit whose cache outcome
+changed, whose producers did other work (reused, built or installed, with the
+reason), or whose time left the band (the larger of 1 s and 15%), with the
+phases and stages that moved, and then the facts of the two runs'
+`environment.json` that differ (Docker version and object counts, uptime,
+store sizes). `make cache-probe PROBE=unchanged` applies the same comparison
+to its two runs of one tree and fails when a unit both ran executed
+differently.
+
 Before treating an apparently missing projection as missing execution, inspect
 the exact retained target summaries and compare the current plan's complete
 projection membership. Older diagnostic plans could omit a visual child that

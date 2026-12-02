@@ -16,7 +16,7 @@ const usage = (message) => Object.assign(new Error(message), { exit_code: 2, fai
 const artifact = (message) => Object.assign(new Error(message), { exit_code: 11, failure_class: "artifact", failure_reason: "artifact_error" });
 const read = (root, relative) => parseStrictJSON(readRetainedArtifactBytes(root, relative, 16 * 1024 ** 2).toString("utf8"));
 
-export function ownerEvidencePartitions(catalog, surface, owner) {
+export function ownerEvidencePartitions(catalog, owner) {
   const rows = catalog.rows.filter((row) => row.owner_id === owner);
   if (rows.length === 0) throw usage(`unknown active owner ${owner}`);
   const partitions = new Map();
@@ -33,7 +33,7 @@ export function ownerEvidencePartitions(catalog, surface, owner) {
 export async function auditOwnerEvidence({ manifest, manifestFile, owner, catalog, surface, sourceDigest, loadRun = validateCanonicalRun, loadPlan = loadRetainedPlan }) {
   assertSchema(validateHarnessEvidenceRootManifest, manifest);
   if (manifest.owner_id !== owner) throw usage("evidence manifest owner does not match OWNER");
-  const { rows, partitions } = ownerEvidencePartitions(catalog, surface, owner);
+  const { rows, partitions } = ownerEvidencePartitions(catalog, owner);
   const byRow = new Map(rows.map((row) => [row.row_id, row]));
   const publicTargets = new Map(surface.targets.filter((entry) => entry.target_class === "public").map((entry) => [entry.name, entry]));
   const targetContracts = new Map(surface.targets.map((entry) => [entry.name, entry]));

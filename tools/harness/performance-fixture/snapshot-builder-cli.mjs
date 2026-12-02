@@ -78,7 +78,7 @@ export async function runSnapshotBuilder(argv) {
   const args = parseArgs(argv);
   const registry = loadPerformanceFixtureSnapshotRegistry(repoRoot);
   const profile = registry.profiles.get(args.fixtureProfileID);
-  if (!profile || profile.status !== "active") throw new Error("fixture profile is not active");
+  if (profile?.status !== "active") throw new Error("fixture profile is not active");
   const migrationDigest = postgresMigrationDigest(repoRoot);
   const expectedKey = snapshotKey(profile, migrationDigest);
   if (args.snapshotKey !== expectedKey) throw new Error("snapshot key does not match canonical profile input");

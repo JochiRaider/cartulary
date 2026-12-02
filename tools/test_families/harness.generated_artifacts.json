@@ -323,8 +323,7 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none",
-      "reuse_exception": "whole_repository"
+      "postgres_isolation": "none"
     },
     {
       "row_id": "harness.generated_artifacts.unit.sqlcimports_stay_behind_persistence_adapters_61a4cd5750",
@@ -336,7 +335,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/modules/codegenboundary",
+        "package": "./internal/modules/codegenboundary/sqlcguard",
         "tests": [
           "TestSQLCImportsStayBehindPersistenceAdapters"
         ]
@@ -349,8 +348,7 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none",
-      "reuse_exception": "whole_repository"
+      "postgres_isolation": "none"
     },
     {
       "row_id": "harness.generated_artifacts.unit.validate_canonical_artifact_source_catalog_famil_ad826b0a16",

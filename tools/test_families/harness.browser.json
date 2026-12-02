@@ -2054,6 +2054,36 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "harness.browser.integration.postgres_failed_clone_preparation_72bc88a773",
+      "owner_id": "harness.browser",
+      "family_id": "harness.browser.integration",
+      "collaborator_ids": [
+        "module.database_migrations",
+        "platform.postgres"
+      ],
+      "verification_ids": [
+        "harness.browser.verification.support_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/pgtest",
+        "tests": [
+          "TestFailedClonePreparationSettlesOnlyItsOwnDatabase"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "harness.browser.integration.postgres_owned_barrier_observation",
       "owner_id": "harness.browser",
       "family_id": "harness.browser.integration",
@@ -2127,7 +2157,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/testutil/pgtest",
+        "package": "./internal/testutil/pgservice",
         "tests": [
           "TestSeededGenerationsAdoptTemplateWithDistinctIdentity",
           "TestTemplatePreparationCompletesCopyBeforePublication"
@@ -2186,7 +2216,7 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/testutil/pgtest",
+        "package": "./internal/testutil/pgservice",
         "tests": [
           "TestPublishedPostgresTransportQualification"
         ]
@@ -2656,6 +2686,32 @@
       "reuse_exception": "host_state"
     },
     {
+      "row_id": "harness.browser.unit.object_store_contract_3a67c5514d",
+      "owner_id": "harness.browser",
+      "family_id": "harness.browser.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.browser.verification.support_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/s3contract",
+        "tests": [
+          "TestClientVisibleLiteralsAreDeclared",
+          "TestServerCommandServesTheDeclaredListenerForTheGivenOrigins"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "harness.browser.unit.object_store_namespaces",
       "owner_id": "harness.browser",
       "family_id": "harness.browser.unit",
@@ -2668,14 +2724,18 @@
         "package": "./internal/testutil/s3test",
         "tests": [
           "TestBucketNamesAreUniqueAcrossSimulatedProcesses",
+          "TestCreateBucketRejectsOmittedServiceBeforeClientAcquisition",
           "TestObjectCleanupBatchesAndProvesExactEmptyNamespace",
           "TestObjectCleanupRejectsUncertainCompletion",
+          "TestOpenBindsAStoreWithoutAdmittingIt",
           "TestOwnedBucketReservesCleanupBeforeClientFailure",
           "TestPackageBucketFailedGenerationCannotBeReadmitted",
           "TestPreparePackageBucketCoreAdmitsDistinctPackagesConcurrently",
           "TestPreparePackageBucketCoreClassifiesPutDeadlineAndCleanupFailure",
           "TestPreparePackageBucketCoreRejectsCapabilityAndCancellation",
-          "TestPreparePackageBucketCoreReusesPackageBucket"
+          "TestPreparePackageBucketCoreReusesPackageBucket",
+          "TestStartSharedRejectsMissingAttachment",
+          "TestStartSharedUsesAttachEnvWithoutStartingOwnedHarness"
         ]
       },
       "evidence_class": "unit",
@@ -2698,9 +2758,9 @@
       ],
       "runner": "go",
       "selector": {
-        "package": "./internal/testutil/s3test",
+        "package": "./internal/testutil/s3service",
         "tests": [
-          "TestCreateBucketRejectsOmittedServiceBeforeClientAcquisition",
+          "TestBindingNamesTheStoreForChildrenAndRecovery",
           "TestObjectStoreStartupMappingDeadline",
           "TestOwnedObjectStoreAppliesContainerConfiguration",
           "TestOwnedObjectStoreCleanupFailureRemainsSecondaryTypedEvidence",
@@ -2709,9 +2769,8 @@
           "TestOwnedObjectStoreReplacesAContainerThatAcceptsNoConnection",
           "TestOwnedObjectStoreRetriesOnlyPreReadinessStartupAndUsesFreshReadinessContext",
           "TestOwnedStoreListenerReadsTheSocketTable",
-          "TestSeaweedFSS3AllowedOriginsDefaultAdmitsNoBrowserOrigin",
-          "TestStartSharedRejectsMissingAttachment",
-          "TestStartSharedUsesAttachEnvWithoutStartingOwnedHarness"
+          "TestReadinessDiagnosticLaysLaneFactsOverTheClientDiagnostic",
+          "TestSeaweedFSS3AllowedOriginsDefaultAdmitsNoBrowserOrigin"
         ]
       },
       "evidence_class": "unit",
@@ -2886,10 +2945,8 @@
         "tests": [
           "TestCreateDatabaseRejectsOmittedServiceBeforeAcquisition",
           "TestDatabaseNamesAreUniqueAcrossSimulatedProcesses",
-          "TestPostgresContainerWaitStrategyOnlyWaitsForPortMapping",
           "TestPostgresFixturePolicyResolutionUsesTopLevelTestAndPackage",
-          "TestPostgresSetupEnvelopeNormalizesReadinessAndCancellation",
-          "TestPostgresWaitReadyRespectsContextCancellation",
+          "TestPostgresSetupEnvelopeNormalizesCancellation",
           "TestPrepareIsolatedDatabaseTUsesFreshTemplateClones",
           "TestRollbackFixtureCleanupRejectsUnprovenIsolation",
           "TestStartSharedRequiresExplicitAttachment",
@@ -2904,6 +2961,38 @@
       "status": "active",
       "fixture_capability": "none",
       "aggregate_placement": "full",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "harness.browser.unit.postgres_contract_2564fe77d9",
+      "owner_id": "harness.browser",
+      "family_id": "harness.browser.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.browser.verification.support_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/testutil/pgcontract",
+        "tests": [
+          "TestClientVisibleLiteralsAreDeclared",
+          "TestDeclareRefusesARepeatedOrEmptyName",
+          "TestProvisioningDigestCoversEveryDeclaredEntry",
+          "TestProvisioningDigestIgnoresDeclarationOrder",
+          "TestStepsRunDeclaredStatements",
+          "TestStructuredValuesReadBackAsDeclared",
+          "TestTemplateDigestFollowsSchemaAndProvisioningDigests",
+          "TestVerifyServerNamesTheFailedFact"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
     },
@@ -3158,13 +3247,13 @@
           "TestRunRedactsCredentialsInDiagnostics",
           "TestRunSchedulesServiceReaperOnChildFailureAndPropagatesStatus",
           "TestRunStartsObjectStoreWhilePostgresTemplateIsPreparing",
-          "TestServiceBinaryTakesClientVisibleValuesFromClientPackages",
           "TestServiceStartupAttemptTimingSummarizesRetries",
           "TestStaleWebE2EJanitorBoundsAndFiltersGeneratedFixtures",
           "TestStartSuiteHonorsSelectedServices",
           "TestStartSuiteIdentityRequiresExplicitPersistentProof",
           "TestSuiteServiceStartupUsesServiceSpecificAttemptTimeouts",
           "TestTerminateSuitePublishesCanonicalCleanupAndIsIdempotent",
+          "TestTestServicesStateNoClientVisibleValues",
           "TestWarmImagesUsesPinnedServiceImages"
         ]
       },

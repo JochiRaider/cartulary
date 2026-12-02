@@ -150,8 +150,14 @@ func produce(store, rootsFile string, controls artifactstore.Controls, ids, args
 			if err != nil {
 				return fmt.Errorf("producer %s: %w", d.ID, err)
 			}
-			if _, err := artifactstore.Install(installation, lock, controls, installedOnly); err != nil {
+			current, err := artifactstore.Install(installation, lock, controls, installedOnly)
+			if err != nil {
 				return fmt.Errorf("producer %s: %w", d.ID, err)
+			}
+			if current {
+				artifactstore.RecordWork(d.ID, artifactstore.Reused, "receipt_current")
+			} else {
+				artifactstore.RecordWork(d.ID, artifactstore.Installed, notReused(controls, "receipt_stale"))
 			}
 			continue
 		case d.Kind == "report_renderer":
@@ -171,6 +177,7 @@ func produce(store, rootsFile string, controls artifactstore.Controls, ids, args
 			if err != nil {
 				return fmt.Errorf("producer %s: %w", d.ID, err)
 			}
+			artifactstore.RecordWork(d.ID, artifactstore.Built, "always_generated")
 			continue
 		}
 		producer, views, err := workspace.Plan(d)
@@ -180,6 +187,11 @@ func produce(store, rootsFile string, controls artifactstore.Controls, ids, args
 		result, err := s.Produce(producer, views, controls)
 		if err != nil {
 			return fmt.Errorf("producer %s: %w", d.ID, err)
+		}
+		if result.Reused {
+			artifactstore.RecordWork(d.ID, artifactstore.Reused, "record_valid")
+		} else {
+			artifactstore.RecordWork(d.ID, artifactstore.Built, notReused(controls, "record_absent"))
 		}
 		produced[d.ID] = s.RootPath(result.Root)
 	}
@@ -210,6 +222,18 @@ func produce(store, rootsFile string, controls artifactstore.Controls, ids, args
 
 // residentLauncher returns the launcher's declaration and whether this
 // process is its published executable.
+// notReused is why a producer did its work again: the caller asked for it, or
+// the store had nothing valid to reuse.
+func notReused(controls artifactstore.Controls, otherwise string) string {
+	switch {
+	case controls.Force:
+		return "forced"
+	case controls.Disable:
+		return "cache_disabled"
+	}
+	return otherwise
+}
+
 func residentLauncher(workspace *artifactstore.Workspace, registry artifactstore.Registry) (artifactstore.Declaration, bool, error) {
 	launcher, ok := registry.Lookup(launcherID)
 	if !ok {

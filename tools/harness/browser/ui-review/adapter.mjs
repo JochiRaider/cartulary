@@ -135,8 +135,8 @@ async function main() {
       void (async () => {
         let response = { facts: null }, outcome = { epoch: null, counts: emptyCounts(), bundle_id: null, private_refs: [], failures: [], exit_code: 0, stop: false };
         try { response = await adapter.call(message.operation, message.payload); Object.assign(outcome, response.outcome); }
-        catch (error) {
-          if (message.operation === "execute" && adapter.abort.signal.aborted) error = adapter.abort.signal.reason;
+        catch (caught) {
+          const error = message.operation === "execute" && adapter.abort.signal.aborted ? adapter.abort.signal.reason : caught;
           const normalized = ["initialize", "build-web", "embedded-web-assets", "build-server-harness", "build-migrate", "testservices-build", "test-service-images", "playwright-install", "seed", "prepare_browser"].includes(message.operation) ? preparationFailure(error) : error instanceof ReviewFailure ? error : new ReviewFailure("unsafe_artifact");
           outcome.failures = [failureRecord(normalized)]; outcome.exit_code = normalized.exitCode;
           if (error.cleanupFailures?.length) { outcome.failures.push(failureRecord(new ReviewFailure("cleanup_failed"))); outcome.stop = true; }

@@ -1,5 +1,4 @@
 import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
-import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import { admittedBrowserTrust } from "./browser-trust.mjs";
@@ -33,14 +32,14 @@ export function readRendererEvidence(runRoot, group, runID) {
   const borrow = group.renderer_borrow;
   const base = `_shared/renderers/${borrow.allocation_id}`;
   if (borrow.attestation_ref !== `${base}/renderer-profile-attestation.json` || borrow.trust_ref !== `${base}/tls-trust-attestation.json`) throw new Error("foreign renderer evidence reference");
-  const read = (relative, schema) => {
+  const read = (relative, validate) => {
     const value = parseStrictJSON(readRetainedArtifactBytes(runRoot, relative, 1048576).toString());
-    validateSchemaSync(schema, value);
+    assertSchema(validate, value);
     return value;
   };
-  const event = read(`${base}/borrowed-${borrow.borrow_id}.json`, validateHarnessRendererEvent.schemaID);
+  const event = read(`${base}/borrowed-${borrow.borrow_id}.json`, validateHarnessRendererEvent);
   if (event.run_id !== runID || event.state !== "borrowed" || event.unit_id !== borrow.unit_id || event.allocation_id !== borrow.allocation_id || event.generation !== borrow.generation || event.borrow_id !== borrow.borrow_id || event.runtime_profile_id !== group.runtime_profile_id) throw new Error("renderer evidence borrow mismatch");
-  const attestation = read(borrow.attestation_ref, validateFrontendVisualRendererAttestation.schemaID);
-  const trust = read(borrow.trust_ref, validateBrowserTlsTrust.schemaID);
+  const attestation = read(borrow.attestation_ref, validateFrontendVisualRendererAttestation);
+  const trust = read(borrow.trust_ref, validateBrowserTlsTrust);
   return { attestation, trust, attestationPath: path.join(runRoot, borrow.attestation_ref) };
 }

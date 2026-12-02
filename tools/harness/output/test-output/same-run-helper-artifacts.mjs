@@ -6,9 +6,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { prettyJSONString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import validateSameRunHelperArtifactRef from "../../contract/generated/schema-validators/validateCartularySameRunHelperArtifactRef.cjs";
+import { writeValidatedJson } from "./validated-json.mjs";
 
 const sameRunHelperArtifactRefSchemaID =
   validateSameRunHelperArtifactRef.schemaID;
@@ -142,12 +141,6 @@ function helperProducerArtifacts(helper, { repoRoot, runDir }) {
   );
 }
 
-function writeValidatedJson(file, schemaID, value) {
-  validateSchemaSync(schemaID, value);
-  secureMkdir(path.dirname(file));
-  secureWriteFile(file, prettyJSONString(value));
-}
-
 export function writeSameRunHelperArtifactRefs(
   helperArtifacts,
   {
@@ -210,7 +203,7 @@ export function writeSameRunHelperArtifactRefs(
       failure_behavior: "fail_closed_on_missing_or_digest_mismatch",
       created_at: new Date().toISOString(),
     };
-    writeValidatedJson(file, sameRunHelperArtifactRefSchemaID, record);
+    writeValidatedJson(file, validateSameRunHelperArtifactRef, record);
     refs.push({
       target: helper.target,
       artifact: artifactPath,

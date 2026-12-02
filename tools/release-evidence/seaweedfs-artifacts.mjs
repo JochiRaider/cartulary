@@ -1,7 +1,6 @@
 import path from "node:path";
 import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
 import { redactValue } from "../harness/contract/harness-contract.mjs";
-import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { bindRunPlan, readRunPlan } from "../harness/observability/retained-plan.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
@@ -28,11 +27,12 @@ export const seaweedfsChecks = Object.freeze({
   redaction: "privacy",
 });
 
-export function readSeaweedfsJSON(root, relative, schemaID) {
+/** SeaweedFS evidence, validated when the caller names the generated validator of its schema. */
+export function readSeaweedfsJSON(root, relative, validate) {
   try {
     const bytes = readRetainedArtifactBytes(root, relative, maximumBytes);
     const value = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (schemaID) validateSchemaSync(schemaID, value);
+    if (validate) assertSchema(validate, value);
     return value;
   } catch (error) {
     // Neither parser details nor untrusted values/physical paths are diagnostics.
@@ -50,7 +50,7 @@ export function seaweedfsRunContext(environment = process.env) {
     throw new Error("SeaweedFS evidence requires explicit current run context");
   }
   const runRoot = path.join(root, runID);
-  const manifest = readSeaweedfsJSON(runRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
+  const manifest = readSeaweedfsJSON(runRoot, "run-manifest.json", validateHarnessRunManifest);
   if (manifest.run_id !== runID) throw new Error("SeaweedFS run identity mismatch");
   return { runRoot, manifest, target };
 }
@@ -85,8 +85,8 @@ export function validateSeaweedfsCompatibility(report, unit) {
 export function readCurrentSeaweedfsCompatibility({ runRoot }) {
   const reportRef = "seaweedfs-compatibility/object-store-compatibility-report.json";
   const unitRef = "unit-results/operation-harness.seaweedfs_compatibility.json";
-  const report = readSeaweedfsJSON(runRoot, reportRef, validateSeaweedfsS3CompatibilityReport.schemaID);
-  const unit = readSeaweedfsJSON(runRoot, unitRef, validateHarnessUnitResult.schemaID);
+  const report = readSeaweedfsJSON(runRoot, reportRef, validateSeaweedfsS3CompatibilityReport);
+  const unit = readSeaweedfsJSON(runRoot, unitRef, validateHarnessUnitResult);
   validateSeaweedfsCompatibility(report, unit);
   return { report, unit, evidence_refs: [unitRef, reportRef] };
 }
@@ -123,8 +123,8 @@ export function readCurrentSeaweedfsRecovery({ runRoot, manifest, target }) {
     if (!ancestors.has(expected.unit_id)) throw new Error("recovery is not a prerequisite");
     const unitRef = `unit-results/${expected.unit_id.replaceAll(/[^A-Za-z0-9_.-]+/gu, "-")}.json`;
     const rowRef = `rows/${recoveryRowID}.json`;
-    const unit = readSeaweedfsJSON(runRoot, unitRef, validateHarnessUnitResult.schemaID);
-    const row = readSeaweedfsJSON(runRoot, rowRef, validateHarnessRowResult.schemaID);
+    const unit = readSeaweedfsJSON(runRoot, unitRef, validateHarnessUnitResult);
+    const row = readSeaweedfsJSON(runRoot, rowRef, validateHarnessRowResult);
     // This invocation either ran the row or the cache reused its result. A
     // reused result carries no exit code; it is current only when the plan
     // keyed the unit by its closure, which holds the test, the services and
@@ -153,7 +153,7 @@ export function readSeaweedfsInventories(repositoryRoot) {
   const licenseRef = ".cartulary/release-artifacts/license-report.json";
   try {
     const sbom = readSeaweedfsJSON(repositoryRoot, sbomRef);
-    const licenseReport = readSeaweedfsJSON(repositoryRoot, licenseRef, validateLicenseReport.schemaID);
+    const licenseReport = readSeaweedfsJSON(repositoryRoot, licenseRef, validateLicenseReport);
     const digest = validateReleaseBom(sbom);
     if (digest !== licenseReport.semantic_input_digest) throw new Error("inventory identity mismatch");
     return { sbom, licenseReport, evidence_refs: [sbomRef, licenseRef] };

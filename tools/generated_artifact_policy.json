@@ -649,6 +649,20 @@
         ".go"
       ],
       "required_marker": "^// Code generated .* DO NOT EDIT\\.$"
+    },
+    {
+      "path": "tools/go-analysis/gosec/testdata/fixture/generated/hash.go",
+      "allowed_extensions": [
+        ".go"
+      ],
+      "required_marker": "^// Code generated .* DO NOT EDIT\\.$"
+    },
+    {
+      "path": "tools/networkflow-unicode17/vendor/norm/tables17.0.0.go",
+      "allowed_extensions": [
+        ".go"
+      ],
+      "required_marker": "^// Code generated .* DO NOT EDIT\\.$"
     }
   ],
   "lint_scope_checks": {
@@ -656,8 +670,8 @@
       {
         "path": "tools/harness/static-analysis/go-format.sh",
         "must_contain": [
-          "tools/harness/generated-artifacts/generated-artifacts.sh",
-          "cartulary_is_authored_go_file"
+          "tools/harness/test-catalog/executable-files-cli.mjs",
+          "--authored"
         ]
       },
       {
@@ -698,7 +712,10 @@
       "required_files_includes": [
         "!packages/protocol-ts/src/generated/**",
         "!packages/view-contracts/src/generated/**",
-        "!packages/ui-contracts/src/generated/**"
+        "!packages/ui-contracts/src/generated/**",
+        "!tools/harness/contract/generated/**",
+        "!tools/reference-packs/generated/**",
+        "!tools/workspace_layout.generated.mjs"
       ],
       "forbidden_files_includes": [
         "!packages/protocol-ts/src/generated",

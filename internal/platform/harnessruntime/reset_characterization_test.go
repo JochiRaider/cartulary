@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgservice"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
@@ -132,7 +134,7 @@ func TestResetCheckpointWorkPreservesRelationStorage(t *testing.T) {
 	// The peer has its own physical owner and never overwrites the reset
 	// cluster's environment or attachment. Its drop must finish while a real
 	// reset transaction remains open on the other cluster.
-	peer, err := pgtest.StartOwned(ctx, pgtest.StartOptions{})
+	peer, err := pgservice.Start(ctx, pgservice.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,13 +149,24 @@ func TestResetCheckpointWorkPreservesRelationStorage(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if peer.ProvisioningGeneration() == h.ProvisioningGeneration() {
+	if peer.Generation() == h.ProvisioningGeneration() {
 		t.Fatal("exclusive physical generations were shared")
 	}
 	if _, err := peer.PrepareTemplate(ctx, ""); err != nil {
 		t.Fatal(err)
 	}
-	peerDB, err := peer.Fixture().PrepareDatabase(ctx, "independent_drop")
+	// A client reaches the peer as it reaches any cluster: through the binding
+	// the cluster publishes, here with the peer as its own exclusive allocation.
+	peerBinding, err := peer.Binding()
+	if err != nil {
+		t.Fatal(err)
+	}
+	maps.Copy(peerBinding, suiteservices.PostgresAllocation{Isolation: "exclusive", Ref: "owned:" + peer.Generation()}.Environment())
+	peerClient, err := pgtest.Attach(ctx, peerBinding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerDB, err := peerClient.PrepareDatabase(ctx, "independent_drop")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +174,7 @@ func TestResetCheckpointWorkPreservesRelationStorage(t *testing.T) {
 		if peerClosed {
 			return
 		}
-		if err := peer.Fixture().DropDatabase(context.Background(), peerDB.Name); err != nil {
+		if err := peerClient.DropDatabase(context.Background(), peerDB.Name); err != nil {
 			t.Error(err)
 		}
 	})
@@ -169,7 +182,7 @@ func TestResetCheckpointWorkPreservesRelationStorage(t *testing.T) {
 	concurrent := plan
 	concurrent.RestoreBootstrap = func(work context.Context, tx pgx.Tx) error {
 		start := time.Now()
-		if err := peer.Fixture().DropDatabase(work, peerDB.Name); err != nil {
+		if err := peerClient.DropDatabase(work, peerDB.Name); err != nil {
 			return err
 		}
 		dropMS = time.Since(start).Milliseconds()
@@ -198,7 +211,7 @@ func TestResetCheckpointWorkPreservesRelationStorage(t *testing.T) {
 	if !filepath.IsAbs(parent) {
 		parent = filepath.Join(root, parent)
 	}
-	report := map[string]any{"schema_id": "cartulary.harness_reset_characterization.v1", "run_id": runID, "reset_generation": h.ProvisioningGeneration(), "peer_generation": peer.ProvisioningGeneration(), "durability_verified": durable, "autovacuum_enabled": vacuum, "relation_storage_unchanged": true, "settled_setup_checkpoint_ms": settledMS, "treatments": treatments, "independent_drop_ms": dropMS, "concurrent_reset_cycles": 1, "concurrent_phase_ms": time.Since(crossStart).Milliseconds(), "drop_completed_during_reset_transaction": true, "peer_cleanup_completed": true}
+	report := map[string]any{"schema_id": "cartulary.harness_reset_characterization.v1", "run_id": runID, "reset_generation": h.ProvisioningGeneration(), "peer_generation": peer.Generation(), "durability_verified": durable, "autovacuum_enabled": vacuum, "relation_storage_unchanged": true, "settled_setup_checkpoint_ms": settledMS, "treatments": treatments, "independent_drop_ms": dropMS, "concurrent_reset_cycles": 1, "concurrent_phase_ms": time.Since(crossStart).Milliseconds(), "drop_completed_during_reset_transaction": true, "peer_cleanup_completed": true}
 	encoded, err := json.Marshal(report)
 	if err != nil || len(encoded) > 16384 {
 		t.Fatal("characterization report encoding")

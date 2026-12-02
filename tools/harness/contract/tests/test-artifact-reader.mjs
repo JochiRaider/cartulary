@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { closeSync, linkSync, mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { assertRetainedArtifactFile, readRetainedArtifactBytes, readRetainedTextBytes } from "../artifact-reader.mjs";
 import test from "node:test";
-const root = path.resolve(import.meta.dirname, "../../../..");
 function artifactFiles(t) {
     const artifactReaderRoot = mkdtempSync(path.join(os.tmpdir(), "cartulary-evidence-reader-"));
     t.after(() => rmSync(artifactReaderRoot, { recursive: true, force: true }));

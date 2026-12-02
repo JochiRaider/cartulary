@@ -111,7 +111,7 @@ export function selectedVitestObservations(details, file, titles, project = null
     const matches = unqualified?.get(title);
     const observation = unqualified ? matches?.length === 1 ? matches[0] : undefined
       : index.observations.get(vitestObservationKey({ project, owner_path: file, title }));
-    if (!observation || observation.scope !== "test") throw diagnosticFailure("Vitest selected title has missing or ambiguous observations", "scheduler_accounting_error");
+    if (observation?.scope !== "test") throw diagnosticFailure("Vitest selected title has missing or ambiguous observations", "scheduler_accounting_error");
     return observation;
   });
 }

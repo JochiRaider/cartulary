@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import {
   canonicalSnapshotKeyInput,
@@ -26,8 +26,6 @@ import validatePerformanceReportingProgressContract from "../../contract/generat
 import validatePerformanceViewChangeContract from "../../contract/generated/schema-validators/validateCartularyPerformanceViewChangeContract.cjs";
 import validateViewSchemaSource from "../../contract/generated/schema-validators/validateCartularyViewSchemaSource.cjs";
 
-const performanceSchemaID = validatePerformanceInteractionContract.schemaID;
-const policySchemaID = validateMeasurementPolicy.schemaID;
 const generatorID = "cartulary.performance_contract_generation.v1";
 
 function compareUnicodeCodePoints(left, right) {
@@ -41,13 +39,13 @@ function compareUnicodeCodePoints(left, right) {
   return leftCodePoints.length - rightCodePoints.length;
 }
 
-function loadJSON(file, schemaID) {
+function loadJSON(file, validate) {
   const bytes = readFileSync(file);
   const value = parseStrictJSON(
     new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     file,
   );
-  validateSchemaSync(schemaID, value);
+  assertSchema(validate, value);
   return { bytes, value };
 }
 
@@ -64,23 +62,23 @@ export function validateViewChangeCapabilities(contract, viewSchema) {
 }
 
 export function loadPerformanceContracts({ performancePath, policyPath, pastePath, fixturePath, viewChangePath, viewSchemaPath, presencePath, historyPath, anchorPath, importDiscoveryPath, importApplyPath, reportingProgressPath, evidenceVerificationPath, evidenceInspectorPath, referencePackProgressPath }) {
-  const evidenceVerification = loadJSON(evidenceVerificationPath, validatePerformanceEvidenceVerificationContract.schemaID);
-  const evidenceInspector = loadJSON(evidenceInspectorPath, validatePerformanceEvidenceInspectorContract.schemaID);
+  const evidenceVerification = loadJSON(evidenceVerificationPath, validatePerformanceEvidenceVerificationContract);
+  const evidenceInspector = loadJSON(evidenceInspectorPath, validatePerformanceEvidenceInspectorContract);
   if (evidenceVerification.value.fixture_contract_id !== evidenceInspector.value.contract_id || evidenceVerification.value.workload.object_bytes !== evidenceInspector.value.fixture.linked_object_bytes || evidenceVerification.value.workload.preview_preflight_records !== evidenceInspector.value.fixture.linked_evidence_count) throw new Error("Evidence verification fixture binding differs from its owner");
-  const referencePackProgress = loadJSON(referencePackProgressPath, validatePerformanceReferencePackProgressContract.schemaID);
-  const reportingProgress = loadJSON(reportingProgressPath, validatePerformanceReportingProgressContract.schemaID);
-  const importDiscovery = loadJSON(importDiscoveryPath, validatePerformanceImportDiscoveryContract.schemaID);
-  const importApply = loadJSON(importApplyPath, validatePerformanceImportApplyContract.schemaID);
-  const performance = loadJSON(performancePath, performanceSchemaID);
-  const policy = loadJSON(policyPath, policySchemaID);
-  const presence = loadJSON(presencePath, validatePerformancePresenceContract.schemaID);
-  const anchor = loadJSON(anchorPath, validatePerformanceAnchorTraceContract.schemaID);
-  const history = loadJSON(historyPath, validatePerformanceHistoryContract.schemaID);
-  const paste = loadJSON(pastePath, validatePerformancePasteContract.schemaID);
-  const viewSchema = loadJSON(viewSchemaPath, validateViewSchemaSource.schemaID);
-  const viewChange = loadJSON(viewChangePath, validatePerformanceViewChangeContract.schemaID);
+  const referencePackProgress = loadJSON(referencePackProgressPath, validatePerformanceReferencePackProgressContract);
+  const reportingProgress = loadJSON(reportingProgressPath, validatePerformanceReportingProgressContract);
+  const importDiscovery = loadJSON(importDiscoveryPath, validatePerformanceImportDiscoveryContract);
+  const importApply = loadJSON(importApplyPath, validatePerformanceImportApplyContract);
+  const performance = loadJSON(performancePath, validatePerformanceInteractionContract);
+  const policy = loadJSON(policyPath, validateMeasurementPolicy);
+  const presence = loadJSON(presencePath, validatePerformancePresenceContract);
+  const anchor = loadJSON(anchorPath, validatePerformanceAnchorTraceContract);
+  const history = loadJSON(historyPath, validatePerformanceHistoryContract);
+  const paste = loadJSON(pastePath, validatePerformancePasteContract);
+  const viewSchema = loadJSON(viewSchemaPath, validateViewSchemaSource);
+  const viewChange = loadJSON(viewChangePath, validatePerformanceViewChangeContract);
   validateViewChangeCapabilities(viewChange.value, viewSchema.value);
-  const fixture = loadJSON(fixturePath, validatePerformanceLargeGridContract.schemaID);
+  const fixture = loadJSON(fixturePath, validatePerformanceLargeGridContract);
   if (referencePackProgress.value.fixture_contract_id !== fixture.value.contract_id) throw new Error("Reference Pack progress fixture reference differs from the shared owner");
   if (reportingProgress.value.fixture_contract_id !== fixture.value.contract_id) throw new Error("Reporting progress fixture reference differs from the shared owner");
   if (importApply.value.fixture_contract_id !== fixture.value.contract_id) {

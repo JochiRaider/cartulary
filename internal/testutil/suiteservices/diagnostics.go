@@ -66,6 +66,9 @@ const (
 	PostgresFixturePolicyTemplateClone    = "template_clone"
 	PostgresFixturePolicyMigrationScratch = "migration_scratch"
 	PostgresFixturePolicyTransaction      = "transaction"
+	// PostgresFixturePolicySuiteTemplate marks the events of the template a
+	// cluster's owner prepares for its borrowers.
+	PostgresFixturePolicySuiteTemplate = "suite_template"
 )
 
 const (
@@ -986,6 +989,92 @@ func recordFixtureActivity(summary *FixtureSummary, byPackage map[string]Fixture
 		existing.ReuseScope = activity.ReuseScope
 	})
 	*slowest = append(*slowest, activity)
+}
+
+// PostgresFixtureDetails is the detail of a PostgreSQL fixture event: a
+// database created, migrated, dropped or retired, or a rollback transaction
+// begun. fixtureActivityFromEvent and upsertPostgresPreparation read it back.
+// The PostgreSQL client and a cluster's owner both publish these events, so
+// their detail has one writer, here beside its readers.
+type PostgresFixtureDetails struct {
+	// Strategy is the preparation strategy. A drop, a retirement and a
+	// transaction have none.
+	Strategy string
+	// TemplateDatabase names the template a preparation cloned or made.
+	TemplateDatabase string
+	// ReuseScope defaults to FixtureReusePerTest.
+	ReuseScope    string
+	Target        string
+	TestName      string
+	CallerFile    string
+	CallerPackage string
+	FixturePolicy string
+	SchemaHash    string
+	ReuseGroup    string
+	Duration      time.Duration
+}
+
+// Details encodes the event detail. The duration, reuse scope, strategy and
+// target are always written; attribution, the schema hash, the fixture class
+// and the template are written only when they have a value.
+func (d PostgresFixtureDetails) Details() map[string]any {
+	reuseScope := d.ReuseScope
+	if reuseScope == "" {
+		reuseScope = FixtureReusePerTest
+	}
+	details := map[string]any{
+		"duration_ms":          d.Duration.Milliseconds(),
+		"reuse_scope":          reuseScope,
+		"strategy":             d.Strategy,
+		"preparation_strategy": d.Strategy,
+		"target":               d.Target,
+	}
+	if d.TemplateDatabase != "" {
+		details["template_database"] = d.TemplateDatabase
+	}
+	if d.TestName != "" {
+		details["test_name"] = d.TestName
+	}
+	if d.CallerFile != "" {
+		details["caller_file"] = d.CallerFile
+	}
+	if d.CallerPackage != "" {
+		details["caller_package"] = d.CallerPackage
+	}
+	if d.FixturePolicy != "" {
+		details["fixture_policy"] = d.FixturePolicy
+	}
+	if d.SchemaHash != "" {
+		details["schema_hash"] = d.SchemaHash
+	}
+	if fixtureClass := postgresFixtureClass(d.FixturePolicy, reuseScope); fixtureClass != "" {
+		details["fixture_class"] = fixtureClass
+	}
+	if d.ReuseGroup != "" {
+		details["reuse_group"] = d.ReuseGroup
+	}
+	return details
+}
+
+// postgresFixtureClass names the kind of fixture an event concerns: the
+// policy decides it, and where an event states no policy its reuse scope
+// does.
+func postgresFixtureClass(policy string, reuseScope string) string {
+	switch policy {
+	case PostgresFixturePolicyTransaction:
+		return "transaction"
+	case PostgresFixturePolicyTemplateClone:
+		return "isolated_clone"
+	case PostgresFixturePolicySuiteTemplate:
+		return "suite_template"
+	}
+	switch reuseScope {
+	case FixtureReuseMigrationScratch:
+		return "migration_scratch"
+	case FixtureReuseTransaction:
+		return "transaction"
+	}
+	return ""
 }
 
 func fixtureActivityFromEvent(event Event) FixtureActivity {

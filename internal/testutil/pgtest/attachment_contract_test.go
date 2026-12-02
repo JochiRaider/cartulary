@@ -3,8 +3,10 @@ package pgtest
 import (
 	"context"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -30,22 +32,22 @@ func fixtureAttachmentRegistry() *attachmentFixture {
 		suiteservices.PGDSNTemplateEnv:              "postgres://fixture@localhost/{database}",
 		suiteservices.PGTemplateDBEnv:               "suite_template",
 		suiteservices.PGSchemaHashEnv:               pgschema.MustHash(),
-		suiteservices.PGProvisioningDigestEnv:       ProvisioningDigest(),
-		suiteservices.PGTemplateDigestEnv:           TemplateDigest(pgschema.MustHash()),
+		suiteservices.PGProvisioningDigestEnv:       pgcontract.ProvisioningDigest(),
+		suiteservices.PGTemplateDigestEnv:           pgcontract.TemplateDigest(pgschema.MustHash()),
 		suiteservices.PGGenerationEnv:               "12345",
 		suiteservices.PGIsolationEnv:                "shared",
 		suiteservices.PGAllocationRefEnv:            "pgtest-fixture",
 	}
 	r := &attachmentFixture{attachmentRegistry: newAttachmentRegistry(), env: env}
 	r.operations.inspect = func(context.Context, string) (string, error) { return env[suiteservices.PGGenerationEnv], nil }
-	r.operations.ping = func(context.Context, string, func(context.Context)) error { return nil }
+	r.operations.ping = func(context.Context, string) error { return nil }
 	return r
 }
 
 func TestStartSharedUsesAttachEnvWithoutStartingOwnedHarness(t *testing.T) {
 	r := fixtureAttachmentRegistry()
 	calls := 0
-	r.operations.ping = func(_ context.Context, dsn string, _ func(context.Context)) error {
+	r.operations.ping = func(_ context.Context, dsn string) error {
 		calls++
 		if dsn != r.env[suiteservices.PGAdminDSNEnv] {
 			t.Fatal("incorrect admitted endpoint")
@@ -95,18 +97,35 @@ func TestStartSharedUsesAttachEnvWithoutStartingOwnedHarness(t *testing.T) {
 	}
 }
 
+// A borrower's setup failure is a harness fixture error at the stage that
+// failed, with no acquisition attempts, because a borrower starts nothing.
+// Only cancellation changes its class.
+func TestPostgresSetupEnvelopeNormalizesCancellation(t *testing.T) {
+	failed := postgresSetupEnvelope("start", errors.New("attach postgres harness: physical generation mismatch"))
+	if failed.FailureClass != "harness" || failed.FailureReason != "fixture_error" ||
+		failed.Service != "postgres" || failed.ReadinessStage != "start" || failed.AttemptCount != 0 {
+		t.Fatalf("unexpected postgres attachment envelope: %#v", failed)
+	}
+
+	cancelled := postgresSetupEnvelope("start", context.Canceled)
+	if cancelled.FailureClass != "interrupted" || cancelled.FailureReason != "cancelled_or_interrupted" {
+		t.Fatalf("unexpected postgres cancellation envelope: %#v", cancelled)
+	}
+}
+
 func TestStartSharedRequiresExplicitAttachment(t *testing.T) {
 	t.Run("verified_failure_is_terminal", testAttachmentTerminalFailure)
 	t.Run("binding_ignores_ambient_events", testAttachmentAmbientEvents)
 	t.Run("admission_concurrency", testAttachmentConcurrency)
 	t.Run("bound_authority_and_journals", testAttachmentBoundAuthority)
 	t.Run("terminal_cancellation_and_publication", testAttachmentTerminalBoundaries)
+	t.Run("explicit_binding_over_process_inputs", testAttachmentExplicitBinding)
 	for _, fault := range []string{"missing", "incomplete", "schema", "generation", "undeclared"} {
 		t.Run(fault, func(t *testing.T) {
 			r := fixtureAttachmentRegistry()
 			calls := 0
 			r.operations.inspect = func(context.Context, string) (string, error) { calls++; return "12345", nil }
-			r.operations.ping = func(context.Context, string, func(context.Context)) error {
+			r.operations.ping = func(context.Context, string) error {
 				t.Fatal("invalid binding reached readiness")
 				return nil
 			}
@@ -153,11 +172,52 @@ func TestCreateDatabaseRejectsOmittedServiceBeforeAcquisition(t *testing.T) {
 	}
 }
 
+// Attach admits an explicit binding laid over the process inputs: the binding
+// wins where both name a value, the process supplies the rest, and the same
+// identity checks and generation proof admit it.
+func testAttachmentExplicitBinding(t *testing.T) {
+	r := fixtureAttachmentRegistry()
+	names := []string{suiteservices.PGAdminDSNEnv, suiteservices.PGDSNTemplateEnv, suiteservices.PGTemplateDBEnv, suiteservices.PGSchemaHashEnv, suiteservices.PGProvisioningDigestEnv, suiteservices.PGTemplateDigestEnv, suiteservices.PGGenerationEnv}
+	binding := map[string]string{}
+	for _, name := range names {
+		binding[name] = r.env[name]
+		t.Setenv(name, "")
+	}
+	t.Setenv(suiteservices.HarnessServiceDependenciesEnv, "postgres")
+	t.Setenv(suiteservices.SuiteIDEnv, "")
+	t.Setenv(suiteservices.PGIsolationEnv, "exclusive")
+	t.Setenv(suiteservices.PGAllocationRefEnv, "postgres:unit:attach-contract")
+	// The process names no cluster, so without a binding nothing is admitted.
+	if h, err := r.attachBinding(t.Context(), nil); h != nil || err == nil {
+		t.Fatal("attachment without a binding was admitted", err)
+	}
+	// An inherited generation and template lose to the binding's.
+	t.Setenv(suiteservices.PGGenerationEnv, "67890")
+	t.Setenv(suiteservices.PGTemplateDBEnv, "inherited_template")
+	h, err := r.attachBinding(t.Context(), binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.ProvisioningGeneration() != "12345" || h.templateDB != "suite_template" || h.AdminDSN() != binding[suiteservices.PGAdminDSNEnv] {
+		t.Fatal("explicit binding did not override the process inputs")
+	}
+	if !h.RetiresWithGeneration() {
+		t.Fatal("attachment lost the allocation the process supplies")
+	}
+	if again, err := r.attachBinding(t.Context(), binding); again != h || err != nil {
+		t.Fatal("repeated attachment bypassed the registry", err)
+	}
+	binding[suiteservices.PGSchemaHashEnv] = "old"
+	if h, err := r.attachBinding(t.Context(), binding); h != nil || err == nil {
+		t.Fatal("explicit binding bypassed the identity check")
+	}
+}
+
 func testAttachmentTerminalFailure(t *testing.T) {
 	r := fixtureAttachmentRegistry()
 	failure := errors.New("readiness failed")
 	probes := 0
-	r.operations.ping = func(context.Context, string, func(context.Context)) error {
+	r.operations.ping = func(context.Context, string) error {
 		probes++
 		if probes == 1 {
 			return failure
@@ -193,7 +253,7 @@ func testAttachmentTerminalBoundaries(t *testing.T) {
 			defer cancel()
 			inspections, probes := 0, 0
 			r.operations.inspect = func(context.Context, string) (string, error) { inspections++; return "12345", nil }
-			r.operations.ping = func(context.Context, string, func(context.Context)) error {
+			r.operations.ping = func(context.Context, string) error {
 				probes++
 				if failure == "cancellation" {
 					cancel()
@@ -227,7 +287,7 @@ func testAttachmentConcurrency(t *testing.T) {
 		}
 		return "12345", nil
 	}
-	r.operations.ping = func(_ context.Context, dsn string, _ func(context.Context)) error {
+	r.operations.ping = func(_ context.Context, dsn string) error {
 		probes.Add(1)
 		if dsn != "second" {
 			close(entered)
@@ -298,8 +358,17 @@ func testAttachmentBoundAuthority(t *testing.T) {
 	h.requireSelectedPostgresFixturePolicyT(t, postgresFixturePolicyTemplateClone)
 	ops := defaultDatabaseOperations()
 	h.operations = &ops
-	ops.create = func(_ context.Context, _, _, _ string, confirmed func() error) (bool, error) {
-		return true, confirmed()
+	ops.create = func(_ context.Context, _, name, _ string, confirmed func() error) (bool, error) {
+		if err := confirmed(); err != nil {
+			return true, err
+		}
+		// Ownership reaches the local ledger and the bound journal before any
+		// statement follows the creation.
+		ledger, found, err := suiteservices.CurrentResourceLedger(h.binding.environment())
+		if err != nil || !found || !h.ownsDatabase(name) || !slices.Contains(ledger.Databases, name) {
+			t.Fatal("provisioning preceded local or journal ownership", err)
+		}
+		return true, nil
 	}
 	if err := h.createDatabase(t.Context(), "ct_bound", "", suiteservices.FixtureReuseMigrationScratch, fixtureAttribution{}); err != nil {
 		t.Fatal("creation inherited ambient dependencies or destination", err)

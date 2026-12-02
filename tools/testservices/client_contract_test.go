@@ -10,22 +10,29 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // clientVisibleLiteral matches what a client of a test service can observe
-// and only the service's client packages may state: a SQL statement the
-// service runs (written, as the repository writes SQL, in capitals), or a
-// container image it starts.
+// and only the service's contract may state: a SQL statement the service
+// runs (written, as the repository writes SQL, in capitals), or a container
+// image it starts.
 var clientVisibleLiteral = regexp.MustCompile(`^\s*(?:ALTER|CHECKPOINT|COPY|CREATE|DELETE|DROP|GRANT|INSERT|REVOKE|SELECT|SET|TRUNCATE|UPDATE|VACUUM)\b|@sha256:|docker\.io/`)
 
-// A client unit's key holds the client packages of the services it uses,
-// never this binary (TH-HARNESS-REQ-807, G133). That holds only while the
-// binary takes everything a client observes from those packages: it states
-// no SQL and no image of its own.
-func TestServiceBinaryTakesClientVisibleValuesFromClientPackages(t *testing.T) {
-	findings := clientVisibleLiterals(t, ".")
-	if len(findings) != 0 {
-		t.Fatalf("the service binary states client-visible values its client packages must own:\n%s", strings.Join(findings, "\n"))
+// A client unit's key holds the client package of each service it uses, with
+// the contract that package imports, and never this binary or the packages
+// that start the services (TH-HARNESS-REQ-807). That holds only while they
+// take everything a client observes from the contracts: they state no SQL
+// and no image of their own.
+func TestTestServicesStateNoClientVisibleValues(t *testing.T) {
+	//cartulary:reads internal/testutil/pgservice internal/testutil/s3service
+	directories := []string{".", checkout.Path(t, "internal", "testutil", "pgservice"), checkout.Path(t, "internal", "testutil", "s3service")}
+	for _, directory := range directories {
+		findings := clientVisibleLiterals(t, directory)
+		if len(findings) != 0 {
+			t.Fatalf("%s states client-visible values a service contract must own:\n%s", directory, strings.Join(findings, "\n"))
+		}
 	}
 	// A planted statement and image are found; a log message is not.
 	planted := t.TempDir()

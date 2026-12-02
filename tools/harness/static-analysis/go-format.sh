@@ -19,10 +19,6 @@ esac
 ROOT_DIR="$(unset CDPATH && cd -- "$(dirname "$0")/../../.." && pwd)"
 NODE_BIN="${NODE_BIN:-node}"
 
-# shellcheck source=tools/harness/generated-artifacts/generated-artifacts.sh
-# shellcheck disable=SC1091
-source "$ROOT_DIR/tools/harness/generated-artifacts/generated-artifacts.sh"
-
 cd "$ROOT_DIR"
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -42,26 +38,14 @@ if [[ ! -x "$GOFMT_BIN" ]]; then
   exit 1
 fi
 
-declare -A seen=()
+# The generated-artifact policy decides, by path, which Go files are authored;
+# the lister applies it. The list goes through a file so that a lister failure
+# stops the check.
 go_files=()
-
-append_go_files() {
-  local path
-  while IFS= read -r -d '' path; do
-    if [[ -n "${seen[$path]:-}" ]]; then
-      continue
-    fi
-    seen[$path]=1
-    if cartulary_is_authored_go_file "$path"; then
-      go_files+=("$path")
-    fi
-  done
-}
-
 discovery_file="$(mktemp "${TMPDIR:-/tmp}/cartulary-go-inputs.XXXXXX")"
 trap 'rm -f "$discovery_file"' EXIT
-"$NODE_BIN" "$ROOT_DIR/tools/harness/test-catalog/executable-files-cli.mjs" "$ROOT_DIR" '*.go' >"$discovery_file"
-append_go_files <"$discovery_file"
+"$NODE_BIN" "$ROOT_DIR/tools/harness/test-catalog/executable-files-cli.mjs" --authored "$ROOT_DIR" '*.go' >"$discovery_file"
+mapfile -d '' -t go_files <"$discovery_file"
 
 if [[ "${#go_files[@]}" -eq 0 ]]; then
   exit 0

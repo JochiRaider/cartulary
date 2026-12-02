@@ -11,7 +11,7 @@ function immutable(value, seen = new Map()) {
       get(target, property) {
         if (["set", "add", "delete", "clear"].includes(property)) return () => { throw new TypeError("validated facts are immutable"); };
         if (property === "valueOf") return () => proxy;
-        if (property === "forEach") return (callback, receiver) => target.forEach((entry, key) => callback.call(receiver, entry, key, proxy));
+        if (property === "forEach") return (callback, receiver) => target.forEach((entry, key) => { callback.call(receiver, entry, key, proxy); });
         const member = Reflect.get(target, property, target);
         return ["get", "has", "keys", "values", "entries", Symbol.iterator].includes(property) ? member.bind(target) : member;
       },

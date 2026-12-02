@@ -79,10 +79,6 @@ function inputSourceMap(env) {
   );
 }
 
-function inputWasProvided(metadata, name) {
-  return new Set(["cli", "env", "file"]).has(metadata.inputSources.get(name));
-}
-
 export class UsageError extends Error {
   constructor(message, usage) {
     super(message);
@@ -196,12 +192,13 @@ const makeNodeTools = {
     },
   },
   "cache-probe": {
-    inputs: ["PROBE"],
+    inputs: ["TARGET", "PROBE"],
     runtimeEnv: ["CARTULARY_TEST_RESULTS_DIR", "CARTULARY_TEST_RUN_ID"],
     script: "./tools/harness/diagnostics/cache-probe-cli.mjs",
-    usage: "usage: make cache-probe [PROBE=all|<probe-id>]",
+    usage: "usage: make cache-probe [TARGET=check|ci] [PROBE=all|<probe-id>]",
     buildArgs(env) {
       const args = [];
+      optionalFlag(args, env, "TARGET", "--target");
       optionalFlag(args, env, "PROBE", "--probe");
       return args;
     },

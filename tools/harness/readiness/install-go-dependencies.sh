@@ -12,22 +12,16 @@ if [[ "${GOENV:-}" != off || "${GOWORK:-}" != off || "${GOFLAGS:-}" != *-buildvc
   echo 'install-go-dependencies.sh needs the pinned Go environment; run make bootstrap PART=go' >&2
   exit 2
 fi
-# How to reach the network is the caller's (G124). The pinned GOENV=off hides
-# the caller's Go environment file, so the network settings are read from the
-# caller's own go env, that file included, and passed on explicitly. Nothing
-# else in the file applies; its other settings are named and left out.
-network_settings=(GOPROXY GOPRIVATE GONOPROXY GONOSUMDB GOINSECURE GOAUTH)
-caller_goenv="$(env -u GOENV GOTELEMETRY=off "${GO:?}" env GOENV)"
-mapfile -t network_values < <(env -u GOENV GOTELEMETRY=off "$GO" env "${network_settings[@]}")
-for index in "${!network_settings[@]}"; do
-  export "${network_settings[$index]}=${network_values[$index]:-}"
-done
-if [[ -f "$caller_goenv" ]]; then
-  ignored="$(sed -n 's/^\([A-Z0-9_]*\)=.*/\1/p' "$caller_goenv" | grep -vxE "$(IFS='|'; echo "${network_settings[*]}")" | tr '\n' ' ' || true)"
-  if [[ -n "$ignored" ]]; then
-    echo "[GO-ENV] the pinned Go environment leaves out ${ignored% } from ${caller_goenv}" >&2
-  fi
-fi
+# How to reach the network is the caller's (G124): the caller's own network
+# settings are passed on explicitly, and the other settings of the caller's
+# Go environment file are named and left out.
+# shellcheck source=tools/harness/readiness/caller-go-network.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/caller-go-network.sh"
+network="$(caller_go_network "${GO:?}")"
+while IFS= read -r setting; do
+  export "${setting?}"
+done <<<"$network"
+caller_go_settings_left_out "$GO"
 if [[ "${1:-}" == --all ]]; then
   bash "$0" --analysis
   exec bash "$0"

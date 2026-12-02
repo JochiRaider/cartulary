@@ -395,7 +395,9 @@ func safeExistingOutput(ctx context.Context, name string) error {
 // Stage the complete set before any destination changes. Pinned parents and
 // exclusive renames prevent following a replacement; rollback restores every
 // previous output if any publication fails. Only transaction-owned names are
-// removed. The caller serializes cache transactions with its own mutex.
+// removed. Transactions run at once: their staging names are unique, and the
+// caller keeps two from replacing one destination (nativeCache.files for the
+// repository; a row or a record has one writer).
 func publishOutputs(ctx context.Context, repository, run string, items []publishItem, beforeRename func(int) error) (result error) {
 	id := uuid()
 	staged := []stagedOutput{}
@@ -527,8 +529,23 @@ func publishOutputs(ctx context.Context, repository, run string, items []publish
 		if err := sameInodeAt(s.parent.file, s.parent.leaf, s.stageIdentity); err != nil {
 			return err
 		}
-		if err := s.parent.file.Sync(); err != nil {
+	}
+	// Make the transaction durable: each parent directory is synced once,
+	// however many of its entries the transaction replaced. A unit's rows
+	// share one directory, so a replay of ten rows waits for one flush, not
+	// ten (G155).
+	synced := map[[2]uint64]bool{}
+	for i := range staged {
+		s := &staged[i]
+		var directory unix.Stat_t
+		if err := unix.Fstat(int(s.parent.file.Fd()), &directory); err != nil {
 			return err
+		}
+		if key := [2]uint64{uint64(directory.Dev), directory.Ino}; !synced[key] {
+			if err := s.parent.file.Sync(); err != nil {
+				return err
+			}
+			synced[key] = true
 		}
 		if err := s.parent.check(); err != nil {
 			return err

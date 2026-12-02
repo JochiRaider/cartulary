@@ -2,8 +2,11 @@ package pgtest
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"maps"
@@ -14,7 +17,7 @@ import (
 
 type attachmentOperations struct {
 	inspect func(context.Context, string) (string, error)
-	ping    func(context.Context, string, func(context.Context)) error
+	ping    func(context.Context, string) error
 }
 
 // Identity includes allocation and lease scope as well as connection and schema
@@ -90,12 +93,12 @@ func (binding fixtureBinding) identity() (attachmentIdentity, error) {
 	get := func(key string) string { return strings.TrimSpace(binding.inputs[key]) }
 	b := attachmentIdentity{admin: get(suiteservices.PGAdminDSNEnv), templateDSN: get(suiteservices.PGDSNTemplateEnv), template: get(suiteservices.PGTemplateDBEnv), schema: get(suiteservices.PGSchemaHashEnv), provisioning: get(suiteservices.PGProvisioningDigestEnv), templateDigest: get(suiteservices.PGTemplateDigestEnv), generation: get(suiteservices.PGGenerationEnv), isolation: get(suiteservices.PGIsolationEnv), allocation: get(suiteservices.PGAllocationRefEnv), suite: get(suiteservices.SuiteIDEnv), lease: get(suiteservices.SuiteRuntimeLeaseIDEnv), run: get(suiteservices.SuiteRuntimeRunIDEnv)}
 	if b.admin == "" && b.templateDSN == "" {
-		return b, errors.New("postgres requires an explicit suite attachment; dedicated lifecycle fixtures must use StartOwned")
+		return b, errors.New("postgres requires an explicit suite attachment; dedicated lifecycle fixtures must use pgservice.Start")
 	}
 	if b.admin == "" || !strings.Contains(b.templateDSN, "{database}") {
 		return b, errors.New("attach postgres harness: incomplete connection binding")
 	}
-	if b.schema != pgschema.MustHash() || b.provisioning != ProvisioningDigest() || b.templateDigest != TemplateDigest(b.schema) || b.template == "" {
+	if b.schema != pgschema.MustHash() || b.provisioning != pgcontract.ProvisioningDigest() || b.templateDigest != pgcontract.TemplateDigest(b.schema) || b.template == "" {
 		return b, errors.New("attach postgres harness: incompatible provisioning or template identity")
 	}
 	if (b.isolation != "shared" && b.isolation != "exclusive") || b.allocation == "" || b.generation == "" {
@@ -103,6 +106,66 @@ func (binding fixtureBinding) identity() (attachmentIdentity, error) {
 	}
 	return b, nil
 }
+
+// inspectClusterGeneration returns the harness-assigned identity of the server
+// behind a binding. Seeded generations share data-directory identity, so the
+// server setting is the only proof of which generation answered.
+func inspectClusterGeneration(ctx context.Context, adminDSN string) (string, error) {
+	db, err := sql.Open("pgx", adminDSN)
+	if err != nil {
+		return "", err
+	}
+	defer db.Close()
+	return pgcontract.ClusterIdentity(ctx, db)
+}
+
+// pingAdminDSN reaches the admitted endpoint on a handle of the borrower's own
+// and verifies the server as production admission requires.
+func pingAdminDSN(ctx context.Context, dsn string) error {
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		return err
+	}
+	return serverAdmissionError(pgcontract.VerifyServer(ctx, db, postgres.RequiredServerVersionNum))
+}
+
+// serverAdmissionError restates a failed server verification as the
+// production admission reason.
+func serverAdmissionError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, pgcontract.ErrServerVersionMismatch):
+		return errors.New(postgres.ReasonServerVersionMismatch)
+	case errors.Is(err, pgcontract.ErrDataChecksumsDisabled):
+		return errors.New(postgres.ReasonDataChecksumsDisabled)
+	case errors.Is(err, pgcontract.ErrLZ4CompressionUnsupported):
+		return errors.New(postgres.ReasonLZ4CompressionUnsupported)
+	default:
+		return errors.New(postgres.ReasonAdmissionFailed)
+	}
+}
+
+// Attach borrows the cluster a binding names. It is StartShared with the
+// binding laid over the process inputs: the same registry, identity checks and
+// generation proof admit it. A caller that owns a cluster passes the binding
+// that cluster publishes, with the allocation it works in.
+func Attach(ctx context.Context, binding map[string]string) (*Harness, error) {
+	return sharedAttachments.attachBinding(ctx, binding)
+}
+
+// attachBinding admits the process inputs with an explicit binding laid over
+// them: the binding wins where both name a value.
+func (r *attachmentRegistry) attachBinding(ctx context.Context, binding map[string]string) (*Harness, error) {
+	inputs := processFixtureInputs()
+	maps.Copy(inputs, binding)
+	return r.attach(ctx, inputs)
+}
+
 func (r *attachmentRegistry) attach(ctx context.Context, inputs map[string]string) (*Harness, error) {
 	if ctx == nil {
 		return nil, errors.New("postgres attachment requires a context")
@@ -147,7 +210,7 @@ func (r *attachmentRegistry) attach(ctx context.Context, inputs map[string]strin
 		err = errors.Join(errors.New("attach postgres harness: physical generation mismatch"), err, ctx.Err())
 	} else {
 		h = &Harness{binding: binding, adminDSN: b.admin, dsnTemplate: b.templateDSN, templateDB: b.template, schemaHash: b.schema, generation: b.generation, suiteHash: suiteservices.SuiteHash(binding.environment()), processHash: suiteservices.ProcessHash()}
-		if err = r.operations.ping(ctx, b.admin, nil); err != nil {
+		if err = r.operations.ping(ctx, b.admin); err != nil {
 			err = fmt.Errorf("attach postgres harness: ping admin dsn: %w", err)
 		}
 		err = errors.Join(err, ctx.Err())

@@ -39,12 +39,12 @@ export function validateModuleClosure(packages, { modulePath, sourceRoot, module
 }
 
 export function decodeGoPackages(raw) {
-  const documents = []; let start = 0, depth = 0, quoted = false, escape = false;
+  const documents = []; let start = 0, depth = 0, quoted = false, escaped = false;
   for (let index = 0; index < raw.length; index++) {
     const character = raw[index];
     if (quoted) {
-      if (escape) escape = false;
-      else if (character === "\\") escape = true;
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
       else if (character === '"') quoted = false;
       continue;
     }
@@ -56,7 +56,7 @@ export function decodeGoPackages(raw) {
       if (depth < 0) throw new Error("invalid Go package stream");
     } else if (depth === 0 && !/\s/u.test(character)) throw new Error("invalid Go package stream");
   }
-  if (depth || quoted || escape) throw new Error("incomplete Go package stream");
+  if (depth || quoted || escaped) throw new Error("incomplete Go package stream");
   return documents;
 }
 

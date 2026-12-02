@@ -6,9 +6,6 @@ import { inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from ".
 import validateVerificationContract from "../contract/generated/schema-validators/validateCartularyVerificationContract.cjs";
 import validateVerificationRegistry from "../contract/generated/schema-validators/validateCartularyVerificationRegistry.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-
-const registrySchemaID = validateVerificationRegistry.schemaID;
-const contractSchemaID = validateVerificationContract.schemaID;
 //cartulary:reads contracts/verification
 const registryPath = "contracts/verification/registry.json";
 const contractRootPath = "contracts/verification/owners";

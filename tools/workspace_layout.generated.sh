@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 # Shared declarations are consumed by sourced callers.
 # shellcheck disable=SC2034
-CARTULARY_LAYOUT_DIGESTS='e6d8a883b218c6f5950b6a54ca5c4daf9c647d67ea3b84229f35d83dd7bc22ac  tools/workspace_layout.json
+CARTULARY_LAYOUT_DIGESTS='9534f3552b3db90254f83d4abc8d797a2b8b16a29a4d379e9c64e344e32e8330  tools/workspace_layout.json
 1d16e52b2bf2f26e091dd6b65771e2180257854318c4413617b9e6652c65c603  tools/schemas/cartulary.workspace_layout.v1.schema.json
 5d3d79ecc173655d36178f1e231923437d51d9642afb093891a0a3ecf1c4f635  tools/harness/workspace/layout.mjs'
 CARTULARY_LAYOUT_SCRATCH='tmp'
@@ -46,6 +46,7 @@ CARTULARY_LAYOUT_PACKAGE_VITE_TEMP_DEPENDENCIES='packages/*/node_modules/.vite-t
 CARTULARY_LAYOUT_PNPM_STORE='.pnpm-store'
 CARTULARY_LAYOUT_EMBEDDED_ASSETS='internal/platform/httpapi/webassets/assets/generated'
 CARTULARY_LAYOUT_REPORT_RENDERER='build/report-renderer'
+CARTULARY_LAYOUT_REPORT_RENDERER_ARCHIVES='.cache/cartulary/report-renderer-archives'
 declare -a CARTULARY_CLEANUP_ENTRIES=(
   'scratch|clean|tmp'
   'binaries|clean|build/bin'
@@ -98,4 +99,5 @@ declare -a CARTULARY_CLEANUP_ENTRIES=(
   'embedded_assets|clean|internal/platform/httpapi/webassets/assets/generated'
   'legacy_embedded_assets|clean|internal/platform/httpapi/webassets/dist'
   'report_renderer|clean|build/report-renderer'
+  'report_renderer_archives|distclean|.cache/cartulary/report-renderer-archives'
 )

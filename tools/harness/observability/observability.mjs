@@ -48,7 +48,7 @@ function immutableFacts(value, seen = new WeakMap()) {
       get size() { return entries.size; }, get: (key) => entries.get(key), has: (key) => entries.has(key),
       keys: () => entries.keys(), values: () => entries.values(), entries: () => entries.entries(),
       [Symbol.iterator]: () => entries[Symbol.iterator](),
-      forEach: (callback, receiver) => entries.forEach((item, key) => callback.call(receiver, item, key, view)),
+      forEach: (callback, receiver) => entries.forEach((item, key) => { callback.call(receiver, item, key, view); }),
     };
     seen.set(value, view);
     for (const [key, item] of value) entries.set(key, immutableFacts(item, seen));

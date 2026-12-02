@@ -484,8 +484,8 @@ func Read(handle ${type}){${call}}`)];
   });
   test("closed templates: comment and quoted placeholders fail before SQL classification",()=>{
     const prefix='package p\nimport shape "github.com/JochiRaider/cartulary/internal/platform/sqlshape"\nimport "github.com/jackc/pgx/v5"\n';
-    for (const constructor of ['Format','Command']) for(const template of ['SELECT 1 FROM artifacts /* %s */','SELECT 1 -- %s','SELECT "%s" FROM artifacts',"SELECT E'%s' FROM artifacts",'SELECT $$%s$$','SELECT prefix%s','SELECT %ssuffix']) {
-      assert.throws(()=>sqlStatements(prefix+`func Read(tx pgx.Tx){q:=shape.${constructor}(${JSON.stringify(template)},shape.Quote(input));_=q}`),/unresolved SQL construction/);
+    for (const builder of ['Format','Command']) for(const template of ['SELECT 1 FROM artifacts /* %s */','SELECT 1 -- %s','SELECT "%s" FROM artifacts',"SELECT E'%s' FROM artifacts",'SELECT $$%s$$','SELECT prefix%s','SELECT %ssuffix']) {
+      assert.throws(()=>sqlStatements(prefix+`func Read(tx pgx.Tx){q:=shape.${builder}(${JSON.stringify(template)},shape.Quote(input));_=q}`),/unresolved SQL construction/);
     }
     assert.doesNotThrow(()=>sqlStatements(prefix+`func Read(tx pgx.Tx){q:=shape.Literal("SELECT '%s /* */' FROM artifacts");_=q}`));
   });

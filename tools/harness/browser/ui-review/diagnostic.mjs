@@ -1,4 +1,4 @@
-import { openSync, closeSync, constants, readFileSync, readdirSync, lstatSync } from "node:fs";
+import { openSync, closeSync, constants, readdirSync, lstatSync } from "node:fs";
 import { spawn } from "../../workspace/child-process.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";

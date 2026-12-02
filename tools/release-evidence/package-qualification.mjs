@@ -8,6 +8,7 @@ import { createLaunchContext } from "../harness/runtime/launch-context.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { runPrivateCapturedProcess } from "../harness/runtime/private-child-process.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
+import { beginStage, stageAsync } from "../harness/runtime/unit-execution-record.mjs";
 import { packageReceiptRoot, packageRunContext, readPackageReceipt } from "./package-identity.mjs";
 import { reservePackageDeployment } from "./package-qualification-allocation.mjs";
 
@@ -47,7 +48,11 @@ export async function qualifyPackage(mode, { environment = process.env, workflow
  let allocation, result, primary, launch, diagnostic, settled = true;
  const artifactDirectory = path.join(runRoot, selected.target, "artifacts");
  try {
+  // The qualification's stages go to the unit's execution record (G160); the
+  // scenario script adds its own inside the scenario stage.
+  const reserved = beginStage("reserve deployment");
   allocation = reservePackageDeployment({ runtime, repoRoot, runRoot, environment, helperImage: receipt.images.find(value => value.role === "postgres").id });
+  reserved();
   const installation = path.join(allocation.workspace, "installation"), temporary = path.join(allocation.workspace, "tmp");
   mkdirSync(installation, { mode: 0o700 }); mkdirSync(temporary, { mode: 0o700 });
   mkdirSync(artifactDirectory, { recursive: true, mode: 0o700 });
@@ -58,10 +63,10 @@ export async function qualifyPackage(mode, { environment = process.env, workflow
   launch = createLaunchContext({ repoRoot, environment: env });
   diagnostic = launch.identity.command_id ? createCommandFailureContext({ repoRoot, environment: env, launch }) : null;
   settled = false;
-  result = await runPrivateCapturedProcess("bash", [path.join(workflowRoot, "tools/release-evidence", selected.script)], {
+  result = await stageAsync("scenario", () => runPrivateCapturedProcess("bash", [path.join(workflowRoot, "tools/release-evidence", selected.script)], {
     repoRoot, runRoot, cwd: repoRoot, env: { ...env, ...diagnostic?.environment }, launch, dependencies: allocation.dependencies, signal: cancellation.signal,
     captureLimitBytes: 16 * 1024 * 1024, tailBytes: 64 * 1024,
-   });
+   }));
   settled = true;
   if (cancellation.signal.aborted || result.signal) throw new CommandFailure("package qualification interrupted", { failure_class: "interrupted", failure_reason: "cancelled_or_interrupted" });
   const childFailure = diagnostic?.read();
@@ -78,7 +83,11 @@ export async function qualifyPackage(mode, { environment = process.env, workflow
   // its physical child settled. Preserve its dependency edges for native recovery.
   // Native recovery must retire it before any deployment or workspace disposal.
   if (allocation) {
-   if (settled) failures.push(...await allocation.releaseAll());
+   if (settled) {
+    const released = beginStage("release deployment");
+    failures.push(...await allocation.releaseAll());
+    released();
+   }
    else failures.push(cleanupFailure(new Error("workload settlement unresolved")));
    try {
     atomicLocalFile(path.join(artifactDirectory, "cleanup.json"), JSON.stringify({ cleanup: failures.length ? "failed" : "passed", failed_steps: failures.map(value => value.cleanup_step ?? "workload") }) + "\n");

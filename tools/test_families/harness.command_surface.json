@@ -829,10 +829,12 @@
           "TestPlaywrightReuseNeedsItsProof",
           "TestProduceSealsReusesAndPublishesViews",
           "TestPublishRefusesUnverifiedBytes",
+          "TestRecordWorkAppendsToTheUnitRecord",
           "TestRegisteredProducersPlan",
           "TestReleaseInventoryGenerates",
           "TestReportRendererGetsItsLauncherFromTheStore",
           "TestShellCheckArchiveIsVerified",
+          "TestSystemPackagesAreAcquiredByDigest",
           "TestTestServiceImagesReuseNeedsEveryImage",
           "TestWebBundleKey"
         ]
@@ -1116,7 +1118,9 @@
           "TestRuntimeRequiredPublication",
           "TestRuntimeReservationCoversResidents",
           "TestRuntimeResidentHeldWaits",
+          "TestRuntimeRunEnvironment",
           "TestRuntimeServiceStartups",
+          "TestRuntimeUnitExecution",
           "TestRuntimeUnitInputEnvironment"
         ]
       },

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
-	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
-	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/s3contract"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
@@ -76,9 +76,9 @@ func (p ProductionOptions) startupCleanupLease(lease string, env map[string]stri
 		if a.Labels[leaseproof.LabelSuiteID] != d.Binding.SuiteID || a.Labels[leaseproof.LabelRunID] != d.Binding.RunID || a.Labels[leaseproof.LabelService] != a.Service || a.Labels[leaseproof.LabelManaged] != leaseproof.ManagedValue {
 			return nil, harnesssession.ErrUnresolved
 		}
-		image := pgtest.ContainerImage()
+		image := pgcontract.Image()
 		if a.Service == suiteservices.ServiceObjectStore {
-			image = s3test.ContainerImage()
+			image = s3contract.Image()
 		}
 		proof.Resources = append(proof.Resources, leaseproof.LeaseResource{Kind: "container", Service: a.Service, ContainerID: a.ContainerID, Image: image, Labels: a.Labels})
 	}

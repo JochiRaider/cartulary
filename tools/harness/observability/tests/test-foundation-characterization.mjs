@@ -19,8 +19,6 @@ import Ajv2020 from "ajv/dist/2020.js";
 import { createRuntime } from "../../runtime/session-client.mjs";
 import { createLaunchContext, readLaunchContext } from "../../runtime/launch-context.mjs";
 import { openExecutionChannel } from "../../test-support/execution-channel-fixture.mjs";
-import { readExecutionIndex } from "../execution-reader.mjs";
-import { instrumentationPolicy } from "../instrumentation-policy.mjs";
 import { activityTiming, beginActivity } from "../../runtime/local-activity.mjs";
 import validateHarnessResourceSample from "../../contract/generated/schema-validators/validateCartularyHarnessResourceSample.cjs";
 import validateHarnessFixtureLease from "../../contract/generated/schema-validators/validateCartularyHarnessFixtureLease.cjs";
@@ -69,9 +67,6 @@ test("neutral launch records retain packed parentage, unlaunched failure and one
   const runRoot = temporary(t), runID = path.basename(runRoot);
   const runtime = createRuntime({ repoRoot, runRoot, runID });
   t.after(() => runtime.close());
-  const digest = `sha256:${"a".repeat(64)}`;
-  const { policy, digest: policyDigest } = instrumentationPolicy();
-  const manifest = { run_id: runID, source_digest: digest, graph_digest: digest, instrumentation: { mode: "basic", policy_digest: policyDigest } };
   const session = openExecutionChannel(runtime);
   const environment = { CARTULARY_TEST_RESULTS_DIR: path.dirname(runRoot), CARTULARY_TEST_RUN_ID: runID,
     CARTULARY_HARNESS_SUITE_RUNTIME_ROOT: runtime.root, CARTULARY_HARNESS_SUITE_RUNTIME_LEASE_ID: runtime.leaseID,

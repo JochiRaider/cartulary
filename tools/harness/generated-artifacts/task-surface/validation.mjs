@@ -1,10 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { hasMakeNodeTool } from "../../command-surface/make-node-tools.mjs";
-import { collectExplicitSummaryProjectionErrors, loadSummaryTopologyContext, resolveSummaryGroups } from "../../execution/summary-topology.mjs";
-import {
-  canonicalInternalMakeValues, compactHelpEntries, harnessCheckEntries, helpTiers, makeRecipeEntries, nonCanonicalPublicMakeVariables, readJSON, repoRoot, requiredRecipeBackingScripts, restrictedInternalMakeVariables, sequenceDefinition, summaryEntryMap, targetEntries, targetEntryMap, taskSurfaceSchemaID,
-} from "./model.mjs";
+import { collectExplicitSummaryProjectionErrors, loadSummaryTopologyContext } from "../../execution/summary-topology.mjs";
+import { makeRecipeEntries, repoRoot, requiredRecipeBackingScripts, taskSurfaceSchemaID } from "./model.mjs";
 import {
   validateCompactHelp,
   validateHarnessTiers,
@@ -161,19 +158,8 @@ const artifactPolicyNoneOutputClasses = new Set([
   "interactive_raw",
   "machine_stdout_json",
 ]);
-const compactHelpMaxEntries = 12;
-const helpTargetColumnWidth = 30;
-const helpDescriptionIndent = " ".repeat(
-  2 + "make ".length + helpTargetColumnWidth + 1,
-);
-const makeVariablePattern = /^[A-Z][A-Z0-9_]*$/;
-const makeTargetPattern = /^[A-Za-z0-9_.-]+$/;
 const commandIDPattern = /^cartulary\.harness\.command\.[a-z][a-z0-9_]*\.v[1-9][0-9]*$/;
 const ownerSectionPattern = /^Section (?:[1-9]|1[0-9])(?:\.[0-9]+)?$/;
-const makePrerequisitePattern = /^[A-Za-z0-9_.$()/:,/-]+$/;
-const makeValuePattern = /^[A-Za-z0-9_.$()/:,;="' -]+$/;
-const makeTokenPattern = /^[A-Za-z0-9_.$()/:,="./ -]+$/;
-const repoJSONPathPattern = /^[A-Za-z0-9_./-]+\.json$/;
 
 
 export function validateTaskSurfaceManifest(manifest, manifestPath) {
@@ -345,7 +331,7 @@ export function collectTaskSurfaceManifestErrors(manifest, options = {}) {
       for (const [index, targetName] of observabilityPolicy.required_targets.entries()) {
         const label = `observability_policy.required_targets[${index + 1}]`;
         const target = targets.get(targetName);
-        if (!target || target.target_class !== "public") errors.push(`${label} must name a public target`);
+        if (target?.target_class !== "public") errors.push(`${label} must name a public target`);
         if (requiredObservabilityTargets.has(targetName)) errors.push(`observability_policy contains duplicate required target ${targetName}`);
         requiredObservabilityTargets.add(targetName);
         const recipe = manifest.make_recipes?.[targetName];
@@ -374,7 +360,7 @@ export function collectTaskSurfaceManifestErrors(manifest, options = {}) {
           continue;
         }
         const target = targets.get(entry.target);
-        if (!target || target.target_class !== "public") {
+        if (target?.target_class !== "public") {
           errors.push(`${label}.target must name a public target`);
         }
         if (localTargets.has(entry.target)) {

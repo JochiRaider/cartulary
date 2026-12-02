@@ -140,9 +140,9 @@ function applyMutation(value, current) {
 
 function assertAllObjectSchemasClosed(value, label) {
   if (Array.isArray(value)) {
-    value.forEach((entry, index) =>
-      assertAllObjectSchemasClosed(entry, `${label}[${index}]`),
-    );
+    value.forEach((entry, index) => {
+      assertAllObjectSchemasClosed(entry, `${label}[${index}]`);
+    });
     return;
   }
   if (!value || typeof value !== "object") return;

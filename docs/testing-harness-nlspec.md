@@ -87,6 +87,8 @@ Verified by: TH-HARNESS-AC-001, TH-HARNESS-AC-004, TH-HARNESS-AC-005
 **TH-HARNESS-REQ-004**
 Generated files under `internal/gen/**`, `packages/protocol-ts/src/generated/**`, `packages/ui-contracts/src/generated/**`, generated task/schedule artifacts, and generated Make includes are downstream generated artifacts. They MUST NOT be hand-edited and MUST NOT become behavior owners unless a later adopted NLSpec explicitly promotes one of them. `tools/task_surface_owner.json` is the authored machine owner for task metadata and Make binding profiles; `tools/task_surface_manifest.json` and generated Make includes are projections of that owner. `tools/execution_topology_manifest.json` owns execution topology and the closed runtime and resource profile registries only; fixture capabilities are owned by the v3 family schema and broker contract. It MUST NOT embed a second task-surface or test-catalog owner.
 
+The generated-artifact policy (`tools/generated_artifact_policy.json`) decides which files are generated, by path: its generated roots and its generated files. A check that applies to authored sources only takes its file set from that policy and MUST NOT classify a file by reading it; the Go format check lists authored Go files through the policy (amended 2026-11-30, G132). A Go file that carries the generated-code marker in its header and that the policy does not cover MUST fail the generated-artifact policy check, so the path rule and the marker cannot disagree.
+
 Make-owned generation MUST render generated harness state into one private
 scratch transaction, validate it there, compare it once, and publish it
 atomically only for a refresh operation. A generated renderer MUST NOT create
@@ -466,11 +468,24 @@ highest-ranked such unit waits in host admission, where queue priority and
 pressure retirement of idle residents apply, and the others wait by rank. A unit whose request the ledger refuses to
 evaluate goes to its own waiting admission, which admits it or fails that
 unit alone; the graph never fails for one unit's request. A cache lookup
-precedes the ledger, so a reused result never reaches host admission. When none of the graph's units runs, its
+precedes the ledger, so a reused result never reaches host admission. The
+lookup runs outside the scheduler's decision loop (amended 2026-12-01, G155):
+each decision starts lookups for its ready units in rank order, at most four
+at once (an authored bound, not a host fact), the loop keeps receiving its
+workers' reports, and it decides again when a result arrives. A decision ends
+at the first unit whose lookup is unsettled, so the bound sets how long that
+wait is and never lets a unit pass one that outranks it. A reused result is
+applied when it arrives: it takes no capacity, and a unit whose lookup is in
+flight is not cancelled before its result is known. A lookup publishes only
+when it settles its unit: for a unit that still runs some items it publishes
+nothing, and that unit's worker replays its valid items, as a second
+`cache_lookup` phase, once the unit is admitted; a refused replay leaves the
+unit to run every item. The loop itself reads no cache record and proves no
+file. When none of the graph's units runs, its
 top-ranked fitting unit waits in host admission itself, with pressure
 retirement and unsatisfiability detection, because it then holds nothing
 another unit of the graph could use. The scheduler decides again when a unit
-completes and whenever the ledger changes.
+completes, when a lookup settles and whenever the ledger changes.
 
 One monotonic time snapshot MUST serve each admission decision. Dispatch count
 MUST NOT increase waiting age. Warm fixture affinity MUST NOT precede effective
@@ -482,7 +497,7 @@ The authored graph, qualified cost model, capability snapshot, and capacity
 override declaration MUST determine admission reproducibly. Live self-tuning is
 outside v3. A scheduler family, shell loop, or nested Make invocation MUST NOT
 encode a second scheduling policy.
-Verified by: TH-HARNESS-AC-084, TH-HARNESS-AC-170, TH-HARNESS-AC-175, TH-HARNESS-AC-176, TH-HARNESS-AC-179, TH-HARNESS-AC-180
+Verified by: TH-HARNESS-AC-084, TH-HARNESS-AC-170, TH-HARNESS-AC-175, TH-HARNESS-AC-176, TH-HARNESS-AC-179, TH-HARNESS-AC-180, TH-HARNESS-AC-222
 
 **TH-HARNESS-REQ-803**
 Physical allocations MUST retain resident capacity until exact cleanup proves
@@ -1529,13 +1544,21 @@ A unit's result may be reused when all four hold:
   G35, and 2026-11-30, G114). Its unit-aware key then
   adds the client packages of each service it uses and the digest of the
   migrated template its databases are cloned from (amended 2026-11-30,
-  G133). A client observes a service through its client packages: the
-  image pin, the provisioning digest and the lease protocol. The test
-  services take everything a client observes from those packages, so the
-  services' own implementation is in no client's key; a source check holds
-  them to it (they state no SQL statement and no container image), and
-  their own rows run when they change. A unit that uses only PostgreSQL
-  does not hold the object store's client packages.
+  G133). A service's test support has three roles, each a package (amended
+  2026-12-01, G133): a **contract**, which declares every value that decides
+  what a client can observe (the image, the server's configuration, logins,
+  and for PostgreSQL every provisioning statement and the provisioning
+  digest, computed over all of its declared values); a **client**, which
+  tests use and which imports the contract; and a **service** package, which
+  starts the service and hands it to a client through the binding the suite
+  publishes. Imports run from contract to client to service to the service
+  binary, and only the service packages and the binary link the container
+  runtime. A client unit's key therefore holds the client and its contract
+  and never the service package or the binary; a source check holds those
+  to it (they state no SQL statement and no container image), a boundary
+  rule keeps the container runtime out of every other test-support package,
+  and the service's own rows run when it changes. A unit that uses only
+  PostgreSQL does not hold the object store's client packages.
 - **It declares what a reuse replays**: its row results, reusable
   artifacts declared completely (below), or for an operation its verdict
   (amended 2026-11-30, G114). An operation that names a profile declares
@@ -1553,7 +1576,11 @@ Each fact the rule reads has one home:
 
 - **Operations.** An operation may be reused when the work-graph owner names
   its cache profile (`cache_profile`), and only then. The cache registry
-  lists no operation.
+  lists no operation. An operation names the profile that holds what it
+  reads (amended 2026-11-30, G132): a profile that keys the whole snapshot
+  is for an operation whose input is every file with some property (a kind,
+  a name, a marker, a mention) wherever it lies, listed through Git; an
+  operation that reads named trees names a profile whose roots hold them.
 - **Rows.** A row is judged by its catalog properties. A Go or Vitest row
   outside the measurement, security, visual and release classes may be
   reused when it uses no service and no fixture; a Go integration row also
@@ -1580,7 +1607,10 @@ and semantic digest whatever their policy, as stated above.
 Records are kept per item (amended 2026-11-30, G115). An item is the
 smallest result a unit's runner settles on its own: a Go row; every row of one
 Vitest file, which the runner runs once; or the whole of a unit with neither,
-such as an operation. The plan states each eligible unit's items with their
+such as an operation. An operation is one item whatever it checks (amended
+2026-11-30, G132): a tool's verdict for one file can depend on other files,
+as ShellCheck's does on the files a script sources, so no operation is keyed
+below itself. The plan states each eligible unit's items with their
 keys, and the items partition the unit's rows. A unit replays the items whose
 records are valid and runs the rest alone: a Go unit's `-run` pattern then
 selects only their tests, and a Vitest unit's runner receives only their
@@ -1831,7 +1861,7 @@ the closure's members in the order of its indices. No origin is part of a key.
 | `module_files` | Module root | A Go module's manifest and checksums. |
 | `runtime_binary` | Package directory, declaration or declared input | What a built binary the unit runs is made from. |
 | `fixture_root` | The root | A fixture root a row declares. |
-| `service_path` | The path | A path every service-backed unit holds. |
+| `service_package` | Package directory | A package of a service a service-backed unit uses, by the registry's `unit_inputs.services`. |
 | `runner` | Package directory or entry module | The row runner: a Go package of it, or a Node entry module with the modules it imports. |
 | `reads_directive` | The path the directive names; `file` is the file that carries it | The path, and for a declared Node module the modules it imports. |
 | `workspace` | Workspace root | Everything beneath a frontend workspace. |
@@ -1939,7 +1969,7 @@ unresolvable. A module imported by the name of the JavaScript it compiles to
 resolves to its TypeScript source (`.mjs` to `.mts`, `.js` to `.ts`, `.cjs` to
 `.cts`) when no file has the imported name. An import without an extension
 resolves as the TypeScript bundler resolves it, to a `.ts`, `.tsx` or `.mts`
-file or a directory's index. The cache registry's `services` name each
+file or a directory's index. The cache registry's `unit_inputs.services` name each
 service's client packages, whose import closure without test files joins
 the closure of a unit using that service; a service a profile names no
 packages for fails planning. Planning estimates
@@ -2843,11 +2873,20 @@ ask Git for it. The rule lives in the pinned environment and nowhere else.
   gives it to units; the scripts state none of it again, and a script that
   runs Go refuses to start without it. How to reach the network is the
   caller's: bootstrap's module installation reads `GOPROXY`, `GOPRIVATE`,
-  `GONOPROXY`, `GONOSUMDB`, `GOINSECURE` and `GOAUTH` from the caller's own
-  `go env`, its environment file included, and passes them on; it names
-  every other setting of that file, which the pinned environment leaves
-  out. `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` reach it from the
-  environment.
+  `GONOPROXY`, `GONOSUMDB`, `GOSUMDB` (since 2026-12-01, G150), `GOINSECURE`
+  and `GOAUTH` from the caller's own `go env`, its environment file
+  included, and passes them on; it names every other setting of that file,
+  which the pinned environment leaves out. `HTTPS_PROXY`, `HTTP_PROXY` and
+  `NO_PROXY` reach it from the environment.
+- **The launcher's own command** (amended 2026-12-01, G148). The launcher
+  produces the Node runtime with one Go command, before the entry that
+  gives every later one the pinned Go environment is running. It gives that
+  command the settings of `go_environment`, read from the toolchain pins,
+  beside the pinned `GOTOOLCHAIN` and `GOFIPS140` Make exports, and the
+  caller's network settings, read the same way as bootstrap's module
+  installation reads them. It runs no Go when it cannot read every setting
+  of the table, and it names nothing it leaves out, because it starts
+  nearly every target.
 - **One exception.** The reference-pack independent-module tooling composes
   a Go environment of its own for its isolated commands.
 - **Tools that vary it on purpose.** Toolchain readiness and qualification
@@ -3240,15 +3279,18 @@ mutable pointer. The harness artifact store builds its confinement launcher,
 beside the installation directory. The build computes an input key over its
 own script and store, the launcher's store root, the renderer package's
 runtime sources without `node_modules`, tests or documentation, the lockfile,
-the Node, pnpm, bubblewrap and renderer package pins, and the host Node
-executable, Chromium headless shell directory, bubblewrap executable and
-Liberation fonts it copies. A key record also holds the seal of the root it
+the Node, pnpm, bubblewrap and renderer package pins, the pinned system
+packages (TH-HARNESS-REQ-886), and the Node executable and Chromium headless
+shell directory it copies (amended 2026-12-01, G158: the namespace tool, the
+fonts and the libraries come from the pinned packages, not from the build
+host). A key record also holds the seal of the root it
 names: a digest of every entry's path, mode, size, inode and modification and
 change times, taken when the root was sealed. When a key recorded under
 `build/report-renderer/keys` names an installation whose manifest still has
-its digest and whose root still has its seal, and every host library that
-installation copied still has its recorded digest, the build only
-republishes the receipt; otherwise it builds and records the key. An existing
+its digest and whose root still has its seal, the build only republishes
+the receipt; otherwise it builds and records the key. The key holds every
+system package's digest, so reuse compares no host library (amended
+2026-12-01, G158). An existing
 root with other files is set aside, never reused. Collection removes key
 records unused for 30 days, then installations that neither the receipt nor a
 record names once an hour has passed since they were written, and set-aside
@@ -4271,7 +4313,8 @@ recipe runs `tools/harness/command-surface/command-entry.sh` through
 Node readiness precondition, then runs
 `tools/harness/command-surface/command-entry.mjs`:
 
-- it produces the pinned Node runtime;
+- it produces the pinned Node runtime, with one Go command under the pinned
+  Go environment (Section 3.3);
 - for a target with a command-line selector or installed-only readiness, it
   requires the installed runtime instead.
 
@@ -4780,7 +4823,7 @@ Verified by: TH-HARNESS-AC-002, TH-HARNESS-AC-029
 | `explain-run`, `harness-observability-check`, `harness-otel-export`, `test-run-status` | `RESULTS_DIR` | `result_selector` | yes | make command line, environment, makefile default | none | missing required input | `invalid` | `path_token` | `result_selector` | `usage_error`, exit `2` | `value` | `argv` |
 | `test-run-status` | `AFTER_REVISION` | `positive_integer` | no | make command line, environment, makefile default | none | omitted | `omitted` | `trim` | `0..9007199254740991` | `usage_error`, exit `2` | `value` | `argv` |
 | `test-run-status` | `WAIT_SECONDS` | `positive_integer` | no | make command line, environment, makefile default | `0` | use `0` | `omitted` | `trim` | `0..30`; positive requires `AFTER_REVISION` | `usage_error`, exit `2` | `value` | `argv` |
-| `explain-run` | `DETAIL` | `enum` | no | make command line, environment, makefile default | `summary` | use `summary` | `omitted` | `trim` | `summary`, `children`, `logs`, `progress`, `accounting`, `performance`, `fixtures`, `critical-path`, `estimates`, `cache` | `usage_error`, exit `2` | `value` | `argv` |
+| `explain-run` | `DETAIL` | `enum` | no | make command line, environment, makefile default | `summary` | use `summary` | `omitted` | `trim` | `summary`, `children`, `logs`, `progress`, `accounting`, `performance`, `fixtures`, `critical-path`, `estimates`, `cache`, `execution` | `usage_error`, exit `2` | `value` | `argv` |
 | `harness-otel-export` | `HARNESS_OTLP_ENDPOINT` | `url` | yes | make command line | none | missing required input | `invalid` | `trim` | `url` | `usage_error`, exit `2` | `redacted_value` | `argv` |
 | `harness-otel-export` | `HARNESS_OTLP_HEADERS_FILE` | `path` | no | make command line | none | omitted | `omitted` | `path_token` | `path` | `usage_error`, exit `2` | `redacted_value` | `argv` |
 | `go-vulncheck` | `GOVULNCHECK_DB` | `path` | no | make command line, environment, makefile default | none | omitted | `omitted` | `path_token` | `path` | `usage_error`, exit `2` | `value` | `runtime_env` |
@@ -4814,7 +4857,8 @@ Verified by: TH-HARNESS-AC-002, TH-HARNESS-AC-029
 | `cache-impact` | `INPUT` | `path` | no | make command line | none | omitted | `invalid` | `path_token` | file of repository-relative paths, one to a line | `usage_error`, exit `2` | `value` | `argv` |
 | `cache-impact` | `RANGE` | `semantic_text` | no | make command line | none | omitted | `invalid` | `trim` | one revision or `<revision>..<revision>` | `usage_error`, exit `2` | `value` | `argv` |
 | `cache-impact` | `WINDOW` | `positive_integer` | no | make command line | none | omitted | `invalid` | `trim` | 1 to 500 product change-sets; an alternative to `INPUT` and `RANGE` | `usage_error`, exit `2` | `value` | `argv` |
-| `cache-probe` | `PROBE` | `semantic_text` | no | make command line | `all` | use `all` | `invalid` | `trim` | `all` or one registered probe ID | `usage_error`, exit `2` | `value` | `argv` |
+| `cache-probe` | `TARGET` | `enum` | no | make command line | `check` | use `check` | `invalid` | `trim` | `check`, `ci` | `usage_error`, exit `2` | `value` | `argv` |
+| `cache-probe` | `PROBE` | `semantic_text` | no | make command line | `all` | use `all` | `invalid` | `trim` | `all` or one probe ID registered for the target | `usage_error`, exit `2` | `value` | `argv` |
 | `help` | `ALL` | `exact_1_bool` | no | make command line | `false` | use `false` | `false` | `trim` | `exact_1_bool` | `usage_error`, exit `2` | `value` | `argv` |
 
 `test-slice` requires exactly one of `OWNER`, `SUITE` and `OPERATION`. `ROWS` requires
@@ -5535,8 +5579,8 @@ A schema's version is one fact, held by its registry entry and its schema
   schema's version.
 - **Harness code names schemas through them.** Harness Go, JavaScript and
   TypeScript code (`tools/harness`, the harness binaries' tools, release
-  evidence and OpenTelemetry conformance under `tools`, `internal/testutil`
-  and `scripts`) writes no registered schema ID inside a string, whole or as
+  evidence and OpenTelemetry conformance under `tools`, and
+  `internal/testutil`) writes no registered schema ID inside a string, whole or as
   part of a longer string (a schema path, a fixture document, child-process
   source); it uses the package's `ID` or the validator's `schemaID`.
   A harness shell script writes no registered ID anywhere, since shell has
@@ -5594,6 +5638,10 @@ claim publication.
 | `cartulary.harness_run_manifest.v4`             | `tools/schemas/cartulary.harness_run_manifest.v4.schema.json`             | present           | Graph runner             | Before scheduler admission.               |
 | `cartulary.harness_unit_event.v5`               | `tools/schemas/cartulary.harness_unit_event.v5.schema.json`               | present           | Graph scheduler          | Before event-stream publication.          |
 | `cartulary.harness_unit_result.v2`              | `tools/schemas/cartulary.harness_unit_result.v2.schema.json`              | present           | Graph runner             | Before unit completion is accepted.       |
+| `cartulary.harness_unit_execution.v1`           | `tools/schemas/cartulary.harness_unit_execution.v1.schema.json`           | present           | Graph runner             | When a unit's process ends.               |
+| `cartulary.harness_run_environment.v1`          | `tools/schemas/cartulary.harness_run_environment.v1.schema.json`          | present           | Graph runner             | When the graph ends.                      |
+| `cartulary.harness_execution_comparison.v1`     | `tools/schemas/cartulary.harness_execution_comparison.v1.schema.json`     | present           | `explain-run`            | Before the comparison is printed.         |
+| `cartulary.application_image_receipt.v1`        | `tools/schemas/cartulary.application_image_receipt.v1.schema.json`        | present           | Application image producer | Before the package producer reads it.   |
 | `cartulary.harness_row_result.v6`               | `tools/schemas/cartulary.harness_row_result.v6.schema.json`               | present           | Runner adapters          | Before selected-row closure.              |
 | `cartulary.harness_go_failure_diagnostic.v3` | `tools/schemas/cartulary.harness_go_failure_diagnostic.v3.schema.json` | present | Go row adapter | Before retaining independent setup and cleanup evidence. |
 | `cartulary.harness_cleanup_diagnostic.v4` | `tools/schemas/cartulary.harness_cleanup_diagnostic.v4.schema.json` | present | Native physical cleanup owner | Before forwarding safe terminal cleanup detail across adapters. |
@@ -5604,7 +5652,7 @@ claim publication.
 | `cartulary.harness_affected_set.v1`             | `tools/schemas/cartulary.harness_affected_set.v1.schema.json`             | present           | Graph diagnostics        | Before machine test-affected output.      |
 | `cartulary.harness_cache_impact.v5`             | `tools/schemas/cartulary.harness_cache_impact.v5.schema.json`             | present           | Graph diagnostics        | Before machine cache-impact output.       |
 | `cartulary.harness_reads_audit.v1`              | `tools/schemas/cartulary.harness_reads_audit.v1.schema.json`              | present           | Reads audit              | Before the audit's JSON report and its retained summary. |
-| `cartulary.harness_cache_probes.v2`             | `tools/schemas/cartulary.harness_cache_probes.v2.schema.json`             | present           | Probe registry           | Before a probe edits a file or runs a check. |
+| `cartulary.harness_cache_probes.v3`             | `tools/schemas/cartulary.harness_cache_probes.v3.schema.json`             | present           | Probe registry           | Before a probe edits a file or runs its command. |
 | `cartulary.harness_retention_policy.v1`         | `tools/schemas/cartulary.harness_retention_policy.v1.schema.json`         | present           | Cleanup                  | Before a retention plan reads its budget. |
 | `cartulary.harness_retention_report.v1`         | `tools/schemas/cartulary.harness_retention_report.v1.schema.json`         | present           | Cleanup                  | Before a retention report is rendered.    |
 | `cartulary.harness_evidence_root_manifest.v1`   | `tools/schemas/cartulary.harness_evidence_root_manifest.v1.schema.json`   | present           | Evidence audit caller    | Before canonical owner-evidence audit.    |
@@ -8387,8 +8435,8 @@ performance/resources detail MAY accept command-line-only `COMPARE_RESULTS_DIR`
 and `COMPARISON=equivalent|instrumentation`; omission of `COMPARISON` means
 `equivalent` when a comparison directory is present. A mode without a directory
 or comparison on another detail MUST fail as usage error, except that
-`DETAIL=cache` requires the directory and accepts no mode
-(TH-HARNESS-REQ-875). Both directories MUST
+`DETAIL=cache` and `DETAIL=execution` require the directory and accept no mode
+(TH-HARNESS-REQ-875, TH-HARNESS-REQ-883). Both directories MUST
 resolve to exact current-schema runs and undergo canonical validation. The
 projection MUST retain each observed wall duration and all incompatibility
 reason codes (maximum 20); it MUST omit a numeric delta by emitting null when
@@ -8785,10 +8833,11 @@ Verified by: TH-HARNESS-AC-177.
 A graph run root's top level is a closed set:
 
 - the run-level files `run-manifest.json`, `plan.json`, `unit-events.ndjson`,
-  `run-summary.json`, `retained-secret-scan.json`, `cleanup-results.json` and
-  `error-code-coverage.json`;
+  `run-summary.json`, `retained-secret-scan.json`, `cleanup-results.json`,
+  `error-code-coverage.json` and `environment.json`;
 - the run-level directories `_shared`, `diagnostics`, `rows`,
-  `target-summaries`, `unit-artifacts`, `unit-logs`, `unit-results`,
+  `target-summaries`, `unit-artifacts`, `unit-execution`, `unit-logs`,
+  `unit-results`,
   `contract-evidence` and `performance-fixtures`, and
   `harness-runtime-build`, the command entry's one producer, which builds the
   runtime before the graph exists;
@@ -10699,7 +10748,7 @@ would share a unit with.
 
 | Reason | The row | Key of its unit | Its unit |
 | --- | --- | --- | --- |
-| `whole_repository` | Reads the checkout as a whole: it plans the real repository or scans every source file. | The whole source snapshot. | Confined to the snapshot; may read Git's metadata. |
+| `whole_repository` | Takes the checkout itself as its input: it plans the real repository, or walks source trees that together are most of the checkout. A row that reads named files or trees declares them with reads directives and carries no exception (amended 2026-11-30, G132). | The whole source snapshot. | Confined to the snapshot; may read Git's metadata. |
 | `process_inspection` | Inspects processes it did not start, which the kernel refuses across Landlock domains. | The whole source snapshot. | Runs outside the boundary. |
 | `kernel_sandbox` | Builds a sandbox of its own, which the kernel refuses inside a Landlock domain. | Its narrow closure (TH-HARNESS-REQ-807). | Runs outside the boundary. |
 | `host_state` | Its outcome depends on the host or the clock. | None: its result is never reused. | Runs outside the boundary. |
@@ -10856,42 +10905,53 @@ audit calls unused is a source change like any other.
 Verified by: TH-HARNESS-AC-192, TH-HARNESS-AC-200
 
 **TH-HARNESS-REQ-879 — Everyday probes.**
-The everyday metric is what a `check` costs after one localized change
-(D55). `cache-probe` measures it the same way every time (adopted
-2026-11-29, G107), so that no one edits a product file by hand to take the
-measurement.
+The everyday metric is what a `check`, or a `ci`, costs after one localized
+change (D55). `cache-probe` measures it the same way every time (adopted
+2026-11-29, G107; for `ci` since 2026-12-01, G135), so that no one edits a
+product file by hand or runs a hand sequence to take the measurement.
 
 - **Registry.** `tools/harness_cache_probes.json`
-  (`cartulary.harness_cache_probes.v2`) names the command, `check`, and the
-  probes in order. A probe with a `path` names a tracked Go, TypeScript or
+  (`cartulary.harness_cache_probes.v3`) names the probes in order, each with
+  the commands it is measured for (`commands`: `check`, `ci` or both). A
+  probe with a `path` names a tracked Go, TypeScript or
   JavaScript file of the checkout, a language whose line comment the probe's
   line is (amended 2026-11-30, P10-10, for a web probe); a probe without one
   changes nothing. Probe IDs are distinct, and
   `warm` and `all` are reserved.
-- **Sequence.** The command runs one warm-up `check` and then one `check` for
-  each selected probe: every probe for `PROBE=all`, the default, or the one
-  named. Each is a fresh top-level invocation in normal cache mode under the
+- **Sequence.** `TARGET` names the measured command, `check` by default.
+  The command runs it once as a warm-up and then once for each selected
+  probe: every probe registered for that command for `PROBE=all`, the
+  default, or the one named, which MUST be registered for it. Each is a fresh
+  top-level invocation in normal cache mode under the
   run ID `<run ID>.<probe ID>`, with none of the command's own Make state or
   inputs, and its output goes to `<run root>/cache-probe/<probe ID>.log`.
-- **The edit.** For a probe with a file the command appends one fixed comment
-  line, after a blank line, for that probe's `check` only. The file MUST be
+- **The edit.** For a probe with a file the command appends one comment
+  line, after a blank line, for that probe's run only. The line names the
+  run (amended 2026-12-01, G147): an edit of the same bytes every time finds
+  the records an earlier probe left and measures a replay. The file MUST be
   unmodified in Git and end with a newline. Every selected file is checked
   before the first run, and a modified one is a usage error that runs
   nothing.
-- **Restoration.** The file's exact bytes are restored when its `check`
-  ends, fails or is interrupted, and the command verifies that Git again
-  holds the file unchanged. An interrupt is forwarded to the running `check`,
-  and the file is restored once that run has ended.
+- **Restoration.** The file's exact bytes are restored when its run ends,
+  fails or is interrupted, and the command verifies that Git again holds the
+  file unchanged. An interrupt is forwarded to the running command, and the
+  file is restored once that run has ended.
 - **Recovery.** The command keeps no state. A probe that was killed leaves
   exactly its comment line at the end of its file; the next invocation
-  removes it and says so. A file that holds the line beside other changes is
+  removes it, whichever run it names, and says so. A file that holds the line beside other changes is
   a usage error and is left as found.
 - **Report.** One `[CACHE-PROBE]` line for each run: the probe, the status,
   the graph wall, the cache-eligible units that ran again and how many there
-  are, the changed file and the run root. A failed or interrupted `check`
-  stops the sequence with a nonzero exit.
+  are, the changed file and the run root. A failed or interrupted run stops
+  the sequence with a nonzero exit.
+- **Consistency** (added 2026-12-01, G160). The `unchanged` probe ran the
+  command twice on one tree, so after it the command compares that run with
+  the warm-up (TH-HARNESS-REQ-883) and prints one `[CACHE-PROBE]
+  consistency` line with the units compared and those that broke
+  consistency. A unit that both runs executed, and that did other work or
+  left the band, fails the command with the comparison of those units.
 
-Verified by: TH-HARNESS-AC-198
+Verified by: TH-HARNESS-AC-198, TH-HARNESS-AC-225
 
 ### 11.7 Network Flow Fixture Materialization Lifecycle
 
@@ -13386,6 +13446,149 @@ or relabel one attempt as another source version. Retained timing diagnostics
 preserve each observation's original source, selector and execution identity.
 Verified by: TH-HARNESS-AC-066, TH-HARNESS-AC-071, TH-HARNESS-AC-081, TH-HARNESS-AC-212
 
+**TH-HARNESS-REQ-881 — Unit execution record.**
+(Added 2026-12-01, G160.) A unit's execution record says how the unit
+executed, beyond whether it passed: what each producer in it did, and how long
+each named stage of a long operation took. The runtime MUST name in each
+unit's invocation context (`CARTULARY_UNIT_EXECUTION_RECORD`) a private file
+under the run root's `unit-execution` directory, to which the unit's processes
+append facts, one JSON object a line: a producer's work (`reused`, `built` or
+`installed`, with a short reason), or a named stage's start and duration. When
+the unit's process ends the runtime MUST fold the facts into
+`unit-execution/<unit>.json` under `cartulary.harness_unit_execution.v1`, with
+each stage's offset from the unit's launch, and remove the appended file. A
+unit that recorded nothing, and a unit the cache replayed, has no record.
+
+The record is an observation. An appender MUST NOT fail its caller, and a
+process with no record file in its context records nothing. A fact that is not
+well formed, names an unknown mode or exceeds the record's bounds MUST mark
+the record incomplete and MUST NOT fail the unit.
+
+Every producer the artifact store runs and every installation MUST record its
+work, and the reporting-runtime build MUST record the check that refused
+reuse. The package producer and the package qualifications MUST record their
+stages.
+Verified by: TH-HARNESS-AC-223
+
+**TH-HARNESS-REQ-882 — Run environment record.**
+(Added 2026-12-01, G160.) A graph run MUST publish `environment.json` in its
+run root under `cartulary.harness_run_environment.v1`: the kernel release and
+distribution, the host's uptime, whether Go's temporary work was memory-backed
+and how much of that memory was free, the count and bytes of retained package
+archives and the count of retained runs, and the Docker engine's version,
+storage driver and counts of images (the application's and the seed's among
+them), volumes and build-cache entries. The run manifest's capacity snapshot
+is unchanged; this record holds what capacity does not say.
+
+The record is an observation. The runtime reads the host when the graph
+starts and asks the engine over its local socket in the background; a fact the
+engine has not answered when the graph ends is null, and an absent engine is
+null as a whole. Collecting the record MUST NOT fail or delay the run and MUST
+NOT start a process.
+Verified by: TH-HARNESS-AC-224
+
+**TH-HARNESS-REQ-883 — Execution comparison.**
+(Added 2026-12-01, G160.) The same component executes the same way on every
+run, and `explain-run DETAIL=execution COMPARE_RESULTS_DIR=<exact-run-dir>`
+names the units of one exact retained run that did not, against the run the
+directory names. It compares the units both runs registered under one unit ID
+and reports a unit for one or more of these closed reasons:
+
+| Reason | Condition |
+| --- | --- |
+| `cache` | The unit's canonical cache outcome differs between the runs. |
+| `work` | A producer in the unit's execution record (TH-HARNESS-REQ-881) has a different mode, or is recorded by one run alone. |
+| `time` | Both runs executed the unit and its duration, from `started` to its terminal event, is outside the consistency band. |
+
+The consistency band is the larger of one second and 15% of the longer
+duration (D126). Each reported unit carries both cache outcomes and durations,
+the producers whose mode differs with both reasons, and the phases and the
+stages that moved by half a second or more. The report counts the units
+compared, those only one run holds and those it leaves out, largest change
+first, and ends with the facts of the two runs' environment records
+(TH-HARNESS-REQ-882) that differ, or says that a run recorded none. It is
+advisory: it reads retained evidence, writes nothing, and gates nothing by
+itself. The directory is required and `COMPARISON` is a usage error.
+
+A unit breaks consistency when both runs executed it under one cache outcome
+and its reasons include `work` or `time`; a changed cache outcome is the
+cache's to explain (TH-HARNESS-REQ-875).
+Verified by: TH-HARNESS-AC-225
+
+**TH-HARNESS-REQ-884 — Application image producer.**
+(Added 2026-12-01, G156, G157.) The application image is a function of its
+inputs: the image file, the three binaries, the reporting-runtime
+installation and the build's fixed options. The build MUST attach no
+attestation, pass one fixed build epoch and have the exporter rewrite every
+timestamp to it, so that two builds of one context give one image ID whether
+or not a layer was cached. The image file copies the reporting runtime before
+the binaries, so a changed binary rebuilds no larger layer.
+
+The image has its own producer and unit, `harness.build_application_image`.
+It keys the image on its inputs and records the image those inputs gave in
+`.cartulary/release-artifacts/application-image.json`
+(`cartulary.application_image_receipt.v1`). When the receipt holds the current
+key and the engine holds that image, the producer builds nothing; otherwise it
+builds, tags the image immutably by its ID and writes the receipt. It records
+which it did, and why, in its execution record (TH-HARNESS-REQ-881). The
+build tag is the one resource it reserves.
+
+The package producer builds nothing. It packages the image the receipt names,
+refuses a receipt whose key its inputs do not give before it reserves
+anything, and saves the image by the tag derived from its ID, so the archive
+follows from the ID. It asks a registry for a companion image only when the
+engine does not hold it.
+Verified by: TH-HARNESS-AC-226
+
+**TH-HARNESS-REQ-885 — Stores bound themselves.**
+(Added 2026-12-01, G159.) A store the harness writes and that grows with use
+MUST have an owner that bounds it, and the owner is the producer that writes
+it. A collector MUST remove only what its owner recorded, or what bears the
+store's own names inside the store's own directory. It MUST NOT remove by a
+pattern another owner's objects can match, and MUST NOT prune an engine as a
+whole.
+
+- The image producer keeps the images of its last three sets of inputs, which
+  its receipt lists newest first, and removes the tag it drops.
+- The package producer keeps the archive it publishes, the newest three, and
+  every archive that the package receipt of a retained run names; it removes
+  the rest when it publishes.
+- A container that the package producer or a package qualification creates is
+  removed with its anonymous volumes.
+- The unit cache removes a record that no lookup has found valid for 30 days,
+  and a staging or quarantine directory as old. It looks at the store at most
+  once a day and removes at most 256 entries at a time.
+- Seed images (the newest three), the artifact store and the reporting-runtime
+  installations already collect under their own clauses.
+
+Retained results stay under `test-results-prune`
+(TH-HARNESS-REQ-508), which a person runs.
+Verified by: TH-HARNESS-AC-227
+
+**TH-HARNESS-REQ-886 — The reporting runtime's system files.**
+(Added 2026-12-01, G158, D123.) The namespace tool, the fonts, the loader and
+the shared libraries of the isolated reporting runtime MUST come from
+distribution packages pinned in `tools/toolchain_pins.json`
+(`reporting_runtime_system`): one snapshot date of the distribution's archive
+and, for each package, its version, its path in that archive, its size and
+its SHA-256. The build MUST NOT take any of them from the build host, so a
+host package upgrade neither changes an installation nor makes one.
+
+- The report renderer producer acquires each pinned archive from its URL
+  under the snapshot date into the workspace layout's
+  `report_renderer_archives`, and keeps an archive only when it has the
+  pinned digest. An archive that is present with that digest is not
+  requested again.
+- The build verifies each archive again, extracts the packages without
+  installing them, and resolves every file it copies inside the extracted
+  tree. A link that leaves the tree, a library that an ELF file of the
+  installation names and no pinned package holds, and a pinned package from
+  which nothing is copied are errors.
+- The build's input key holds the pin.
+
+A newer set of builds is a change of the pin, reviewed like any other.
+Verified by: TH-HARNESS-AC-228
+
 
 ### 16.1 UI review evidence boundary
 
@@ -13653,7 +13856,7 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-171 | REQ-872 | Go units over passing, failing, skipped and missing tests; typed setup and cleanup markers, split, interleaved, truncated, oversized, conflicting and malformed; an event line over 1 MiB; a race context, a shuffle seed and an independent-module package; an unregistered module package; a relative machine cache path; a nonzero exit with every row passed; Vitest, shell and browser-group units launched over a stand-in Node binary, and a binding without a selection; row-runner input that is empty, malformed, mixed, duplicated or of another runner | Each unit's command is the exact `go test` invocation; every binding carries its row's selection, a Playwright binding with its project, file and scenarios; the JavaScript row runner's and a browser group's command names no row and its standard input is its unit's bindings; the runner refuses any argument and any other input as a usage error; rows settle by the adapter's rules and publish as schema-valid results; the unit passes exactly when its rows pass; failure detail and `[FAIL]` lines reach the error log; a passing unit retains no standard output; the master key reaches only the repository's own module; durations are written under basic diagnostics | A broadened `-run`, a missing `-race`, `-shuffle` or `-C`, a row settled from an over-bound stream, a malformed marker attributed, a unit outcome that disagrees with its rows, a module receiving the test key, a row runner that loads the catalog, or a row named on a runner's command line fails. |
 | TH-HARNESS-AC-172 | REQ-807 | Go integration rows owning their PostgreSQL generation, a shared-generation transaction, a migration scratch database or an object-store namespace, process-exclusive or not (amended 2026-11-30, G114); measurement, security, visual and release rows, managed processes and service-backed Vitest rows; a changed migration and a changed service image pin; a release `ci` root with the cache on | The owned-fixture rows are cacheable and their keys hold their services' client packages and the migrated template digest; the other rows stay uncached; a migration change and an image pin change each change the keys; release evidence refuses the cached `ci` root | A shared fixture row reused, a key that ignores a migration or image change, or a release `ci` accepted with the cache on fails. |
 | TH-HARNESS-AC-173 | REQ-807 | Go and Vitest units; a change to a runner package or module, to a Node module a Go closure names by a literal path, to an unrelated harness module and to the planning estimates; a computed import inside and outside the declared externals | A Go key holds its packages' closure, the Go runner's package closure and every named repository file with a named module's closure; a Vitest key holds its workspaces and the JavaScript runner's module closure; only changes inside a closure change a key; an undeclared computed import selects the broad closure | A key unchanged by a change inside its closure, a key changed by an unrelated harness module or by the estimates, or an incomplete closure used instead of the broad one fails. |
-| TH-HARNESS-AC-174 | REQ-060 | Two renderer builds with unchanged inputs; a changed renderer source, lockfile or host library; a tampered installation root or a changed mode in it; a record without a seal; unnamed, recorded and stale installations at collection; `--no-cache` and `--force` | The second unchanged build only republishes the receipt; any changed input or copied library rebuilds and records a new key, and a root that lost its seal is never reused; collection keeps what the receipt or a recent record names; the disable flag neither reads nor records keys and the force flag rebuilds | A reused installation after an input change, a reuse that skips the integrity check, or a recorded key under the disable flag fails. |
+| TH-HARNESS-AC-174 | REQ-060 | Two renderer builds with unchanged inputs; a changed renderer source, lockfile or system package pin; a tampered installation root or a changed mode in it; a record without a seal; unnamed, recorded and stale installations at collection; `--no-cache` and `--force` | The second unchanged build only republishes the receipt; any changed input rebuilds and records a new key, and a root that lost its seal is never reused; collection keeps what the receipt or a recent record names; the disable flag neither reads nor records keys and the force flag rebuilds | A reused installation after an input change, a reuse that skips the integrity check, or a recorded key under the disable flag fails. |
 | TH-HARNESS-AC-175 | REQ-802, REQ-803 | A graph of ready units whose claims and residents exceed the ledger, a cached unit, another owner's older waiting request and exclusive fence, a ledger change by another process, and a graph with no running unit | The scheduler admits only units the ledger view grants with every claim and resident together; a denied unit holds no token and names its deficits or `host_admission`; a cached unit never reaches the ledger; waiters wake on a ledger change; with nothing running the top-ranked fitting unit waits in host admission; PostgreSQL work and generations are each charged once | A token held by a denied unit, a partial grant, a cache hit admitted, a waiter that only polls, or a generation charged twice fails. |
 | TH-HARNESS-AC-176 | REQ-802 | A ready high-ranked unit the ledger denies and lower-ranked units that do and do not claim the resources it lacks | Lower-ranked units claiming none of the reserved resources are admitted; one claiming a reserved resource waits; the high-ranked unit is admitted when its resources free | A backfill that takes a reserved resource or a reservation that blocks unrelated work fails. |
 | TH-HARNESS-AC-179 | REQ-802 | A not-yet-eligible high-ranked unit whose need is running; a long and a short lower-ranked candidate; the same with the need beyond 60 s; two imminent units that cannot both fit | The long candidate waits until the imminent unit starts; the short one is admitted; nothing is reserved beyond the horizon; only the imminent unit that can fit reserves; a candidate that outranks the imminent units is never held | A long candidate admitted ahead of imminent work it would block, a reservation beyond 60 s or beyond capacity, or a hold on work that ends in time fails. |
@@ -13682,7 +13885,7 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-200 | REQ-875, REQ-807 | Fixture plans with an eligible unit that holds a shared file through one directive and another that holds it through two contributors, a product-owned and a harness-owned unit, a product unit that holds files through each owned origin and through a directive, its runner and an imported package another owner selects, a unit that is never reused, a fresh candidate operation and a Go unit's two rows; change-sets through a row's file, the shared file, a harness-only file and an outside path; a fixture history whose newest commit reaches only the harness's unit; a window past the history and an empty window; the real repository's `check` plan in normal cache mode | Each change-set's class, reach and longest unit (a change-set is `product` only through a file held through an owned origin, so a file read through a directive, run as the runner or imported from another owner's package is the harness's), each origin's exclusive cost, and each candidate kind's re-run and today's work are as stated, and the class counts add up to the change-sets; a window reads back to the last product change-sets oldest first and reports when the history ran out; in the real repository every candidate row and file holds nothing its unit's closure lacks, most Vitest files hold under a quarter of it, and each directive's exclusive cost equals what a planner that leaves the directive out spares | A class taken from paths, an exclusive cost that counts a unit another contributor still holds, a candidate wider than its unit, a window that stops before its product count or misorders its commits, or an analysis that does not reproduce the plan's closures fails. |
 | TH-HARNESS-AC-201 | Section 8 schema registry | A registry with two versions of one family; the repository registry generated; harness Go and JavaScript fixtures that write a registered ID whole, inside a raw or template string and inside a schema path, one in a comment, one in a regular expression, one in a generated path and one in a nested Go module; a harness shell script that writes an ID in a comment and in a string, and one that asks `cartulary_schema_id`; test modules that build one family by hand in two modules and a builder module, a nested literal, a literal whose `schema_id` is data and a production writer; the repository's harness code; a trial bump of the run-manifest schema | Generation refuses the second version; each registered schema has a Go package named for its family whose `ID` is its current ID and a validator module named for its family whose `schemaID` is its current ID; the check names each string that holds an ID, and each shell line that holds one, by file and line and nothing else, and each import of the removed facade and each registry call on an imported validator's own `schemaID`, directly or through a constant, while a call on a document's own `schema_id` passes; the family built in more than one test module is named with its modules, and the writer and the data literal are not; the repository passes; the trial bump changes the schema, its registry entry, the schemas that refer to it, and generated outputs, and no harness code | A second registered version, a generated name that carries a version, an ID in a harness string that passes the check, or a bump that needs a harness code edit fails. |
 | TH-HARNESS-AC-202 | Section 5.3 input types | The owner's input type table; one case table of accepted and refused values for every type, with canonical forms; a type added to the owner alone; a type no table declares; owner tables with an unknown kind, a missing parameter and a lookaround pattern | The JavaScript contract and the Go planner accept and refuse the same values with the same canonical forms; both interpret the added type by its kind and refuse the undeclared one; generation refuses each malformed table | An interpreter that names a type, two layers that disagree on a value, or a malformed table that generates fails. |
-| TH-HARNESS-AC-203 | Section 3.3 pinned Go environment | Every row of the repository compiled with its operations, services and finalizers; a race unit; the toolchain pins rendered for Make; a step command under a caller with its own `GOFLAGS`, `GOWORK`, `CGO_ENABLED` and `GOENV`; bootstrap's Go module installation with a fake Go under a caller whose environment file sets `GOPROXY`, `GOPRIVATE` and `GOFLAGS`, and without the pinned environment | Every unit that runs a command starts with each pinned Go variable, a race unit with cgo enabled; Make reads every pin from the generated include, and generation reproduces it; the step's child starts with each pinned value; the installation runs Go with the file's proxy and private modules and the pinned flags, names `GOFLAGS` as left out, and refuses to start unpinned | A unit or a direct entry that starts without a pinned variable, a race unit without cgo, a pin stated in the Makefile or a script, a caller's network setting that does not reach the installation, or another setting of the caller's file that does fails. |
+| TH-HARNESS-AC-203 | Section 3.3 pinned Go environment | Every row of the repository compiled with its operations, services and finalizers; a race unit; the toolchain pins rendered for Make; a step command under a caller with its own `GOFLAGS`, `GOWORK`, `CGO_ENABLED` and `GOENV`; bootstrap's Go module installation with a fake Go under a caller whose environment file sets `GOPROXY`, `GOPRIVATE` and `GOFLAGS`, and without the pinned environment; the launcher's Node producer with a fake Go under a caller with its own Go settings and environment file, and with a `go_environment` it cannot read whole | Every unit that runs a command starts with each pinned Go variable, a race unit with cgo enabled; Make reads every pin from the generated include, and generation reproduces it; the step's child starts with each pinned value; the installation runs Go with the file's proxy and private modules and the pinned flags, names `GOFLAGS` as left out, and refuses to start unpinned; the producer starts with each pinned value and the file's proxy and private modules, and the launcher runs no Go on an unreadable table | A unit, a direct entry or the launcher's Go command that starts without a pinned variable, a race unit without cgo, a pin stated in the Makefile or a script, a caller's network setting that does not reach the installation, or another setting of the caller's file that does fails. |
 | TH-HARNESS-AC-204 | REQ-807, REQ-060, REQ-876 | The repository's owner, cache registry and catalog; the `check` and `ci` plans in normal cache mode before and after the cutover; fixture inputs with an operation that names a profile and publishes fresh evidence, a profile no operation names and no runner binds, an unknown and an unregistered profile, two profiles that key one runner, a reuse exception of an unknown reason and one on a shell row, and a `host_state` row | Each fact the rule reads is stated in one file: an operation's profile only in the owner, a profile's holdings only in the registry, a row's exception only in the catalog; the eligible units of `check` and `ci` are the same before and after; each malformed declaration fails planning with a configuration error naming the unit or profile before any unit starts; the `host_state` row's unit has policy `none`, runs alone and runs outside the read boundary | A declaration that plans and is then silently not reused, a fact stated in two files, a dead profile, or an eligibility change from the cutover fails. |
 | TH-HARNESS-AC-205 | REQ-807, REQ-876 | Operations that name a `broad` and a `snapshot` profile and declare nothing but their verdict; a `whole_repository` row; the repository's `check` plan in normal cache mode; a changed file beneath a broad profile's roots and one outside them; a migration row whose test embeds its migrations and imports the test support that pins the PostgreSQL image, with a migration, the image pin and an unrelated file changed in turn; each newly reusable operation and row run in cold mode | Each operation is eligible and replays its verdict; the `snapshot` operation and the row are keyed on the whole snapshot, recorded as `snapshot`, and only they may read Git's metadata; the broad operation's key changes with a file beneath its roots and not with one outside; the migration row's key changes with the migration and with the image pin and not with the unrelated file; in `check` no unit is recorded as `broad_fallback`; every newly reusable unit passes confined | A verdict-only operation refused, a migration row reused across a changed migration or image, a whole-snapshot key recorded as a fallback, Git readable by another unit, or a newly reusable unit that fails confined fails. |
 | TH-HARNESS-AC-206 | REQ-807 | A source snapshot in which a file goes from untracked to tracked with its bytes unchanged, and one in which documentation is staged; a `snapshot` operation, a `broad` operation and a Go unit planned under two indexes; an operation whose execution names a tool path and flags, planned under changed values of each, of the Node runtime, of a name no command takes and of a name the unit sets itself; a whole-snapshot cache fact at the runtime when Git begins tracking a file during the run; the runtime's launch environment beside the planner's derivation | The snapshot's index changes with the newly tracked file and not with staged documentation; only the whole-snapshot key changes with the index; a named tool path or flags change only that operation's key, the Node runtime changes every unit Node runs and no Go unit, and the other two change nothing; the runtime neither reuses nor records the whole-snapshot result under the changed index; units launch from the environment the planner keys | A whole-snapshot key unchanged by a newly tracked file, a key that ignores a named tool path or flag value, a result reused or recorded under an index the plan does not hold, or a launch environment other than the keyed one fails. |
@@ -13697,6 +13900,17 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-215 | REQ-807 | Planner fixture units using PostgreSQL, and PostgreSQL and the object store; a change to the object store's client package, the service binary, a protocol package both clients import and the migration template; a service the profile names no packages for; the repository's service binary and a planted file stating a statement and an image | The PostgreSQL unit holds its client package and the protocol, not the object store's client, the client's tests or the binary; the object-store change re-keys only the unit using it, the binary change re-keys neither, the protocol and migration changes re-key both; the unregistered service fails planning; the binary states no SQL statement or image and the planted file's two are found | A unit keyed on a service it does not use or on the binary, a client change that keeps a client's key, or a statement or image the check misses fails. |
 | TH-HARNESS-AC-216 | REQ-807, REQ-872 | The repository's `ci` planned; a browser group launched over a stand-in Node binary; the batch manifest's partitions with their catalog rows and with those rows' bindings; bindings of another project or spec file, malformed or duplicated; the group runner and the reporter | Every Playwright binding carries its row's titles, project, file and scenarios and every browser group's command names no row; the group is handed its bindings on standard input; bindings and catalog rows give the same cohort and every catalog row has its partition's compatibility; the foreign and malformed bindings are refused; neither module loads the catalog | A browser binding without its selection, a row on a group's command line, a cohort that differs by where its rows came from, or a group runner that loads the catalog fails. |
 | TH-HARNESS-AC-217 | REQ-807, REQ-876 | A broker allocation whose leases attach their consumers, reused after a reset, with a failing proof; browser rows on their group's stack, with a performance fixture, visual and on the host's state; the repository's stateful, accessibility, webserver-backed and restore cohorts run confined in cold mode and again unchanged; a target finalized with a replayed group, and a visual target given one | Each lease carries its own consumer's attestation, taken after the reset, and a failed proof exposes no lease; only the stack-owned rows are reusable; every cohort passes confined, attaching through the attestation, and the unchanged run replays each with nothing launched; the target records the replayed group by its unit result with no session, and the visual target refuses it | A consumer given another's attestation, a lease exposed after a failed proof, a confined cohort that reads outside its key or inspects a process, a replay that launches the group or publishes session evidence, or a visual replay accepted fails. |
+| TH-HARNESS-AC-218 | REQ-004 | A fixture repository with a marked Go file under a generated root, a marked Go file outside the policy, a Go file whose marker lies below its header, and a format wrapper that lists every Go file; the repository's Go files | The policy check passes the first and third and names the second; the wrapper without the authored file set fails its scope guard; the format check's file set is every Go file outside the policy's roots and files, listed without opening one | A generated marker outside the policy that passes, a format check that classifies a file by its content, or an authored set that differs from the policy's fails. |
+| TH-HARNESS-AC-219 | REQ-807, REQ-876 | The repository's catalog and its `ci` plan in normal cache mode; the projection assembly, code-generation guard and font-bundle rows, and the operations that name a broad profile, each run in cold mode | The rows that carry `whole_repository` and the operations keyed on the whole snapshot are exactly the listed sets; a row that reads named trees is keyed on its narrow closure and runs without Git's metadata; an operation on a broad profile runs confined to that profile's roots | A unit keyed on the whole snapshot outside the listed sets, a listed one that is missing, or a row that reads named trees and keeps the exception fails. |
+| TH-HARNESS-AC-220 | REQ-879 | The repository's probe registry; a committed fixture checkout whose registry holds a probe of `check` alone and probes of both commands, run with `TARGET=ci`, with a probe of the other command, with an unknown target | The repository registers `unchanged` for both commands and a browser-spec probe for `ci`; `TARGET=ci` runs `ci` for its warm-up and for each selected probe, under run IDs of its own; a probe not registered for the target and an unknown target are usage errors that run nothing | A `ci` measurement that runs `check`, a probe run for a command it is not registered for, or a target outside `check` and `ci` that runs fails. |
+| TH-HARNESS-AC-221 | REQ-807 | The PostgreSQL contract's declared values with one changed, one stated outside a declaration and one declared twice; the repository's `ci` plan; the service binary and the two service packages with a planted statement and image; a planted import of the container runtime in a client package; a cluster and a store started by their service packages and handed to a client through their bindings | The provisioning digest changes with any declared value and a literal outside a declaration is refused; every unit that uses a service holds that service's contract and client and no service package or container-runtime wrapper, but for the rows of those packages, the binary and the tests that own a cluster; the planted statement, image and import are refused; a client attaches from a binding with the same checks as from the suite | A client-visible value outside the contract or the digest, a client key that holds service code, or a test-support package outside the service packages that links the container runtime fails. |
+| TH-HARNESS-AC-222 | REQ-802 | A graph of two units in which the second unit's cache lookup returns only after the first unit's runner has started; a graph in which a required unit fails while another unit's lookup is in flight, once with the lookup returning a reused result and once with it returning none; a unit with one valid item and one to run, admitted, admitted with its replay refused, and cancelled before admission; a cache with a record being written, and one restoring a file into the repository | The first unit's runner starts while the lookup is in flight, and both units are admitted in rank order; the unit under lookup passes when its result is reused and is cancelled with the rest otherwise; every phase and wait of the event stream is closed; the admitted unit's valid item is replayed before its runner starts and it runs the other, the refused replay leaves it to run both, and the cancelled unit publishes no row; a lookup proceeds beside the record in progress, and no proof starts during the restore | A scheduler that waits inside a lookup, cancels a unit whose lookup then replays a reused result, or publishes rows for a unit that never runs, fails; so does a cache that makes unrelated transactions wait for each other or lets a proof overlap a restore. |
+| TH-HARNESS-AC-223 | REQ-881 | Appended facts with a producer's work, stages after and before the unit's launch, and facts that are malformed, unknown or out of bounds; a unit with no facts; appenders in Go and Node with a record file in the context, with none, and with one that cannot be opened; the reporting-runtime store with each check that refuses reuse | The facts become the unit's validated record, with offsets from the launch and never negative, and the appended file is removed; a bad fact marks the record incomplete and keeps the good ones; no facts, no record; an appender with no file, or one it cannot open, records nothing and returns; the store names the first check that refused | A fold that fails its unit, keeps the appended file or accepts a free-text or unbounded fact fails; so does an appender that fails its caller. |
+| TH-HARNESS-AC-224 | REQ-882 | A run root beside a results directory and a package archive directory of known size; an engine socket that answers version, information, images with and without the application's and the seed's tags, volumes and build cache; no engine socket; a memory-backed and an absent Go temporary directory | The record validates and holds the engine's version, driver and each count, the archive count and bytes, the run count and the temporary base; with no engine the engine member is null and the rest is recorded | A record that fails the run without an engine, starts a process, or leaves out the stores fails. |
+| TH-HARNESS-AC-225 | REQ-883, REQ-879 | Two synthetic runs whose units differ by cache outcome, by a producer's mode, and by time inside and outside the band, with a phase and a stage that moved and ones that did not, units only one run holds, differing environment facts, a run with no environment record, and more changed units than the report holds; a probe sequence with and without an `unchanged` probe, whose second run matches the warm-up, and whose second run executed a unit differently | The comparison validates, names each changed unit with its reasons, largest change first, lists only what moved, counts what it omits and the units of one run alone, and lists the environment facts that differ or says none were recorded; a changed cache outcome is no violation; the probe prints its consistency line, and a unit both runs executed differently fails the command with the comparison of those units | A comparison that reports a unit inside the band, treats a cache outcome as a violation, or exceeds the output budget fails; so does a probe that passes when its second run executed differently. |
+| TH-HARNESS-AC-226 | REQ-884 | The real producers against a synthetic engine under the native runtime: the image producer succeeding, losing its build, failing its cleanup, and dying before and after the build; the same inputs again, and a changed binary; the package producer with the built image, with none, with one of other inputs, and through each failure of creation and cleanup | The build names no attestation, one epoch and timestamp rewriting; the build tag alone is reserved, and settled by the producer or by native recovery; the same inputs with the image present build nothing, and a changed binary builds again; the package producer builds and pulls nothing, packages the image the receipt names, and refuses a stale one before reserving anything | A package producer that builds, an image producer that rebuilds unchanged inputs, a build with an attestation, or a resource left unsettled fails. |
+| TH-HARNESS-AC-227 | REQ-885 | A list of recorded images with a fourth built and with one built again; an archive store of six archives, files of other names, a retained run that names the oldest, a run whose receipt cannot be read and a run with none; each container removal of the package producer and qualifications; a unit cache with a used and an unused record a month old, an old staging directory and a recent quarantine, collected twice within a day and once after it | The fourth image drops the oldest and the repeated one moves to the front; the store keeps the published archive, the newest three and the named one, and leaves other files; every container removal names its volumes; the cache removes the unused record and the old staging directory, keeps the used record and the recent quarantine, and does not look again within the day | A collector that removes a borrowed tag, an archive a retained run names or a file of another name, a container removed without its volumes, or a cache that removes a record a lookup just used fails. |
+| TH-HARNESS-AC-228 | REQ-886 | A pin of two packages built in a scratch directory, one holding a library behind a link and a link that leaves the tree; the same pin with an archive missing, an archive of another digest and a package nothing is copied from; a library name no package holds; the producer with an archive present, absent, altered and of a wrong digest at its source | The library resolves inside the extracted tree and the leaving link is refused; a missing or altered archive stops the build before anything is extracted; the unprovided library and the unused package are named; the producer requests nothing for the present archive, downloads the absent one, replaces the altered one and keeps nothing of the wrong digest | A file taken from the build host, an archive extracted without its digest, or an installation holding a library the pin does not provide fails. |
 
 The numerical image cases MUST include transparent pixels, alpha-only differences,
 one-pixel boundaries, and zero/full changed area. Interface fixtures MUST include
@@ -13777,6 +13991,12 @@ retained evidence keep their separate owner-only permission contract.
 | `TH-HARNESS-REQ-872` | Row runners and the plan | TH-HARNESS-AC-171 |
 | `TH-HARNESS-REQ-873` | Retention by outcome | TH-HARNESS-AC-177 |
 | `TH-HARNESS-REQ-874` | Closed run-root layout | TH-HARNESS-AC-178 |
+| `TH-HARNESS-REQ-881` | Unit execution record | TH-HARNESS-AC-223 |
+| `TH-HARNESS-REQ-882` | Run environment record | TH-HARNESS-AC-224 |
+| `TH-HARNESS-REQ-883` | Execution comparison | TH-HARNESS-AC-225 |
+| `TH-HARNESS-REQ-884` | Application image producer | TH-HARNESS-AC-226 |
+| `TH-HARNESS-REQ-885` | Stores bound themselves | TH-HARNESS-AC-227 |
+| `TH-HARNESS-REQ-886` | The reporting runtime's system files | TH-HARNESS-AC-228 |
 | `TH-HARNESS-REQ-858..864` | Runtime contract guards and evidence | TH-HARNESS-AC-008, TH-HARNESS-AC-154, TH-HARNESS-AC-155, TH-HARNESS-AC-156, TH-HARNESS-AC-157, TH-HARNESS-AC-158, TH-HARNESS-AC-159 |
 
 

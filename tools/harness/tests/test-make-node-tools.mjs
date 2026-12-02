@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import "../test-support/standalone-environment.mjs";
 
-import { loadExecutionTopology } from "../generated-artifacts/execution-topology.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +12,6 @@ import {
 } from "../command-surface/make-node-tools.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
-const owner = loadExecutionTopology({ root }).taskSurface;
 const operations = JSON.parse(readFileSync(path.join(root, "tools/harness_work_graph_owner.json"))).operations;
 const expected = [...new Set(Object.values(operations).filter((op) => ["node_tool", "owner_command"].includes(op.execution.type)).map((op) => op.execution.tool_id))].sort();
 assert.deepEqual(makeNodeToolNames(), expected);

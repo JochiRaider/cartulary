@@ -52,7 +52,7 @@ function rows(bytes) {
 }
 function key(lookup, input) {
   return canonical(lookup.components.map(component => {
-    let value = lookup.input_type === 'scalar' ? input : input[component.name];
+    const value = lookup.input_type === 'scalar' ? input : input[component.name];
     if (component.type === 'integer') { check(Number.isSafeInteger(value), 'safe integer lookup'); return value; }
     check(typeof value === 'string' && value.length > 0 && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value), 'lookup string');
     if (component.normalization === 'ascii_case_insensitive') return ascii(value);

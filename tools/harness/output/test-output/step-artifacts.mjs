@@ -11,8 +11,7 @@ import {
   failuresFromDossiers,
   manifestMismatchFailureRecord,
 } from "../../contract/failure-taxonomy.mjs";
-import { compactJSONString, HarnessConfigError, prettyJSONString, redactString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { compactJSONString, prettyJSONString, redactString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
 import {
   artifactLine,
   fileArtifactRef,
@@ -31,6 +30,9 @@ import {
   timingBucketSet,
 } from "../../contract/test-output-context.mjs";
 import { loadGovulncheckFindingsFile } from "./security-diagnostics.mjs";
+import { writeValidatedJson } from "./validated-json.mjs";
+import validateTestStepSummary from "../../contract/generated/schema-validators/validateCartularyTestStepSummary.cjs";
+import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 
 const resultsRoot = resolveResultsRoot();
 
@@ -62,11 +64,6 @@ function ensureDir(dir) {
 function writeJson(file, value) {
   ensureDir(path.dirname(file));
   secureWriteFile(file, prettyJSONString(value));
-}
-
-function writeValidatedJson(file, schemaID, value) {
-  validateSchemaSync(schemaID, value);
-  writeJson(file, value);
 }
 
 function clampDurationMs(value) {
@@ -346,7 +343,7 @@ export function writeStepArtifacts(context, details) {
   };
   writeValidatedJson(
     path.join(context.stepDir, "step-summary.json"),
-    stepSummarySchemaID,
+    validateTestStepSummary,
     summary,
   );
   const runRootAbs = path.join(resultsRoot, runId);
@@ -531,19 +528,6 @@ function readJsonIfExists(file) {
 }
 
 function writeToolSummary(file, summary) {
-  writeValidatedJson(file, summary.schema_id, summary);
+  writeValidatedJson(file, validateToolRunSummary, summary);
   return relToRepo(file);
-}
-
-function govulncheckFindingsPath(context) {
-  const commandContext = [context.target, context.label, context.command]
-    .join("\n")
-    .toLowerCase();
-  if (
-    !commandContext.includes("go-vulncheck") &&
-    !commandContext.includes("govulncheck")
-  ) {
-    return "";
-  }
-  return path.join(context.stepDir, "govulncheck-findings.json");
 }

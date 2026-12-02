@@ -14,12 +14,20 @@ export function excludedSourcePath(relative) {
     /(?:^|\/)README(?:\.[^/]*)?$|\.(?:md|markdown)$/iu.test(relative);
 }
 
-export function sourceExclusionPolicy(root) {
+// The generated-artifact policy decides, by path, which files a generator
+// owns. A check of authored sources takes its file set from this predicate and
+// never from a file's content.
+export function generatedArtifactPolicy(root) {
   const policy = readExecutableRepositoryJSON(root, "tools/generated_artifact_policy.json");
   const generatedRoots = policy.generated_roots.map((entry) => entry.path);
   const generatedFiles = new Set(policy.generated_files.map((entry) => entry.path));
-  return (relative) => excludedSourcePath(relative) ||
+  return (relative) =>
     generatedFiles.has(relative) || generatedRoots.some((entry) => relative === entry || relative.startsWith(`${entry}/`));
+}
+
+export function sourceExclusionPolicy(root) {
+  const generated = generatedArtifactPolicy(root);
+  return (relative) => excludedSourcePath(relative) || generated(relative);
 }
 
 export function discoverRunnerSources(root, runner) {

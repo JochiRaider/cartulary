@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { chromium } from "playwright";
-import { encodePNG, decodePNG } from "../ui-review/png.mjs";
+import { encodePNG } from "../ui-review/png.mjs";
 import { fraction } from "../ui-review/image-math.mjs";
 import { exactDifference, cropImage, overlayImage, contactSheet, computeImages } from "../ui-review/image-algorithms.mjs";
 import { normalizeAxe, observeAxe } from "../ui-review/axe.mjs";

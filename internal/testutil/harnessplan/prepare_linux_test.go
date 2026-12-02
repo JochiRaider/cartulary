@@ -821,6 +821,106 @@ func TestPlanPreparation(t *testing.T) {
 		if narrow < 250 {
 			t.Fatalf("only %d units of ci have a narrow key", narrow)
 		}
+		// G132: the whole snapshot keys a closed set. A row or an operation
+		// that reads named trees declares them (a reads directive, or a
+		// profile that holds them); the snapshot is for work whose input is
+		// the checkout itself. The rows are the planner's own, the source
+		// guards whose trees are most of the checkout, and three browser rows
+		// whose spec compiles a Go tool; the operations are the scans whose
+		// input is every file with some property, listed through Git.
+		wantRows := []string{
+			"harness.command_surface.unit.work_graph_planner",
+			"module.indicators.structure.indicator_application_requires_complete_composition_6ecc4edf41",
+			"module.projections.architecture.boundaries_and_source_ownership_9b8de61f81",
+			"module.recovery.browser.a_harness_owned_browser_fixture_captures_a_retai_d8973973b0",
+			"module.recovery.browser.ir_restored_investigation",
+			"module.recovery.browser.ir_transferred_investigation",
+			"module.recovery.unit.authored_public_route_inventory_exposes_no_api_v_bb82dec1de",
+			"module.revisions.support_unit.conflict_capability_consolidation_9d6e4f3a12",
+			"platform.audit.unit.contract_and_safe_projection",
+			"platform.jobs.unit.architecture_guard",
+			"platform.rootedfs.unit.operation_containment",
+		}
+		var gotRows []string
+		for _, row := range in.Catalog.Rows {
+			if row.ReuseException == reasonWholeRepository {
+				gotRows = append(gotRows, row.RowID)
+			}
+		}
+		slices.Sort(gotRows)
+		if !slices.Equal(gotRows, wantRows) {
+			t.Errorf("rows keyed on the whole repository:\n got %v\nwant %v", gotRows, wantRows)
+		}
+		wantOperations := []string{
+			"operation:harness.environment_registry_check",
+			"operation:harness.generated_artifact_policy_check",
+			"operation:harness.json_shape_check",
+			"operation:harness.lint_go_format",
+			"operation:harness.lint_shell",
+			"operation:harness.otel_conformance",
+			"operation:harness.semantic_identity_check",
+			"operation:harness.test_catalog_check",
+		}
+		var gotOperations []string
+		for i, unit := range plan.Graph.Sorted() {
+			if fact := plan.Cache[i]; fact.Eligible && *fact.DependencyStrategy == strategySnapshot && strings.HasPrefix(unit.ID, "operation:") {
+				gotOperations = append(gotOperations, unit.ID)
+			}
+		}
+		slices.Sort(gotOperations)
+		if !slices.Equal(gotOperations, wantOperations) {
+			t.Errorf("operations keyed on the whole snapshot:\n got %v\nwant %v", gotOperations, wantOperations)
+		}
+		// G133: a test observes the service it is handed, so a unit that uses
+		// a service holds that service's contract and client, and never the
+		// package that starts the service or the container runtime. Only the
+		// rows of the service packages and the runtime wrapper, the service
+		// binary and the two tests that own a cluster hold those; the SQLC
+		// guard reads all of test support by declaration.
+		serviceSide := []string{"internal/testutil/pgservice/", "internal/testutil/s3service/", "internal/testutil/testcontainersx/"}
+		owners := map[string]bool{
+			"./internal/testutil/pgservice": true, "./internal/testutil/s3service": true, "./internal/testutil/testcontainersx": true,
+			"./tools/testservices": true, "./internal/platform/harnessruntime": true, "./internal/testutil/postgrescleanup": true,
+			"./internal/modules/codegenboundary/sqlcguard": true,
+		}
+		contracts := map[string]string{"postgres": "internal/testutil/pgcontract/contract.go", "object_store": "internal/testutil/s3contract/store.go"}
+		clients := 0
+		for i, unit := range plan.Graph.Sorted() {
+			fact := plan.Cache[i]
+			if !fact.Eligible || *fact.DependencyStrategy != strategyGoPackages {
+				continue
+			}
+			services, owner := map[string]bool{}, false
+			for _, binding := range unit.RowBindings {
+				row := in.row(binding.RowID)
+				owner = owner || owners[row.Selector.Package]
+				for _, service := range row.ServiceDependencies {
+					services[service] = true
+				}
+			}
+			if owner {
+				continue
+			}
+			held := map[string]bool{}
+			for _, index := range plan.CacheInputs[*fact.DependencyDigest] {
+				held[plan.SourceInputs[index].Path] = true
+			}
+			for path := range held {
+				if slices.ContainsFunc(serviceSide, func(prefix string) bool { return strings.HasPrefix(path, prefix) }) {
+					t.Errorf("unit %s holds service-side code %s", unit.ID, path)
+					break
+				}
+			}
+			for service := range services {
+				clients++
+				if contract := contracts[service]; !held[contract] {
+					t.Errorf("unit %s uses %s and its key lacks %s", unit.ID, service, contract)
+				}
+			}
+		}
+		if clients < 50 {
+			t.Fatalf("only %d service uses among the Go units of ci were checked", clients)
+		}
 		// G116: a browser cohort is reusable, confined, and keyed on its own
 		// specs, the stack it attaches to (the server's code, the broker's
 		// lifecycle and the scripts it declares) and the renderer profile;

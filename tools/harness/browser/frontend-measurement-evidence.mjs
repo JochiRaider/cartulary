@@ -100,7 +100,7 @@ function rejectSensitiveKeys(value) {
         /^perf\.reference_pack_(?:import|reverify|refresh)\.visible_with_cancel\.v1$/u.test(value?.predicate_id ?? "") && proof?.kind === "reference_pack_progress" ? "reference_pack" : null;
   function inspect(entry, location) {
     if (Array.isArray(entry)) {
-      entry.forEach((item, index) => inspect(item, `${location}[${index}]`));
+      entry.forEach((item, index) => { inspect(item, `${location}[${index}]`); });
       return;
     }
     if (!entry || typeof entry !== "object") return;

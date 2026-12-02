@@ -9,9 +9,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import { actualCriticalPath, intervalUnion } from "../../evidence-accounting/index.mjs";
-import { reduceCanonicalUnitIntervals } from "../../evidence-accounting/index.mjs";
 import { resourceProjection } from "../resource-projection.mjs";
-import { readResourceObservations } from "../resource-reader.mjs";
 import { atomicLocalFile, readImmutableLocalChunks, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { otlpProjection } from "../otlp-projection.mjs";
 import { validateCanonicalRun } from "../canonical-evidence.mjs";
@@ -54,7 +52,7 @@ test("strict JSON retains prototype-named members for closed schema rejection", 
 test("strict JSON preserves native values while rejecting non-interoperable and ambiguous input", () => {
   for (const text of [
     'null', 'true', 'false', '[]', '{}', ' [ 0, -1, 1.25, 2e-3, 9007199254740991 ] \r\n',
-    '{"a":[],"b":{},"c":{"quote":"\\\"","slash":"\\\\","pair":"\\ud83d\\ude00","literal":"😀"}}',
+    '{"a":[],"b":{},"c":{"quote":"\\"","slash":"\\\\","pair":"\\ud83d\\ude00","literal":"😀"}}',
     '{"0":0,"01":1,"toString":null,"hasOwnProperty":false}',
   ]) assert.deepEqual(parseStrictJSON(text), JSON.parse(text));
   for (const text of [
@@ -232,7 +230,7 @@ test("terminating an observer thread cannot strand its measurement fence", async
 });
 
 test("retained validation reconstructs path and target fields and rejects tampered summaries", async (t) => {
-  const dir = temporary(t), graph = { units: [unit("a")] };
+  const dir = temporary(t);
   const started = { wait_reason: "rank" };
   const ended = { wait_reason: "rank", blocked_resources: [], blocking_units: [], blocking_units_omitted: 0 };
   const events = [
@@ -610,7 +608,7 @@ test("complete observability rejects duplicate, unsafe and incomplete evidence a
   for (const mutation of [
     (dir, f) => writeEvidenceFile(dir, "cleanup-results.json", harnessCleanupResults({ run_id: f.manifest.run_id, results: [] })),
     (dir, f) => writeEvidenceFile(dir, "plan.json", { ...f.plan, graph: { ...f.plan.graph, units: [...f.plan.graph.units, ...f.plan.graph.units] } }),
-    (dir, f) => { rmSync(path.join(dir, "unit-results/a.json")); symlinkSync("/dev/null", path.join(dir, "unit-results/a.json")); },
+    (dir) => { rmSync(path.join(dir, "unit-results/a.json")); symlinkSync("/dev/null", path.join(dir, "unit-results/a.json")); },
     (dir, f) => writeEvidenceFile(dir, "unit-results/a.json", harnessUnitResult({ unit_id: "a", semantic_digest: f.plan.graph.units[0].semantic_digest,
       status: "failed", exit_code: 1, signal: null, failure_class: "harness", failure_reason: "tool_diagnostic_failure", evidence_outputs: [], missing_outputs: [], items_run: [] })),
   ]) {
@@ -632,7 +630,7 @@ test("complete observability rejects duplicate, unsafe and incomplete evidence a
 });
 
 test("fixture explanation preserves JSON filters, exact invocation and secure read-only journals", async (t) => {
-  const { buildCompleteEvidence, loadFixtureIdentity, persistEvidence, writeEvidenceFile } = await import("./retained-fixture.mjs");
+  const { buildCompleteEvidence, loadFixtureIdentity, persistEvidence } = await import("./retained-fixture.mjs");
   const dir = temporary(t); persistEvidence(dir, buildCompleteEvidence({ runID: path.basename(dir), identity: loadFixtureIdentity() }));
   const script = path.resolve(import.meta.dirname, "../../diagnostics/explain-run-cli.mjs");
   const invoke = (...args) => spawnSync(process.execPath, [script, "--results-dir", dir, "--detail", "fixtures", ...args], { encoding: "utf8" });
@@ -685,7 +683,6 @@ test("a failed run's explanation repeats what the read boundary said about its u
 
 test("a run's explanation lists the service startups that needed more than one attempt", async (t) => {
   const { buildCompleteEvidence, loadFixtureIdentity, persistEvidence } = await import("./retained-fixture.mjs");
-  const { validateSchemaSync } = await import("../../contract/schema-registry.mjs");
   const script = path.resolve(import.meta.dirname, "../../diagnostics/explain-run-cli.mjs");
   const explain = (section) => {
     const dir = temporary(t);

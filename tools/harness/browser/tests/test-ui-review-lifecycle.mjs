@@ -1,6 +1,6 @@
 import { closeReviewBrowser, closeReviewBrowserFixture } from "./ui-review-browser-fixture.mjs";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import os from "node:os";
@@ -13,7 +13,7 @@ import { runPrivateCapturedProcess } from "../../runtime/private-child-process.m
 import { hostCapacity } from "../../runtime/harness-binary.mjs";
 import { atomicLocalFile, privateDirectory, readImmutableLocalFile } from "../../runtime/secure-local-files.mjs";
 import { ReviewBrowser } from "../ui-review/browser.mjs";
-import { schemaID, validate, ReviewFailure, failureMappings, limits } from "../ui-review/contract.mjs";
+import { schemaID, validate } from "../ui-review/contract.mjs";
 import { inputPath } from "../ui-review/input-files.mjs";
 import { repoRoot } from "../ui-review/policy.mjs";
 import { ownedProcess, stopOwnedProcess } from "../ui-review/ownership.mjs";

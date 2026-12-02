@@ -16,6 +16,24 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
 envelope="${3:-harness}"
 # shellcheck source=tools/harness/contract/schema-id.sh
 source "$root/tools/harness/contract/schema-id.sh"
+# shellcheck source=tools/harness/readiness/caller-go-network.sh
+source "$root/tools/harness/readiness/caller-go-network.sh"
+
+# pinned_go_settings prints the toolchain pins' Go settings, one NAME=value
+# per line, and fails on a go_environment it cannot read whole.
+pinned_go_settings() {
+  awk '
+    /^[ \t]*"go_environment":[ \t]*\{[ \t]*$/ { inside = 1; next }
+    inside && /^[ \t]*\},?[ \t]*$/ { closed = 1; exit }
+    inside {
+      if ($0 !~ /^[ \t]*"[A-Z0-9_]+":[ \t]*"[^"\\]*",?[ \t]*$/) exit 1
+      sub(/^[ \t]*"/, ""); sub(/",?[ \t]*$/, ""); sub(/":[ \t]*"/, "=")
+      print
+      count++
+    }
+    END { if (!closed || count == 0) exit 1 }
+  ' "$root/tools/toolchain_pins.json"
+}
 
 node_unavailable() {
   if [[ "$envelope" == ui_review ]]; then
@@ -28,11 +46,21 @@ node_unavailable() {
 
 case "$1" in
   install)
+    # The Node producer is the one Go command that runs before the entry
+    # that gives every later one the pinned Go environment (TH-HARNESS
+    # Section 3.3). The launcher gives it the same settings from the same
+    # table, beside the pinned toolchain and cryptographic module Make
+    # exports, so a caller's GOFLAGS, GOWORK, CGO_ENABLED or environment file
+    # never changes what it builds (G148). How to reach the network stays
+    # the caller's.
+    go_settings="$(pinned_go_settings)" || { echo 'command-entry.sh: tools/toolchain_pins.json does not declare go_environment as string settings' >&2; exit 2; }
+    go_network="$(caller_go_network "${GO:-go}")" || exit 2
+    mapfile -t go_environment <<<"$go_settings"$'\n'"$go_network"
     # The entry owns the terminal: the producer's output is shown only when
     # it fails.
     mkdir -p -- "$GO_CACHE_DIR" "$GO_MOD_CACHE_DIR" "$GO_TMP_DIR"
     produce_log="$(mktemp "$GO_TMP_DIR/command-entry-node.XXXXXX")"
-    if ! (cd -- "$root" && env -u CARTULARY_TEST_TARGET \
+    if ! (cd -- "$root" && env -u CARTULARY_TEST_TARGET "${go_environment[@]}" \
       GOCACHE="$GO_CACHE_DIR" GOMODCACHE="$GO_MOD_CACHE_DIR" GOTMPDIR="$GO_TMP_DIR" \
       "${GO:-go}" run ./tools/harnessbuild produce node-runtime) >"$produce_log" 2>&1; then
       cat -- "$produce_log" >&2

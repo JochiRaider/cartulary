@@ -78,8 +78,7 @@ export function registerEvidenceTests() {
     assertGoSelectorBuildContextContract();
   });
   test("catalog_selector_scope: selector facts refresh between loads and preserve path checks", async () => {
-    const context = createContractTestContext(root);
-    assertSelectorResolutionScope(context);
+    assertSelectorResolutionScope();
   });
   test("active_owner_row_coverage: every active owner retains current row coverage", async () => {
     const context = createContractTestContext(root);

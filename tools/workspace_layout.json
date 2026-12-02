@@ -456,6 +456,16 @@
       "producers": [
         "build-report-renderer"
       ]
+    },
+    {
+      "id": "report_renderer_archives",
+      "path": ".cache/cartulary/report-renderer-archives",
+      "tier": "distclean",
+      "state": "current",
+      "producers": [
+        "build-report-renderer"
+      ],
+      "parent": "cache"
     }
   ]
 }

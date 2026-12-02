@@ -90,7 +90,7 @@ async function main() {
     }, {}, { stderr });
     await ctx.standalone();
     const project = ctx.projects.find((candidate) => candidate.name === request.project);
-    if (!project || project.config.isolate !== true || (project.config.maxWorkers ?? ctx.config.maxWorkers) !== 1 || ctx.config.maxWorkers !== 1 || ctx.config.fileParallelism !== false || project.config.pool !== workers.policy.name) throw diagnosticFailure(`Vitest project does not satisfy isolated single-worker execution: ${JSON.stringify({ selected: request.project, projects: ctx.projects.map((item) => item.name), isolate: project?.config.isolate, maxWorkers: project?.config.maxWorkers ?? ctx.config.maxWorkers, fileParallelism: ctx.config.fileParallelism, pool: project?.config.pool })}`, "scheduler_accounting_error");
+    if (project?.config.isolate !== true || (project.config.maxWorkers ?? ctx.config.maxWorkers) !== 1 || ctx.config.maxWorkers !== 1 || ctx.config.fileParallelism !== false || project.config.pool !== workers.policy.name) throw diagnosticFailure(`Vitest project does not satisfy isolated single-worker execution: ${JSON.stringify({ selected: request.project, projects: ctx.projects.map((item) => item.name), isolate: project?.config.isolate, maxWorkers: project?.config.maxWorkers ?? ctx.config.maxWorkers, fileParallelism: ctx.config.fileParallelism, pool: project?.config.pool })}`, "scheduler_accounting_error");
     // Files the runtime keys apart are each held to their own closure (G115).
     const closures = fileClosures(request);
     const specifications = request.files.map((file) => {

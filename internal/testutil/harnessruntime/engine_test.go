@@ -493,10 +493,12 @@ func TestRuntimeScheduling(t *testing.T) {
 }
 
 type testCache struct {
-	lookup func(context.Context, unit) (cacheResult, error)
-	mu     sync.Mutex
-	stored []string
-	hits   map[string]bool
+	lookup   func(context.Context, unit) (cacheResult, error)
+	replay   func(unit) error
+	mu       sync.Mutex
+	stored   []string
+	replayed []string
+	hits     map[string]bool
 }
 
 func (c *testCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
@@ -507,6 +509,15 @@ func (c *testCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		return cacheResult{Outcome: "hit", Reason: "record_valid", OutputDigest: "sha256:" + strings.Repeat("a", 64)}, nil
 	}
 	return cacheResult{Outcome: "miss", Reason: "record_missing"}, nil
+}
+func (c *testCache) Replay(_ context.Context, u unit) error {
+	c.mu.Lock()
+	c.replayed = append(c.replayed, u.ID)
+	c.mu.Unlock()
+	if c.replay != nil {
+		return c.replay(u)
+	}
+	return nil
 }
 func (c *testCache) Store(_ context.Context, u unit) error {
 	c.mu.Lock()
@@ -611,6 +622,197 @@ func TestRuntimeLifecycle(t *testing.T) {
 		}, Admit: func(context.Context, unit) (*hostLease, error) { t.Error("cache hit acquired host"); return nil, nil }})
 		if r.Status != "passed" || len(r.Admissions) != 0 {
 			t.Fatal(r)
+		}
+	})
+	t.Run("lookup_in_flight_does_not_hold_worker_reports", func(t *testing.T) {
+		// The second unit's lookup returns only once the first unit's runner
+		// has started, and the runner starts only when the loop acknowledges
+		// the first worker's reports: the loop must not wait in a lookup (G155).
+		running := make(chan struct{})
+		cache := &testCache{lookup: func(ctx context.Context, u unit) (cacheResult, error) {
+			if u.ID == "second" {
+				select {
+				case <-running:
+				case <-ctx.Done():
+					return cacheResult{}, ctx.Err()
+				}
+			}
+			return cacheResult{Outcome: "miss", Reason: "record_missing"}, nil
+		}}
+		p := enginePlan(engineUnit("first", 5), engineUnit("second", 1))
+		p.facts.Capacities["cpu"] = 2
+		var started sync.Once
+		r := boundedGraph(t, p, enginePorts{Cache: cache, RetainEvents: true, Execute: func(_ context.Context, q executionRequest) unitResult {
+			if q.Unit.ID == "first" {
+				started.Do(func() { close(running) })
+			}
+			return unitResult{Status: "passed"}
+		}})
+		if r.Status != "passed" || !slices.Equal(r.Admissions, []string{"first", "second"}) {
+			t.Fatal("a lookup in flight held the loop", r.Status, r.Admissions)
+		}
+		facts := newCanonicalFacts(p)
+		for _, event := range r.Events {
+			if err := facts.consume(event); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := facts.validate(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("stop_settles_the_lookup_in_flight_before_cancelling", func(t *testing.T) {
+		// A failure stops admission while a lookup is in flight. The unit keeps
+		// its place until the result is known: a replayed result has published
+		// its rows, so the unit passed; any other is cancelled with the rest.
+		for outcome, want := range map[string]string{"hit": "passed", "miss": "cancelled"} {
+			failing := engineUnit("failing", 9)
+			failing.FailurePolicy.ContinueIndependent = false
+			looking, stopped := make(chan struct{}), make(chan struct{})
+			cache := &testCache{lookup: func(ctx context.Context, u unit) (cacheResult, error) {
+				if u.ID != "looked" {
+					return cacheResult{Outcome: "miss", Reason: "record_missing"}, nil
+				}
+				close(looking)
+				select {
+				case <-stopped:
+				case <-ctx.Done():
+					return cacheResult{}, ctx.Err()
+				}
+				if outcome == "hit" {
+					return cacheResult{Outcome: "hit", Reason: "record_valid", OutputDigest: "sha256:" + strings.Repeat("a", 64)}, nil
+				}
+				return cacheResult{Outcome: "miss", Reason: "record_missing"}, nil
+			}}
+			p := enginePlan(failing, engineUnit("looked", 5), engineUnit("later", 1))
+			p.facts.Capacities["cpu"] = 2
+			r := boundedGraph(t, p, enginePorts{Cache: cache, RetainEvents: true, Execute: func(ctx context.Context, _ executionRequest) unitResult {
+				select {
+				case <-looking:
+				case <-ctx.Done():
+				}
+				return unitResult{Status: "failed", Failure: failed("product", "test_assertion_failure")}
+			}, Event: func(event map[string]any) error {
+				if event["event"] == "cancelled" && event["unit_id"] == "later" {
+					close(stopped)
+				}
+				return nil
+			}})
+			if r.States["failing"] != "failed" || r.States["later"] != "cancelled" || r.States["looked"] != want || !slices.Equal(r.Admissions, []string{"failing"}) {
+				t.Fatal(outcome, r.States, r.Admissions)
+			}
+			if got := r.Units["looked"].Cache.Outcome; outcome == "hit" && got != "hit" {
+				t.Fatal("the replayed result was not applied", got)
+			}
+			facts := newCanonicalFacts(p)
+			for _, event := range r.Events {
+				if err := facts.consume(event); err != nil {
+					t.Fatal(outcome, err)
+				}
+			}
+			if err := facts.validate(); err != nil {
+				t.Fatal(outcome, err)
+			}
+		}
+	})
+	t.Run("admissions_do_not_depend_on_the_order_lookups_settle", func(t *testing.T) {
+		// Four units, one CPU, every lookup in flight at once. Whichever order
+		// the lookups settle in, a decision ends at the first unsettled unit,
+		// so the units are admitted by rank.
+		ids := []string{"a", "b", "c", "d"}
+		var orders [][]string
+		var permute func(prefix, rest []string)
+		permute = func(prefix, rest []string) {
+			if len(rest) == 0 {
+				orders = append(orders, slices.Clone(prefix))
+				return
+			}
+			for i := range rest {
+				remaining := append(slices.Clone(rest[:i]), rest[i+1:]...)
+				permute(append(prefix, rest[i]), remaining)
+			}
+		}
+		permute(nil, ids)
+		for _, order := range orders {
+			gates := map[string]chan struct{}{}
+			for _, id := range ids {
+				gates[id] = make(chan struct{})
+			}
+			settled := make(chan struct{}, len(ids))
+			cache := &testCache{lookup: func(ctx context.Context, u unit) (cacheResult, error) {
+				select {
+				case <-gates[u.ID]:
+				case <-ctx.Done():
+					return cacheResult{}, ctx.Err()
+				}
+				return cacheResult{Outcome: "miss", Reason: "record_missing"}, nil
+			}}
+			go func() {
+				for _, id := range order {
+					close(gates[id])
+					<-settled
+				}
+			}()
+			r := boundedGraph(t, enginePlan(engineUnit("a", 9), engineUnit("b", 7), engineUnit("c", 5), engineUnit("d", 3)), enginePorts{Cache: cache,
+				Execute: func(context.Context, executionRequest) unitResult { return unitResult{Status: "passed"} },
+				Event: func(event map[string]any) error {
+					if event["event"] == "phase_finished" && event["phase"] == "cache_lookup" {
+						settled <- struct{}{}
+					}
+					return nil
+				}})
+			if r.Status != "passed" || !slices.Equal(r.Admissions, ids) {
+				t.Fatal("lookups settling as", order, "admitted", r.Admissions)
+			}
+		}
+	})
+	t.Run("valid_items_are_replayed_once_the_unit_is_admitted", func(t *testing.T) {
+		// A unit with one valid item runs the other. Its worker replays the
+		// valid one, so a unit that a stop cancels first publishes nothing, and
+		// a refused replay leaves the unit to run both.
+		partial := func() unit {
+			u := engineUnit("partial", 1)
+			u.Rows = []rowBinding{{ID: "kept", Runner: "shell"}, {ID: "rerun", Runner: "shell"}}
+			u.Evidence = []string{"rows/kept.json", "rows/rerun.json"}
+			return u
+		}
+		lookup := func(_ context.Context, u unit) (cacheResult, error) {
+			if u.ID == "partial" {
+				return cacheResult{Outcome: "miss", Reason: "items_missing", Rows: []string{"rerun"}}, nil
+			}
+			return cacheResult{Outcome: "miss", Reason: "record_missing"}, nil
+		}
+		for name, refused := range map[string]bool{"replayed": false, "refused": true} {
+			cache := &testCache{lookup: lookup}
+			if refused {
+				cache.replay = func(unit) error { return errors.New("refused") }
+			}
+			var ran []string
+			r := boundedGraph(t, enginePlan(partial()), enginePorts{Cache: cache, Execute: func(_ context.Context, q executionRequest) unitResult {
+				if !slices.Equal(cache.replayed, []string{"partial"}) {
+					t.Error(name, "the runner started before the replay")
+				}
+				for _, row := range q.Unit.Rows {
+					ran = append(ran, row.ID)
+				}
+				return unitResult{Status: "passed"}
+			}})
+			want := []string{"rerun"}
+			if refused {
+				want = []string{"kept", "rerun"}
+			}
+			if r.Status != "passed" || !slices.Equal(ran, want) || (r.Units["partial"].Cache.Rows == nil) != refused {
+				t.Fatal(name, r.Status, ran, r.Units["partial"].Cache)
+			}
+		}
+		failing := engineUnit("failing", 9)
+		failing.FailurePolicy.ContinueIndependent = false
+		cache := &testCache{lookup: lookup}
+		r := boundedGraph(t, enginePlan(failing, partial()), enginePorts{Cache: cache, Execute: func(context.Context, executionRequest) unitResult {
+			return unitResult{Status: "failed", Failure: failed("product", "test_assertion_failure")}
+		}})
+		if r.States["partial"] != "cancelled" || len(cache.replayed) != 0 {
+			t.Fatal("a unit that never ran replayed its rows", r.States, cache.replayed)
 		}
 	})
 	t.Run("warm_cache_waits_for_physical_cleanup", func(t *testing.T) {

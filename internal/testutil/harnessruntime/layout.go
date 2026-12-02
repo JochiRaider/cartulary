@@ -15,9 +15,9 @@ import (
 // exists when its source changed.
 var runRootFamilies = map[string]bool{
 	"run-manifest.json": true, "plan.json": true, "unit-events.ndjson": true, "run-summary.json": true,
-	"retained-secret-scan.json": true, "cleanup-results.json": true, "error-code-coverage.json": true,
+	"retained-secret-scan.json": true, "cleanup-results.json": true, "error-code-coverage.json": true, runEnvironmentFile: true,
 	"_shared": true, "diagnostics": true, "rows": true, "target-summaries": true, "unit-artifacts": true,
-	"unit-logs": true, "unit-results": true, "contract-evidence": true, "performance-fixtures": true,
+	"unit-execution": true, "unit-logs": true, "unit-results": true, "contract-evidence": true, "performance-fixtures": true,
 	"harness-runtime-build": true,
 }
 

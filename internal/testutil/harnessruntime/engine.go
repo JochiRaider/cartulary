@@ -81,7 +81,11 @@ type cacheResult struct {
 	Rows []string
 }
 type graphCache interface {
+	// Lookup replays a unit whose every item has a valid record, and says
+	// which rows a unit with some valid items still runs.
 	Lookup(context.Context, unit) (cacheResult, error)
+	// Replay publishes the valid items of a unit that runs the rest.
+	Replay(context.Context, unit) error
 	Store(context.Context, unit) error
 }
 type fixtureRequest struct {
@@ -210,8 +214,27 @@ type engineMessage struct {
 	Lease   *hostLease
 	Settled error
 	Cleanup *cleanupRecord
-	Ack     chan error
+	// Lookup is a settled cache lookup, reported by the goroutine that ran it.
+	Lookup *lookupOutcome
+	Ack    chan error
 }
+
+// lookupOutcome is a cache lookup's result as its goroutine reports it.
+type lookupOutcome struct {
+	result cacheResult
+	err    error
+}
+
+// lookupState says what a decision may do with a unit's cache lookup.
+type lookupState int
+
+const (
+	// lookupSettled: the result is known.
+	lookupSettled lookupState = iota
+	// lookupPending: a lookup is in flight, so the decision ends here.
+	lookupPending
+)
+
 type waitDetails struct {
 	reason           string
 	resources, units []string
@@ -312,12 +335,24 @@ type graphEngine struct {
 	// lookups memoize cache lookups made during selection, so a reusable
 	// result completes without host admission.
 	lookups map[string]cacheResult
+	// looking holds the open cache_lookup phase of each lookup in flight. A
+	// lookup proves files and reads records, so it runs on its own goroutine
+	// and the decision loop keeps receiving its workers' reports (G155).
+	// Each decision starts lookups for its ready units in rank order, at
+	// most maximumLookups at once, ahead of the unit it can admit.
+	looking map[string]map[string]any
 	// hostWaiter is the one unit waiting in host admission for capacity no
 	// unit of this graph holds.
 	hostWaiter string
 	// attempts counts each unit's denied single admission attempts.
 	attempts map[string]int
 }
+
+// maximumLookups bounds the cache lookups in flight. It is an authored
+// constant, not a host fact: lookups are file work the ledger does not see.
+// A decision ends at the first unit whose lookup is unsettled, so the bound
+// sets how long that wait is; it never lets a unit pass one that outranks it.
+const maximumLookups = 4
 
 // maximumAdmissionAttempts bounds a unit's single admission attempts that a
 // changed ledger denies; each is a host_admission phase, and a unit's phases
@@ -338,7 +373,7 @@ func executeGraph(ctx context.Context, plan *Plan, ports enginePorts) (graphResu
 		byID: map[string]unit{}, ranks: map[string]int64{}, eligibleAt: map[string]int64{}, claims: map[string]int64{}, admittedAt: map[string]int64{},
 		shared: map[string]int{}, exclusive: map[string]bool{}, running: map[string]bool{}, eligible: map[string]bool{}, released: map[string]bool{},
 		waits: map[string]*waitSegment{}, activities: map[string]string{}, activityWait: map[string]string{}, starts: map[string]*int64{}, phase: "executing",
-		leases: map[string]*hostLease{}, denied: map[string][]string{}, lookups: map[string]cacheResult{}, attempts: map[string]int{},
+		leases: map[string]*hostLease{}, denied: map[string][]string{}, lookups: map[string]cacheResult{}, looking: map[string]map[string]any{}, attempts: map[string]int{},
 		result: graphResult{States: map[string]string{}, Units: map[string]unitResult{}, Admissions: []string{}, Events: []map[string]any{}, Cleanup: []cleanupRecord{}}}
 	for _, u := range plan.facts.Graph.Units {
 		e.byID[u.ID] = u
@@ -361,15 +396,18 @@ func executeGraph(ctx context.Context, plan *Plan, ports enginePorts) (graphResu
 			if chosen == nil {
 				break
 			}
-
-			e.admit(*chosen)
+			// A unit whose lookup is in flight is not admitted yet: the
+			// decision ends and the loop returns to its mailbox.
+			if !e.admit(*chosen) {
+				break
+			}
 			e.settleDependencies()
 		}
 		if ctx.Err() != nil || e.stopAdmission {
 			e.stopPending()
 		}
 		e.observe()
-		if len(e.running) == 0 {
+		if len(e.running) == 0 && len(e.looking) == 0 {
 			pending := false
 			for _, state := range e.result.States {
 				pending = pending || state == "pending"
@@ -736,6 +774,18 @@ func (e *graphEngine) choose(ready []unit, barriers map[string][]string) *unit {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
+	// Lookups start ahead of the admission point, in rank order, for the
+	// units the graph itself does not block.
+	if e.ports.Cache != nil {
+		for _, u := range ordered {
+			if len(e.looking) >= maximumLookups {
+				break
+			}
+			if e.graphBlocking(u, barriers).reason == "rank" {
+				e.lookup(u)
+			}
+		}
+	}
 	soon := e.imminent(now)
 	if e.ports.Admission == nil {
 		for _, u := range ordered {
@@ -755,7 +805,7 @@ func (e *graphEngine) choose(ready []unit, barriers map[string][]string) *unit {
 		if e.graphBlocking(u, barriers).reason != "rank" {
 			continue
 		}
-		if c, ok := e.lookup(u); !ok {
+		if c, state := e.lookup(u); state != lookupSettled {
 			return nil
 		} else if c.Outcome == "hit" {
 			return &u
@@ -1089,31 +1139,76 @@ func (e *graphEngine) directPhase(u unit, name string, operation func() error) e
 	return err
 }
 
-// lookup performs a unit's cache lookup once; false reports a lookup that
-// ended the decision (cancellation or a required error).
-func (e *graphEngine) lookup(u unit) (cacheResult, bool) {
+// lookup returns a unit's settled cache lookup, or starts it once when fewer
+// than maximumLookups are in flight. The lookup runs on its own goroutine as
+// the unit's cache_lookup phase and reports through the mailbox
+// (settleLookup); a decision that needs an unsettled lookup ends, and the
+// loop decides again when a result arrives.
+func (e *graphEngine) lookup(u unit) (cacheResult, lookupState) {
 	if c, ok := e.lookups[u.ID]; ok {
-		return c, true
+		return c, lookupSettled
 	}
-	c := cacheResult{Outcome: "bypass", Reason: "cache_unconfigured"}
-	if e.ports.Cache != nil {
-		if err := e.directPhase(u, "cache_lookup", func() error { var err error; c, err = e.ports.Cache.Lookup(e.ctx, u); return err }); err != nil {
-			// The unit is still pending. Let ordinary cancellation close its wait
-			// and publish its terminal event instead of aborting required evidence.
-			if !(e.ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded))) {
-				e.requiredError(err)
-			}
-			return c, false
-		}
+	if e.ports.Cache == nil {
+		c := cacheResult{Outcome: "bypass", Reason: "cache_unconfigured"}
+		e.lookups[u.ID] = c
+		return c, lookupSettled
 	}
-	e.lookups[u.ID] = c
-	return c, true
+	if _, started := e.looking[u.ID]; started || len(e.looking) >= maximumLookups {
+		return cacheResult{}, lookupPending
+	}
+	details := map[string]any{"interval_id": fmt.Sprintf("phase:%d", e.phaseSequence.Add(1)), "phase": "cache_lookup"}
+	e.looking[u.ID] = details
+	e.emit(e.now(), "phase_started", u.ID, e.result.States[u.ID], details)
+	go func() {
+		c, err := e.ports.Cache.Lookup(e.ctx, u)
+		e.mailbox <- engineMessage{ID: u.ID, At: e.ports.Now(), Lookup: &lookupOutcome{result: c, err: err}}
+	}()
+	return cacheResult{}, lookupPending
 }
 
-func (e *graphEngine) admit(u unit) {
-	c, ok := e.lookup(u)
+// settleLookup closes a lookup's phase and records its result. A reused
+// result is applied at once: its rows and artifacts are published, so the
+// unit has passed whatever else is stopping, and it takes no capacity, so it
+// passes no unit that outranks it. Any other result publishes nothing and
+// waits for the decision that reaches its unit.
+func (e *graphEngine) settleLookup(m engineMessage) {
+	details, ok := e.looking[m.ID]
 	if !ok {
+		e.requiredError(failed("harness", "scheduler_accounting_error"))
 		return
+	}
+	u := e.byID[m.ID]
+	delete(e.looking, m.ID)
+	err := m.Lookup.err
+	details["phase_outcome"] = "completed"
+	if err != nil {
+		details["phase_outcome"] = "failed"
+		if e.ctx.Err() != nil {
+			details["phase_outcome"] = "cancelled"
+		}
+	}
+	e.emit(m.At.Milliseconds(), "phase_finished", u.ID, e.result.States[u.ID], details)
+	if err != nil {
+		// The unit is still pending. Let ordinary cancellation close its wait
+		// and publish its terminal event instead of aborting required evidence.
+		if !(e.ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded))) {
+			e.requiredError(err)
+		}
+		return
+	}
+	e.lookups[u.ID] = m.Lookup.result
+	if m.Lookup.result.Outcome == "hit" {
+		e.admit(u)
+	}
+}
+
+// admit applies a unit's settled lookup: a reused result completes the unit,
+// and any other starts its worker. It reports false when the lookup is still
+// in flight, so nothing was applied.
+func (e *graphEngine) admit(u unit) bool {
+	c, state := e.lookup(u)
+	if state != lookupSettled {
+		return false
 	}
 	delete(e.lookups, u.ID)
 	extra := map[string]any{"cache_reason": c.Reason}
@@ -1131,14 +1226,14 @@ func (e *graphEngine) admit(u unit) {
 	at := e.now()
 	e.closeWait(u.ID, at)
 	if e.err != nil {
-		return
+		return true
 	}
 	if c.Outcome == "hit" {
 		e.result.States[u.ID] = "passed"
 		e.result.Units[u.ID] = unitResult{Status: "passed", Cache: c}
 		e.consumerTerminal(u.ID, "cached")
 		e.emit(at, "completed", u.ID, "passed", map[string]any{"output_digest": c.OutputDigest})
-		return
+		return true
 	}
 	delete(e.denied, u.ID)
 	e.result.States[u.ID] = "running"
@@ -1152,6 +1247,7 @@ func (e *graphEngine) admit(u unit) {
 	e.emit(at, "started", u.ID, "running", nil)
 	e.refreshWaits(at)
 	go e.work(u, c, e.takeLease(u.ID))
+	return true
 }
 func (e *graphEngine) settleDependencies() {
 	for changed := true; changed; {
@@ -1182,7 +1278,9 @@ func (e *graphEngine) settleDependencies() {
 func (e *graphEngine) stopPending() {
 	e.phase = "draining"
 	for _, u := range e.plan.facts.Graph.Units {
-		if e.result.States[u.ID] != "pending" {
+		// A unit whose lookup is in flight is settled when its result is
+		// known: reused if the lookup replayed it, cancelled otherwise.
+		if _, looking := e.looking[u.ID]; looking || e.result.States[u.ID] != "pending" {
 			continue
 		}
 		at := e.now()
@@ -1204,6 +1302,11 @@ func failureFields(f *failure) map[string]any {
 func (e *graphEngine) receive(m engineMessage) {
 	if m.Result != nil {
 		e.complete(m)
+		return
+	}
+	if m.Lookup != nil {
+		e.settleLookup(m)
+		e.observe()
 		return
 	}
 	if m.Cleanup != nil {

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 // TH-HARNESS-AC-174: a recorded renderer installation is reused only while
-// its manifest, its root's seal and the host libraries it copied are
-// unchanged; collection keeps what the receipt or a recent record names.
+// its manifest and its root's seal are unchanged, whatever the build host
+// holds; collection keeps what the receipt or a recent record names.
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -10,6 +10,8 @@ import path from "node:path";
 import test from "node:test";
 
 import { collect, fileDigest, inventory, publishReceipt, recordKey, reusableInstallation, seal, sha } from "../installation-store.mjs";
+// The pinned system packages' cases (TH-HARNESS-AC-228) run with this file.
+import "./test-system-packages.mjs";
 
 const key = "a".repeat(64);
 
@@ -17,14 +19,11 @@ async function store(t) {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "renderer-store-"));
   t.after(() => rm(scratch, { recursive: true, force: true }));
   const output = path.join(scratch, "build");
-  const libraries = path.join(scratch, "host-lib");
-  await mkdir(libraries, { recursive: true });
-  await writeFile(path.join(libraries, "libfixture.so.1"), "host library v1");
   const staged = path.join(scratch, "root");
   await mkdir(path.join(staged, "bin"), { recursive: true });
   await mkdir(path.join(staged, "lib/x86_64-linux-gnu"), { recursive: true });
   await writeFile(path.join(staged, "bin/tool"), "tool");
-  await writeFile(path.join(staged, "lib/x86_64-linux-gnu/libfixture.so.1"), "host library v1");
+  await writeFile(path.join(staged, "lib/x86_64-linux-gnu/libfixture.so.1"), "pinned library");
   const files = await inventory(staged);
   const bytes = JSON.stringify({ schema_id: "cartulary.reporting_runtime_installation.v1", files });
   const identity = sha(bytes);
@@ -34,58 +33,50 @@ async function store(t) {
   const work = path.join(scratch, "work");
   await mkdir(work);
   await recordKey(output, key, identity, await seal(path.join(output, `${identity}.root`)), work);
-  const options = { libraryDirectories: [libraries], loader: path.join(libraries, "absent-loader") };
-  return { scratch, output, identity, libraries, work, options };
+  return { scratch, output, identity, work };
 }
 
 test("an intact recorded installation is reused and receives the receipt", async (t) => {
-  const { output, identity, work, options } = await store(t);
-  assert.equal(await reusableInstallation(output, key, options), identity);
+  const { output, identity, work } = await store(t);
+  assert.deepEqual(await reusableInstallation(output, key), { identity, reason: "key_recorded" });
   await publishReceipt(output, identity, work);
   const receipt = JSON.parse(await readFile(path.join(output, "installation.json"), "utf8"));
   assert.deepEqual(receipt, { schema_id: "cartulary.reporting_runtime_receipt.v1", manifest_sha256: identity, root: `${identity}.root`, manifest: `${identity}.json` });
-  assert.equal(await reusableInstallation(output, "b".repeat(64), options), null, "an unrecorded key is never reused");
+  assert.deepEqual(await reusableInstallation(output, "b".repeat(64)), { identity: null, reason: "key_unrecorded" }, "an unrecorded key is never reused");
 });
 
-test("a changed manifest, root or copied host library is not reused", async (t) => {
+test("a changed manifest or root is not reused", async (t) => {
   await t.test("manifest", async (t) => {
-    const { output, identity, options } = await store(t);
+    const { output, identity } = await store(t);
     await writeFile(path.join(output, `${identity}.json`), JSON.stringify({ files: [] }));
-    assert.equal(await reusableInstallation(output, key, options), null);
+    assert.deepEqual(await reusableInstallation(output, key), { identity: null, reason: "manifest_changed" });
   });
   await t.test("root content", async (t) => {
-    const { output, identity, options } = await store(t);
+    const { output, identity } = await store(t);
     const file = path.join(output, `${identity}.root`, "bin/tool");
     await chmod(file, 0o644);
     await writeFile(file, "tampered");
-    assert.equal(await reusableInstallation(output, key, options), null);
+    assert.deepEqual(await reusableInstallation(output, key), { identity: null, reason: "root_changed" });
   });
   await t.test("root membership", async (t) => {
-    const { output, identity, options } = await store(t);
+    const { output, identity } = await store(t);
     await writeFile(path.join(output, `${identity}.root`, "bin/extra"), "extra");
-    assert.equal(await reusableInstallation(output, key, options), null);
-  });
-  await t.test("host library", async (t) => {
-    const { output, libraries, options } = await store(t);
-    await writeFile(path.join(libraries, "libfixture.so.1"), "host library v2");
-    assert.equal(await reusableInstallation(output, key, options), null);
-    await rm(path.join(libraries, "libfixture.so.1"));
-    assert.equal(await reusableInstallation(output, key, options), null, "a vanished host library is not reusable");
+    assert.deepEqual(await reusableInstallation(output, key), { identity: null, reason: "root_changed" });
   });
   await t.test("key record", async (t) => {
-    const { output, options } = await store(t);
+    const { output } = await store(t);
     await writeFile(path.join(output, "keys", `${key}.json`), JSON.stringify({ input_key: key, manifest_sha256: "../escape" }));
-    assert.equal(await reusableInstallation(output, key, options), null);
+    assert.deepEqual(await reusableInstallation(output, key), { identity: null, reason: "record_invalid" });
   });
   await t.test("a record without a seal", async (t) => {
-    const { output, identity, options } = await store(t);
+    const { output, identity } = await store(t);
     await writeFile(path.join(output, "keys", `${key}.json`), JSON.stringify({ input_key: key, manifest_sha256: identity }));
-    assert.equal(await reusableInstallation(output, key, options), null);
+    assert.deepEqual(await reusableInstallation(output, key), { identity: null, reason: "record_invalid" });
   });
   await t.test("a mode change", async (t) => {
-    const { output, identity, options } = await store(t);
+    const { output, identity } = await store(t);
     await chmod(path.join(output, `${identity}.root`, "bin/tool"), 0o600);
-    assert.equal(await reusableInstallation(output, key, options), null);
+    assert.deepEqual(await reusableInstallation(output, key), { identity: null, reason: "root_changed" });
   });
 });
 

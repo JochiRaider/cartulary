@@ -16,6 +16,7 @@ import { criticalPathExplanation, formatCriticalPath } from "../observability/cr
 import { fixtureExplanation } from "../observability/fixture-explanation.mjs";
 import { auditEstimates, formatEstimateAudit, readEstimateOwner, readObservedEstimates } from "../observability/estimate-audit.mjs";
 import { cacheExplanation, formatCacheExplanation } from "../observability/cache-explanation.mjs";
+import { executionComparison, formatExecutionComparison } from "../observability/execution-comparison.mjs";
 import { buildSourceSnapshot, loadTestCatalog } from "../test-catalog/index.mjs";
 import { buildFixtureReport, fixtureSummaryLine, fixtureSummaryLines } from "./fixture-reporting.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
@@ -30,11 +31,12 @@ import validatePerformanceFixtureSnapshot from "../contract/generated/schema-val
 import validatePerformanceFixtureSnapshotLease from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
 import validateTestRunSummary from "../contract/generated/schema-validators/validateCartularyTestRunSummary.cjs";
 import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
+import validateHarnessExecutionComparison from "../contract/generated/schema-validators/validateCartularyHarnessExecutionComparison.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../..");
-const validDetails = new Set(["summary", "children", "logs", "progress", "accounting", "performance", "resources", "measurement", "fixtures", "critical-path", "estimates", "cache"]);
+const validDetails = new Set(["summary", "children", "logs", "progress", "accounting", "performance", "resources", "measurement", "fixtures", "critical-path", "estimates", "cache", "execution"]);
 const coverageBuckets = [
   "authoritative",
   "support",
@@ -47,7 +49,7 @@ const toolRunSummarySchemaID = validateToolRunSummary.schemaID;
 
 function usage() {
   process.stderr.write(
-    "usage: print-explain-run.mjs --results-dir <root|run-dir> [--run-id <id>] [--target <target>] [--detail summary|children|logs|progress|accounting|performance|resources|measurement|fixtures|critical-path|estimates|cache] [--json] [--compare-results-dir <exact-run-dir> --comparison equivalent|instrumentation]\n",
+    "usage: print-explain-run.mjs --results-dir <root|run-dir> [--run-id <id>] [--target <target>] [--detail summary|children|logs|progress|accounting|performance|resources|measurement|fixtures|critical-path|estimates|cache|execution] [--json] [--compare-results-dir <exact-run-dir> --comparison equivalent|instrumentation]\n",
   );
   process.exit(2);
 }
@@ -104,9 +106,10 @@ function parseArgs(argv) {
     throw new Error(`DETAIL=${options.detail} requires TARGET=<target>`);
   }
   if (options.comparison && !["equivalent", "instrumentation"].includes(options.comparison)) usage();
-  if (options.detail === "cache") {
-    // DETAIL=cache compares the run's plan with an earlier run's.
-    if (!options.comparisonDir) throw new Error("DETAIL=cache requires COMPARE_RESULTS_DIR=<exact-run-dir>");
+  if (options.detail === "cache" || options.detail === "execution") {
+    // DETAIL=cache compares the run's plan with an earlier run's, and
+    // DETAIL=execution how the two runs executed.
+    if (!options.comparisonDir) throw new Error(`DETAIL=${options.detail} requires COMPARE_RESULTS_DIR=<exact-run-dir>`);
     if (options.comparison) usage();
   } else if ((options.comparisonDir || options.comparison) && (!["performance", "resources"].includes(options.detail) || !options.comparisonDir)) usage();
   if (options.detail !== "critical-path" && ["view", "unitID", "offset", "limit"].some((key) => Object.hasOwn(options, key))) usage();
@@ -252,12 +255,6 @@ function writeFailureHeadline(label, summary) {
   if (headline) {
     process.stdout.write(`[FAILURE] ${label} ${headline}\n`);
   }
-}
-
-function failureLabels(summary) {
-  return (summary?.failures ?? [])
-    .map((failure) => failure.label || failure.row_id || failure.target || "")
-    .filter(Boolean);
 }
 
 function loadRunSummary(runDir) {
@@ -1071,6 +1068,15 @@ async function main() {
       const report = await cacheExplanation({ runDir: resolveExactRunDir(options.resultsDir, options.runId), referenceDir: resolveExactRunDir(options.comparisonDir) });
       validateSchemaSync(report.schema_id, report);
       process.stdout.write(options.json ? `${JSON.stringify(report)}\n` : formatCacheExplanation(report));
+    } catch (error) { error.exit_code ??= 11; throw error; }
+    return;
+  }
+  if (options.detail === "execution") {
+    // Advisory: which units executed differently from another run, and how.
+    try {
+      const report = await executionComparison({ runDir: resolveExactRunDir(options.resultsDir, options.runId), referenceDir: resolveExactRunDir(options.comparisonDir) });
+      assertSchema(validateHarnessExecutionComparison, report);
+      process.stdout.write(options.json ? `${JSON.stringify(report)}\n` : formatExecutionComparison(report));
     } catch (error) { error.exit_code ??= 11; throw error; }
     return;
   }

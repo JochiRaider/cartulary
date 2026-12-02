@@ -89,6 +89,17 @@ export async function renderSlidevPDF(
     { entry, theme, routerMode: "history", withoutNotes: true },
     "export",
   );
+  // Slidev resolves its user roots once per process: a later entry is handed
+  // the first entry's directory, which would then be this attempt's Vite root
+  // and allowed file root, its setup and public source, and the place Slidev
+  // writes its generated modules. This attempt's project is its own work
+  // directory alone: isolated and empty, so it is its own workspace and has no
+  // package manifest. The derived state below is rebuilt from these roots.
+  const userRoot = path.dirname(options.entry);
+  options.userRoot = userRoot;
+  options.userWorkspaceRoot = userRoot;
+  options.userPkgJson = {};
+  options.roots = [...options.themeRoots, ...options.addonRoots, userRoot];
   // Count parsed fences, not substrings or currently mounted async components.
   // Every print copy (including click states) must close its source inventory.
   const markdown = new MarkdownIt();
@@ -147,6 +158,24 @@ export async function renderSlidevPDF(
     serviceWorkers: "block",
   });
   let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  // Vite cancels a dependency bundle that is in flight when its server closes,
+  // but does not wait for it: the bundler still writes under cacheDir after
+  // close() has resolved, into a work directory its owner may have removed by
+  // then. The bundler reports the start and the end of each write to its
+  // plugins, so teardown can wait for one.
+  let dependencyBundleClosed: (() => void) | undefined;
+  let dependencyBundle = Promise.resolve();
+  const dependencyBundleLifecycle = {
+    name: "cartulary:dependency-bundle-lifecycle",
+    outputOptions() {
+      dependencyBundle = new Promise<void>((resolve) => {
+        dependencyBundleClosed = resolve;
+      });
+    },
+    closeBundle() {
+      dependencyBundleClosed?.();
+    },
+  };
   const endpoint = createHTTPServer(async (request, response) => {
     if (!server) return void response.writeHead(503).end();
     if (request.method !== "GET") return void response.writeHead(405).end();
@@ -195,7 +224,11 @@ export async function renderSlidevPDF(
             },
           ],
         },
-        optimizeDeps: { include: ["lz-string"], needsInterop: ["lz-string"] },
+        optimizeDeps: {
+          include: ["lz-string"],
+          needsInterop: ["lz-string"],
+          rolldownOptions: { plugins: [dependencyBundleLifecycle] },
+        },
         slidev: {
           // Authoring inspectors own extra RPC endpoints and are outside the
           // closed render profile, including when Vite runs as middleware.
@@ -505,6 +538,11 @@ export async function renderSlidevPDF(
       try {
         await server?.close();
       } finally {
+        // The bundler reports a write within the microtasks of the call that
+        // starts it. One turn of the event loop makes every write that began
+        // before the close visible here; none begins after it.
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        await dependencyBundle;
         endpoint.closeAllConnections();
         await new Promise<void>((resolve) => endpoint.close(() => resolve()));
       }

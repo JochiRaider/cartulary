@@ -5,8 +5,6 @@ import { readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
 import validatePostgresFixturePolicyRegistry from "../contract/generated/schema-validators/validateCartularyPostgresFixturePolicyRegistry.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
 
-const schemaID = validatePostgresFixturePolicyRegistry.schemaID;
-
 function compareASCII(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }

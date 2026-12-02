@@ -1,14 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 import { canonicalJSONString } from "../../contract/semantic-json.mjs";
 import { parseStrictJSON } from "../../contract/strict-json.mjs";
 
-export function readPerformanceContract(root, relativePath, schemaID) {
+/** A performance contract that satisfies the generated validator `validate`. */
+export function readPerformanceContract(root, relativePath, validate) {
   const file = path.join(root, relativePath);
   const value = parseStrictJSON(readFileSync(file, "utf8"), file);
-  validateSchemaSync(schemaID, value);
+  assertSchema(validate, value);
   return value;
 }
 

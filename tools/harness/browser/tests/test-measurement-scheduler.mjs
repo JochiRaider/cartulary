@@ -5,8 +5,7 @@ import path from "node:path";
 import { currentUnitEventSource, readMeasurementSchedulerEvidence, readMeasurementSchedulerEvidenceForGroups } from "../frontend-measurement-evidence.mjs";
 import test from "node:test";
 import { harnessUnitEvent, harnessUnitEventPrefix } from "../../test-support/documents.mjs";
-const root = path.resolve(import.meta.dirname, "../../../..");
-test("scheduler evidence admits bounded private prefixes and rejects overlap and incomplete intervals", async (t) => {
+test("scheduler evidence admits bounded private prefixes and rejects overlap and incomplete intervals", async () => {
     const measurementGroupResult = {
         group_id: "measurement-timeline-grid",
         stage_id: "measurement",

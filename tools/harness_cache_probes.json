@@ -1,30 +1,53 @@
 {
-  "schema_id": "cartulary.harness_cache_probes.v2",
-  "command": "check",
+  "schema_id": "cartulary.harness_cache_probes.v3",
   "probes": [
     {
       "probe_id": "unchanged",
+      "commands": [
+        "check",
+        "ci"
+      ],
       "description": "Nothing changes after the warm-up run."
     },
     {
       "probe_id": "leaf",
+      "commands": [
+        "check"
+      ],
       "path": "internal/app/operator/operator.go",
       "description": "A package few units link."
     },
     {
       "probe_id": "hub",
+      "commands": [
+        "check"
+      ],
       "path": "internal/modules/assessments/create_service.go",
       "description": "A module the application links."
     },
     {
       "probe_id": "tooling",
+      "commands": [
+        "check"
+      ],
       "path": "internal/testutil/harnessplan/impact.go",
       "description": "Harness tooling that no product unit imports."
     },
     {
       "probe_id": "web_leaf",
+      "commands": [
+        "check"
+      ],
       "path": "apps/web/src/networkFlow/networkFlowImportBinding.ts",
       "description": "A web module one other module imports."
+    },
+    {
+      "probe_id": "spec_leaf",
+      "commands": [
+        "ci"
+      ],
+      "path": "apps/web/e2e/extensions.stateful.spec.ts",
+      "description": "A browser spec, whose own cohorts alone should run again."
     }
   ]
 }

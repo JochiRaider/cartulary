@@ -218,7 +218,7 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  make reads-audit' \
 	'                                      [RUN=1] [DIRECTIVES=<file>:<path>,... | INPUT=<file>] say what each reads directive adds to cache keys, and with RUN=1 whether it is still read' \
 	'  make cache-probe' \
-	'                                      [PROBE=all|<probe>] measure a check after each registered no-op change, then restore the changed file' \
+	'                                      [TARGET=check|ci] [PROBE=all|<probe>] measure a check or a ci after each registered no-op change, then restore the changed file' \
 	'  make explain-run' \
 	'                                      RESULTS_DIR=<root|run-dir> inspect run summary artifacts' \
 	'  make harness-observability-check' \
@@ -362,9 +362,9 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  side effects: none' \
 	'reads-audit inputs: DIRECTIVES=semantic_text (optional), INPUT=path (optional), RUN=exact_1_bool (default false), JSON=exact_1_bool (default false), HARNESS_DIAGNOSTICS=off|basic|raw (default off)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
-	'cache-probe inputs: PROBE=semantic_text (default all)' \
+	'cache-probe inputs: TARGET=check|ci (default check), PROBE=semantic_text (default all)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset, authored_source_write' \
-	'explain-run inputs: RESULTS_DIR=result_selector (required), RUN_ID=run_id (optional), TARGET=retained_target_name (optional), DETAIL=summary|children|logs|progress|accounting|performance|fixtures|critical-path|estimates|cache (default summary), JSON=exact_1_bool (default false), COMPARE_RESULTS_DIR=result_selector (optional), COMPARISON=equivalent|instrumentation (optional), FIXTURE_THRESHOLD_MS=positive_integer (default 30000), FIXTURE_TOP=positive_integer (default 5), \
+	'explain-run inputs: RESULTS_DIR=result_selector (required), RUN_ID=run_id (optional), TARGET=retained_target_name (optional), DETAIL=summary|children|logs|progress|accounting|performance|fixtures|critical-path|estimates|cache|execution (default summary), JSON=exact_1_bool (default false), COMPARE_RESULTS_DIR=result_selector (optional), COMPARISON=equivalent|instrumentation (optional), FIXTURE_THRESHOLD_MS=positive_integer (default 30000), FIXTURE_TOP=positive_integer (default 5), \
 	  VIEW=units|waits|allocations|host-admission (optional), UNIT_ID=semantic_text (optional), OFFSET=nonnegative_integer (optional), LIMIT=positive_integer (optional)' \
 	'  side effects: none' \
 	'estimate-refresh inputs: RESULTS_DIR=path (required)' \

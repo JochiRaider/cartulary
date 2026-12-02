@@ -3,7 +3,6 @@ import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from "no
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createContractTestContext } from "../../tests/contract-test-context.mjs";
 import { registerJSONShapeTests } from "./test-json-shapes.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage } from "../../../database-migrations/foreign-key-coverage.mjs";

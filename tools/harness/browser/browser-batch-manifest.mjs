@@ -62,7 +62,7 @@ export function normalizeBrowserBatchStages(manifest) {
   const partitions = normalizePartitions(manifest, runtimeProfiles);
   const stages = new Map();
   const covered = new Set();
-  for (const [index, rawStage] of manifest.stages.entries()) {
+  for (const rawStage of manifest.stages) {
     const groups = rawStage.groups.map((membership) => {
       const partition = partitions.get(membership.partition);
       if (!partition) throw new Error(`unknown browser partition ${membership.partition}`);

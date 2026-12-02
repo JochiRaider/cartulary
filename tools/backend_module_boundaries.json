@@ -57,7 +57,11 @@
         "id": "production-no-pgtest-import",
         "match_kind": "exact",
         "imports": [
-          "github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+          "github.com/JochiRaider/cartulary/internal/testutil/pgcontract",
+          "github.com/JochiRaider/cartulary/internal/testutil/pgservice",
+          "github.com/JochiRaider/cartulary/internal/testutil/pgtest",
+          "github.com/JochiRaider/cartulary/internal/testutil/s3contract",
+          "github.com/JochiRaider/cartulary/internal/testutil/s3service"
         ],
         "scan_paths": [
           "cmd/**",
@@ -73,6 +77,32 @@
           "tools/testservices/**"
         ],
         "production_only": true
+      },
+      {
+        "id": "container-runtime-importers",
+        "match_kind": "subtree",
+        "imports": [
+          "github.com/JochiRaider/cartulary/internal/testutil/pgservice",
+          "github.com/JochiRaider/cartulary/internal/testutil/s3service",
+          "github.com/JochiRaider/cartulary/internal/testutil/testcontainersx",
+          "github.com/testcontainers/testcontainers-go"
+        ],
+        "scan_paths": [
+          "cmd/**",
+          "db/**",
+          "internal/**",
+          "tools/**"
+        ],
+        "allowed_paths": [
+          "internal/platform/harnessruntime/reset_characterization_test.go",
+          "internal/testutil/harnesscollect/**",
+          "internal/testutil/pgservice/**",
+          "internal/testutil/postgrescleanup/forced_drop_integration_test.go",
+          "internal/testutil/s3service/**",
+          "internal/testutil/testcontainersx/**",
+          "tools/testservices/**"
+        ],
+        "production_only": false
       }
     ],
     "forbidden_declarations": [
@@ -4898,6 +4928,26 @@
         "internal/platform/httpapi/**"
       ],
       "production_only": true,
+      "match_kind": "source_text"
+    },
+    {
+      "id": "test-support-container-runtime-importers",
+      "tokens": [
+        "\"github.com/JochiRaider/cartulary/internal/testutil/pgservice\"",
+        "\"github.com/JochiRaider/cartulary/internal/testutil/s3service\"",
+        "\"github.com/JochiRaider/cartulary/internal/testutil/testcontainersx\"",
+        "\"github.com/testcontainers/testcontainers-go"
+      ],
+      "scan_paths": [
+        "internal/testutil/**"
+      ],
+      "allowed_paths": [
+        "internal/testutil/pgservice/**",
+        "internal/testutil/postgrescleanup/forced_drop_integration_test.go",
+        "internal/testutil/s3service/**",
+        "internal/testutil/testcontainersx/**"
+      ],
+      "production_only": false,
       "match_kind": "source_text"
     }
   ],

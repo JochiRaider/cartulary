@@ -9,6 +9,7 @@ import { buildReaderEvidence, writeEvidenceFile } from "../../harness/observabil
 import { packageReceiptRoot, packageRunContext, publishPackageEvidence, readPackageJSON, readPackageReceipt, validatePackageReceipt, verifyPackageIdentity } from "../package-identity.mjs";
 import { unpack } from "../package-release.mjs";
 import validateCryptographicBuildReceipt from "../../harness/contract/generated/schema-validators/validateCartularyCryptographicBuildReceipt.cjs";
+import validateLocalReleaseInspection from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
 import validateLocalReleaseReceipt from "../../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
 import { cryptographicBuildReceipt, localReleaseInspection, localReleaseReceipt } from "../../harness/test-support/documents.mjs";
 
@@ -27,7 +28,7 @@ test("cryptographic build receipt admission has a complete independent current s
    Settings: [{ Key: "GOFIPS140", Value: "v1.0.0-c2097c7c" }, { Key: "empty_setting" }] } });
  const admit = specimen => {
   writeEvidenceFile(root, "crypto.json", specimen);
-  return readPackageJSON(root, "crypto.json", validateCryptographicBuildReceipt.schemaID);
+  return readPackageJSON(root, "crypto.json", validateCryptographicBuildReceipt);
  };
  assert.deepEqual(admit(value), value);
  const noDependencies = structuredClone(value); delete noDependencies.build_info.Deps;
@@ -77,17 +78,17 @@ test("package evidence is a strict bounded no-link snapshot and publication pres
  fs.symlinkSync(relative, path.join(root, "alias.json"));
  fs.symlinkSync(path.dirname(file), path.join(root, "linked"));
  for (const candidate of ["alias.json", "linked/package.json", "../outside.json", "/outside.json", "missing.json", "package-release"]) {
-  assert.throws(() => readPackageJSON(root, candidate, validateLocalReleaseReceipt.schemaID), /^Error: package evidence admission failed$/u);
+  assert.throws(() => readPackageJSON(root, candidate, validateLocalReleaseReceipt), /^Error: package evidence admission failed$/u);
  }
  const open = fs.openSync; let probes = 0;
  try {
   fs.openSync = () => { probes++; throw new Error("forbidden probe"); }; syncBuiltinESMExports();
-  assert.throws(() => readPackageJSON(root, "README", validateLocalReleaseReceipt.schemaID), /^Error: package evidence admission failed$/u);
+  assert.throws(() => readPackageJSON(root, "README", validateLocalReleaseReceipt), /^Error: package evidence admission failed$/u);
   assert.equal(probes, 0);
  } finally { fs.openSync = open; syncBuiltinESMExports(); }
  const inspected = localReleaseInspection({ ...receipt(), schema_id: localReleaseInspection.schemaID, installed_without_build_toolchain: true, occupied_destination_rejected: true });
  publishPackageEvidence(root, "inspection", inspected);
- assert.deepEqual(readPackageJSON(root, "package-release/artifacts/inspection.json", inspected.schema_id), inspected);
+ assert.deepEqual(readPackageJSON(root, "package-release/artifacts/inspection.json", validateLocalReleaseInspection), inspected);
  assert.throws(() => publishPackageEvidence(root, "unknown", inspected));
  assert.deepEqual(fs.readFileSync(file), before);
 });

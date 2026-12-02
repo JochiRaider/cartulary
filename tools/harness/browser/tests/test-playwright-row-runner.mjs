@@ -11,9 +11,6 @@ import { pathToFileURL } from "node:url";
 import { resolvePlaywrightPackages } from "../../readiness/playwright-packages.mjs";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import {
-  publicExitCodeForFailure,
-} from "../../contract/failure-taxonomy.mjs";
-import {
   adaptPlaywrightReport,
   playwrightTestList,
   playwrightGroupExitCode,

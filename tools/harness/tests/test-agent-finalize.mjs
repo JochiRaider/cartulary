@@ -116,7 +116,7 @@ try {
   assert.throws(() => { first.rows[0].row_id = "changed"; }, TypeError);
   assert.throws(() => first.rowByID.set("extra", {}), /immutable/u);
   assert.throws(() => first.rowByID.valueOf().clear(), /immutable/u);
-  assert.throws(() => first.rowByID.forEach((_value, _key, map) => map.delete("fixture.row")), /immutable/u);
+  assert.throws(() => first.rowByID.forEach((_value, _key, map) => { map.delete("fixture.row"); }), /immutable/u);
   fs.writeFileSync(path.join(fixture, "source.mjs"), "pre-existing user edit");
   assert.throws(() => context.catalog(), /stale/u);
   const next = createValidatedContext(fixture, ports);

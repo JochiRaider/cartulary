@@ -8,7 +8,7 @@ import { assertVisualRendererEnvironmentIsPrivate, loadVisualRendererProfile } f
 import test from "node:test";
 import { frontendVisualCaptureIntent } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
-test("visual renderer input is private and manifest matches exact PNG identities", async (t) => {
+test("visual renderer input is private and manifest matches exact PNG identities", async () => {
     const rendererProfile = loadVisualRendererProfile(root);
     assert.equal(rendererProfile.playwright_version, JSON.parse(readFileSync(path.join(root, "tools/toolchain_pins.json"), "utf8")).ui_review.playwright);
     assert.throws(() => assertVisualRendererEnvironmentIsPrivate({
@@ -22,7 +22,7 @@ test("visual renderer input is private and manifest matches exact PNG identities
         goldens: currentGoldenManifest.goldens.map((golden, index) => index === 0 ? { ...golden, sha256: "0".repeat(64) } : golden),
     }, { root }).join("\n"), /do not match committed PNGs/u, "edited PNG identity must fail golden-manifest validation");
 });
-test("visual reconciliation classifies every golden and admits selected fixtures exactly", async (t) => {
+test("visual reconciliation classifies every golden and admits selected fixtures exactly", async () => {
     const capture = (captureID, goldenPath) => ({
         capture_id: captureID,
         capture_intent: captureID,
@@ -113,7 +113,7 @@ test("visual reconciliation classifies every golden and admits selected fixtures
         },
     ]).map((fixture) => fixture.fixture_id), ["visual.fixture.selected"], "a selected fixture must resolve its exact runtime catalog row");
 });
-test("capture attribution binds report catalog source project and safe paths", async (t) => {
+test("capture attribution binds report catalog source project and safe paths", async () => {
     const rendererProfile = loadVisualRendererProfile(root);
     const validCapturePayload = frontendVisualCaptureIntent({ capture_id: "visual.capture.e78d7d3c42c82475cbdc",
         row_id: "visual.row", scenario_id: "scenario_0123456789ab",

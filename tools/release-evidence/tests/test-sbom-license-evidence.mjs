@@ -21,6 +21,7 @@ import {
   goInventoryDependencies,
   licenseReviewFlags,
   makeCycloneDxBom,
+  parseContainerImages,
   parseGoModuleGraph,
   parseJSONStream,
 } from "../generate-sbom-license-evidence.mjs";
@@ -111,6 +112,13 @@ test("release inventory helpers and isolated Go discovery", (t) => {
     ["a@v1", "b@v2"],
     ["b@v2", "c@v3"],
   ]);
+
+  // Each test-service image is read from the contract that declares it,
+  // beside the development services file that pins the same image.
+  const postgresImages = parseContainerImages().filter(image => /\/postgres:/u.test(image.image));
+  assert.equal(postgresImages.some(image => image.source.split(", ").includes("internal/testutil/pgcontract/cluster.go")), true);
+  const objectStoreImages = parseContainerImages().filter(image => /\/seaweedfs:/u.test(image.image));
+  assert.equal(objectStoreImages.some(image => image.source.split(", ").includes("internal/testutil/s3contract/store.go")), true);
 
   const goListArgs = goTestDependencyListArgs();
   assert.equal(goListArgs.includes("./..."), false);

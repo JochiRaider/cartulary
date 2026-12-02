@@ -5,7 +5,7 @@ import path from "node:path";
 import { atomicLocalFile } from "../../runtime/secure-local-files.mjs";
 import { executionRecordsDigest } from "../../runtime/execution-observations.mjs";
 import { runManifest } from "../../test-support/run-documents.mjs";
-import { harnessCleanupResults, harnessContractEvidence, harnessExecutionIndex, harnessRetainedSecretScan, harnessRowResult, harnessRunSummary, harnessRuntimePlan, harnessTargetSummary, harnessUnitEvent, harnessUnitResult, harnessWorkGraph } from "../../test-support/documents.mjs";
+import { harnessCleanupResults, harnessContractEvidence, harnessExecutionIndex, harnessRetainedSecretScan, harnessRowResult, harnessRunSummary, harnessRuntimePlan, harnessTargetSummary, harnessUnitEvent, harnessUnitResult, harnessWorkGraph, ineligibleCacheFact } from "../../test-support/documents.mjs";
 const digest = `sha256:${"a".repeat(64)}`;
 export const buildEvidenceUnit = (id, rows = []) => ({ unit_id: id, owner_id: "harness.evidence_accounting", kind: "runner", command: { executable: "true", args: [], environment: {} }, needs: [], resource_claims: { cpu: 1, process: 1 }, residents: [], fixture_lease: "none", postgres_isolation: "none", service_dependencies: [], cache_policy: "none", timeout_ms: 1000, shared_locks: [], exclusive_locks: [], reusable_artifact_outputs: [], runtime_binary_ids: [], row_bindings: rows.map(({ row_id, runner, selectors = ["TestFixture"] }) => ({ row_id, runner, ...(runner === "go" ? { selectors } : {}) })), current_run_evidence_outputs: [...rows.map((row) => `rows/${row.row_id}.json`), `unit-results/${id}.json`], failure_policy: { block_descendants: true }, estimated_work_ms: 10 });
 // Minimal reader fixture: one independent unit with a literal 0..10 ms timeline.
@@ -120,8 +120,7 @@ export function buildCompleteEvidence({ runID, target = "test-slice", identity, 
     instrumentation: { mode: "off", policy_digest: hash(JSON.parse(policyBytes)) } });
   const plan = harnessRuntimePlan({ graph, manifest: structuredClone(manifest), projections: projectionInputs,
     capacities: structuredClone(summary.resource_pressure.resolved_capacity), aging_quantum_ms: 1000,
-    cache: selected.map((unit) => ({ unit_id: unit.unit_id, eligible: false, reason: "mode_off", profile_id: null, policy: null,
-      input_digest: null, dependency_strategy: null, dependency_digest: null, items: [] })),
+    cache: selected.map((unit) => ineligibleCacheFact(unit.unit_id)),
     source_inputs: sourceInputs, cache_inputs: {}, cache_origins: {}, host_profile: host, instrumentation_policy_bytes: policyBytes,
     browser_lane_limit: 1 });
   files["plan.json"] = plan;

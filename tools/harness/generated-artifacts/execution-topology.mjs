@@ -12,12 +12,10 @@ const repoRoot = path.resolve(scriptDir, "..", "..", "..");
 export const executionTopologySchemaID = validateExecutionTopology.schemaID;
 import { projectOperationBindings, readOperationOwner } from "../execution/operations.mjs";
 import validateExecutionTopology from "../contract/generated/schema-validators/validateCartularyExecutionTopology.cjs";
-import validateSchedulerManifest from "../contract/generated/schema-validators/validateCartularySchedulerManifest.cjs";
 import validateTaskSurfaceOwner from "../contract/generated/schema-validators/validateCartularyTaskSurfaceOwner.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
 export const taskSurfaceOwnerSchemaID = validateTaskSurfaceOwner.schemaID;
 export const taskSurfaceSchemaID = "cartulary.task_surface_manifest.v17";
-const schedulerManifestSchemaID = validateSchedulerManifest.schemaID;
 export const defaultExecutionTopologyManifestPath = path.join(
   repoRoot,
   "tools",
@@ -66,7 +64,7 @@ function uniqueByID(values, label) {
   return byID;
 }
 
-function normalizeExecutionDependencies(raw, targets) {
+function normalizeExecutionDependencies(raw) {
   const dependencies = assertArray(raw.execution_dependencies, "execution_dependencies")
     .map((entry) => ({
       id: String(entry.id ?? ""),
@@ -155,7 +153,7 @@ export function loadExecutionTopology(options = {}) {
   const targets = new Set(Object.keys(operationOwner.operations));
   const runtimeProfiles = uniqueByID(raw.runtime_profiles, "runtime_profiles");
   uniqueByID(raw.resource_profiles, "resource_profiles");
-  const executionDependencies = normalizeExecutionDependencies(raw, targets);
+  const executionDependencies = normalizeExecutionDependencies(raw);
   const executionDependencyByID = new Map(executionDependencies.map((entry) => [entry.id, entry]));
   const runtimeBinaries = normalizeRuntimeBinaryEntries(raw.runtime_binaries, { operationIDs: targets });
   validateBrowserOwner(raw, new Set(executionDependencyByID.keys()), targets, new Set(runtimeProfiles.keys()));

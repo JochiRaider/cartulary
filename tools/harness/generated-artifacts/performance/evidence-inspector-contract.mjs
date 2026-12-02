@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { assertSchema } from "../../contract/schema-validation.mjs";
 import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import validateMeasurementPolicy from "../../contract/generated/schema-validators/validateCartularyMeasurementPolicy.cjs";
 import validatePerformanceEvidenceInspectorContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceInspectorContract.cjs";
@@ -29,13 +29,13 @@ export function validateEvidenceInspectorCapabilities(contract, viewSchema, poli
 
 export function renderEvidenceInspectorContract(root) {
   const inputs = [
-    ["contracts/performance/ac045.v3.json", validatePerformanceEvidenceInspectorContract.schemaID],
-    ["contracts/view-schemas/cartulary.view.timeline.v2.json", validateViewSchemaSource.schemaID],
-    ["tools/measurement_policy_owner.json", validateMeasurementPolicy.schemaID],
-  ].map(([relative, schemaID]) => {
+    ["contracts/performance/ac045.v3.json", validatePerformanceEvidenceInspectorContract],
+    ["contracts/view-schemas/cartulary.view.timeline.v2.json", validateViewSchemaSource],
+    ["tools/measurement_policy_owner.json", validateMeasurementPolicy],
+  ].map(([relative, validate]) => {
     const bytes = readFileSync(path.join(root, relative));
     const value = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes), relative);
-    validateSchemaSync(schemaID, value);
+    assertSchema(validate, value);
     return { bytes, value };
   });
   const [contract, viewSchema, policy] = inputs.map((input) => input.value);

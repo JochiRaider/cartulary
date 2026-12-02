@@ -6,14 +6,8 @@ const validGateSmokeRoles = new Set([
   "public_make_wrapper", "work_graph_scheduler_semantic", "fixture_broker_semantic",
 ]);
 const compactHelpMaxEntries = 12;
-const helpTargetColumnWidth = 30;
-const helpDescriptionIndent = " ".repeat(
-  2 + "make ".length + helpTargetColumnWidth + 1,
-);
 const makeVariablePattern = /^[A-Z][A-Z0-9_]*$/;
 const makeTargetPattern = /^[A-Za-z0-9_.-]+$/;
-const commandIDPattern = /^cartulary\.harness\.command\.[a-z][a-z0-9_]*\.v[1-9][0-9]*$/;
-const ownerSectionPattern = /^Section (?:[1-9]|1[0-9])(?:\.[0-9]+)?$/;
 const makePrerequisitePattern = /^[A-Za-z0-9_.$()/:,/-]+$/;
 const makeValuePattern = /^[A-Za-z0-9_.$()/:,;="' -]+$/;
 const makeTokenPattern = /^[A-Za-z0-9_.$()/:,@="./ -]+$/;
@@ -286,7 +280,7 @@ function validateNativeToolRecipe({ errors, target, label, recipe, targets }) {
   if (!nativeTool(target) || recipe.preflight_owner !== "entrypoint" || recipe.prerequisites.length !== 0 || entry?.target_class !== "public" || entry.output_policy?.artifact_policy !== "none" || !entry.side_effects?.every((effect) => effect.class === "none")) errors.push(`${label} requires an explicitly capable public read-only entrypoint`);
 }
 
-function validateNodeToolRecipe({ errors, target, label, helpers, recipe, targets }) {
+function validateNodeToolRecipe({ errors, label, helpers, recipe }) {
   if (recipe?.preflight_owner !== undefined) errors.push(`${label} requires an explicitly capable public read-only entrypoint`);
   if (!helpers.hasMakeNodeTool(recipe?.tool_id)) {
     errors.push(`${label} has no tools/harness/command-surface/make-node-tools.mjs registry entry`);
@@ -297,7 +291,7 @@ function validateOwnerCommandRecipe({ errors, target, label, helpers, recipe }) 
   if (!ownerCommandTargets.has(target)) {
     errors.push(`${label} target is not in the closed owner command family`);
   }
-  validateNodeToolRecipe({ errors, target, label, helpers, recipe });
+  validateNodeToolRecipe({ errors, label, helpers, recipe });
 }
 
 function validateMakeAssignmentMap(

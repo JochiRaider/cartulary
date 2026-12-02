@@ -4,21 +4,21 @@ import validatePerformanceLargeGridContract from "../../contract/generated/schem
 
 const profileID = "timeline_large_grid_snapshot_v2";
 
-export function validateInteractiveMeasurementObservation(root, profile, observation, contractPath, schemaID) {
+export function validateInteractiveMeasurementObservation(root, profile, observation, contractPath, validateContract) {
   if (profile.fixture_profile_id !== profileID) {
     throw new Error("Interactive observation adapter received another fixture profile");
   }
   const contract = readPerformanceContract(
     root,
     contractPath,
-    schemaID,
+    validateContract,
   );
   const policy = readPerformanceContract(
     root,
     "tools/measurement_policy_owner.json",
-    validateMeasurementPolicy.schemaID,
+    validateMeasurementPolicy,
   );
-  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract.schemaID);
+  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract);
   const predicate = contract.predicates.find(
     (candidate) => candidate.predicate_id === observation.predicate_id,
   );

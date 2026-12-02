@@ -542,15 +542,18 @@ function parseContainerImages() {
       });
     }
   }
-  for (const file of [
-    path.join(repoRoot, "internal", "testutil", "pgtest", "pgtest.go"),
-    path.join(repoRoot, "internal", "testutil", "s3test", "s3test.go"),
+  // Each test service's contract states its image once: the PostgreSQL
+  // contract declares it under a name, the object-store contract assigns it
+  // to a constant.
+  for (const [file, pattern] of [
+    [path.join(repoRoot, "internal", "testutil", "pgcontract", "cluster.go"), /\bdeclare\("image",\s*"([^"]+)"\)/g],
+    [path.join(repoRoot, "internal", "testutil", "s3contract", "store.go"), /\bconst image = "([^"]+)"/g],
   ]) {
     if (!existsSync(file)) {
       continue;
     }
     const text = readFileSync(file, "utf8");
-    for (const match of text.matchAll(/=\s*"((?:postgres|minio\/minio):[^"]+)"/g)) {
+    for (const match of text.matchAll(pattern)) {
       const existing = images.get(match[1]);
       images.set(match[1], {
         image: match[1],
@@ -1091,6 +1094,7 @@ export {
   goTestDependencyListArgs,
   licenseReviewFlags,
   makeCycloneDxBom,
+  parseContainerImages,
   parseGoModuleGraph,
   parseJSONStream,
 };

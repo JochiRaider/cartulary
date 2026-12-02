@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -74,6 +75,28 @@ func nativeCacheFixture(t *testing.T, mode string) (*nativeCache, unit) {
 	return c, u
 }
 func TestRuntimeCacheTransactions(t *testing.T) {
+	t.Run("a_restore_into_the_repository_excludes_proofs", func(t *testing.T) {
+		// The fixture's unit restores a file into the repository. While its
+		// lookup is between the renames, no proof of repository files starts.
+		c, u := nativeCacheFixture(t, "normal")
+		if err := c.Store(context.Background(), u); err != nil {
+			t.Fatal(err)
+		}
+		c.BeforeRename = func(int) error {
+			if c.files.TryRLock() {
+				c.files.RUnlock()
+				t.Error("a proof could start during a restore into the repository")
+			}
+			return nil
+		}
+		if result, err := c.Lookup(context.Background(), u); err != nil || result.Outcome != "hit" {
+			t.Fatal(result, err)
+		}
+		if !c.files.TryLock() {
+			t.Fatal("the restore kept the repository")
+		}
+		c.files.Unlock()
+	})
 	for _, phase := range []string{"read", "restore"} {
 		t.Run("cancelled_"+phase+"_preserves_cache_and_outputs", func(t *testing.T) {
 			c, u := nativeCacheFixture(t, "normal")
@@ -532,10 +555,21 @@ func TestRuntimeCacheItems(t *testing.T) {
 		if err != nil || result.Outcome != "miss" || result.Reason != "items_missing" || !slices.Equal(result.Rows, missing.Rows) {
 			t.Fatalf("%+v %v", result, err)
 		}
-		// The replayed item's row is published; the missing item's and the
-		// unit's result are the run's to publish.
+		// The lookup publishes nothing for a unit that still runs: a unit that
+		// is never admitted has no rows of its own.
+		if _, err := os.Stat(filepath.Join(c.run, "rows", u.Rows[0].ID+".json")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("a lookup published a row of a unit that still runs", err)
+		}
+		// The unit's worker replays the valid item: its row is published; the
+		// missing item's and the unit's result are the run's to publish.
+		if err := c.Replay(ctx, u); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := os.Stat(filepath.Join(c.run, "rows", u.Rows[0].ID+".json")); err != nil {
 			t.Fatal("the replayed row was not published", err)
+		}
+		if err := c.Replay(ctx, u); err == nil {
+			t.Fatal("a second replay found something to publish")
 		}
 		for _, name := range []string{"rows/" + missing.ID + ".json", "unit-results/go-fixture.json"} {
 			if _, err := os.Stat(filepath.Join(c.run, name)); !errors.Is(err, os.ErrNotExist) {
@@ -618,6 +652,92 @@ func TestRuntimeCacheItems(t *testing.T) {
 		result, err := c.Lookup(ctx, u)
 		if err != nil || result.Outcome != "miss" || result.Reason != "items_missing" || !slices.Equal(result.Rows, failedRow.Rows) {
 			t.Fatalf("the next lookup = %+v %v", result, err)
+		}
+	})
+	t.Run("a record in progress does not hold a lookup", func(t *testing.T) {
+		// Rows go to the run root and records to unique staging names, so a
+		// record being written and a lookup share the repository (G155).
+		c, u := fixture(t)
+		entered, release := make(chan struct{}), make(chan struct{})
+		// Only the first proof, the record's, waits.
+		var first atomic.Bool
+		c.Fresh = func(ctx context.Context, item cacheItem) error {
+			if first.CompareAndSwap(false, true) {
+				close(entered)
+				<-release
+			}
+			return c.freshInputs(ctx, item)
+		}
+		stored := make(chan error, 1)
+		go func() { stored <- c.Store(ctx, u) }()
+		<-entered
+		looked := make(chan error, 1)
+		go func() { _, err := c.Lookup(ctx, u); looked <- err }()
+		select {
+		case err := <-looked:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a lookup waited for a record in progress")
+		}
+		close(release)
+		if err := <-stored; err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("the cache removes what it has not used for a month", func(t *testing.T) {
+		// Two records: a lookup finds one valid and marks it used. A month
+		// later the other is removed, with an old staging directory; the used
+		// record, a recent quarantine and everything else stay.
+		c, u := fixture(t)
+		if err := c.Store(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		fact := c.facts[u.ID]
+		kept, stale := c.directory(fact, fact.Items[0]), c.directory(fact, fact.Items[1])
+		start := time.Now()
+		old := start.Add(-cacheRecordLifetime - time.Hour)
+		staging, quarantine := filepath.Join(filepath.Dir(kept), ".staging-old"), filepath.Join(filepath.Dir(kept), ".quarantine-recent")
+		for _, directory := range []string{staging, quarantine} {
+			if err := os.Mkdir(directory, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, name := range []string{filepath.Join(kept, "record.json"), filepath.Join(stale, "record.json"), staging} {
+			if err := os.Chtimes(name, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Only the first item is found valid: the second item's record is
+		// moved away for the lookup and back, so nothing marks it used.
+		away := stale + ".away"
+		if err := os.Rename(stale, away); err != nil {
+			t.Fatal(err)
+		}
+		if result, err := c.Lookup(ctx, u); err != nil || result.Reason != "items_missing" {
+			t.Fatal(result, err)
+		}
+		if err := os.Rename(away, stale); err != nil {
+			t.Fatal(err)
+		}
+		exists := func(name string) bool { _, err := os.Lstat(name); return err == nil }
+		c.collect()
+		if !exists(kept) || exists(stale) || exists(staging) || !exists(quarantine) {
+			t.Fatal("collection kept or removed the wrong entries", exists(kept), exists(stale), exists(staging), exists(quarantine))
+		}
+		// The store was looked at; within the interval it is not looked at again.
+		if err := os.Chtimes(filepath.Join(kept, "record.json"), old, old); err != nil {
+			t.Fatal(err)
+		}
+		c.collect()
+		if !exists(kept) {
+			t.Fatal("the store was collected twice within the interval")
+		}
+		c.Now = func() time.Time { return start.Add(cacheCollectionInterval + time.Hour) }
+		c.collect()
+		if exists(kept) {
+			t.Fatal("a record unused for a month survived the next collection")
 		}
 	})
 	t.Run("a record is the item's alone", func(t *testing.T) {

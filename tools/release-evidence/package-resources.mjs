@@ -31,11 +31,16 @@ function listing(resource) {
     : ["ps", "--all", "--no-trunc", "--filter", `name=^/${name}$`, "--format", "{{.ID}}"];
 }
 
+// The image producer owns the build tag and the package producer the three
+// containers it exports from; each reserves its own.
+export const imageRoles = Object.freeze(["build_tag"]);
+export const containerRoles = Object.freeze(["application", "postgres", "seaweedfs"]);
+
 // Reservation precedes effects, including commands whose response can be lost.
 // The journal, rather than a successful create response, supplies recovery authority.
-export function reservePackageResources(runtime, run = docker) {
+export function reservePackageResources(runtime, roles, run = docker) {
   const daemon_id = run(["info", "--format", "{{.ID}}"]), token = randomUUID();
-  const resources = ["application", "postgres", "seaweedfs", "build_tag"].map(role => ({
+  const resources = roles.map(role => ({
     kind: "package_resource", target: { daemon_id, token, role }, state: "pending",
     run_id: runtime.runID, lease_id: runtime.leaseID, depends_on: [],
   }));
@@ -92,7 +97,9 @@ export function cleanupPackageResource(resource, run = docker) {
       if (value.Id !== id || value.Name !== `/${identity.name}` ||
           Object.entries(identity.labels).some(([key, expected]) => value.Config?.Labels?.[key] !== expected)) throw failed();
     }
-    run(image ? ["image", "rm", identity.name] : ["rm", "--force", id]);
+    // A container goes with its anonymous volumes: an image that declares a
+    // volume gives every container one, and nothing else names it (G159).
+    run(image ? ["image", "rm", identity.name] : ["rm", "--force", "--volumes", id]);
     if (run(query)) throw failed();
   } catch (cause) {
     if (cause instanceof CommandFailure) throw cause;

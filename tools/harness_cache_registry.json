@@ -19,7 +19,6 @@
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
         "referencepacks",
-        "scripts",
         "tools",
         "tsconfig.base.json",
         "tsconfig.json"
@@ -49,7 +48,9 @@
       "profile_id": "frontend_analysis",
       "dependency_strategy": "broad",
       "input_roots": [
+        ".gitignore",
         "apps",
+        "biome.json",
         "contracts",
         "package.json",
         "packages",
@@ -72,7 +73,6 @@
         "go.sum",
         "internal",
         "referencepacks",
-        "scripts",
         "staticcheck.conf",
         "tools"
       ],
@@ -161,7 +161,6 @@
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
         "referencepacks",
-        "scripts",
         "tools",
         "tsconfig.base.json",
         "tsconfig.json"
@@ -207,7 +206,6 @@
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
         "referencepacks",
-        "scripts",
         "tools",
         "tsconfig.base.json",
         "tsconfig.json"

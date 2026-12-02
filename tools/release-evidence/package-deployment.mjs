@@ -55,7 +55,8 @@ function cleanupFamily(resource, run) {
    const value = inspect(run, [family, "inspect", id]);
    const labels = family === "container" ? value.Config?.Labels : value.Labels;
    if ((family === "volume" ? value.Name : value.Id) !== id || labels?.["com.docker.compose.project"] !== project) throw failed();
-   run([family, "rm", ...(family === "container" ? ["--force"] : []), id]);
+   // A container goes with its anonymous volumes (G159).
+   run([family, "rm", ...(family === "container" ? ["--force", "--volumes"] : []), id]);
   } catch (cause) { failures.push(cause); }
  }
  try { if (checkedList(run(query), pattern).length) throw failed(); } catch (cause) { failures.push(cause); }
@@ -74,7 +75,7 @@ function helperID(resource, run) {
 function removeHelper(resource, run) {
  const id = helperID(resource, run);
  if (id) {
-  run(["container", "rm", "--force", id]);
+  run(["container", "rm", "--force", "--volumes", id]);
   if (helperID(resource, run)) throw failed();
  }
 }

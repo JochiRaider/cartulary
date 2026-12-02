@@ -6,10 +6,7 @@ import path from "node:path";
 import { collectFinalizedMeasurementSummaries, collectFrontendMeasurementObservations } from "../frontend-measurement-evidence.mjs";
 import { activePerformanceFixtureProfile, loadPerformanceFixtureSnapshotRegistry } from "../../performance-fixture/index.mjs";
 import validateFrontendMeasurementObservation from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
-import validateFrontendMeasurementSummary from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementSummary.cjs";
-import validatePerformanceFixtureSnapshot from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
 import validatePerformanceFixtureSnapshotKey from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotKey.cjs";
-import validatePerformanceFixtureSnapshotLease from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
 import { frontendMeasurementObservation, frontendMeasurementSummary, performanceFixtureSnapshot, performanceFixtureSnapshotLease } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 export function measurementObservation(overrides = {}) {
@@ -177,19 +174,22 @@ export function measurementContext(t) {
     t.after(() => rmSync(measurementEvidenceRoot, { force: true, recursive: true }));
     const fixtureProfile = activePerformanceFixtureProfile(loadPerformanceFixtureSnapshotRegistry(root), "timeline_large_grid_snapshot_v2");
     const reportPath = path.join(measurementEvidenceRoot, "playwright-report.json");
+    // The collectors validate against the schemas a profile's artifact policy
+    // names, so these helpers read them from the profile as the finalizers do.
     const collect = (summary, expected = [summary.predicate_id]) => {
         writeFileSync(reportPath, `${JSON.stringify(measurementReport(summary))}\n`);
         return collectFrontendMeasurementObservations({ expectedPredicateIDs: expected,
-            observationSchemaID: validateFrontendMeasurementObservation.schemaID, reportPaths: [reportPath], runRoot: measurementEvidenceRoot });
+            observationSchemaID: fixtureProfile.artifact_policy.observation_schema_id, reportPaths: [reportPath], runRoot: measurementEvidenceRoot });
     };
     const finalizedPath = path.join(measurementEvidenceRoot, "frontend-measurement-summary.v5.json");
     const collectWrittenSummary = (summary, validateObservation) => {
         writeFileSync(finalizedPath, `${JSON.stringify(summary)}\n`);
         const profile = activePerformanceFixtureProfile(loadPerformanceFixtureSnapshotRegistry(root), summary.fixture_profile_id);
-        return collectFinalizedMeasurementSummaries({ buildSchemaID: validatePerformanceFixtureSnapshot.schemaID,
+        const policy = profile.artifact_policy;
+        return collectFinalizedMeasurementSummaries({ buildSchemaID: policy.build_schema_id,
             objectPopulation: profile.object_population, expectedPredicateIDs: [summary.rollup.predicate_id],
-            leaseSchemaID: validatePerformanceFixtureSnapshotLease.schemaID, observationSchemaID: validateFrontendMeasurementObservation.schemaID,
-            runRoot: measurementEvidenceRoot, summarySchemaID: validateFrontendMeasurementSummary.schemaID, summaryPaths: [finalizedPath], validateObservation });
+            leaseSchemaID: policy.lease_schema_id, observationSchemaID: policy.observation_schema_id,
+            runRoot: measurementEvidenceRoot, summarySchemaID: policy.summary_schema_id, summaryPaths: [finalizedPath], validateObservation });
     };
     const persist = (options = {}) => persistMeasurementFixture(measurementEvidenceRoot, buildMeasurementFixture(options.profile ?? fixtureProfile, options));
     const collectFinalized = (options = {}) => collectWrittenSummary(persist(options));

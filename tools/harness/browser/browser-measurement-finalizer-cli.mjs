@@ -24,6 +24,7 @@ import {
   readMeasurementSchedulerEvidence,
 } from "./frontend-measurement-evidence.mjs";
 import validateBrowserGroupResult from "../contract/generated/schema-validators/validateCartularyBrowserGroupResult.cjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "../../..");
@@ -70,18 +71,33 @@ function contained(base, relative) {
   return resolved;
 }
 
-function readArtifact(base, relative, schemaID) {
+function readJSONArtifact(base, relative) {
   const file = contained(base, relative);
   const bytes = readRetainedArtifactBytes(base, relative, 8 * 1024 * 1024);
-  const artifact = JSON.parse(bytes.toString("utf8"));
-  validateSchemaSync(schemaID, artifact);
-  rejectSensitiveKeys(artifact, schemaID);
-  return { artifact, bytes, file, relative };
+  return { artifact: JSON.parse(bytes.toString("utf8")), bytes, file, relative };
+}
+
+// An artifact of a schema this finalizer knows, checked with that schema's
+// generated validator.
+function readArtifact(base, relative, validate) {
+  const read = readJSONArtifact(base, relative);
+  assertSchema(validate, read.artifact);
+  rejectSensitiveKeys(read.artifact, validate.schemaID);
+  return read;
+}
+
+// An artifact whose schema the fixture profile's artifact policy names, so
+// the registry by schema ID checks it.
+function readPolicyArtifact(base, relative, schemaID) {
+  const read = readJSONArtifact(base, relative);
+  validateSchemaSync(schemaID, read.artifact);
+  rejectSensitiveKeys(read.artifact, schemaID);
+  return read;
 }
 
 function rejectSensitiveKeys(value, location) {
   if (Array.isArray(value)) {
-    value.forEach((entry, index) => rejectSensitiveKeys(entry, `${location}[${index}]`));
+    value.forEach((entry, index) => { rejectSensitiveKeys(entry, `${location}[${index}]`); });
     return;
   }
   if (!value || typeof value !== "object") return;
@@ -136,7 +152,7 @@ async function main() {
   );
   let group;
   try {
-    group = readArtifact(base, groupResultRelative, validateBrowserGroupResult.schemaID);
+    group = readArtifact(base, groupResultRelative, validateBrowserGroupResult);
   } catch (error) {
     if (error.code === "ENOENT" && schedulerEvidence.dependency_skipped) return;
     throw error;
@@ -155,7 +171,7 @@ async function main() {
   }
   const catalog = loadTestCatalog(root);
   const row = catalog.rowByID.get(options.row);
-  if (!row || !row.fixture_profile_id) {
+  if (!row?.fixture_profile_id) {
     throw new Error("measurement finalizer row lacks an active fixture profile");
   }
   const registry = loadPerformanceFixtureSnapshotRegistry(root);
@@ -175,12 +191,12 @@ async function main() {
   ) {
     throw new Error("measurement group snapshot identity is inconsistent");
   }
-  const build = readArtifact(
+  const build = readPolicyArtifact(
     base,
     path.join("performance-fixtures", snapshotKey, "snapshot-build.json"),
     profile.artifact_policy.build_schema_id,
   );
-  const lease = readArtifact(
+  const lease = readPolicyArtifact(
     base,
     path.join("performance-fixtures", snapshotKey, "leases", `${options.row}.json`),
     profile.artifact_policy.lease_schema_id,

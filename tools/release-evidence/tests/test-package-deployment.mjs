@@ -36,7 +36,7 @@ test("deployment families remove only individually inspected project members and
      const identity = id === ids[0] && scenario === "wrong_id" ? "foreign" : id;
      return JSON.stringify([{ ...(family === "volume" ? { Name: identity } : { Id: identity }), ...(family === "container" ? { Config: { Labels: labels } } : { Labels: labels }) }]);
     }
-    const id = args.at(-1); assert.deepEqual(args, [family, "rm", ...(family === "container" ? ["--force"] : []), id]);
+    const id = args.at(-1); assert.deepEqual(args, [family, "rm", ...(family === "container" ? ["--force", "--volumes"] : []), id]);
     removed.push(id);
     if (id === ids[0] && scenario === "remove_failure") throw new Error("private provider output");
     if (!(id === ids[0] && scenario === "remaining")) present.delete(id);
@@ -80,7 +80,7 @@ test("workspace repair owns its helper before effects and preserves unrelated pa
      Config: { Labels: { ...labels, ...(scenario === "wrong_helper_label" ? { "cartulary.package.run": "foreign" } : {}) } } }]);
    }
    if (args[0] === "container" && args[1] === "rm") {
-    assert.deepEqual(args, ["container", "rm", "--force", idA]); removals.push(idA);
+    assert.deepEqual(args, ["container", "rm", "--force", "--volumes", idA]); removals.push(idA);
     if (created && scenario === "remove_failure") throw new Error("private remove failure");
     if (!(created && scenario === "helper_remaining")) present = false;
     return "";

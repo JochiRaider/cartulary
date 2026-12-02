@@ -33,9 +33,9 @@ const observationValidators = new Map([
     } else if (observation.criterion_id === "AC-011") {
       validateHistoryObservation(root, profile, observation);
     } else if (observation.criterion_id === "AC-044") {
-      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac044.v1.json", validatePerformanceViewChangeContract.schemaID);
+      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac044.v1.json", validatePerformanceViewChangeContract);
     } else {
-      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac043.v2.json", validatePerformanceInteractionContract.schemaID);
+      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac043.v2.json", validatePerformanceInteractionContract);
     }
   }],
 ]);

@@ -4,11 +4,16 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
+import { recordWork } from "../harness/runtime/unit-execution-record.mjs";
 import { restrictedExecutableInputRoots } from "../harness/test-catalog/restricted-input-boundary.mjs";
 import { collect, fileDigest, inventory, publishReceipt, recordKey, reusableInstallation, seal, sha } from "./installation-store.mjs";
+import { prepareSystemRoot, systemPackages } from "./system-packages.mjs";
 
 // Packaging is an explicit build operation. Rendering never invokes a package
 // manager, discovers host libraries, or copies files from the application tree.
+// The build takes no system file from its host either: the namespace tool, the
+// fonts, the loader and the libraries come from the pinned system packages
+// (TH-HARNESS-REQ-886), which the producer acquires and names here.
 const repository = process.cwd();
 if (process.platform !== "linux" || process.arch !== "x64") throw new Error("renderer installation requires linux/amd64");
 const pins = JSON.parse(await readFile("tools/toolchain_pins.json", "utf8"));
@@ -22,6 +27,9 @@ const omitPackage = (name) => omit(name) || name === "node_modules" || /\.(?:tes
 const sandbox = process.env.RENDER_SANDBOX_BIN;
 const sandboxRoot = process.env.RENDER_SANDBOX_ROOT;
 if (!sandbox || !/^[a-f0-9]{64}$/u.test(sandboxRoot ?? "")) throw new Error("the renderer installation needs the launcher from the artifact store; run it through harnessbuild produce report-renderer");
+const systemPins = systemPackages(pins);
+const systemArchives = process.env.RENDER_SYSTEM_PACKAGES;
+if (!systemArchives) throw new Error("the renderer installation needs the pinned system packages its producer acquires; run it through harnessbuild produce report-renderer");
 const output = path.join(repository, "build/report-renderer");
 await mkdir(output, { recursive: true });
 let root;
@@ -54,19 +62,26 @@ async function copyTree(source, destination, omitModules = false) {
 }
 
 async function copyHostFile(source, destination) {
-  // This is confined to explicitly selected installed binaries/libraries/fonts.
-  // Host linker aliases become independent regular files in the installation.
+  // The pinned Node runtime's executable is the one file taken by path.
   await copyRegular(await realpath(source), path.join(root, destination));
+}
+
+// The system files come from the pinned packages; a path no package holds is
+// an error. Links become independent regular files in the installation.
+let system;
+async function copySystemFile(source, destination) {
+  const file = system.file(source);
+  if (!file) throw new Error(`no pinned system package provides ${source}`);
+  await copyRegular(file, path.join(root, destination));
 }
 
 // Build-artifact cache (Testing Harness build cache profiles). An installation
 // is a pure function of its inputs: this script and its store, the
 // confinement launcher's store root, the renderer package's runtime sources,
-// the lockfile, the pins it reads, and the host Node, Chromium, bubblewrap
-// and fonts it copies. When those inputs match a recorded key whose
-// installation still has its seal, and every host library the installation
-// copied is unchanged, the installation is reused instead of rebuilt
-// (installation-store.mjs). The producer passes the store's controls:
+// the lockfile, the pins it reads, the pinned system packages, and the Node
+// executable and Chromium directory it copies. When those inputs match a
+// recorded key whose installation still has its seal, the installation is
+// reused instead of rebuilt (installation-store.mjs). The producer passes the store's controls:
 // --no-cache neither reads nor records keys; --force rebuilds and records.
 const cacheDisabled = process.argv.includes("--no-cache");
 const forceRebuild = process.argv.includes("--force");
@@ -93,39 +108,40 @@ async function inputKey() {
   const material = [];
   const file = async (label, name) => material.push(`${label}\t${name}\t${await fileDigest(name)}`);
   for (const name of ["tools/report-renderer/build-runtime.mjs", "tools/report-renderer/installation-store.mjs",
-    "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
+    "tools/report-renderer/system-packages.mjs", "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
   material.push(`pins\t${JSON.stringify({ node_version: pins.node_version, pnpm_version: pins.pnpm_version, bubblewrap_version: pins.bubblewrap_version, report_renderer: pins.report_renderer })}`);
   material.push(`render_sandbox_root\t${sandboxRoot}`);
   material.push(...await treeDigests("packages/report-renderer", "renderer_package", omitPackage));
   material.push(`node\t${await fileDigest(await realpath(process.execPath))}`);
   material.push(...await treeDigests(path.dirname(chromiumBinary), "chromium"));
-  material.push(`bwrap\t${await fileDigest(await realpath(run("which", ["bwrap"]).trim()))}`);
-  for (const family of ["Sans", "Serif", "Mono"]) {
-    for (const style of ["Regular", "Bold", "Italic", "BoldItalic"]) {
-      const name = `/usr/share/fonts/truetype/liberation/Liberation${family}-${style}.ttf`;
-      material.push(`font\t${name}\t${await fileDigest(await realpath(name))}`);
-    }
-  }
+  // Every system package with its digest: the tool, the fonts and the whole
+  // library closure are a function of this pin, whatever the host has.
+  material.push(`system_packages\t${JSON.stringify(pins.reporting_runtime_system)}`);
   return sha(material.join("\n"));
 }
 
 const key = cacheDisabled ? null : await inputKey();
-if (key && !forceRebuild) {
-  const identity = await reusableInstallation(output, key);
-  if (identity) {
-    const staging = await mkdtemp(path.join(output, ".receipt-"));
-    try { await publishReceipt(output, identity, staging); }
-    finally { await rm(staging, { recursive: true, force: true }); }
-    await collect(output);
-    process.stdout.write(`report renderer installation: ${identity} (reused)\n`);
-    process.exit(0);
-  }
+// Why this build reuses or builds goes to the unit's execution record: a
+// passing unit keeps no output, and the reason is the answer to "why did
+// this run build the runtime again" (G160).
+const reuse = cacheDisabled ? { identity: null, reason: "cache_disabled" }
+  : forceRebuild ? { identity: null, reason: "forced" }
+    : await reusableInstallation(output, key);
+if (reuse.identity) {
+  const staging = await mkdtemp(path.join(output, ".receipt-"));
+  try { await publishReceipt(output, reuse.identity, staging); }
+  finally { await rm(staging, { recursive: true, force: true }); }
+  await collect(output);
+  recordWork("report-renderer", "reused", reuse.reason);
+  process.stdout.write(`report renderer installation: ${reuse.identity} (reused)\n`);
+  process.exit(0);
 }
 
 const work = await mkdtemp(path.join(output, ".build-"));
 root = path.join(work, "root");
 try {
   await mkdir(root);
+  system = prepareSystemRoot(systemPins, systemArchives, path.join(work, "system"));
   await copyRegular(sandbox, path.join(root, "bin/cartulary-render-sandbox"));
 
   // Stage only executable package inputs before pnpm inspects its workspace.
@@ -168,15 +184,15 @@ try {
   // installed renderer receives only the bound binary path.
   await copyTree(path.dirname(chromiumBinary), path.join(root, "runtime/browser"));
   const browserPath = `runtime/browser/${path.basename(chromiumBinary)}`;
-  const bubblewrap = run("which", ["bwrap"]).trim();
-  if (run(bubblewrap, ["--version"]).trim() !== `bubblewrap ${pins.bubblewrap_version}`) throw new Error("renderer bubblewrap pin mismatch");
-  await copyHostFile(bubblewrap, "bin/bwrap");
+  // The package is the pinned release of the tool; it is not executed here.
+  if (!systemPins.find((entry) => entry.package === "bubblewrap")?.version.startsWith(`${pins.bubblewrap_version}-`)) throw new Error("renderer bubblewrap pin mismatch");
+  await copySystemFile("/usr/bin/bwrap", "bin/bwrap");
 
   // The installed profile declares a closed local font set and configuration.
   for (const family of ["Sans", "Serif", "Mono"]) {
     for (const style of ["Regular", "Bold", "Italic", "BoldItalic"]) {
       const name = `Liberation${family}-${style}.ttf`;
-      await copyHostFile(`/usr/share/fonts/truetype/liberation/${name}`, `runtime/fonts/${name}`);
+      await copySystemFile(`/usr/share/fonts/truetype/liberation/${name}`, `runtime/fonts/${name}`);
     }
   }
   await writeFile(path.join(root, "runtime/fonts/fonts.conf"), '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><dir>/runtime/fonts</dir><cachedir>/work/font-cache</cachedir><alias><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias><alias><family>serif</family><prefer><family>Liberation Serif</family></prefer></alias><alias><family>monospace</family><prefer><family>Liberation Mono</family></prefer></alias></fontconfig>\n');
@@ -190,23 +206,22 @@ try {
     if (interpreter && interpreter !== "/lib64/ld-linux-x86-64.so.2") throw new Error("unsupported renderer ELF interpreter");
     if (interpreter && !copiedLibraries.has(interpreter)) {
       copiedLibraries.add(interpreter);
-      await copyHostFile(interpreter, interpreter.slice(1));
+      await copySystemFile(interpreter, interpreter.slice(1));
     }
     const dynamic = run("readelf", ["--dynamic", "--wide", file]);
     for (const match of dynamic.matchAll(/\(NEEDED\).*Shared library: \[([^\]]+)\]/gu)) {
       const library = match[1];
       if (!/^[A-Za-z0-9_.+-]+$/u.test(library)) throw new Error("invalid ELF dependency");
       if (copiedLibraries.has(library)) continue;
-      let source;
-      for (const directory of ["/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib64"]) {
-        try { source = await realpath(path.join(directory, library)); break; }
-        catch (error) { if (error.code !== "ENOENT") throw error; }
-      }
-      if (!source) throw new Error(`missing renderer ELF dependency: ${library}`);
+      const source = system.library(library);
+      if (!source) throw new Error(`no pinned system package provides the renderer ELF dependency ${library}`);
       copiedLibraries.add(library);
       await copyRegular(source, path.join(root, "lib/x86_64-linux-gnu", library));
     }
   }
+  // The pin is exactly what the installation is made from.
+  const unused = system.unused();
+  if (unused.length > 0) throw new Error(`pinned system packages provide nothing to the renderer installation: ${unused.join(", ")}`);
   for (const mountpoint of ["proc", "dev", "tmp", "work", "diagnostics", "etc"]) await mkdir(path.join(root, mountpoint), { recursive: true });
   await writeFile(path.join(root, "etc/hosts"), "127.0.0.1 localhost\n::1 localhost\n");
   await writeFile(path.join(root, "etc/nsswitch.conf"), "hosts: files\n");
@@ -248,6 +263,7 @@ try {
   await publishReceipt(output, identity, work);
   if (key) await recordKey(output, key, identity, await seal(installed), work);
   await collect(output);
+  recordWork("report-renderer", "built", reuse.reason);
   process.stdout.write(`report renderer installation: ${identity}\n`);
 } finally {
   await rm(work, { recursive: true, force: true });

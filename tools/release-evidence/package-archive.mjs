@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { closeSync, fchmodSync, fstatSync, mkdtempSync } from "node:fs";
+import { closeSync, fchmodSync, fstatSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { CommandFailure } from "../harness/runtime/command-failure.mjs";
 import { atomicLocalFile, openDirectory, removePrivateTree, privateDirectory, readImmutableLocalChunks } from "../harness/runtime/secure-local-files.mjs";
@@ -47,6 +47,35 @@ export function publishPackageArchive(directory, manifestDigest, source) {
     assert.equal(hashPackageFile(destination), digest, "same manifest cannot publish different archive bytes");
   }
   return { archive: path.basename(destination), archive_sha256: digest };
+}
+
+// collectPackageArchives bounds the archive store (TH-HARNESS-REQ-885). An
+// archive is about 700 MB and every changed input publishes one. The store
+// keeps the archive just published, the newest three, and every archive that
+// the package receipt of a retained run names, since a later qualification
+// can ask for that run's package; it removes the rest. Only the store's own
+// names (<manifest digest>.tar) are considered, and a receipt that cannot be
+// read keeps nothing and removes nothing by itself.
+const archiveName = /^[a-f0-9]{64}\.tar$/u;
+export function collectPackageArchives(directory, { keep, resultsRoot, bound = 3 }) {
+  const archives = readdirSync(directory).filter((name) => archiveName.test(name)).flatMap((name) => {
+    const info = lstatSync(path.join(directory, name));
+    return info.isFile() ? [{ name, modified: info.mtimeMs }] : [];
+  }).sort((left, right) => right.modified - left.modified || (left.name < right.name ? -1 : 1));
+  const kept = new Set([keep, ...archives.slice(0, bound).map((archive) => archive.name)]);
+  let runs = [];
+  try { runs = readdirSync(resultsRoot); } catch { /* no retained runs name an archive */ }
+  for (const run of runs) {
+    try {
+      const receipt = path.join(resultsRoot, run, "package-release/artifacts/package.json"), info = lstatSync(receipt);
+      if (!info.isFile() || info.size > 1024 * 1024) continue;
+      const named = JSON.parse(readFileSync(receipt, "utf8")).archive;
+      if (typeof named === "string" && archiveName.test(named)) kept.add(named);
+    } catch { /* a run without a package receipt names none */ }
+  }
+  const removed = archives.filter((archive) => !kept.has(archive.name)).map((archive) => archive.name);
+  for (const name of removed) rmSync(path.join(directory, name), { force: true });
+  return removed;
 }
 
 export function withVerifiedPackageArchive(directory, receipt, workspaceRoot, consume) {

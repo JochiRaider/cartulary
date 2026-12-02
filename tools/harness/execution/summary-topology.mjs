@@ -8,7 +8,6 @@ import {
   loadExecutionTopology,
   renderBrowserBatchManifest,
 } from "../generated-artifacts/execution-topology.mjs";
-import { defaultTaskSurfaceManifestPath } from "../generated-artifacts/task-surface/model.mjs";
 import validateSchedulerManifest from "../contract/generated/schema-validators/validateCartularySchedulerManifest.cjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -18,7 +17,6 @@ const defaultSchedulerManifestPath = path.join(
   "tools",
   "scheduler_manifest.json",
 );
-const defaultBrowserBatchManifestPath = path.join(repoRoot, "tools", "browser_e2e_batch_manifest.json");
 const schedulerManifestSchemaID = validateSchedulerManifest.schemaID;
 
 function resolveRepoPath(value) {

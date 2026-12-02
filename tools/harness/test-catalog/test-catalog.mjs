@@ -18,11 +18,6 @@ import validateTestFamilyManifest from "../contract/generated/schema-validators/
 import validateTestOwnerRegistry from "../contract/generated/schema-validators/validateCartularyTestOwnerRegistry.cjs";
 import validateTestRunnerRegistry from "../contract/generated/schema-validators/validateCartularyTestRunnerRegistry.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
-
-const ownerRegistrySchemaID = validateTestOwnerRegistry.schemaID;
-const familyManifestSchemaID = validateTestFamilyManifest.schemaID;
-const rowMigrationSchemaID = validateTestCatalogRowMigration.schemaID;
-const runnerRegistrySchemaID = validateTestRunnerRegistry.schemaID;
 export const evidenceEpoch = "cartulary.test_evidence.nlspec.v1";
 const expectedRunners = Object.freeze({
   go: "go_exact_tests",
@@ -239,7 +234,7 @@ export function validateFixtureProfile({ row, fixtureProfiles, label }) {
   }
   if (!row.fixture_profile_id) return;
   const profile = fixtureProfiles.profiles.get(row.fixture_profile_id);
-  if (!profile || profile.status !== "active") {
+  if (profile?.status !== "active") {
     throw new Error(label + ".fixture_profile_id is unknown or inactive");
   }
   if (requiredProfileIDs.size === 0) {

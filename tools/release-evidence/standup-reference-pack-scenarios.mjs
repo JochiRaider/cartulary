@@ -3,16 +3,22 @@
 import assert from "node:assert/strict";
 import {assertPackageQualificationSource, packageDestinationProject} from "./package-qualification-project.mjs";
 import {clientProbe} from "./package-platform.mjs";
+import {recordStage} from "../harness/runtime/unit-execution-record.mjs";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
-const [root, work, project, origin, artifacts] = process.argv.slice(2);
+const [, work, project, origin, artifacts] = process.argv.slice(2);
 assertPackageQualificationSource(work, project);
 const checks = [];
+// Each scenario is a stage of the unit's execution record: from the one before
+// it, under its name without the characters a stage name cannot hold.
+let scenarioStart = Date.now();
 function completed(name) {
+  recordStage(`scenario: ${name.replace(/[^A-Za-z0-9_.:/ -]/gu, "")}`, scenarioStart);
+  scenarioStart = Date.now();
   checks.push(name);
   writeFileSync(path.join(artifacts, "scenarios.json"), JSON.stringify({ completed: checks }, null, 2));
   process.stdout.write(`package scenario passed: ${name}\n`);

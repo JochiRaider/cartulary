@@ -4,8 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { artifactFailureRecord, classifyExecutionFailure, failureFieldsForJSON, failureHeadlineForSummary, timingFailureRecord } from "../../contract/failure-taxonomy.mjs";
 import { combineFixtureSummaries, emptyFixtureSummary, fixtureSummaryLine, summarizeFixtureActivities } from "../../diagnostics/fixture-reporting.mjs";
-import { compactJSONString, prettyJSONString, secureMkdir, secureWriteFile } from "../../contract/harness-contract.mjs";
-import { validateSchemaSync } from "../../contract/schema-registry.mjs";
+import { compactJSONString } from "../../contract/harness-contract.mjs";
 import { loadSummaryTopologyContext, summaryProjectionChildren } from "../../execution/summary-topology.mjs";
 import { defaultTaskSurfaceManifestPath } from "../../generated-artifacts/task-surface/model.mjs";
 import { artifactLine, directoryArtifactRef, fileArtifactRef, buildToolRunSummary, machineOutput, normalizeOutputMode, quietLikeOutput, resultLine, slowestTargetRef, terminalArtifactPath, toolSummaryPath, verboseOutput } from "../tool-output.mjs";
@@ -13,6 +12,8 @@ import { resolveResultsRoot, resolveRunId, targetSummarySchemaID, testCoverageBu
 import { loadServiceJournalEvents } from "../../services/journal-reader.mjs";
 import { govulncheckArtifactFailure, loadGovulncheckFindingsFile } from "./security-diagnostics.mjs";
 import { createDurationFields, durationFieldsForJSON, janitorialTimingSpans, lifecycleTimingSpans, summarizeTargetTiming, teardownStatus, timingFailuresFromSpans } from "./timing.mjs";
+import { writeValidatedJson } from "./validated-json.mjs";
+import validateTestTargetSummary from "../../contract/generated/schema-validators/validateCartularyTestTargetSummary.cjs";
 import validateToolRunSummary from "../../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
 
@@ -54,20 +55,6 @@ function relToRepo(value) {
     return relative;
   }
   return normalized;
-}
-
-function ensureDir(dir) {
-  secureMkdir(dir);
-}
-
-function writeJson(file, value) {
-  ensureDir(path.dirname(file));
-  secureWriteFile(file, prettyJSONString(value));
-}
-
-function writeValidatedJson(file, schemaID, value) {
-  validateSchemaSync(schemaID, value);
-  writeJson(file, value);
 }
 
 function formatCoverageCountFields(counts = {}, { failed = false } = {}) {
@@ -1035,7 +1022,7 @@ function serviceSharedMetadata(runRunRoot) {
 }
 
 export function writeToolSummary(file, summary) {
-  writeValidatedJson(file, summary.schema_id, summary);
+  writeValidatedJson(file, validateToolRunSummary, summary);
   return relToRepo(file);
 }
 
@@ -1572,7 +1559,7 @@ export function handleTargetSummary(args) {
   };
   writeValidatedJson(
     path.join(summary.targetDir, "target-summary.json"),
-    targetSummarySchemaID,
+    validateTestTargetSummary,
     targetSummary,
   );
   const targetToolSummaryFile = toolSummaryPath(summary.targetDir);

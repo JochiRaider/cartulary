@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { defaultReasonForFailureClass, failureClassOrder, failureReasonOrder, normalizeFailureClass, normalizeFailureReason, primaryPublicFailure, publicExitCodeForFailures } from "../contract/failure-taxonomy.mjs";
+import { defaultReasonForFailureClass, normalizeFailureClass, normalizeFailureReason, primaryPublicFailure, publicExitCodeForFailures } from "../contract/failure-taxonomy.mjs";
 import { redactValue, resolveOutputMode as resolveHarnessOutputMode } from "../contract/harness-contract.mjs";
 import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 
@@ -8,9 +8,6 @@ import validateToolRunSummary from "../contract/generated/schema-validators/vali
 const recordedEnvironment = ["CARTULARY_OUTPUT_MODE", "VERBOSE", "CI_VERBOSE", "CARTULARY_TEST_RESULTS_DIR", "CARTULARY_TEST_RUN_ID"];
 
 export const toolRunSummarySchemaID = validateToolRunSummary.schemaID;
-
-const failureClasses = failureClassOrder;
-const failureReasons = failureReasonOrder;
 
 export function normalizeOutputMode(env = process.env) {
   return resolveHarnessOutputMode(env, env.CARTULARY_TEST_TARGET || "");

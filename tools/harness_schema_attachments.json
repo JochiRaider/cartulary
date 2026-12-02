@@ -23,6 +23,13 @@
       "validation": "harness.json_shape_check"
     },
     {
+      "schema_id": "cartulary.application_image_receipt.v1",
+      "path": "tools/schemas/cartulary.application_image_receipt.v1.schema.json",
+      "classification": "public_contract",
+      "producer": "application image producer",
+      "validation": "harness.json_shape_check"
+    },
+    {
       "schema_id": "cartulary.backend_module_boundaries.v4",
       "path": "tools/schemas/cartulary.backend_module_boundaries.v4.schema.json",
       "classification": "owner_input",
@@ -379,8 +386,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.harness_cache_probes.v2",
-      "path": "tools/schemas/cartulary.harness_cache_probes.v2.schema.json",
+      "schema_id": "cartulary.harness_cache_probes.v3",
+      "path": "tools/schemas/cartulary.harness_cache_probes.v3.schema.json",
       "classification": "owner_input",
       "producer": "harness cache probe registry",
       "validation": "harness.json_shape_check"
@@ -490,6 +497,13 @@
       "path": "tools/schemas/cartulary.harness_evidence_root_manifest.v1.schema.json",
       "classification": "public_contract",
       "producer": "canonical evidence audit",
+      "validation": "harness.json_shape_check"
+    },
+    {
+      "schema_id": "cartulary.harness_execution_comparison.v1",
+      "path": "tools/schemas/cartulary.harness_execution_comparison.v1.schema.json",
+      "classification": "public_contract",
+      "producer": "retained run execution comparison",
       "validation": "harness.json_shape_check"
     },
     {
@@ -850,6 +864,14 @@
       "foundation_runtime": true
     },
     {
+      "schema_id": "cartulary.harness_run_environment.v1",
+      "path": "tools/schemas/cartulary.harness_run_environment.v1.schema.json",
+      "classification": "public_contract",
+      "producer": "unified harness runner",
+      "validation": "harness.json_shape_check",
+      "foundation_runtime": true
+    },
+    {
       "schema_id": "cartulary.harness_run_manifest.v4",
       "path": "tools/schemas/cartulary.harness_run_manifest.v4.schema.json",
       "classification": "public_contract",
@@ -971,6 +993,14 @@
       "path": "tools/schemas/cartulary.harness_unit_event_prefix.v1.schema.json",
       "classification": "shared_component",
       "producer": "native canonical event publisher",
+      "validation": "harness.json_shape_check",
+      "foundation_runtime": true
+    },
+    {
+      "schema_id": "cartulary.harness_unit_execution.v1",
+      "path": "tools/schemas/cartulary.harness_unit_execution.v1.schema.json",
+      "classification": "public_contract",
+      "producer": "unified harness runner",
       "validation": "harness.json_shape_check",
       "foundation_runtime": true
     },

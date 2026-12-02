@@ -6,8 +6,6 @@ import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import { replaceFileAtomically } from "../design-tokens/design-tokens.mjs";
 import validateDesignPresentation from "../../contract/generated/schema-validators/validateCartularyDesignPresentation.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
-
-const schemaID = validateDesignPresentation.schemaID;
 const generatorID = "cartulary.design_presentation_generation.v1";
 const expectedFamilies = Object.freeze([
   "local_validation",

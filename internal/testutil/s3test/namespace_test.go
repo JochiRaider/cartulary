@@ -389,6 +389,11 @@ func TestPackageBucketFailedGenerationCannotBeReadmitted(t *testing.T) {
 			if harness.packageBucket(attribution.CallerPackage).bucket == "" {
 				t.Fatal("failed generation lost cleanup identity")
 			}
+			// Closing the client releases its transport only: the failed
+			// generation stays quarantined for whoever uses the client next.
+			if err := harness.Close(context.Background()); err != nil {
+				t.Fatal(err)
+			}
 			done := make(chan error, 1)
 			go func() {
 				_, release, err := harness.preparePackageBucket(context.Background(), "failed", attribution)

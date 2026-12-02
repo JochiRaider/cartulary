@@ -301,7 +301,7 @@ export function validateCommandSelectionBinding(errors, entry) {
     return;
   }
   const input = entry.input_contract?.inputs.find((candidate) => candidate.name === binding.input);
-  if (!input || input.type !== "enum") errors.push(`${entry.name}.selection_binding requires a declared enum selector`);
+  if (input?.type !== "enum") errors.push(`${entry.name}.selection_binding requires a declared enum selector`);
   if (!binding.variants || typeof binding.variants !== "object" || Array.isArray(binding.variants) ||
       !Object.values(binding.variants).every(identity) ||
       JSON.stringify(Object.keys(binding.variants).sort()) !== JSON.stringify([...(input?.values ?? [])].sort())) {

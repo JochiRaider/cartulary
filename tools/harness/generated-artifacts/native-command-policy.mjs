@@ -1,7 +1,7 @@
 // Native entrypoints consume the same authored public input contract as Make.
 export function renderNativeCommandPolicy(owner) {
   const entry = owner.targets.find((entry) => entry.name === "test-run-status");
-  if (!entry || entry.output_policy.artifact_policy !== "none" || entry.input_contract.undeclared_make_command_line !== "usage_error" || entry.input_contract.undeclared_inherited_env !== "ignore") throw Error("unsupported native reader policy");
+  if (entry?.output_policy.artifact_policy !== "none" || entry.input_contract.undeclared_make_command_line !== "usage_error" || entry.input_contract.undeclared_inherited_env !== "ignore") throw Error("unsupported native reader policy");
   const supported = { RESULTS_DIR: "result_selector", RUN_ID: "run_id", TARGET: "target_name", JSON: "exact_1_bool", AFTER_REVISION: "positive_integer", WAIT_SECONDS: "positive_integer" };
   if (entry.input_contract.inputs.length !== Object.keys(supported).length) throw Error("unsupported native reader inputs");
   for (const input of entry.input_contract.inputs) {

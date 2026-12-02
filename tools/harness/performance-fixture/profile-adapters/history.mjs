@@ -3,8 +3,8 @@ import validatePerformanceHistoryContract from "../../contract/generated/schema-
 import validatePerformanceLargeGridContract from "../../contract/generated/schema-validators/validateCartularyPerformanceLargeGridContract.cjs";
 
 export function validateHistoryObservation(root, profile, observation) {
-  const contract = readPerformanceContract(root, "contracts/performance/history.v2.json", validatePerformanceHistoryContract.schemaID);
-  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract.schemaID);
+  const contract = readPerformanceContract(root, "contracts/performance/history.v2.json", validatePerformanceHistoryContract);
+  const shared = readPerformanceContract(root, "contracts/performance/large-grid.v1.json", validatePerformanceLargeGridContract);
   const predicate = contract.predicates.find(value => value.predicate_id === observation.predicate_id);
   if (!predicate || observation.fixture_profile_id !== profile.fixture_profile_id ||
       contract.fixture_contract_id !== shared.contract_id || observation.criterion_id !== contract.criterion_id ||

@@ -411,10 +411,6 @@ export function failureFieldsForJSON(failures = [], counts = {}) {
   return summarizeFailures(failures, counts);
 }
 
-function mergeFailureFields(...values) {
-  return values.flatMap((value) => value?.failures ?? []);
-}
-
 function classifyDossierFailure(dossier = {}, context = {}) {
   if (dossier.failure_class) {
     return normalizeFailureClass(dossier.failure_class);

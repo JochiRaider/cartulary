@@ -7,11 +7,11 @@ const canonical = v => Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : v 
 const sha = b => createHash('sha256').update(b).digest('hex');
 const check = (ok, reason) => { if (!ok) throw new Error(`VERIS witness: ${reason}`); };
 const equal = (a, b) => canonical(a) === canonical(b);
-const escape = s => s.replaceAll('~', '~0').replaceAll('/', '~1');
-const unescape = s => s.replaceAll('~1', '/').replaceAll('~0', '~');
+const escapeToken = s => s.replaceAll('~', '~0').replaceAll('/', '~1');
+const unescapeToken = s => s.replaceAll('~1', '/').replaceAll('~0', '~');
 const identity = (kind, key, ...value) => `veris-${kind}-${sha(canonical(['veris-community', kind, key, ...value]))}`;
 const read = name => JSON.parse(fs.readFileSync(`contracts/reference-pack-producers/veris/${name}.v1.json`));
-const pointer = (v, p) => p === '' ? v : p.slice(1).split('/').reduce((o, k) => o?.[unescape(k)], v);
+const pointer = (v, p) => p === '' ? v : p.slice(1).split('/').reduce((o, k) => o?.[unescapeToken(k)], v);
 
 export function witnessVERIS(objectBytes, relationshipBytes, manifest = null) {
   const baseline = read('baseline'), rules = read('rules').rules, inventory = read('inventory');
@@ -50,7 +50,7 @@ export function witnessVERIS(objectBytes, relationshipBytes, manifest = null) {
     const out = structuredClone(s.keywords);
     if (Object.hasOwn(out, 'properties')) {
       for (const [name, child] of Object.entries(out.properties)) {
-        const childPointer = `${sourcePointer}/properties/${escape(name)}`;
+        const childPointer = `${sourcePointer}/properties/${escapeToken(name)}`;
         edge('contains', id, child, byID.get(child)?.source_refs);
         out.properties[name] = reconstruct(child, childPointer, depth + 1);
       }
@@ -80,7 +80,7 @@ export function witnessVERIS(objectBytes, relationshipBytes, manifest = null) {
     check(node?.enum?.includes(s.value), 'no extra enum');
     const parts = s.pointer.slice(1).split('/'), labelParts = [];
     for (let i = 0; i < parts.length; i++) if (parts[i] === 'properties') labelParts.push(parts[++i]);
-    check(s.definition === pointer(baseline.labels, `/${labelParts.join('/')}/${escape(s.value)}`), 'exact contextual definition');
+    check(s.definition === pointer(baseline.labels, `/${labelParts.join('/')}/${escapeToken(s.value)}`), 'exact contextual definition');
   }
   for (const expected of rules) {
     const id = identity('semantic-rule', expected.rule_id), o = byID.get(id);

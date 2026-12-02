@@ -7,21 +7,22 @@ import { fileURLToPath } from "node:url";
 import { secureMkdir } from "../contract/artifact-writer.mjs";
 import { resolveRetainedArtifactIdentity } from "../contract/harness-contract.mjs";
 import { runContextEnvironment } from "../contract/run-context.mjs";
-import { ProbeUsageError, loadProbes, recoverProbes, runProbes, selectProbes } from "./cache-probe.mjs";
+import { consistencyViolations, executionComparison, formatExecutionComparison } from "../observability/execution-comparison.mjs";
+import { ProbeUsageError, loadProbes, probeCommands, recoverProbes, runProbes, selectProbes, unchangedConsistency } from "./cache-probe.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
-const usage = "usage: make cache-probe [PROBE=all|<probe-id>]";
+const usage = "usage: make cache-probe [TARGET=check|ci] [PROBE=all|<probe-id>]";
 
-// A probe's check is a fresh top-level Make invocation in normal cache mode:
-// no inherited Make state or harness identity, and its own run ID under the
-// same results directory. That is the command a developer runs, which is
-// what the metric measures. Its output goes to a log beside this command's
-// summary.
+// A probe's run is a fresh top-level Make invocation of the measured command
+// in normal cache mode: no inherited Make state or harness identity, and its
+// own run ID under the same results directory. That is the command a
+// developer runs, which is what the metric measures. Its output goes to a
+// log beside this command's summary.
 function checkRunner({ root, env, resultsDir, logRoot, runID, command, interrupt }) {
   return (stage) => new Promise((resolve) => {
     const stageRunID = `${runID}.${stage}`;
     const environment = Object.fromEntries(Object.entries(env).filter(([name]) =>
-      !/^(?:MAKEFLAGS|MFLAGS|GNUMAKEFLAGS|MAKEOVERRIDES|MAKELEVEL|PROBE)$/u.test(name) && !/^CARTULARY_(?:TEST|HARNESS|MAKE)_/u.test(name)));
+      !/^(?:MAKEFLAGS|MFLAGS|GNUMAKEFLAGS|MAKEOVERRIDES|MAKELEVEL|PROBE|TARGET)$/u.test(name) && !/^CARTULARY_(?:TEST|HARNESS|MAKE)_/u.test(name)));
     Object.assign(environment, runContextEnvironment({ runID: stageRunID, resultsDir }));
     const log = openSync(path.join(logRoot, `${stage}.log`), "wx", 0o600);
     // The check leads its own process group, so an interrupt reaches the
@@ -72,15 +73,20 @@ function interrupts() {
     dispose() { for (const [signal, handler] of handlers) process.off(signal, handler); } };
 }
 
-export async function main({ root = repoRoot, argv = process.argv.slice(2), env = process.env, stdout = process.stdout, stderr = process.stderr } = {}) {
-  let selector = "all";
+// compare is the execution comparison of two run roots, a port for a caller
+// whose checks leave no evidence to compare.
+export async function main({ root = repoRoot, argv = process.argv.slice(2), env = process.env, stdout = process.stdout, stderr = process.stderr,
+  compare = (runDir, referenceDir) => executionComparison({ runDir, referenceDir }) } = {}) {
+  let selector = "all", command = probeCommands[0];
   for (let index = 0; index < argv.length; index += 2) {
-    if (argv[index] !== "--probe" || !argv[index + 1]) { stderr.write(`${usage}\n`); return 2; }
-    selector = argv[index + 1];
+    const value = argv[index + 1];
+    if (argv[index] === "--probe" && value) selector = value;
+    else if (argv[index] === "--target" && probeCommands.includes(value)) command = value;
+    else { stderr.write(`${usage}\n`); return 2; }
   }
   try {
     const registry = loadProbes(root);
-    const probes = selectProbes(registry, selector);
+    const probes = selectProbes(registry, selector, command);
     for (const restored of recoverProbes(root, registry)) stdout.write(`[CACHE-PROBE] restored=${restored} an earlier probe ended without restoring it\n`);
     const identity = resolveRetainedArtifactIdentity("cache-probe", env);
     const logRoot = path.join(identity.run_root, "cache-probe");
@@ -88,8 +94,8 @@ export async function main({ root = repoRoot, argv = process.argv.slice(2), env 
     const interrupt = interrupts();
     let outcome;
     try {
-      outcome = await runProbes({ root, probes,
-      runCheck: checkRunner({ root, env, resultsDir: identity.result_root, logRoot, runID: identity.run_id, command: registry.command, interrupt }),
+      outcome = await runProbes({ root, probes, run: identity.run_id,
+      runCheck: checkRunner({ root, env, resultsDir: identity.result_root, logRoot, runID: identity.run_id, command, interrupt }),
       report: ({ probe, outcome: run }) => {
         const measured = measure(run.runRoot);
         const facts = measured ? ` graph_ms=${measured.graphMS} reran=${measured.reran} items_reran=${measured.items} eligible=${measured.eligible}` : "";
@@ -100,9 +106,20 @@ export async function main({ root = repoRoot, argv = process.argv.slice(2), env 
       interrupt.dispose();
     }
     if (outcome.status !== 0) {
-      const reason = interrupt.state.signalled ? `interrupted by ${interrupt.state.signalled}` : `${registry.command} failed`;
+      const reason = interrupt.state.signalled ? `interrupted by ${interrupt.state.signalled}` : `${command} failed`;
       stderr.write(`cache-probe stopped at ${outcome.failed}: ${reason}; every probe file is restored (log: ${display(root, path.join(logRoot, `${outcome.failed}.log`))})\n`);
       return interrupt.state.signalled ? 130 : outcome.status;
+    }
+    // An unchanged tree ran twice: every unit both runs executed did the same
+    // work in the same time, within the band (TH-HARNESS-REQ-879).
+    const consistency = await unchangedConsistency({ outcomes: outcome.outcomes, violations: consistencyViolations, compare });
+    if (consistency) {
+      stdout.write(`[CACHE-PROBE] consistency=${consistency.broken ? "fail" : "pass"} units_compared=${consistency.compared} units_inconsistent=${consistency.broken}\n`);
+      if (consistency.report) {
+        stdout.write(formatExecutionComparison(consistency.report));
+        stderr.write("cache-probe: an unchanged tree executed differently on its second run\n");
+        return 1;
+      }
     }
     return 0;
   } catch (error) {

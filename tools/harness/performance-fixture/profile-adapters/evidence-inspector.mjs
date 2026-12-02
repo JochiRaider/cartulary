@@ -7,7 +7,7 @@ import { assertSchema } from "../../contract/schema-validation.mjs";
 
 export function validateEvidenceInspectorObservation(root, profile, observation) {
   //cartulary:reads contracts/performance/ac045.v3.json
-  const contract=readPerformanceContract(root,"contracts/performance/ac045.v3.json",validatePerformanceEvidenceInspectorContract.schemaID);
+  const contract=readPerformanceContract(root,"contracts/performance/ac045.v3.json",validatePerformanceEvidenceInspectorContract);
   const digest=`sha256:${createHash("sha256").update(canonicalJSONString(contract.fixture)).digest("hex")}`;
   if (profile.fixture_profile_id!=="evidence_heavy_snapshot_v3" || observation.fixture_profile_id!==profile.fixture_profile_id ||
       observation.criterion_id!==contract.criterion_id || observation.predicate_id!==contract.predicate_id ||

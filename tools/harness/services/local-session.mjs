@@ -291,7 +291,7 @@ function validateDescriptorSecurity(sessionFile, descriptor) {
     throw new Error("local service session lease result root escapes session state");
   }
   const provisioning = descriptor.service_lease.postgres_provisioning;
-  if (!provisioning || provisioning.postgres_isolation!=="shared" || provisioning.postgres_isolation!==descriptor.environment.CARTULARY_PGTEST_ISOLATION || provisioning.allocation_ref!==descriptor.environment.CARTULARY_PGTEST_ALLOCATION_REF || provisioning.generation !== descriptor.environment.CARTULARY_PGTEST_GENERATION ||
+  if (provisioning?.postgres_isolation!=="shared" || provisioning.postgres_isolation!==descriptor.environment.CARTULARY_PGTEST_ISOLATION || provisioning.allocation_ref!==descriptor.environment.CARTULARY_PGTEST_ALLOCATION_REF || provisioning.generation !== descriptor.environment.CARTULARY_PGTEST_GENERATION ||
       provisioning.policy_digest !== descriptor.environment.CARTULARY_PGTEST_PROVISIONING_DIGEST ||
       provisioning.template_digest !== descriptor.environment.CARTULARY_PGTEST_TEMPLATE_DIGEST) {
     throw new Error("local service session provisioning identity mismatch");

@@ -12,7 +12,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/sourcecheck"
 )
 
-const testutilImportPathPrefix = repoImportPrefix + "internal/testutil"
+const (
+	repoImportPrefix         = "github.com/JochiRaider/cartulary/"
+	testutilImportPathPrefix = repoImportPrefix + "internal/testutil"
+)
+
 const revisionsSupportImportPath = testutilImportPathPrefix + "/revisionsupport"
 
 func TestRuntimeGoFilesDoNotImportInternalTestutil(t *testing.T) {
@@ -84,7 +88,11 @@ func runtimeGoImportOffenders(t *testing.T, importPathPrefix string) []string {
 	return importOffenders(files, importPathPrefix)
 }
 
+// runtimeImports reads the production Go files of the runtime trees: cmd and
+// what lies under internal beside generated code and test support. A new
+// tree under internal is walked too, and is refused until it is declared here.
 func runtimeImports(source fs.FS) ([]sourcecheck.FileImports, error) {
+	//cartulary:reads cmd internal/app internal/modules internal/platform
 	files, err := sourcecheck.ReadImportsUnder(source, []string{"cmd", "internal"}, func(path string) bool {
 		return path == "internal/gen" || path == "internal/testutil" || path == "internal/testharness" ||
 			path == "internal/platform/contracttest" ||

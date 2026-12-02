@@ -132,6 +132,18 @@ func (a *sharedAdmission) admit(ctx context.Context, binding fixtureBinding) (*H
 	return h, nil
 }
 
+// Open returns a client of the store a binding names, without admitting it:
+// it sends no request, records no event and needs no probe namespace. The
+// binding is laid over the process inputs and wins where both name a value.
+// The code that starts a store opens its client this way, to wait for the
+// store's first contact and readiness. A test attaches with Start or
+// StartShared, which admit the binding its suite published.
+func Open(binding map[string]string) (*Harness, error) {
+	inputs := processFixtureInputs()
+	maps.Copy(inputs, binding)
+	return harnessFromBinding(bindFixture(inputs))
+}
+
 func harnessFromBinding(binding fixtureBinding) (*Harness, error) {
 	env := binding.environment()
 	get := func(key string) string { return strings.TrimSpace(env[key]) }

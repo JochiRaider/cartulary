@@ -46,7 +46,7 @@ export async function loadVitest(root) {
   return { version, createVitest: node.createVitest, workerURL, nameSeparator: major >= 5 ? " > " : " " };
 }
 
-const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 // selectionPattern is the test name pattern that selects exactly the tests a
 // file's rows name (G129). A catalog title is the harness's name of a test:
@@ -56,6 +56,6 @@ const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 // between names, so the pattern matches exactly the tests whose names,
 // joined by a space, are the title: whatever separator a version uses.
 export function selectionPattern(vitest, titles) {
-  const separator = `(?: |${escape(vitest.nameSeparator)})`;
-  return new RegExp(`^(?:${titles.map((title) => title.split(" ").map(escape).join(separator)).join("|")})$`, "u");
+  const separator = `(?: |${escapeRegExp(vitest.nameSeparator)})`;
+  return new RegExp(`^(?:${titles.map((title) => title.split(" ").map(escapeRegExp).join(separator)).join("|")})$`, "u");
 }

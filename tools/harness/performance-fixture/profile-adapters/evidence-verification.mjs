@@ -8,9 +8,9 @@ import { assertSchema } from "../../contract/schema-validation.mjs";
 
 export function validateEvidenceVerificationObservation(root, profile, observation) {
   //cartulary:reads contracts/performance/evidence-verification.v2.json
-  const contract = readPerformanceContract(root, "contracts/performance/evidence-verification.v2.json", validatePerformanceEvidenceVerificationContract.schemaID);
+  const contract = readPerformanceContract(root, "contracts/performance/evidence-verification.v2.json", validatePerformanceEvidenceVerificationContract);
   //cartulary:reads contracts/performance/ac045.v3.json
-  const shared = readPerformanceContract(root, "contracts/performance/ac045.v3.json", validatePerformanceEvidenceInspectorContract.schemaID);
+  const shared = readPerformanceContract(root, "contracts/performance/ac045.v3.json", validatePerformanceEvidenceInspectorContract);
   const digest = `sha256:${createHash("sha256").update(canonicalJSONString(shared.fixture)).digest("hex")}`;
   if (profile.fixture_profile_id !== contract.fixture_profile_id || observation.fixture_profile_id !== profile.fixture_profile_id ||
       contract.fixture_contract_id !== shared.contract_id || observation.criterion_id !== contract.criterion_ids[0] ||

@@ -61,6 +61,8 @@ publish_artifacts() {
   local status=$?
   trap - EXIT INT TERM
   set +e
+  # The stage this script stopped in belongs to the unit's execution record.
+  if declare -F end_stage >/dev/null; then end_stage; fi
   local artifact
   for artifact in "$capture_json" "$latest_json" "$restore_verify_json" "$route_json" "$summary_json"; do
     if [[ -f "$artifact" ]] && ! cp "$artifact" "$artifact_dir/"; then status=1; fi
@@ -74,6 +76,8 @@ trap 'exit 143' TERM
 # shellcheck source=tools/release-evidence/consume-package.sh
 source "$ROOT_DIR/tools/release-evidence/consume-package.sh"
 consume_package_release "$ROOT_DIR" "$work_dir" "$artifact_dir"
+# Each step below is a stage of the unit's execution record, to the next one.
+next_stage "prepare configuration"
 compose_file="$PACKAGE_DIR/docker-compose.yml"
 cp "$PACKAGE_DIR/config.toml.example" "$work_dir/config.toml"
 # shellcheck source=tools/release-evidence/package-fixture-tls.sh
@@ -113,6 +117,7 @@ EOF
 
 "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/package-platform.mjs" prepare "$work_dir" "$artifact_dir" "$project" "$public_origin"
 
+next_stage "start package"
 CARTULARY_MVP_DIR="$work_dir" CARTULARY_MVP_ENV_FILE="$work_dir/.env" \
   "$PACKAGE_DIR/scripts/package.sh" start >"$work_dir/startup.log" || {
   compose logs --no-color --tail 80 postgres seaweedfs-s3 migrate object-store-init >&2 || true
@@ -136,14 +141,17 @@ wait_for_http_status() {
   return 1
 }
 
+next_stage "wait for readiness"
 wait_for_http_status "/readyz" "200" "$ready_body" || fail "/readyz did not become ready"
+next_stage "observe platform"
 "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/package-platform.mjs" observe "$work_dir" "$artifact_dir" "$project" "$public_origin"
 
 grep -Fq '"status":"ready"' "$ready_body" || fail "/readyz did not report structured ready status"
+next_stage "interrupt a backup"
 "${NODE_BIN:-node}" "$ROOT_DIR/tools/release-evidence/recovery-interruption.mjs" "$work_dir" "$project" "$artifact_dir"
 wait_for_http_status "/readyz" "200" "$ready_body" || fail "interrupted package did not become ready"
 
-
+next_stage "create and inspect a backup"
 CARTULARY_MVP_DIR="$work_dir" \
   CARTULARY_MVP_ENV_FILE="$work_dir/.env" \
   "$PACKAGE_DIR/scripts/package.sh" backup-create >"$capture_json"
@@ -200,6 +208,7 @@ for (const ref of latest.artifact_refs) {
 }
 EOF
 
+next_stage "verify restore"
 CARTULARY_MVP_DIR="$work_dir" \
   CARTULARY_MVP_ENV_FILE="$work_dir/.env" \
   "$PACKAGE_DIR/scripts/package.sh" restore-verify-due >"$restore_verify_json"
@@ -246,6 +255,7 @@ for (const ref of due.artifact_refs) {
 }
 EOF
 
+next_stage "check public routes"
 "$NODE" - "$public_origin" "$route_json" "$work_dir/tls/ca.pem" <<'EOF'
 const fs = require("node:fs");
 const https = require("node:https");
@@ -294,8 +304,10 @@ function request(path, headers = {}) {
 });
 EOF
 
+next_stage "portable recovery"
 "$NODE" "$ROOT_DIR/tools/release-evidence/portable-package-recovery.mjs" "$work_dir" "$project" "$public_origin" "$artifact_dir"
 
+next_stage "write summary"
 "$NODE" - "$capture_json" "$latest_json" "$restore_verify_json" "$route_json" "$summary_json" <<'EOF'
 const fs = require("node:fs");
 const [capturePath, latestPath, duePath, routePath, summaryPath] = process.argv.slice(2);

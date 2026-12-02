@@ -82,13 +82,13 @@ function tokenize(source, allowCommentOnly = false) {
       tokens.push({ kind: 'literal', value: source.slice(i, end + dollar.length) }); i = end + dollar.length; continue;
     }
     if (source[i] === "'" || source[i] === '"') {
-      const start = i; const escape = source[i] === "\'" && /(?:^|[^a-z_0-9$])e$/iu.test(source.slice(0,i)); const quote = source[i++]; let value = ''; let closed = false;
+      const start = i; const escapeString = source[i] === "'" && /(?:^|[^a-z_0-9$])e$/iu.test(source.slice(0,i)); const quote = source[i++]; let value = ''; let closed = false;
       while (i < source.length) {
         if (source[i] === quote) {
           if (source[i + 1] === quote) { value += quote; i += 2; continue; }
           i++; closed = true; break;
         }
-        if (escape && source[i] === '\\') { i += 2; continue; }
+        if (escapeString && source[i] === '\\') { i += 2; continue; }
         value += source[i++];
       }
       if (!closed) throw new Error('unterminated SQL quoted token');

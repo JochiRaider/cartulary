@@ -1,6 +1,5 @@
 import path from "node:path";
 import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
-import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
 import validateHarnessRunManifest from "../harness/contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
@@ -9,11 +8,12 @@ import validateLocalReleaseInspection from "../harness/contract/generated/schema
 import validateLocalReleaseReceipt from "../harness/contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
 import { assertSchema } from "../harness/contract/schema-validation.mjs";
 
-export function readPackageJSON(root, relative, schemaID) {
+/** Package evidence that satisfies the generated validator `validate`. */
+export function readPackageJSON(root, relative, validate) {
   try {
     const bytes = readRetainedArtifactBytes(root, relative, 16 * 1024 * 1024);
     const value = parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    validateSchemaSync(schemaID, value);
+    assertSchema(validate, value);
     return value;
   } catch (cause) { throw new Error("package evidence admission failed", { cause }); }
 }
@@ -23,7 +23,7 @@ export function packageRunContext(environment = process.env) {
   if (typeof root !== "string" || !path.isAbsolute(root) || typeof runID !== "string" ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(runID)) throw new Error("package requires explicit current run context");
   const runRoot = path.join(root, runID);
-  const manifest = readPackageJSON(runRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
+  const manifest = readPackageJSON(runRoot, "run-manifest.json", validateHarnessRunManifest);
   if (manifest.run_id !== runID) throw new Error("package run identity mismatch");
   return { runRoot, manifest };
 }
@@ -36,8 +36,8 @@ export function packageReceiptRoot(environment = process.env) {
   const named = environment.RELEASE_RESULTS_DIR;
   if (named === undefined || named === "") return runRoot;
   const releaseRoot = path.resolve(named);
-  const release = readPackageJSON(releaseRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
-  const summary = readPackageJSON(releaseRoot, "run-summary.json", validateHarnessRunSummary.schemaID);
+  const release = readPackageJSON(releaseRoot, "run-manifest.json", validateHarnessRunManifest);
+  const summary = readPackageJSON(releaseRoot, "run-summary.json", validateHarnessRunSummary);
   if (release.target !== "release-check" || summary.status !== "pass" || summary.target !== "release-check" ||
       release.source_digest !== manifest.source_digest) {
     throw new Error("package root is not a passing release-check of the current source");
@@ -55,7 +55,7 @@ export function validatePackageReceipt(receipt) {
 }
 
 export function readPackageReceipt(runRoot, relative = "package-release/artifacts/package.json") {
-  return validatePackageReceipt(readPackageJSON(runRoot, relative, validateLocalReleaseReceipt.schemaID));
+  return validatePackageReceipt(readPackageJSON(runRoot, relative, validateLocalReleaseReceipt));
 }
 
 export function publishPackageEvidence(runRoot, kind, value) {

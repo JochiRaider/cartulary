@@ -140,7 +140,7 @@ function linkCompiledReferences(validators) {
 /** The schema IDs a schema refers to outside itself. */
 export function externalReferences(value, references = new Set()) {
   if (Array.isArray(value)) {
-    value.forEach((entry) => externalReferences(entry, references));
+    value.forEach((entry) => { externalReferences(entry, references); });
     return references;
   }
   if (!value || typeof value !== "object") return references;

@@ -23,6 +23,7 @@ make test-affected TARGET=check CHANGES=<paths-file>
 make test-slice AFFECTED=ci CHANGES=<paths-file>
 make cache-probe
 make cache-probe PROBE=<probe-id>
+make cache-probe TARGET=ci
 ```
 
 `cache-probe` measures the everyday metric: a warm-up `check`, then one `check`
@@ -32,7 +33,9 @@ the probe's file for that run and restores the file afterwards, also when the
 run fails or is interrupted. Each line it prints gives the graph wall, the
 cached units that ran again and the cache items they ran (a unit replays the
 items whose records are valid). `PROBE=all`, the default, is five `check` runs;
-use it for phase measurements, not as verification. Never edit a product file
+use it for phase measurements, not as verification. `TARGET=ci` measures `ci`
+the same way with the probes registered for it (nothing changed, and one
+browser spec): its warm-up is a whole `ci` when the cache is cold. Never edit a product file
 by hand to take this measurement.
 
 `test-slice SUITE=beyond-check` runs the reusable work `ci` runs and `check`

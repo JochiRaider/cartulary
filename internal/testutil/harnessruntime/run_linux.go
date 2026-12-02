@@ -414,13 +414,22 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 		if r.Environment == nil {
 			r.Environment = map[string]string{}
 		}
+		// The unit's processes append what they did to its execution record,
+		// which is folded when the process ends (execution_record_linux.go).
+		if d, err = harnesslocal.PrivateDirectory(filepath.Join(runRoot, unitExecutionDirectory)); err != nil {
+			return unitResult{Status: "failed", ExitCode: 11, Failure: failed("artifact", "artifact_error")}
+		}
+		d.Close()
 		runcontext.Context{WorkUnit: r.Unit.ID, ArtifactDir: artifact}.Apply(r.Environment)
+		r.Environment[executionRecordName] = unitExecutionFacts(runRoot, r.Unit.ID)
 		prefix, err := publication.Prefix()
 		if err != nil {
 			return unitResult{Status: "failed", ExitCode: 11, Failure: failed("artifact", "artifact_error")}
 		}
 		r.Environment["CARTULARY_HARNESS_UNIT_EVENT_PREFIX"] = prefix
+		launched := time.Now()
 		result := processes.Execute(ctx, r)
+		foldUnitExecution(runRoot, r.Unit.ID, launched)
 		if closure, ok := attested[r.Unit.ID]; ok {
 			result = attest(result, artifact, r.Unit.ID, closure)
 		}
@@ -458,7 +467,11 @@ func RunWithOptions(ctx context.Context, root, binary string, args, environment 
 			}
 			return publication.Event(event)
 		}}
+	// What the run executes on is read now and published with the run's
+	// evidence (run_environment_linux.go).
+	environmentRecord := startRunEnvironment(ctx, root, results, goTemp)
 	result, err := executeGraph(ctx, plan, ports)
+	environmentRecord.publish(runRoot)
 	primary = result.Failure
 	if err != nil {
 		if primary != nil {

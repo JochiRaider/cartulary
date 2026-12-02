@@ -2591,8 +2591,7 @@
       "fixture_capability": "none",
       "aggregate_placement": "fast",
       "service_dependencies": [],
-      "postgres_isolation": "none",
-      "reuse_exception": "whole_repository"
+      "postgres_isolation": "none"
     },
     {
       "row_id": "module.revisions.unit.decode_stored_target_requires_exact_positive_int_ce58cbde3a",

@@ -136,11 +136,24 @@ func TestGoBuildsUseThePinnedEnvironment(t *testing.T) {
 }
 
 // The report renderer builds its launcher through the store and hands the
-// packaging script the launcher and the launcher's root.
+// packaging script the launcher, the launcher's root and the pinned system
+// packages it holds.
 func TestReportRendererGetsItsLauncherFromTheStore(t *testing.T) {
 	module := receiptModule(t)
 	node := receiptNode(t, t.TempDir())
 	seen := filepath.Join(t.TempDir(), "seen")
+	// The pinned package is held with its digest, so nothing is requested:
+	// the archive's source answers no connection.
+	archives := filepath.Join(t.TempDir(), "archives")
+	content := []byte("a pinned package archive")
+	if err := os.MkdirAll(archives, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(archives, "fixture_1.0-1_amd64.deb"), content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	system := SystemPackages{Archive: "http://127.0.0.1:1", Snapshot: "20261202T000000Z",
+		Packages: []SystemPackage{{Package: "fixture", Path: "pool/main/f/fixture/fixture_1.0-1_amd64.deb", SHA256: digestOf(content)}}}
 	// The node fixture runs "packaging" by recording what it was given.
 	writeExecutable(t, node, `#!/bin/sh
 case "$1 $2" in
@@ -150,11 +163,12 @@ esac
 [ "$1" = --version ] && { echo v0.0.0-fixture; exit 0; }
 [ "$1" = tools/report-renderer/build-runtime.mjs ] || exit 91
 [ -x "$RENDER_SANDBOX_BIN" ] || exit 92
+[ -f "$RENDER_SYSTEM_PACKAGES/fixture_1.0-1_amd64.deb" ] || exit 93
 printf '%s\n' "$RENDER_SANDBOX_ROOT" >`+seen+`
 `)
 	store := sealedStore(t)
 	renderer := ReportRenderer{Root: module, Directory: filepath.Join(t.TempDir(), "report-renderer"), Store: store, Node: node, PNPM: "/bin/true",
-		NodeRuntime: t.TempDir(), Env: os.Environ(),
+		NodeRuntime: t.TempDir(), Env: os.Environ(), System: system, Archives: archives,
 		Sandbox: GoBinary{Module: module, Package: "./cmd/launcher", Name: "launcher", Go: goForTest(t), Node: node, Env: append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod")}}
 	if err := renderer.Produce(); err != nil {
 		t.Fatal(err)

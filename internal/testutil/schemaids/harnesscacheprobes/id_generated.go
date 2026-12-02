@@ -4,4 +4,4 @@
 package harnesscacheprobes
 
 // ID is the schema's current ID.
-const ID = "cartulary.harness_cache_probes.v2"
+const ID = "cartulary.harness_cache_probes.v3"

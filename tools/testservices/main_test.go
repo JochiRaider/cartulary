@@ -22,7 +22,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
-	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgservice"
+	"github.com/JochiRaider/cartulary/internal/testutil/s3service"
 	"github.com/JochiRaider/cartulary/internal/testutil/s3test"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices/leaseproof"
 
@@ -181,7 +183,6 @@ func TestRunSchedulesServiceReaperOnChildFailureAndPropagatesStatus(t *testing.T
 	deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 		return postgresService{
 			adminDSN:    "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:cartulary@127.0.0.1:5432/{database}?sslmode=disable",
 			host:        "127.0.0.1",
 			port:        "5432",
 			user:        "cartulary",
@@ -201,9 +202,7 @@ func TestRunSchedulesServiceReaperOnChildFailureAndPropagatesStatus(t *testing.T
 	}
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 		return objectStoreService{
-			endpoint:    "127.0.0.1:9000",
-			accessKey:   "object-store-access",
-			secretKey:   "object-store-secret",
+			binding:     s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "object-store-access", SecretKey: "object-store-secret"},
 			containerID: "object-store-container",
 			image:       "object-store:test",
 			labels: map[string]string{
@@ -293,7 +292,6 @@ func TestRunDelegatesServiceTerminationAfterChildSuccess(t *testing.T) {
 	deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 		return postgresService{
 			adminDSN:    "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:cartulary@127.0.0.1:5432/{database}?sslmode=disable",
 			containerID: "postgres-container",
 			image:       "postgres:test",
 			labels: suiteServiceLabels(map[string]string{suiteservices.SuiteIDEnv: "suite-redaction", suiteservices.PGIsolationEnv: "exclusive", suiteservices.PGAllocationRefEnv: "testservices-unit-fixture",
@@ -303,9 +301,7 @@ func TestRunDelegatesServiceTerminationAfterChildSuccess(t *testing.T) {
 	}
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 		return objectStoreService{
-			endpoint:    "127.0.0.1:9000",
-			accessKey:   "object-store-access",
-			secretKey:   "object-store-secret",
+			binding:     s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "object-store-access", SecretKey: "object-store-secret"},
 			containerID: "object-store-container",
 			image:       "object-store:test",
 			labels: suiteServiceLabels(map[string]string{suiteservices.SuiteIDEnv: "suite-redaction", suiteservices.PGIsolationEnv: "exclusive", suiteservices.PGAllocationRefEnv: "testservices-unit-fixture",
@@ -361,15 +357,19 @@ func TestRunStartsObjectStoreWhilePostgresTemplateIsPreparing(t *testing.T) {
 	objectStoreStarted := make(chan struct{})
 	releaseObjectStore := make(chan struct{})
 	childStarted := false
+	preparedTemplate := ""
 
 	deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 		return postgresService{
-			adminDSN:    "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:cartulary@127.0.0.1:5432/{database}?sslmode=disable",
-			host:        "127.0.0.1",
-			port:        "5432",
-			user:        "cartulary",
-			close:       func(context.Context) error { return nil },
+			adminDSN: "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
+			host:     "127.0.0.1",
+			port:     "5432",
+			user:     "cartulary",
+			// The cluster publishes the template it was asked to prepare.
+			binding: func() (map[string]string, error) {
+				return map[string]string{suiteservices.PGTemplateDBEnv: preparedTemplate}, nil
+			},
+			close: func(context.Context) error { return nil },
 		}, nil
 	}
 	deps.startObjectStore = func(ctx context.Context, _ map[string]string) (objectStoreService, error) {
@@ -377,18 +377,15 @@ func TestRunStartsObjectStoreWhilePostgresTemplateIsPreparing(t *testing.T) {
 		select {
 		case <-releaseObjectStore:
 			return objectStoreService{
-				endpoint:    "127.0.0.1:9000",
-				accessKey:   "object-store-access",
-				secretKey:   "object-store-secret",
-				secure:      false,
-				probeBucket: "ct-suite-readiness-probe",
-				close:       func(context.Context) error { return nil },
+				binding: s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "object-store-access", SecretKey: "object-store-secret", ProbeBucket: "ct-suite-readiness-probe"},
+				close:   func(context.Context) error { return nil },
 			}, nil
 		case <-ctx.Done():
 			return objectStoreService{}, ctx.Err()
 		}
 	}
-	deps.createTemplate = func(context.Context, postgresService, string) error {
+	deps.createTemplate = func(_ context.Context, _ postgresService, name string) error {
+		preparedTemplate = name
 		select {
 		case <-objectStoreStarted:
 			close(releaseObjectStore)
@@ -440,26 +437,26 @@ func TestSuiteServiceStartupUsesServiceSpecificAttemptTimeouts(t *testing.T) {
 	postgresCalled := false
 	var objectStoreAttemptTimeout time.Duration
 
-	startPostgres := func(ctx context.Context, options pgtest.StartOptions) (*pgtest.OwnedCluster, error) {
+	startPostgres := func(ctx context.Context, options pgservice.Options) (*pgservice.Cluster, error) {
 		postgresCalled = true
 		if ctx != caller {
 			t.Fatal("suite composition replaced the PostgreSQL caller context")
 		}
-		return &pgtest.OwnedCluster{
+		return &pgservice.Cluster{
 			Host: "127.0.0.1",
 			Port: "5432",
 			User: "cartulary",
 		}, nil
 	}
-	startObjectStore := func(ctx context.Context, options s3test.StartOptions) (*s3test.OwnedStore, error) {
+	startObjectStore := func(ctx context.Context, options s3service.Options) (*s3service.Store, error) {
 		objectStoreAttemptTimeout = options.AttemptTimeout
-		return &s3test.OwnedStore{Fixture: &s3test.Harness{
+		return &s3service.Store{Client: &s3test.Harness{
 			Endpoint:  "127.0.0.1:9000",
 			AccessKey: "object-store-access",
 			SecretKey: "object-store-secret",
 		}}, nil
 	}
-	bootstrapProbe := func(context.Context, *s3test.OwnedStore) (string, error) {
+	bootstrapProbe := func(context.Context, *s3service.Store) (string, error) {
 		return "ct-suite-readiness-probe", nil
 	}
 
@@ -651,7 +648,6 @@ func TestRunDisablesRyukOnlyForSuiteStartup(t *testing.T) {
 		postgresSawRyukDisabled = os.Getenv("TESTCONTAINERS_RYUK_DISABLED") == "true"
 		return postgresService{
 			adminDSN:    "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:cartulary@127.0.0.1:5432/{database}?sslmode=disable",
 			containerID: "postgres-container",
 			image:       "postgres:test",
 			close:       func(context.Context) error { return nil },
@@ -660,9 +656,7 @@ func TestRunDisablesRyukOnlyForSuiteStartup(t *testing.T) {
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 		objectStoreSawRyukDisabled = os.Getenv("TESTCONTAINERS_RYUK_DISABLED") == "true"
 		return objectStoreService{
-			endpoint:    "127.0.0.1:9000",
-			accessKey:   "object-store-access",
-			secretKey:   "object-store-secret",
+			binding:     s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "object-store-access", SecretKey: "object-store-secret"},
 			containerID: "object-store-container",
 			image:       "object-store:test",
 			close:       func(context.Context) error { return nil },
@@ -766,9 +760,7 @@ func TestRunCleansUpObjectStoreWhenPostgresStartupFails(t *testing.T) {
 	}
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 		return objectStoreService{
-			endpoint:  "127.0.0.1:9000",
-			accessKey: "object-store-access",
-			secretKey: "object-store-secret",
+			binding: s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "object-store-access", SecretKey: "object-store-secret"},
 			close: func(context.Context) error {
 				objectStoreClosed++
 				return nil
@@ -811,21 +803,17 @@ func TestRunRedactsCredentialsInDiagnostics(t *testing.T) {
 	deps := defaultTestDependencies(t)
 	deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 		return postgresService{
-			adminDSN:    "postgres://cartulary:supersecret@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:supersecret@127.0.0.1:5432/{database}?sslmode=disable",
-			host:        "127.0.0.1",
-			port:        "5432",
-			user:        "cartulary",
-			close:       func(context.Context) error { return nil },
+			adminDSN: "postgres://cartulary:supersecret@127.0.0.1:5432/postgres?sslmode=disable",
+			host:     "127.0.0.1",
+			port:     "5432",
+			user:     "cartulary",
+			close:    func(context.Context) error { return nil },
 		}, nil
 	}
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 		return objectStoreService{
-			endpoint:  "127.0.0.1:9000",
-			accessKey: "access-secret",
-			secretKey: "object-store-secret",
-			secure:    false,
-			close:     func(context.Context) error { return nil },
+			binding: s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "access-secret", SecretKey: "object-store-secret"},
+			close:   func(context.Context) error { return nil },
 		}, nil
 	}
 	deps.startChild = func(argv []string, env map[string]string) (childProcess, error) {
@@ -880,12 +868,11 @@ func TestRunRecordsObjectStoreStartupFailureWithStructuredSummary(t *testing.T) 
 	childStarted := false
 	deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 		return postgresService{
-			adminDSN:    "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:cartulary@127.0.0.1:5432/{database}?sslmode=disable",
-			host:        "127.0.0.1",
-			port:        "5432",
-			user:        "cartulary",
-			close:       func(context.Context) error { return nil },
+			adminDSN: "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
+			host:     "127.0.0.1",
+			port:     "5432",
+			user:     "cartulary",
+			close:    func(context.Context) error { return nil },
 		}, nil
 	}
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
@@ -1055,19 +1042,16 @@ func TestRunRecordsPostgresTemplateFailureWithStructuredSummary(t *testing.T) {
 	objectStoreClosed := 0
 	deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 		return postgresService{
-			adminDSN:    "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:cartulary@127.0.0.1:5432/{database}?sslmode=disable",
-			host:        "127.0.0.1",
-			port:        "5432",
-			user:        "cartulary",
-			close:       func(context.Context) error { return nil },
+			adminDSN: "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
+			host:     "127.0.0.1",
+			port:     "5432",
+			user:     "cartulary",
+			close:    func(context.Context) error { return nil },
 		}, nil
 	}
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 		return objectStoreService{
-			endpoint:  "127.0.0.1:9000",
-			accessKey: "access-secret",
-			secretKey: "object-store-secret",
+			binding: s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "access-secret", SecretKey: "object-store-secret"},
 			close: func(context.Context) error {
 				objectStoreClosed++
 				return nil
@@ -1119,21 +1103,17 @@ func TestRunRecordsChildStartFailureWithStructuredSummary(t *testing.T) {
 	reaperLease := ""
 	deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 		return postgresService{
-			adminDSN:    "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
-			dsnTemplate: "postgres://cartulary:cartulary@127.0.0.1:5432/{database}?sslmode=disable",
-			host:        "127.0.0.1",
-			port:        "5432",
-			user:        "cartulary",
-			close:       func(context.Context) error { return nil },
+			adminDSN: "postgres://cartulary:cartulary@127.0.0.1:5432/postgres?sslmode=disable",
+			host:     "127.0.0.1",
+			port:     "5432",
+			user:     "cartulary",
+			close:    func(context.Context) error { return nil },
 		}, nil
 	}
 	deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 		return objectStoreService{
-			endpoint:  "127.0.0.1:9000",
-			accessKey: "object-store-access",
-			secretKey: "object-store-secret",
-			secure:    false,
-			close:     func(context.Context) error { return nil },
+			binding: s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "object-store-access", SecretKey: "object-store-secret"},
+			close:   func(context.Context) error { return nil },
 		}, nil
 	}
 	deps.startChild = func([]string, map[string]string) (childProcess, error) {
@@ -1521,9 +1501,7 @@ func TestCleanupOwnedServicesReclaimsRetiredWebE2EFixturesOnce(t *testing.T) {
 			},
 		},
 		objectStoreService{
-			endpoint:  "127.0.0.1:9000",
-			accessKey: "access",
-			secretKey: "secret",
+			binding: s3service.Binding{Endpoint: "127.0.0.1:9000", AccessKey: "access", SecretKey: "secret"},
 			close: func(context.Context) error {
 				closedS3 = true
 				return nil
@@ -2488,13 +2466,22 @@ func TestStartSuiteHonorsSelectedServices(t *testing.T) {
 			deps := defaultTestDependencies(t)
 			deps.env[suiteservices.HarnessServiceDependenciesEnv] = selected
 			postgresCalls, objectCalls, templateCalls := 0, 0, 0
+			fixtureObjectStoreBinding := s3service.Binding{
+				Endpoint: "127.0.0.1:9000", AccessKey: "fixture-access", SecretKey: "fixture-secret", Secure: true,
+				RootCertificatePath: "/private/s3/root.pem", ProxyCertificatePath: "/private/s3/proxy.pem", ProxyPrivateKeyPath: "/private/s3/proxy.key",
+			}
+			// The suite's own environment names a directory of authorities,
+			// which a published store's authority replaces.
+			deps.env["SSL_CERT_DIR"] = "/inherited/authorities"
 			deps.startPostgres = func(context.Context, map[string]string) (postgresService, error) {
 				postgresCalls++
-				return postgresService{containerID: "fixture-postgres", image: "fixture", cleanupFiles: []string{"/private/pg/root.pem", "/private/pg/admin.pem", "/private/pg/admin.key"}}, nil
+				return postgresService{containerID: "fixture-postgres", image: "fixture", cleanupFiles: []string{"/private/pg/root.pem", "/private/pg/admin.pem", "/private/pg/admin.key"}, binding: func() (map[string]string, error) {
+					return map[string]string{suiteservices.PGGenerationEnv: "12345"}, nil
+				}}, nil
 			}
 			deps.startObjectStore = func(context.Context, map[string]string) (objectStoreService, error) {
 				objectCalls++
-				return objectStoreService{containerID: "fixture-object-store", image: "fixture", rootCertificatePath: "/private/s3/root.pem"}, nil
+				return objectStoreService{containerID: "fixture-object-store", image: "fixture", binding: fixtureObjectStoreBinding}, nil
 			}
 			deps.createTemplate = func(context.Context, postgresService, string) error { templateCalls++; return nil }
 			dir := t.TempDir()
@@ -2544,6 +2531,61 @@ func TestStartSuiteHonorsSelectedServices(t *testing.T) {
 					t.Fatal("unselected resource in lease")
 				}
 			}
+			// The suite publishes the cluster's binding. Without PostgreSQL it
+			// publishes the binding names with no endpoint, which clears any
+			// binding its environment inherited.
+			published, err := readEnvJSON(filepath.Join(dir, "env.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantGeneration := ""
+			if wantPG == 1 {
+				wantGeneration = "12345"
+			}
+			if published[suiteservices.PGGenerationEnv] != wantGeneration {
+				t.Fatalf("published generation = %q, want %q", published[suiteservices.PGGenerationEnv], wantGeneration)
+			}
+			if wantPG == 0 {
+				for _, name := range []string{suiteservices.PGAdminDSNEnv, suiteservices.PGDSNTemplateEnv, suiteservices.PGTemplateDBEnv, suiteservices.PGSchemaHashEnv, suiteservices.PGGenerationEnv} {
+					if value, present := published[name]; !present || value != "" {
+						t.Fatalf("suite without PostgreSQL published %s=%q present=%v", name, value, present)
+					}
+				}
+				if published[suiteservices.PGProvisioningDigestEnv] != pgcontract.ProvisioningDigest() || published[suiteservices.PGTemplateDigestEnv] != pgcontract.TemplateDigest("") {
+					t.Fatal("suite without PostgreSQL changed its published digests")
+				}
+			}
+			// The suite publishes the store's binding the same way. Without an
+			// object store it publishes the endpoint, the credentials and the
+			// proxy identity with no value and the TLS flag as false, and
+			// names no authority.
+			wantObjectStore := map[string]string{
+				suiteservices.S3EndpointEnv: "", suiteservices.S3AccessKeyEnv: "", suiteservices.S3SecretKeyEnv: "", suiteservices.S3SecureEnv: "false",
+				"CARTULARY_S3TEST_PROXY_CERTIFICATE_PATH": "", "CARTULARY_S3TEST_PROXY_PRIVATE_KEY_PATH": "",
+			}
+			wantAuthorityDirectory := "/inherited/authorities"
+			if wantObject == 1 {
+				wantObjectStore = map[string]string{
+					suiteservices.S3EndpointEnv: "127.0.0.1:9000", suiteservices.S3AccessKeyEnv: "fixture-access", suiteservices.S3SecretKeyEnv: "fixture-secret", suiteservices.S3SecureEnv: "true",
+					"CARTULARY_S3TEST_PROXY_CERTIFICATE_PATH": "/private/s3/proxy.pem", "CARTULARY_S3TEST_PROXY_PRIVATE_KEY_PATH": "/private/s3/proxy.key",
+					"SSL_CERT_FILE": "/private/s3/root.pem",
+				}
+				wantAuthorityDirectory = ""
+			}
+			for name, want := range wantObjectStore {
+				if value, present := published[name]; !present || value != want {
+					t.Fatalf("published %s=%q present=%v, want %q", name, value, present, want)
+				}
+			}
+			if _, present := published["SSL_CERT_FILE"]; present != (wantObject == 1) {
+				t.Fatalf("published certificate authority present=%v with %d object stores", present, wantObject)
+			}
+			if _, present := published[suiteservices.S3ProbeBucketEnv]; present {
+				t.Fatal("a store without a probe namespace published one")
+			}
+			if published["SSL_CERT_DIR"] != wantAuthorityDirectory {
+				t.Fatalf("published authority directory = %q, want %q", published["SSL_CERT_DIR"], wantAuthorityDirectory)
+			}
 		})
 	}
 }
@@ -2566,12 +2608,12 @@ func TestPostgresResidentClaimsCoverMemoryData(t *testing.T) {
 		t.Fatal(err)
 	}
 	unit := topology.Claims["postgres"]
-	if pgtest.GenerationDataBytes(unit["memory_mb"]) < pgtest.GenerationMemoryDataBytes {
-		t.Fatalf("postgres resident claims %d MB, below the %d MB default data capacity and server budget", unit["memory_mb"], (pgtest.GenerationMemoryDataBytes+pgtest.GenerationServerBytes)>>20)
+	if pgcontract.GenerationDataBytes(unit["memory_mb"]) < pgcontract.GenerationMemoryDataBytes {
+		t.Fatalf("postgres resident claims %d MB, below the %d MB default data capacity and server budget", unit["memory_mb"], (pgcontract.GenerationMemoryDataBytes+pgcontract.GenerationServerBytes)>>20)
 	}
 	for _, profile := range []string{"postgres", "postgres_shared", "postgres_browser_stack", "postgres_measurement"} {
 		claim := topology.Claims[profile]
-		if pgtest.GenerationDataBytes(claim["memory_mb"]) <= 0 {
+		if pgcontract.GenerationDataBytes(claim["memory_mb"]) <= 0 {
 			t.Fatalf("%s claims %d MB, no more than the server budget", profile, claim["memory_mb"])
 		}
 		if _, ok := claim["volume"]; ok {
@@ -2608,7 +2650,7 @@ func TestRecordPostgresFootprintObservesBeforeRemoval(t *testing.T) {
 		t.Fatalf("footprint %+v: %v", footprint, err)
 	}
 	delete(env, suiteservices.PGDataBytesEnv)
-	if got, err := generationDataBytes(env); err != nil || got != pgtest.GenerationMemoryDataBytes {
+	if got, err := generationDataBytes(env); err != nil || got != pgcontract.GenerationMemoryDataBytes {
 		t.Fatalf("an unnamed capacity took %d: %v", got, err)
 	}
 }

@@ -76,6 +76,65 @@ export function registerJSONShapeTests() {
         "tools/harness/x/style.mjs:6 validates by ID with validateReport's own schemaID; call assertSchema(validateReport, value)",
         "tools/harness/x/style.mjs:7 validates by ID with validateReport's own schemaID; call assertSchema(validateReport, value)",
       ]);
+      // A helper that validates by ID hides the registry call from its
+      // caller, so a validator's own schemaID may not be passed to one: not
+      // by position, not as a property of a destructured parameter, and not
+      // through a wrapper that passes the parameter on. An ID read from a
+      // document or a policy may, and a helper that takes the validator is
+      // the form a known schema uses.
+      const report = 'import validateReport from "../contract/generated/schema-validators/validateCartularyExampleReport.cjs";';
+      write("tools/harness/x/by-id.mjs", [
+        'import { validateSchemaSync } from "../contract/schema-registry.mjs";',
+        'import { assertSchema } from "../contract/schema-validation.mjs";',
+        "export function readByID(file, schemaID) {",
+        "  const value = load(file);",
+        "  validateSchemaSync(schemaID, value);",
+        "  return value;",
+        "}",
+        "export const collect = ({ files, reportSchemaID }) => files.map((file) => readByID(file, reportSchemaID));",
+        "export function readKnown(file, validate) {",
+        "  const value = load(file);",
+        "  assertSchema(validate, value);",
+        "  return value;",
+        "}",
+      ].join("\n"));
+      write("tools/harness/x/wrapper.mjs", [
+        'import { readByID } from "./by-id.mjs";',
+        "export const readReferenced = (root, reference, id) => readByID(`${root}/${reference.path}`, id);",
+      ].join("\n"));
+      write("tools/harness/x/forwarding.mjs", [
+        report,
+        'import { collect, readByID, readKnown } from "./by-id.mjs";',
+        "const reportID = validateReport.schemaID;",
+        "export function load(policy, document) {",
+        '  readByID("a.json", validateReport.schemaID);',
+        '  readByID("a.json", reportID);',
+        '  collect({ files: ["a.json"], reportSchemaID: validateReport.schemaID });',
+        '  readByID("b.json", policy.report_schema_id);',
+        '  readByID("c.json", document.schema_id);',
+        '  collect({ files: ["b.json"], reportSchemaID: policy.report_schema_id });',
+        '  readKnown("a.json", validateReport);',
+        "}",
+      ].join("\n"));
+      write("tools/harness/x/chain.mjs", [
+        report,
+        'import { readReferenced } from "./wrapper.mjs";',
+        "export const known = (root, reference) => readReferenced(root, reference, validateReport.schemaID);",
+        "export const referenced = (root, reference) => readReferenced(root, reference, reference.schema_id);",
+      ].join("\n"));
+      // A script's own function of a name is the one it calls.
+      write("tools/harness/x/own.mjs", [
+        report,
+        "const readByID = (file, id) => lookup(file, id);",
+        'export const found = readByID("a.json", validateReport.schemaID);',
+      ].join("\n"));
+      assert.deepEqual(findValidationStyleViolations(fixture, { files: ["tools/harness/x/by-id.mjs", "tools/harness/x/chain.mjs",
+        "tools/harness/x/forwarding.mjs", "tools/harness/x/own.mjs", "tools/harness/x/wrapper.mjs"] }), [
+        "tools/harness/x/chain.mjs:3 passes validateReport's own schemaID to readReferenced, which validates by ID; pass validateReport and call assertSchema(validateReport, value)",
+        "tools/harness/x/forwarding.mjs:5 passes validateReport's own schemaID to readByID, which validates by ID; pass validateReport and call assertSchema(validateReport, value)",
+        "tools/harness/x/forwarding.mjs:6 passes validateReport's own schemaID to readByID, which validates by ID; pass validateReport and call assertSchema(validateReport, value)",
+        "tools/harness/x/forwarding.mjs:7 passes validateReport's own schemaID to collect, which validates by ID; pass validateReport and call assertSchema(validateReport, value)",
+      ]);
       assert.deepEqual(findValidationStyleViolations(root), [], "the repository's harness code keeps one validation style");
       // Vitest is reached through its adapter alone (G128): its Node API and
       // worker interface are named there and nowhere else; a path into
@@ -95,7 +154,6 @@ export function registerJSONShapeTests() {
       // written by hand in one test module at most; a production writer, a
       // literal whose schema_id is data, and two literals in one module are
       // not findings.
-      const report = 'import validateReport from "../contract/generated/schema-validators/validateCartularyExampleReport.cjs";';
       const other = 'import validateOther from "../contract/generated/schema-validators/validateCartularyExampleOther.cjs";';
       write("tools/harness/x/tests/test-one.mjs", [report, other,
         "export const a = { schema_id: validateReport.schemaID, rows: [] };",

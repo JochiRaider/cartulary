@@ -12,6 +12,7 @@ import {referencePlatform} from "../harness/readiness/reference-platform.mjs";
 import {assertPackagedRendererLayout} from "../report-renderer/stage-installation.mjs";
 import { publicExitCodeForFailure } from "../harness/contract/failure-taxonomy.mjs";
 import {CommandFailure, reportCommandFailure} from "../harness/runtime/command-failure.mjs";
+import {beginStage} from "../harness/runtime/unit-execution-record.mjs";
 
 function command(binary,args,options={}) {
   const r=spawnSync(binary,args,{encoding:"utf8",timeout:180000,maxBuffer:16*1024*1024,...options});
@@ -63,7 +64,7 @@ export function rendererProbe(work, artifacts, project, image, host, lsm) {
     for(const item of result.operations) {assert.equal(item.fresh_attempts,2);assert.equal(item.native_loopback_observed,true);assert.equal(item.cleanup_verified,true);}
   } catch(error) {primary=error;throw error;}
   finally {
-    try {command("docker",["rm","--force",id]);}
+    try {command("docker",["rm","--force","--volumes",id]);}
     catch(cause) {
       const failure=new CommandFailure("package platform container cleanup failed",{failure_class:"harness",failure_reason:"cleanup_error"},{cause});
       if(primary) (primary.cleanupFailures??=[]).push(failure);
@@ -144,17 +145,23 @@ async function main() {
  const operate=(action)=>command(path.join(work,"release/assets/scripts/package.sh"),[action],{env:{...process.env,CARTULARY_MVP_DIR:work},timeout:300000});
  const stages=[];
  const checkpoint=(stage)=>{stages.push(stage);save(artifacts,"certificate-replacement-progress.json",{completed:stages});};
+ // Each step is a stage of the unit's execution record, to the next one.
+ let endStage=()=>{};
+ const step=(name)=>{endStage();endStage=beginStage(`replace certificates: ${name}`);};
+ step("probe and stop");
  const before=clientProbe(work,origin);
  const formatIdentity=()=>compose("exec","-T","--user","postgres","postgres","psql","-U","postgres","-d","cartulary","-Atc","SELECT format_id FROM application_crypto_format");
  const admittedFormat=formatIdentity();
  assert.equal(admittedFormat,"cartulary.application_crypto_format.v1");
  operate("stop");
+ step("start with renewed certificates");
  for(const name of ["postgres","seaweed","application","migration","runtime","recovery","restore-migration","restore-recovery"]) for(const suffix of ["crt","key"]) {
    const target=path.join(work,"tls",`${name}.${suffix}`);
    copyFileSync(path.join(work,"tls",`${name}.replacement.${suffix}`),target+".next");renameSync(target+".next",target);
  }
  operate("start");
  checkpoint("installed startup renewed service transports");
+ step("reject a wrong certificate purpose");
  operate("stop");
  // A valid certificate for a different database role must fail authentication.
  for(const suffix of ["crt","key"]) {
@@ -178,8 +185,10 @@ async function main() {
  }]);
  checkpoint("wrong certificate purpose rejected without format mutation");
  assert.equal(formatIdentity(),admittedFormat);
+ step("migrate");
  compose("run","--rm","--no-deps","migrate");
  checkpoint("renewed migration credential admitted");
+ step("object-store init");
  let initialized;
  try { initialized=JSON.parse(compose("run","--rm","--no-deps","object-store-init")); }
  catch(error) {
@@ -193,17 +202,20 @@ async function main() {
  assert.equal(initialized.already_exists,true,"renewal must preserve the existing bucket");
  assert.equal(initialized.created,false,"renewal must never replace retained storage with a fresh bucket");
  checkpoint("renewed recovery credential and S3 transport admitted");
+ step("start and probe");
  operate("start");
  let after;
  for(let attempt=0;attempt<60;attempt++) {try {after=clientProbe(work,origin);break;} catch {await delay(1000);}}
  assert.ok(after,"renewed application did not become ready for the client probe");
  assert.notEqual(before.leaf_sha256,after.leaf_sha256);
+ step("kill and recover");
  const appID=compose("ps","-q","app");assert.match(appID,/^[a-f0-9]{64}$/);
  command("docker",["kill","--signal","KILL",appID]);operate("start");
  let restarted;
  for(let attempt=0;attempt<60;attempt++) {try {restarted=clientProbe(work,origin);break;} catch {await delay(1000);}}
  assert.ok(restarted,"owned application did not recover after interruption");
  assert.equal(restarted.leaf_sha256,after.leaf_sha256);assert.equal(formatIdentity(),admittedFormat);
+ endStage();
  save(artifacts,"certificate-replacement.json",{before,after,restarted,all_purpose_leaves_replaced:true,wrong_database_certificate_purpose_rejected:true,owned_services_recreated:true,owned_app_interruption_recovered:true,format_identity_preserved:true});
 }
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {

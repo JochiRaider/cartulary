@@ -10,8 +10,6 @@ import { repoRoot } from "../../contract/harness-contract.mjs";
 import validateGovulncheckFindings from "../../contract/generated/schema-validators/validateCartularyGovulncheckFindings.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
 
-const govulncheckFindingsSchemaID = validateGovulncheckFindings.schemaID;
-
 function normalizePath(value) {
   return value.replaceAll("\\", "/");
 }

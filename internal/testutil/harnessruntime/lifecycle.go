@@ -166,13 +166,20 @@ func (e *graphEngine) work(u unit, c cacheResult, granted *hostLease) {
 	if lease != nil {
 		maps.Copy(environment, lease.Environment)
 	}
-	// A unit whose other items the cache replayed runs the rest alone.
+	// A unit with some valid items runs the rest alone. Its valid items are
+	// replayed here, once the unit is admitted: a unit that a stop cancels
+	// before it runs has no rows of its own. A refused replay leaves the unit
+	// to run every item.
 	run := u
 	if c.Rows != nil {
-		var ok bool
-		if run, ok = u.only(c.Rows); !ok {
-			setFailure(failed("harness", "scheduler_accounting_error"))
-			return
+		if e.workerPhase(u, "cache_lookup", func() error { return e.ports.Cache.Replay(e.ctx, u) }) != nil {
+			c.Rows = nil
+		} else {
+			var ok bool
+			if run, ok = u.only(c.Rows); !ok {
+				setFailure(failed("harness", "scheduler_accounting_error"))
+				return
+			}
 		}
 	}
 	activity("executing", "")

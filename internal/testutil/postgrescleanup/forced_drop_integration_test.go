@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"sync"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/pgservice"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescatalog"
 	"github.com/JochiRaider/cartulary/internal/testutil/postgrescleanup"
@@ -268,7 +270,7 @@ func TestOwnedDelayedBarrierParticipantIsRedacted(t *testing.T) {
 	}
 	// The entire cluster belongs to this fixture; never stop a participant in
 	// a borrowed suite service. The peer connection remains owned until resumed.
-	harness, err := pgtest.StartOwned(t.Context(), pgtest.StartOptions{})
+	harness, err := pgservice.Start(t.Context(), pgservice.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +281,21 @@ func TestOwnedDelayedBarrierParticipantIsRedacted(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	database := harness.Fixture().NewDatabaseT(t, "barrier_participant")
+	// A client reaches the owned cluster through the binding it publishes,
+	// which exists once the cluster's template is prepared.
+	if _, err := harness.PrepareTemplate(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+	binding, err := harness.Binding()
+	if err != nil {
+		t.Fatal(err)
+	}
+	maps.Copy(binding, suiteservices.PostgresAllocation{Isolation: "exclusive", Ref: "owned:" + harness.Generation()}.Environment())
+	client, err := pgtest.Attach(t.Context(), binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database := client.NewDatabaseT(t, "barrier_participant")
 	peer, err := pgconn.Connect(t.Context(), harness.AdminDSN())
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +364,7 @@ func TestOwnedDelayedBarrierParticipantIsRedacted(t *testing.T) {
 		t.Fatal("drop lost structural observation")
 	}
 	attempt := observed.PostgresCleanup()
-	if attempt.ServiceGeneration == nil || *attempt.ServiceGeneration != harness.ProvisioningGeneration() {
+	if attempt.ServiceGeneration == nil || *attempt.ServiceGeneration != harness.Generation() {
 		t.Fatal("drop observation belongs to another PostgreSQL generation")
 	}
 	value := attempt.Wait

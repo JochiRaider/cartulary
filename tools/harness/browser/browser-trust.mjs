@@ -11,7 +11,7 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 export function browserTrustTool(root) {
   const pin = JSON.parse(readFileSync(path.join(root, "tools/toolchain_pins.json"), "utf8")).browser_trust_tool;
-  if (!pin || pin.package !== "libnss3-tools" || pin.platform !== "linux/amd64" ||
+  if (pin?.package !== "libnss3-tools" || pin.platform !== "linux/amd64" ||
       !/^2:[0-9.]+-[A-Za-z0-9.]+$/u.test(pin.version) ||
       !/^https:\/\/security\.ubuntu\.com\/ubuntu\/pool\/main\/n\/nss\/libnss3-tools_[A-Za-z0-9._-]+_amd64\.deb$/u.test(pin.url) ||
       !Number.isSafeInteger(pin.bytes) || pin.bytes < 1 || pin.bytes > 4 * 1024 * 1024 ||

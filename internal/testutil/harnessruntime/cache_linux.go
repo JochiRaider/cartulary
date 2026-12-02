@@ -61,8 +61,29 @@ type cacheEntry struct {
 	items     []publishItem
 	directory string
 }
+
+// partialReplay is the valid part of a unit that still runs other items: the
+// rows to publish and the items they stand for.
+type partialReplay struct {
+	items []publishItem
+	ids   map[string]bool
+}
+
 type nativeCache struct {
-	mu              sync.Mutex
+	// A lookup and a record are file work, and several run at once (G155).
+	// Three locks exclude only what conflicts. Records need none: a staging
+	// name is unique and its rename refuses to replace. Rows need none: each
+	// is one file of the run root that one unit owns.
+	//
+	// state guards verified and replayed, for the map access alone.
+	state sync.Mutex
+	// index guards indexFile and indexProof across the Git index proof.
+	index sync.Mutex
+	// files keeps a restore of artifacts into the repository from overlapping
+	// a proof or snapshot of repository files, or another restore. Proofs and
+	// snapshots hold it shared; a lookup that may restore holds it alone, for
+	// its proof as well, so no other proof sees a file between its two renames.
+	files           sync.RWMutex
 	plan            *Plan
 	root, run, mode string
 	facts           map[string]cacheFact
@@ -76,9 +97,12 @@ type nativeCache struct {
 	// when this run last proved the plan's index digest against it.
 	indexFile  string
 	indexProof *unix.Stat_t
-	// replayed are, by unit, the items a lookup replayed from their records:
-	// the unit runs the rest, and only the rest are recorded after it passes.
-	replayed     map[string]map[string]bool
+	// replayed are, by unit, the items replayed from their records: the unit
+	// runs the rest, and only the rest are recorded after it passes.
+	replayed map[string]map[string]bool
+	// partial holds, by unit, what a lookup found valid for a unit that still
+	// runs other items, until the unit's worker replays it (Replay).
+	partial      map[string]partialReplay
 	Now          func() time.Time
 	BeforeRename func(int) error
 	Fresh        func(context.Context, cacheItem) error
@@ -90,7 +114,7 @@ const racyMargin = time.Second
 
 func newNativeCache(plan *Plan, root, run string) *nativeCache {
 	c := &nativeCache{plan: plan, root: root, run: run, mode: plan.facts.Manifest["cache_mode"].(string), facts: map[string]cacheFact{}, verified: map[int]unix.Stat_t{}, fresh: map[string]bool{},
-		replayed: map[string]map[string]bool{}, Now: time.Now}
+		replayed: map[string]map[string]bool{}, partial: map[string]partialReplay{}, Now: time.Now}
 	for _, fact := range plan.facts.Cache {
 		c.facts[fact.UnitID] = fact
 	}
@@ -115,7 +139,8 @@ func (c *nativeCache) directory(f cacheFact, item cacheItem) string {
 // is remembered only when the file's change time precedes the proof by a
 // margin wider than filesystem timestamp granularity: a later write must then
 // move the change time, so an edit during the run still blocks reuse.
-// Callers hold c.mu, which also guards verified.
+// Callers hold c.files; the remembered identities are shared by every proof,
+// so two proofs of one file at once only read it twice.
 func (c *nativeCache) freshInputs(ctx context.Context, item cacheItem) error {
 	settled := c.Now().Add(-racyMargin)
 	if item.Strategy == "snapshot" {
@@ -133,7 +158,10 @@ func (c *nativeCache) freshInputs(ctx context.Context, item cacheItem) error {
 		if err := unix.Lstat(name, &identity); err != nil {
 			return harnesslocal.ErrUnsafe
 		}
-		if prior, ok := c.verified[index]; ok && stableStat(prior, identity) {
+		c.state.Lock()
+		prior, ok := c.verified[index]
+		c.state.Unlock()
+		if ok && stableStat(prior, identity) {
 			continue
 		}
 		if err := verifyInput(ctx, name, entry); err != nil {
@@ -141,7 +169,9 @@ func (c *nativeCache) freshInputs(ctx context.Context, item cacheItem) error {
 		}
 		var after unix.Stat_t
 		if unix.Lstat(name, &after) == nil && stableStat(identity, after) && time.Unix(identity.Ctim.Unix()).Before(settled) {
+			c.state.Lock()
 			c.verified[index] = identity
+			c.state.Unlock()
 		}
 	}
 	return nil
@@ -157,6 +187,8 @@ func (c *nativeCache) freshIndex(settled time.Time) error {
 	if c.plan.gitIndex == "" {
 		return harnesslocal.ErrUnsafe
 	}
+	c.index.Lock()
+	defer c.index.Unlock()
 	if c.indexFile == "" {
 		output, err := exec.Command("git", "-C", c.root, "rev-parse", "--path-format=absolute", "--git-path", "index").Output()
 		if err != nil {
@@ -225,11 +257,16 @@ func verifyInput(ctx context.Context, name string, entry sourceInput) error {
 // item's closure is proved first: a change after the source snapshot is a
 // configuration error, never a stale reuse.
 func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	f, ok := c.facts[u.ID]
 	if !ok {
 		return cacheResult{}, errPlan
+	}
+	if restoresRepository(itemArtifacts(u, f)) {
+		c.files.Lock()
+		defer c.files.Unlock()
+	} else {
+		c.files.RLock()
+		defer c.files.RUnlock()
 	}
 	result := cacheResult{Profile: textValue(f.Profile)}
 	if u.CachePolicy == "none" {
@@ -292,6 +329,7 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		}
 		entries, hits = append(entries, entry), append(hits, item)
 		outputs[item.ID] = entry.record.Output
+		c.used(directory)
 	}
 	if len(hits) == 0 {
 		return result, nil
@@ -305,13 +343,31 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		}
 		items = append(append(items, entry.items...), rows...)
 	}
-	if whole {
-		unitResult, err := unitEvidence(u)
-		if err != nil {
-			return cacheResult{}, err
+	if !whole {
+		// The unit still runs its other items, so nothing is published yet:
+		// its worker replays these rows once the unit is admitted (Replay),
+		// and a unit that never runs has no rows of its own.
+		replayed := map[string]bool{}
+		for _, item := range hits {
+			replayed[item.ID] = true
 		}
-		items = append(items, unitResult)
+		c.state.Lock()
+		c.partial[u.ID] = partialReplay{items: items, ids: replayed}
+		c.state.Unlock()
+		for _, item := range f.Items {
+			if !replayed[item.ID] {
+				result.Rows = append(result.Rows, item.Rows...)
+			}
+		}
+		slices.Sort(result.Rows)
+		result.Reason = "items_missing"
+		return result, nil
 	}
+	unitResult, err := unitEvidence(u)
+	if err != nil {
+		return cacheResult{}, err
+	}
+	items = append(items, unitResult)
 	if err := publishOutputs(ctx, c.root, c.run, items, c.BeforeRename); err != nil {
 		if errors.Is(err, errIncompletePublication) {
 			return cacheResult{}, failed("artifact", "artifact_error")
@@ -320,21 +376,6 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 			return cacheResult{}, err
 		}
 		result.Reason = "restore_rejected"
-		return result, nil
-	}
-	if !whole {
-		replayed := map[string]bool{}
-		for _, item := range hits {
-			replayed[item.ID] = true
-		}
-		c.replayed[u.ID] = replayed
-		for _, item := range f.Items {
-			if !replayed[item.ID] {
-				result.Rows = append(result.Rows, item.Rows...)
-			}
-		}
-		slices.Sort(result.Rows)
-		result.Reason = "items_missing"
 		return result, nil
 	}
 	result.Outcome = "hit"
@@ -348,6 +389,43 @@ func (c *nativeCache) Lookup(ctx context.Context, u unit) (cacheResult, error) {
 		result.OutputDigest = digest
 	}
 	return result, nil
+}
+
+// Replay publishes the rows a lookup found valid for a unit that runs its
+// other items (G115). The unit's worker calls it once the unit is admitted.
+// The rows' closures are proved again first, since time has passed since the
+// lookup; a refused replay leaves the unit to run every item.
+func (c *nativeCache) Replay(ctx context.Context, u unit) error {
+	c.state.Lock()
+	pending, ok := c.partial[u.ID]
+	delete(c.partial, u.ID)
+	c.state.Unlock()
+	f, known := c.facts[u.ID]
+	if !ok || !known {
+		return errPlan
+	}
+	c.files.RLock()
+	defer c.files.RUnlock()
+	for _, item := range f.Items {
+		if pending.ids[item.ID] {
+			if err := c.Fresh(ctx, item); err != nil {
+				return err
+			}
+		}
+	}
+	if err := publishOutputs(ctx, c.root, c.run, pending.items, c.BeforeRename); err != nil {
+		return err
+	}
+	c.state.Lock()
+	c.replayed[u.ID] = pending.ids
+	c.state.Unlock()
+	return nil
+}
+
+// restoresRepository reports whether replaying these artifacts writes into
+// the repository; the others, and every row, go to the run root.
+func restoresRepository(artifacts []artifact) bool {
+	return slices.ContainsFunc(artifacts, func(a artifact) bool { return a.Destination != "run_root" })
 }
 
 // itemArtifacts are the reusable artifacts an item's record holds: the
@@ -588,17 +666,20 @@ func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact, item ca
 // closure changed during the run, or whose result cannot be read back, is
 // not recorded, and no other item depends on it.
 func (c *nativeCache) Store(ctx context.Context, u unit) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	f, ok := c.facts[u.ID]
 	if !ok {
 		return errPlan
 	}
+	c.state.Lock()
 	replayed := c.replayed[u.ID]
 	delete(c.replayed, u.ID)
+	c.state.Unlock()
 	if c.mode == "off" || !f.Eligible {
 		return nil
 	}
+	// A record proves its closure and reads its artifacts from the repository.
+	c.files.RLock()
+	defer c.files.RUnlock()
 	for _, item := range f.Items {
 		if replayed[item.ID] {
 			continue
@@ -707,8 +788,81 @@ func (c *nativeCache) quarantine(directory string) error {
 	return err
 }
 
-// Close releases nothing: every record is published under its key or
-// removed with its staging directory when Record returns.
+// The cache bounds itself (TH-HARNESS-REQ-885, G159): a record no lookup has
+// found valid for cacheRecordLifetime is removed, and with it whatever a
+// failed transaction left beside the records. The store is looked at no more
+// than once in cacheCollectionInterval, and at most maximumCollectedRecords
+// go at a time, so no run pays for the store's size.
+const (
+	cacheRecordLifetime     = 30 * 24 * time.Hour
+	cacheCollectionInterval = 24 * time.Hour
+	maximumCollectedRecords = 256
+	cacheCollectionMarker   = ".collected"
+)
+
+// used marks a record a lookup found valid, so collection keeps it.
+func (c *nativeCache) used(directory string) {
+	now := c.Now()
+	_ = os.Chtimes(filepath.Join(directory, "record.json"), now, now)
+}
+
+// collect removes what the store has not used within cacheRecordLifetime. A
+// record is as old as its last valid lookup; a staging or quarantine
+// directory is as old as its own last change. A reader that meets a removed
+// record finds none, which is a miss.
+func (c *nativeCache) collect() {
+	if c.mode == "off" {
+		return
+	}
+	base, now := c.base(), c.Now()
+	marker := filepath.Join(base, cacheCollectionMarker)
+	if info, err := os.Lstat(marker); err == nil && now.Sub(info.ModTime()) < cacheCollectionInterval {
+		return
+	}
+	profiles, err := os.ReadDir(base)
+	if err != nil {
+		return
+	}
+	// The marker goes first, so runs that end together do not all look.
+	if err := os.WriteFile(marker, nil, 0o600); err != nil || os.Chtimes(marker, now, now) != nil {
+		return
+	}
+	removed := 0
+	for _, profile := range profiles {
+		if !profile.IsDir() {
+			continue
+		}
+		directory := filepath.Join(base, profile.Name())
+		entries, err := os.ReadDir(directory)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if removed == maximumCollectedRecords {
+				return
+			}
+			if !entry.IsDir() {
+				continue
+			}
+			name := filepath.Join(directory, entry.Name())
+			aged := name
+			if !strings.HasPrefix(entry.Name(), ".") {
+				aged = filepath.Join(name, "record.json")
+			}
+			info, err := os.Lstat(aged)
+			if err != nil || now.Sub(info.ModTime()) < cacheRecordLifetime {
+				continue
+			}
+			if os.RemoveAll(name) == nil {
+				removed++
+			}
+		}
+	}
+}
+
+// Close collects what the store no longer uses. Every record is published
+// under its key or removed with its staging directory when Store returns.
 func (c *nativeCache) Close() error {
+	c.collect()
 	return nil
 }

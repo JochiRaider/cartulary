@@ -4,7 +4,7 @@
 // bindings; and the target's selection.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -157,6 +157,66 @@ test("an unavailable or incompatible Node is a structured configuration failure 
     assert.match(harness.stderr, new RegExp(`^\\[FAIL\\] target=task-guide failure_class=config failure_reason=configuration_error exit_code=2 subject=node condition=${condition} `, "u"));
   }
   assert.equal(entry(wrong, "ui-review-status", "unknown").status, 2, "only the declared envelopes are accepted");
+});
+
+test("the launcher's Node producer runs Go under the pinned environment, with the caller's network settings", (t) => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), "cartulary-entry-go-"));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const launcher = path.join(root, "tools/harness/command-surface/command-entry.sh");
+  const recorded = path.join(scratch, "go.env");
+  // A caller with a Go environment file and Go settings of its own.
+  const callerFile = path.join(scratch, "goenv");
+  writeFileSync(callerFile, "GOPROXY=https://proxy.example.test\nGOPRIVATE=example.test/private\nGOSUMDB=off\nGOFLAGS=-mod=vendor\n");
+  // A Go command whose `go env` reads the caller's file unless GOENV=off, as
+  // Go does, and which records the environment every other command starts in.
+  const go = path.join(scratch, "go");
+  writeFileSync(go, [
+    "#!/usr/bin/env bash",
+    "set -euo pipefail",
+    'if [[ "$1" == env ]]; then',
+    "  shift",
+    '  for name in "$@"; do',
+    '    if [[ "$name" == GOENV ]]; then echo "${GOENV:-}"; continue; fi',
+    '    value="${!name:-}"',
+    '    if [[ -z "$value" && "${GOENV:-}" != off ]]; then value="$(sed -n "s/^${name}=//p" "$GOENV")"; fi',
+    '    echo "$value"',
+    "  done",
+    "  exit 0",
+    "fi",
+    '{ echo "ARGV=$*"; env; } >"$FAKE_GO_RECORD"',
+    "",
+  ].join("\n"), { mode: 0o700 });
+  const node = path.join(scratch, "node");
+  writeFileSync(node, "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+  const pinned = pinnedGoEnvironment(root);
+  // Make exports the pinned toolchain and cryptographic module; every other
+  // Go setting here is the caller's.
+  const caller = { PATH: process.env.PATH, GO: go, NODE_BIN: node, FAKE_GO_RECORD: recorded,
+    GO_CACHE_DIR: path.join(scratch, "build"), GO_MOD_CACHE_DIR: path.join(scratch, "mod"), GO_TMP_DIR: path.join(scratch, "tmp"),
+    GOTOOLCHAIN: pinned.GOTOOLCHAIN, GOFIPS140: pinned.GOFIPS140,
+    GOENV: callerFile, GOFLAGS: "-mod=mod", GOWORK: "/caller/go.work", CGO_ENABLED: "1", GOEXPERIMENT: "caller" };
+  const entered = spawnSync("bash", [launcher, "install", "task-guide"], { env: caller, encoding: "utf8" });
+  assert.equal(entered.status, 0, entered.stderr);
+  // The launcher names nothing it leaves out: it starts nearly every target.
+  assert.equal(entered.stderr, "");
+  const started = new Map(readFileSync(recorded, "utf8").split("\n").filter(Boolean).map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
+  assert.equal(started.get("ARGV"), "run ./tools/harnessbuild produce node-runtime");
+  for (const [name, value] of Object.entries(pinned)) assert.equal(started.get(name), value, `${name} is pinned`);
+  assert.equal(started.get("GOPROXY"), "https://proxy.example.test");
+  assert.equal(started.get("GOPRIVATE"), "example.test/private");
+  assert.equal(started.get("GOSUMDB"), "off");
+  // Without a readable Go environment table the launcher runs no Go at all.
+  const unpinned = path.join(scratch, "checkout");
+  for (const file of ["tools/harness/command-surface/command-entry.sh", "tools/harness/contract/schema-id.sh", "tools/harness/readiness/caller-go-network.sh"]) {
+    mkdirSync(path.dirname(path.join(unpinned, file)), { recursive: true });
+    writeFileSync(path.join(unpinned, file), readFileSync(path.join(root, file)));
+  }
+  writeFileSync(path.join(unpinned, "tools/toolchain_pins.json"), JSON.stringify({ go_environment: { GOENV: "off", GOFLAGS: ["-buildvcs=false"] } }, null, 2));
+  rmSync(recorded);
+  const refused = spawnSync("bash", [path.join(unpinned, "tools/harness/command-surface/command-entry.sh"), "install", "task-guide"], { env: caller, encoding: "utf8" });
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /does not declare go_environment as string settings/u);
+  assert.equal(existsSync(recorded), false);
 });
 
 test("bootstrap selects only its command-line selector, and Make keeps its Node-free targets", () => {

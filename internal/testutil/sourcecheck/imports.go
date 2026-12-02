@@ -44,41 +44,65 @@ func ReadImports(source fs.FS) ([]FileImports, error) {
 // opening them. Policies remain with the caller; build constraints never omit files.
 func ReadImportsUnder(source fs.FS, roots []string, exclude func(string) bool) ([]FileImports, error) {
 	files := make([]FileImports, 0)
-	for _, root := range roots {
+	err := WalkGoFiles(source, GoFileScope{Roots: roots, Exclude: exclude}, func(path string, data []byte) error {
+		imports, err := ParseImports(path, data)
+		if err != nil {
+			return err
+		}
+		files = append(files, FileImports{Path: path, Imports: imports})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
+	return files, nil
+}
+
+// GoFileScope names the Go files a source guard walks: explicit roots of a
+// caller-rooted filesystem, pruned by caller-owned exclusions before a path is
+// opened. Tests admits _test.go files. Policies remain with the caller, and
+// build constraints never omit files.
+type GoFileScope struct {
+	Roots   []string
+	Exclude func(path string) bool
+	Tests   bool
+}
+
+// WalkGoFiles visits each regular Go file of the scope, root by root in
+// lexical order, without following links, and hands the visitor its bytes.
+// The walk reads every file it visits, so a guard that walks a checkout
+// declares the same trees beside its call with a reads directive.
+func WalkGoFiles(source fs.FS, scope GoFileScope, visit func(path string, data []byte) error) error {
+	for _, root := range scope.Roots {
 		if !fs.ValidPath(root) {
-			return nil, fmt.Errorf("invalid import root %q", root)
+			return fmt.Errorf("invalid source root %q", root)
 		}
 		err := fs.WalkDir(source, root, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
-				return fmt.Errorf("walk imports %s: %w", path, err)
+				return fmt.Errorf("walk sources %s: %w", path, err)
 			}
-			if exclude != nil && exclude(path) {
+			if scope.Exclude != nil && scope.Exclude(path) {
 				if entry.IsDir() {
 					return fs.SkipDir
 				}
 				return nil
 			}
-			if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			if entry.IsDir() || !strings.HasSuffix(path, ".go") || (!scope.Tests && strings.HasSuffix(path, "_test.go")) {
 				return nil
 			}
 			if !entry.Type().IsRegular() {
-				return fmt.Errorf("inspect imports %s: not a regular file", path)
+				return fmt.Errorf("inspect source %s: not a regular file", path)
 			}
 			data, err := fs.ReadFile(source, path)
 			if err != nil {
-				return fmt.Errorf("read imports %s: %w", path, err)
+				return fmt.Errorf("read source %s: %w", path, err)
 			}
-			imports, err := ParseImports(path, data)
-			if err != nil {
-				return err
-			}
-			files = append(files, FileImports{Path: path, Imports: imports})
-			return nil
+			return visit(path, data)
 		})
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	return files, nil
+	return nil
 }

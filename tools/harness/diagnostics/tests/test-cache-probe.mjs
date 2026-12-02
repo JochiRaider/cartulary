@@ -6,7 +6,7 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { createScratch } from "../../test-support/scratch.mjs";
-import { ProbeUsageError, applyProbe, loadProbes, probeMarker, probeRegistryPath, recoverProbes, runProbes, selectProbes, warmUp } from "../cache-probe.mjs";
+import { ProbeUsageError, applyProbe, loadProbes, probeLine, probeMarker, probeRegistryPath, recoverProbes, runProbes, selectProbes, unchangedConsistency, warmUp, withoutProbeLine } from "../cache-probe.mjs";
 import { main } from "../cache-probe-cli.mjs";
 import validateHarnessCacheProbes from "../../contract/generated/schema-validators/validateCartularyHarnessCacheProbes.cjs";
 
@@ -14,16 +14,17 @@ const repository = path.resolve(import.meta.dirname, "../../../..");
 const leaf = "pkg/leaf/leaf.go";
 const hub = "pkg/hub/hub.go";
 const source = (name) => `package ${name}\n\n// Name is the package's name.\nconst Name = "${name}"\n`;
-const edited = (bytes) => `${bytes}\n${probeMarker}\n`;
+// A file as a probe leaves it for the run `run`.
+const edited = (bytes, run = "") => `${bytes}\n${probeLine(run)}\n`;
 
 // A checkout with a probe registry and two probe files, committed, so Git
 // holds every file's original.
 function checkout(t, { probes } = {}) {
   const root = createScratch(t, "cache-probe-");
-  const registry = { schema_id: validateHarnessCacheProbes.schemaID, command: "check", probes: probes ?? [
-    { probe_id: "unchanged", description: "Nothing changes." },
-    { probe_id: "leaf", path: leaf, description: "A leaf package." },
-    { probe_id: "hub", path: hub, description: "A hub package." },
+  const registry = { schema_id: validateHarnessCacheProbes.schemaID, probes: probes ?? [
+    { probe_id: "unchanged", commands: ["check", "ci"], description: "Nothing changes." },
+    { probe_id: "leaf", commands: ["check"], path: leaf, description: "A leaf package." },
+    { probe_id: "hub", commands: ["check", "ci"], path: hub, description: "A hub package." },
   ] };
   const files = { [probeRegistryPath]: `${JSON.stringify(registry, null, 2)}\n`, [leaf]: source("leaf"), [hub]: source("hub"), "untracked-later.go": source("later") };
   for (const [name, bytes] of Object.entries(files)) {
@@ -46,16 +47,23 @@ function checkout(t, { probes } = {}) {
 
 test("the registered probes are tracked Go, TypeScript or JavaScript files that hold no probe marker", () => {
   const registry = loadProbes(repository);
-  assert.equal(registry.command, "check");
-  assert.deepEqual(registry.probes.map((probe) => probe.probe_id), ["unchanged", "leaf", "hub", "tooling", "web_leaf"]);
+  assert.deepEqual(registry.probes.map((probe) => probe.probe_id), ["unchanged", "leaf", "hub", "tooling", "web_leaf", "spec_leaf"]);
   assert.equal(registry.probes[0].path, undefined);
   for (const probe of registry.probes.slice(1)) {
     const bytes = readFileSync(path.join(repository, probe.path), "utf8");
-    assert.ok(bytes.endsWith("\n") && !bytes.includes(probeMarker), probe.path);
+    // A probe of ci runs this test while its own file ends with the probe's
+    // line; only that line, at the end, is the probe's.
+    const original = withoutProbeLine(bytes);
+    assert.ok(original.endsWith("\n") && !original.includes(probeMarker), probe.path);
   }
-  assert.deepEqual(selectProbes(registry, "all"), registry.probes);
-  assert.deepEqual(selectProbes(registry, "hub"), [registry.probes[2]]);
-  for (const selector of ["warm", "none", ""]) assert.throws(() => selectProbes(registry, selector), ProbeUsageError);
+  // A probe is measured for the commands it lists: "all" is every probe of
+  // the command, and a probe of another command is refused by name.
+  assert.deepEqual(selectProbes(registry, "all", "check"), registry.probes.slice(0, 5));
+  assert.deepEqual(selectProbes(registry, "all", "ci").map((probe) => probe.probe_id), ["unchanged", "spec_leaf"]);
+  assert.deepEqual(selectProbes(registry, "hub", "check"), [registry.probes[2]]);
+  assert.throws(() => selectProbes(registry, "hub", "ci"), /for ci, PROBE must be all or one of unchanged, spec_leaf/u);
+  assert.throws(() => selectProbes(registry, "spec_leaf", "check"), ProbeUsageError);
+  for (const selector of ["warm", "none", ""]) assert.throws(() => selectProbes(registry, selector, "check"), ProbeUsageError);
 });
 
 test("a probe registry names tracked files inside the checkout under distinct, unreserved IDs", (t) => {
@@ -124,9 +132,15 @@ test("a modified probe file refuses the command before any check runs", async (t
 test("a probe that never restored its file is undone by the next invocation", (t) => {
   const fixture = checkout(t);
   const registry = fixture.registry();
-  // A probe killed outright leaves exactly its marker line behind.
+  // A probe killed outright leaves exactly its line behind, whichever run
+  // it names; two runs' lines differ, so a repeated probe is a change again.
   applyProbe(fixture.root, registry.probes[1]);
   assert.equal(fixture.read(leaf), edited(fixture.files[leaf]));
+  assert.deepEqual(recoverProbes(fixture.root, registry), [leaf]);
+  fixture.pristine();
+  applyProbe(fixture.root, registry.probes[1], { run: "run one/leaf" });
+  assert.equal(fixture.read(leaf), edited(fixture.files[leaf], "run-one-leaf"));
+  assert.notEqual(edited(fixture.files[leaf], "run-one-leaf"), edited(fixture.files[leaf], "run-two-leaf"));
   assert.deepEqual(recoverProbes(fixture.root, registry), [leaf]);
   fixture.pristine();
   assert.deepEqual(recoverProbes(fixture.root, registry), []);
@@ -157,9 +171,32 @@ function capture() {
   return { write: (chunk) => { chunks.push(chunk); return true; }, text: () => chunks.join("") };
 }
 
+test("an unchanged tree that executed differently on its second run breaks consistency", async () => {
+  // The comparison and its violations are ports: here a report is whatever
+  // the compared roots say it is.
+  const reports = {
+    same: { units_compared: 31, changed: [{ unit_id: "go:replayed", reasons: ["cache"] }], changed_omitted: 0 },
+    slower: { units_compared: 31, changed: [{ unit_id: "go:replayed", reasons: ["cache"] }, { unit_id: "operation:slower", reasons: ["time"] }], changed_omitted: 3 },
+  };
+  const violations = (report) => report.changed.filter((unit) => unit.reasons.some((reason) => reason !== "cache"));
+  const consistency = (unchanged, outcomes = [{ probe_id: warmUp, runRoot: "warm" }, { probe_id: "leaf", runRoot: "leaf" }, { probe_id: "unchanged", runRoot: unchanged }]) =>
+    unchangedConsistency({ outcomes, violations, compare: async (run, reference) => {
+      assert.equal(reference, "warm", "the warm-up is the reference");
+      return reports[run];
+    } });
+  assert.deepEqual(await consistency("same"), { compared: 31, broken: 0, report: null });
+  const broken = await consistency("slower");
+  assert.deepEqual([broken.compared, broken.broken], [31, 1]);
+  assert.deepEqual(broken.report.changed.map((unit) => unit.unit_id), ["operation:slower"], "the report holds the units that broke consistency");
+  assert.equal(broken.report.changed_omitted, 0);
+  assert.equal(await consistency("same", [{ probe_id: warmUp, runRoot: "warm" }, { probe_id: "leaf", runRoot: "leaf" }]), null, "no unchanged probe, nothing to assert");
+});
+
 test("the command runs a warm-up and each probe as its own check and reports what each re-ran", async (t) => {
   const fixture = checkout(t);
-  const make = fakeMake(fixture, `echo "$CARTULARY_TEST_RUN_ID args=$* flags=\${MAKEFLAGS-unset} probe=\${PROBE-unset} leaf=$(tail -n 1 ${leaf})" >> "$CARTULARY_TEST_RESULTS_DIR/calls"\n${summary}`);
+  // The fake Make records how each run was started.
+  const recording = `echo "$CARTULARY_TEST_RUN_ID args=$* flags=\${MAKEFLAGS-unset} probe=\${PROBE-unset} leaf=$(tail -n 1 ${leaf})" >> "$CARTULARY_TEST_RESULTS_DIR/calls"\n${summary}`;
+  const make = fakeMake(fixture, recording);
   const stdout = capture();
   const stderr = capture();
   const status = await main({ root: fixture.root, argv: ["--probe", "leaf"], env: environment(fixture, make, "probe-run"), stdout, stderr });
@@ -168,7 +205,7 @@ test("the command runs a warm-up and each probe as its own check and reports wha
   // none of this command's Make state or inputs.
   assert.deepEqual(readFileSync(path.join(fixture.root, "results/calls"), "utf8").trim().split("\n"), [
     `probe-run.warm args=--no-print-directory check flags=unset probe=unset leaf=const Name = "leaf"`,
-    `probe-run.leaf args=--no-print-directory check flags=unset probe=unset leaf=${probeMarker}`,
+    `probe-run.leaf args=--no-print-directory check flags=unset probe=unset leaf=${probeLine("probe-run.leaf")}`,
   ]);
   assert.deepEqual(stdout.text().trim().split("\n"), [
     "[CACHE-PROBE] probe=warm status=pass graph_ms=1500 reran=1 items_reran=2 eligible=4 root=results/probe-run.warm",
@@ -185,10 +222,23 @@ test("the command runs a warm-up and each probe as its own check and reports wha
   assert.ok(!existsSync(path.join(fixture.root, "results/probe-fail.hub")));
   fixture.pristine();
 
-  for (const argv of [["--probe", "nothing"], ["--probes", "leaf"], ["--probe"]]) {
+  // TARGET=ci measures ci: the warm-up and each probe run that command.
+  fakeMake(fixture, recording);
+  const ci = capture();
+  assert.equal(await main({ root: fixture.root, argv: ["--target", "ci", "--probe", "hub"], env: environment(fixture, make, "probe-ci"), stdout: ci, stderr: capture() }), 0);
+  assert.deepEqual(readFileSync(path.join(fixture.root, "results/calls"), "utf8").trim().split("\n").slice(-2), [
+    `probe-ci.warm args=--no-print-directory ci flags=unset probe=unset leaf=const Name = "leaf"`,
+    `probe-ci.hub args=--no-print-directory ci flags=unset probe=unset leaf=const Name = "leaf"`,
+  ]);
+  assert.match(ci.text(), /probe=hub status=pass .* file=pkg\/hub\/hub\.go root=results\/probe-ci\.hub/u);
+  fixture.pristine();
+
+  // A probe of another command, an unknown command and malformed arguments
+  // are usage errors, before any run.
+  for (const argv of [["--probe", "nothing"], ["--probes", "leaf"], ["--probe"], ["--target", "ci", "--probe", "leaf"], ["--target", "release-check"], ["--target"]]) {
     const usage = capture();
     assert.equal(await main({ root: fixture.root, argv, env: environment(fixture, make, "probe-usage"), stdout: capture(), stderr: usage }), 2);
-    assert.match(usage.text(), /usage: make cache-probe/u);
+    assert.match(usage.text(), /usage: make cache-probe \[TARGET=check\|ci\]/u);
   }
 });
 
@@ -219,7 +269,7 @@ test("an interrupted command stops its check and restores the file; a killed one
   const pid = path.join(fixture.root, "results/check.pid");
 
   const interrupted = start(fixture, slow, "probe-term");
-  await until(() => existsSync(pid) && fixture.read(leaf) === edited(fixture.files[leaf]), "the probe's check");
+  await until(() => existsSync(pid) && fixture.read(leaf) === edited(fixture.files[leaf], "probe-term.leaf"), "the probe's check");
   interrupted.child.kill("SIGTERM");
   const ended = await interrupted.exited;
   assert.equal(ended.code, 130, ended.output());
@@ -231,16 +281,24 @@ test("an interrupted command stops its check and restores the file; a killed one
   // test's to stop.
   execFileSync("rm", ["-f", pid]);
   const killed = start(fixture, slow, "probe-kill");
-  await until(() => existsSync(pid) && fixture.read(leaf) === edited(fixture.files[leaf]), "the probe's check");
+  await until(() => existsSync(pid) && fixture.read(leaf) === edited(fixture.files[leaf], "probe-kill.leaf"), "the probe's check");
   killed.child.kill("SIGKILL");
   assert.equal((await killed.exited).signal, "SIGKILL");
   process.kill(Number(readFileSync(pid, "utf8")), "SIGKILL");
-  assert.equal(fixture.read(leaf), edited(fixture.files[leaf]));
+  assert.equal(fixture.read(leaf), edited(fixture.files[leaf], "probe-kill.leaf"));
 
   const quick = fakeMake(fixture, summary);
   const stdout = capture();
   const stderr = capture();
-  assert.equal(await main({ root: fixture.root, argv: ["--probe", "unchanged"], env: environment(fixture, quick, "probe-after"), stdout, stderr }), 0, stderr.text());
+  // The fake check leaves a summary and no events, so the comparison is a port.
+  const compared = [];
+  const compare = async (run, reference) => {
+    compared.push([path.basename(run), path.basename(reference)]);
+    return { units_compared: 31, changed: [], changed_omitted: 0 };
+  };
+  assert.equal(await main({ root: fixture.root, argv: ["--probe", "unchanged"], env: environment(fixture, quick, "probe-after"), stdout, stderr, compare }), 0, stderr.text());
   assert.match(stdout.text(), new RegExp(`^\\[CACHE-PROBE\\] restored=${leaf} `, "u"));
+  assert.deepEqual(compared, [["probe-after.unchanged", "probe-after.warm"]]);
+  assert.match(stdout.text(), /\[CACHE-PROBE\] consistency=pass units_compared=31 units_inconsistent=0\n$/u);
   fixture.pristine();
 });

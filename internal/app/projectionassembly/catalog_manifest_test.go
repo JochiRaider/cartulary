@@ -56,6 +56,7 @@ type projectionProviderManifestCapability struct {
 }
 
 func TestProjectionProviderManifestMirrorsCodeBackedRegistry(t *testing.T) {
+	//cartulary:reads contracts/projection-providers/index.json
 	manifestFile := checkout.Path(t, "contracts", "projection-providers", "index.json")
 	data, err := os.ReadFile(manifestFile)
 	if err != nil {

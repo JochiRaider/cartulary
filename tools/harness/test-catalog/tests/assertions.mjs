@@ -273,7 +273,7 @@ function fixtureGoPins(version) {
   return JSON.stringify({ go_version: version, go_toolchain: `go${version}`, go_environment: pins.go_environment, cryptographic_module: pins.cryptographic_module });
 }
 
-export function assertSelectorResolutionScope(context) {
+export function assertSelectorResolutionScope() {
   const directory = mkdtempSync(path.join(tmpdir(), "cartulary-selector-scope."));
   const webDirectory = path.join(directory, "apps/web/src");
   try {

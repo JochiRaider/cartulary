@@ -19,7 +19,6 @@ import { assertSchema } from "../contract/schema-validation.mjs";
 export { validateProfileMeasurementObservation } from "./profile-adapters/index.mjs";
 
 const registrySchemaID = validatePerformanceFixtureSnapshotOwner.schemaID;
-const builderPolicySchemaID = validatePerformanceFixtureBuilderPolicy.schemaID;
 //cartulary:reads tools/performance_fixture_snapshot_owner.json
 const defaultRegistryPath = "tools/performance_fixture_snapshot_owner.json";
 const defaultBuilderPolicyPath = "tools/performance_fixture_builder_policy.json";
@@ -365,7 +364,7 @@ export function snapshotKeyEnvelope(profile, migrationDigest) {
   if (!/^[a-f0-9]{64}$/u.test(migrationDigest)) {
     throw new Error("migration_digest must be 64 lowercase hexadecimal characters");
   }
-  if (!profile || profile.status !== "active") {
+  if (profile?.status !== "active") {
     throw new Error("snapshot profile must be active");
   }
   const schemaID = profile.artifact_policy?.snapshot_key_schema_id;

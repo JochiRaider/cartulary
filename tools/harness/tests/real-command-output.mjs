@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
-import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { validateRunId } from "../contract/harness-contract.mjs";
 import { readCanonicalUnitEvents } from "../evidence-accounting/index.mjs";
@@ -15,9 +14,9 @@ const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const maximumJSONBytes = 16 * 1024 * 1024;
 const read = (root, relative) => readRetainedArtifactBytes(root, relative, maximumJSONBytes);
 const decode = (bytes) => decoder.decode(bytes);
-const json = (root, relative, schema) => {
+const json = (root, relative, validate) => {
   const value = parseStrictJSON(decode(read(root, relative)), relative);
-  validateSchemaSync(schema, value);
+  assertSchema(validate, value);
   return value;
 };
 const lineCount = (text) => text === "" ? 0 : text.replace(/\n$/u, "").split("\n").length;
@@ -50,9 +49,9 @@ export async function assertRealCommandOutput({ repoRoot, targetName, mode, runR
     assert.equal(mode, "machine", "closed assertion mode");
     assert.ok(output.startsWith("{") && output.endsWith("}\n"), "machine output must be one object followed by one LF");
   }
-  const manifest = json(runRoot, "run-manifest.json", validateHarnessRunManifest.schemaID);
-  const run = json(runRoot, "run-summary.json", validateHarnessRunSummary.schemaID);
-  const target = json(runRoot, `target-summaries/${targetName}.json`, validateHarnessTargetSummary.schemaID);
+  const manifest = json(runRoot, "run-manifest.json", validateHarnessRunManifest);
+  const run = json(runRoot, "run-summary.json", validateHarnessRunSummary);
+  const target = json(runRoot, `target-summaries/${targetName}.json`, validateHarnessTargetSummary);
   assert.equal(manifest.run_id, runID, "manifest run identity");
   assert.equal(run.run_id, runID, "summary run identity");
   assert.equal(manifest.target, targetName);

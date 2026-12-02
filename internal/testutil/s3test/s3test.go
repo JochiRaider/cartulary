@@ -1,3 +1,7 @@
+// Package s3test is the client of the test object store. A test attaches to
+// the store its suite published with Start or StartShared and works in
+// namespaces of its own. The code that starts a store opens its client with
+// Open. The package starts no store and links no container runtime.
 package s3test
 
 import (
@@ -22,6 +26,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore/s3transport"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	// The client states none of the store's declared values (its image,
+	// command, identity and port), yet everything it observes follows from
+	// them. Importing the contract makes it a dependency of every package that
+	// uses the client, so a result obtained against one declared store is not
+	// taken for a result against another.
+	_ "github.com/JochiRaider/cartulary/internal/testutil/s3contract"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 	"github.com/JochiRaider/cartulary/internal/testutil/testfailure"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -31,24 +41,14 @@ import (
 )
 
 const (
-	seaweedFSS3Image                 = "docker.io/chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d"
-	seaweedFSS3Port                  = "8333/tcp"
-	seaweedFSS3ListenPort            = 8333
-	objectStorePortMappingTimeout    = 30 * time.Second
 	objectStoreFirstContactTimeout   = 30 * time.Second
 	objectStoreHealthPollInterval    = 500 * time.Millisecond
 	objectStoreClientReadyTimeout    = 120 * time.Second
 	objectStoreClientAttemptTimeout  = 5 * time.Second
 	objectStoreProbeCleanupTimeout   = 5 * time.Second
 	objectStoreFixtureCleanupTimeout = 15 * time.Second
-	objectStoreAccessKey             = "cartulary-local"
-	objectStoreSecretKey             = "cartulary-disposable-local-secret-32"
 	objectStoreProbePayload          = "cartulary-object-store-readiness"
 )
-
-func ContainerImage() string {
-	return seaweedFSS3Image
-}
 
 // Harness borrows a service; it owns only its local client and namespace state.
 type Harness struct {
@@ -136,7 +136,7 @@ func Start(t testing.TB) *Harness {
 }
 
 // WaitFirstContact waits until the client obtains a connection to the store's
-// endpoint. An owned container has started only then: a port mapping exists
+// endpoint. A store's container has started only then: a port mapping exists
 // as soon as Docker publishes it, whether or not the store ever listens.
 func (h *Harness) WaitFirstContact(ctx context.Context) error {
 	return h.waitForObjectStoreReadiness(ctx, objectStoreReadinessConfig{
@@ -173,25 +173,20 @@ type objectStoreReadinessError struct {
 	Attempts        int
 	AttemptTimeouts int
 	Elapsed         time.Duration
-	// CleanupOutcome is the probe object and namespace only. An owned lane's
-	// container is LaneCleanupOutcome, so neither is read as the other.
-	CleanupOutcome     string
-	LaneCleanupOutcome string
-	CauseCounts        map[string]int
-	StoreContacted     bool
-	StoreListener      string
-	ContainerState     string
-	HealthState        string
-	ExitCode           *int
-	OOMKilled          *bool
-	LastErr            error
-	DeadlineExpired    bool
+	// CleanupOutcome is the probe object and namespace only. What became of
+	// the store itself is its owner's to report.
+	CleanupOutcome  string
+	CauseCounts     map[string]int
+	StoreContacted  bool
+	LastErr         error
+	DeadlineExpired bool
 }
 
 // RetryForbidden reports whether a startup attempt that ended with this
 // failure may be replaced. Only a container that accepted no connection within
 // the first-contact bound is: once a store has answered, its failures are its
-// own and a second container would hide them.
+// own and a second container would hide them. The code that starts a store
+// reads it when it decides whether to replace the container.
 func (e *objectStoreReadinessError) RetryForbidden() bool {
 	return e == nil || e.Phase != "first_contact" || !e.DeadlineExpired
 }
@@ -207,6 +202,9 @@ func (e *objectStoreReadinessError) Error() string {
 	return message
 }
 
+// ReadinessDiagnosticFromError returns the diagnostic of a typed readiness
+// failure: what the client saw of the store from outside. The facts of the
+// store's container are its owner's, which lays them over this diagnostic.
 func ReadinessDiagnosticFromError(err error) (suiteservices.ObjectStoreReadinessDiagnostic, bool) {
 	var readinessErr *objectStoreReadinessError
 	if !errors.As(err, &readinessErr) {
@@ -223,12 +221,6 @@ func ReadinessDiagnosticFromError(err error) (suiteservices.ObjectStoreReadiness
 		CleanupOutcome:      normalizedDiagnosticCleanupOutcome(readinessErr.CleanupOutcome),
 		CauseCounts:         cloneCauseCounts(readinessErr.CauseCounts),
 		StoreContact:        "never",
-		LaneCleanupOutcome:  readinessErr.LaneCleanupOutcome,
-		ContainerState:      readinessErr.ContainerState,
-		HealthState:         readinessErr.HealthState,
-		StoreListener:       readinessErr.StoreListener,
-		ExitCode:            readinessErr.ExitCode,
-		OOMKilled:           readinessErr.OOMKilled,
 	}
 	if readinessErr.StoreContacted {
 		diagnostic.StoreContact = "made"
@@ -239,10 +231,10 @@ func ReadinessDiagnosticFromError(err error) (suiteservices.ObjectStoreReadiness
 	return diagnostic, true
 }
 
-// ReadinessDiagnosticText returns the complete bounded public diagnostic for a
-// typed readiness failure. It deliberately reconstructs the message from
-// normalized fields instead of formatting the wrapped provider or cleanup
-// errors, which can contain Docker endpoints and container identities.
+// ReadinessDiagnosticText returns the bounded public diagnostic for a typed
+// readiness failure. It deliberately reconstructs the message from normalized
+// fields instead of formatting the wrapped provider or cleanup errors, which
+// can contain endpoints and container identities.
 func ReadinessDiagnosticText(err error) (string, bool) {
 	diagnostic, present := ReadinessDiagnosticFromError(err)
 	if !present {
@@ -253,7 +245,7 @@ func ReadinessDiagnosticText(err error) (string, bool) {
 		causes = append(causes, fmt.Sprintf("%s:%d", cause, count))
 	}
 	sort.Strings(causes)
-	message := fmt.Sprintf(
+	return fmt.Sprintf(
 		"object-store readiness failed: phase=%s stage=%s outcome=%s attempts=%d cause_counts=%s contact=%s cleanup=%s",
 		diagnostic.Phase,
 		diagnostic.Stage,
@@ -262,18 +254,7 @@ func ReadinessDiagnosticText(err error) (string, bool) {
 		strings.Join(causes, ","),
 		diagnostic.StoreContact,
 		diagnostic.CleanupOutcome,
-	)
-	// The owned-lane facts follow only when the lane retained them.
-	for _, fact := range []struct{ name, value string }{
-		{"listener", diagnostic.StoreListener},
-		{"container", diagnostic.ContainerState},
-		{"lane_cleanup", diagnostic.LaneCleanupOutcome},
-	} {
-		if fact.value != "" {
-			message += " " + fact.name + "=" + fact.value
-		}
-	}
-	return message, true
+	), true
 }
 
 func normalizedReadinessPhase(phase string) string {
@@ -338,14 +319,6 @@ func (e *objectStoreReadinessError) Unwrap() error {
 		return nil
 	}
 	return e.LastErr
-}
-
-// isRetryableObjectStoreStartupFailure admits one readiness failure to the
-// startup retry: no contact within the bound. Readiness polling after first
-// contact is the terminal phase of a started lane and never reaches here.
-func isRetryableObjectStoreStartupFailure(err error) bool {
-	var readinessErr *objectStoreReadinessError
-	return errors.As(err, &readinessErr) && !readinessErr.RetryForbidden()
 }
 
 func (h *Harness) waitForObjectStoreReadiness(ctx context.Context, config objectStoreReadinessConfig) error {
@@ -485,20 +458,6 @@ func classifyObjectStoreReadinessCause(err error) string {
 	return "unknown_transient"
 }
 
-// setOwnedLaneCleanupOutcome records whether the failed lane's container was
-// terminated and settled. The probe's own cleanup outcome stays as the probe
-// left it: a lane that never created a probe object has none to clean.
-func setOwnedLaneCleanupOutcome(err error, cleanupErr error) {
-	var readinessErr *objectStoreReadinessError
-	if !errors.As(err, &readinessErr) {
-		return
-	}
-	readinessErr.LaneCleanupOutcome = "completed"
-	if cleanupErr != nil {
-		readinessErr.LaneCleanupOutcome = "failed"
-	}
-}
-
 // runObjectStoreContactProbe asks the store one question and reports contact
 // when the client obtained a connection for it, whatever the answer was. A
 // store that answers with an error has started; the readiness window judges
@@ -617,6 +576,8 @@ func isNoSuchObjectError(err error) bool {
 	return code == "NoSuchKey" || code == "NoSuchObject" || code == "NotFound"
 }
 
+func (h *Harness) RootCertificatePath() string { return h.RootCertificateFile }
+
 func (h *Harness) Client(ctx context.Context) (*s3.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -693,6 +654,33 @@ func (h *Harness) bootstrapBucket(ctx context.Context, prefix string, reuseScope
 		return "", err
 	}
 	return name, nil
+}
+
+// BootstrapProbeBucket creates the namespace a suite publishes with its
+// binding and proves the exact mutation path that attached processes will use
+// within unique prefixes. The caller, which published the store, keeps the
+// namespace for the suite's lifetime and removes it.
+func (h *Harness) BootstrapProbeBucket(ctx context.Context) (string, error) {
+	bucket, err := h.BootstrapBucket(ctx, "readiness-shared")
+	if err != nil {
+		return "", fmt.Errorf("create broker object-store probe namespace: %w", err)
+	}
+	if err := h.waitForObjectStoreReadiness(ctx, objectStoreReadinessConfig{
+		Phase:           "broker_namespace",
+		ReadyTimeout:    objectStoreClientReadyTimeout,
+		PollInterval:    objectStoreHealthPollInterval,
+		AttemptTimeout:  objectStoreClientAttemptTimeout,
+		CreateNamespace: false,
+		ListFirst:       false,
+		Bucket:          bucket,
+		Key:             h.nextProbeKey(),
+	}); err != nil {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), objectStoreProbeCleanupTimeout)
+		cleanupErr := h.CleanupBucket(cleanupCtx, bucket)
+		cancel()
+		return "", errors.Join(fmt.Errorf("admit broker object-store probe namespace: %w", err), cleanupErr)
+	}
+	return bucket, nil
 }
 
 func (h *Harness) CreateBucket(ctx context.Context, name string) error {
@@ -1018,17 +1006,6 @@ func (h *Harness) EnvForServiceRef(serviceRef string, bucket string) map[string]
 		keys.Bucket:              bucket,
 		keys.RootCertificatePath: h.RootCertificatePath(),
 	}
-}
-
-func cloneLabels(labels map[string]string) map[string]string {
-	if len(labels) == 0 {
-		return nil
-	}
-	cloned := make(map[string]string, len(labels))
-	for key, value := range labels {
-		cloned[key] = value
-	}
-	return cloned
 }
 
 func sanitizeBucket(prefix string) string {

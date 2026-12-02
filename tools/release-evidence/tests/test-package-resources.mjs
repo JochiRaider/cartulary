@@ -5,7 +5,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { createScratch } from "../../harness/test-support/scratch.mjs";
 import { createRuntime } from "../../harness/runtime/session-client.mjs";
-import { cleanupPackageResource, packageResourceIdentity, reservePackageResources } from "../package-resources.mjs";
+import { cleanupPackageResource, packageResourceIdentity, containerRoles, imageRoles, reservePackageResources } from "../package-resources.mjs";
 
 const token = "11111111-2222-4333-8444-555555555555";
 const specimen = role => ({ kind: "package_resource", target: { daemon_id: "fixture-engine", token, role },
@@ -45,7 +45,7 @@ test("package cleanup admits only exact daemon and allocation ownership for ever
      }
      return JSON.stringify(value);
     }
-    assert.deepEqual(args, image ? ["image", "rm", name] : ["rm", "--force", id]);
+    assert.deepEqual(args, image ? ["image", "rm", name] : ["rm", "--force", "--volumes", id]);
     removed = true;
     if (scenario === "remove_error") throw new Error("private remove diagnostic");
     if (scenario !== "leftover") present = false;
@@ -134,14 +134,14 @@ test("allocation reserves only fresh names and independently settles journal or 
    present.delete(args[0] === "rm" ? "application" : "build_tag"); return "";
   };
   if (["existing_container", "existing_tag", "lookup_error", "invalid_daemon"].includes(scenario)) {
-   assert.throws(() => reservePackageResources(runtime, run)); assert.equal(records.length, 0);
+   assert.throws(() => reservePackageResources(runtime, [...containerRoles, ...imageRoles], run)); assert.equal(records.length, 0);
    assert.equal(observations.some(args => args[0] === "rm" || args[1] === "rm"), false); continue;
   }
   if (scenario === "pending_reply") {
-   assert.throws(() => reservePackageResources(runtime, run), /pending reply lost/u);
+   assert.throws(() => reservePackageResources(runtime, [...containerRoles, ...imageRoles], run), /pending reply lost/u);
    assert.deepEqual(records.filter(value => value.state === "released").map(value => value.target.role), ["application", "postgres"]); continue;
   }
-  const allocation = reservePackageResources(runtime, run);
+  const allocation = reservePackageResources(runtime, [...containerRoles, ...imageRoles], run);
   assert.deepEqual(records.map(value => [value.target.role, value.state]), ["application", "postgres", "seaweedfs", "build_tag"].map(role => [role, "pending"]));
   token = records[0].target.token; assert.match(token, /^[a-f0-9-]{36}$/u);
   assert.equal(new Set(records.map(value => value.target.token)).size, 1);

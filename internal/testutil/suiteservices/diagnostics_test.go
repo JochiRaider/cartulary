@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestProducerJournalIsBoundedAndRejectsCompletedCorruption(t *testing.T) {
@@ -741,31 +742,33 @@ func TestSummarizeReportsFixtureActivity(t *testing.T) {
 			PID:       101,
 			Name:      "ct_auth",
 			Kind:      PostgresPreparationTemplateClone,
-			Details: map[string]any{
-				"duration_ms":          float64(25),
-				"preparation_strategy": PostgresPreparationTemplateClone,
-				"fixture_policy":       PostgresFixturePolicyTemplateClone,
-				"reuse_scope":          FixtureReusePerTest,
-				"caller_package":       "internal/modules/auth",
-				"caller_file":          "internal/modules/auth/integration_test.go",
-				"test_name":            "TestAuth",
-				"target":               "backend-integration",
-			},
+			// The PostgreSQL events carry what their one writer encodes, so
+			// the summary below reads back exactly what producers publish.
+			Details: PostgresFixtureDetails{
+				Strategy:      PostgresPreparationTemplateClone,
+				FixturePolicy: PostgresFixturePolicyTemplateClone,
+				ReuseScope:    FixtureReusePerTest,
+				CallerPackage: "internal/modules/auth",
+				CallerFile:    "internal/modules/auth/integration_test.go",
+				TestName:      "TestAuth",
+				Target:        "backend-integration",
+				Duration:      25 * time.Millisecond,
+			}.Details(),
 		},
 		{
 			Type:      EventPostgresTransaction,
 			Timestamp: "2026-04-25T12:00:01Z",
 			PID:       101,
 			Name:      "ct_auth",
-			Details: map[string]any{
-				"duration_ms":    float64(7),
-				"fixture_policy": PostgresFixturePolicyTransaction,
-				"reuse_scope":    FixtureReuseTransaction,
-				"caller_package": "internal/modules/auth",
-				"caller_file":    "internal/modules/auth/integration_test.go",
-				"test_name":      "TestAuthReplay",
-				"target":         "backend-integration",
-			},
+			Details: PostgresFixtureDetails{
+				FixturePolicy: PostgresFixturePolicyTransaction,
+				ReuseScope:    FixtureReuseTransaction,
+				CallerPackage: "internal/modules/auth",
+				CallerFile:    "internal/modules/auth/integration_test.go",
+				TestName:      "TestAuthReplay",
+				Target:        "backend-integration",
+				Duration:      7 * time.Millisecond,
+			}.Details(),
 		},
 		{
 			Type:      EventS3PrefixCleaned,
@@ -811,6 +814,9 @@ func TestSummarizeReportsFixtureActivity(t *testing.T) {
 	}
 	if scope.Fixture.ByStrategy[0].FixturePolicy != PostgresFixturePolicyTemplateClone {
 		t.Fatalf("expected fixture policy in strategy diagnostics, got %#v", scope.Fixture.ByStrategy[0])
+	}
+	if scope.Fixture.ByStrategy[0].FixtureClass != "isolated_clone" || scope.Fixture.ByStrategy[0].Strategy != PostgresPreparationTemplateClone {
+		t.Fatalf("expected the written fixture class and strategy in strategy diagnostics, got %#v", scope.Fixture.ByStrategy[0])
 	}
 	if scope.Fixture.ByStrategy[0].Target != "backend-integration" {
 		t.Fatalf("expected target in strategy diagnostics, got %#v", scope.Fixture.ByStrategy[0])

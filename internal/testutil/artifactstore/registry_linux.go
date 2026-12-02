@@ -266,6 +266,9 @@ type Workspace struct {
 		ShellCheckVersion string            `json:"shellcheck_version"`
 		NodeVersion       string            `json:"node_version"`
 		PNPMVersion       string            `json:"pnpm_version"`
+		// ReportingRuntimeSystem pins the packages the reporting runtime's
+		// system files come from.
+		ReportingRuntimeSystem SystemPackages `json:"reporting_runtime_system"`
 	}
 }
 
@@ -662,9 +665,14 @@ func (w *Workspace) PlanRenderer(d Declaration, store Store, controls Controls) 
 	if err != nil {
 		return ReportRenderer{}, err
 	}
+	archives, err := w.Directory("report_renderer_archives")
+	if err != nil {
+		return ReportRenderer{}, err
+	}
 	sandboxEnv, sandboxWrap := w.step(Declaration{Label: "build renderer confinement launcher", Target: d.Target}, env)
 	env, wrap := w.step(d, env)
 	return ReportRenderer{Root: w.Root, Directory: directory, Store: store, Node: node, PNPM: pnpm, NodeRuntime: runtime, Env: env, Wrap: wrap,
+		System: w.pins.ReportingRuntimeSystem, Archives: archives,
 		Controls: controls, Sandbox: GoBinary{Module: w.Root, Package: rendererSandboxPackage, Name: "cartulary-render-sandbox",
 			Go: goExecutable, Node: node, Env: sandboxEnv, Wrap: sandboxWrap, Ready: w.GoReady}}, nil
 }

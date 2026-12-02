@@ -16,8 +16,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
-	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/runcontext"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testserviceslease"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/testservicesscope"
@@ -462,8 +462,8 @@ func validatePostgresProvisioning(lease map[string]any, env map[string]string) e
 	proof, ok := lease["postgres_provisioning"].(map[string]any)
 	if !ok || proof["generation"] != env[suiteservices.PGGenerationEnv] || env[suiteservices.PGGenerationEnv] == "" ||
 		proof["postgres_isolation"] != env[suiteservices.PGIsolationEnv] || proof["allocation_ref"] != env[suiteservices.PGAllocationRefEnv] ||
-		proof["policy_digest"] != pgtest.ProvisioningDigest() || proof["policy_digest"] != env[suiteservices.PGProvisioningDigestEnv] ||
-		proof["template_digest"] != pgtest.TemplateDigest(pgschema.MustHash()) || proof["template_digest"] != env[suiteservices.PGTemplateDigestEnv] {
+		proof["policy_digest"] != pgcontract.ProvisioningDigest() || proof["policy_digest"] != env[suiteservices.PGProvisioningDigestEnv] ||
+		proof["template_digest"] != pgcontract.TemplateDigest(pgschema.MustHash()) || proof["template_digest"] != env[suiteservices.PGTemplateDigestEnv] {
 		return errors.New("incompatible PostgreSQL provisioning capability")
 	}
 	return nil

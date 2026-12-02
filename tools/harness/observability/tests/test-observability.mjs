@@ -90,6 +90,6 @@ test("retired phase timing authorities are absent from current public recipes", 
     "check-service-backed",
     "release-browser-readiness",
   ]) {
-    assert.equal(text.includes(`\"${retired}\"`), false, `retired phase ${retired} remains in current recipes`);
+    assert.equal(text.includes(`"${retired}"`), false, `retired phase ${retired} remains in current recipes`);
   }
 });

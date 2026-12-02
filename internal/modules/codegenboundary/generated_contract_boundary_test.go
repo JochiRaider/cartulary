@@ -133,6 +133,7 @@ func TestOnlyApprovedGeneratedContractBoundariesImportGeneratedContracts(t *test
 		}
 	})
 	root := checkout.Root(t)
+	//cartulary:reads contracts/index.json
 	data, err := os.ReadFile(filepath.Join(root, "contracts", "index.json"))
 	if err != nil {
 		t.Fatal(err)

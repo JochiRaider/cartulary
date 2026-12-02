@@ -133,6 +133,7 @@ func loadSchemaOwnerPatterns(t testing.TB, root string) []schemaOwnerPattern {
 
 func migrationOwnedProjectionTables(t testing.TB, root string, patterns []schemaOwnerPattern) []string {
 	t.Helper()
+	//cartulary:reads db/migrations
 	migrationPaths, err := filepath.Glob(filepath.Join(root, "db", "migrations", "*.sql"))
 	if err != nil {
 		t.Fatalf("list migrations: %v", err)

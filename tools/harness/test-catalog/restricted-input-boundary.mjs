@@ -156,7 +156,7 @@ function scanRestrictedReadSource(
   for (const root of restrictedRoots) {
     const escaped = root.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
     const patterns = [
-      new RegExp(`(?:^|[\"'\\x60/])${escaped}/`, "gmu"),
+      new RegExp(`(?:^|["'\\x60/])${escaped}/`, "gmu"),
       new RegExp(
         `(?:filepath|path)\\.(?:Join|join|resolve)\\([^;\\n]{0,500}["'\x60]${escaped}["'\x60]`,
         "gmu",

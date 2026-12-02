@@ -86,9 +86,9 @@ function validateExtensionProperties(schema, label) {
         validateExtensionProperties(propertySchema, `${label}.properties.${propertyName}`);
       }
     } else if (Array.isArray(value)) {
-      value.forEach((entry, index) =>
-        validateExtensionProperties(entry, `${label}.${key}[${index + 1}]`),
-      );
+      value.forEach((entry, index) => {
+        validateExtensionProperties(entry, `${label}.${key}[${index + 1}]`);
+      });
     } else {
       validateExtensionProperties(value, `${label}.${key}`);
     }

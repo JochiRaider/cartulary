@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { browserTrustTool } from "../browser/index.mjs";
+import { systemPackages } from "../../report-renderer/system-packages.mjs";
 
 const toolchainPinsSchemaID = "cartulary.toolchain_pins.v1";
 
@@ -180,6 +181,12 @@ function main() {
   const root = parseArgs(process.argv.slice(2));
   const expected = loadExpected(root);
   browserTrustTool(root);
+  // The reporting runtime's system packages (TH-HARNESS-REQ-886): the pin's
+  // form, and its namespace tool at the pinned release.
+  const systemPins = systemPackages(JSON.parse(readRepoFile(root, "tools/toolchain_pins.json")));
+  if (!systemPins.find((entry) => entry.package === "bubblewrap")?.version.startsWith(`${expected.bubblewrapVersion}-`)) {
+    throw new Error("tools/toolchain_pins.json: reporting_runtime_system must hold bubblewrap at bubblewrap_version");
+  }
   const mismatches = [];
 
   if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(expected.biomeVersion)) {

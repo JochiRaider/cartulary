@@ -7,7 +7,7 @@ import path from "node:path";
 import { loadPerformanceFixtureSnapshotRegistry } from "../index.mjs";
 import test from "node:test";
 const root = path.resolve(import.meta.dirname, "../../../..");
-test("fixture registry rejects forbidden inputs before probing and rejects physical aliases", async (t) => {
+test("fixture registry rejects forbidden inputs before probing and rejects physical aliases", async () => {
     const registryBoundaryRoot = mkdtempSync(path.join(os.tmpdir(), "cartulary-registry-boundary-"));
     try {
         const registry = JSON.parse(readFileSync(path.join(root, "tools/performance_fixture_snapshot_owner.json"), "utf8"));

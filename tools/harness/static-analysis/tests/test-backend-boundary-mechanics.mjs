@@ -71,7 +71,7 @@ export function registerBoundariesTests() {
       ['const fixture = "func ConfigureTelemetry() {}"', 0],
       ['const fixture = `ConfigureTelemetry()`', 0],
       ["// ConfigureTelemetry()\n/* collaboration_dispatcher */", 0],
-      ['const fixture = "escaped \\\" ConfigureTelemetry()"', 0],
+      ['const fixture = "escaped \\" ConfigureTelemetry()"', 0],
       ["const fixture = '\\'' // ConfigureTelemetry", 0],
       ["var ConfigureTelemetrySuffix, πConfigureTelemetry int", 0],
     ]) {
@@ -124,6 +124,7 @@ export function registerBoundariesTests() {
     for (const [relative, content, code, rule] of [
       ["internal/app/server/forbidden.go", 'import "github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"', "forbidden_go_import", "database-migrations-sourcecatalog-import"],
       ["internal/app/server/forbidden.go", 'import "github.com/JochiRaider/cartulary/internal/testutil/pgtest"', "forbidden_go_import", "production-no-pgtest-import"],
+      ["internal/app/server/forbidden_test.go", 'import "github.com/testcontainers/testcontainers-go/wait"', "forbidden_go_import", "container-runtime-importers"],
       ["db/migrations/forbidden.go", "var Files int", "forbidden_go_declaration", "database-migrations-adapter-no-raw-exports"],
       ["internal/modules/database_migrations/forbidden.go", "func NewSource() {}", "forbidden_go_declaration", "database-migrations-no-generic-source-constructor"],
       ["internal/modules/database_migrations/forbidden_test.go", "func HasVersion() {}", "forbidden_go_declaration", "database-migrations-no-retired-state-helpers"],

@@ -21,7 +21,12 @@
       "packages/test-utils/src/**",
       "packages/protocol-ts/src/**",
       "!packages/protocol-ts/src/generated/**",
-      "scripts/**/*.mjs",
+      "tools/**/*.mjs",
+      "tools/**/*.cjs",
+      "tools/**/*.mts",
+      "!tools/harness/contract/generated/**",
+      "!tools/reference-packs/generated/**",
+      "!tools/workspace_layout.generated.mjs",
       "!tmp/**",
       "!.cache/**",
       "!.pnpm-store/**",
@@ -90,6 +95,21 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["tools/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnsafeFinally": "off"
+          },
+          "suspicious": {
+            "noAssignInExpressions": "off",
+            "noControlCharactersInRegex": "off",
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    },
     {
       "includes": [
         "apps/web/src/**",

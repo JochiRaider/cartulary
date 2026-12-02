@@ -22,16 +22,13 @@ biome_root_flags=(
   --vcs-client-kind=git
   --vcs-use-ignore-file=true
 )
-mapfile -t scope < <(
-  git -C "${ROOT_DIR}" ls-files \
-    ':(glob)scripts/*.mjs' \
-    ':(glob)scripts/**/*.mjs'
-)
-if [[ "${#scope[@]}" -eq 0 ]]; then
-  echo "No tracked scripts/**/*.mjs files to check."
-  exit 0
-fi
+# The repository's own JavaScript and TypeScript: the harness and tooling
+# modules under tools/. Which files those are is biome.json's to say (its
+# includes name the module extensions and leave out generated modules), so
+# the wrapper names the tree and asks Git nothing.
+scope=(tools)
 
+# Lint only: these modules are not formatted by Biome.
 command=(
   "${PNPM_BIN}"
   --dir "${ROOT_DIR}"

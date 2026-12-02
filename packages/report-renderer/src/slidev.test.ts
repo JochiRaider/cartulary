@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer as createTCPServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -433,6 +434,46 @@ it("Slidev renders packaged slides assets and diagrams with repeatable admitted 
     ).rejects.toThrow("browser_slide_import_failed");
     expect(renderedDiagrams).toHaveLength(2);
     expect(browser.contexts()).toHaveLength(0);
+    failSlideImport = false;
+    // The declared port is taken, so this render fails as its server starts,
+    // while the server's dependency bundle is still being written. The owner
+    // removes a work directory once its render has settled; a write after
+    // that would bring the directory back (within 20 ms, when it did).
+    const occupied = createTCPServer();
+    await new Promise<void>((resolve, reject) => {
+      occupied.once("error", reject);
+      occupied.listen(0, "127.0.0.1", resolve);
+    });
+    const occupiedAddress = occupied.address();
+    if (!occupiedAddress || typeof occupiedAddress === "string")
+      throw new Error("missing test port");
+    const settledDirectory = await mkdtemp(
+      path.join(tmpdir(), "cartulary-renderer-settled-"),
+    );
+    directories.push(settledDirectory);
+    try {
+      await expect(
+        renderSlidevPDF(
+          {
+            source,
+            admittedAt: "2026-10-14T01:02:03.123456Z",
+            identitySHA256: "a".repeat(64),
+            expectedPages: 2,
+          },
+          {
+            workDirectory: settledDirectory,
+            endpoint: { port: occupiedAddress.port, portRef: "renderer.http" },
+            browser,
+          },
+        ),
+      ).rejects.toThrow("renderer_server_start_failed");
+    } finally {
+      await new Promise<void>((resolve) => occupied.close(() => resolve()));
+    }
+    await rm(settledDirectory, { recursive: true });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(existsSync(settledDirectory)).toBe(false);
+    expect(browser.contexts()).toHaveLength(0);
   } catch (error) {
     if (
       !(error instanceof RenderFailure) &&
@@ -502,7 +543,14 @@ it("Slidev exports each click state and rejects an incorrect expected page count
         });
       }
       expect(browser.contexts()).toHaveLength(0);
+      // The owner removes a work directory once its render has settled. The
+      // next render in this process has its own roots: Slidev would hand it
+      // the first render's directory, to read from and to write into.
+      await rm(directory, { recursive: true });
     }
+    expect(directories.filter((directory) => existsSync(directory))).toEqual(
+      [],
+    );
   } finally {
     await browser.close();
     await Promise.all(

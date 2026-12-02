@@ -39,7 +39,7 @@ test("renderer platform probe preserves confinement observations and exact owned
      return { status: 0, stdout: scenario === "invalid_id" ? "--all" : id };
     }
     if (args[0] === "rm") {
-     assert.deepEqual(args, ["rm", "--force", id]);
+     assert.deepEqual(args, ["rm", "--force", "--volumes", id]);
      return { status: ["cleanup", "both"].includes(scenario) ? 1 : 0, stdout: "", stderr: "private cleanup diagnostic" };
     }
     if (args[0] === "inspect" && args[2] !== "{{json .State}}") {

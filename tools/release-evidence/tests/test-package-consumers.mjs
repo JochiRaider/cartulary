@@ -30,6 +30,8 @@ test("unpack and inspection use recoverable snapshots while preserving borrowed 
   assert.ifError(result.error);
   return { result, env, runRoot, destination, capture, identity: JSON.parse(fs.readFileSync(identityFile)) };
  }
+ const image = launch("image", "success");
+ assert.equal(image.result.status, 0, image.result.stderr); assert.equal(fs.existsSync(image.identity.root), false);
  const producer = launch("produce", "success");
  assert.equal(producer.result.status, 0, producer.result.stderr); assert.equal(fs.existsSync(producer.identity.root), false);
  const receipt = JSON.parse(fs.readFileSync(path.join(producer.runRoot, "package-release/artifacts/package.json")));
@@ -88,5 +90,52 @@ process.exitCode=result.status??1;
   } finally {
    if (fs.existsSync(identity.root)) { const recovered = recover(); assert.ifError(recovered.error); assert.equal(recovered.status, 0, recovered.stdout + recovered.stderr); }
   }
+ }
+});
+
+test("a script's stages reach the unit's execution record and never change a status", t => {
+ const scratch = createScratch(t, "cartulary-package-stages-");
+ const record = path.join(scratch, "unit.ndjson");
+ //cartulary:reads tools/release-evidence/consume-package.sh
+ const script = `set -euo pipefail
+source "${path.join(repoRoot, "tools/release-evidence/consume-package.sh")}"
+trap end_stage EXIT
+record_stage "unpack package" true
+if record_stage "failing command" false; then exit 9; fi
+next_stage "first step"
+next_stage "second step"
+exit 3
+`;
+ const run = recordFile => spawnSync("bash", ["-c", script], { env: { ...process.env, CARTULARY_UNIT_EXECUTION_RECORD: recordFile }, encoding: "utf8", timeout: 10000 });
+ // A process outside a unit has no record file, and records nothing.
+ const outside = run("");
+ assert.equal(outside.status, 3, outside.stderr); assert.equal(fs.existsSync(record), false);
+ // A command's stage keeps the command's status; the EXIT trap ends the step the script stopped in.
+ const inside = run(record);
+ assert.equal(inside.status, 3, inside.stderr);
+ const stages = fs.readFileSync(record, "utf8").trimEnd().split("\n").map(line => JSON.parse(line).stage);
+ assert.deepEqual(stages.map(stage => stage.name), ["unpack package", "failing command", "first step", "second step"]);
+ for (const stage of stages) {
+  assert.deepEqual(Object.keys(stage), ["name", "start_unix_ms", "duration_ms"]);
+  assert.ok(Number.isInteger(stage.start_unix_ms) && Number.isInteger(stage.duration_ms) && stage.duration_ms >= 0);
+ }
+ assert.equal(fs.statSync(record).mode & 0o777, 0o600);
+ // A record that cannot be written does not fail the script.
+ const unwritable = run(path.join(scratch, "missing", "unit.ndjson"));
+ assert.equal(unwritable.status, 3, unwritable.stderr); assert.equal(unwritable.stderr, "");
+ // Stages follow one another on one clock. Over more than a second, which holds
+ // every reading a clock can misprint, none starts before the one before it ended.
+ const ticks = path.join(scratch, "ticks.ndjson");
+ const ticking = spawnSync("bash", ["-c", `set -euo pipefail
+source "${path.join(repoRoot, "tools/release-evidence/consume-package.sh")}"
+for tick in $(seq 1 60); do next_stage "tick"; sleep 0.02; done
+end_stage
+`], { env: { ...process.env, CARTULARY_UNIT_EXECUTION_RECORD: ticks }, encoding: "utf8", timeout: 20000 });
+ assert.equal(ticking.status, 0, ticking.stderr);
+ const ticked = fs.readFileSync(ticks, "utf8").trimEnd().split("\n").map(line => JSON.parse(line).stage);
+ assert.equal(ticked.length, 60);
+ for (const [index, stage] of ticked.entries()) {
+  assert.ok(stage.duration_ms >= 20 && stage.duration_ms < 1000, `stage ${index} lasted ${stage.duration_ms} ms`);
+  if (index > 0) assert.ok(stage.start_unix_ms >= ticked[index - 1].start_unix_ms + ticked[index - 1].duration_ms, `stage ${index} starts before stage ${index - 1} ended`);
  }
 });

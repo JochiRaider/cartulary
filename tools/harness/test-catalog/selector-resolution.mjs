@@ -73,7 +73,7 @@ function assertSourceBoundary(relative, approvedRoots, label) {
   }
 }
 
-function containedFile(root, relativePath, approvedRoots, label, scope) {
+function containedFile(root, relativePath, approvedRoots, label) {
   if (path.isAbsolute(relativePath) || relativePath.includes("\\")) {
     throw new Error(`${label} must be a normalized repository-relative path`);
   }
@@ -303,7 +303,7 @@ function resolveScopedRowSelector({ root, row, runner, operationIDs }, scope) {
     // Rows carry exact full titles. The pinned runner selects them by exact
     // name and fails a title it does not collect exactly once, so the catalog
     // admits the file and project without parsing the source.
-    containedFile(root, row.selector.file, runner.approved_roots, `${label}.file`, scope);
+    containedFile(root, row.selector.file, runner.approved_roots, `${label}.file`);
     if (runner.project_ids && !runner.project_ids.includes(row.selector.project_id)) throw new Error(`${label}.project_id is not registered`);
     if (row.selector.project_id !== frontendSourceProject(row.selector.file)) throw new Error(`${label}.project_id does not run ${row.selector.file}`);
     return row.selector.titles.map((title) => `vitest:${row.selector.project_id}:${row.selector.file}:${title}`);
@@ -311,7 +311,7 @@ function resolveScopedRowSelector({ root, row, runner, operationIDs }, scope) {
   if (row.runner === "playwright") {
     // Titles are exact title paths; the pinned runner fails a path it does
     // not report exactly once and any test it runs outside the selection.
-    containedFile(root, row.selector.file, runner.approved_roots, `${label}.file`, scope);
+    containedFile(root, row.selector.file, runner.approved_roots, `${label}.file`);
     for (const title of row.selector.titles) playwrightTitlePath(title, `${label}.titles`);
     if (!runner.project_ids.includes(row.selector.project_id)) {
       throw new Error(`${label}.project_id is not registered`);

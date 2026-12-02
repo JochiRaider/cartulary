@@ -6,8 +6,7 @@ import path from "node:path";
 import { promoteVisualSnapshotCandidate, stageVisualSnapshotCandidate, writeVisualManifestCandidate } from "../visual-snapshot-promotion.mjs";
 import test from "node:test";
 import { browserTargetResult } from "../../test-support/documents.mjs";
-const root = path.resolve(import.meta.dirname, "../../../..");
-test("visual snapshot promotion rolls back a failed manifest swap and preserves private candidates", async (t) => {
+test("visual snapshot promotion rolls back a failed manifest swap and preserves private candidates", async () => {
     const promotionRoot = mkdtempSync(path.join(os.tmpdir(), "cartulary-visual-promotion."));
     try {
         const sourceSnapshots = path.join(promotionRoot, "source-snapshots");
