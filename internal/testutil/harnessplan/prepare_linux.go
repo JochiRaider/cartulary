@@ -202,16 +202,22 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 }
 
 // goToolEnvironment are the caller's variables the Go command needs beside the
-// pinned Go environment: where programs, the user's caches and module
-// sources are found.
-var goToolEnvironment = []string{
-	"HOME", "PATH", "GOPATH", "GOPROXY", "GONOPROXY", "GONOSUMDB", "GONOSUMCHECK", "GOPRIVATE", "GOSUMDB", "GOINSECURE", "GOVCS",
-	"XDG_CACHE_HOME", "XDG_CONFIG_HOME",
-}
+// pinned Go environment: where programs and the user's caches are found.
+var goToolEnvironment = []string{"HOME", "PATH", "GOPATH", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"}
 
-// goTool is the Go command as Go units run it: the bound executable, the
-// caches the run names, and the pinned Go environment last, so that a
-// caller's own Go settings never change what a package is built from.
+// offlineModules are the module sources of the planner's Go command: none
+// (TH-HARNESS Section 3.3). Planning acquires no module. The Go command
+// answers from the machine's module cache, which bootstrap fills, and asks no
+// proxy, repository or checksum database about a module, the checkout's own
+// included, whatever the caller's settings are. GONOPROXY is stated because a
+// module it matched would be fetched from its repository whatever GOPROXY
+// says.
+var offlineModules = []string{"GONOPROXY=none", "GOPROXY=off", "GOSUMDB=off"}
+
+// goTool is the planner's Go command: the bound executable, the caches the
+// run names, no module source, and the pinned Go environment last, as a Go
+// unit has it, so that a caller's own Go settings never change what a package
+// is built from.
 func goTool(environment, pinned map[string]string) gopackages.Tool {
 	executable := environment["GO"]
 	if executable == "" {
@@ -234,6 +240,7 @@ func goTool(environment, pinned map[string]string) gopackages.Tool {
 			entries = append(entries, name+"="+directory)
 		}
 	}
+	entries = append(entries, offlineModules...)
 	slices.Sort(entries)
 	// The Go command finds its own root, as a Go unit's does.
 	entries = append(append(entries, goenv.Entries(pinned)...), "GOROOT=")

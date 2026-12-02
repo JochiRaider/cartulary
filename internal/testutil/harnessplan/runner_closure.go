@@ -99,7 +99,7 @@ func (p *cachePlanner) runnerClosure(profile *CacheProfile) (members, error) {
 
 func (p *cachePlanner) resolveRunner(inputs *UnitInputs) (members, error) {
 	set := p.newMembers(0)
-	packages, err := p.packages.Closure(gopackages.Variant{}, inputs.RunnerPackages, false)
+	packages, err := p.goClosure(gopackages.Variant{}, inputs.RunnerPackages, false)
 	if err != nil {
 		return members{}, err
 	}

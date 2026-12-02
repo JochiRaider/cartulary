@@ -1,6 +1,7 @@
 package harnessplan
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -11,6 +12,27 @@ import (
 // goAnswersDirectory keeps the Go command's answers in the graph cache
 // between plans of one checkout. The package provider owns them (G94).
 const goAnswersDirectory = GraphCacheDirectory + "/go-command"
+
+// offlineLookup is how the Go command reports a module it may not fetch
+// because its module sources are off (offlineModules).
+const offlineLookup = "module lookup disabled by GOPROXY=off"
+
+// goClosure asks the Go command for the import closure of paths.
+func (p *cachePlanner) goClosure(variant gopackages.Variant, paths []string, tests bool) (map[string]gopackages.Package, error) {
+	packages, err := p.packages.Closure(variant, paths, tests)
+	return packages, missingModule(err)
+}
+
+// missingModule names the recovery for a closure the Go command could not
+// load because the machine's module cache lacks a module: the planner's Go
+// command is offline, so only the setup that fills the cache can supply it.
+// The recovery leads the message, whose end a diagnostic's length may cut.
+func missingModule(err error) error {
+	if err == nil || !strings.Contains(err.Error(), offlineLookup) {
+		return err
+	}
+	return fmt.Errorf("a Go module is not in the module cache (run make bootstrap PART=go): %w", err)
+}
 
 // snapshotView is the source snapshot as the package provider sees it: the
 // files a plan is prepared from, each identified by its snapshot entry.

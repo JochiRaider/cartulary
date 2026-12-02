@@ -494,7 +494,7 @@ func (p *cachePlanner) cohortClosure(unit *Unit, profile *CacheProfile, specs []
 	if _, err := p.binaryInputs(stackBinaries, set); err != nil {
 		return closure{}, nil
 	}
-	stack, err := p.packages.Closure(gopackages.Variant{}, cohortRunnerPackages, false)
+	stack, err := p.goClosure(gopackages.Variant{}, cohortRunnerPackages, false)
 	if err != nil {
 		return closure{}, nil
 	}

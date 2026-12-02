@@ -75,7 +75,7 @@ func (p *cachePlanner) binaryInputs(ids []string, set members) ([]string, error)
 	}
 	var directories []string
 	for _, tags := range slices.Sorted(maps.Keys(tagged)) {
-		packages, err := p.packages.Closure(gopackages.Variant{Tags: tags}, dedupe(tagged[tags]), false)
+		packages, err := p.goClosure(gopackages.Variant{Tags: tags}, dedupe(tagged[tags]), false)
 		if err != nil {
 			return nil, err
 		}

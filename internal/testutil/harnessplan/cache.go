@@ -539,7 +539,7 @@ func (p *cachePlanner) declared(profile *CacheProfile) (closure, error) {
 	if err != nil {
 		return closure{}, err
 	}
-	packages, err := p.packages.Closure(gopackages.Variant{}, profile.UnitInputs.RunnerPackages, false)
+	packages, err := p.goClosure(gopackages.Variant{}, profile.UnitInputs.RunnerPackages, false)
 	if err != nil {
 		return closure{}, fmt.Errorf("%w: cache profile %s: %w", ErrInput, profile.ProfileID, err)
 	}
@@ -643,7 +643,7 @@ func (p *cachePlanner) unitClosure(profile *CacheProfile, unit *Unit) (closure, 
 		if err != nil {
 			return closure{}, err
 		}
-		packages, err := p.packages.Closure(gopackages.Variant{Module: module, Race: race}, selected, true)
+		packages, err := p.goClosure(gopackages.Variant{Module: module, Race: race}, selected, true)
 		if err != nil {
 			return closure{}, err
 		}
@@ -768,7 +768,7 @@ func (p *cachePlanner) rowInputs(profile *CacheProfile, needs rowNeeds, set memb
 			if !ok {
 				return fmt.Errorf("%w: profile %s names no client packages for service %s", ErrInput, profile.ProfileID, service)
 			}
-			closure, err := p.packages.Closure(gopackages.Variant{}, packages, false)
+			closure, err := p.goClosure(gopackages.Variant{}, packages, false)
 			if err != nil {
 				return err
 			}

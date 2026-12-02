@@ -2893,6 +2893,16 @@ ask Git for it. The rule lives in the pinned environment and nowhere else.
   name a Go variable to probe or compare a setting (the local launcher, an
   alternate cryptographic module), and installed checks set offline module
   sources. A tool that only repeats a pinned value does not set it.
+- **The planner asks offline** (amended 2026-12-02). The planner's own Go
+  command, which answers what packages are built from, runs with no module
+  source: `GOPROXY=off`, `GONOPROXY=none` and `GOSUMDB=off`, whatever the
+  caller's settings are. Planning acquires no module and asks no proxy,
+  repository or checksum database about one, the checkout's own modules
+  included. It answers from the machine's module cache, which bootstrap
+  fills and which every command that plans receives with the other
+  machine-state locations. A module the cache lacks is a load failure, and
+  where that rejects the plan the diagnostic leads with
+  `make bootstrap PART=go`.
 - **Make's pins are generated** (amended 2026-11-30, G110). The Makefile
   states no pin: it includes `tools/toolchain_pins.generated.mk`, which
   generation renders from `tools/toolchain_pins.json` (the toolchain, the

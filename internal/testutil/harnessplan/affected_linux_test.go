@@ -29,7 +29,7 @@ func TestAffectedSet(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	environment := func(cli map[string]string) map[string]string {
 		values := map[string]string{"NODE_BIN": node, runIDEnvironment: "affected-test"}
-		for _, name := range []string{"GO", "HOME", "PATH", "GOPROXY"} {
+		for _, name := range []string{"GO", "HOME", "PATH"} {
 			if value, ok := os.LookupEnv(name); ok {
 				values[name] = value
 			}

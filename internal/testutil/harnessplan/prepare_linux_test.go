@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscapacityoverride"
 )
@@ -34,7 +36,7 @@ func TestPlanPreparation(t *testing.T) {
 		values := map[string]string{"NODE_BIN": node, runIDEnvironment: "prepare-test"}
 		// The planner asks the Go command what packages are built from, with
 		// the caches this test process itself was built with.
-		for _, name := range []string{"GO", "HOME", "PATH", "GOPROXY"} {
+		for _, name := range []string{"GO", "HOME", "PATH"} {
 			if value, ok := os.LookupEnv(name); ok {
 				values[name] = value
 			}
@@ -57,6 +59,35 @@ func TestPlanPreparation(t *testing.T) {
 	command := func(cli map[string]string) Request {
 		return Request{Kind: "command", Target: "test-slice", Environment: environment(cli)}
 	}
+
+	t.Run("the planner's Go command is offline and a missing module names its setup", func(t *testing.T) {
+		// The caller's module sources and its own Go flags never reach the
+		// planner's Go command; the machine's caches do.
+		tool := goTool(map[string]string{
+			"GO": "/machine/go", "HOME": "/home/caller", "PATH": "/bin", "GOFLAGS": "-mod=mod",
+			"GOPROXY": "https://proxy.example.test", "GONOPROXY": "example.test/private", "GOPRIVATE": "example.test/private", "GOSUMDB": "sum.example.test",
+			"GO_CACHE_DIR": "/machine/build", "GO_MOD_CACHE_DIR": "/machine/mod", "GO_TMP_DIR": "/machine/tmp",
+		}, map[string]string{"GOFLAGS": "-buildvcs=false"})
+		want := []string{
+			"GOCACHE=/machine/build", "GOMODCACHE=/machine/mod", "GONOPROXY=none", "GOPROXY=off", "GOSUMDB=off", "GOTMPDIR=/machine/tmp",
+			"HOME=/home/caller", "PATH=/bin", "GOFLAGS=-buildvcs=false", "GOROOT=",
+		}
+		if tool.Executable != "/machine/go" || !slices.Equal(tool.Environment, want) {
+			t.Fatalf("the planner's Go command is %s with %q, want /machine/go with %q", tool.Executable, tool.Environment, want)
+		}
+		// Offline, the Go command cannot load a package of a module the cache
+		// lacks. The error then leads with the setup that installs modules and
+		// stays the load failure it was; any other load failure is unchanged.
+		lookup := fmt.Errorf("%w: example.test/module/package: %s", gopackages.ErrLoad, offlineLookup)
+		named := missingModule(lookup)
+		if !errors.Is(named, gopackages.ErrLoad) || named.Error() != "a Go module is not in the module cache (run make bootstrap PART=go): "+lookup.Error() {
+			t.Fatalf("a missing module is reported as %q", named)
+		}
+		other := fmt.Errorf("%w: example.test/module/package: no Go files", gopackages.ErrLoad)
+		if missingModule(other) != other || missingModule(nil) != nil {
+			t.Fatal("a load failure that is no refused lookup changed")
+		}
+	})
 
 	t.Run("the capacity override is resolved once and reaches no unit", func(t *testing.T) {
 		override := filepath.Join(t.TempDir(), "override.json")
