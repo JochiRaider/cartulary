@@ -6,12 +6,33 @@ STEP_RUNTIME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_STEP_REPO_ROOT="$(cd "${STEP_RUNTIME_DIR}/../../.." && pwd)"
 TEST_OUTPUT_HELPER="${RUN_STEP_REPO_ROOT}/tools/harness/output/test-output.sh"
 
+# step_now_epoch_ms prints the wall clock in milliseconds since the epoch, and
+# fails where the shell has no clock of its own (bash before 5.0, or a caller
+# that unset EPOCHREALTIME).
+#
+# The clock is the shell's, EPOCHREALTIME in microseconds, and not `date` with
+# %N: the reference platform's date (uutils 0.10.0) prints %3N without the
+# leading zeros of the nanoseconds, so one reading in ten was up to 0.9 s late
+# and a timestamp could precede the one taken before it. The value is the
+# seconds, the locale's decimal separator and six digits; the first three are
+# the milliseconds, so no arithmetic meets a leading zero.
+step_now_epoch_ms() {
+  [[ "${EPOCHREALTIME:-}" =~ ^([0-9]+)[^0-9]([0-9]{3})[0-9]{3}$ ]] || return 1
+  printf '%s%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+}
+
 step_now_utc() {
+  local epoch_ms
   local timestamp
-  timestamp="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ 2>/dev/null || true)"
-  if [[ "${timestamp}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$ ]]; then
-    printf '%s\n' "${timestamp}"
-    return
+  if epoch_ms="$(step_now_epoch_ms)"; then
+    # One reading supplies the seconds and the milliseconds. The zone is set
+    # for this printf alone.
+    TZ=UTC printf -v timestamp '%(%Y-%m-%dT%H:%M:%S)T' "${epoch_ms%???}" 2>/dev/null || timestamp=""
+    timestamp+=".${epoch_ms: -3}Z"
+    if [[ "${timestamp}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$ ]]; then
+      printf '%s\n' "${timestamp}"
+      return
+    fi
   fi
 
   if [[ -n "${NODE_BIN:-}" && -x "${NODE_BIN}" ]]; then
@@ -38,12 +59,8 @@ step_now_monotonic_ms() {
     return
   fi
 
-  local now_ms
-  now_ms="$(date +%s%3N 2>/dev/null || true)"
-  if [[ "${now_ms}" =~ ^[0-9]+$ ]]; then
-    printf '%s\n' "${now_ms}"
-    return
-  fi
+  # Without the uptime file the wall clock stands in.
+  step_now_epoch_ms && return
 
   printf '%s000\n' "$(date +%s)"
 }

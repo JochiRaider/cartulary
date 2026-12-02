@@ -40,6 +40,41 @@ test('native failure, argv boundaries, output labels and millisecond timestamps 
     for (const field of ['start_time', 'end_time'])
         assert.match(s[field], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 });
+test('step timestamps are UTC, keep the leading zeros of their milliseconds and never go backwards', (t) => {
+    const c = outputContext(t);
+    const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+    // The host zone is not UTC, and is one that needs no zone database.
+    const shell = (script) => c.command('bash', ['-c', `set -euo pipefail\nsource tools/harness/execution/step-runtime.sh\n${script}`], { TZ: 'IST-05:30', NODE_BIN: process.execPath });
+    // Once unset, EPOCHREALTIME is an ordinary variable, so an assignment fixes
+    // the reading: early in a second, where a clock that drops leading zeros
+    // misprints, and with either decimal separator.
+    const fixed = shell('unset EPOCHREALTIME\nfor reading in 1796173315.003580 1796173315,035800 1796173315.000358 1796173315.999999; do EPOCHREALTIME="$reading"; step_now_utc; step_now_epoch_ms; done\n');
+    assert.equal(fixed.status, 0, fixed.output);
+    assert.deepEqual(fixed.stdout.trimEnd().split('\n'), ['2026-12-02T01:01:55.003Z', '1796173315003', '2026-12-02T01:01:55.035Z', '1796173315035',
+        '2026-12-02T01:01:55.000Z', '1796173315000', '2026-12-02T01:01:55.999Z', '1796173315999']);
+    // A shell without that clock has no milliseconds of its own; the timestamp then comes from Node.
+    const before = Date.now();
+    const unset = shell('unset EPOCHREALTIME\nif step_now_epoch_ms; then exit 9; fi\nstep_now_utc\n');
+    assert.equal(unset.status, 0, unset.output);
+    assert.match(unset.stdout.trimEnd(), timestamp);
+    assert.ok(Date.parse(unset.stdout.trimEnd()) >= before && Date.parse(unset.stdout.trimEnd()) <= Date.now(), unset.stdout);
+    // Readings follow one another on one clock. Over more than a second, which
+    // holds every reading a clock can misprint, none precedes the one before it,
+    // and all lie between this process's own readings.
+    const started = Date.now();
+    const live = shell('for tick in $(seq 1 65); do printf "%s %s\\n" "$(step_now_utc)" "$(step_now_epoch_ms)"; sleep 0.02; done\n');
+    assert.equal(live.status, 0, live.output);
+    const readings = live.stdout.trimEnd().split('\n').flatMap((line) => {
+        const [utc, epochMs] = line.split(' ');
+        assert.match(utc, timestamp);
+        assert.match(epochMs, /^\d+$/);
+        return [Date.parse(utc), Number(epochMs)];
+    });
+    assert.equal(readings.length, 130);
+    const sequence = [started, ...readings, Date.now()];
+    for (let index = 1; index < sequence.length; index += 1)
+        assert.ok(sequence[index] >= sequence[index - 1], `reading ${index} of 130 is ${sequence[index - 1] - sequence[index]} ms before the one it follows`);
+});
 test('quiet output suppresses successful child logs and overrides VERBOSE', (t) => {
     const c = outputContext(t);
     const result = c.step('success log replay', ['bash', '-c', 'echo keep-this-warning >&2'], { CARTULARY_OUTPUT_ALLOW_SUCCESS_LOG: '1', VERBOSE: '1' });
