@@ -46,5 +46,12 @@ function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try { main(); }
-  catch { console.error("canonical release SBOM admission failed"); process.exitCode = 1; }
+  catch (error) {
+    // The diagnostic never holds the artifact's text. A file operation that
+    // failed names its system code, which is how a read the caller's read
+    // boundary refused (TH-HARNESS-REQ-876) shows: EACCES.
+    const code = typeof error?.code === "string" && /^E[A-Z0-9]+$/u.test(error.code) ? ` (${error.code})` : "";
+    console.error(`canonical release SBOM admission failed${code}`);
+    process.exitCode = 1;
+  }
 }

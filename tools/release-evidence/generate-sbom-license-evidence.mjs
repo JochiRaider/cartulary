@@ -81,13 +81,23 @@ function deterministicUUID(digest) {
   return `${hex.slice(0, 8).join("")}-${hex.slice(8, 12).join("")}-${hex.slice(12, 16).join("")}-${hex.slice(16, 20).join("")}-${hex.slice(20).join("")}`;
 }
 
+// The canonical files are bounded as their validator bounds them.
+const maximumCanonicalBytes = 16 * 1024 * 1024;
+
+// publishCanonicalPair publishes each output's source, a workspace file the
+// producer has admitted, to its destination, both or neither. The bytes
+// published are the bytes admitted, so the pair is not read back from its
+// destination. A producer that runs confined reads a registered root only if
+// the root existed when its unit started (TH-HARNESS-REQ-876): in a checkout
+// that holds no release artifacts yet, a read-back was refused and the first
+// inventory failed. The pair's consumers validate the published files.
 function publishCanonicalPair(outputs) {
   const transactionID = crypto.randomUUID();
   const staged = [];
   const published = [];
   const backups = [];
   try {
-    for (const { destination, value } of outputs) {
+    for (const { destination, source } of outputs) {
       ensureSafeDirectory(path.dirname(destination));
       if (existsSync(destination)) {
         const info = lstatSync(destination);
@@ -99,7 +109,7 @@ function publishCanonicalPair(outputs) {
         path.dirname(destination),
         `.cartulary-release-stage-${path.basename(destination)}-${transactionID}`,
       );
-      writeFileSync(stage, `${canonicalJSONString(value)}\n`, { flag: "wx", mode: 0o644 });
+      writeFileSync(stage, readImmutableLocalFile(source, { maximum: maximumCanonicalBytes }), { flag: "wx", mode: 0o644 });
       chmodSync(stage, 0o644);
       staged.push({ destination, stage });
     }
@@ -1051,11 +1061,12 @@ async function produceInventory(ctx, canonicalSbom, canonicalLicenseReport) {
   await runInventoryCommand(ctx, "validate combined sbom", ctx.config.node, [validator, sbomCombined]);
   await runInventoryCommand(ctx, "validate go sbom", ctx.config.node, [validator, sbomGo]);
   await runInventoryCommand(ctx, "validate node sbom", ctx.config.node, [validator, sbomNode]);
+  // The pair is the license report validated against its schema above and the
+  // combined SBOM the validator admitted.
   publishCanonicalPair([
-    { destination: canonicalLicenseReport, value: licenseReportDocument },
-    { destination: canonicalSbom, value: combinedBom },
+    { destination: canonicalLicenseReport, source: licenseReportPath },
+    { destination: canonicalSbom, source: sbomCombined },
   ]);
-  await runInventoryCommand(ctx, "validate canonical sbom", ctx.config.node, [validator, canonicalSbom]);
 
   console.log(`Release inventory semantic input: ${semanticInputDigest}`);
   console.log(`Canonical SBOM: ${rel(canonicalSbom)}`);

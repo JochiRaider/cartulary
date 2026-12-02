@@ -10,6 +10,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createScratch } from "../../harness/test-support/scratch.mjs";
 import { enforcePrivateProcessUmask } from "../../harness/runtime/private-process.mjs";
+import { harnessBinary } from "../../harness/runtime/harness-binary.mjs";
 import { removePrivateTree } from "../../harness/runtime/secure-local-files.mjs";
 import { validateFile } from "../validate-cyclonedx.mjs";
 
@@ -406,8 +407,13 @@ test("inventory workspace preserves primary and independent cleanup failures", a
   }
 });
 
-test("inventory CLI publishes its validated pair and leaves existing outputs intact on scanner failure", async t => {
-  const scratch = createScratch(t, "cartulary-inventory-cli-");
+const producer = path.join(repoRoot, "tools/release-evidence/generate-sbom-license-evidence.mjs");
+
+// inventoryFixture is a scratch directory holding stand-ins for the scanners,
+// and the environment that points the inventory CLI at them and at a
+// destination.
+function inventoryFixture(t, prefix) {
+  const scratch = createScratch(t, prefix);
   const fakeGo = path.join(scratch, "go"), fakePnpm = path.join(scratch, "pnpm");
   writeFileSync(fakeGo, `#!${process.execPath}
 import { readFileSync } from "node:fs";
@@ -428,10 +434,18 @@ else if (args[0] === "list") console.log("[]");
 else if (args[0] === "licenses") console.log("{}");
 else throw new Error("unused scanners must not be probed");
 `, { mode: 0o700 });
-  const destination = path.join(scratch, "published");
+  const environment = destination => ({
+    GO: fakeGo, PNPM: fakePnpm, RELEASE_ARTIFACT_DIR: destination,
+    SBOM_ARTIFACT: path.join(destination, "sbom.cyclonedx.json"), LICENSE_REPORT_ARTIFACT: path.join(destination, "license-report.json"),
+  });
+  return { scratch, environment };
+}
+
+test("inventory CLI publishes its validated pair and leaves existing outputs intact on scanner failure", async t => {
+  const fixture = inventoryFixture(t, "cartulary-inventory-cli-");
+  const destination = path.join(fixture.scratch, "published");
   const sbomPath = path.join(destination, "sbom.cyclonedx.json"), licensePath = path.join(destination, "license-report.json");
-  const environment = { GO: fakeGo, PNPM: fakePnpm, RELEASE_ARTIFACT_DIR: destination, SBOM_ARTIFACT: sbomPath, LICENSE_REPORT_ARTIFACT: licensePath };
-  const producer = path.join(repoRoot, "tools/release-evidence/generate-sbom-license-evidence.mjs");
+  const environment = fixture.environment(destination);
   await withInventoryWorkspace(ctx => runInventoryCommand(ctx, "inventory CLI", process.execPath, [producer], { env: environment }));
   assert.deepEqual(readdirSync(destination).sort(), ["license-report.json", "sbom.cyclonedx.json"]);
   for (const file of [sbomPath, licensePath]) assert.equal(lstatSync(file).mode & 0o777, 0o644);
@@ -452,4 +466,36 @@ else throw new Error("unused scanners must not be probed");
     assert.deepEqual([readFileSync(sbomPath, "utf8"), readFileSync(licensePath, "utf8")], before);
     assert.deepEqual(readdirSync(destination).sort(), ["license-report.json", "sbom.cyclonedx.json"]);
   }
+});
+
+test("a confined inventory CLI publishes into a root that was absent when it started", async t => {
+  const fixture = inventoryFixture(t, "cartulary-inventory-confined-");
+  // The directory stands for a checkout that holds no release artifacts yet.
+  // Confined to it with an empty read list, a process reads everything
+  // outside it and nothing inside it, which is how a unit meets a registered
+  // root it creates itself (TH-HARNESS-REQ-876): it can write the root and
+  // cannot read it.
+  const checkout = path.join(fixture.scratch, "checkout"), destination = path.join(checkout, "release-artifacts");
+  const sbomPath = path.join(destination, "sbom.cyclonedx.json"), licensePath = path.join(destination, "license-report.json");
+  mkdirSync(checkout, { mode: 0o700 });
+  const readList = path.join(fixture.scratch, "read-list");
+  writeFileSync(readList, "cartulary.read_list.v1\0", { mode: 0o600 });
+  const confined = ["confine", "--root", checkout, "--reads-from", readList, "--", process.execPath];
+  await withInventoryWorkspace(ctx => runInventoryCommand(ctx, "confined inventory CLI", harnessBinary(), [...confined, producer], { env: fixture.environment(destination) }));
+  assert.deepEqual(readdirSync(destination).sort(), ["license-report.json", "sbom.cyclonedx.json"]);
+  const [bom, license] = [sbomPath, licensePath].map(file => JSON.parse(readFileSync(file, "utf8")));
+  assert.equal(license.schema_id, validateLicenseReport.schemaID);
+  assert.equal(bom.metadata.component.properties.find(property => property.name === "cartulary:semantic_input_digest").value, license.semantic_input_digest);
+  // The published SBOM is admitted outside the boundary. Inside it the read
+  // is refused, and the validator names the refusal by its system code and
+  // nothing else; so it does a file that is absent. A document it rejects
+  // adds nothing of its own text.
+  const validator = path.join(repoRoot, "tools/release-evidence/validate-release-sbom.mjs");
+  const validate = (command, args) => { const result = spawnSync(command, args, { encoding: "utf8" }); return [result.status, result.stderr]; };
+  assert.deepEqual(validate(process.execPath, [validator, sbomPath]), [0, ""]);
+  assert.deepEqual(validate(harnessBinary(), [...confined, validator, sbomPath]), [1, "canonical release SBOM admission failed (EACCES)\n"]);
+  assert.deepEqual(validate(process.execPath, [validator, path.join(destination, "absent.json")]), [1, "canonical release SBOM admission failed (ENOENT)\n"]);
+  const rejected = path.join(fixture.scratch, "rejected.json");
+  writeFileSync(rejected, JSON.stringify({ ...bom, serialNumber: "urn:uuid:untrusted-text" }));
+  assert.deepEqual(validate(process.execPath, [validator, rejected]), [1, "canonical release SBOM admission failed\n"]);
 });
