@@ -212,7 +212,7 @@ describe("workbookInspectorModel", () => {
       config.featureGroups
         .filter((group) => group.panelId === "relationships")
         .map((group) => group.featureGroupKey),
-    ).toContain("entity.relationships.manage");
+    ).toContain("entity.merge");
     expect(
       config.featureGroups
         .filter((group) => group.panelId === "workflow")

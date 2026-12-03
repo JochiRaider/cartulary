@@ -1,13 +1,30 @@
-import { requireViewContract } from "@cartulary/view-contracts";
-import { render, screen } from "@testing-library/react";
+import {
+  listRecordContextEntries,
+  listViewContracts,
+  requireViewContract,
+} from "@cartulary/view-contracts";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
+import {
+  type WorkbookWorkbench,
+  WorkbookWorkbenchContext,
+} from "../navigation/WorkbookWorkbenchContext";
+import { inspectorContextualCapabilities } from "./inspectorCapabilityResolver";
 import {
   inspectorPanel,
   savedInspectorRegion,
 } from "./presentation/WorkbookInspectorPanelContent";
 import type { WorkbookInspectorSection } from "./presentation/WorkbookInspectorShell";
+import {
+  workbookInspectorWorkflowGroup,
+  workbookInspectorWorkflowGroups,
+} from "./presentation/workbookInspectorPresentationModel";
 import { WorkbookInspectorDeclaredPanelList } from "./WorkbookInspectorDeclaredPanelList";
+import {
+  eligibleRecordContextEntries,
+  WorkbookRecordContextEntriesContext,
+} from "./WorkbookRecordContextEntries";
 
 type Props = ComponentProps<typeof WorkbookInspectorDeclaredPanelList>;
 const config = requireViewContract("cartulary.view.notes.v1").inspectorConfig;
@@ -143,6 +160,362 @@ describe("Declared inspector panels", () => {
     );
     expect(screen.queryByText("Content history")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+    creation.unmount();
+  });
+
+  it("sends a surface pivot to the workbench with its seeded filter and disables it without a destination", () => {
+    const hosts = requireViewContract(
+      "cartulary.view.hosts.v1",
+    ).inspectorConfig;
+    const pivots = hosts.featureGroups.filter(
+      (group) => group.routeBinding.kind === "surface_pivot",
+    );
+    expect(pivots.length).toBeGreaterThan(0);
+    const hostSubject: NonNullable<Props["subject"]> = {
+      ...subject,
+      recordId: "00000000-0000-4000-8000-0000000000aa",
+      viewSchemaId: hosts.viewSchemaId,
+      label: "Host A",
+      surfaceLabel: "Hosts",
+    };
+    const hostModels: Props["modelsByPanel"] = Object.fromEntries(
+      hosts.panels.map(({ panelId }) => [
+        panelId,
+        inspectorPanel(
+          savedInspectorRegion(`fixture-${panelId}`, {
+            kind: "populated",
+            content: <p>{`Content ${panelId}`}</p>,
+          }),
+        ),
+      ]),
+    );
+    const pivot = vi.fn<WorkbookWorkbench["pivot"]>();
+    const onContextualAction = vi.fn();
+    const props: Props = {
+      config: hosts,
+      modelsByPanel: hostModels,
+      currentIncidentRole: "viewer",
+      disabledTokens: new Set(),
+      onContextualAction,
+      subject: hostSubject,
+      children: (value) =>
+        value.map((section) => (
+          <section key={section.panel.panelId}>{section.content}</section>
+        )),
+    };
+    const button = (container: HTMLElement, key: string) => {
+      const found = container.querySelector<HTMLButtonElement>(
+        `[data-inspector-feature="${key}"] button`,
+      );
+      if (!found) throw new Error(`missing command ${key}`);
+      return found;
+    };
+    const connected = render(
+      <WorkbookWorkbenchContext.Provider
+        value={{ pivot } as unknown as WorkbookWorkbench}
+      >
+        <WorkbookInspectorDeclaredPanelList {...props} />
+      </WorkbookWorkbenchContext.Provider>,
+    );
+    for (const group of pivots) {
+      const seed = group.seedBindings[0];
+      fireEvent.click(button(connected.container, group.featureGroupKey));
+      expect(pivot).toHaveBeenLastCalledWith(
+        group.routeBinding.targetViewSchemaId,
+        {
+          filters: [
+            {
+              fieldKey: seed?.targetFieldKey,
+              op: "eq",
+              arg: { value: hostSubject.recordId },
+            },
+          ],
+          groupBy: null,
+          sort: [],
+        },
+        // The selected record names the filter it seeds.
+        { recordId: hostSubject.recordId, label: hostSubject.label },
+      );
+    }
+    expect(pivot).toHaveBeenCalledTimes(pivots.length);
+    expect(onContextualAction).not.toHaveBeenCalled();
+    connected.unmount();
+
+    // Without a workbench there is no destination: the command stays declared,
+    // explains itself, and does nothing.
+    pivot.mockClear();
+    const detached = render(<WorkbookInspectorDeclaredPanelList {...props} />);
+    const first = pivots[0];
+    if (!first) throw new Error("no pivot");
+    fireEvent.click(button(detached.container, first.featureGroupKey));
+    expect(pivot).not.toHaveBeenCalled();
+    expect(onContextualAction).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText("No matching destination is available.").length,
+    ).toBeGreaterThan(0);
+    detached.unmount();
+  });
+
+  it("presents Workflow in the declared groups, with a heading only when two groups hold a row", () => {
+    for (const contract of listViewContracts()) {
+      const surface = contract.inspectorConfig;
+      const expected = workbookInspectorWorkflowGroups
+        .map(({ key }) => key)
+        .filter((key) =>
+          inspectorContextualCapabilities({
+            config: surface,
+            panelId: "workflow",
+          }).some(
+            (capability) => workbookInspectorWorkflowGroup(capability) === key,
+          ),
+        );
+      const view = render(
+        <WorkbookInspectorDeclaredPanelList
+          config={surface}
+          modelsByPanel={Object.fromEntries(
+            surface.panels.map(({ panelId }) => [
+              panelId,
+              inspectorPanel(
+                savedInspectorRegion(`fixture-${panelId}`, {
+                  kind: "populated",
+                  content: <p>{`Content ${panelId}`}</p>,
+                }),
+              ),
+            ]),
+          )}
+          currentIncidentRole="admin"
+          disabledTokens={new Set()}
+          onContextualAction={vi.fn()}
+          subject={{ ...subject, viewSchemaId: surface.viewSchemaId }}
+        >
+          {(value) =>
+            value.map((section) => (
+              <section key={section.panel.panelId}>{section.content}</section>
+            ))
+          }
+        </WorkbookInspectorDeclaredPanelList>,
+      );
+      const groups = [
+        ...view.container.querySelectorAll<HTMLElement>(
+          "[data-inspector-workflow-group]",
+        ),
+      ];
+      expect(
+        groups.map((group) => group.dataset.inspectorWorkflowGroup),
+        surface.viewSchemaId,
+      ).toEqual(expected);
+      for (const group of groups) {
+        expect(group.querySelectorAll("button").length).toBeGreaterThan(0);
+        expect(within(group).queryAllByRole("heading")).toHaveLength(
+          expected.length > 1 ? 1 : 0,
+        );
+      }
+      // Without an eligible entry nothing names a profile destination.
+      expect(
+        view.container.querySelector("[data-record-context-entry]"),
+      ).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it("shows the owner's state editor first and only on a surface that declares the state patch", () => {
+    const stateSurfaces = listViewContracts().filter((contract) =>
+      contract.inspectorConfig.featureGroups.some(
+        (group) =>
+          group.panelId === "workflow" &&
+          group.routeBinding.kind === "record_patch",
+      ),
+    );
+    expect(stateSurfaces.length).toBeGreaterThan(0);
+    for (const contract of listViewContracts()) {
+      const surface = contract.inspectorConfig;
+      const view = render(
+        <WorkbookInspectorDeclaredPanelList
+          config={surface}
+          modelsByPanel={Object.fromEntries(
+            surface.panels.map(({ panelId }) => [
+              panelId,
+              {
+                ...inspectorPanel(
+                  savedInspectorRegion(`fixture-${panelId}`, {
+                    kind: "populated",
+                    content: <p>{`Content ${panelId}`}</p>,
+                  }),
+                ),
+                ...(panelId === "workflow"
+                  ? { changeState: <p>State editor</p> }
+                  : {}),
+              },
+            ]),
+          )}
+          currentIncidentRole="editor"
+          disabledTokens={new Set()}
+          onContextualAction={vi.fn()}
+          subject={{ ...subject, viewSchemaId: surface.viewSchemaId }}
+        >
+          {(value) =>
+            value.map((section) => (
+              <section key={section.panel.panelId}>{section.content}</section>
+            ))
+          }
+        </WorkbookInspectorDeclaredPanelList>,
+      );
+      const first = view.container.querySelector<HTMLElement>(
+        "[data-inspector-workflow-group]",
+      );
+      if (stateSurfaces.includes(contract)) {
+        expect(first?.dataset.inspectorWorkflowGroup).toBe("change_state");
+        expect(
+          within(first as HTMLElement).getByText("State editor"),
+        ).toBeTruthy();
+      } else expect(screen.queryByText("State editor")).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it("offers an eligible record-context entry last, reads nothing to render it, and hands the record off once activated", () => {
+    const registered = listRecordContextEntries();
+    expect(registered.length).toBeGreaterThan(0);
+    const open = vi.fn(() => true);
+    const isRouteAvailable = vi.fn(() => true);
+    const entries = eligibleRecordContextEntries({
+      isRouteAvailable,
+      currentIncidentRole: () => "editor",
+      incidentClosed: () => false,
+      destinations: { committed_sources: { label: "Original sources", open } },
+    });
+    const handOff = vi.fn<WorkbookWorkbench["handOff"]>((run) => {
+      run();
+    });
+    const panels = (viewSchemaId: string, withEntries: boolean) => {
+      const surface = requireViewContract(viewSchemaId).inspectorConfig;
+      return render(
+        <WorkbookWorkbenchContext.Provider
+          value={{ handOff, pivot: vi.fn() } as unknown as WorkbookWorkbench}
+        >
+          <WorkbookRecordContextEntriesContext
+            value={withEntries ? entries : []}
+          >
+            <WorkbookInspectorDeclaredPanelList
+              config={surface}
+              modelsByPanel={Object.fromEntries(
+                surface.panels.map(({ panelId }) => [
+                  panelId,
+                  inspectorPanel(
+                    savedInspectorRegion(`fixture-${panelId}`, {
+                      kind: "populated",
+                      content: <p>{`Content ${panelId}`}</p>,
+                    }),
+                  ),
+                ]),
+              )}
+              currentIncidentRole="editor"
+              disabledTokens={new Set()}
+              onContextualAction={vi.fn()}
+              subject={{ ...subject, viewSchemaId }}
+            >
+              {(value) =>
+                value.map((section) => (
+                  <section key={section.panel.panelId}>
+                    {section.content}
+                  </section>
+                ))
+              }
+            </WorkbookInspectorDeclaredPanelList>
+          </WorkbookRecordContextEntriesContext>
+        </WorkbookWorkbenchContext.Provider>,
+      );
+    };
+    for (const entry of registered) {
+      for (const viewSchemaId of entry.sourceViewSchemaIds) {
+        const view = panels(viewSchemaId, true);
+        const groups = [
+          ...view.container.querySelectorAll<HTMLElement>(
+            "[data-inspector-workflow-group]",
+          ),
+        ];
+        const last = groups.at(-1);
+        expect(last?.dataset.inspectorWorkflowGroup, viewSchemaId).toBe(
+          "open_in",
+        );
+        const button = within(last as HTMLElement).getByRole("button", {
+          name: entry.label,
+        });
+        expect(button.getAttribute("aria-describedby")).toBeTruthy();
+        expect(
+          within(last as HTMLElement).getByText(
+            "Opens Original sources for this record.",
+          ),
+        ).toBeTruthy();
+        // Details no longer carries the entry: it renders once, in Workflow.
+        expect(
+          view.container.querySelectorAll("[data-record-context-entry]"),
+        ).toHaveLength(1);
+        expect(open).not.toHaveBeenCalled();
+        expect(handOff).not.toHaveBeenCalled();
+        fireEvent.click(button);
+        expect(handOff).toHaveBeenCalledTimes(1);
+        // The selected record anchors the origin the hand-off records.
+        expect(handOff).toHaveBeenLastCalledWith(
+          expect.any(Function),
+          subject.recordId,
+        );
+        expect(open).toHaveBeenLastCalledWith(subject.recordId, button);
+        view.unmount();
+        handOff.mockClear();
+        open.mockClear();
+
+        // An ineligible entry is absent, not disabled: no row, label, or group.
+        const absent = panels(viewSchemaId, false);
+        expect(
+          absent.container.querySelector(
+            '[data-inspector-workflow-group="open_in"]',
+          ),
+        ).toBeNull();
+        expect(screen.queryByText(entry.label)).toBeNull();
+        absent.unmount();
+      }
+    }
+    // Eligibility was evaluated from local availability alone.
+    expect(isRouteAvailable).toHaveBeenCalled();
+
+    // No entry renders without a selected saved row.
+    const first = registered[0];
+    const source = first?.sourceViewSchemaIds[0];
+    if (!source) throw new Error("no source surface");
+    const surface = requireViewContract(source).inspectorConfig;
+    const creation = render(
+      <WorkbookRecordContextEntriesContext value={entries}>
+        <WorkbookInspectorDeclaredPanelList
+          config={surface}
+          modelsByPanel={Object.fromEntries(
+            surface.panels.map(({ panelId }) => [
+              panelId,
+              inspectorPanel(
+                savedInspectorRegion(`fixture-${panelId}`, {
+                  kind: "populated",
+                  content: <p>{`Content ${panelId}`}</p>,
+                }),
+              ),
+            ]),
+          )}
+          currentIncidentRole="editor"
+          disabledTokens={new Set()}
+          onContextualAction={vi.fn()}
+          subject={null}
+          creationAttachment={{ id: "draft", viewSchemaId: source }}
+        >
+          {(value) =>
+            value.map((section) => (
+              <section key={section.panel.panelId}>{section.content}</section>
+            ))
+          }
+        </WorkbookInspectorDeclaredPanelList>
+      </WorkbookRecordContextEntriesContext>,
+    );
+    expect(
+      creation.container.querySelector("[data-record-context-entry]"),
+    ).toBeNull();
     creation.unmount();
   });
 });

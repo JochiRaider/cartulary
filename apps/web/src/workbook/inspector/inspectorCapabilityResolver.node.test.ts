@@ -11,8 +11,10 @@ import {
 } from "./canonicalInspectorAdmission";
 import {
   inspectorContextualCapabilities,
+  inspectorDetailsUpdateFeature,
   inspectorRecordHistoryActions,
 } from "./inspectorCapabilityResolver";
+import { workbookInspectorCommandFamily } from "./presentation/workbookInspectorPresentationModel";
 
 afterEach(() => {
   vi.doUnmock("@cartulary/view-contracts");
@@ -20,11 +22,12 @@ afterEach(() => {
 });
 
 describe("inspector capability resolver", () => {
-  it("admits all 17 schemas and 247 exact tuples as canonical objects", () => {
+  it("admits every declared feature group as its canonical object", () => {
     const identities = new Set<string>();
     let featureCount = 0;
 
     for (const contract of listViewContracts()) {
+      expect(contract.inspectorConfig.featureGroups.length).toBeGreaterThan(0);
       for (const featureGroup of contract.inspectorConfig.featureGroups) {
         expect(
           admitCanonicalInspectorFeature(
@@ -39,22 +42,10 @@ describe("inspector capability resolver", () => {
       }
     }
 
-    expect(listViewContracts()).toHaveLength(17);
-    expect(featureCount).toBe(247);
-    expect(identities.size).toBe(247);
+    expect(identities.size).toBe(featureCount);
   });
 
-  it("classifies exactly 37 create, 4 Note, 4 Indicator, 51 history, 1 Decision action, 2 Timeline actions, and 148 non-contextual features", () => {
-    const counts = {
-      timeline_capture: 0,
-      create_related: 0,
-      note_create: 0,
-      decision_supersede: 0,
-      indicator: 0,
-      non_contextual: 0,
-      record_history: 0,
-    };
-
+  it("classifies every contextual and history binding by its declared route", () => {
     for (const contract of listViewContracts()) {
       const contextual = contract.inspectorConfig.panels.flatMap((panel) =>
         inspectorContextualCapabilities({
@@ -62,56 +53,142 @@ describe("inspector capability resolver", () => {
           panelId: panel.panelId,
         }),
       );
+      const kindByIdentity = new Map(
+        contextual.map((capability) => [
+          inspectorFeatureIdentity(
+            contract.viewSchemaId,
+            capability.featureGroup,
+          ),
+          capability.kind,
+        ]),
+      );
+      expect(kindByIdentity.size, contract.viewSchemaId).toBe(
+        contextual.length,
+      );
       for (const capability of contextual) {
-        counts[capability.kind] += 1;
         expect(
           contract.inspectorConfig.featureGroups.includes(
             capability.featureGroup,
           ),
         ).toBe(true);
       }
-      const contextualIdentities = new Set(
-        contextual.map((capability) =>
-          inspectorFeatureIdentity(
-            contract.viewSchemaId,
-            capability.featureGroup,
-          ),
-        ),
-      );
       let historyFeatures = 0;
       for (const featureGroup of contract.inspectorConfig.featureGroups) {
         const identity = inspectorFeatureIdentity(
           contract.viewSchemaId,
           featureGroup,
         );
-        const isContextual = contextualIdentities.has(identity);
         const historyActions = inspectorRecordHistoryActions(
           withFeatureGroups(contract.inspectorConfig, [featureGroup]),
         ).size;
         expect(historyActions, identity).toBeLessThanOrEqual(1);
         const isHistory = historyActions === 1;
-        expect(isContextual && isHistory, identity).toBe(false);
         if (isHistory) historyFeatures += 1;
-        if (!isContextual && !isHistory) counts.non_contextual += 1;
+        expect(kindByIdentity.get(identity) ?? null, identity).toBe(
+          expectedContextualKind(featureGroup),
+        );
+        expect(isHistory, identity).toBe(
+          featureGroup.routeBinding.kind === "record_action" &&
+            [
+              "record_delete_route",
+              "record_restore_route",
+              "record_rollback_route",
+            ].includes(featureGroup.routeBinding.owner),
+        );
+        expect(kindByIdentity.has(identity) && isHistory, identity).toBe(false);
       }
-      expect(contextualIdentities.size, contract.viewSchemaId).toBe(
-        contextual.length,
-      );
       expect(historyFeatures, contract.viewSchemaId).toBe(
         inspectorRecordHistoryActions(contract.inspectorConfig).size,
       );
-      counts.record_history += historyFeatures;
     }
+  });
 
-    expect(counts).toEqual({
-      create_related: 37,
-      note_create: 4,
-      indicator: 4,
-      non_contextual: 148,
-      timeline_capture: 2,
-      decision_supersede: 1,
-      record_history: 51,
-    });
+  it("admits ordinary Details submission only through the declared details.update binding", () => {
+    let declared = 0;
+    for (const contract of listViewContracts()) {
+      const config = contract.inspectorConfig;
+      const feature = config.featureGroups.find(
+        (group) => group.featureGroupKey === "details.update",
+      );
+      // The binding exists exactly where an existing row has a writable field.
+      expect(feature !== undefined, contract.viewSchemaId).toBe(
+        contract.fields.some(
+          (field) => field.patchWritable && field.writeKind !== "read_only",
+        ),
+      );
+      expect(inspectorDetailsUpdateFeature(config) ?? undefined).toBe(feature);
+      if (!feature) continue;
+      declared += 1;
+      // A surface that stops declaring it, or alters it, offers no submission.
+      expect(
+        inspectorDetailsUpdateFeature(
+          withFeatureGroups(
+            config,
+            config.featureGroups.filter((group) => group !== feature),
+          ),
+        ),
+      ).toBeNull();
+      for (const altered of [
+        { ...feature, panelId: "workflow" as const },
+        {
+          ...feature,
+          routeBinding: {
+            ...feature.routeBinding,
+            kind: "record_action" as const,
+          },
+        },
+        {
+          ...feature,
+          routeBinding: { ...feature.routeBinding, actionKey: "details.other" },
+        },
+      ])
+        expect(
+          inspectorDetailsUpdateFeature(
+            withFeatureGroups(
+              config,
+              config.featureGroups.map((group) =>
+                group === feature ? altered : group,
+              ),
+            ),
+          ),
+        ).toBeNull();
+    }
+    expect(declared).toBeGreaterThan(0);
+  });
+
+  it("derives each command family from the binding and its panel, never from a label", () => {
+    const families = new Set<string>();
+    for (const contract of listViewContracts())
+      for (const group of contract.inspectorConfig.featureGroups) {
+        const kind = group.routeBinding.kind;
+        const expected =
+          group.panelId === "history"
+            ? "Review"
+            : kind === "panel_read" ||
+                kind === "evidence_access" ||
+                group.featureGroupKey === "details.update"
+              ? "Inspect"
+              : kind === "view_row_create" ||
+                  kind === "surface_pivot" ||
+                  kind === "record_location" ||
+                  group.panelId === "workflow"
+                ? "Follow up"
+                : "Relate";
+        expect(
+          workbookInspectorCommandFamily(group),
+          `${contract.viewSchemaId}/${group.featureGroupKey}`,
+        ).toBe(expected);
+        expect(
+          workbookInspectorCommandFamily({ ...group, label: "Renamed" }),
+        ).toBe(expected);
+        families.add(expected);
+      }
+    expect([...families].sort()).toEqual([
+      "Follow up",
+      "Inspect",
+      "Relate",
+      "Review",
+    ]);
   });
 
   it("isolates additive, altered, and duplicate addressed tuples without losing siblings", () => {
@@ -259,6 +336,25 @@ function requireFeature(
     throw new Error(`Missing inspector feature ${featureGroupKey}`);
   }
   return featureGroup;
+}
+
+/** The contextual capability a binding must resolve to, from its route alone. */
+function expectedContextualKind(featureGroup: InspectorFeatureGroup) {
+  const route = featureGroup.routeBinding;
+  if (
+    route.kind === "indicator_observations" ||
+    route.kind === "indicator_lifecycle"
+  )
+    return "indicator";
+  if (route.kind === "view_row_create") return "create_related";
+  if (route.kind === "surface_pivot") return "surface_pivot";
+  if (route.owner === "record_linked_note_create_route") return "note_create";
+  if (route.owner === "record_mark_reviewed_route") return "timeline_capture";
+  if (route.owner === "record_supersede_route")
+    return featureGroup.featureGroupKey === "decision.supersede"
+      ? "decision_supersede"
+      : "timeline_capture";
+  return null;
 }
 
 function withFeatureGroups(

@@ -12,27 +12,397 @@ function deepFreeze<Value>(value: Value): Value {
 
 const value = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "note": "Typed projection of the Core 01 Inspector vocabularies, per-view feature registry, specialized bindings, and resolution policy.",
-  "registry_id": "cartulary.view_inspector.base.v1",
-  "resolution_policy": {
-    "exact_precedes_wildcard": true,
-    "record_patch_excluded_feature_keys": [
-      "indicator.observations.manage",
-      "indicator.observations.pivot",
-      "indicator.lifecycle.read",
-      "indicator.lifecycle.manage",
-      "create_related.note",
-      "relationships.read",
-      "evidence.read",
-      "artifact.source_links.manage",
-      "artifact.evidence_refs.manage",
-      "artifact.related_notes.manage"
-    ]
-  },
-  "schema_id": "cartulary.view_inspector_registry.v1",
-  "specialized_features": [
+  "features": [
     {
-      "action_key": "indicator.observations.manage",
+      "bindings": [
+        {
+          "route_binding": {
+            "kind": "panel_read",
+            "owner": "current_row_projection"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "details.read",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "details",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "record_deleted"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "details.update",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "details",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "kind": "panel_read",
+            "owner": "current_row_projection"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        },
+        {
+          "route_binding": {
+            "action_key": "relationships.read",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.notes.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "relationships.read",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "pivot_target_unavailable"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "relationships.open_record",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "surface_pivot"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "relationships.manage",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "relationships.manage",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "entity.merge",
+            "kind": "record_action",
+            "owner": "record_merge_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed",
+        "merge_target_unavailable"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "entity.merge",
+      "minimum_incident_role": "reviewer",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": true,
+      "success_result_behavior": "retarget_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "entity_mentions.resolve",
+            "kind": "entity_mention_action",
+            "owner": "entity_mention_resolve_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed",
+        "record_deleted"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "entity_mentions.resolve",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "entity_mentions.create_host",
+            "kind": "entity_mention_action",
+            "owner": "entity_mention_resolve_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "entity_mentions.create_host",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": true,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "entity_mentions.create_identity",
+            "kind": "entity_mention_action",
+            "owner": "entity_mention_resolve_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "entity_mentions.create_identity",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": true,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "entity_mentions.dismiss",
+            "kind": "entity_mention_action",
+            "owner": "entity_mention_resolve_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "entity_mentions.dismiss",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "entity_mentions.restore",
+            "kind": "entity_mention_action",
+            "owner": "entity_mention_resolve_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "entity_mentions.restore",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "indicator.observations.manage",
+            "kind": "indicator_observations",
+            "owner": "indicator_observations_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "incident_closed",
@@ -46,14 +416,22 @@ const value = {
       "mutates": true,
       "panel_id": "relationships",
       "requires_confirmation": false,
-      "route_binding_kind": "indicator_observations",
-      "route_binding_owner": "indicator_observations_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.timeline.v2"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "indicator.observations.pivot",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "indicator.observations.pivot",
+            "kind": "indicator_observations",
+            "owner": "indicator_observations_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.indicators.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "authorization_lost",
@@ -65,14 +443,590 @@ const value = {
       "mutates": false,
       "panel_id": "relationships",
       "requires_confirmation": false,
-      "route_binding_kind": "indicator_observations",
-      "route_binding_owner": "indicator_observations_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.indicators.v1"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "indicator.lifecycle.read",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "source",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.notes.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "artifact.source_links.manage",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "related_note",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.notes.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "artifact.related_notes.manage",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "party.collector.link",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.evidence.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "party.collector.link",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "party.source.link",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.evidence.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "party.source.link",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "task.requester_party.link",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.task_requests.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "task.requester_party.link",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "kind": "panel_read",
+            "owner": "evidence_metadata_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        },
+        {
+          "route_binding": {
+            "kind": "panel_read",
+            "owner": "current_row_projection"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        },
+        {
+          "route_binding": {
+            "action_key": "evidence",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.notes.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "evidence.read",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "evidence",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "evidence.attach_blob",
+            "kind": "record_action",
+            "owner": "evidence_attach_blob_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.evidence.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "evidence.attach_blob",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "evidence",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "evidence.preview_handle",
+            "kind": "evidence_access",
+            "owner": "evidence_preview_handle_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.evidence.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "evidence_preview_unavailable"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "evidence.preview_handle",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "evidence",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "evidence.download_handle",
+            "kind": "evidence_access",
+            "owner": "evidence_download_handle_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.evidence.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "evidence.download_handle",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "evidence",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "evidence",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.notes.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "artifact.evidence_refs.manage",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "evidence",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "kind": "panel_read",
+            "owner": "record_history_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "history.read",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "history",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed",
+        "rollback_target_unavailable"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "history.rollback",
+      "minimum_incident_role": "reviewer",
+      "mutates": true,
+      "panel_id": "history",
+      "requires_confirmation": true,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "record.delete",
+            "kind": "record_action",
+            "owner": "record_delete_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed",
+        "record_deleted",
+        "record_merged"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "record.delete",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "history",
+      "requires_confirmation": true,
+      "success_result_behavior": "clear_to_no_row_selected"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "record.restore",
+            "kind": "record_action",
+            "owner": "record_restore_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed",
+        "record_not_deleted",
+        "record_merged"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "record.restore",
+      "minimum_incident_role": "reviewer",
+      "mutates": true,
+      "panel_id": "history",
+      "requires_confirmation": true,
+      "success_result_behavior": "retarget_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "timeline.mark_reviewed",
+            "kind": "record_action",
+            "owner": "record_mark_reviewed_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "timeline.mark_reviewed",
+      "minimum_incident_role": "reviewer",
+      "mutates": true,
+      "panel_id": "history",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "timeline.supersede",
+            "kind": "record_action",
+            "owner": "record_supersede_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "timeline.supersede",
+      "minimum_incident_role": "reviewer",
+      "mutates": true,
+      "panel_id": "history",
+      "requires_confirmation": true,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "decision.supersede",
+            "kind": "record_action",
+            "owner": "record_supersede_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.decisions.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "decision.supersede",
+      "minimum_incident_role": "reviewer",
+      "mutates": true,
+      "panel_id": "history",
+      "requires_confirmation": true,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "indicator.lifecycle.read",
+            "kind": "indicator_lifecycle",
+            "owner": "indicator_lifecycle_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.indicators.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "authorization_lost",
@@ -84,14 +1038,22 @@ const value = {
       "mutates": false,
       "panel_id": "history",
       "requires_confirmation": false,
-      "route_binding_kind": "indicator_lifecycle",
-      "route_binding_owner": "indicator_lifecycle_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.indicators.v1"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "indicator.lifecycle.manage",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "indicator.lifecycle.manage",
+            "kind": "indicator_lifecycle",
+            "owner": "indicator_lifecycle_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.indicators.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "incident_closed",
@@ -105,14 +1067,53 @@ const value = {
       "mutates": true,
       "panel_id": "history",
       "requires_confirmation": false,
-      "route_binding_kind": "indicator_lifecycle",
-      "route_binding_owner": "indicator_lifecycle_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.indicators.v1"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "create_related.note",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "task.status.transition",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.task_requests.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "task.status.transition",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.note",
+            "kind": "record_action",
+            "owner": "record_linked_note_create_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "incident_closed",
@@ -126,14 +1127,152 @@ const value = {
       "mutates": true,
       "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "record_action",
-      "route_binding_owner": "record_linked_note_create_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.timeline.v2"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "create_related.note",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.task_request",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.task_requests.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "task.linked_record_ids"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "create_related.task_request",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.decision",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.decisions.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "decision.support_refs"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.findings.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "create_related.decision",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.evidence",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.evidence.v1"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "create_related.evidence",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.comm_log",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.comm_log.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_input_key": "coordination.source_record_id"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.status_review.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "incident_closed",
@@ -142,19 +1281,35 @@ const value = {
         "record_deleted"
       ],
       "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
-      "feature_group_key": "create_related.note",
+      "feature_group_key": "create_related.comm_log",
       "minimum_incident_role": "editor",
       "mutates": true,
       "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "record_action",
-      "route_binding_owner": "record_linked_note_create_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.hosts.v1"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "create_related.note",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.handoff",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.handoff.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_input_key": "coordination.source_record_id"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "incident_closed",
@@ -163,19 +1318,39 @@ const value = {
         "record_deleted"
       ],
       "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
-      "feature_group_key": "create_related.note",
+      "feature_group_key": "create_related.handoff",
       "minimum_incident_role": "editor",
       "mutates": true,
       "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "record_action",
-      "route_binding_owner": "record_linked_note_create_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.identities.v1"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "create_related.note",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.status_review",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.status_review.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_input_key": "coordination.source_record_id"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
         "incident_closed",
@@ -184,395 +1359,472 @@ const value = {
         "record_deleted"
       ],
       "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
-      "feature_group_key": "create_related.note",
+      "feature_group_key": "create_related.status_review",
       "minimum_incident_role": "editor",
       "mutates": true,
       "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "record_action",
-      "route_binding_owner": "record_linked_note_create_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.evidence.v1"
+      "success_result_behavior": "preserve_selected_row"
     },
     {
-      "action_key": "relationships.read",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.lesson",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.lesson.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_input_key": "coordination.source_record_id"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.task_requests.v1"
+          ]
+        }
+      ],
       "disabled_when": [
-        "no_row_selected"
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost",
+        "row_version_changed",
+        "record_deleted"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "create_related.lesson",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "create_related.assessment",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.assessments.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "assessment.subject_ref"
+            },
+            {
+              "source": {
+                "kind": "literal",
+                "value": "host"
+              },
+              "target_field_key": "assessment.subject_type"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.hosts.v1"
+          ]
+        },
+        {
+          "route_binding": {
+            "action_key": "create_related.assessment",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.assessments.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "assessment.subject_ref"
+            },
+            {
+              "source": {
+                "kind": "literal",
+                "value": "identity"
+              },
+              "target_field_key": "assessment.subject_type"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.identities.v1"
+          ]
+        },
+        {
+          "route_binding": {
+            "action_key": "create_related.assessment",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.assessments.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_field_value",
+                "source_field_key": "assessment.subject_ref"
+              },
+              "target_field_key": "assessment.subject_ref"
+            },
+            {
+              "source": {
+                "kind": "selected_field_value",
+                "source_field_key": "assessment.subject_type"
+              },
+              "target_field_key": "assessment.subject_type"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.assessments.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost"
+      ],
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "feature_group_key": "create_related.assessment",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "surface_pivot.timeline",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.timeline.v2"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "timeline.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "pivot_target_unavailable"
       ],
       "failure_result_behavior": "show_same_shell_error_preserve_selection",
-      "feature_group_key": "relationships.read",
+      "feature_group_key": "surface_pivot.timeline",
       "minimum_incident_role": null,
       "mutates": false,
-      "panel_id": "relationships",
+      "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "note_associations",
-      "route_binding_owner": "note_associations_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.notes.v1"
+      "success_result_behavior": "surface_pivot"
     },
     {
-      "action_key": "evidence",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "surface_pivot.evidence",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.evidence.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "evidence.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.parties.v1"
+          ]
+        }
+      ],
       "disabled_when": [
-        "no_row_selected"
+        "no_row_selected",
+        "authorization_lost",
+        "pivot_target_unavailable"
       ],
       "failure_result_behavior": "show_same_shell_error_preserve_selection",
-      "feature_group_key": "evidence.read",
+      "feature_group_key": "surface_pivot.evidence",
       "minimum_incident_role": null,
       "mutates": false,
-      "panel_id": "evidence",
+      "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "note_associations",
-      "route_binding_owner": "note_associations_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.notes.v1"
+      "success_result_behavior": "surface_pivot"
     },
     {
-      "action_key": "source",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "surface_pivot.assessments",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.assessments.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "assessment.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
-        "incident_closed",
         "authorization_lost",
-        "row_version_changed"
+        "pivot_target_unavailable"
       ],
-      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
-      "feature_group_key": "artifact.source_links.manage",
-      "minimum_incident_role": "editor",
-      "mutates": true,
-      "panel_id": "relationships",
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "surface_pivot.assessments",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "note_associations",
-      "route_binding_owner": "note_associations_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.notes.v1"
+      "success_result_behavior": "surface_pivot"
     },
     {
-      "action_key": "evidence",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "surface_pivot.task_requests",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.task_requests.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "task.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.parties.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
-        "incident_closed",
         "authorization_lost",
-        "row_version_changed"
+        "pivot_target_unavailable"
       ],
-      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
-      "feature_group_key": "artifact.evidence_refs.manage",
-      "minimum_incident_role": "editor",
-      "mutates": true,
-      "panel_id": "evidence",
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "surface_pivot.task_requests",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "note_associations",
-      "route_binding_owner": "note_associations_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.notes.v1"
+      "success_result_behavior": "surface_pivot"
     },
     {
-      "action_key": "related_note",
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "surface_pivot.comm_log",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.comm_log.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "comm_log.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.parties.v1"
+          ]
+        }
+      ],
       "disabled_when": [
         "no_row_selected",
-        "incident_closed",
         "authorization_lost",
-        "row_version_changed"
+        "pivot_target_unavailable"
       ],
-      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
-      "feature_group_key": "artifact.related_notes.manage",
-      "minimum_incident_role": "editor",
-      "mutates": true,
-      "panel_id": "relationships",
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "surface_pivot.comm_log",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "workflow",
       "requires_confirmation": false,
-      "route_binding_kind": "note_associations",
-      "route_binding_owner": "note_associations_route",
-      "seed_bindings": [],
-      "success_result_behavior": "preserve_selected_row",
-      "view_schema_id": "cartulary.view.notes.v1"
+      "success_result_behavior": "surface_pivot"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "surface_pivot.hosts",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.hosts.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "host.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.parties.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "pivot_target_unavailable"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "surface_pivot.hosts",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "surface_pivot"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "surface_pivot.identities",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.identities.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "target_field_key": "identity.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.parties.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "pivot_target_unavailable"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "surface_pivot.identities",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "surface_pivot"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
+            "action_key": "assessment.prior_history",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "target_view_schema_id": "cartulary.view.assessments.v1"
+          },
+          "seed_bindings": [
+            {
+              "source": {
+                "kind": "selected_field_value",
+                "source_field_key": "assessment.subject_ref"
+              },
+              "target_field_key": "assessment.related_record"
+            }
+          ],
+          "view_schema_ids": [
+            "cartulary.view.assessments.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "pivot_target_unavailable"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "assessment.prior_history",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "workflow",
+      "requires_confirmation": false,
+      "success_result_behavior": "surface_pivot"
     }
   ],
-  "view_feature_keys": {
-    "cartulary.view.assessments.v1": [
-      "details.read",
-      "relationships.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "assessment.subject_pivot",
-      "assessment.prior_history",
-      "create_related.assessment",
-      "create_related.task_request",
-      "create_related.decision"
-    ],
-    "cartulary.view.comm_log.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "comm.decisions.link",
-      "comm.action_tasks.link",
-      "comm.parties.manage",
-      "comm.next_report.manage",
-      "create_related.task_request",
-      "create_related.status_review"
-    ],
-    "cartulary.view.decisions.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "decision.support_refs.manage",
-      "decision.affected_records.manage",
-      "decision.status.transition",
-      "decision.supersede",
-      "create_related.task_request",
-      "create_related.comm_log",
-      "create_related.status_review"
-    ],
-    "cartulary.view.evidence.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "evidence.preview_handle",
-      "evidence.download_handle",
-      "evidence.attach_blob",
-      "party.collector.link",
-      "party.source.link",
-      "party.reference.clear",
-      "relationships.manage",
-      "surface_pivot.linked_records",
-      "surface_pivot.timeline",
-      "create_related.note",
-      "create_related.task_request",
-      "create_related.decision"
-    ],
-    "cartulary.view.findings.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "finding.support_refs.manage",
-      "finding.contradictory_refs.manage",
-      "finding.evidence_refs.manage",
-      "finding.owner.manage",
-      "finding.close_or_reopen",
-      "create_related.task_request",
-      "create_related.decision"
-    ],
-    "cartulary.view.forensic_keywords.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "keyword.evidence_refs.manage",
-      "keyword.timeline_rows.link",
-      "keyword.findings.link",
-      "create_related.task_request"
-    ],
-    "cartulary.view.handoff.v1": [
-      "details.read",
-      "relationships.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "handoff.acknowledge",
-      "handoff.open_tasks.review",
-      "handoff.open_decisions.review",
-      "handoff.risks.review",
-      "handoff.next_checks.manage",
-      "create_related.task_request",
-      "create_related.status_review"
-    ],
-    "cartulary.view.hosts.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "entity.aliases.read",
-      "entity.relationships.manage",
-      "entity.merge",
-      "surface_pivot.timeline",
-      "surface_pivot.evidence",
-      "surface_pivot.assessments",
-      "create_related.note",
-      "create_related.task_request",
-      "create_related.decision"
-    ],
-    "cartulary.view.identities.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "entity.aliases.read",
-      "entity.relationships.manage",
-      "entity.merge",
-      "surface_pivot.timeline",
-      "surface_pivot.evidence",
-      "surface_pivot.assessments",
-      "create_related.note",
-      "create_related.task_request",
-      "create_related.decision"
-    ],
-    "cartulary.view.indicators.v1": [
-      "details.read",
-      "relationships.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "indicator.observations.pivot",
-      "indicator.lifecycle.read",
-      "indicator.lifecycle.manage",
-      "relationships.manage",
-      "create_related.task_request",
-      "create_related.decision"
-    ],
-    "cartulary.view.investigative_queries.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "query.source.link",
-      "query.result.link",
-      "query.evidence_refs.manage",
-      "query.findings.link",
-      "create_related.task_request"
-    ],
-    "cartulary.view.lesson.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "lesson.followup_tasks.manage",
-      "lesson.evidence_refs.manage",
-      "lesson.owner.manage",
-      "lesson.close_or_reopen",
-      "create_related.task_request"
-    ],
-    "cartulary.view.notes.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "artifact.source_links.manage",
-      "artifact.evidence_refs.manage",
-      "artifact.tags.manage",
-      "artifact.related_notes.manage",
-      "surface_pivot.source_records",
-      "create_related.task_request",
-      "create_related.decision"
-    ],
-    "cartulary.view.parties.v1": [
-      "details.read",
-      "relationships.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "party.usage_pivot.requester",
-      "party.usage_pivot.collector_source",
-      "party.usage_pivot.audience_attendee",
-      "party.usage_pivot.owner_stakeholder",
-      "party.reference.link",
-      "party.reference.clear",
-      "party.reference.clear_both"
-    ],
-    "cartulary.view.status_review.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "status_review.blocked_tasks.review",
-      "status_review.pending_evidence.review",
-      "status_review.open_decisions.review",
-      "status_review.risks.review",
-      "status_review.next_report.manage",
-      "create_related.task_request",
-      "create_related.comm_log"
-    ],
-    "cartulary.view.task_requests.v1": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "task.links.manage",
-      "task.requester_party.link",
-      "task.requester_party.clear",
-      "task.decision.link",
-      "task.decision.clear",
-      "task.status.transition",
-      "create_related.comm_log",
-      "create_related.status_review",
-      "create_related.lesson"
-    ],
-    "cartulary.view.timeline.v2": [
-      "details.read",
-      "relationships.read",
-      "evidence.read",
-      "history.read",
-      "record.delete",
-      "record.restore",
-      "history.rollback",
-      "entity_mentions.resolve",
-      "entity_mentions.create_host",
-      "entity_mentions.create_identity",
-      "entity_mentions.dismiss",
-      "entity_mentions.restore",
-      "indicator.observations.manage",
-      "relationships.manage",
-      "evidence.attach_blob",
-      "evidence.preview_handle",
-      "evidence.download_handle",
-      "timeline.mark_reviewed",
-      "timeline.supersede",
-      "create_related.note",
-      "create_related.task_request",
-      "create_related.decision",
-      "create_related.evidence",
-      "create_related.comm_log",
-      "create_related.handoff",
-      "create_related.status_review",
-      "create_related.lesson"
-    ]
-  },
+  "note": "Typed projection of the Core 01 Inspector vocabularies and feature-group key table: one complete binding per key, named binding variants, and surface membership.",
+  "record_context_entries": [
+    {
+      "closed_incident": "available",
+      "destination": {
+        "control_key": "committed_sources",
+        "kind": "incident_control"
+      },
+      "entry_key": "committed_sources_for_record",
+      "label": "Open import source",
+      "minimum_incident_role": "editor",
+      "profile_id": "import",
+      "route_family": "/api/v1/incidents/{incident_id}/committed-sources",
+      "seed": {
+        "kind": "selected_record_id"
+      },
+      "source_view_schema_ids": [
+        "cartulary.view.timeline.v2",
+        "cartulary.view.hosts.v1",
+        "cartulary.view.identities.v1",
+        "cartulary.view.evidence.v1",
+        "cartulary.view.notes.v1",
+        "cartulary.view.indicators.v1",
+        "cartulary.view.assessments.v1",
+        "cartulary.view.task_requests.v1",
+        "cartulary.view.decisions.v1",
+        "cartulary.view.parties.v1",
+        "cartulary.view.comm_log.v1",
+        "cartulary.view.handoff.v1",
+        "cartulary.view.status_review.v1",
+        "cartulary.view.lesson.v1",
+        "cartulary.view.findings.v1",
+        "cartulary.view.investigative_queries.v1",
+        "cartulary.view.forensic_keywords.v1"
+      ]
+    }
+  ],
+  "registry_id": "cartulary.view_inspector.base.v2",
+  "schema_id": "cartulary.view_inspector_registry.v2",
   "vocabularies": {
     "disabled_conditions": [
       "no_row_selected",
@@ -585,13 +1837,30 @@ const value = {
       "merge_target_unavailable",
       "record_not_deleted",
       "rollback_target_unavailable",
-      "party_text_unavailable",
       "pivot_target_unavailable"
     ],
     "failure_result_behaviors": [
       "show_same_shell_error_preserve_selection",
       "show_same_shell_error_invalidate_pending_action",
       "show_same_shell_error_clear_subject"
+    ],
+    "feature_key_prefixes": [
+      "details",
+      "relationships",
+      "evidence",
+      "history",
+      "record",
+      "entity",
+      "entity_mentions",
+      "indicator",
+      "artifact",
+      "party",
+      "task",
+      "timeline",
+      "decision",
+      "assessment",
+      "surface_pivot",
+      "create_related"
     ],
     "incident_roles": [
       "viewer",
@@ -606,6 +1875,9 @@ const value = {
       "history",
       "workflow"
     ],
+    "record_context_control_keys": [
+      "committed_sources"
+    ],
     "route_kinds": [
       "panel_read",
       "view_row_create",
@@ -614,6 +1886,7 @@ const value = {
       "entity_mention_action",
       "evidence_access",
       "surface_pivot",
+      "record_location",
       "indicator_observations",
       "indicator_lifecycle",
       "note_associations"
@@ -621,6 +1894,7 @@ const value = {
     "route_owners": [
       "current_row_projection",
       "view_query_route",
+      "view_locate_route",
       "view_row_create_route",
       "record_linked_note_create_route",
       "record_patch_route",
@@ -637,7 +1911,8 @@ const value = {
       "evidence_attach_blob_route",
       "evidence_preview_handle_route",
       "evidence_download_handle_route",
-      "note_associations_route"
+      "note_associations_route",
+      "evidence_metadata_route"
     ],
     "seed_source_kinds": [
       "selected_record_id",

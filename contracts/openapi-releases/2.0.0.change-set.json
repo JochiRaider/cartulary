@@ -802,16 +802,16 @@
       "rationale": "Publish the exact Indicator lifecycle interval resource."
     },
     {
-      "fingerprint": "639d2cb2421c0afa6451f4b8948190e52afbcd99571ad4a7b6e1f40f7720d2be",
+      "fingerprint": "c65e154f479e8be975585afff4d969b21d3d87e506291181dc4e445d038f21cb",
       "classification": "additive",
       "owner_id": "platform.viewschema",
-      "rationale": "Allow Inspector features to bind explicitly to Indicator observation and lifecycle route families. Add the Notes association resource binding adopted in Core 01 REQ-01-675."
+      "rationale": "Allow Inspector features to bind explicitly to Indicator observation and lifecycle route families. Add the Notes association resource binding adopted in Core 01 REQ-01-675. Add the record_location binding kind, which opens one related record on its base surface through the record locator (Core 01 REQ-01-615, REQ-01-615a)."
     },
     {
-      "fingerprint": "1cf1a55104f1057e7302ec491ff203db7ebf02d8b3fd41fa48beed0e69ba5335",
+      "fingerprint": "60eeb1ead40590014c54f2d44baa9e72577381755c451dc7c6607fddd1603bb2",
       "classification": "additive",
       "owner_id": "platform.viewschema",
-      "rationale": "Publish Indicator-owned observation and lifecycle route owners and the existing atomic linked-Note route owner for explicit Inspector bindings. Add the Notes association resource binding adopted in Core 01 REQ-01-675."
+      "rationale": "Publish Indicator-owned observation and lifecycle route owners and the existing atomic linked-Note route owner for explicit Inspector bindings. Add the Notes association resource binding adopted in Core 01 REQ-01-675. Add the view_locate_route owner for related-record opening and the evidence_metadata_route owner for the Timeline Evidence panel read (Core 01 REQ-01-615)."
     },
     {
       "fingerprint": "674e501e4270da82872793f921faa05cbfb6ec2bcaa22e323bdf3afac1bf2c3b",
@@ -7406,6 +7406,12 @@
       "classification": "breaking",
       "owner_id": "module.timeline",
       "rationale": "S-1102 (REQ-01-702): getTimelineTimeConversionProfile no longer declares 403. Any incident member may read the profile (REQ-01-611, AC-451), and a caller who cannot see the incident receives the 404 incident_not_found of the visibility gate (REQ-01-704), so no authorization failure can occur. Removing a declared response is breaking against 1.0.0, which declared this 403 as membership required; the narrowing is accepted within the unreleased 2.0.0."
+    },
+    {
+      "fingerprint": "516471ae2e3604eea75cb66156e2efef58d1d5a5062f24efdc2ac9db7370baf2",
+      "classification": "breaking",
+      "owner_id": "platform.viewschema",
+      "rationale": "Remove the party_text_unavailable disabled condition (Core 01 REQ-01-615). One feature key per party text/reference pair now covers the clear modes, which need no text, so no binding uses the token; each mode's availability follows from the row's own values (Core 03 REQ-03-320). Removing an enum member is breaking against 1.0.0; no deployment exists and no alias is emitted."
     }
   ]
 }

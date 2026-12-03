@@ -3559,7 +3559,6 @@ export interface InspectorFeatureGroupV1 {
         | "merge_target_unavailable"
         | "record_not_deleted"
         | "rollback_target_unavailable"
-        | "party_text_unavailable"
         | "pivot_target_unavailable"
       ]
     | [
@@ -3574,7 +3573,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3588,7 +3586,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -3604,7 +3601,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3618,7 +3614,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3632,7 +3627,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -3648,7 +3642,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3662,7 +3655,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3676,7 +3668,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3690,7 +3681,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -3706,7 +3696,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3720,7 +3709,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3734,7 +3722,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3748,7 +3735,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3762,7 +3748,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -3778,7 +3763,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3792,7 +3776,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3806,7 +3789,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3820,7 +3802,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3834,7 +3815,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3848,7 +3828,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -3864,7 +3843,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3878,7 +3856,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3892,7 +3869,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3906,7 +3882,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3920,7 +3895,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3934,7 +3908,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3948,7 +3921,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -3964,7 +3936,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3978,7 +3949,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -3992,7 +3962,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4006,7 +3975,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4020,7 +3988,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4034,7 +4001,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4048,7 +4014,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4062,7 +4027,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -4078,7 +4042,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4092,7 +4055,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4106,7 +4068,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4120,7 +4081,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4134,7 +4094,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4148,7 +4107,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4162,7 +4120,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4176,7 +4133,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4190,7 +4146,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -4206,7 +4161,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4220,7 +4174,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4234,7 +4187,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4248,7 +4200,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4262,7 +4213,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4276,7 +4226,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4290,7 +4239,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4304,7 +4252,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4318,7 +4265,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4332,7 +4278,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -4348,7 +4293,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4362,7 +4306,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4376,7 +4319,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4390,7 +4332,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4404,7 +4345,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4418,7 +4358,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4432,7 +4371,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4446,7 +4384,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4460,7 +4397,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4474,7 +4410,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4488,7 +4423,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -4504,7 +4438,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4518,7 +4451,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4532,7 +4464,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4546,7 +4477,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4560,7 +4490,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4574,7 +4503,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4588,7 +4516,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4602,7 +4529,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4616,7 +4542,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4630,7 +4555,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4644,7 +4568,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4658,7 +4581,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -4674,7 +4596,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4688,7 +4609,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4702,7 +4622,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4716,7 +4635,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4730,7 +4648,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4744,7 +4661,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4758,7 +4674,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4772,7 +4687,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4786,7 +4700,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4800,7 +4713,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4814,7 +4726,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4828,7 +4739,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4842,7 +4752,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -4858,7 +4767,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4872,7 +4780,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4886,7 +4793,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4900,7 +4806,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4914,7 +4819,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4928,7 +4832,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4942,7 +4845,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4956,7 +4858,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4970,7 +4871,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4984,7 +4884,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -4998,7 +4897,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5012,7 +4910,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5026,7 +4923,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5040,7 +4936,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -5056,7 +4951,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5070,7 +4964,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5084,7 +4977,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5098,7 +4990,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5112,7 +5003,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5126,7 +5016,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5140,7 +5029,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5154,7 +5042,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5168,7 +5055,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5182,7 +5068,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5196,7 +5081,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5210,7 +5094,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5224,7 +5107,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5238,7 +5120,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5252,7 +5133,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ]
@@ -5268,7 +5148,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5282,7 +5161,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5296,7 +5174,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5310,7 +5187,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5324,7 +5200,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5338,7 +5213,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5352,7 +5226,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5366,7 +5239,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5380,7 +5252,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5394,7 +5265,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5408,7 +5278,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5422,7 +5291,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5436,7 +5304,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5450,7 +5317,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5464,7 +5330,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         ),
         (
@@ -5478,7 +5343,6 @@ export interface InspectorFeatureGroupV1 {
           | "merge_target_unavailable"
           | "record_not_deleted"
           | "rollback_target_unavailable"
-          | "party_text_unavailable"
           | "pivot_target_unavailable"
         )
       ];
@@ -5671,10 +5535,12 @@ export interface InspectorRouteBindingV1 {
     | "indicator_lifecycle"
     | "evidence_access"
     | "surface_pivot"
+    | "record_location"
     | "note_associations";
   owner:
     | "current_row_projection"
     | "view_query_route"
+    | "view_locate_route"
     | "view_row_create_route"
     | "record_linked_note_create_route"
     | "record_patch_route"
@@ -5691,7 +5557,8 @@ export interface InspectorRouteBindingV1 {
     | "evidence_attach_blob_route"
     | "evidence_preview_handle_route"
     | "evidence_download_handle_route"
-    | "note_associations_route";
+    | "note_associations_route"
+    | "evidence_metadata_route";
   target_view_schema_id?: string;
 }
 /**

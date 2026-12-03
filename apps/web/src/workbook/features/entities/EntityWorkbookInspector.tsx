@@ -27,6 +27,7 @@ import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 
 export function EntityWorkbookInspector({
   actionFeedback,
+  assessment,
   config,
   currentIncidentRole,
   detailsContent,
@@ -45,6 +46,11 @@ export function EntityWorkbookInspector({
   testId,
 }: {
   readonly actionFeedback: WorkbookInspectorFeedback | null;
+  /** Assessment authoring for the selected host or identity. */
+  readonly assessment: {
+    readonly begin: (featureGroup: InspectorFeatureGroup) => void;
+    readonly content: ReactNode | null;
+  };
   readonly config: ViewContract["inspectorConfig"];
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly detailsContent: ReactNode;
@@ -76,6 +82,13 @@ export function EntityWorkbookInspector({
   const dispatchContextualAction = (
     capability: InspectorContextualCapability,
   ) => {
+    if (
+      capability.kind === "create_related" &&
+      capability.featureGroup.featureGroupKey === "create_related.assessment"
+    ) {
+      assessment.begin(capability.featureGroup);
+      return;
+    }
     if (
       capability.kind === "create_related" ||
       capability.kind === "note_create"
@@ -109,11 +122,16 @@ export function EntityWorkbookInspector({
             actionFeedback.sourceRecordId === subject.recordId)
             ? actionFeedback
             : null;
-        if (!active && !notice) return [];
+        const authoring =
+          feature.featureGroupKey === "create_related.assessment"
+            ? assessment.content
+            : null;
+        if (!active && !notice && authoring === null) return [];
         return [
           [
             feature.featureGroupKey,
             <>
+              {authoring}
               {active && related.state ? (
                 <InspectorCreateRelatedWorkflow state={related.state} />
               ) : null}

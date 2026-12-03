@@ -18,8 +18,13 @@ export type ViewInspectorSeedSourceKind =
   ViewInspectorRegistry["vocabularies"]["seed_source_kinds"][number];
 export type ViewInspectorIncidentRole =
   ViewInspectorRegistry["vocabularies"]["incident_roles"][number];
-export type ViewInspectorSpecializedActionKey =
-  ViewInspectorRegistry["specialized_features"][number]["action_key"];
+type ViewInspectorRouteBinding =
+  ViewInspectorRegistry["features"][number]["bindings"][number]["route_binding"];
+/** Every action key a registered binding declares. */
+export type ViewInspectorActionKey = Extract<
+  ViewInspectorRouteBinding,
+  { readonly action_key: string }
+>["action_key"];
 
 export type ViewSchemaRegistryEntry = {
   readonly artifact_path: string;

@@ -9,20 +9,41 @@ import (
 	"strings"
 )
 
+// relatedRecordPredicateSuffix ends the key of the Core 01 REQ-01-709
+// related-record predicate.
+const relatedRecordPredicateSuffix = ".related_record"
+
 const (
-	viewInspectorRegistrySchemaID = "cartulary.view_inspector_registry.v1"
-	viewInspectorRegistryID       = "cartulary.view_inspector.base.v1"
+	viewInspectorRegistrySchemaID = "cartulary.view_inspector_registry.v2"
+	viewInspectorRegistryID       = "cartulary.view_inspector.base.v2"
 )
 
+// viewInspectorRegistry is the typed projection of the Core 01 feature-group
+// key table: one complete row per key, with the surfaces that carry it.
 type viewInspectorRegistry struct {
-	Schema              string                            `json:"$schema"`
-	SchemaID            string                            `json:"schema_id"`
-	RegistryID          string                            `json:"registry_id"`
-	Note                string                            `json:"note"`
-	Vocabularies        viewInspectorVocabularies         `json:"vocabularies"`
-	ViewFeatureKeys     map[string][]string               `json:"view_feature_keys"`
-	SpecializedFeatures []viewInspectorSpecializedFeature `json:"specialized_features"`
-	ResolutionPolicy    viewInspectorResolutionPolicy     `json:"resolution_policy"`
+	Schema       string                    `json:"$schema"`
+	SchemaID     string                    `json:"schema_id"`
+	RegistryID   string                    `json:"registry_id"`
+	Note         string                    `json:"note"`
+	Vocabularies viewInspectorVocabularies `json:"vocabularies"`
+	Features     []viewInspectorFeature    `json:"features"`
+	// RecordContextEntries is the Core-owned hand-off registry of Core 01
+	// REQ-01-711.
+	RecordContextEntries []viewInspectorRecordContextEntry `json:"record_context_entries"`
+}
+
+// viewInspectorRecordContextEntry hands one selected record to a route family
+// that a claimed profile already owns.
+type viewInspectorRecordContextEntry struct {
+	ProfileID           string            `json:"profile_id"`
+	EntryKey            string            `json:"entry_key"`
+	RouteFamily         string            `json:"route_family"`
+	SourceViewSchemaIDs []string          `json:"source_view_schema_ids"`
+	Label               string            `json:"label"`
+	Seed                map[string]string `json:"seed"`
+	Destination         map[string]string `json:"destination"`
+	MinimumIncidentRole string            `json:"minimum_incident_role"`
+	ClosedIncident      string            `json:"closed_incident"`
 }
 
 type viewInspectorVocabularies struct {
@@ -34,45 +55,121 @@ type viewInspectorVocabularies struct {
 	SuccessResultBehaviors []string `json:"success_result_behaviors"`
 	FailureResultBehaviors []string `json:"failure_result_behaviors"`
 	SeedSourceKinds        []string `json:"seed_source_kinds"`
+	FeatureKeyPrefixes     []string `json:"feature_key_prefixes"`
+	RecordContextControls  []string `json:"record_context_control_keys"`
 }
 
-type viewInspectorSpecializedFeature struct {
-	ViewSchemaID          string   `json:"view_schema_id"`
-	FeatureGroupKey       string   `json:"feature_group_key"`
-	PanelID               string   `json:"panel_id"`
-	RouteBindingKind      string   `json:"route_binding_kind"`
-	RouteBindingOwner     string   `json:"route_binding_owner"`
-	ActionKey             string   `json:"action_key"`
-	MinimumIncidentRole   *string  `json:"minimum_incident_role"`
-	Mutates               bool     `json:"mutates"`
-	RequiresConfirmation  bool     `json:"requires_confirmation"`
-	SeedBindings          []any    `json:"seed_bindings"`
-	DisabledWhen          []string `json:"disabled_when"`
-	SuccessResultBehavior string   `json:"success_result_behavior"`
-	FailureResultBehavior string   `json:"failure_result_behavior"`
+type viewInspectorFeature struct {
+	FeatureGroupKey       string                 `json:"feature_group_key"`
+	PanelID               string                 `json:"panel_id"`
+	MinimumIncidentRole   *string                `json:"minimum_incident_role"`
+	Mutates               bool                   `json:"mutates"`
+	RequiresConfirmation  bool                   `json:"requires_confirmation"`
+	DisabledWhen          []string               `json:"disabled_when"`
+	SuccessResultBehavior string                 `json:"success_result_behavior"`
+	FailureResultBehavior string                 `json:"failure_result_behavior"`
+	Bindings              []viewInspectorBinding `json:"bindings"`
 }
 
-type viewInspectorResolutionPolicy struct {
-	ExactPrecedesWildcard          bool     `json:"exact_precedes_wildcard"`
-	RecordPatchExcludedFeatureKeys []string `json:"record_patch_excluded_feature_keys"`
+// viewInspectorBinding is one variant of a key. A key's variants differ only
+// in the two members held here.
+type viewInspectorBinding struct {
+	ViewSchemaIDs []string       `json:"view_schema_ids"`
+	RouteBinding  map[string]any `json:"route_binding"`
+	SeedBindings  []any          `json:"seed_bindings"`
 }
+
+var (
+	viewInspectorRegistryKeys   = stringSet("$schema", "schema_id", "registry_id", "note", "vocabularies", "features", "record_context_entries")
+	viewInspectorEntryKeys      = stringSet("profile_id", "entry_key", "route_family", "source_view_schema_ids", "label", "seed", "destination", "minimum_incident_role", "closed_incident")
+	viewInspectorVocabularyKeys = stringSet(
+		"panels", "route_kinds", "route_owners", "incident_roles", "disabled_conditions",
+		"success_result_behaviors", "failure_result_behaviors", "seed_source_kinds", "feature_key_prefixes",
+		"record_context_control_keys",
+	)
+	viewInspectorFeatureKeys = stringSet(
+		"feature_group_key", "panel_id", "minimum_incident_role", "mutates", "requires_confirmation",
+		"disabled_when", "success_result_behavior", "failure_result_behavior", "bindings",
+	)
+	viewInspectorBindingKeys = stringSet("view_schema_ids", "route_binding", "seed_bindings")
+)
 
 func validateViewInspectorRegistryShape(value any, relativePath string) error {
 	object, err := asObject(value, relativePath)
 	if err != nil {
 		return err
 	}
-	if err := requireAllowedKeys(object, stringSet(
-		"$schema",
-		"schema_id",
-		"registry_id",
-		"note",
-		"vocabularies",
-		"view_feature_keys",
-		"specialized_features",
-		"resolution_policy",
-	), relativePath); err != nil {
+	if err := requireAllowedKeys(object, viewInspectorRegistryKeys, relativePath); err != nil {
 		return err
+	}
+	vocabularies, err := asObject(object["vocabularies"], relativePath+".vocabularies")
+	if err != nil {
+		return err
+	}
+	if err := requireAllowedKeys(vocabularies, viewInspectorVocabularyKeys, relativePath+".vocabularies"); err != nil {
+		return err
+	}
+	features, err := objectArray(object["features"], relativePath+".features")
+	if err != nil {
+		return err
+	}
+	for index, feature := range features {
+		featureLabel := fmt.Sprintf("%s.features[%d]", relativePath, index+1)
+		if err := requireAllowedKeys(feature, viewInspectorFeatureKeys, featureLabel); err != nil {
+			return err
+		}
+		for key := range viewInspectorFeatureKeys {
+			if _, ok := feature[key]; !ok {
+				return fmt.Errorf("%s.%s is required", featureLabel, key)
+			}
+		}
+		bindings, err := objectArray(feature["bindings"], featureLabel+".bindings")
+		if err != nil {
+			return err
+		}
+		for bindingIndex, binding := range bindings {
+			bindingLabel := fmt.Sprintf("%s.bindings[%d]", featureLabel, bindingIndex+1)
+			if err := requireAllowedKeys(binding, viewInspectorBindingKeys, bindingLabel); err != nil {
+				return err
+			}
+			route, err := asObject(binding["route_binding"], bindingLabel+".route_binding")
+			if err != nil {
+				return err
+			}
+			if err := validateInspectorRouteBinding(route, bindingLabel+".route_binding"); err != nil {
+				return err
+			}
+			if err := validateInspectorSeedBindings(binding["seed_bindings"], bindingLabel+".seed_bindings"); err != nil {
+				return err
+			}
+		}
+	}
+	entries, err := objectArrayAllowEmpty(object["record_context_entries"], relativePath+".record_context_entries")
+	if err != nil {
+		return err
+	}
+	for index, entry := range entries {
+		entryLabel := fmt.Sprintf("%s.record_context_entries[%d]", relativePath, index+1)
+		if err := requireAllowedKeys(entry, viewInspectorEntryKeys, entryLabel); err != nil {
+			return err
+		}
+		for key := range viewInspectorEntryKeys {
+			if _, ok := entry[key]; !ok {
+				return fmt.Errorf("%s.%s is required", entryLabel, key)
+			}
+		}
+		for _, member := range []struct {
+			name string
+			keys map[string]struct{}
+		}{{"seed", stringSet("kind")}, {"destination", stringSet("kind", "control_key")}} {
+			nested, err := asObject(entry[member.name], entryLabel+"."+member.name)
+			if err != nil {
+				return err
+			}
+			if err := requireAllowedKeys(nested, member.keys, entryLabel+"."+member.name); err != nil {
+				return err
+			}
+		}
 	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
@@ -122,105 +219,247 @@ func validateViewInspectorRegistry(registry viewInspectorRegistry, label string)
 	if strings.TrimSpace(registry.Note) == "" {
 		return fmt.Errorf("%s.note is required", label)
 	}
-	vocabularies := map[string][]string{
-		"panels":                   registry.Vocabularies.Panels,
-		"route_kinds":              registry.Vocabularies.RouteKinds,
-		"route_owners":             registry.Vocabularies.RouteOwners,
-		"incident_roles":           registry.Vocabularies.IncidentRoles,
-		"disabled_conditions":      registry.Vocabularies.DisabledConditions,
-		"success_result_behaviors": registry.Vocabularies.SuccessResultBehaviors,
-		"failure_result_behaviors": registry.Vocabularies.FailureResultBehaviors,
-		"seed_source_kinds":        registry.Vocabularies.SeedSourceKinds,
+	vocabularies := []struct {
+		name   string
+		values []string
+	}{
+		{"panels", registry.Vocabularies.Panels},
+		{"route_kinds", registry.Vocabularies.RouteKinds},
+		{"route_owners", registry.Vocabularies.RouteOwners},
+		{"incident_roles", registry.Vocabularies.IncidentRoles},
+		{"disabled_conditions", registry.Vocabularies.DisabledConditions},
+		{"success_result_behaviors", registry.Vocabularies.SuccessResultBehaviors},
+		{"failure_result_behaviors", registry.Vocabularies.FailureResultBehaviors},
+		{"seed_source_kinds", registry.Vocabularies.SeedSourceKinds},
+		{"feature_key_prefixes", registry.Vocabularies.FeatureKeyPrefixes},
+		{"record_context_control_keys", registry.Vocabularies.RecordContextControls},
 	}
-	for name, values := range vocabularies {
-		if err := validateInspectorTokenList(values, label+".vocabularies."+name, false); err != nil {
+	for _, vocabulary := range vocabularies {
+		if err := validateInspectorTokenList(vocabulary.values, label+".vocabularies."+vocabulary.name, false); err != nil {
 			return err
 		}
 	}
-	if len(registry.ViewFeatureKeys) == 0 {
-		return fmt.Errorf("%s.view_feature_keys must not be empty", label)
+	if len(registry.Features) == 0 {
+		return fmt.Errorf("%s.features must not be empty", label)
 	}
-	for viewSchemaID, featureKeys := range registry.ViewFeatureKeys {
-		if !strings.HasPrefix(viewSchemaID, "cartulary.view.") || !isInspectorFeatureKey(viewSchemaID) {
-			return fmt.Errorf("%s.view_feature_keys contains invalid view_schema_id %s", label, viewSchemaID)
-		}
-		if err := validateInspectorTokenList(featureKeys, label+".view_feature_keys."+viewSchemaID, true); err != nil {
-			return err
-		}
-	}
-	if !registry.ResolutionPolicy.ExactPrecedesWildcard {
-		return fmt.Errorf("%s.resolution_policy.exact_precedes_wildcard must be true", label)
-	}
-	if err := validateInspectorTokenList(
-		registry.ResolutionPolicy.RecordPatchExcludedFeatureKeys,
-		label+".resolution_policy.record_patch_excluded_feature_keys",
-		true,
-	); err != nil {
-		return err
-	}
-	excluded := stringSet(registry.ResolutionPolicy.RecordPatchExcludedFeatureKeys...)
-	specializedKeys := map[string]struct{}{}
 	panels := stringSet(registry.Vocabularies.Panels...)
-	kinds := stringSet(registry.Vocabularies.RouteKinds...)
-	owners := stringSet(registry.Vocabularies.RouteOwners...)
 	roles := stringSet(registry.Vocabularies.IncidentRoles...)
 	disabled := stringSet(registry.Vocabularies.DisabledConditions...)
 	success := stringSet(registry.Vocabularies.SuccessResultBehaviors...)
 	failure := stringSet(registry.Vocabularies.FailureResultBehaviors...)
-	for index, feature := range registry.SpecializedFeatures {
-		featureLabel := fmt.Sprintf("%s.specialized_features[%d]", label, index+1)
-		identity := feature.ViewSchemaID + "\x00" + feature.FeatureGroupKey
-		if _, duplicate := specializedKeys[identity]; duplicate {
-			return fmt.Errorf("%s duplicates specialized feature %s for %s", featureLabel, feature.FeatureGroupKey, feature.ViewSchemaID)
+	prefixes := stringSet(registry.Vocabularies.FeatureKeyPrefixes...)
+	seenKeys := map[string]struct{}{}
+	for index, feature := range registry.Features {
+		featureLabel := fmt.Sprintf("%s.features[%d]", label, index+1)
+		key := feature.FeatureGroupKey
+		if !isInspectorFeatureKey(key) || !strings.Contains(key, ".") {
+			return fmt.Errorf("%s.feature_group_key must be a dotted lower-snake key, got %q", featureLabel, key)
 		}
-		specializedKeys[identity] = struct{}{}
-		keys, ok := registry.ViewFeatureKeys[feature.ViewSchemaID]
-		if !ok || !containsString(keys, feature.FeatureGroupKey) {
-			return fmt.Errorf("%s is absent from view_feature_keys", featureLabel)
+		if _, duplicate := seenKeys[key]; duplicate {
+			return fmt.Errorf("%s duplicates feature key %s; every key has exactly one row", featureLabel, key)
 		}
-		if !isInspectorFeatureKey(feature.ActionKey) {
-			return fmt.Errorf("%s.action_key must be a semantic action identity", featureLabel)
-		}
-		if _, ok := excluded[feature.FeatureGroupKey]; !ok {
-			return fmt.Errorf("%s must be excluded from record patch", featureLabel)
+		seenKeys[key] = struct{}{}
+		if _, ok := prefixes[strings.SplitN(key, ".", 2)[0]]; !ok {
+			return fmt.Errorf("%s.feature_group_key %s uses an undeclared owner prefix", featureLabel, key)
 		}
 		if _, ok := panels[feature.PanelID]; !ok {
 			return fmt.Errorf("%s.panel_id references unknown panel %s", featureLabel, feature.PanelID)
-		}
-		if _, ok := kinds[feature.RouteBindingKind]; !ok || feature.RouteBindingKind == "record_patch" {
-			return fmt.Errorf("%s.route_binding_kind must be a declared specialized kind", featureLabel)
-		}
-		if _, ok := owners[feature.RouteBindingOwner]; !ok || feature.RouteBindingOwner == "record_patch_route" {
-			return fmt.Errorf("%s.route_binding_owner must be a declared specialized owner", featureLabel)
 		}
 		if feature.MinimumIncidentRole != nil {
 			if _, ok := roles[*feature.MinimumIncidentRole]; !ok {
 				return fmt.Errorf("%s.minimum_incident_role references unknown role %s", featureLabel, *feature.MinimumIncidentRole)
 			}
 		}
-		if len(feature.SeedBindings) != 0 {
-			return fmt.Errorf("%s.seed_bindings must be empty", featureLabel)
-		}
 		if err := requireKnownStrings(feature.DisabledWhen, disabled, featureLabel+".disabled_when"); err != nil {
 			return err
 		}
+		if duplicate := firstDuplicate(feature.DisabledWhen); duplicate != "" {
+			return fmt.Errorf("%s.disabled_when contains duplicate token %s", featureLabel, duplicate)
+		}
 		if _, ok := success[feature.SuccessResultBehavior]; !ok {
-			return fmt.Errorf("%s.success_result_behavior is unknown", featureLabel)
+			return fmt.Errorf("%s.success_result_behavior references unknown behavior %s", featureLabel, feature.SuccessResultBehavior)
 		}
 		if _, ok := failure[feature.FailureResultBehavior]; !ok {
-			return fmt.Errorf("%s.failure_result_behavior is unknown", featureLabel)
+			return fmt.Errorf("%s.failure_result_behavior references unknown behavior %s", featureLabel, feature.FailureResultBehavior)
 		}
-	}
-	for featureKey := range excluded {
-		found := false
-		for _, feature := range registry.SpecializedFeatures {
-			if feature.FeatureGroupKey == featureKey {
-				found = true
-				break
+		if len(feature.Bindings) == 0 {
+			return fmt.Errorf("%s.bindings must not be empty", featureLabel)
+		}
+		seenViews := map[string]struct{}{}
+		for bindingIndex, binding := range feature.Bindings {
+			bindingLabel := fmt.Sprintf("%s.bindings[%d]", featureLabel, bindingIndex+1)
+			if len(binding.ViewSchemaIDs) == 0 {
+				return fmt.Errorf("%s.view_schema_ids must not be empty", bindingLabel)
+			}
+			for _, viewSchemaID := range binding.ViewSchemaIDs {
+				if !strings.HasPrefix(viewSchemaID, "cartulary.view.") || !isInspectorFeatureKey(viewSchemaID) {
+					return fmt.Errorf("%s.view_schema_ids contains invalid view_schema_id %s", bindingLabel, viewSchemaID)
+				}
+				if _, duplicate := seenViews[viewSchemaID]; duplicate {
+					return fmt.Errorf("%s names %s twice for %s; the surface sets of one key are disjoint", bindingLabel, viewSchemaID, key)
+				}
+				seenViews[viewSchemaID] = struct{}{}
+			}
+			if err := validateInspectorRegistryBinding(feature, binding, bindingLabel, registry); err != nil {
+				return err
 			}
 		}
-		if !found {
-			return fmt.Errorf("%s excludes %s from record patch without a specialized binding", label, featureKey)
+	}
+	return validateRecordContextEntries(registry, label)
+}
+
+// validateRecordContextEntries applies the Core 01 REQ-01-711 shape rules that
+// the registry can answer alone. The cross-checks against profile route
+// families and view schemas run with the contract family.
+func validateRecordContextEntries(registry viewInspectorRegistry, label string) error {
+	roles := stringSet(registry.Vocabularies.IncidentRoles...)
+	controls := stringSet(registry.Vocabularies.RecordContextControls...)
+	seen := map[string]struct{}{}
+	for index, entry := range registry.RecordContextEntries {
+		entryLabel := fmt.Sprintf("%s.record_context_entries[%d]", label, index+1)
+		if !isInspectorFeatureKey(entry.ProfileID) || strings.Contains(entry.ProfileID, ".") {
+			return fmt.Errorf("%s.profile_id must be a profile token, got %q", entryLabel, entry.ProfileID)
+		}
+		if !isInspectorFeatureKey(entry.EntryKey) || strings.Contains(entry.EntryKey, ".") {
+			return fmt.Errorf("%s.entry_key must be a lower-snake token, got %q", entryLabel, entry.EntryKey)
+		}
+		identity := entry.ProfileID + "\x00" + entry.EntryKey
+		if _, duplicate := seen[identity]; duplicate {
+			return fmt.Errorf("%s duplicates entry %s of profile %s", entryLabel, entry.EntryKey, entry.ProfileID)
+		}
+		seen[identity] = struct{}{}
+		if !strings.HasPrefix(entry.RouteFamily, "/api/v1/") {
+			return fmt.Errorf("%s.route_family must be a public route family", entryLabel)
+		}
+		if len(entry.SourceViewSchemaIDs) == 0 {
+			return fmt.Errorf("%s.source_view_schema_ids must not be empty", entryLabel)
+		}
+		if duplicate := firstDuplicate(entry.SourceViewSchemaIDs); duplicate != "" {
+			return fmt.Errorf("%s.source_view_schema_ids names %s twice", entryLabel, duplicate)
+		}
+		if strings.TrimSpace(entry.Label) == "" {
+			return fmt.Errorf("%s.label is required", entryLabel)
+		}
+		if len(entry.Seed) != 1 || entry.Seed["kind"] != "selected_record_id" {
+			return fmt.Errorf("%s.seed must be exactly the selected record id", entryLabel)
+		}
+		if len(entry.Destination) != 2 || entry.Destination["kind"] != "incident_control" {
+			return fmt.Errorf("%s.destination must be an incident control", entryLabel)
+		}
+		if _, ok := controls[entry.Destination["control_key"]]; !ok {
+			return fmt.Errorf("%s.destination.control_key %q is not a declared control", entryLabel, entry.Destination["control_key"])
+		}
+		if _, ok := roles[entry.MinimumIncidentRole]; !ok {
+			return fmt.Errorf("%s.minimum_incident_role references unknown role %s", entryLabel, entry.MinimumIncidentRole)
+		}
+		if entry.ClosedIncident != "available" && entry.ClosedIncident != "unavailable" {
+			return fmt.Errorf("%s.closed_incident must be available or unavailable", entryLabel)
+		}
+	}
+	return nil
+}
+
+// validateRecordContextEntryClosure ties each entry to a route family its
+// profile declares and to view schemas that exist. An Import entry applies to
+// exactly the Import view targets.
+func validateRecordContextEntryClosure(
+	registry viewInspectorRegistry,
+	discovered map[string]struct{},
+	routeFamilies map[string]map[string]struct{},
+	importTargets map[string]struct{},
+) error {
+	for _, entry := range registry.RecordContextEntries {
+		label := fmt.Sprintf("record-context entry %s/%s", entry.ProfileID, entry.EntryKey)
+		if _, ok := routeFamilies[entry.ProfileID][entry.RouteFamily]; !ok {
+			return fmt.Errorf("%s names route family %s, which profile %s does not declare", label, entry.RouteFamily, entry.ProfileID)
+		}
+		for _, viewSchemaID := range entry.SourceViewSchemaIDs {
+			if _, ok := discovered[viewSchemaID]; !ok {
+				return fmt.Errorf("%s names %s, which is not a discovered view schema", label, viewSchemaID)
+			}
+		}
+		if entry.ProfileID == "import" {
+			if len(entry.SourceViewSchemaIDs) != len(importTargets) {
+				return fmt.Errorf("%s must apply to exactly the %d Import view targets, got %d", label, len(importTargets), len(entry.SourceViewSchemaIDs))
+			}
+			for _, viewSchemaID := range entry.SourceViewSchemaIDs {
+				if _, ok := importTargets[viewSchemaID]; !ok {
+					return fmt.Errorf("%s names %s, which is not an Import view target", label, viewSchemaID)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validateInspectorRegistryBinding(
+	feature viewInspectorFeature,
+	binding viewInspectorBinding,
+	label string,
+	registry viewInspectorRegistry,
+) error {
+	route := binding.RouteBinding
+	kind, _ := route["kind"].(string)
+	owner, _ := route["owner"].(string)
+	if _, ok := stringSet(registry.Vocabularies.RouteKinds...)[kind]; !ok {
+		return fmt.Errorf("%s.route_binding.kind references unknown kind %s", label, kind)
+	}
+	if _, ok := stringSet(registry.Vocabularies.RouteOwners...)[owner]; !ok {
+		return fmt.Errorf("%s.route_binding.owner references unknown owner %s", label, owner)
+	}
+	actionKey, hasActionKey := route["action_key"].(string)
+	switch kind {
+	case "panel_read":
+		if hasActionKey {
+			return fmt.Errorf("%s.route_binding.action_key must be omitted for panel_read", label)
+		}
+		if feature.PanelID == "workflow" {
+			return fmt.Errorf("%s places a panel_read binding in the workflow panel; workflow carries commands only", label)
+		}
+	case "note_associations":
+		if !hasActionKey {
+			return fmt.Errorf("%s.route_binding.action_key is required for note_associations", label)
+		}
+	default:
+		if !hasActionKey || actionKey != feature.FeatureGroupKey {
+			return fmt.Errorf("%s.route_binding.action_key must equal the feature key %s", label, feature.FeatureGroupKey)
+		}
+	}
+	_, hasTarget := route["target_view_schema_id"]
+	needsTarget := kind == "view_row_create" || kind == "surface_pivot"
+	if needsTarget && !hasTarget {
+		return fmt.Errorf("%s.route_binding.target_view_schema_id is required for %s", label, kind)
+	}
+	if !needsTarget && hasTarget {
+		return fmt.Errorf("%s.route_binding.target_view_schema_id must be omitted for %s", label, kind)
+	}
+	seeds, err := objectArrayAllowEmpty(binding.SeedBindings, label+".seed_bindings")
+	if err != nil {
+		return err
+	}
+	sourceKinds := stringSet(registry.Vocabularies.SeedSourceKinds...)
+	for index, seed := range seeds {
+		source, _ := asObject(seed["source"], fmt.Sprintf("%s.seed_bindings[%d].source", label, index+1))
+		sourceKind, _ := source["kind"].(string)
+		if _, ok := sourceKinds[sourceKind]; !ok {
+			return fmt.Errorf("%s.seed_bindings[%d].source.kind references unknown kind %s", label, index+1, sourceKind)
+		}
+	}
+	switch kind {
+	case "surface_pivot":
+		if len(seeds) != 1 {
+			return fmt.Errorf("%s.seed_bindings must contain exactly one seed for surface_pivot", label)
+		}
+		if _, ok := seeds[0]["target_field_key"]; !ok {
+			return fmt.Errorf("%s.seed_bindings[1] must name a target_field_key for surface_pivot", label)
+		}
+		source, _ := asObject(seeds[0]["source"], label+".seed_bindings[1].source")
+		if sourceKind, _ := source["kind"].(string); sourceKind != "selected_record_id" && sourceKind != "selected_field_value" {
+			return fmt.Errorf("%s.seed_bindings[1].source.kind must be selected_record_id or selected_field_value for surface_pivot", label)
+		}
+	case "record_location":
+		if len(seeds) != 0 {
+			return fmt.Errorf("%s.seed_bindings must be empty for record_location", label)
 		}
 	}
 	return nil
@@ -247,17 +486,85 @@ func validateInspectorTokenList(values []string, label string, dotted bool) erro
 	return nil
 }
 
+// inspectorViewFacts are the facts of one view schema that another schema's
+// feature groups may refer to.
+type inspectorViewFacts struct {
+	fields      map[string]struct{}
+	filterable  map[string]struct{}
+	technical   map[string]struct{}
+	inputs      map[string]struct{}
+	hasWritable bool
+}
+
+func collectInspectorViewFacts(schema map[string]any) inspectorViewFacts {
+	facts := inspectorViewFacts{
+		fields:     map[string]struct{}{},
+		filterable: map[string]struct{}{},
+		technical:  map[string]struct{}{},
+		inputs:     map[string]struct{}{},
+	}
+	fields, _ := objectArrayAllowEmpty(schema["fields"], "fields")
+	for _, field := range fields {
+		if key, ok := field["field_key"].(string); ok {
+			facts.fields[key] = struct{}{}
+		}
+		if writable, _ := field["writable"].(bool); writable {
+			facts.hasWritable = true
+		}
+	}
+	for _, member := range []string{"filter_fields", "technical_fields"} {
+		values, _ := stringArray(schema[member], member, false)
+		for _, value := range values {
+			if member == "filter_fields" {
+				facts.filterable[value] = struct{}{}
+			} else {
+				facts.technical[value] = struct{}{}
+			}
+		}
+	}
+	predicates, _ := objectArrayAllowEmpty(schema["synthetic_filter_predicates"], "synthetic_filter_predicates")
+	for _, predicate := range predicates {
+		if key, ok := predicate["field_key"].(string); ok {
+			facts.filterable[key] = struct{}{}
+		}
+	}
+	inputs, _ := objectArrayAllowEmpty(schema["create_inputs"], "create_inputs")
+	for _, input := range inputs {
+		if key, ok := input["input_key"].(string); ok {
+			facts.inputs[key] = struct{}{}
+		}
+	}
+	return facts
+}
+
 func validateViewSchemasAgainstInspectorRegistry(
 	discovered map[string]map[string]any,
 	registry viewInspectorRegistry,
 ) error {
 	byID := map[string]map[string]any{}
+	facts := map[string]inspectorViewFacts{}
 	for path, schema := range discovered {
 		viewSchemaID, _ := requiredString(schema, "view_schema_id", path)
 		byID[viewSchemaID] = schema
+		facts[viewSchemaID] = collectInspectorViewFacts(schema)
 	}
-	if len(byID) != len(registry.ViewFeatureKeys) {
-		return fmt.Errorf("view Inspector registry contains %d view entries, expected %d", len(registry.ViewFeatureKeys), len(byID))
+	registered := map[string]struct{}{}
+	for _, feature := range registry.Features {
+		for _, binding := range feature.Bindings {
+			for _, viewSchemaID := range binding.ViewSchemaIDs {
+				registered[viewSchemaID] = struct{}{}
+			}
+		}
+	}
+	registeredIDs := make([]string, 0, len(registered))
+	for viewSchemaID := range registered {
+		registeredIDs = append(registeredIDs, viewSchemaID)
+	}
+	sort.Strings(registeredIDs)
+	for _, viewSchemaID := range registeredIDs {
+		if _, ok := byID[viewSchemaID]; !ok {
+			return fmt.Errorf("view Inspector registry names %s, which is not a discovered view schema", viewSchemaID)
+		}
 	}
 	viewIDs := make([]string, 0, len(byID))
 	for viewSchemaID := range byID {
@@ -265,56 +572,191 @@ func validateViewSchemasAgainstInspectorRegistry(
 	}
 	sort.Strings(viewIDs)
 	for _, viewSchemaID := range viewIDs {
-		schema := byID[viewSchemaID]
-		expected, ok := registry.ViewFeatureKeys[viewSchemaID]
-		if !ok {
+		if _, ok := registered[viewSchemaID]; !ok {
 			return fmt.Errorf("view Inspector registry missing %s", viewSchemaID)
 		}
-		config, _ := asObject(schema["inspector_config"], viewSchemaID+".inspector_config")
-		if err := validateInspectorConfigAgainstRegistry(config, viewSchemaID, expected, registry); err != nil {
+		config, _ := asObject(byID[viewSchemaID]["inspector_config"], viewSchemaID+".inspector_config")
+		if err := validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// expectedInspectorGroups materializes, in key-table order, the complete
+// feature groups the registry declares for one view. Labels are display hints
+// and stay with the view schema.
+func expectedInspectorGroups(registry viewInspectorRegistry, viewSchemaID string) []map[string]any {
+	groups := []map[string]any{}
+	for _, feature := range registry.Features {
+		for _, binding := range feature.Bindings {
+			if !containsString(binding.ViewSchemaIDs, viewSchemaID) {
+				continue
+			}
+			var role any
+			if feature.MinimumIncidentRole != nil {
+				role = *feature.MinimumIncidentRole
+			}
+			disabledWhen := make([]any, 0, len(feature.DisabledWhen))
+			for _, condition := range feature.DisabledWhen {
+				disabledWhen = append(disabledWhen, condition)
+			}
+			seedBindings := binding.SeedBindings
+			if seedBindings == nil {
+				seedBindings = []any{}
+			}
+			groups = append(groups, map[string]any{
+				"feature_group_key":       feature.FeatureGroupKey,
+				"panel_id":                feature.PanelID,
+				"minimum_incident_role":   role,
+				"mutates":                 feature.Mutates,
+				"requires_confirmation":   feature.RequiresConfirmation,
+				"route_binding":           binding.RouteBinding,
+				"seed_bindings":           seedBindings,
+				"disabled_when":           disabledWhen,
+				"success_result_behavior": feature.SuccessResultBehavior,
+				"failure_result_behavior": feature.FailureResultBehavior,
+			})
+		}
+	}
+	return groups
+}
+
+var inspectorGroupComparedMembers = []string{
+	"panel_id", "minimum_incident_role", "mutates", "requires_confirmation", "route_binding",
+	"seed_bindings", "disabled_when", "success_result_behavior", "failure_result_behavior",
+}
+
 func validateInspectorConfigAgainstRegistry(
 	config map[string]any,
 	viewSchemaID string,
-	expectedFeatureKeys []string,
 	registry viewInspectorRegistry,
+	facts map[string]inspectorViewFacts,
 ) error {
 	label := viewSchemaID + ".inspector_config"
 	panels := stringSet(registry.Vocabularies.Panels...)
 	panelRows, _ := objectArray(config["panels"], label+".panels")
+	declaredPanels := make([]string, 0, len(panelRows))
 	for index, panel := range panelRows {
 		panelID, _ := requiredString(panel, "panel_id", fmt.Sprintf("%s.panels[%d]", label, index+1))
 		if _, ok := panels[panelID]; !ok {
 			return fmt.Errorf("%s.panels[%d].panel_id references unknown panel %s", label, index+1, panelID)
 		}
+		declaredPanels = append(declaredPanels, panelID)
 	}
 	groups, _ := objectArrayAllowEmpty(config["feature_groups"], label+".feature_groups")
-	if len(groups) != len(expectedFeatureKeys) {
-		return fmt.Errorf("%s.feature_groups must contain exactly %d ordered feature groups, got %d", label, len(expectedFeatureKeys), len(groups))
-	}
-	specialized := map[string]viewInspectorSpecializedFeature{}
-	for _, feature := range registry.SpecializedFeatures {
-		if feature.ViewSchemaID == viewSchemaID {
-			specialized[feature.FeatureGroupKey] = feature
+	for index, group := range groups {
+		if err := validateInspectorGroupVocabulary(group, fmt.Sprintf("%s.feature_groups[%d]", label, index+1), registry); err != nil {
+			return err
 		}
+	}
+	expected := expectedInspectorGroups(registry, viewSchemaID)
+	registryKeys := map[string]struct{}{}
+	for _, feature := range registry.Features {
+		registryKeys[feature.FeatureGroupKey] = struct{}{}
+	}
+	expectedKeys := map[string]struct{}{}
+	for _, group := range expected {
+		expectedKeys[group["feature_group_key"].(string)] = struct{}{}
 	}
 	for index, group := range groups {
 		groupLabel := fmt.Sprintf("%s.feature_groups[%d]", label, index+1)
 		featureKey, _ := requiredString(group, "feature_group_key", groupLabel)
-		if featureKey != expectedFeatureKeys[index] {
-			return fmt.Errorf("%s.feature_group_key must be %s, got %s", groupLabel, expectedFeatureKeys[index], featureKey)
+		if _, ok := registryKeys[featureKey]; !ok {
+			return fmt.Errorf("%s.feature_group_key %s has no row in the Inspector registry", groupLabel, featureKey)
 		}
-		if err := validateInspectorGroupVocabulary(group, groupLabel, registry); err != nil {
-			return err
+		if _, ok := expectedKeys[featureKey]; !ok {
+			return fmt.Errorf("%s.feature_group_key %s is not declared for %s by the Inspector registry", groupLabel, featureKey, viewSchemaID)
 		}
-		if exact, ok := specialized[featureKey]; ok {
-			if err := validateSpecializedInspectorGroup(group, groupLabel, exact); err != nil {
-				return err
+	}
+	if len(groups) != len(expected) {
+		return fmt.Errorf("%s.feature_groups must contain exactly %d ordered feature groups, got %d", label, len(expected), len(groups))
+	}
+	for index, group := range groups {
+		groupLabel := fmt.Sprintf("%s.feature_groups[%d]", label, index+1)
+		featureKey, _ := requiredString(group, "feature_group_key", groupLabel)
+		want := expected[index]
+		if featureKey != want["feature_group_key"] {
+			return fmt.Errorf("%s.feature_group_key must be %s, got %s; groups follow key-table order", groupLabel, want["feature_group_key"], featureKey)
+		}
+		for _, member := range inspectorGroupComparedMembers {
+			if !sameCanonicalJSON(group[member], want[member]) {
+				return fmt.Errorf("%s.%s does not match the Inspector registry row for %s", groupLabel, member, featureKey)
+			}
+		}
+	}
+	return validateInspectorConfigStructure(groups, declaredPanels, viewSchemaID, facts)
+}
+
+// validateInspectorConfigStructure applies the Core 01 REQ-01-615 and
+// REQ-01-615a rules that depend on the view schemas themselves.
+func validateInspectorConfigStructure(
+	groups []map[string]any,
+	declaredPanels []string,
+	viewSchemaID string,
+	facts map[string]inspectorViewFacts,
+) error {
+	label := viewSchemaID + ".inspector_config"
+	keys := map[string]struct{}{}
+	for _, group := range groups {
+		key, _ := group["feature_group_key"].(string)
+		keys[key] = struct{}{}
+	}
+	for _, panelID := range declaredPanels {
+		if panelID == "workflow" {
+			continue
+		}
+		if _, ok := keys[panelID+".read"]; !ok {
+			return fmt.Errorf("%s declares panel %s without its %s.read feature group", label, panelID, panelID)
+		}
+	}
+	own := facts[viewSchemaID]
+	_, hasUpdate := keys["details.update"]
+	if own.hasWritable && !hasUpdate {
+		return fmt.Errorf("%s must carry details.update because the schema declares an existing-row writable field", label)
+	}
+	if !own.hasWritable && hasUpdate {
+		return fmt.Errorf("%s must not carry details.update because the schema declares no existing-row writable field", label)
+	}
+	for index, group := range groups {
+		groupLabel := fmt.Sprintf("%s.feature_groups[%d]", label, index+1)
+		route, _ := asObject(group["route_binding"], groupLabel+".route_binding")
+		kind, _ := route["kind"].(string)
+		seeds, _ := objectArrayAllowEmpty(group["seed_bindings"], groupLabel+".seed_bindings")
+		var target inspectorViewFacts
+		if targetID, ok := route["target_view_schema_id"].(string); ok {
+			found, known := facts[targetID]
+			if !known {
+				return fmt.Errorf("%s.route_binding.target_view_schema_id %s is not a discovered view schema", groupLabel, targetID)
+			}
+			target = found
+		}
+		for seedIndex, seed := range seeds {
+			seedLabel := fmt.Sprintf("%s.seed_bindings[%d]", groupLabel, seedIndex+1)
+			source, _ := asObject(seed["source"], seedLabel+".source")
+			if sourceField, ok := source["source_field_key"].(string); ok {
+				if _, declared := own.fields[sourceField]; !declared {
+					return fmt.Errorf("%s.source.source_field_key %s is not a field of %s", seedLabel, sourceField, viewSchemaID)
+				}
+			}
+			if inputKey, ok := seed["target_input_key"].(string); ok {
+				if _, declared := target.inputs[inputKey]; !declared {
+					return fmt.Errorf("%s.target_input_key %s is not a create input of the target schema", seedLabel, inputKey)
+				}
+				continue
+			}
+			fieldKey, _ := seed["target_field_key"].(string)
+			if kind == "surface_pivot" {
+				if _, technical := target.technical[fieldKey]; technical {
+					return fmt.Errorf("%s.target_field_key %s is a technical field and cannot seed a pivot", seedLabel, fieldKey)
+				}
+				if _, filterable := target.filterable[fieldKey]; !filterable {
+					return fmt.Errorf("%s.target_field_key %s is not filterable on the pivot target", seedLabel, fieldKey)
+				}
+				continue
+			}
+			if _, declared := target.fields[fieldKey]; !declared {
+				return fmt.Errorf("%s.target_field_key %s is not a field of the target schema", seedLabel, fieldKey)
 			}
 		}
 	}
@@ -360,68 +802,25 @@ func validateInspectorGroupVocabulary(group map[string]any, label string, regist
 		if _, ok := stringSet(registry.Vocabularies.SeedSourceKinds...)[kind]; !ok {
 			return fmt.Errorf("%s.seed_bindings[%d].source.kind references unknown kind %s", label, index+1, kind)
 		}
-		if kind == "selected_field_value" {
-			if _, err := requiredString(source, "source_field_key", fmt.Sprintf("%s.seed_bindings[%d].source", label, index+1)); err != nil {
-				return err
-			}
-		}
-		if kind == "literal" {
-			if _, ok := source["value"]; !ok {
-				return fmt.Errorf("%s.seed_bindings[%d].source.value is required for literal", label, index+1)
-			}
-		}
 	}
 	return nil
 }
 
-func validateSpecializedInspectorGroup(group map[string]any, label string, expected viewInspectorSpecializedFeature) error {
-	checks := map[string]string{
-		"panel_id":                expected.PanelID,
-		"success_result_behavior": expected.SuccessResultBehavior,
-		"failure_result_behavior": expected.FailureResultBehavior,
-	}
-	for key, want := range checks {
-		got, _ := requiredString(group, key, label)
-		if got != want {
-			return fmt.Errorf("%s.%s must be %s, got %s", label, key, want, got)
+func sameCanonicalJSON(left, right any) bool {
+	leftBytes, leftErr := json.Marshal(left)
+	rightBytes, rightErr := json.Marshal(right)
+	return leftErr == nil && rightErr == nil && string(leftBytes) == string(rightBytes)
+}
+
+func firstDuplicate(values []string) string {
+	seen := map[string]struct{}{}
+	for _, value := range values {
+		if _, duplicate := seen[value]; duplicate {
+			return value
 		}
+		seen[value] = struct{}{}
 	}
-	if got, _ := requiredBool(group, "mutates", label); got != expected.Mutates {
-		return fmt.Errorf("%s.mutates must be %t", label, expected.Mutates)
-	}
-	if got, _ := requiredBool(group, "requires_confirmation", label); got != expected.RequiresConfirmation {
-		return fmt.Errorf("%s.requires_confirmation must be %t", label, expected.RequiresConfirmation)
-	}
-	if expected.MinimumIncidentRole == nil {
-		if group["minimum_incident_role"] != nil {
-			return fmt.Errorf("%s.minimum_incident_role must be null", label)
-		}
-	} else if group["minimum_incident_role"] != *expected.MinimumIncidentRole {
-		return fmt.Errorf("%s.minimum_incident_role must be %s", label, *expected.MinimumIncidentRole)
-	}
-	route, _ := asObject(group["route_binding"], label+".route_binding")
-	for key, want := range map[string]string{
-		"kind":       expected.RouteBindingKind,
-		"owner":      expected.RouteBindingOwner,
-		"action_key": expected.ActionKey,
-	} {
-		got, _ := requiredString(route, key, label+".route_binding")
-		if got != want {
-			return fmt.Errorf("%s.route_binding.%s must be %s, got %s", label, key, want, got)
-		}
-	}
-	if _, present := route["target_view_schema_id"]; present {
-		return fmt.Errorf("%s.route_binding.target_view_schema_id must be omitted", label)
-	}
-	seedBindings, _ := objectArrayAllowEmpty(group["seed_bindings"], label+".seed_bindings")
-	if len(seedBindings) != 0 {
-		return fmt.Errorf("%s.seed_bindings must be empty", label)
-	}
-	disabled, _ := stringArray(group["disabled_when"], label+".disabled_when", false)
-	if strings.Join(disabled, "\x00") != strings.Join(expected.DisabledWhen, "\x00") {
-		return fmt.Errorf("%s.disabled_when does not match the specialized registry", label)
-	}
-	return nil
+	return ""
 }
 
 func containsString(values []string, want string) bool {

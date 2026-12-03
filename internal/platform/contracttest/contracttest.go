@@ -11,6 +11,7 @@ import (
 	contractextensions "github.com/JochiRaider/cartulary/internal/gen/contractextensions"
 	contractnetworkflow "github.com/JochiRaider/cartulary/internal/gen/contractnetworkflow"
 	contractopenapi "github.com/JochiRaider/cartulary/internal/gen/contractopenapi"
+	contractviewinspector "github.com/JochiRaider/cartulary/internal/gen/contractviewinspector"
 	contractviewschemas "github.com/JochiRaider/cartulary/internal/gen/contractviewschemas"
 	contractws "github.com/JochiRaider/cartulary/internal/gen/contractws"
 )
@@ -21,6 +22,9 @@ const (
 	ExtensionRegistryPath = "contracts/extensions/generated/profile-registry.json"
 	WSIndexPath           = "contracts/ws/index.schema.json"
 	ViewSchemaPrefix      = "contracts/view-schemas/"
+
+	// ViewInspectorRegistryPath is the Inspector feature-group key table.
+	ViewInspectorRegistryPath = "contracts/view-inspector/index.json"
 )
 
 type ErrorContract struct {
@@ -142,6 +146,9 @@ func contractArtifactJSON(path string) (string, bool) {
 		return artifact.JSON, ok
 	case strings.HasPrefix(path, "contracts/view-schemas/"):
 		artifact, ok := contractviewschemas.Index[path]
+		return artifact.JSON, ok
+	case strings.HasPrefix(path, "contracts/view-inspector/"):
+		artifact, ok := contractviewinspector.Index[path]
 		return artifact.JSON, ok
 	case strings.HasPrefix(path, "contracts/errors/"):
 		artifact, ok := contracterrors.Index[path]

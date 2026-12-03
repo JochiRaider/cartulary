@@ -24,10 +24,14 @@ Source-specific composition belongs in [features](../features/README.md) and
 | [inspectorCapabilityResolver.ts](inspectorCapabilityResolver.ts) | Resolves canonical inspector capabilities and supported record History actions. |
 | [useWorkbookInspectorCoordinator.test.tsx](useWorkbookInspectorCoordinator.test.tsx) | Direct tests for retargeting, lifecycle invalidation, action completion, idempotent close, and focus restoration. |
 | [useWorkbookInspectorCoordinator.ts](useWorkbookInspectorCoordinator.ts) | Schema-bound inspector lifecycle coordinator for explicit open/close, stable row subjects, ordered feature invalidation, action completion, and focus restoration ports. |
-| [WorkbookInspectorContextualActions.tsx](WorkbookInspectorContextualActions.tsx) | Renders admitted contextual inspector actions from canonical feature declarations. |
+| [WorkbookInspectorContextualActions.tsx](WorkbookInspectorContextualActions.tsx) | Renders admitted contextual inspector actions from canonical feature declarations, and the Workflow section in its four groups. |
 | [WorkbookInspectorDetails.tsx](WorkbookInspectorDetails.tsx) | Explicit editor attachments, focus and commands supplied by source owners. |
 | [WorkbookInspectorSavedDetails.tsx](WorkbookInspectorSavedDetails.tsx) | Independent saved-value reading in declared order with optional presentation slots. |
 | [WorkbookInspectorDeclaredPanelList.tsx](WorkbookInspectorDeclaredPanelList.tsx) | Renders declared inspector panels in their owner-defined order. |
+| [WorkbookInspectorRelatedRecordOpen.test.tsx](WorkbookInspectorRelatedRecordOpen.test.tsx) | Tests that a related record opens on the surface its own reference supplies, from Details and from items. |
+| [WorkbookInspectorRelatedRecordOpen.tsx](WorkbookInspectorRelatedRecordOpen.tsx) | The open-record command beside one related-record reference, shared by every Record panel. |
+| [WorkbookRecordContextEntries.node.test.ts](WorkbookRecordContextEntries.node.test.ts) | Tests record-context entry eligibility and its re-evaluation at activation. |
+| [WorkbookRecordContextEntries.ts](WorkbookRecordContextEntries.ts) | Eligible record-context entries from local availability, and the port the shell fills with their destination owners. |
 
 ## Related-record authoring
 

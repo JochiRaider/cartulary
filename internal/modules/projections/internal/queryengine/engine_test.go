@@ -1,10 +1,14 @@
 package queryengine
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
+	"github.com/google/uuid"
 )
 
 func TestCompileSurfaceOwnsExecutablePlanValidation(t *testing.T) {
@@ -108,4 +112,113 @@ func cloneSurface(surface Surface) Surface {
 	surface.Fields = append([]Field(nil), surface.Fields...)
 	surface.GroupingFields = append([]string(nil), surface.GroupingFields...)
 	return surface
+}
+
+// TestRelatedRecordFilterSQL checks the Core 01 REQ-01-709 predicate on every
+// surface that declares it: the operand is bound once, the link lookup is
+// driven from the operand, an inactive or merged operand matches nothing, and
+// each direct reference field of the surface is compared with the operand.
+func TestRelatedRecordFilterSQL(t *testing.T) {
+	const operand = "00000000-0000-4000-8000-000000000931"
+	incidentID := uuid.MustParse("00000000-0000-0000-0000-000000000930")
+	window := querypage.Window{Limit: 25}
+	sortByID := []viewschema.SortEntry{{FieldKey: "record_id", Direction: "asc"}}
+
+	requirePredicate := func(t *testing.T, sqlText string, args []any, references int) {
+		t.Helper()
+		bound := 0
+		position := 0
+		for index, arg := range args {
+			if arg == operand {
+				bound++
+				position = index + 1
+			}
+		}
+		if bound != 1 {
+			t.Fatalf("operand must be bound exactly once, got %d in %#v", bound, args)
+		}
+		// Compare without whitespace: fragment spacing is not part of the contract.
+		compact := func(text string) string { return strings.Join(strings.Fields(text), "") }
+		placeholder := fmt.Sprintf("$%d::uuid", position)
+		readable := sqlText
+		sqlText = compact(sqlText)
+		for _, want := range []string{
+			"FROM records operand",
+			"operand.record_id = " + placeholder,
+			"operand.deleted_at IS NULL",
+			"merged.host_state = 'merged'",
+			"merged.identity_state = 'merged'",
+			"rl.src_record_id = " + placeholder,
+			"rl.dst_record_id = " + placeholder,
+			"FROM active_record_links_v1 rl",
+		} {
+			if !strings.Contains(sqlText, compact(want)) {
+				t.Fatalf("related-record SQL lacks %q:\n%s", want, readable)
+			}
+		}
+		if got := strings.Count(sqlText, compact(")::text = "+placeholder+"::text")); got != references {
+			t.Fatalf("related-record SQL compares %d direct reference fields, want %d:\n%s", got, references, readable)
+		}
+		if referencesBaseTable(readable, "record_links") {
+			t.Fatalf("related-record SQL must read links through the active-link view:\n%s", readable)
+		}
+	}
+
+	plans := map[string]Surface{}
+	for _, group := range [][]Surface{TimelinePlans(), EvidencePlans(), AssessmentPlans(), TaskRequestPlans(), ArtifactPlans()} {
+		for _, plan := range group {
+			plans[plan.ViewSchemaID] = plan
+		}
+	}
+	declared := 0
+	for _, resource := range viewschema.ListPublicResources() {
+		for _, predicate := range resource.SyntheticFilterPredicates {
+			if !viewschema.IsRelatedRecordPredicate(predicate.FieldKey) {
+				continue
+			}
+			declared++
+			filter := viewschema.Filter{FieldKey: predicate.FieldKey, Op: "eq", Arg: map[string]any{"value": operand}}
+			query := viewschema.QueryMeta{Sort: sortByID, Filters: []viewschema.Filter{filter}}
+			schema, _ := viewschema.Lookup(resource.ViewSchemaID)
+			t.Run(resource.ViewSchemaID, func(t *testing.T) {
+				var sqlText sqlshape.Fragment
+				var args []any
+				var err error
+				references := len(schema.RelatedReferenceFields())
+				switch resource.ViewSchemaID {
+				case "cartulary.view.hosts.v1":
+					sqlText, args, err = buildHostQueryPageSQL(incidentID, query, window)
+				case "cartulary.view.identities.v1":
+					sqlText, args, err = buildIdentityQueryPageSQL(incidentID, query, window)
+				default:
+					plan, ok := plans[resource.ViewSchemaID]
+					if !ok {
+						t.Fatalf("no query plan for %s", resource.ViewSchemaID)
+					}
+					compiled, compileErr := CompileSurface(plan)
+					if compileErr != nil {
+						t.Fatalf("CompileSurface: %v", compileErr)
+					}
+					sqlText, args, err = BuildQueryPageSQL(incidentID, compiled, query, window)
+				}
+				if err != nil {
+					t.Fatalf("build page SQL: %v", err)
+				}
+				requirePredicate(t, sqlshape.Text(sqlText), args, references)
+			})
+		}
+	}
+	if declared == 0 {
+		t.Fatal("no view schema declares a related-record predicate")
+	}
+
+	t.Run("rejects another operator", func(t *testing.T) {
+		var builder sqlshape.Builder
+		args := []any{}
+		filter := viewschema.Filter{FieldKey: "timeline.related_record", Op: "contains_any", Arg: map[string]any{"values": []any{operand}}}
+		err := appendRelatedRecordFilter(&builder, &args, sqlshape.Literal("p.record_id"), sqlshape.Literal("p.incident_id"), nil, filter)
+		if err == nil || len(args) != 0 {
+			t.Fatalf("a non-eq related-record filter must fail before binding, got %v %#v", err, args)
+		}
+	})
 }

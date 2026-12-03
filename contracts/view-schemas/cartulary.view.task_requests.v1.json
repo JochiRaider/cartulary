@@ -77,7 +77,15 @@
     "task.external_ticket_ref",
     "task.no_owner"
   ],
-  "synthetic_filter_predicates": [],
+  "synthetic_filter_predicates": [
+    {
+      "field_key": "task.related_record",
+      "label": "Related record",
+      "filter_ops": [
+        "eq"
+      ]
+    }
+  ],
   "grouping_fields": [],
   "create_capable": true,
   "create_inputs": [],
@@ -141,6 +149,28 @@
         "failure_result_behavior": "show_same_shell_error_preserve_selection"
       },
       {
+        "feature_group_key": "details.update",
+        "panel_id": "details",
+        "label": "Update details",
+        "minimum_incident_role": "editor",
+        "mutates": true,
+        "requires_confirmation": false,
+        "route_binding": {
+          "kind": "record_patch",
+          "owner": "record_patch_route",
+          "action_key": "details.update"
+        },
+        "seed_bindings": [],
+        "disabled_when": [
+          "no_row_selected",
+          "incident_closed",
+          "authorization_lost",
+          "record_deleted"
+        ],
+        "success_result_behavior": "preserve_selected_row",
+        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
+      },
+      {
         "feature_group_key": "relationships.read",
         "panel_id": "relationships",
         "label": "Relationships Read",
@@ -157,6 +187,49 @@
         ],
         "success_result_behavior": "preserve_selected_row",
         "failure_result_behavior": "show_same_shell_error_preserve_selection"
+      },
+      {
+        "feature_group_key": "relationships.open_record",
+        "panel_id": "relationships",
+        "label": "Open related record",
+        "minimum_incident_role": null,
+        "mutates": false,
+        "requires_confirmation": false,
+        "route_binding": {
+          "kind": "record_location",
+          "owner": "view_locate_route",
+          "action_key": "relationships.open_record"
+        },
+        "seed_bindings": [],
+        "disabled_when": [
+          "no_row_selected",
+          "authorization_lost",
+          "pivot_target_unavailable"
+        ],
+        "success_result_behavior": "surface_pivot",
+        "failure_result_behavior": "show_same_shell_error_preserve_selection"
+      },
+      {
+        "feature_group_key": "task.requester_party.link",
+        "panel_id": "relationships",
+        "label": "Task Requester Party Link",
+        "minimum_incident_role": "editor",
+        "mutates": true,
+        "requires_confirmation": false,
+        "route_binding": {
+          "kind": "record_patch",
+          "owner": "record_patch_route",
+          "action_key": "task.requester_party.link"
+        },
+        "seed_bindings": [],
+        "disabled_when": [
+          "no_row_selected",
+          "incident_closed",
+          "authorization_lost",
+          "row_version_changed"
+        ],
+        "success_result_behavior": "preserve_selected_row",
+        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
       },
       {
         "feature_group_key": "evidence.read",
@@ -193,6 +266,29 @@
         ],
         "success_result_behavior": "preserve_selected_row",
         "failure_result_behavior": "show_same_shell_error_preserve_selection"
+      },
+      {
+        "feature_group_key": "history.rollback",
+        "panel_id": "history",
+        "label": "History Rollback",
+        "minimum_incident_role": "reviewer",
+        "mutates": true,
+        "requires_confirmation": true,
+        "route_binding": {
+          "kind": "record_action",
+          "owner": "record_rollback_route",
+          "action_key": "history.rollback"
+        },
+        "seed_bindings": [],
+        "disabled_when": [
+          "no_row_selected",
+          "incident_closed",
+          "authorization_lost",
+          "row_version_changed",
+          "rollback_target_unavailable"
+        ],
+        "success_result_behavior": "preserve_selected_row",
+        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
       },
       {
         "feature_group_key": "record.delete",
@@ -240,140 +336,6 @@
           "record_merged"
         ],
         "success_result_behavior": "retarget_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "history.rollback",
-        "panel_id": "history",
-        "label": "History Rollback",
-        "minimum_incident_role": "reviewer",
-        "mutates": true,
-        "requires_confirmation": true,
-        "route_binding": {
-          "kind": "record_action",
-          "owner": "record_rollback_route",
-          "action_key": "history.rollback"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost",
-          "row_version_changed",
-          "rollback_target_unavailable"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "task.links.manage",
-        "panel_id": "relationships",
-        "label": "Task Links Manage",
-        "minimum_incident_role": "editor",
-        "mutates": true,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "record_patch",
-          "owner": "record_patch_route",
-          "action_key": "task.links.manage"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost",
-          "row_version_changed"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "task.requester_party.link",
-        "panel_id": "relationships",
-        "label": "Task Requester Party Link",
-        "minimum_incident_role": "editor",
-        "mutates": true,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "record_patch",
-          "owner": "record_patch_route",
-          "action_key": "task.requester_party.link"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost",
-          "row_version_changed",
-          "party_text_unavailable"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "task.requester_party.clear",
-        "panel_id": "relationships",
-        "label": "Task Requester Party Clear",
-        "minimum_incident_role": "editor",
-        "mutates": true,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "record_patch",
-          "owner": "record_patch_route",
-          "action_key": "task.requester_party.clear"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost",
-          "row_version_changed"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "task.decision.link",
-        "panel_id": "workflow",
-        "label": "Task Decision Link",
-        "minimum_incident_role": "editor",
-        "mutates": true,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "record_patch",
-          "owner": "record_patch_route",
-          "action_key": "task.decision.link"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost",
-          "row_version_changed"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "task.decision.clear",
-        "panel_id": "workflow",
-        "label": "Task Decision Clear",
-        "minimum_incident_role": "editor",
-        "mutates": true,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "record_patch",
-          "owner": "record_patch_route",
-          "action_key": "task.decision.clear"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost",
-          "row_version_changed"
-        ],
-        "success_result_behavior": "preserve_selected_row",
         "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
       },
       {

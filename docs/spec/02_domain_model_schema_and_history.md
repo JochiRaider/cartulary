@@ -52,6 +52,16 @@ Inspector configuration is view-schema metadata. It is not incident source state
 Profiles: base
 Verified by: AC-453
 
+**REQ-02-272**
+A record-context entry under Core 01 REQ-01-711 is registry metadata. It is not incident source state, not a
+record family, not a typed link, not an artifact subtype, not a saved view, and
+not a workflow or inspector-state record. Opening an entry MUST NOT create,
+update, or delete any record, link, mention, observation, or history entry. Any
+later change is made by the destination owner through that owner's existing
+record families and route contracts.
+Profiles: base
+Verified by: AC-624
+
 ## 3. Record envelope contract
 
 **REQ-02-004**

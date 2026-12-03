@@ -86,8 +86,8 @@ func TestAssessmentsCreateAndProjection(t *testing.T) {
 		"kind": "collection_value_v1", "ordered": false,
 		"items": []any{
 			// REQ-01-333a labels in REQ-01-067 label order.
-			map[string]any{"item_ref": "record_ref:" + supportHostID.String(), "item_kind": "record_ref", "display_text": "Assessment support host", "linked_record_id": supportHostID.String()},
-			map[string]any{"item_ref": "record_ref:" + supportID.String(), "item_kind": "record_ref", "display_text": "record-support-source-row", "linked_record_id": supportID.String()},
+			map[string]any{"item_ref": "record_ref:" + supportHostID.String(), "item_kind": "record_ref", "display_text": "Assessment support host", "linked_record_id": supportHostID.String(), "view_schema_id": "cartulary.view.hosts.v1"},
+			map[string]any{"item_ref": "record_ref:" + supportID.String(), "item_kind": "record_ref", "display_text": "record-support-source-row", "linked_record_id": supportID.String(), "view_schema_id": "cartulary.view.timeline.v2"},
 		},
 	}
 	requireSupport := func(observation string, observedRow map[string]any) {

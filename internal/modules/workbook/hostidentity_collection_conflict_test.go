@@ -226,7 +226,15 @@ func requireEntityConflictCollection(t testing.TB, value any, alias bool, partie
 	var last [3]string
 	for index, raw := range items {
 		item, ok := raw.(map[string]any)
-		if !ok || len(item) != 4 {
+		// A Party reference also names its base surface; an alias has none.
+		wantMembers := 4
+		if !alias {
+			wantMembers = 5
+			if ok && item["view_schema_id"] != "cartulary.view.parties.v1" {
+				t.Fatalf("party item must name the Parties surface: %#v", item)
+			}
+		}
+		if !ok || len(item) != wantMembers {
 			t.Fatal("invalid typed collection item")
 		}
 		ref, refOK := item["item_ref"].(string)

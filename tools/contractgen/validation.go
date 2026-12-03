@@ -293,7 +293,91 @@ func validateContractFamily(root, familyDir string) error {
 	if err := validateViewSchemasAgainstInspectorRegistry(discovered, inspectorRegistry); err != nil {
 		return err
 	}
-	return nil
+	discoveredIDs := map[string]struct{}{}
+	for path, schema := range discovered {
+		id, _ := requiredString(schema, "view_schema_id", path)
+		discoveredIDs[id] = struct{}{}
+	}
+	routeFamilies, err := loadProfileRouteFamilies(root)
+	if err != nil {
+		return err
+	}
+	importTargets, err := loadImportViewTargets(root)
+	if err != nil {
+		return err
+	}
+	return validateRecordContextEntryClosure(inspectorRegistry, discoveredIDs, routeFamilies, importTargets)
+}
+
+// loadProfileRouteFamilies reads the route families each profile declares in
+// the authored Extensions owner fragments.
+func loadProfileRouteFamilies(root string) (map[string]map[string]struct{}, error) {
+	paths, err := filepath.Glob(filepath.Join(root, "contracts", "extensions", "fragments", "*.json"))
+	if err != nil {
+		return nil, fmt.Errorf("list extension owner fragments: %w", err)
+	}
+	sort.Strings(paths)
+	families := map[string]map[string]struct{}{}
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read extension owner fragment: %w", err)
+		}
+		value, err := decodeContract(raw)
+		if err != nil {
+			return nil, fmt.Errorf("decode %s: %w", filepath.Base(path), err)
+		}
+		fragment, err := asObject(value, filepath.Base(path))
+		if err != nil {
+			return nil, err
+		}
+		facts, _ := fragment["facts"].([]any)
+		for _, rawFact := range facts {
+			fact, ok := rawFact.(map[string]any)
+			if !ok || fact["fact_kind"] != "route_family" {
+				continue
+			}
+			profileID, _ := fact["profile_id"].(string)
+			family, _ := fact["route_family"].(string)
+			if profileID == "" || family == "" {
+				return nil, fmt.Errorf("%s declares an incomplete route_family fact", filepath.Base(path))
+			}
+			if families[profileID] == nil {
+				families[profileID] = map[string]struct{}{}
+			}
+			families[profileID][family] = struct{}{}
+		}
+	}
+	return families, nil
+}
+
+// loadImportViewTargets reads the view schemas the Import profile targets.
+func loadImportViewTargets(root string) (map[string]struct{}, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "contracts", "imports", "view-targets.v1.json"))
+	if err != nil {
+		return nil, fmt.Errorf("read Import view targets: %w", err)
+	}
+	value, err := decodeContract(raw)
+	if err != nil {
+		return nil, fmt.Errorf("decode Import view targets: %w", err)
+	}
+	document, err := asObject(value, "contracts/imports/view-targets.v1.json")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := objectArray(document["targets"], "contracts/imports/view-targets.v1.json.targets")
+	if err != nil {
+		return nil, err
+	}
+	targets := map[string]struct{}{}
+	for index, row := range rows {
+		id, err := requiredString(row, "target_view_schema_id", fmt.Sprintf("contracts/imports/view-targets.v1.json.targets[%d]", index+1))
+		if err != nil {
+			return nil, err
+		}
+		targets[id] = struct{}{}
+	}
+	return targets, nil
 }
 
 func validateViewSchemaIndexShape(value any, relativePath string) error {
@@ -582,8 +666,25 @@ func validateViewSchemaShape(value any, relativePath string) error {
 		if _, err := requiredString(predicate, "label", label); err != nil {
 			return err
 		}
-		if _, err := stringArray(predicate["filter_ops"], label+".filter_ops", true); err != nil {
+		filterOps, err := stringArray(predicate["filter_ops"], label+".filter_ops", true)
+		if err != nil {
 			return err
+		}
+		if strings.HasSuffix(fieldKey, relatedRecordPredicateSuffix) {
+			// Core 01 REQ-01-709: one predicate per schema, named for the
+			// schema's field-key prefix, filter-only, and eq-only.
+			prefix := strings.TrimSuffix(fieldKey, relatedRecordPredicateSuffix)
+			for declared := range fieldKeys {
+				if strings.SplitN(declared, ".", 2)[0] != prefix {
+					return fmt.Errorf("%s.field_key %s must use the schema field-key prefix", label, fieldKey)
+				}
+			}
+			if len(filterOps) != 1 || filterOps[0] != "eq" {
+				return fmt.Errorf("%s.filter_ops must be exactly [eq] for a related-record predicate", label)
+			}
+			if _, isField := fieldKeys[fieldKey]; isField {
+				return fmt.Errorf("%s.field_key %s must be filter-only and not a declared field", label, fieldKey)
+			}
 		}
 	}
 	return nil

@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 type NoteAssociationAccess interface {
@@ -89,21 +90,15 @@ func associationSemantics(kind NoteAssociationKind) (links.LinkType, []string) {
 	}
 }
 
+// associationView returns the base surface of a Note association counterpart.
+// A Note is the only Artifact subtype an association admits.
 func associationView(recordType string) string {
-	switch recordType {
-	case "artifact":
-		return NotesViewSchemaID
-	case "timeline_event":
-		return "cartulary.view.timeline.v2"
-	case "host":
-		return "cartulary.view.hosts.v1"
-	case "identity":
-		return "cartulary.view.identities.v1"
-	case "evidence":
-		return "cartulary.view.evidence.v1"
-	default:
-		return ""
+	artifactType := ""
+	if recordType == "artifact" {
+		artifactType = "note"
 	}
+	view, _ := viewschema.BaseSurfaceFor(recordType, artifactType)
+	return view
 }
 
 func (o *NoteAssociations) noteTx(ctx context.Context, tx pgx.Tx, incidentID, noteID uuid.UUID) (recordenvelope.Envelope, error) {

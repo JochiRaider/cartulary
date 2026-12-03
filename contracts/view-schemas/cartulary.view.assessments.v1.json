@@ -56,7 +56,15 @@
     "assessment.confidence_band",
     "assessment.assessed_at"
   ],
-  "synthetic_filter_predicates": [],
+  "synthetic_filter_predicates": [
+    {
+      "field_key": "assessment.related_record",
+      "label": "Related record",
+      "filter_ops": [
+        "eq"
+      ]
+    }
+  ],
   "grouping_fields": [],
   "create_capable": true,
   "create_inputs": [],
@@ -136,6 +144,27 @@
         "failure_result_behavior": "show_same_shell_error_preserve_selection"
       },
       {
+        "feature_group_key": "relationships.open_record",
+        "panel_id": "relationships",
+        "label": "Open related record",
+        "minimum_incident_role": null,
+        "mutates": false,
+        "requires_confirmation": false,
+        "route_binding": {
+          "kind": "record_location",
+          "owner": "view_locate_route",
+          "action_key": "relationships.open_record"
+        },
+        "seed_bindings": [],
+        "disabled_when": [
+          "no_row_selected",
+          "authorization_lost",
+          "pivot_target_unavailable"
+        ],
+        "success_result_behavior": "surface_pivot",
+        "failure_result_behavior": "show_same_shell_error_preserve_selection"
+      },
+      {
         "feature_group_key": "history.read",
         "panel_id": "history",
         "label": "History Read",
@@ -152,6 +181,29 @@
         ],
         "success_result_behavior": "preserve_selected_row",
         "failure_result_behavior": "show_same_shell_error_preserve_selection"
+      },
+      {
+        "feature_group_key": "history.rollback",
+        "panel_id": "history",
+        "label": "History Rollback",
+        "minimum_incident_role": "reviewer",
+        "mutates": true,
+        "requires_confirmation": true,
+        "route_binding": {
+          "kind": "record_action",
+          "owner": "record_rollback_route",
+          "action_key": "history.rollback"
+        },
+        "seed_bindings": [],
+        "disabled_when": [
+          "no_row_selected",
+          "incident_closed",
+          "authorization_lost",
+          "row_version_changed",
+          "rollback_target_unavailable"
+        ],
+        "success_result_behavior": "preserve_selected_row",
+        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
       },
       {
         "feature_group_key": "record.delete",
@@ -199,102 +251,6 @@
           "record_merged"
         ],
         "success_result_behavior": "retarget_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "history.rollback",
-        "panel_id": "history",
-        "label": "History Rollback",
-        "minimum_incident_role": "reviewer",
-        "mutates": true,
-        "requires_confirmation": true,
-        "route_binding": {
-          "kind": "record_action",
-          "owner": "record_rollback_route",
-          "action_key": "history.rollback"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost",
-          "row_version_changed",
-          "rollback_target_unavailable"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
-      },
-      {
-        "feature_group_key": "assessment.subject_pivot",
-        "panel_id": "workflow",
-        "label": "Assessment Subject Pivot",
-        "minimum_incident_role": null,
-        "mutates": false,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "panel_read",
-          "owner": "current_row_projection"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_preserve_selection"
-      },
-      {
-        "feature_group_key": "assessment.prior_history",
-        "panel_id": "workflow",
-        "label": "Assessment Prior History",
-        "minimum_incident_role": null,
-        "mutates": false,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "panel_read",
-          "owner": "current_row_projection"
-        },
-        "seed_bindings": [],
-        "disabled_when": [
-          "no_row_selected"
-        ],
-        "success_result_behavior": "preserve_selected_row",
-        "failure_result_behavior": "show_same_shell_error_preserve_selection"
-      },
-      {
-        "feature_group_key": "create_related.assessment",
-        "panel_id": "workflow",
-        "label": "Create assessment",
-        "minimum_incident_role": "editor",
-        "mutates": true,
-        "requires_confirmation": false,
-        "route_binding": {
-          "kind": "view_row_create",
-          "owner": "view_row_create_route",
-          "target_view_schema_id": "cartulary.view.assessments.v1",
-          "action_key": "create_related.assessment"
-        },
-        "seed_bindings": [
-          {
-            "target_field_key": "assessment.subject_ref",
-            "source": {
-              "kind": "selected_field_value",
-              "source_field_key": "assessment.subject_ref"
-            }
-          },
-          {
-            "target_field_key": "assessment.subject_type",
-            "source": {
-              "kind": "selected_field_value",
-              "source_field_key": "assessment.subject_type"
-            }
-          }
-        ],
-        "disabled_when": [
-          "no_row_selected",
-          "incident_closed",
-          "authorization_lost"
-        ],
-        "success_result_behavior": "preserve_selected_row",
         "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
       },
       {
@@ -354,6 +310,73 @@
         ],
         "success_result_behavior": "preserve_selected_row",
         "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
+      },
+      {
+        "feature_group_key": "create_related.assessment",
+        "panel_id": "workflow",
+        "label": "Create assessment",
+        "minimum_incident_role": "editor",
+        "mutates": true,
+        "requires_confirmation": false,
+        "route_binding": {
+          "kind": "view_row_create",
+          "owner": "view_row_create_route",
+          "target_view_schema_id": "cartulary.view.assessments.v1",
+          "action_key": "create_related.assessment"
+        },
+        "seed_bindings": [
+          {
+            "target_field_key": "assessment.subject_ref",
+            "source": {
+              "kind": "selected_field_value",
+              "source_field_key": "assessment.subject_ref"
+            }
+          },
+          {
+            "target_field_key": "assessment.subject_type",
+            "source": {
+              "kind": "selected_field_value",
+              "source_field_key": "assessment.subject_type"
+            }
+          }
+        ],
+        "disabled_when": [
+          "no_row_selected",
+          "incident_closed",
+          "authorization_lost"
+        ],
+        "success_result_behavior": "preserve_selected_row",
+        "failure_result_behavior": "show_same_shell_error_invalidate_pending_action"
+      },
+      {
+        "feature_group_key": "assessment.prior_history",
+        "panel_id": "workflow",
+        "label": "Assessment Prior History",
+        "minimum_incident_role": null,
+        "mutates": false,
+        "requires_confirmation": false,
+        "route_binding": {
+          "kind": "surface_pivot",
+          "owner": "view_query_route",
+          "target_view_schema_id": "cartulary.view.assessments.v1",
+          "action_key": "assessment.prior_history"
+        },
+        "seed_bindings": [
+          {
+            "target_field_key": "assessment.related_record",
+            "source": {
+              "kind": "selected_field_value",
+              "source_field_key": "assessment.subject_ref"
+            }
+          }
+        ],
+        "disabled_when": [
+          "no_row_selected",
+          "authorization_lost",
+          "pivot_target_unavailable"
+        ],
+        "success_result_behavior": "surface_pivot",
+        "failure_result_behavior": "show_same_shell_error_preserve_selection"
       }
     ]
   },

@@ -12,6 +12,7 @@ import {
   projectWorkbookQueryEntries,
   queryEntryCapacity,
   type WorkbookQueryEntryDescriptor,
+  type WorkbookRelatedSubjectLabel,
 } from "./workbookViewBarWorkingSet";
 
 export const workbookOrderedSortLimit = 8;
@@ -79,6 +80,7 @@ export function projectWorkbookRequestedFilterChanges(
   contract: ViewContract,
   accepted: readonly WorkbookFilter[],
   requested: readonly WorkbookFilter[],
+  subjectLabel?: WorkbookRelatedSubjectLabel,
 ): readonly WorkbookRequestedFilterChange[] {
   const acceptedByField = new Map(
     accepted.map((filter) => [filter.fieldKey, filter]),
@@ -87,11 +89,11 @@ export function projectWorkbookRequestedFilterChanges(
     requested.map((filter) => [filter.fieldKey, filter]),
   );
   const labels = new Map(
-    projectWorkbookQueryEntries(contract, {
-      filters: [...accepted, ...requested],
-      groupBy: null,
-      sort: [],
-    })
+    projectWorkbookQueryEntries(
+      contract,
+      { filters: [...accepted, ...requested], groupBy: null, sort: [] },
+      subjectLabel,
+    )
       .filter((entry) => entry.identity.kind === "filter")
       .map((entry) => [entry.identity.fieldKey, entry.detail]),
   );
@@ -223,13 +225,16 @@ export function projectWorkbookGridQueryControls({
   contract,
   layoutState,
   queryState,
+  subjectLabel,
 }: {
   readonly chromeMode: WorkbookChromeMode;
   readonly contract: ViewContract;
   readonly layoutState: WorkbookResolvedLayoutState;
   readonly queryState: WorkbookQueryState;
+  /** Names the subject of a related-record filter, when the session holds it. */
+  readonly subjectLabel?: WorkbookRelatedSubjectLabel | undefined;
 }): WorkbookGridQueryControlProjection {
-  const chips = projectQueryChips(contract, queryState);
+  const chips = projectQueryChips(contract, queryState, subjectLabel);
   const visibleChipCapacity = queryEntryCapacity(chromeMode);
   const selectedSortFields = new Set(
     queryState.sort.map((entry) => entry.fieldKey),
@@ -415,17 +420,20 @@ export function reduceWorkbookGridControlsTransientState(
 function projectQueryChips(
   contract: ViewContract,
   queryState: WorkbookQueryState,
+  subjectLabel: WorkbookRelatedSubjectLabel | undefined,
 ): readonly WorkbookQueryChip[] {
-  return projectWorkbookQueryEntries(contract, queryState).map((entry) => ({
-    ...entry,
-    label: `${entry.token} ${entry.detail}`,
-    removeCommand:
-      entry.identity.kind === "group"
-        ? { kind: "group_set", fieldKey: null }
-        : entry.identity.kind === "sort"
-          ? { kind: "sort_remove", fieldKey: entry.identity.fieldKey }
-          : { kind: "filter_remove", fieldKey: entry.identity.fieldKey },
-  }));
+  return projectWorkbookQueryEntries(contract, queryState, subjectLabel).map(
+    (entry) => ({
+      ...entry,
+      label: `${entry.token} ${entry.detail}`,
+      removeCommand:
+        entry.identity.kind === "group"
+          ? { kind: "group_set", fieldKey: null }
+          : entry.identity.kind === "sort"
+            ? { kind: "sort_remove", fieldKey: entry.identity.fieldKey }
+            : { kind: "filter_remove", fieldKey: entry.identity.fieldKey },
+    }),
+  );
 }
 
 function projectColumns(

@@ -465,4 +465,6 @@ func removeResolutionMetadata(item map[string]any, removeResolvedID bool) {
 	delete(item, "provenance")
 	delete(item, "confidence")
 	delete(item, "matched_alias_text")
+	// A preview item names no base surface: the surface follows resolution.
+	delete(item, "view_schema_id")
 }

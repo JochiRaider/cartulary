@@ -1953,8 +1953,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.view_inspector_registry.v1",
-      "path": "tools/schemas/cartulary.view_inspector_registry.v1.schema.json",
+      "schema_id": "cartulary.view_inspector_registry.v2",
+      "path": "tools/schemas/cartulary.view_inspector_registry.v2.schema.json",
       "classification": "owner_input",
       "producer": "view Inspector contract owner",
       "validation": "harness.json_shape_check"

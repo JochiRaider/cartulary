@@ -3,6 +3,10 @@ import {
   relationshipItemsTestId,
   timelineInspectorSectionTestId,
 } from "@cartulary/ui-contracts";
+import {
+  requireViewContract,
+  timelineViewSchemaId,
+} from "@cartulary/view-contracts";
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import {
   WorkbookRelationshipChip,
@@ -10,6 +14,7 @@ import {
 } from "../../components/WorkbookRelationshipChip";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import { WorkbookInspectorFeedbackView } from "../../inspector/presentation/WorkbookInspectorFeedback";
+import { WorkbookInspectorRelatedRecordOpen } from "../../inspector/WorkbookInspectorRelatedRecordOpen";
 import type { WorkbookInspectorFeedback } from "../../inspector/workbookInspectorErrorModel";
 import { relationshipChipAccessibleName } from "../../models/workbookRelationshipChip";
 import type { TimelineInspectorElementRegistry } from "../focus/timelineInspectorElementRegistry";
@@ -23,6 +28,9 @@ import {
   type TimelineMentionActions,
 } from "./TimelineMentionActionControls";
 import { inspectorSectionStyle } from "./TimelineWorkbookStyles";
+
+const inspectorConfig =
+  requireViewContract(timelineViewSchemaId).inspectorConfig;
 
 type TimelineMentionsPanelProps = {
   readonly sourceRecordId: string | null;
@@ -75,6 +83,19 @@ export function TimelineMentionsPanel({
           })}
         />
       </details>
+      {selectedMention.status === "resolved" &&
+      selectedMention.resolvedRecordId ? (
+        <WorkbookInspectorRelatedRecordOpen
+          config={inspectorConfig}
+          target={{
+            recordId: selectedMention.resolvedRecordId,
+            label:
+              entityIndex[selectedMention.resolvedRecordId]?.label ??
+              (selectedMention.displayText || selectedMention.rawText),
+            viewSchemaId: selectedMention.targetViewSchemaId ?? null,
+          }}
+        />
+      ) : null}
       <TimelineMentionActionControls
         key={`${selectedMention.rowRecordId}:${selectedMention.fieldKey}:${selectedMention.itemRef}`}
         actions={actions}

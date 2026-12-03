@@ -57,6 +57,8 @@ record facade without owning that source decision.
 | [ObservationTargetPicker.tsx](ObservationTargetPicker.tsx) | Paged Indicator target selection for Observation transitions. |
 | [reconcileObservationReceipt.ts](reconcileObservationReceipt.ts) | Reconciles Observation receipts with source, previous target, and new target materialization. |
 | [useObservationTargetNames.ts](useObservationTargetNames.ts) | Loads display names for Observation targets without changing their stable identities. |
+| [useRecordObservationSource.test.tsx](useRecordObservationSource.test.tsx) | Tests that an ordinary record's committed text is a source only while it holds no unfinished edit. |
+| [useRecordObservationSource.ts](useRecordObservationSource.ts) | Committed text of one Notes or Evidence record as an Observation source. |
 | [WorkbookObservationOwner.node.test.ts](WorkbookObservationOwner.node.test.ts) | Tests Observation admission, shell-recovery retention, exact replay, and account retirement. |
 | [WorkbookObservationOwner.ts](WorkbookObservationOwner.ts) | Observation capture and transition ownership with source coordination, replay, and reconciliation. |
 | [WorkbookObservationRecovery.tsx](WorkbookObservationRecovery.tsx) | Retained Observation operation replay and reconciliation recovery controls. |

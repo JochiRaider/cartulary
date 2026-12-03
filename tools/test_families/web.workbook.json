@@ -1235,9 +1235,11 @@
       "selector": {
         "file": "apps/web/src/workbook/inspector/inspectorCapabilityResolver.node.test.ts",
         "titles": [
-          "inspector capability resolver admits all 17 schemas and 247 exact tuples as canonical objects",
+          "inspector capability resolver admits every declared feature group as its canonical object",
           "inspector capability resolver admits label-only variants but returns the canonical projected feature",
-          "inspector capability resolver classifies exactly 37 create, 4 Note, 4 Indicator, 51 history, 1 Decision action, 2 Timeline actions, and 148 non-contextual features",
+          "inspector capability resolver admits ordinary Details submission only through the declared details.update binding",
+          "inspector capability resolver classifies every contextual and history binding by its declared route",
+          "inspector capability resolver derives each command family from the binding and its panel, never from a label",
           "inspector capability resolver isolates additive, altered, and duplicate addressed tuples without losing siblings",
           "inspector capability resolver omits a canonically declared future confirmed capability"
         ],
@@ -2175,6 +2177,7 @@
         "titles": [
           "Generic inspector reference summary keeps declared order, collection values, and unavailable projections distinct in normal and Evidence summaries",
           "Generic inspector reference summary keeps truthful no-field messages and non-authoring viewer actions",
+          "Generic inspector reference summary opens each related record on the surface its own reference supplies, with no chooser",
           "Generic inspector reference summary reads accepted direct Party values and opens only the selected ordinary field"
         ],
         "project_id": "browser-unit"
@@ -2511,7 +2514,8 @@
           "workbookGridQueryControls rejects a ninth or duplicate sort and recovers admission after removal",
           "workbookGridQueryControls rejects impossible date equality and reversed date ranges",
           "workbookGridQueryControls resets the pure presentation seam when its semantic subject changes",
-          "workbookGridQueryControls scopes transient drafts to a subject and closes stale panels"
+          "workbookGridQueryControls scopes transient drafts to a subject and closes stale panels",
+          "workbookGridQueryControls words a related-record filter as records related to its subject on every surface that declares it"
         ],
         "project_id": "node-unit"
       },
@@ -3743,8 +3747,12 @@
         "file": "apps/web/src/workbook/inspector/WorkbookInspectorDeclaredPanelList.test.tsx",
         "titles": [
           "Declared inspector panels conceals inaccessible content and limits a deleted subject to history",
+          "Declared inspector panels offers an eligible record-context entry last, reads nothing to render it, and hands the record off once activated",
+          "Declared inspector panels presents Workflow in the declared groups, with a heading only when two groups hold a row",
           "Declared inspector panels preserves declared order and forwards semantic focus and refs without owning data reads",
-          "Declared inspector panels requires explicit owner models and a matching creation attachment"
+          "Declared inspector panels requires explicit owner models and a matching creation attachment",
+          "Declared inspector panels sends a surface pivot to the workbench with its seeded filter and disables it without a destination",
+          "Declared inspector panels shows the owner's state editor first and only on a surface that declares the state patch"
         ],
         "project_id": "browser-unit"
       },
@@ -3873,7 +3881,8 @@
           "opens with saved values and submits only explicitly while Escape retains unfinished text",
           "preserves unfinished Entity text through same-record query replacement",
           "retains Entity field authoring for explicit return to its original field",
-          "retains independent assignment add and remove drafts and dispatches the selected entity field"
+          "retains independent assignment add and remove drafts and dispatches the selected entity field",
+          "starts an assessment draft seeded only with the selected host and keeps the host selected"
         ],
         "project_id": "browser-unit"
       },
@@ -5117,6 +5126,63 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.record_context_entry_eligibility_8e5ed65b14",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/inspector/WorkbookRecordContextEntries.node.test.ts",
+        "titles": [
+          "record-context entry eligibility admits every registered entry for a claimed, supported profile and asks only local availability",
+          "record-context entry eligibility applies each entry's closed-incident rule",
+          "record-context entry eligibility omits an entry whose profile route, caller role, or destination is unavailable",
+          "record-context entry eligibility re-evaluates eligibility at activation and hands the selected record to the destination"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.workbook.regression.record_observation_source_d5cd15f599",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/features/indicators/useRecordObservationSource.test.tsx",
+        "titles": [
+          "record observation source is ready only for the committed row, with no unfinished edit and no newer known version",
+          "record observation source notifies when either the draft store or the patch owner changes",
+          "record observation source offers exactly the committed text fields the observation model admits for Notes and Evidence"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.recovery_navigation",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -5282,6 +5348,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.related_record_open_control_f7eb81765d",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/inspector/WorkbookInspectorRelatedRecordOpen.test.tsx",
+        "titles": [
+          "related-record opening offers the command beside every reference field that Details presents",
+          "related-record opening opens a related record on its own surface, with and without the Record destination, and reads nothing first",
+          "related-record opening takes each related record's surface from its own reference and never from a label or a guess"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.saved_view_independent_reads",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -5386,7 +5480,9 @@
           "navigation completion requires current presentation and cancellation fences accepted destinations",
           "session working set and return trail bounds semantic origins and consumes Return only after acceptance, without a bounce entry",
           "session working set and return trail coalesces identical pivots, cancels obsolete reads, and pushes only successful changed origins",
-          "session working set and return trail detects duplicates before capacity, preserves insertion order, and never evicts pins"
+          "session working set and return trail detects duplicates before capacity, preserves insertion order, and never evicts pins",
+          "session working set and return trail records a hand-off origin once per origin and only while readable",
+          "session working set and return trail remembers pivot subject labels only while readable, bounded, and forgets them with the session"
         ],
         "project_id": "node-unit"
       },
@@ -5564,7 +5660,6 @@
           "Workbook Inspector presentation presents deterministic copy for incident_closed",
           "Workbook Inspector presentation presents deterministic copy for merge_target_unavailable",
           "Workbook Inspector presentation presents deterministic copy for no_row_selected",
-          "Workbook Inspector presentation presents deterministic copy for party_text_unavailable",
           "Workbook Inspector presentation presents deterministic copy for pivot_target_unavailable",
           "Workbook Inspector presentation presents deterministic copy for record_deleted",
           "Workbook Inspector presentation presents deterministic copy for record_merged",
@@ -7763,14 +7858,18 @@
           "navigation selects the accepted record through its owner before inspection, and ignores cancelled focus",
           "operational saved-view Return failure offers retry without unavailable fallback",
           "successor saved-view navigation survives predecessor cleanup",
+          "workbench navigation admission anchors a Record-originated origin on the selected record and names only the filter that record seeds",
           "workbench navigation admission keeps an outside-query origin until an explicit base locator succeeds",
           "workbench navigation admission keeps ordinary surface entry with its existing read and recovery owner",
+          "workbench navigation admission opens a surface pivot under its seeded query through one staged read and one Return origin",
           "workbench navigation admission opens record pins with defaults and preserves pins after operational failure",
           "workbench navigation admission preserves the origin when the locator is unsupported without querying pages",
+          "workbench navigation admission pushes one Return origin for a hand-off that opened and none for one that did not",
           "workbench navigation admission refuses observations older than owner evidence and conceals uncertain authority",
           "workbench navigation admission restores captured Return configuration against a freshly authorized changed saved view",
           "workbench navigation admission retains Return on failed or cancelled reads and uses an explicit base fallback",
           "workbench navigation admission retains origin while location is pending and rejects late cancelled attachment",
+          "workbench navigation admission retains the origin when a surface pivot read is rejected",
           "workbench navigation reconciles a superseded inspector request until committed attachment and fences cancellation"
         ],
         "project_id": "browser-unit"

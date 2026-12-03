@@ -17,6 +17,79 @@ discoverable under Core 01; concealment follows read authority, not editability.
 These choices retire Timeline inspector scalar blur-save without adding a
 compatibility mode, public route, or durable draft guarantee.
 
+## Inspector connection rationale
+
+This section explains the inspector connection and record-context entry
+amendments adopted on 2026-12-02 in Core 00 through Core 04. It adds no
+requirement.
+
+The inspector is the row-context entry point for work that sits on top of rough
+capture, so the amendment adds connections rather than surface area. The five
+panels stay closed. R04 and R05 place deep structure, provenance, history and
+conflict work in an adjacent inspector and treat routine modal forms as an
+anti-pattern, while warning that always-on context clutters a dense grid. A
+sixth panel would spend the 420-pixel dock on navigation that Workflow commands
+already provide.
+
+Pivots use one related-record predicate per target surface instead of a filter
+per relationship field. No pivot target lists a relationship field as
+filterable today, so every declared pivot was unexecutable. One predicate has
+one meaning on every surface and is direction-agnostic across typed links and
+reference fields. Per-field filters would have added a dozen field-specific
+semantics for the same analyst question, "what is connected to this record".
+For the same reason a pivot is named for its target surface only. A pivot
+named for a role, such as a party's use as requester, would promise a narrower
+result than the predicate returns.
+
+A pivot names exactly one target surface. Sets that span several surfaces, such
+as a note's source records, are therefore opened item by item through the
+existing record locator instead of through a pivot that would have to pick one
+surface or invent a mixed-type view.
+
+The registry keeps a key only for a distinct behavior: its own route or route
+action, a specialised multi-step flow, or navigation. About fifty registered
+groups named one ordinary field edit each, and the client already performs
+those edits through one Details path. They are removed, and one binding per
+hosting panel stands for ordinary editing. Seven more groups were reads of one
+field that Details already shows; they are removed too. Handoff and Status
+Review therefore show their open tasks, decisions, and risks as fields of the
+row. A related-record pivot from those rows would also return records linked
+for other reasons, which would misstate a checkpoint. R02 places cross-row
+awareness in saved views, which remain the live queue.
+
+Every key has one complete binding, with no wildcard family and no default to
+inherit. Families let seventeen keys ship with no defining row. Three keys
+keep named variants, because their read owner or seed really differs by
+surface, and a variant may differ in nothing else.
+
+Profile-owned workflows are reached by hand-off, not hosted in the inspector.
+R01 and R03 show comparable tools launching row-level work from the row itself
+and losing coherence when launch points scatter across the window. They also
+show heavy derived views, such as graphs, reports and framework summaries, as
+case-scoped surfaces that a row only seeds. Hosting profile UI inside Record
+would add a hidden sub-workspace, which Core 01 already forbids. A hand-off
+keeps the profile's own authorization, state and failure handling in one place.
+
+Record-context entries live outside `inspector_config_v1` so that claiming a
+profile never changes Base discovery. They are omitted, not disabled, when
+unavailable, which keeps an unclaimed profile invisible. The registry is
+Core-owned and binds each row to a route family the profile already declares.
+A contribution kind in the Extensions subsystem would have changed every
+profile's backup binding digest to describe one button. The seed is the
+selected record identifier and stays inside the application origin. Only the
+Import source entry is defined. A Network Flow entry is deferred: its
+workspace has no row view that a record could seed.
+R01 and R03 document record-launched lookups that send indicator values to
+third parties and store keys in shared files; the amendment keeps that class of
+integration prohibited.
+
+The grid-library reports support keeping heavy interaction outside cells. R08
+describes rich in-cell React UI as working against the grid engine. R09 shows
+that replacing a row object closes an open editor and that an outside pointer
+press commits it, so inspector refresh must not churn grid rows. No report
+covers docking, narrow viewports or focus return between grid and panel; those
+rules rest on `docs/design.md` §7.
+
 ## 1. Executive summary
 
 I recommend a **modular monolith**: a browser-based workbook UI backed by **Postgres as the source of truth** and **S3-compatible object storage** for binary evidence, packaged for three-container deployment in the smallest useful form. The core design thesis is that the spreadsheet metaphor should survive **at the view layer**, not at the storage layer: analysts work in sheet-like grids, while the system stores normalized records, typed relationships, revisions, versioned reference packs, and evidence metadata underneath. Built-in sheets should remain intentionally few, with additional tabs expressed as saved or system views over the same projections rather than new storage silos. The key mechanism is **capture first, structure later**: a timeline row can be created with partial facts and unresolved host/account strings, and those rough tokens are preserved as first-class records until another analyst resolves them into canonical hosts and identities. That preserves the low-friction spreadsheet feel without collapsing into an uncontrolled spreadsheet. The system justifies replacing Excel by adding capabilities spreadsheets handle badly: **explicit links across events/entities/evidence, reliable search/correlation, attributed edits, revision history, rollback, binary evidence attachment, and self-contained report/export snapshots**. Reports and presentation artifacts should be generated from immutable incident snapshots using the same canonical derivation layer as operator-facing views, so UI and export do not drift. If the product cannot get within one interaction of Excel for creating and editing rows, it will fail regardless of how good the schema is.

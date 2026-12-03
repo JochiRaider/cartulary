@@ -22,6 +22,7 @@
           "view contracts derives the four exact Indicator feature signatures from the owner registry",
           "view contracts exposes inspector config by stable view_schema_id and semantic keys",
           "view contracts exposes mutation metadata needed by workbook controls",
+          "view contracts exposes record-context entries outside every inspector config",
           "view contracts exposes sortable, filterable, groupable, and inline-create metadata",
           "view contracts exposes synthetic filter predicates as filter-only fields",
           "view contracts freezes contracts and Inspector metadata",

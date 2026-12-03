@@ -165,3 +165,61 @@ func TestDecode_RejectsOversizeSortAndInvalidGroupBy(t *testing.T) {
 		t.Fatalf("expected invalid_group_by, got %+v", groupErr)
 	}
 }
+
+// TestDecode_RelatedRecordPredicate checks the Core 01 REQ-01-709 operand:
+// exactly one canonical record identifier.
+func TestDecode_RelatedRecordPredicate(t *testing.T) {
+	const recordID = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	decode := func(arg string) (Query, *ValidationError) {
+		return Decode(strings.NewReader(`{"filters": [{"field_key": "timeline.related_record", "op": "eq", "arg": `+arg+`}]}`), timelineViewSchemaID)
+	}
+
+	query, err := decode(`{"value": "` + recordID + `"}`)
+	if err != nil {
+		t.Fatalf("decode related-record filter: %+v", err)
+	}
+	if len(query.Meta.Filters) != 1 || query.Meta.Filters[0].Op != "eq" || query.Meta.Filters[0].Arg["value"] != recordID {
+		t.Fatalf("unexpected normalized filter: %#v", query.Meta.Filters)
+	}
+
+	for name, arg := range map[string]string{
+		"set form":              `{"values": ["` + recordID + `"]}`,
+		"null":                  `{"value": null}`,
+		"uppercase":             `{"value": "` + strings.ToUpper(recordID) + `"}`,
+		"braced":                `{"value": "{` + recordID + `}"}`,
+		"unhyphenated":          `{"value": "` + strings.ReplaceAll(recordID, "-", "") + `"}`,
+		"nil identifier":        `{"value": "00000000-0000-0000-0000-000000000000"}`,
+		"surrounding space":     `{"value": " ` + recordID + ` "}`,
+		"number":                `{"value": 7}`,
+		"extra member":          `{"value": "` + recordID + `", "other": true}`,
+		"both value and values": `{"value": "` + recordID + `", "values": ["` + recordID + `"]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := decode(arg)
+			if err == nil || err.ReasonCode != "invalid_filter_operand" {
+				t.Fatalf("expected invalid_filter_operand, got %+v", err)
+			}
+		})
+	}
+
+	t.Run("other operators are not allowed", func(t *testing.T) {
+		_, err := Decode(strings.NewReader(`{"filters": [{"field_key": "timeline.related_record", "op": "contains_any", "arg": {"values": ["`+recordID+`"]}}]}`), timelineViewSchemaID)
+		if err == nil || err.ReasonCode != "operator_not_allowed" {
+			t.Fatalf("expected operator_not_allowed, got %+v", err)
+		}
+	})
+	t.Run("not sortable or groupable", func(t *testing.T) {
+		if _, err := Decode(strings.NewReader(`{"sort": [{"field_key": "timeline.related_record", "direction": "asc"}]}`), timelineViewSchemaID); err == nil {
+			t.Fatal("a related-record predicate must not sort")
+		}
+		if _, err := Decode(strings.NewReader(`{"group_by": "timeline.related_record"}`), timelineViewSchemaID); err == nil {
+			t.Fatal("a related-record predicate must not group")
+		}
+	})
+	t.Run("absent on a surface that does not declare it", func(t *testing.T) {
+		_, err := Decode(strings.NewReader(`{"filters": [{"field_key": "note.related_record", "op": "eq", "arg": {"value": "`+recordID+`"}}]}`), "cartulary.view.notes.v1")
+		if err == nil {
+			t.Fatal("Notes declares no related-record predicate")
+		}
+	})
+}

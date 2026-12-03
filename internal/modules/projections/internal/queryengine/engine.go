@@ -310,6 +310,13 @@ func appendGenericFilter(builder *sqlshape.Builder, args *[]any, definition Surf
 	if filter.FieldKey == "note.tags" {
 		return appendTagFilter(builder, args, definition.RecordExpr, filter)
 	}
+	if viewschema.IsRelatedRecordPredicate(filter.FieldKey) {
+		references, err := relatedReferenceExprs(definition)
+		if err != nil {
+			return err
+		}
+		return appendRelatedRecordFilter(builder, args, definition.RecordExpr, definition.IncidentExpr, references, filter)
+	}
 	field, ok := definition.Field(filter.FieldKey)
 	if !ok {
 		return fmt.Errorf("filter field %q not mapped for %s", filter.FieldKey, definition.ViewSchemaID)
@@ -335,6 +342,66 @@ func appendGenericFilter(builder *sqlshape.Builder, args *[]any, definition Surf
 	default:
 		return fmt.Errorf("filter operator %q not mapped for %s", filter.Op, filter.FieldKey)
 	}
+}
+
+// relatedReferenceExprs returns the row-local expressions of the surface's
+// direct reference fields, which the related-record predicate compares with
+// its operand.
+func relatedReferenceExprs(definition Surface) ([]sqlshape.Fragment, error) {
+	schema, ok := viewschema.Lookup(definition.ViewSchemaID)
+	if !ok {
+		return nil, fmt.Errorf("related-record filter: unknown view schema %s", definition.ViewSchemaID)
+	}
+	keys := schema.RelatedReferenceFields()
+	references := make([]sqlshape.Fragment, 0, len(keys))
+	for _, key := range keys {
+		field, ok := definition.Field(key)
+		if !ok {
+			return nil, fmt.Errorf("related-record filter: reference field %q not mapped for %s", key, definition.ViewSchemaID)
+		}
+		references = append(references, field.Expr)
+	}
+	return references, nil
+}
+
+// appendRelatedRecordFilter keeps the rows related to one record (Core 01
+// REQ-01-709): rows joined to it by an active typed link in either direction,
+// and rows whose direct reference field holds it. The link lookup is driven
+// from the operand. An operand that is absent, deleted, merged away, or in
+// another incident matches nothing, and the four cases are indistinguishable.
+func appendRelatedRecordFilter(
+	builder *sqlshape.Builder,
+	args *[]any,
+	recordExpr sqlshape.Fragment,
+	incidentExpr sqlshape.Fragment,
+	references []sqlshape.Fragment,
+	filter viewschema.Filter,
+) error {
+	value, ok := filter.Arg["value"].(string)
+	if filter.Op != "eq" || !ok {
+		return fmt.Errorf("related-record filter %q requires eq with one record identifier", filter.FieldKey)
+	}
+	operand := sqlshape.Format("%s::uuid", bind(args, value))
+	// Each alternative is a complete predicate, so every template stays balanced.
+	alternatives := []sqlshape.Fragment{sqlshape.Format(`%s IN (
+           SELECT rl.dst_record_id FROM active_record_links_v1 rl WHERE rl.incident_id = %s AND rl.src_record_id = %s
+           UNION ALL
+           SELECT rl.src_record_id FROM active_record_links_v1 rl WHERE rl.incident_id = %s AND rl.dst_record_id = %s)`,
+		recordExpr, incidentExpr, operand, incidentExpr, operand)}
+	for _, reference := range references {
+		alternatives = append(alternatives, sqlshape.Format("(%s)::text = %s::text", reference, operand))
+	}
+	builder.Write(sqlshape.Format(`
+   AND EXISTS (
+       SELECT 1
+         FROM records operand
+        WHERE operand.incident_id = %s
+          AND operand.record_id = %s
+          AND operand.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM host_grid_projection merged WHERE merged.record_id = operand.record_id AND merged.host_state = 'merged')
+          AND NOT EXISTS (SELECT 1 FROM identity_grid_projection merged WHERE merged.record_id = operand.record_id AND merged.identity_state = 'merged'))
+   AND (%s)`, incidentExpr, operand, sqlshape.Join(alternatives, sqlshape.Literal("\n        OR "))))
+	return nil
 }
 
 func appendTagFilter(builder *sqlshape.Builder, args *[]any, recordExpr sqlshape.Fragment, filter viewschema.Filter) error {

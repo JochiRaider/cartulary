@@ -60,13 +60,27 @@ export function buildInspectorRelatedRecordDraft({
     return { kind: "invalid_target", reason: "creation_unavailable" };
   }
 
-  const draft = initialGenericCreateDraft(targetContract, currentUserId);
+  return {
+    kind: "ready",
+    draft: {
+      ...initialGenericCreateDraft(targetContract, currentUserId),
+      ...inspectorRelatedRecordSeeds(featureGroup, subject),
+    },
+  };
+}
+
+/** The declared seed values of one creation binding for the selected record. */
+export function inspectorRelatedRecordSeeds(
+  featureGroup: InspectorFeatureGroup,
+  subject: WorkbookInspectorLiveRowBinding,
+): Readonly<Record<string, string>> {
+  const seeds: Record<string, string> = {};
   for (const binding of featureGroup.seedBindings) {
     const value = inspectorRelatedRecordSeedValue(binding.source, subject);
     if (value !== null)
-      draft[binding.targetFieldKey ?? binding.targetInputKey] = value;
+      seeds[binding.targetFieldKey ?? binding.targetInputKey] = value;
   }
-  return { kind: "ready", draft };
+  return seeds;
 }
 
 function inspectorRelatedRecordSeedValue(

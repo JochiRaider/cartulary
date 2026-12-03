@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1209,7 +1210,7 @@ func TestValidateViewSchemaRejectsInvalidInspectorConfig(t *testing.T) {
 		config["panels"] = []any{map[string]any{"panel_id": "legacy", "label": "Legacy"}}
 		config["feature_groups"].([]any)[0].(map[string]any)["panel_id"] = "legacy"
 
-		err := validateViewSchemaWithInspectorRegistry(t, schema, []string{"details.read"})
+		err := validateViewSchemaWithInspectorRegistry(t, schema)
 		requireErrorContains(t, err, "panel_id references unknown panel legacy")
 	})
 
@@ -1253,7 +1254,7 @@ func TestValidateViewSchemaRejectsInvalidInspectorConfig(t *testing.T) {
 		group := schema["inspector_config"].(map[string]any)["feature_groups"].([]any)[0].(map[string]any)
 		group["route_binding"] = map[string]any{"kind": "legacy_route", "owner": "current_row_projection"}
 
-		err := validateViewSchemaWithInspectorRegistry(t, schema, []string{"details.read"})
+		err := validateViewSchemaWithInspectorRegistry(t, schema)
 		requireErrorContains(t, err, "route_binding.kind references unknown kind legacy_route")
 	})
 
@@ -1262,7 +1263,7 @@ func TestValidateViewSchemaRejectsInvalidInspectorConfig(t *testing.T) {
 		group := schema["inspector_config"].(map[string]any)["feature_groups"].([]any)[0].(map[string]any)
 		group["route_binding"] = map[string]any{"kind": "panel_read", "owner": "legacy_owner"}
 
-		err := validateViewSchemaWithInspectorRegistry(t, schema, []string{"details.read"})
+		err := validateViewSchemaWithInspectorRegistry(t, schema)
 		requireErrorContains(t, err, "route_binding.owner references unknown owner legacy_owner")
 	})
 
@@ -1271,7 +1272,7 @@ func TestValidateViewSchemaRejectsInvalidInspectorConfig(t *testing.T) {
 		group := schema["inspector_config"].(map[string]any)["feature_groups"].([]any)[0].(map[string]any)
 		group["disabled_when"] = []any{"stale_legacy_state"}
 
-		err := validateViewSchemaWithInspectorRegistry(t, schema, []string{"details.read"})
+		err := validateViewSchemaWithInspectorRegistry(t, schema)
 		requireErrorContains(t, err, "disabled_when references unknown field stale_legacy_state")
 	})
 
@@ -1284,7 +1285,7 @@ func TestValidateViewSchemaRejectsInvalidInspectorConfig(t *testing.T) {
 			group := schema["inspector_config"].(map[string]any)["feature_groups"].([]any)[0].(map[string]any)
 			group[field] = "legacy_result"
 
-			err := validateViewSchemaWithInspectorRegistry(t, schema, []string{"details.read"})
+			err := validateViewSchemaWithInspectorRegistry(t, schema)
 			requireErrorContains(t, err, want)
 		}
 	})
@@ -1299,24 +1300,345 @@ func TestValidateViewSchemaRejectsInvalidInspectorConfig(t *testing.T) {
 	})
 
 	t.Run("current profile registry completeness", func(t *testing.T) {
-		schema := validViewSchema("cartulary.view.timeline.v2")
-		config := schema["inspector_config"].(map[string]any)
-		config["view_schema_id"] = "cartulary.view.timeline.v2"
-
+		const viewSchemaID = "cartulary.view.timeline.v2"
 		registry := loadTestViewInspectorRegistry(t)
-		expected := registry.ViewFeatureKeys["cartulary.view.timeline.v2"]
-		err := validateInspectorConfigAgainstRegistry(config, "cartulary.view.timeline.v2", expected, registry)
-		requireErrorContains(t, err, "feature_groups must contain exactly 27 ordered feature groups, got 1")
-
-		groups := make([]any, 0, len(expected))
-		for _, key := range expected {
-			groups = append(groups, validInspectorFeatureGroup(key))
+		expected := expectedInspectorGroups(registry, viewSchemaID)
+		// Facts that satisfy every seed the registry declares, so that only
+		// the mutation under test can fail.
+		facts := map[string]inspectorViewFacts{}
+		factsFor := func(id string) inspectorViewFacts {
+			if _, ok := facts[id]; !ok {
+				facts[id] = inspectorViewFacts{
+					fields:      map[string]struct{}{},
+					filterable:  map[string]struct{}{},
+					technical:   map[string]struct{}{},
+					inputs:      map[string]struct{}{},
+					hasWritable: true,
+				}
+			}
+			return facts[id]
 		}
+		for _, feature := range registry.Features {
+			for _, binding := range feature.Bindings {
+				target, _ := binding.RouteBinding["target_view_schema_id"].(string)
+				for _, id := range binding.ViewSchemaIDs {
+					own := factsFor(id)
+					for _, raw := range binding.SeedBindings {
+						seed := raw.(map[string]any)
+						if source, ok := seed["source"].(map[string]any)["source_field_key"].(string); ok {
+							own.fields[source] = struct{}{}
+						}
+						if target == "" {
+							continue
+						}
+						if field, ok := seed["target_field_key"].(string); ok {
+							factsFor(target).fields[field] = struct{}{}
+							factsFor(target).filterable[field] = struct{}{}
+						}
+						if input, ok := seed["target_input_key"].(string); ok {
+							factsFor(target).inputs[input] = struct{}{}
+						}
+					}
+				}
+			}
+		}
+		config := validInspectorConfig(viewSchemaID)
+		panels := []any{}
+		for _, panelID := range registry.Vocabularies.Panels {
+			panels = append(panels, map[string]any{"panel_id": panelID, "label": panelID})
+		}
+		config["panels"] = panels
+		build := func() []any {
+			groups := make([]any, 0, len(expected))
+			for _, want := range expected {
+				group := map[string]any{"label": "Label"}
+				for key, value := range want {
+					group[key] = value
+				}
+				groups = append(groups, group)
+			}
+			return groups
+		}
+
+		err := validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts)
+		requireErrorContains(t, err, fmt.Sprintf("feature_groups must contain exactly %d ordered feature groups, got 1", len(expected)))
+
+		groups := build()
 		groups[0].(map[string]any)["feature_group_key"] = "details.future"
 		config["feature_groups"] = groups
+		err = validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts)
+		requireErrorContains(t, err, "feature_group_key details.future has no row in the Inspector registry")
 
-		err = validateInspectorConfigAgainstRegistry(config, "cartulary.view.timeline.v2", expected, registry)
-		requireErrorContains(t, err, "feature_group_key must be details.read, got details.future")
+		groups = build()
+		groups[0], groups[1] = groups[1], groups[0]
+		config["feature_groups"] = groups
+		err = validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts)
+		requireErrorContains(t, err, "groups follow key-table order")
+
+		groups = build()
+		groups[0].(map[string]any)["disabled_when"] = []any{"no_row_selected", "authorization_lost"}
+		config["feature_groups"] = groups
+		err = validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts)
+		requireErrorContains(t, err, "disabled_when does not match the Inspector registry row for details.read")
+
+		groups = build()
+		groups[0].(map[string]any)["route_binding"] = map[string]any{"kind": "panel_read", "owner": "record_history_route"}
+		config["feature_groups"] = groups
+		err = validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts)
+		requireErrorContains(t, err, "route_binding does not match the Inspector registry row for details.read")
+
+		config["feature_groups"] = build()
+		if err := validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts); err != nil {
+			t.Fatalf("registry-derived groups must validate: %v", err)
+		}
+
+		readOnly := map[string]inspectorViewFacts{}
+		for id := range facts {
+			readOnly[id] = inspectorViewFacts{}
+		}
+		err = validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, readOnly)
+		requireErrorContains(t, err, "must not carry details.update because the schema declares no existing-row writable field")
+	})
+}
+
+func TestValidateViewInspectorRegistryRules(t *testing.T) {
+	feature := func(key, panel, kind, owner string, views ...string) viewInspectorFeature {
+		route := map[string]any{"kind": kind, "owner": owner}
+		if kind != "panel_read" {
+			route["action_key"] = key
+		}
+		if kind == "view_row_create" || kind == "surface_pivot" {
+			route["target_view_schema_id"] = "cartulary.view.other.v1"
+		}
+		return viewInspectorFeature{
+			FeatureGroupKey:       key,
+			PanelID:               panel,
+			DisabledWhen:          []string{"no_row_selected"},
+			SuccessResultBehavior: "preserve_selected_row",
+			FailureResultBehavior: "show_same_shell_error_preserve_selection",
+			Bindings: []viewInspectorBinding{{
+				ViewSchemaIDs: views,
+				RouteBinding:  route,
+				SeedBindings:  []any{},
+			}},
+		}
+	}
+	registry := func(features ...viewInspectorFeature) viewInspectorRegistry {
+		return viewInspectorRegistry{
+			Schema:     contractDraft202012Schema,
+			SchemaID:   viewInspectorRegistrySchemaID,
+			RegistryID: viewInspectorRegistryID,
+			Note:       "test registry",
+			Vocabularies: viewInspectorVocabularies{
+				Panels:                 []string{"details", "relationships", "workflow"},
+				RouteKinds:             []string{"panel_read", "record_patch", "view_row_create", "surface_pivot", "record_location", "note_associations"},
+				RouteOwners:            []string{"current_row_projection", "record_patch_route", "view_row_create_route", "view_query_route", "view_locate_route", "note_associations_route"},
+				IncidentRoles:          []string{"viewer", "editor"},
+				DisabledConditions:     []string{"no_row_selected"},
+				SuccessResultBehaviors: []string{"preserve_selected_row"},
+				FailureResultBehaviors: []string{"show_same_shell_error_preserve_selection"},
+				SeedSourceKinds:        []string{"selected_record_id", "selected_field_value", "literal"},
+				FeatureKeyPrefixes:     []string{"details", "relationships", "surface_pivot", "create_related"},
+				RecordContextControls:  []string{"committed_sources"},
+			},
+			Features: features,
+		}
+	}
+	const view = "cartulary.view.test.v1"
+	seed := func(kind string) any {
+		return map[string]any{"target_field_key": "other.related_record", "source": map[string]any{"kind": kind}}
+	}
+	cases := []struct {
+		name   string
+		mutate func() viewInspectorRegistry
+		want   string
+	}{
+		{"valid", func() viewInspectorRegistry {
+			return registry(feature("details.read", "details", "panel_read", "current_row_projection", view))
+		}, ""},
+		{"duplicate key", func() viewInspectorRegistry {
+			row := feature("details.read", "details", "panel_read", "current_row_projection", view)
+			return registry(row, row)
+		}, "every key has exactly one row"},
+		{"undeclared prefix", func() viewInspectorRegistry {
+			return registry(feature("legacy.read", "details", "panel_read", "current_row_projection", view))
+		}, "uses an undeclared owner prefix"},
+		{"overlapping surface sets", func() viewInspectorRegistry {
+			row := feature("details.read", "details", "panel_read", "current_row_projection", view)
+			row.Bindings = append(row.Bindings, row.Bindings[0])
+			return registry(row)
+		}, "the surface sets of one key are disjoint"},
+		{"read binding in workflow", func() viewInspectorRegistry {
+			return registry(feature("details.read", "workflow", "panel_read", "current_row_projection", view))
+		}, "workflow carries commands only"},
+		{"action key differs from key", func() viewInspectorRegistry {
+			row := feature("details.update", "details", "record_patch", "record_patch_route", view)
+			row.Bindings[0].RouteBinding["action_key"] = "details.other"
+			return registry(row)
+		}, "action_key must equal the feature key details.update"},
+		{"read binding with action key", func() viewInspectorRegistry {
+			row := feature("details.read", "details", "panel_read", "current_row_projection", view)
+			row.Bindings[0].RouteBinding["action_key"] = "details.read"
+			return registry(row)
+		}, "action_key must be omitted for panel_read"},
+		{"create without target", func() viewInspectorRegistry {
+			row := feature("create_related.other", "workflow", "view_row_create", "view_row_create_route", view)
+			delete(row.Bindings[0].RouteBinding, "target_view_schema_id")
+			return registry(row)
+		}, "target_view_schema_id is required for view_row_create"},
+		{"patch with target", func() viewInspectorRegistry {
+			row := feature("details.update", "details", "record_patch", "record_patch_route", view)
+			row.Bindings[0].RouteBinding["target_view_schema_id"] = "cartulary.view.other.v1"
+			return registry(row)
+		}, "target_view_schema_id must be omitted for record_patch"},
+		{"pivot without seed", func() viewInspectorRegistry {
+			return registry(feature("surface_pivot.other", "workflow", "surface_pivot", "view_query_route", view))
+		}, "must contain exactly one seed for surface_pivot"},
+		{"pivot with literal seed", func() viewInspectorRegistry {
+			row := feature("surface_pivot.other", "workflow", "surface_pivot", "view_query_route", view)
+			row.Bindings[0].SeedBindings = []any{seed("literal")}
+			return registry(row)
+		}, "must be selected_record_id or selected_field_value for surface_pivot"},
+		{"valid pivot", func() viewInspectorRegistry {
+			row := feature("surface_pivot.other", "workflow", "surface_pivot", "view_query_route", view)
+			row.Bindings[0].SeedBindings = []any{seed("selected_record_id")}
+			return registry(row)
+		}, ""},
+		{"record location with seed", func() viewInspectorRegistry {
+			row := feature("relationships.open_record", "relationships", "record_location", "view_locate_route", view)
+			row.Bindings[0].SeedBindings = []any{seed("selected_record_id")}
+			return registry(row)
+		}, "seed_bindings must be empty for record_location"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateViewInspectorRegistry(tc.mutate(), "registry")
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("expected a valid registry, got %v", err)
+				}
+				return
+			}
+			requireErrorContains(t, err, tc.want)
+		})
+	}
+
+	t.Run("record-context entries", func(t *testing.T) {
+		entry := func() viewInspectorRecordContextEntry {
+			return viewInspectorRecordContextEntry{
+				ProfileID:           "import",
+				EntryKey:            "committed_sources_for_record",
+				RouteFamily:         "/api/v1/incidents/{incident_id}/committed-sources",
+				SourceViewSchemaIDs: []string{view},
+				Label:               "Open import source",
+				Seed:                map[string]string{"kind": "selected_record_id"},
+				Destination:         map[string]string{"kind": "incident_control", "control_key": "committed_sources"},
+				MinimumIncidentRole: "editor",
+				ClosedIncident:      "available",
+			}
+		}
+		with := func(mutate func(*viewInspectorRecordContextEntry)) viewInspectorRegistry {
+			reg := registry(feature("details.read", "details", "panel_read", "current_row_projection", view))
+			row := entry()
+			mutate(&row)
+			reg.RecordContextEntries = []viewInspectorRecordContextEntry{row}
+			return reg
+		}
+		if err := validateViewInspectorRegistry(with(func(*viewInspectorRecordContextEntry) {}), "registry"); err != nil {
+			t.Fatalf("expected a valid entry, got %v", err)
+		}
+		for name, tc := range map[string]struct {
+			mutate func(*viewInspectorRecordContextEntry)
+			want   string
+		}{
+			"field seed":          {func(e *viewInspectorRecordContextEntry) { e.Seed = map[string]string{"kind": "selected_field_value"} }, "seed must be exactly the selected record id"},
+			"workspace target":    {func(e *viewInspectorRecordContextEntry) { e.Destination["kind"] = "extension_workspace" }, "destination must be an incident control"},
+			"undeclared control":  {func(e *viewInspectorRecordContextEntry) { e.Destination["control_key"] = "release_builder" }, "is not a declared control"},
+			"no source surface":   {func(e *viewInspectorRecordContextEntry) { e.SourceViewSchemaIDs = nil }, "source_view_schema_ids must not be empty"},
+			"non-route family":    {func(e *viewInspectorRecordContextEntry) { e.RouteFamily = "committed-sources" }, "route_family must be a public route family"},
+			"unknown role":        {func(e *viewInspectorRecordContextEntry) { e.MinimumIncidentRole = "owner" }, "minimum_incident_role references unknown role owner"},
+			"closed incident":     {func(e *viewInspectorRecordContextEntry) { e.ClosedIncident = "sometimes" }, "closed_incident must be available or unavailable"},
+			"dotted entry key":    {func(e *viewInspectorRecordContextEntry) { e.EntryKey = "sources.for_record" }, "entry_key must be a lower-snake token"},
+			"missing entry label": {func(e *viewInspectorRecordContextEntry) { e.Label = " " }, "label is required"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				requireErrorContains(t, validateViewInspectorRegistry(with(tc.mutate), "registry"), tc.want)
+			})
+		}
+		duplicate := with(func(*viewInspectorRecordContextEntry) {})
+		duplicate.RecordContextEntries = append(duplicate.RecordContextEntries, entry())
+		requireErrorContains(t, validateViewInspectorRegistry(duplicate, "registry"), "duplicates entry committed_sources_for_record of profile import")
+
+		valid := with(func(*viewInspectorRecordContextEntry) {})
+		discovered := map[string]struct{}{view: {}}
+		families := map[string]map[string]struct{}{"import": {"/api/v1/incidents/{incident_id}/committed-sources": {}}}
+		targets := map[string]struct{}{view: {}}
+		if err := validateRecordContextEntryClosure(valid, discovered, families, targets); err != nil {
+			t.Fatalf("expected a closed entry, got %v", err)
+		}
+		requireErrorContains(t, validateRecordContextEntryClosure(valid, discovered, map[string]map[string]struct{}{"import": {"/api/v1/import-sessions": {}}}, targets), "which profile import does not declare")
+		requireErrorContains(t, validateRecordContextEntryClosure(valid, map[string]struct{}{}, families, targets), "is not a discovered view schema")
+		requireErrorContains(t, validateRecordContextEntryClosure(valid, discovered, families, map[string]struct{}{view: {}, "cartulary.view.other.v1": {}}), "must apply to exactly the 2 Import view targets")
+		requireErrorContains(t, validateRecordContextEntryClosure(valid, discovered, families, map[string]struct{}{"cartulary.view.other.v1": {}}), "is not an Import view target")
+	})
+
+	t.Run("structure", func(t *testing.T) {
+		const other = "cartulary.view.other.v1"
+		pivot := feature("surface_pivot.other", "workflow", "surface_pivot", "view_query_route", view)
+		pivot.Bindings[0].SeedBindings = []any{seed("selected_record_id")}
+		reg := registry(
+			feature("details.read", "details", "panel_read", "current_row_projection", view),
+			pivot,
+		)
+		config := validInspectorConfig(view)
+		config["panels"] = []any{
+			map[string]any{"panel_id": "details", "label": "Details"},
+			map[string]any{"panel_id": "relationships", "label": "Relationships"},
+			map[string]any{"panel_id": "workflow", "label": "Workflow"},
+		}
+		groups := []any{}
+		for _, want := range expectedInspectorGroups(reg, view) {
+			group := map[string]any{"label": "Label"}
+			for key, value := range want {
+				group[key] = value
+			}
+			groups = append(groups, group)
+		}
+		config["feature_groups"] = groups
+		facts := map[string]inspectorViewFacts{
+			view:  {},
+			other: {filterable: map[string]struct{}{"other.related_record": {}}},
+		}
+		err := validateInspectorConfigAgainstRegistry(config, view, reg, facts)
+		requireErrorContains(t, err, "declares panel relationships without its relationships.read feature group")
+
+		config["panels"] = []any{
+			map[string]any{"panel_id": "details", "label": "Details"},
+			map[string]any{"panel_id": "workflow", "label": "Workflow"},
+		}
+		if err := validateInspectorConfigAgainstRegistry(config, view, reg, facts); err != nil {
+			t.Fatalf("expected a valid structure, got %v", err)
+		}
+
+		facts[view] = inspectorViewFacts{hasWritable: true}
+		err = validateInspectorConfigAgainstRegistry(config, view, reg, facts)
+		requireErrorContains(t, err, "must carry details.update because the schema declares an existing-row writable field")
+		facts[view] = inspectorViewFacts{}
+
+		facts[other] = inspectorViewFacts{}
+		err = validateInspectorConfigAgainstRegistry(config, view, reg, facts)
+		requireErrorContains(t, err, "other.related_record is not filterable on the pivot target")
+
+		facts[other] = inspectorViewFacts{
+			filterable: map[string]struct{}{"other.related_record": {}},
+			technical:  map[string]struct{}{"other.related_record": {}},
+		}
+		err = validateInspectorConfigAgainstRegistry(config, view, reg, facts)
+		requireErrorContains(t, err, "is a technical field and cannot seed a pivot")
+
+		delete(facts, other)
+		err = validateInspectorConfigAgainstRegistry(config, view, reg, facts)
+		requireErrorContains(t, err, "cartulary.view.other.v1 is not a discovered view schema")
 	})
 }
 
@@ -1336,7 +1658,6 @@ func loadTestViewInspectorRegistry(t *testing.T) viewInspectorRegistry {
 func validateViewSchemaWithInspectorRegistry(
 	t *testing.T,
 	schema map[string]any,
-	expected []string,
 ) error {
 	t.Helper()
 	if err := validateViewSchemaShape(schema, "cartulary.view.test.v1.json"); err != nil {
@@ -1346,8 +1667,8 @@ func validateViewSchemaWithInspectorRegistry(
 	return validateInspectorConfigAgainstRegistry(
 		config,
 		"cartulary.view.test.v1",
-		expected,
 		loadTestViewInspectorRegistry(t),
+		map[string]inspectorViewFacts{"cartulary.view.test.v1": collectInspectorViewFacts(schema)},
 	)
 }
 

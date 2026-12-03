@@ -4,6 +4,7 @@ import {
   evidenceViewSchemaId,
   getViewContract,
   indicatorsViewSchemaId,
+  listRecordContextEntries,
   listViewContracts,
   requireViewContract,
   resolveHeaderSortFieldKey,
@@ -280,6 +281,27 @@ describe("view contracts", () => {
         "omit_feature",
       );
     }
+  });
+
+  it("exposes record-context entries outside every inspector config", () => {
+    const entries = listRecordContextEntries();
+    const identities = entries.map((entry) =>
+      JSON.stringify([entry.profileId, entry.entryKey]),
+    );
+    expect(new Set(identities).size).toBe(identities.length);
+    for (const entry of entries) {
+      expect(Object.isFrozen(entry)).toBe(true);
+      expect(entry.seed).toEqual({ kind: "selected_record_id" });
+      expect(entry.destination.kind).toBe("incident_control");
+      expect(entry.sourceViewSchemaIds.length).toBeGreaterThan(0);
+      for (const viewSchemaId of entry.sourceViewSchemaIds)
+        expect(getViewContract(viewSchemaId)).toBeDefined();
+    }
+    // A hand-off is never a feature group: no configuration names an entry.
+    for (const contract of listViewContracts())
+      expect(JSON.stringify(contract.inspectorConfig)).not.toMatch(
+        /recordContext|record_context/u,
+      );
   });
 
   it("uses generated Inspector panels and feature groups validated before browser initialization", () => {

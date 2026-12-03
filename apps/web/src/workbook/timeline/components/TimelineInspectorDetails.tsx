@@ -5,6 +5,7 @@ import {
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { SheetRef } from "../../../shared/sheetRef";
+import { inspectorDetailsUpdateFeature } from "../../inspector/inspectorCapabilityResolver";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { ownerInspectorDisabledReason } from "../../inspector/presentation/workbookInspectorPresentationModel";
@@ -24,9 +25,14 @@ import {
 } from "../models/timelineRowModel";
 
 const contract = requireViewContract(timelineViewSchemaId);
-const editableFields = contract.fields.filter(
-  (field) => field.patchWritable && field.writeKind === "direct_value",
-);
+// Ordinary submission is the `details.update` binding; without it Details
+// stays readable and offers no editor (Core 03 REQ-03-320).
+const editableFields =
+  inspectorDetailsUpdateFeature(contract.inspectorConfig) === null
+    ? []
+    : contract.fields.filter(
+        (field) => field.patchWritable && field.writeKind === "direct_value",
+      );
 
 export type TimelineInspectorDetailsOwner = {
   readonly patches: WorkbookExplicitPatchOwner;

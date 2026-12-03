@@ -73,7 +73,10 @@ export function GenericWorkbookInspectorPresentation({
   readonly details: GenericDetailsProps;
   readonly inspector: Omit<
     InspectorProps,
-    "detailsContent" | "relationshipsContent" | "workflowContent"
+    | "detailsContent"
+    | "relationshipsContent"
+    | "workflowContent"
+    | "changeStateContent"
   >;
   readonly isOpen: boolean;
   readonly relationships: GenericRelationshipsProps;
@@ -107,6 +110,21 @@ export function GenericWorkbookInspectorPresentation({
         ]
       }
       workflowContent={<GenericWorkflow {...workflow} />}
+      changeStateContent={
+        workflow.subjectRow ? (
+          <CoordinationWorkflowBindings
+            contract={workflow.contract}
+            disabled={
+              workflow.mutation.mutationPending || workflow.lifecycleDisabled
+            }
+            mutation={workflow.mutation}
+            drafts={workflow.mutation.taskDrafts}
+            row={workflow.subjectRow}
+            currentIncidentRole={workflow.currentIncidentRole}
+            disabledTokens={workflow.disabledTokens}
+          />
+        ) : null
+      }
     />
   );
 }
@@ -167,17 +185,6 @@ function GenericWorkflow(props: GenericWorkflowProps) {
       ) : (
         <GenericDraftFields {...props} />
       )}
-      {props.subjectRow ? (
-        <CoordinationWorkflowBindings
-          contract={props.contract}
-          disabled={props.mutation.mutationPending || props.lifecycleDisabled}
-          mutation={props.mutation}
-          drafts={props.mutation.taskDrafts}
-          row={props.subjectRow}
-          currentIncidentRole={props.currentIncidentRole}
-          disabledTokens={props.disabledTokens}
-        />
-      ) : null}
     </>
   );
 }

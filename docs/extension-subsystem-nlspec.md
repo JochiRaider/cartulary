@@ -4,7 +4,7 @@ status: adopted/current
 document_class: nlspec
 profile: base
 schema_id: cartulary.extensions_subsystem_nlspec.v1
-document_version: 0.14.8
+document_version: 0.14.9
 contract_major: 2
 ---
 
@@ -12,7 +12,9 @@ contract_major: 2
 
 The 2026-11-08 coordinated amendment adopts Reference Pack 0.5.0 / profile major 4. Configuration shape/namespace and lifecycle Jobs remain v2; pack contract v3, generic dataset v1, sets/catalogs v3 and consumer bindings are owned by Reference Pack. No predecessor reader or conversion is admitted.
 
-Version `0.14.8` is adopted/current under Core 00 §1.5.1 and §1.7. The orientation amendment coordinates Network Flow major 10/state 7/minimum 7 and the current Reporting/Recovery bindings, including the
+Version `0.14.9` is adopted/current. It is an editorial patch made on 2026-12-02 at the maintainer's instruction: Table 6-A was corrected to match the adopted owner contracts and typed owner fragments, and EXT-REQ-170 names Network Flow document version `10.0.1`. No contract major, schema, algorithm, behavior, or generated artifact changes.
+
+Version `0.14.8` was adopted under Core 00 §1.5.1 and §1.7. The orientation amendment coordinates Network Flow major 10/state 7/minimum 7 and the current Reporting/Recovery bindings, including the
 2026-11-03 explicit configuration namespace clarification, the
 2026-11-02 registry normalization/fact-identity, Job success/proof byte-contract and selected terminal-contract amendments and the 2026-11-01 durable Recovery target admission and transaction byte-contract
 amendments and the 2026-10-31 coordinated owner decision. It removes historical physical-codec support, defines current logical
@@ -614,11 +616,11 @@ Verified by: EXT-AC-003, EXT-AC-004, EXT-AC-011, EXT-AC-016, EXT-AC-024, EXT-AC-
 | `profile_id` | Claimable | Major | Claim key | Reserved route families | Workspace keys | Required runtime dependency |
 | --- | ---: | ---: | --- | --- | --- | --- |
 | `enterprise_authentication` | `true` | `1` | `enterprise_authentication.claimed` | `/api/v1/auth/oidc`; `/api/v1/auth/providers`; `/api/v1/auth/saml`; `/api/v1/users/{user_id}/auth-bindings` | `[]` | none |
-| `import` | `true` | `1` | `import.claimed` | `/api/v1/import-sessions` | `[]` | none |
+| `import` | `true` | `1` | `import.claimed` | `/api/v1/import-sessions`; `/api/v1/incidents/{incident_id}/committed-sources` | `[]` | none |
 | `incident_portability` | `true` | `1` | `incident_portability.claimed` | `/api/v1/incident-bundles` | `[]` | none |
-| `network_flow_activity` | `true` | `9` | `network_flow_activity.claimed` | `/api/v1/incidents/{incident_id}/network-flow` | `["network_analysis"]` | `import`, major `1` |
+| `network_flow_activity` | `true` | `10` | `network_flow_activity.claimed` | `/api/v1/incidents/{incident_id}/network-flow` | `["network_analysis"]` | `import`, major `1` |
 | `reference_pack` | `true` | `4` | `reference_pack.claimed` | `/api/v1/reference-packs` | `[]` | none |
-| `snapshot_reporting` | `true` | `1` | `snapshot_reporting.claimed` | `/api/v1/incidents/{incident_id}/report-compositions`; `/api/v1/releases`; `/api/v1/snapshots` | `[]` | none |
+| `snapshot_reporting` | `true` | `1` | `snapshot_reporting.claimed` | `/api/v1/incidents/{incident_id}/report-compositions`; `/api/v1/incidents/{incident_id}/retained-report-artifacts`; `/api/v1/releases`; `/api/v1/snapshots` | `[]` | none |
 
 **Table 6-B. Current-profile descriptor classifications**
 
@@ -4451,7 +4453,7 @@ Verified by: EXT-AC-003, EXT-AC-072
 Core 00, Core 01, Core 03, Core 04, and the Network Flow Activity NLSpec MUST be amended together so that discovery has one generic seven-member shape, inactive dispatch has one precedence, client support uses one major, and the current Network Flow contract-major action is explicit.
 
 The current coordinated action is Network Flow `contract_major=10`, document
-version `10.0.0`, state version `7`, minimum migratable state `7`, configuration
+version `10.0.1`, state version `7`, minimum migratable state `7`, configuration
 contract major `2`, and the exact owner-declared semantic-query-v3-only,
 ledger-verification, saved-graph, worker-runtime, cleanup, current Recovery, and
 Reporting contributions. A partial major, state, job,

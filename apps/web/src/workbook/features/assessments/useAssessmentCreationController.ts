@@ -70,6 +70,15 @@ export function useAssessmentCreationController({
         if (opened) attach();
         return opened;
       },
+      openForSubject: (
+        subject: Parameters<
+          WorkbookAssessmentAuthoringOwner["openForSubject"]
+        >[0],
+      ) => {
+        const opened = owner.openForSubject(subject);
+        if (opened) attach();
+        return opened;
+      },
       rejectStart: (message: string) => owner.reject(message),
       updateDraft: owner.updateDraft.bind(owner),
       submit: async (canCreate: boolean) => {

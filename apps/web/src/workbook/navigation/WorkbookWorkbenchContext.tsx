@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { WorkbookQueryState } from "../models/workbookQuery";
 import type { WorkbookNavigationTarget } from "./WorkbookNavigationIntent";
 
 export type { WorkbookNavigationTarget } from "./WorkbookNavigationIntent";
@@ -16,6 +17,22 @@ export type WorkbookInspectValue = {
 };
 export type WorkbookNavigationActions = {
   readonly open: (target: WorkbookNavigationTarget, inspect?: boolean) => void;
+  /**
+   * Open a base surface under one seeded working query (Core 03 REQ-03-319).
+   * The selected record it starts from anchors the Return origin, and names
+   * the related-record filter when the query seeds that record.
+   */
+  readonly pivot: (
+    viewSchemaId: string,
+    query: WorkbookQueryState,
+    selected?: { readonly recordId: string; readonly label: string },
+  ) => void;
+  /**
+   * Run a hand-off whose destination leaves the surface in place, and push
+   * one Return origin when it opened (Core 03 REQ-03-321). The selected
+   * record it starts from anchors that origin.
+   */
+  readonly handOff: (open: () => boolean, selectedRecordId?: string) => void;
 };
 export type WorkbookWorkbench = WorkbookNavigationActions & {
   readonly navigationReady: boolean;

@@ -15,8 +15,7 @@ export const partyPairs = [
     recordType: "evidence",
     textFieldKey: "evidence.collector_party_text",
     refFieldKey: "evidence.collector_party_id",
-    linkBinding: "party.collector.link",
-    clearBinding: "party.reference.clear",
+    binding: "party.collector.link",
   },
   {
     key: "evidence.source_party_text:evidence.source_party_id",
@@ -25,8 +24,7 @@ export const partyPairs = [
     recordType: "evidence",
     textFieldKey: "evidence.source_party_text",
     refFieldKey: "evidence.source_party_id",
-    linkBinding: "party.source.link",
-    clearBinding: "party.reference.clear",
+    binding: "party.source.link",
   },
   {
     key: "task.requester_party_text:task.requester_party_id",
@@ -35,8 +33,7 @@ export const partyPairs = [
     recordType: "task_request",
     textFieldKey: "task.requester_party_text",
     refFieldKey: "task.requester_party_id",
-    linkBinding: "task.requester_party.link",
-    clearBinding: "task.requester_party.clear",
+    binding: "task.requester_party.link",
   },
 ] as const;
 export type PartyPair = (typeof partyPairs)[number];
@@ -58,13 +55,11 @@ export function supportedPartyPairs(
       contract.fieldMap[pair.textFieldKey]?.writeKind === "direct_value" &&
       contract.fieldMap[pair.refFieldKey]?.directReferenceContractId ===
         "same_incident_party_ref_v1" &&
-      [pair.linkBinding, pair.clearBinding].every((key) =>
-        contract.inspectorConfig.featureGroups.some(
-          (group) =>
-            group.featureGroupKey === key &&
-            group.routeBinding.kind === "record_patch" &&
-            group.routeBinding.owner === "record_patch_route",
-        ),
+      contract.inspectorConfig.featureGroups.some(
+        (group) =>
+          group.featureGroupKey === pair.binding &&
+          group.routeBinding.kind === "record_patch" &&
+          group.routeBinding.owner === "record_patch_route",
       ),
   );
 }

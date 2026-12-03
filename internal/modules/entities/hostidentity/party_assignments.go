@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
 	partyreferences "github.com/JochiRaider/cartulary/internal/modules/parties/references"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 // collectionMutation keeps each source owner's actual history target identity.
@@ -148,10 +149,20 @@ func loadPartyAssignmentReferences(ctx context.Context, query entityAliasQueryer
 	return result, nil
 }
 
+// partyRefItem builds one Party reference item. The item names its base
+// surface so a client opens it without a chooser (REQ-01-615a).
+func partyRefItem(partyID uuid.UUID, displayText string) map[string]any {
+	item := map[string]any{"item_ref": links.PartyRefItemRef(partyID), "item_kind": "party_ref", "party_id": partyID.String(), "display_text": displayText}
+	if surface, ok := viewschema.BaseSurfaceFor("party", ""); ok {
+		item["view_schema_id"] = surface
+	}
+	return item
+}
+
 func partyAssignmentCollectionValue(refs []PartyReference) any {
 	items := make([]map[string]any, 0, len(refs))
 	for _, ref := range refs {
-		items = append(items, map[string]any{"item_ref": links.PartyRefItemRef(ref.PartyID), "item_kind": "party_ref", "party_id": ref.PartyID.String(), "display_text": ref.DisplayText})
+		items = append(items, partyRefItem(ref.PartyID, ref.DisplayText))
 	}
 	return collectionValue(false, items)
 }

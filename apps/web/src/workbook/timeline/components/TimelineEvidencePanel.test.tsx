@@ -204,6 +204,7 @@ describe("TimelineEvidencePanel", () => {
                   item_kind: "record_ref",
                   display_text: "Long original title",
                   linked_record_id: "evidence-target-id",
+                  view_schema_id: "cartulary.view.evidence.v1",
                 },
               ],
             },
@@ -218,6 +219,7 @@ describe("TimelineEvidencePanel", () => {
           itemRef: "record_ref:opaque-link",
           evidenceRecordId: "evidence-target-id",
           title: "Long original title",
+          viewSchemaId: "cartulary.view.evidence.v1",
         },
       ],
     });

@@ -1,5 +1,5 @@
 ---
-version: 0.6.0
+version: 0.7.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -270,8 +270,10 @@ Design contract. This document is NLSpec-grade only inside its design-direction 
 
 Design contract. `domain.md` governs repository vocabulary interpretation. This document uses domain terms for UI design only and MUST NOT redefine `party`, `artifact`, `view schema`, `saved view`, `system view`, `entity mention`, `object blob`, `workbook surface`, or any other domain concept.
 
-External dependency. Core 00 §1.1 records adoption of this 0.6.0 workbench
-revision. Typed design projections and rendered/behavioral/accessibility evidence
+External dependency. Core 00 §1.1 records adoption of the 0.6.0 workbench
+revision. Version 0.7.0 adds §12.7A, adopted on 2026-12-02 with the inspector
+connection amendments that the Core 00 adoption ledger records; it changes no
+token, fixture, or machine projection. Typed design projections and rendered/behavioral/accessibility evidence
 were pending downstream implementation at adoption; document adoption establishes
 no pass. Subsequent engineering implementation and routed evidence are recorded in
 `docs/handoffs/ui-ux/workbook-workbench-implementation.md`, without establishing
@@ -2394,6 +2396,63 @@ say that saving succeeded and offer read recovery only. Unresolved critical
 feedback remains visible until its owner resolves, supersedes or retires it.
 Inspector notice announcements follow §14.2; the grid's error-state announcement
 mapping does not override these inspector-specific rows.
+
+### 12.7A Inspector connections
+
+Core restatement. Owner: Core 01 §7.4.1A, REQ-01-615a, REQ-01-709, REQ-01-711;
+Core 03 §2.3A, REQ-03-319, REQ-03-320, REQ-03-321. Those owners define which
+commands exist, what each one does, and when a record-context entry is
+eligible. This section governs only their presentation.
+
+Design contract. The Record destination keeps the five declared sections and
+the shared dock geometry. Workflow is a commands-only section and MUST NOT
+render a read region, a count, or fetched data. Its rows keep their authored
+labels and appear in four groups in this order: change state, create related,
+show related, open in. A group heading renders only when two or more groups
+hold a row; one group renders without a heading, and an empty group reserves
+no space. Rows keep declared order inside their group, and each row states its
+outcome as open authoring, review, or navigate. The section MUST NOT become a
+dashboard, ticket queue, release-control module, or detached workflow editor.
+
+Design contract. Each related-record reference, in any Record section, exposes
+one quiet `Open` control whose accessible name carries the item label and the
+target surface, plus a one-level `Open and inspect` alternative that adds the
+Record destination. The reference supplies its own target surface, so no
+surface chooser appears. Neither control fetches the target before activation.
+A reference that carries no target surface shows no control and is marked
+unavailable in text.
+
+Design contract. A party text and reference pair renders as one region with
+its five named actions. An action that the current values make meaningless is
+absent, and `Clear both` asks for confirmation before it submits.
+
+Design contract. A pivot opens the target base surface with its seeded filter
+in the existing query-context row, worded `Related to {subject label}`. The
+row keeps the accepted-scope and Not applied distinction, and the scope
+summary states that the list shows related records, not a complete inventory
+of one relationship. The existing Return control restores the origin; no
+second back control is added.
+
+Design contract. A record-context entry renders as a row in the open in group
+and names its destination. When its profile is unclaimed, unsupported by the
+packaged client, or not open to the caller, the row is absent: no disabled
+row, count, badge, or label is shown. Rendering the row shows no progress,
+because no request is made before activation.
+
+Design contract. From an adjacent dock, the destination owner takes focus
+after admission. From a narrow-viewport overlay, the overlay closes before
+navigation and focus moves to the destination's first eligible target; a
+failed admission keeps the overlay and its focus. One polite announcement
+names the destination and the applied filter after a successful pivot or
+hand-off. No new global shortcut is added; Commands lists these actions in the
+Follow up family.
+
+Rationale. Validation covers Workflow group order and heading suppression,
+absence of hand-off rows for an unclaimed profile, item `Open` controls at 320
+CSS px and enlarged text, close-before-navigate in the overlay band, the
+query-context wording, and Return restoring the originating record. No
+measured usability claim is implied; the Appendix D formative protocol remains
+the route to one.
 
 ### 12.8 Empty states, messages, and dialogs
 

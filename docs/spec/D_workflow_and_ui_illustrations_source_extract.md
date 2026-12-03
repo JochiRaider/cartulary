@@ -489,13 +489,75 @@ sequenceDiagram
     participant DB as Postgres
 
     A->>UI: Select Handoff row
-    A->>UI: Open Workflow panel
-    UI-->>A: Show open tasks, decisions, risks, and next checks
-    A->>UI: Choose handoff.acknowledge
+    A->>UI: Open Details
+    UI-->>A: Show open tasks, decisions, risks, and next checks as fields of the row
+    A->>UI: Edit handoff.acknowledged_at and choose Update
     UI->>API: PATCH /api/v1/records/{record_id}
     API->>DB: Set handoff.acknowledged_at through record patch
     API-->>UI: Refreshed Handoff row
     UI-->>A: Same workbook shell, selected handoff row preserved
+```
+
+#### Inspector connection illustrations
+
+The three examples below illustrate Core 01 REQ-01-615a, REQ-01-709 and
+REQ-01-711 and Core 03 REQ-03-319 and REQ-03-321, adopted on 2026-12-02. The
+UI concept 3 extract later in this appendix predates the declared inspector
+registry: it shows four tabs without Workflow, a pinned live-follow mode and
+bulk resolution launched from selected rows. None of those is current
+behavior.
+
+Pivot from the Hosts inspector to related Timeline rows:
+
+```mermaid
+sequenceDiagram
+    participant A as Analyst
+    participant UI as Workbook shell
+    participant API as App API
+
+    A->>UI: Select host row and open Workflow
+    A->>UI: Choose surface_pivot.timeline
+    UI->>UI: Capture Return origin with the host record anchor
+    UI->>API: POST /api/v1/incidents/{incident_id}/views/cartulary.view.timeline.v2/query with timeline.related_record eq host record_id
+    API-->>UI: Timeline rows linked to the host, or an empty page
+    UI-->>A: Timeline base surface with the filter shown as Related to the host
+    A->>UI: Choose Return
+    UI-->>A: Hosts surface with the original host row selected
+```
+
+Open a related record from a Status Review row:
+
+```mermaid
+sequenceDiagram
+    participant A as Incident lead
+    participant UI as Workbook shell
+    participant API as App API
+
+    A->>UI: Select status review row and open Details
+    UI-->>A: Blocked tasks listed from status_review.blocked_task_ids, each item carrying its surface, no extra read
+    A->>UI: Choose Open on one listed task, with no surface chooser
+    UI->>API: POST /api/v1/incidents/{incident_id}/views/cartulary.view.task_requests.v1/locate with the task record_id
+    API-->>UI: located, outside_query, or unavailable
+    UI-->>A: Task Requests with the task selected, or the existing outside-filter or unavailable message
+```
+
+Hand a Timeline record to its import source:
+
+```mermaid
+sequenceDiagram
+    participant A as Analyst
+    participant UI as Workbook shell
+    participant IMP as Import owner
+
+    A->>UI: Select imported Timeline row and open Workflow
+    UI-->>A: Entry row shown only when Import is claimed and supported; no request made
+    A->>UI: Choose the import source entry
+    UI->>UI: Reserve availability generation and capture Return origin
+    UI->>IMP: GET /api/v1/incidents/{incident_id}/committed-sources with record_id
+    IMP-->>UI: Committed sources for the record, or the owner's empty state, or its authorization error
+    UI-->>A: Committed-source control replaces Record
+    A->>UI: Dismiss
+    UI-->>A: Same surface, query, selected row and scroll position
 ```
 
 ### 1. Rapid creation of a timeline event

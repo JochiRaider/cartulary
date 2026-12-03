@@ -1,10 +1,10 @@
 import {
+  type InspectorActionKey,
   type InspectorFeatureGroup,
-  type InspectorSpecializedActionKey,
   listViewContracts,
 } from "@cartulary/view-contracts";
 
-export type IndicatorInspectorAction = InspectorSpecializedActionKey;
+export type IndicatorInspectorAction = InspectorActionKey;
 
 export type IndicatorInspectorHandler = {
   readonly action: IndicatorInspectorAction;

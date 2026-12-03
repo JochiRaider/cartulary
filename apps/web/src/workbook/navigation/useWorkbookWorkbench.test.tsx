@@ -369,6 +369,160 @@ describe("workbench navigation admission", () => {
     expect(f.applyIdentity).not.toHaveBeenCalled();
     await waitFor(() => expect(f.session.getSnapshot().trail).toHaveLength(1));
   });
+  it("opens a surface pivot under its seeded query through one staged read and one Return origin", async () => {
+    const f = fixture();
+    const pivot: WorkbookQueryState = {
+      ...emptyWorkbookQueryState(),
+      filters: [
+        {
+          fieldKey: "note.created_by_user_id",
+          op: "eq",
+          arg: { value: recordId },
+        },
+      ],
+    };
+    f.query.mockImplementation(async () => ({
+      kind: "accepted",
+      value: page(pivot),
+    }));
+    act(() => f.hook.result.current.pivot(notesViewSchemaId, pivot));
+    await waitFor(() => expect(f.applyIdentity).toHaveBeenCalledTimes(1));
+    // A pivot is not ordinary surface entry: it stages an authorized read of
+    // the target under the seeded query and never selects or anchors a record.
+    expect(
+      f.options.host.commands.selectWorkbookSurface,
+    ).not.toHaveBeenCalled();
+    expect(f.locate).not.toHaveBeenCalled();
+    expect(f.query).toHaveBeenCalledTimes(1);
+    expect(f.query.mock.calls[0]?.[0]).toMatchObject({
+      queryState: pivot,
+      limit: 100,
+    });
+    expect(
+      f.options.host.commands.applyQueryStateForSurface,
+    ).toHaveBeenCalledWith(notesViewSchemaId, pivot);
+    expect(f.applyIdentity).toHaveBeenCalledWith(
+      {
+        sheetRef: { kind: "view_schema", id: notesViewSchemaId },
+        viewSchemaId: notesViewSchemaId,
+      },
+      { focusFirstGridTarget: true },
+    );
+    await waitFor(() => expect(f.session.getSnapshot().trail).toHaveLength(1));
+    expect(f.session.getSnapshot().trail[0]?.sheetRef).toEqual({
+      kind: "view_schema",
+      id: timelineViewSchemaId,
+    });
+  });
+  it("pushes one Return origin for a hand-off that opened and none for one that did not", () => {
+    const f = fixture();
+    const refused = vi.fn(() => false);
+    act(() => f.hook.result.current.handOff(refused));
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(f.session.getSnapshot().trail).toEqual([]);
+    const opened = vi.fn(() => true);
+    act(() => f.hook.result.current.handOff(opened));
+    act(() => f.hook.result.current.handOff(opened));
+    // The surface, query and selection stay in place: no read, no identity
+    // change, and a repeated hand-off from the same origin adds no entry.
+    expect(opened).toHaveBeenCalledTimes(2);
+    expect(f.query).not.toHaveBeenCalled();
+    expect(f.locate).not.toHaveBeenCalled();
+    expect(f.applyIdentity).not.toHaveBeenCalled();
+    expect(f.session.getSnapshot().trail).toHaveLength(1);
+    expect(f.session.getSnapshot().trail[0]?.sheetRef).toEqual({
+      kind: "view_schema",
+      id: timelineViewSchemaId,
+    });
+  });
+  it("anchors a Record-originated origin on the selected record and names only the filter that record seeds", async () => {
+    // The fixture grid holds no active cell, as when Record was opened from a
+    // row menu: the selected record is then the only anchor there is.
+    const f = fixture();
+    act(() => f.hook.result.current.handOff(() => true));
+    expect(f.session.getSnapshot().trail[0]?.recordId).toBeUndefined();
+    const anchored = fixture();
+    act(() => anchored.hook.result.current.handOff(() => true, recordId));
+    expect(anchored.session.getSnapshot().trail).toHaveLength(1);
+    expect(anchored.session.getSnapshot().trail[0]).toMatchObject({
+      recordId,
+      invoker: "view",
+    });
+
+    const pivoted = fixture();
+    const seeded: WorkbookQueryState = {
+      ...emptyWorkbookQueryState(),
+      filters: [
+        {
+          fieldKey: "note.created_by_user_id",
+          op: "eq",
+          arg: { value: recordId },
+        },
+      ],
+    };
+    pivoted.query.mockImplementation(async () => ({
+      kind: "accepted",
+      value: page(seeded),
+    }));
+    act(() =>
+      pivoted.hook.result.current.pivot(notesViewSchemaId, seeded, {
+        recordId,
+        label: "Selected record",
+      }),
+    );
+    await waitFor(() =>
+      expect(pivoted.session.getSnapshot().trail).toHaveLength(1),
+    );
+    expect(pivoted.session.getSnapshot().trail[0]?.recordId).toBe(recordId);
+    expect(pivoted.session.subjectLabel(recordId)).toBe("Selected record");
+
+    // A pivot seeded with another record keeps the anchor and names nothing.
+    const other = "00000000-0000-4000-8000-000000000099";
+    const field = fixture();
+    const fieldSeeded: WorkbookQueryState = {
+      ...emptyWorkbookQueryState(),
+      filters: [
+        {
+          fieldKey: "note.created_by_user_id",
+          op: "eq",
+          arg: { value: other },
+        },
+      ],
+    };
+    field.query.mockImplementation(async () => ({
+      kind: "accepted",
+      value: page(fieldSeeded),
+    }));
+    act(() =>
+      field.hook.result.current.pivot(notesViewSchemaId, fieldSeeded, {
+        recordId,
+        label: "Selected record",
+      }),
+    );
+    await waitFor(() =>
+      expect(field.session.getSnapshot().trail).toHaveLength(1),
+    );
+    expect(field.session.getSnapshot().trail[0]?.recordId).toBe(recordId);
+    expect(field.session.subjectLabel(recordId)).toBeNull();
+    expect(field.session.subjectLabel(other)).toBeNull();
+  });
+  it("retains the origin when a surface pivot read is rejected", async () => {
+    const f = fixture();
+    f.query.mockResolvedValueOnce({
+      kind: "rejected",
+      failure: { kind: "invalid_contract", message: "Read failed" },
+    });
+    act(() =>
+      f.hook.result.current.pivot(notesViewSchemaId, emptyWorkbookQueryState()),
+    );
+    await waitFor(() =>
+      expect(f.hook.result.current.message).toMatch(
+        /Navigation was not applied/u,
+      ),
+    );
+    expect(f.applyIdentity).not.toHaveBeenCalled();
+    expect(f.session.getSnapshot().trail).toHaveLength(0);
+  });
   it("keeps an outside-query origin until an explicit base locator succeeds", async () => {
     const f = fixture();
     f.locate.mockResolvedValueOnce({

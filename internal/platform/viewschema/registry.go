@@ -186,6 +186,7 @@ func loadRegistry() {
 			panic("viewschema: missing registry index")
 		}
 
+		documents := make([]schemaDocument, 0, len(index.ViewSchemas))
 		for _, entry := range index.ViewSchemas {
 			payload, ok := artifactsByPath[entry.ArtifactPath]
 			if !ok {
@@ -204,6 +205,8 @@ func loadRegistry() {
 			if _, exists := schemas[document.ViewSchemaID]; exists {
 				panic(fmt.Sprintf("viewschema: duplicate view_schema_id %s", document.ViewSchemaID))
 			}
+
+			documents = append(documents, document)
 
 			fieldIndex := make(map[string]Field, len(document.Fields))
 			for _, field := range document.Fields {
@@ -227,6 +230,8 @@ func loadRegistry() {
 				public:                 buildPublicResource(document),
 			}
 		}
+
+		baseSurfaces = buildBaseSurfaces(documents)
 
 		ordered = make([]Schema, 0, len(schemas))
 		for _, schema := range schemas {

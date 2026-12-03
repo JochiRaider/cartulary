@@ -91,6 +91,24 @@ With attached files excludes metadata-only evidence. Explain these scopes in
 training using the visible labels rather than claiming exhaustive incident
 search or complete chronology.
 
+## 3C. Inspector connections
+
+Core 01 and Core 03 own the behavior in this section, adopted on 2026-12-02.
+Teach it once the running application provides it; adoption alone does not
+make it available. This guidance adds no capture prerequisite.
+
+| Review situation | Inspector use | Do not use it to require |
+| --- | --- | --- |
+| Scoping a host or identity | From Workflow, show the related Timeline rows, evidence or assessments, then Return. | A pivot before a rough row may be saved. |
+| Assessing a host or identity | Append an assessment with the subject already filled in. | An assessment on every host or identity. |
+| Reading a handoff or status review | Read the listed tasks, decisions and evidence as fields of the row and open one when it needs attention. | Opening every listed record before acknowledging. |
+| Tracing a party's involvement | From Workflow on a Party, show the task requests, evidence, communications, hosts or identities that reference it. | A party link before a name may be typed. |
+| Checking where an imported row came from | Open its import source from Workflow when the Import profile is claimed. | Source inspection before editing an imported row. |
+
+A related-records list answers "what is connected to this record". It is not a
+complete inventory of one relationship and it is not a queue; saved views and
+the Work links remain the place to review owned, blocked or pending work.
+
 ## 4. Companion findings-document discipline
 
 Use the workbook as the compact, queryable control surface for incident facts, relationships, and next actions.

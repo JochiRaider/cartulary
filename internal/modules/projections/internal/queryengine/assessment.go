@@ -12,12 +12,7 @@ func AssessmentPlans() []Surface {
 		FromSQL: sqlshape.Format(`FROM assessment_grid_projection a
 JOIN records r ON r.record_id = a.record_id
 LEFT JOIN LATERAL (
-    SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'item_ref', 'record_ref:' || dst.record_id::text,
-        'item_kind', 'record_ref',
-        'display_text', %s,
-        'linked_record_id', dst.record_id::text
-    ) ORDER BY dst.record_id ASC), '[]'::jsonb) AS support_refs
+    SELECT COALESCE(jsonb_agg(%s ORDER BY dst.record_id ASC), '[]'::jsonb) AS support_refs
       FROM active_record_links_v1 rl
       JOIN records src
         ON src.incident_id = rl.incident_id
@@ -30,7 +25,7 @@ LEFT JOIN LATERAL (
      WHERE rl.incident_id = a.incident_id
        AND rl.src_record_id = a.record_id
        AND rl.link_type = 'supported_by'
-) support ON true`, recordSummaryLabelSQL(sqlshape.Literal("dst.record_id"), sqlshape.Literal("dst.record_type"))),
+) support ON true`, relatedItemSQL(sqlshape.Literal("'record_ref:' || dst.record_id::text"), "record_ref", recordSummaryLabelSQL(sqlshape.Literal("dst.record_id"), sqlshape.Literal("dst.record_type")), "linked_record_id", sqlshape.Literal("dst.record_id"), sqlshape.Literal("dst.record_type"))),
 		RecordExpr:   sqlshape.Literal("a.record_id"),
 		IncidentExpr: sqlshape.Literal("a.incident_id"),
 		Fields: []Field{

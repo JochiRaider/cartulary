@@ -89,7 +89,7 @@ func previewEntityCollectionTx(ctx context.Context, tx pgx.Tx, incidentID, recor
 			if !ok {
 				return nil, fmt.Errorf("party assignment conflict label unavailable")
 			}
-			items = append(items, map[string]any{"item_ref": ref, "item_kind": "party_ref", "party_id": action.PartyID.String(), "display_text": label})
+			items = append(items, partyRefItem(action.PartyID, label))
 		case "remove_alias", "remove_party_ref":
 			index := slices.IndexFunc(items, func(item map[string]any) bool { return item["item_ref"] == action.ItemRef })
 			if index < 0 {

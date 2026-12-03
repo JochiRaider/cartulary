@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -302,15 +303,25 @@ func requireInspectorConfig(t testing.TB, resource map[string]any) {
 	if !ok || len(groups) > 64 {
 		t.Fatalf("%s inspector feature group bound: %#v", viewSchemaID, config["feature_groups"])
 	}
-	allowedRoutes := map[string]struct{}{
-		"panel_read": {}, "view_row_create": {}, "record_patch": {}, "record_action": {},
-		"entity_mention_action": {}, "evidence_access": {}, "surface_pivot": {},
-		"indicator_observations": {}, "indicator_lifecycle": {}, "note_associations": {},
+	// The closed vocabularies come from the Inspector registry, not from a
+	// second list held here.
+	var registry struct {
+		Vocabularies struct {
+			RouteKinds         []string `json:"route_kinds"`
+			DisabledConditions []string `json:"disabled_conditions"`
+		} `json:"vocabularies"`
 	}
-	allowedConditions := map[string]struct{}{
-		"no_row_selected": {}, "incident_closed": {}, "authorization_lost": {}, "row_version_changed": {},
-		"record_deleted": {}, "record_merged": {}, "evidence_preview_unavailable": {}, "merge_target_unavailable": {},
-		"record_not_deleted": {}, "rollback_target_unavailable": {}, "party_text_unavailable": {}, "pivot_target_unavailable": {},
+	contracttest.DecodeContractArtifact(t, contracttest.ViewInspectorRegistryPath, &registry)
+	allowedRoutes := map[string]struct{}{}
+	for _, kind := range registry.Vocabularies.RouteKinds {
+		allowedRoutes[kind] = struct{}{}
+	}
+	allowedConditions := map[string]struct{}{}
+	for _, condition := range registry.Vocabularies.DisabledConditions {
+		allowedConditions[condition] = struct{}{}
+	}
+	if len(allowedRoutes) == 0 || len(allowedConditions) == 0 {
+		t.Fatal("Inspector registry declares no route kind or disabled condition")
 	}
 	featureKeys := map[string]struct{}{}
 	for _, groupValue := range groups {

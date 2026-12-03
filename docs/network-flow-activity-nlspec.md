@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 10.0.0
+document_version: 10.0.1
 contract_major: 10
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,7 +9,16 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `10.0.0` is adopted/current by the maintainer's explicit instruction to
+Version `10.0.1` is adopted/current. It is an editorial patch made on 2026-12-02
+at the maintainer's instruction: the Extensions entry in Table 1-B names
+Extensions version `0.14.9`, and NF-REQ-181 names this document version. The
+same patch corrects two summaries that lagged NF-REQ-170a, NF-REQ-170b, and
+NF-REQ-176: Table 4-A now lists saved graph views as current, and Table 17-A
+lists the eight saved-graph routes, for nineteen operations in all. Contract
+major 10, state 7, every wire contract, identifier, and behavior are
+unchanged.
+
+Version `10.0.0` was adopted by the maintainer's explicit instruction to
 implement complete incident portability on 2026-11-05. Public major 10 and
 retained/minimum state 7 replace major 9/state 6 without migration, backfill,
 conversion, dual readers or automatic environment reset. Section 30 owns the
@@ -117,7 +126,7 @@ Table 1-B MUST contain an adopted document version and exact imported section or
 | Core 02 | Authoritative-state presence, canonical IP-literal indicator type, indicator transaction participation, and explicit no-private-purge boundary. | `cartulary.core02.current.v1`, version `extensions-adoption-1`, SHA-256 `30a0f144dcc045b3874b517ce2a1c420da463ec77c51bf10fac98e84e32813b2`; `REQ-02-074A..074C`, `REQ-02-210`, `REQ-02-261`. |
 | Core 03 | Import workflow, unit atomicity, operator regions, extension-contributed workspace, availability generation, stable Base identity, and resource invalidation. | `cartulary.core03.current.v1`, version `extensions-adoption-1`, SHA-256 `311e30f1a8bd055ee66fd3e77654810a23e29b3c8e7db924e997519dcd744231`; `REQ-03-011A`, `REQ-03-179..204`, `REQ-03-293`, `REQ-03-303`. |
 | Core 04 | Import authorization/error/atomicity conformance, closed inactive configuration, validation precedence, lease/publication lifecycle, cursor protection, audit, secrets, and retention. | `cartulary.core04.current.v1`, version `extensions-adoption-1`, SHA-256 `68c58197f11f0d66c33fd97cf60e3545133adca954e95edb2638ff1946b46e2e`; `AC-064..067`, `AC-264..265`, `AC-463..467A`, `REQ-04-123..146`. |
-| Extensions Subsystem NLSpec | Typed import-target binding admission, owner fragments, generated registry, state coordination, bindings/codecs, and participants. | Adopted/current `docs/extension-subsystem-nlspec.md` version `0.14.8`. Exact imported interfaces: `cartulary.extension_admission_validation.v1`, `cartulary.extension_authored_input_catalog.v3`, `cartulary.extension_owner_fragment.v3`, `cartulary.extension_profile_descriptor.v3`, `cartulary.extension_registry_integrity.v2`, `cartulary.extension_implementation_binding.v2`, `cartulary.client_extension_support_registry.v1`, `cartulary.client_asset_set_manifest.v1`, `cartulary.extension_profile_configuration_contract.v4`, `cartulary.extension_transaction_participant_contract.v3`, `cartulary.extension_reporting_source_contract.v1`, `cartulary.extension_state_presence_manifest.v1`, `cartulary.extension_state_initialization_definition.v1`, `cartulary.extension_migration_ledger_definition.v1`, `cartulary.extension_migration_definition.v1`, `cartulary.extension_state_blocking_predicate.v1`, `cartulary.extension_backup_binding_codec.v4`, and `cartulary.recovery_state_contribution.v1`; locators `EXT-REQ-176`, `EXT-REQ-178..182`, `EXT-REQ-187..188`, `EXT-REQ-196..197`, `EXT-REQ-207`, `EXT-REQ-211`, `EXT-REQ-216`, `EXT-REQ-219..223`, and `EXT-REQ-231..236`. |
+| Extensions Subsystem NLSpec | Typed import-target binding admission, owner fragments, generated registry, state coordination, bindings/codecs, and participants. | Adopted/current `docs/extension-subsystem-nlspec.md` version `0.14.9`. Exact imported interfaces: `cartulary.extension_admission_validation.v1`, `cartulary.extension_authored_input_catalog.v3`, `cartulary.extension_owner_fragment.v3`, `cartulary.extension_profile_descriptor.v3`, `cartulary.extension_registry_integrity.v2`, `cartulary.extension_implementation_binding.v2`, `cartulary.client_extension_support_registry.v1`, `cartulary.client_asset_set_manifest.v1`, `cartulary.extension_profile_configuration_contract.v4`, `cartulary.extension_transaction_participant_contract.v3`, `cartulary.extension_reporting_source_contract.v1`, `cartulary.extension_state_presence_manifest.v1`, `cartulary.extension_state_initialization_definition.v1`, `cartulary.extension_migration_ledger_definition.v1`, `cartulary.extension_migration_definition.v1`, `cartulary.extension_state_blocking_predicate.v1`, `cartulary.extension_backup_binding_codec.v4`, and `cartulary.recovery_state_contribution.v1`; locators `EXT-REQ-176`, `EXT-REQ-178..182`, `EXT-REQ-187..188`, `EXT-REQ-196..197`, `EXT-REQ-207`, `EXT-REQ-211`, `EXT-REQ-216`, `EXT-REQ-219..223`, and `EXT-REQ-231..236`. |
 | Reporting Subsystem NLSpec | Typed graph-source labels, direction-preserving diagram topology, redaction and retained-input admission. | Adopted/current `docs/reporting-subsystem-nlspec.md` version `1.5.0`; `cartulary.network_flow.reporting_graph_source.v3`, `cartulary.reporting_graph_input.v2`, and Core 00 §1.5.1 coordinated adoption. |
 | Graph Projection NLSpec | Ephemeral projection request, property and metadata mapping, result, and error interface. | Adopted/current Graph Projection NLSpec `docs/graph_projection_nlspec.md` version `2.2.2`; locators: §3 invocation/input contract, §4 canonical admission, §5 projection semantics, §6 result/identity contract, §7 errors/limits, §8 narrow consumer ports, §9 recovery, §10 security, §11 Definition of Done, and the 2026-11-05 incident-portability reconstruction amendment. |
 | Testing Harness NLSpec | Contract artifact generation, fixture execution, and drift checks. | Adopted/current Testing Harness NLSpec `docs/testing-harness-nlspec.md`; locator: front matter `status: adopted/current`, §§8, 11, 12, 16, 17; `TH-HARNESS-REQ-657..663`, `TH-HARNESS-AC-049..055`, schemas `cartulary.network_flow_fixture_manifest.v2`, `cartulary.network_flow_fixture_scenario.v2`, and `cartulary.network_flow_timezone_ruleset_provenance.v2`. |
@@ -204,7 +213,7 @@ The implementation MUST enforce the scope and omission behavior in Table 4-A.
 | Cross-incident graphing | Out of scope. | Graph queries are incident-scoped only. |
 | Flow-row editing | Out of scope. | A correction requires importing a corrected source as a new table or soft-deleting the incorrect table and importing again. |
 | Export | Out of scope in v1 public routes. | Any later export route requires a versioned export contract and CSV formula-injection mitigation before implementation. |
-| Saved graph views | Out of scope in v1. | Graph responses are ephemeral route responses. The route does not create saved views, Graph Projection retained views, or workbook system views. |
+| Saved graph views | Current. | NF-REQ-170a and NF-REQ-170b define incident-shared saved graphs as Network Flow declarations. They are not Core saved views, Graph Projection retained views, or workbook system views. A `nf.graphs.query` response stays an ephemeral route response and creates none of these. |
 | Time-bucketed graph output | Current. | NF-REQ-188–191 define UTC-epoch buckets, temporal identity and result metadata. |
 | Binding list/read routes | Out of scope in v1. | Bindings are observable through the link-route response and created/reused audit events only. A later revision MAY add read routes. Omission behavior: v1 exposes no binding list, get, search, or indicator-centric binding route. |
 
@@ -2866,6 +2875,14 @@ The Network Flow public route inventory is closed to Table 17-A in v1.
 | `nf.rows.query` | `POST /api/v1/incidents/{incident_id}/network-flow/rows/query` | Query accepted rows across table scope. |
 | `nf.graphs.query` | `POST /api/v1/incidents/{incident_id}/network-flow/graphs/query` | Compose graph across table scope. |
 | `nf.graphs.contributors.query` | `POST /api/v1/incidents/{incident_id}/network-flow/graphs/contributors/query` | Page currently authorized accepted rows contributing to one recomputed graph vertex or edge. |
+| `nf.graph_views.list` | `GET /api/v1/incidents/{incident_id}/network-flow/graph-views` | List saved graph declarations. |
+| `nf.graph_views.create` | `POST /api/v1/incidents/{incident_id}/network-flow/graph-views` | Create a saved graph declaration and admit its materialization job. |
+| `nf.graph_views.get` | `GET /api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}` | Read one saved graph declaration. |
+| `nf.graph_views.patch` | `PATCH /api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}` | Rename a saved graph declaration. |
+| `nf.graph_views.delete` | `DELETE /api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}` | Retire a saved graph declaration. |
+| `nf.graph_views.refresh` | `POST /api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}/refresh` | Refresh the source boundary and admit one materialization job. |
+| `nf.graph_views.result` | `GET /api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}/result` | Read the selected materialized result. |
+| `nf.graph_views.contributors.query` | `POST /api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}/contributors/query` | Page accepted rows contributing to one vertex or edge of the selected result. |
 | `nf.indicator_links.create` | `POST /api/v1/incidents/{incident_id}/network-flow/indicator-links` | Create or return flow-to-indicator binding. |
 
 **NF-REQ-153**
@@ -3919,7 +3936,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v10`, version `10.0.0`. Its runtime
+`cartulary.network_flow_activity.current.v10`, version `10.0.1`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract

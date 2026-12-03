@@ -79,6 +79,63 @@ assignment links. These changes introduce no history-format, bundle-version,
 public-route, or migration compatibility layer. Implementation and validation
 completion are separate from this adoption.
 
+The maintainer's 2026-12-02 instruction "Adopt all three" adopts the inspector
+connection amendments as three units. Unit A replaces the inspector
+feature-group registry with one complete binding per key (Core 01 REQ-01-617,
+REQ-01-710 and §7.4.1A; Core 03 REQ-03-320 and REQ-03-323). Unit B adds the
+related-record predicate, the `record_location` binding, executable pivots,
+and related-record opening (Core 01 REQ-01-615, REQ-01-615a and REQ-01-709;
+Core 03 REQ-03-319 and REQ-03-322; Core 04 REQ-04-127a). Unit C adds the
+Core-owned record-context entry registry with its one Import entry (Core 01
+REQ-01-711; Core 02 REQ-02-272; Core 03 REQ-03-321; Core 04 REQ-04-171). Core
+04 AC-619 through AC-628 are the acceptance criteria. Removed feature keys get
+no alias, no `view_schema_id` changes, and no Extensions or Network Flow
+contract changes. This is a pre-production cutover with no compatibility
+reader. Typed projections, implementation, and validation are downstream work
+and are separate from this adoption.
+
+### Adoption ledger
+
+This ledger lists the adoption records of this document set under the
+identifiers that other documents cite. A citation of "Core 00 §1.N" anywhere in
+the corpus identifies the ledger row with that record identifier. A row records
+that the maintainer made the named adoption decision on that date. It does not
+state that the adopted revision is still current: each document's status header
+and the current-profile declarations in §4.2 govern current status. Adoption
+never establishes implementation conformance, release qualification, or
+deployment approval.
+
+The full text of every record dated on or before 2026-11-08 was removed from
+this section on 2026-11-09. It is retained in repository history, in this
+document as of commit `8501d4449f17975aeac917f6c239a9104aa0f583`. Later
+records are in this document or in the document the row names. Executable
+contracts, tests, generators, runtime admission, and release evidence MUST NOT
+read, stat, hash, or otherwise consume this ledger or any other Markdown.
+
+| Record | Date | Adoption decision | Scope adopted on that date | Later records that amend it |
+| --- | --- | --- | --- | --- |
+| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | None |
+| §1.2 | 2026-10-28 | Incident hard cutover and coordinated Reporting adoption | Reporting 1.4.0 and Report Composition 1.3.0 with the reviewed incident amendments in Core 00 through Core 04. Reviewed candidate commit `6d3472ff6758100c963d8dafc20eb03189188885`. | §1.7 for the Reporting source and render boundaries |
+| §1.3 | 2026-10-29 | Network Flow bounded-import adoption | Network Flow 8.0.0 (major 8, state 5), Extensions 0.13.0, and their coordinated amendments in Core 00, Core 01, Core 03 and Core 04. Candidate prepared from commit `b6d073974802489edfeb892d39f48b128b9d00c4`. | §1.5, §1.5.1, complete incident portability |
+| §1.4 | 2026-10-29 | Target-neutral CSV source admission | Core 01 §17.2, Core 03 §11, Core 04 AC-262 through AC-264A, Network Flow §10.1, and the Extensions §1 coordination statement. | §1.5 |
+| §1.5 | 2026-10-29 | Approval integrity and pre-production compatibility retirement | The fresh-environment boundary and the Core 01 Imports inventory with its mutation classification. It supersedes the predecessor-plan preservation, registry translation and migrated-workflow commitments of §1.3 and §1.4. | None |
+| §1.5.1 | 2026-11-04 | Orientation-aware Network Flow | Network Flow 9.0.0 (major 9, state 6, minimum state 6), Reporting 1.5.0, Extensions 0.14.8, and the Graph Projection 2.2.2 Recovery interfaces. | §1.5.3, complete incident portability |
+| §1.5.2 | 2026-11-05 | Imports progress-or-success performance amendment | Core 04 REQ-04-158, AC-027 and the Imports portion of AC-046; Imports performance contracts and proofs v2. | None |
+| §1.5.3 | 2026-11-05 | Network Flow validation completion | Identical canonical endpoint admission, operand-local orientation-conflict diagnostics, and diagnostic-ID v2 as the sole current algorithm. Major 9 and state 6 unchanged. | Complete incident portability |
+| §1.6 | 2026-10-29 | Sparse CSV interpretation and security accounting | Core 01 §17.1 and §17.2 and the Core 04 amendments for incremental preview, sparse CSV approval, absent-field mapping and nested security accounting. | None |
+| §1.7 | 2026-10-31, with follow-up adoptions through 2026-11-03 | Extensions coordinated owner contracts | Extensions 0.14.2 through 0.14.7 (public contract major 2); Network Flow 8.0.2; Core 01 REQ-01-424, REQ-01-625A and REQ-01-648; Core 04 REQ-04-113, REQ-04-144 and REQ-04-146; Graph Projection 2.2.1; Reporting 1.4.1; Report Composition 1.3.1. | §1.5.1 |
+| §1.8 | 2026-11-07 | Reference Pack transport remediation | Core 01 §17.4 nine-operation inventory, REQ-01-547 and REQ-01-548; Extensions EXT-REQ-096 and EXT-REQ-098. | None |
+| Native ATT&CK coordinated adoption | 2026-11-06 | Reference Pack 0.3.0 and pack contract v2 | Reference Pack 0.3.0 (contract major 3) with the coordinated Core 01, Reporting, Composition and Recovery bindings. | Generic reference packs and independence |
+| Entra reference pack v2 | 2026-11-07 | Entra content and profile v2 cutover | The Entra v2 content profile, and the clarification that offline source producers may parse pinned upstream Markdown datasets. | Generic reference packs and independence |
+| VERIS reference pack v2 | 2026-11-07 | Native VERIS amendment | RP-REQ-270 through RP-REQ-274. | Generic reference packs and independence |
+| Reference Pack temporary-resource completion | 2026-11-07 | Cleanup clarification | RP-REQ-094, RP-REQ-098, RP-REQ-238 and RP-REQ-239. | None |
+| Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | None |
+| Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | None |
+| Links remediation | 2026-11-09 | Core 02 REQ-02-066 clarification | The record is the last paragraph of §1 above this ledger. | None |
+| Linux reference profile | 2026-11-25 | Package qualification target | Core 04 §1.3 and Testing Harness §§13.7–14, as summarised in §1 above. | None |
+| Inspector connection amendments | 2026-12-02 | Units A, B and C adopted together | Core 00 REQ-00-078 and REQ-00-079; Core 01 REQ-01-615, REQ-01-615a, REQ-01-617, REQ-01-709, REQ-01-710, REQ-01-711 and §7.4.1A; Core 02 REQ-02-272; Core 03 REQ-03-319 through REQ-03-323; Core 04 REQ-04-127a, REQ-04-171 and AC-619 through AC-628; Design 0.7.0 §12.7A. The record is the paragraph of §1 above this ledger. | None |
+| Editorial patch | 2026-12-02 | Stale parity statements corrected | The Network Flow row of the §4.2 profile table, the Core 01 REQ-01-544 Import route-family mapping, Extensions Table 6-A, and Network Flow Tables 4-A and 17-A for saved graph views. Recorded in the status headers of Extensions 0.14.9 and Network Flow 10.0.1. | None |
+
 ## 2. Precedence
 
 The order of authority is:
@@ -164,7 +221,7 @@ With `docs/extension-subsystem-nlspec.md` and every companion named by its coord
 | `enterprise_authentication` | `true` | `1` | Enterprise Authentication owner sections in Core 01/Core 04 | `[]` |
 | `import` | `true` | `1` | Import owner sections in Core 01 | `[]` |
 | `incident_portability` | `true` | `1` | Incident Portability owner sections in Core 01 | `[]` |
-| `network_flow_activity` | `true` | `9` | `docs/network-flow-activity-nlspec.md` version `9.0.0` | exactly `import@1` |
+| `network_flow_activity` | `true` | `10` | `docs/network-flow-activity-nlspec.md` version `10.0.1` | exactly `import@1` |
 | `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec 0.5.0 generic cutover | `[]` |
 | `snapshot_reporting` | `true` | `1` | adopted Reporting and Report Composition owner documents | `[]` |
 
@@ -519,6 +576,8 @@ Verified by: AC-596
 | Reference Pack list-query and browser request-generation contract | Core 01 §17.4 | Core 04 §2 and §9.4; Appendix D; Appendix E; Appendix F; `docs/design.md`; UI/UX guide | Core 01 owns the accepted query members, source fields, exact filters, ordering, complete-collection evaluation, cursor binding, route-specific list-query failures, and browser request-generation algorithm for `GET /api/v1/reference-packs`. Core 04 owns authorization and conformance only. Appendices, design material, and guides MAY illustrate sequencing and presentation but MUST NOT redefine admission, pending, stale-response, cursor, or authorization-loss behavior. | REQ-00-059 | reference_pack | AC-443 |
 | Runtime extension discovery and reserved-unclaimed extension-family semantics | Core 01 §3.3.3 and §3.3.6.1 | Core 04 §2 and §9.10 | Core 01 owns `GET /api/v1/extensions`, the exact current-profile `profile_id` registry exposed by that route, the exact `profile_id -> route_families[]` mapping, reserved-family path matching, dispatch precedence, and required use of `extension_profile_not_claimed` for reserved but unclaimed extension-family paths. Core 04 owns only route authorization and conformance checks. | REQ-00-022 | base | AC-231 |
 | Inspector configuration and row-context workflow entry | Core 01 §6 and §7.4 for discovery shape, `inspector_config_v1`, route-binding vocabulary, feature-key grammar, route-owner tokens, and the exhaustive per-surface feature-group registry; Core 03 §2.3 and §2.3A for interaction behavior and deterministic inspector workflow algorithms | Core 02 §2 for source-state boundary; Core 04 §2 for authorization and egress security; appendices and guides for non-normative usage and design only; Core 05 only for claim-bearing timing if later asserted | Core 01 owns view-schema metadata shape, emitted config validity, and feature-group routing registry. Core 02 owns the statement that inspector configuration is not incident source state and introduces no record family. Core 03 owns default-closed behavior, saved-view inheritance, no-row state, stale row-bound invalidation, scroll separation, continuity, and deterministic row-context workflow execution. Core 04 owns authorization re-derivation and base-profile non-egress. Appendices and guides MAY illustrate usage but MUST NOT create required workflow cadence, per-edit rituals, authorization behavior, or route semantics. | REQ-00-061 | base | AC-453 |
+| Inspector connections: registry completeness, related-record predicate, record location, and executable pivots | Core 01 §3.3.4.1 for the related-record predicate; Core 01 §6 and §7.4.1A for the `record_location` binding, pivot bindings, the key, variant and membership tables, and registry completeness | Core 03 §2.3A and §16.2 for pivot, related-record opening, and key interaction semantics; Core 04 §2 and §9 for read authorization and conformance; appendices and guides for non-normative usage only | Core 01 owns the predicate, binding vocabulary, key table, binding variants, and per-surface membership. Core 03 owns interaction. Core 04 owns authorization, non-disclosure, and acceptance. | REQ-00-078 | base | AC-619–623, AC-628 |
+| Record-context entry: hand-off of one selected record to a claimed profile's declared entry | Core 01 §7.4.1A for the `record_context_entry_v1` shape, closed registry and its rows, admission, and rendering eligibility; each profile's primary owner for its destination behavior | Core 02 §2 for the source-state boundary; Core 03 §16.2 for interaction and Return; Core 04 §2 and §9 for authorization, egress, and conformance; appendices and guides for non-normative usage only | Core 01 owns shape, rows, and eligibility. The profile whose route family a row names owns what its destination does with the seed. No Extensions contribution, owner fragment, or binding digest changes. Core 03 owns rendering, activation, and continuity. Core 04 owns authorization and non-egress. | REQ-00-079 | base, import | AC-624–627 |
 | Enterprise-auth route family, callback/correlation-state semantics, provider-claim mapping, and provider-to-session convergence public contract | Core 01 §20 | Core 04 §1.2 and §9.5; Appendix C; Appendix E; Appendix F | Core 01 owns exact route inventory, discovery and initiation request and response defaults, callback transport, server-side correlation-state semantics, omitted-versus-`null` behavior, explicit non-idempotency exceptions, family-specific error registries, and provider-claim mapping. Core 04 owns only security invariants and conformance. Appendix C owns only persistence minima and deployment-local auth-state notes. | REQ-00-048 | enterprise_authentication | AC-235 |
 | Enterprise-auth identity-binding lifecycle and deployment-admin binding mutation contract | Core 01 §20 | Core 01 §3.3.5.1; Core 02 §14.1; Core 04 §1.2, §2, §3, and §9.5; Appendix C; Appendix E; Appendix F | Core 01 §20 owns the deployment-admin binding route inventory, request and response defaults, enterprise-binding summary shape, route-scoped idempotency, callback interaction, and family-specific error use. Core 01 §3.3.5.1 owns only the base safe-user resource shell and local-binding summary. Core 02 owns deployment-local persistence minima and active-binding invariants only. Core 04 owns authorization, audit, session-revocation, and conformance only. Appendices MAY describe realization, roadmap notes, or traceability only. | REQ-00-021 | enterprise_authentication | AC-235 |
 | Enterprise-auth claim activation, provider manifest, startup validation, and provider-definition reconciliation | Core 04 §12.3.4 and §12.6 | Core 01 §20; Core 02 §14.1; Core 04 §1.2 and §9.5; Appendix B; Appendix C; Appendix D; Appendix E; Appendix F; implementation guides | Core 04 owns the `enterprise_authentication.claimed` and `enterprise_authentication.provider_manifest_path` deployment-configuration keys, manifest schema, defaults, omitted-versus-`null` behavior, bounds, referenced-file and `secret_ref_v1` validation, fail-closed startup diagnostics, and deterministic provider-definition reconciliation. Core 01 owns only the public route consequences, including safe provider discovery and the absence of runtime provider-definition mutation routes. Core 02 owns only deployment-local provider-definition persistence invariants. Appendices and guides MAY illustrate, trace, or support implementation but MUST NOT widen the runtime provider configuration surface. | REQ-00-055 | enterprise_authentication | AC-433..AC-436 |

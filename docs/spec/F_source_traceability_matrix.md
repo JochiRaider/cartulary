@@ -2062,3 +2062,40 @@ This navigation is review material, never an executable test input.
 | incident_portability | base | REQ-00-001..REQ-00-008, REQ-00-013..REQ-00-017, REQ-00-019..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-057, REQ-00-058, REQ-00-062..REQ-00-063, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-471, REQ-01-483..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-578, REQ-01-580..REQ-01-584, REQ-01-608, REQ-01-609, REQ-01-621..REQ-01-626, REQ-01-635..REQ-01-646, REQ-01-662..REQ-01-663, REQ-01-668..REQ-01-670, REQ-01-673, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248..REQ-02-249, REQ-02-250..REQ-02-253, REQ-02-266, REQ-02-271, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-282, REQ-03-290, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-044..REQ-04-061, REQ-04-065..REQ-04-081, REQ-04-083..REQ-04-092, REQ-04-105..REQ-04-108, REQ-04-126, REQ-04-160..REQ-04-161 | AC-001..AC-026, AC-037..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-231, AC-236, AC-238..AC-261, AC-273..AC-287, AC-294..AC-304, AC-311..AC-322, AC-327..AC-332, AC-334..AC-347, AC-353..AC-354, AC-359..AC-368, AC-370..AC-392, AC-394..AC-417, AC-440..AC-442, AC-469..AC-473, AC-487..AC-508, AC-545..AC-551, AC-561..AC-563, AC-566..AC-567 |
 | enterprise_authentication | base | REQ-00-001..REQ-00-008, REQ-00-013..REQ-00-017, REQ-00-019..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-046, REQ-00-048..REQ-00-055, REQ-00-057, REQ-00-062..REQ-00-063, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-465, REQ-01-487..REQ-01-548, REQ-01-554..REQ-01-563, REQ-01-565..REQ-01-578, REQ-01-580..REQ-01-584, REQ-01-608, REQ-01-621..REQ-01-626, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-253, REQ-02-256, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-282, REQ-03-290, REQ-04-001..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-061, REQ-04-065..REQ-04-081, REQ-04-083..REQ-04-096, REQ-04-105..REQ-04-108, REQ-04-115..REQ-04-122, REQ-04-126 | AC-001..AC-026, AC-036..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-231, AC-235, AC-238..AC-261, AC-277..AC-304, AC-311..AC-322, AC-329..AC-331, AC-334..AC-354, AC-359..AC-368, AC-370..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-417, AC-433..AC-436, AC-441, AC-469..AC-473 |
 | claim_publication | relevant implementation claim for each published timed or fixture-sensitive criterion | REQ-00-028, REQ-05-001..REQ-05-013 | PC-001..PC-006 |
+
+## F.7 Inspector connection amendments
+
+These rows navigate the inspector connection amendments adopted on 2026-12-02.
+They extend F.4 and F.5 for those requirements and acceptance criteria.
+
+| Requirement ID | Owner section | Profiles | Acceptance criteria |
+| --- | --- | --- | --- |
+| REQ-00-078 | Core 00 §5.1 owner row, inspector connections | base | AC-619..AC-623, AC-628 |
+| REQ-00-079 | Core 00 §5.1 owner row, record-context entry | base, import | AC-624..AC-627 |
+| REQ-01-615a | Core 01 §6 record-location and pivot binding rules | base | AC-619, AC-621, AC-622 |
+| REQ-01-709 | Core 01 §3.3.4.1 related-record predicate | base | AC-620, AC-621 |
+| REQ-01-710 | Core 01 §7.4 one binding per key, variants, and emitted order | base | AC-619 |
+| REQ-01-711 | Core 01 §7.4.1A record-context entry registry | base, import | AC-624..AC-626 |
+| REQ-02-272 | Core 02 §2 record-context source-state boundary | base | AC-624 |
+| REQ-03-319 | Core 03 §2.3A pivots and related-record opening | base | AC-621, AC-622 |
+| REQ-03-320 | Core 03 §16.2 inspector key semantics | base | AC-619, AC-623 |
+| REQ-03-321 | Core 03 §16.2 record-context hand-off | base, import | AC-624..AC-627 |
+| REQ-03-322 | Core 03 §16.2 second-record selection in merge and supersede | base | AC-628 |
+| REQ-03-323 | Core 03 §16.2 permissions the current profile does not provide | base | AC-619 |
+| REQ-03-324 | Core 03 §22 committed-source investigation | import | AC-626, AC-629 |
+| REQ-04-127a | Core 04 §2 read authorization for connections | base | AC-620, AC-622 |
+| REQ-04-171 | Core 04 §2 record-context authorization and egress | base, import | AC-624, AC-625 |
+
+| Acceptance criterion | Requirements verified |
+| --- | --- |
+| AC-619 | REQ-01-615a, REQ-01-710, REQ-03-320, REQ-03-323 |
+| AC-620 | REQ-01-709, REQ-04-127a |
+| AC-621 | REQ-01-615a, REQ-01-709, REQ-03-319 |
+| AC-622 | REQ-01-615a, REQ-03-319, REQ-04-127a |
+| AC-623 | REQ-03-320 |
+| AC-624 | REQ-01-711, REQ-02-272, REQ-03-321, REQ-04-171 |
+| AC-625 | REQ-01-711, REQ-03-321, REQ-04-171 |
+| AC-626 | REQ-01-711, REQ-03-321, REQ-03-324 |
+| AC-627 | REQ-03-318, REQ-03-321 |
+| AC-628 | REQ-03-322 |
+| AC-629 | REQ-03-324 |

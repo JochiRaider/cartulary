@@ -42,6 +42,10 @@ export const declarationBindings = {
     "riskRefCollectionExpr": "artifact",
     "TimelinePlans": "timeline",
     "appendTagFilter": "compiled_projection",
+    // REQ-01-709 related-record predicate reads active links and entity state.
+    "appendRelatedRecordFilter": "compiled_projection",
+    // REQ-01-615a base surface of a related record reads the artifact subtype.
+    "recordBaseSurfaceSQL": "compiled_projection",
     // REQ-01-333a linked record summary labels read every grid projection.
     "recordSummaryLabelSQL": "compiled_projection",
     "RecordSummaryLabelsTx": "compiled_projection",

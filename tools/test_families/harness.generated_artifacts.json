@@ -193,6 +193,7 @@
           "TestValidateExtensionParticipantSpecializationRejectsWrongSharedResult",
           "TestValidateExtensionProfileFactClosureRejectsStaleConfigurationDigest",
           "TestValidateRecoveryRegistryRejectsUnsortedSchemaIDs",
+          "TestValidateViewInspectorRegistryRules",
           "TestValidateViewSchemaAcceptsCanonicalArtifactSourceFilter",
           "TestValidateViewSchemaIndexRejectsStaleArtifactPaths",
           "TestValidateViewSchemaRejectsDuplicateFieldKeys",

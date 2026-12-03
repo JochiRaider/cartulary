@@ -184,6 +184,7 @@ Algorithm: `execute_feature_group(feature_group_key, current_subject)`.
 5. Submit only the existing route family declared by `route_binding.owner`.
 6. Do not infer routes, write targets, or permissions from labels, component names, menu text, row order, or grid coordinates.
 7. Treat any server authorization or validation failure as authoritative even if the control appeared enabled.
+8. Render a feature group in the `workflow` panel as a command. It MUST NOT render a read region, a count, or data fetched for display.
 
 Algorithm: `complete_mutating_action(result)`.
 
@@ -218,11 +219,20 @@ Pending confirmations, rollback previews, merge plans, supersede forms, and work
 
 Algorithm: `surface_pivot(binding)`.
 
-1. Construct target `sheet_ref` using stable `view_schema_id` or `saved_view_id`.
-2. Construct target filters only from declared `field_key` seed bindings.
-3. Execute navigation inside the same workbook shell.
-4. Preserve browser session, incident context, and status strip.
-5. Do not use visible labels, storage tables, row indexes, or grid vendor coordinates as pivot identity.
+1. Capture the origin under §2.5.5 before navigation begins.
+2. Construct the target `sheet_ref` as the canonical base surface named by `target_view_schema_id`. A pivot MUST NOT select, modify, or create a saved view.
+3. Construct exactly one target filter from the declared seed, with `op='eq'` and the seed value as `arg.value`. Use the target schema's ordinary sort and inactive grouping.
+4. If the seed value is absent or null, do not navigate; the feature is disabled with `pivot_target_unavailable`.
+5. Execute navigation inside the same workbook shell. Preserve browser session, incident context, and status strip.
+6. An empty result is a successful pivot. The target shows its ordinary filtered-empty state and the active filter in the query context row.
+7. Do not use visible labels, storage tables, row indexes, or grid vendor coordinates as pivot identity.
+
+Algorithm: `open_related_record(binding, reference)`.
+
+1. Take the target record identifier and the target surface from the reference the analyst activated, as Core 01 REQ-01-615a defines. Selection, focus, and row order MUST NOT supply a substitute. The client MUST NOT guess a surface and MUST NOT ask the analyst to choose one.
+2. A reference that supplies no surface offers no open command.
+3. Invoke record-directed navigation under §2.5.4 with the target surface's ordinary query. Located, outside-query, unavailable, failure, and superseded outcomes follow REQ-03-314 unchanged.
+4. Select a located target in navigation mode. Record opens only when the analyst chose an explicit Inspect destination.
 
 Ordinary inspector draft lifetime. Invalidating an ordinary existing-record
 form, review, or subject attachment MUST NOT silently discard its raw authoring.
@@ -321,6 +331,47 @@ request bytes, accepted receipts and uncertain recovery outlive inspector
 attachment under the existing account/incident security lifetimes. An acknowledged
 write followed by failed refresh permits read-only refresh recovery, never another
 write. Closing or retargeting the inspector cannot erase an accepted outcome.
+
+**REQ-03-319**
+The Workflow section presents its commands in four groups, in this order, on
+every surface. An empty group is omitted.
+
+| Group | Members |
+| --- | --- |
+| Change state | A `record_patch` binding whose panel is `workflow` |
+| Create related | `view_row_create` bindings and linked-note creation |
+| Show related | `surface_pivot` bindings |
+| Open in | Eligible record-context entries under REQ-03-321 |
+
+`relationships.open_record` is one command with one binding, and Relationships
+is its home panel. The same command MUST be offered beside every related-record
+reference that any Record panel presents for the selected record, including a
+single reference field in Details and an Evidence item.
+
+Pivots and related-record opening are navigation. They MUST NOT submit, discard,
+or detach authoring beyond what §2.5.4 already permits, MUST NOT mutate source
+state, and MUST push exactly one Return origin on success. A pivot filter is an
+ordinary working query filter: the analyst MAY remove it, combine it, or save it
+through the ordinary saved-view path. The UI MUST label the result as records
+related to the named subject and MUST NOT present it as a complete inventory of
+any single relationship.
+
+Under REQ-03-312, every admitted inspector feature group contributes exactly
+one command with target kind `committed record`. Its family follows from its
+binding and never from a label.
+
+| Binding | Family |
+| --- | --- |
+| `panel_read`, `evidence_access`, `details.update` | Inspect |
+| `record_patch`, `entity_mention_action`, `indicator_observations`, and `note_associations` in the `relationships` or `evidence` panel | Relate |
+| `view_row_create`, linked-note creation, `surface_pivot`, `record_location`, and `workflow`-panel patches | Follow up |
+| Every binding in the `history` panel | Review |
+
+Commands derives these descriptors from the same admitted contributions the
+Record destination renders. It MUST NOT hold a second registry of inspector
+actions.
+Profiles: base
+Verified by: AC-621, AC-622
 
 **REQ-03-015**
 `owner_user_id` MUST be present for `private` and `shared` saved views. It MAY be null only for `system` saved views.
@@ -847,7 +898,7 @@ root reference and eligible invoker; unsupported record/query anchors are absent
 
 | Event | Stack effect |
 | --- | --- |
-| Successful explicit surface pivot, pin open or record-location action | Push origin captured when navigation began. |
+| Successful explicit surface pivot, pin open, record-location action, related-record opening or record-context entry | Push origin captured when navigation began. |
 | Failed, canceled or superseded navigation | No change. |
 | Already satisfied semantic destination | No additional entry. |
 | Successful Return | Pop restored entry; do not push departing context. |
@@ -3964,10 +4015,11 @@ Verified by: AC-015, AC-045, AC-097, AC-098, AC-099, AC-100, AC-112, AC-116, AC-
 ### 16.2 Inspector
 
 **REQ-03-247**
-The inspector MUST:
+The inspector is the Record destination of the auxiliary attachment in §2.5.1;
+the two terms name the same surface. The inspector MUST:
 
 - remain a non-blocking drawer rather than the default primary capture surface,
-- expose details, relationships, evidence, and history views,
+- expose the details, relationships, evidence, history, and workflow panels that the active view schema declares,
 - keep the main grid visible while open,
 - support mention resolution, dismissal, and restore, indicator observation linking, entity and indicator creation, party create or link or clear flows for requester, collector, source, audience, or attendee fields, indicator lifecycle inspection or editing, evidence inspection, and rollback,
 - for view schemas that declare hidden writable fields, operate against the same canonical full-row state already delivered by query or row-refresh success and MUST NOT depend on an unstated generic record-read fetch to expose or clear those fields,
@@ -4016,6 +4068,154 @@ Verified by: AC-006, AC-020, AC-023, AC-072, AC-073, AC-074, AC-075, AC-186, AC-
 When the inspector clears a writable direct-reference scalar, it MUST use the ordinary record patch route `PATCH /api/v1/records/{record_id}` with a direct-write change entry keyed by the affected `field_key` and `value=null`. It MUST NOT use a bespoke action route for that clear, and it MUST NOT implicitly rewrite sibling source-preserving text fields.
 Profiles: base
 Verified by: AC-315, AC-318
+
+**REQ-03-320**
+This requirement gives interaction meaning to keys in the Core 01 §7.4.1A key
+table. No key adds a role gate, record lock, or approval step beyond the
+registry's `minimum_incident_role`.
+
+- `details.update` is the single binding for ordinary existing-row submission
+  under §2.3A on every surface that carries it. It adds no behavior to that
+  contract. It covers every writable field the inspector presents for ordinary
+  editing, including collection fields, Host and Identity aliases, and the
+  party assignments of REQ-03-287a. When the binding is absent or disabled,
+  Details stays readable and offers no submission.
+- `relationships.manage` is the same ordinary submission for the four Timeline
+  relationship collections that Core 01 §7.4.1A names.
+- A state or planning field without a dedicated key is edited as an ordinary
+  field under `details.update`. This includes Decision status, Finding state,
+  Lesson closure state, Handoff acknowledgement, and the next-check and
+  next-report fields. The current profile defines no acknowledge, close, or
+  reopen command, and such an edit does not complete, close, or reassign any
+  linked record.
+- On Timeline, `evidence.preview_handle`, `evidence.download_handle`, and
+  `evidence.attach_blob` target the linked Evidence item the analyst activated
+  in the Evidence window of REQ-03-248a. The selected Timeline record is never
+  the route target.
+- `indicator.observations.manage` on Notes and Evidence offers the observation
+  flow of REQ-03-135 for the source fields that Core 02 REQ-02-264 admits on
+  those records. It adds no source field and no route.
+
+Each party-pair key is one authoring flow that offers the five named actions of
+REQ-03-268 for its pair. A mode is offered only when the row's current pair
+values make it meaningful.
+
+| Mode | Requires | Change |
+| --- | --- | --- |
+| `Create party from text` | Non-empty pair text | Creates a Party from the text and sets the pair's reference. The text is unchanged. |
+| `Link existing party` | Nothing further | Sets the pair's reference to the chosen Party. The text is unchanged. |
+| `Clear party link` | A linked Party | The REQ-03-274 patch that nulls only the reference. |
+| `Clear party text` | Non-empty pair text | The REQ-03-274 patch that clears only the text. |
+| `Clear both` | Either value present | One REQ-03-274 patch with both changes, after explicit confirmation. |
+
+The Parties surface carries no party-pair key. A pair is changed from the
+surface that owns its fields: Evidence for collector and source, Task Requests
+for requester.
+
+Mention resolution is exposed only for `timeline.host_refs` and
+`timeline.identity_refs`, the fields the mention route supports in the Base
+profile. No other surface exposes it.
+
+REQ-03-305 also applies to `create_related.assessment` invoked from a selected
+host or identity. That draft seeds only the subject reference and subject
+type, and success preserves the selected host or identity.
+Profiles: base
+Verified by: AC-619, AC-623
+
+**REQ-03-321**
+Eligible record-context entries under Core 01 REQ-01-711 render as command rows in the `Open in` group
+of the Workflow section under REQ-03-319, each with an outcome description that
+names its destination. They render only for a selected saved row and never in
+`no_row_selected`.
+
+Algorithm: `open_record_context_entry(entry, subject)`.
+
+1. Capture the origin under §2.5.5 and the selected record identifier.
+2. Re-evaluate eligibility under Core 01 REQ-01-711. If it no longer holds,
+   remove the entry and do nothing else.
+3. Reserve the next availability generation under REQ-03-303, then open the
+   named incident control.
+4. Hand the seed to the destination owner. The owner validates it, applies it
+   to its own existing inputs, and owns every later read, write, error, and
+   focus destination.
+5. If the seed does not resolve, the owner shows its ordinary empty state for
+   that record. It MUST NOT silently broaden the scope.
+6. On success push one Return origin. Return restores the originating surface,
+   record anchor, and Record destination under §2.5.5.
+
+Opening Record, changing selection, or rendering an entry MUST NOT call a
+profile route, start profile polling, or load profile data. A destination that
+replaces the Record presentation MUST detach it without retiring owner work,
+and its dismissal MUST leave the originating query, selected record, and scroll
+position unchanged. A profile MUST NOT contribute attention, notices, counts, or
+read regions to the Record destination.
+
+Incident-scoped work has no record-context entry. Importing a file, creating a
+snapshot or report, incident export, pack administration, and membership
+administration stay in incident controls or deployment administration.
+
+Each eligible entry contributes one command in the Follow up family under the
+REQ-03-319 derivation, and Commands MUST NOT hold a separate registry of
+profile entries. Imported-record provenance navigation under REQ-03-324 is the
+`committed_sources_for_record` entry. The Details panel MUST NOT present it.
+Profiles: base, import
+Verified by: AC-624, AC-625, AC-626, AC-627
+
+**REQ-03-322**
+This requirement governs how the three two-record inspector flows choose their
+second record. It changes no route contract.
+
+In each flow the selected record has a fixed role, and the analyst cannot swap
+roles inside the flow. The second record is chosen from a closed list and is
+never typed as an identifier. No flow creates the second record. Submission
+requires an explicit review step that names both records by label, record
+identifier, and version. A newer known version of either record, a changed
+reason, or changed authority invalidates the review. Each flow requires
+`reviewer` or `admin`, is unavailable in a closed incident, and leaves the
+originally selected record selected on success.
+
+| Flow | Selected record | Second record | Candidate list | Reason |
+| --- | --- | --- | --- | --- |
+| `entity.merge` | Survivor | Loser; required | Entity rows of the same type that the active surface currently holds, excluding the selected record and any row whose normalization state is neither `stub` nor `canonical` | Required; defaults to `Merge duplicate entity` |
+| `timeline.supersede` | Superseded row | Replacement; optional, and `No replacement` is the default | A paged read of the Timeline base surface under its default query, independent of the working query. The selected row is omitted. A row that is in another incident, already superseded, or in an invalid state is listed and cannot be chosen. | Required; non-empty; at most 4096 characters |
+| `decision.supersede` | Superseded Decision | Superseding Decision; required | A paged read of the Decisions base surface, independent of the working query. The selected Decision, and every Decision whose status is neither `approved` nor `executed`, is listed and cannot be chosen. | Required; non-empty |
+
+The merge review additionally shows the merge plan: identifier outcomes,
+aliases to copy, duplicate aliases, provenance-only values, and a dependency
+summary. A merge is unavailable while either participant holds an unsaved
+draft. To merge in the other direction, the analyst selects the other record
+first. For `entity.merge`, the survivor stays selected, which is that flow's
+`retarget_selected_row` outcome.
+Profiles: base
+Verified by: AC-628
+
+**REQ-03-323**
+This requirement closes permissions that name no key and no route, so that the
+current profile stays closed. Each item is recorded in Appendix E as a future
+candidate, and each needs its own owner amendment before a client may offer it.
+
+In the current profile:
+
+- No inspector command changes an entity normalization state. The
+  `stub -> canonical` transition that REQ-03-246 permits has no key and no
+  route.
+- No command resolves sibling mentions in bulk. Core 02 REQ-02-038 keeps bulk
+  resolution a separate explicit action, and no owner defines one.
+- No hidden action field and no inspector command carries a MITRE or
+  data-source suggestion. REQ-03-276 admits such a suggestion only through a
+  field that Core 01 declares, and Core 01 declares none.
+- No inspector command records an Evidence custody event.
+  `evidence.lifecycle_state` is edited as an ordinary field under
+  `details.update`.
+- `create_related.decision` is not offered from Task Requests, and
+  `create_related.evidence` is offered only from Timeline.
+- The coordination source and target matrix of Core 01 REQ-01-674 is
+  unchanged.
+
+A client MUST NOT offer any of these as an inspector command, a Commands entry,
+or a private presentation region.
+Profiles: base
+Verified by: AC-619
 
 ### 16.3 Compromise-assessment surfaces
 
@@ -4248,17 +4448,6 @@ Where the active surface exposes requester, collector, source, or audience text/
 Profiles: base
 Verified by: AC-231, AC-278, AC-279
 
-## 21. Coordinated extension-availability lifecycle
-
-Companion adoption is recorded by human owner review. Executable Extensions inputs contain only typed operational facts and dependencies under Extensions §1.1, without an owner-document manifest.
-
-**REQ-03-303**
-For each `(client_instance_id, incident_id)`, the client MUST maintain a cryptographically random 256-bit `extension_availability_epoch_id` and an unsigned 64-bit generation. One linearizable local operation reserves each next generation before workbook startup, before an extension route request, and upon current-authorization invalidation; concurrent reservations return distinct strictly increasing generations. Only a response tagged with the exact current epoch/generation may affect extension state. On a reservation at maximum generation, that same atomic operation creates a new epoch, resets to `1`, and clears only incident-local extension state. Unknown or capability-bearing facts are never executed.
-
-Missing or malformed availability, support mismatch, secure-randomness failure, staleness, authorization loss, and capability activation failure MUST hide extensions and clear their authoritative cache, derived cache, cursors, pending requests, queued extension mutations, optimistic extension mutations, and extension drafts as allocated by the owner cleanup matrix. These events MUST preserve Base caches, Base in-flight requests, the Base pending queue, Base optimistic state, Base drafts, `client_instance_id`, and the Core WebSocket resume identity. An open unavailable extension workspace runs the ordinary Base fallback. No protocol defect starts an automatic retry loop.
-Profiles: base
-Verified by: EXT-AC-156, EXT-AC-157
-
 **REQ-03-269**
 `Clear party text` MUST preserve any linked `party_id`. `Clear party link` MUST preserve any source-preserving party text. `Clear both` MUST clear both.
 Profiles: base
@@ -4279,8 +4468,20 @@ Party create, link, unlink, and clear actions MUST keep the main grid or Parties
 Profiles: base
 Verified by: AC-231, AC-278, AC-279
 
-## Committed-source investigation amendment — 2026-11-06
+## 21. Coordinated extension-availability lifecycle
 
+Companion adoption is recorded by human owner review. Executable Extensions inputs contain only typed operational facts and dependencies under Extensions §1.1, without an owner-document manifest.
+
+**REQ-03-303**
+For each `(client_instance_id, incident_id)`, the client MUST maintain a cryptographically random 256-bit `extension_availability_epoch_id` and an unsigned 64-bit generation. One linearizable local operation reserves each next generation before workbook startup, before an extension route request, and upon current-authorization invalidation; concurrent reservations return distinct strictly increasing generations. Only a response tagged with the exact current epoch/generation may affect extension state. On a reservation at maximum generation, that same atomic operation creates a new epoch, resets to `1`, and clears only incident-local extension state. Unknown or capability-bearing facts are never executed.
+
+Missing or malformed availability, support mismatch, secure-randomness failure, staleness, authorization loss, and capability activation failure MUST hide extensions and clear their authoritative cache, derived cache, cursors, pending requests, queued extension mutations, optimistic extension mutations, and extension drafts as allocated by the owner cleanup matrix. These events MUST preserve Base caches, Base in-flight requests, the Base pending queue, Base optimistic state, Base drafts, `client_instance_id`, and the Core WebSocket resume identity. An open unavailable extension workspace runs the ordinary Base fallback. No protocol defect starts an automatic retry loop.
+Profiles: base
+Verified by: EXT-AC-156, EXT-AC-157
+
+## 22. Committed-source investigation
+
+**REQ-03-324**
 The claimed Import profile MUST expose an incident-scoped list and detail view of
 committed sources to editor, reviewer and admin roles, including closed incidents.
 The presentation uses Core 01 REQ-01-685 reads, bounded pages and explicit retry;
@@ -4294,12 +4495,16 @@ A deliberate download obtains the original bytes through the authorized content
 route. Current edited values remain distinguishable from original source values.
 
 Network Flow tables and imported-record provenance navigate using the successful
-application identity. A shared content digest MUST NOT select between separate
+application identity. From a selected workbook record, imported-record
+provenance is reached only through the `committed_sources_for_record`
+record-context entry of REQ-03-321. A shared content digest MUST NOT select between separate
 applications. Drawer dismissal restores the initiating keyboard focus when the
 invoker remains attached. When source inspection replaces a record inspector,
 dismissal focuses the active workbook surface without changing its query, selected
 record or scroll position. The source presentation does not depend on the lifetime
 of Import sessions or jobs.
+Profiles: import
+Verified by: AC-626, AC-629
 
 
 ## Native Reference Pack coordinated amendment — 2026-11-06

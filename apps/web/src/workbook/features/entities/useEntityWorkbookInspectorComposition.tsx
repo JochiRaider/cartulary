@@ -1,5 +1,6 @@
 import type { GridInteractionMode } from "@cartulary/grid-adapter";
 import {
+  assessmentCreateControlTestId,
   entityInspectorTestId,
   entityMergeControlTestId,
   entityMergePreconditionDetailsTestId,
@@ -9,9 +10,11 @@ import {
   genericEditValueTestId,
   timelinePreviewRowTestId,
 } from "@cartulary/ui-contracts";
-import type {
-  InspectorDisabledCondition,
-  ViewContract,
+import {
+  assessmentsViewSchemaId,
+  type InspectorDisabledCondition,
+  requireViewContract,
+  type ViewContract,
 } from "@cartulary/view-contracts";
 import { X } from "lucide-react";
 import {
@@ -34,11 +37,17 @@ import {
 } from "../../components/WorkbookRelationshipChip";
 import { useWorkbookHistorySurfaceRefresh } from "../../history/WorkbookHistoryContext";
 import { useEntityTimelinePreview } from "../../hooks/useEntityTimelinePreview";
-import { inspectorRecordHistoryActions } from "../../inspector/inspectorCapabilityResolver";
+import {
+  inspectorDetailsUpdateFeature,
+  inspectorRecordHistoryActions,
+  inspectorRelatedCreationOwner,
+} from "../../inspector/inspectorCapabilityResolver";
+import { inspectorRelatedRecordSeeds } from "../../inspector/inspectorRelatedRecordModel";
 import { prepareWorkbookInspectorChange } from "../../inspector/prepareWorkbookInspectorChange";
 import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   WorkbookInspectorConfirmation,
+  WorkbookInspectorFeedbackView,
   WorkbookInspectorPublicError,
 } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import {
@@ -48,7 +57,10 @@ import {
   type WorkbookInspectorPanelData,
 } from "../../inspector/presentation/WorkbookInspectorPanelContent";
 import type { WorkbookInspectorDisabledReason } from "../../inspector/presentation/workbookInspectorPresentationModel";
-import { ownerInspectorDisabledReason } from "../../inspector/presentation/workbookInspectorPresentationModel";
+import {
+  ownerInspectorDisabledReason,
+  workbookInspectorDisabledReason,
+} from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { useInspectorCreateRelatedWorkflow } from "../../inspector/useInspectorCreateRelatedWorkflow";
 import { useWorkbookInspectorCoordinator } from "../../inspector/useWorkbookInspectorCoordinator";
 import {
@@ -77,11 +89,17 @@ import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 import type { WorkbookViewQueryPort } from "../../query/WorkbookViewQueryPort";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
 import { timelineRelationshipChipPresentation } from "../../timeline/models/workbookMentionChips";
+import { AssessmentAuthoringContent } from "../assessments/AssessmentAuthoringContent";
+import type { AssessmentCandidateReadPort } from "../assessments/assessmentCandidatePort";
+import { useAssessmentCreationController } from "../assessments/useAssessmentCreationController";
 import { EntityWorkbookInspector } from "./EntityWorkbookInspector";
 import { useEntityMergeController } from "./useEntityMergeController";
 
+const assessmentsContract = requireViewContract(assessmentsViewSchemaId);
+
 export function useEntityWorkbookInspectorComposition({
   sheetRef,
+  assessmentCandidateReader,
   canMerge,
   contract,
   currentIncidentRole,
@@ -104,6 +122,8 @@ export function useEntityWorkbookInspectorComposition({
   setSelectedRecordId,
   viewQuery,
 }: {
+  /** Candidate reads for an assessment authored from the selected record. */
+  readonly assessmentCandidateReader: AssessmentCandidateReadPort;
   readonly canMerge: boolean;
   readonly contract: ViewContract;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
@@ -181,9 +201,24 @@ export function useEntityWorkbookInspectorComposition({
     rows,
     selectedEntity,
   });
+  // The assessment draft is one retained owner. This inspector attaches to it
+  // for the selected host or identity; a new version of that record keeps the
+  // attachment, because the draft copies nothing from the record.
+  const assessmentCreation = useAssessmentCreationController({
+    owner: mutationRuntime.assessmentAuthoring,
+    sheetRef,
+    lifecycleResetKey: `${inspectorResetKey}:${selectedEntity?.recordId ?? "none"}`,
+  });
+  const [assessmentRequestedFor, setAssessmentRequestedFor] = useState<
+    string | null
+  >(null);
   const inspector = useWorkbookInspectorCoordinator({
     actionPorts: {
       resetOwnerState: ({ cause, scope }) => {
+        if (cause !== "record_updated") {
+          assessmentCreation.commands.reset();
+          setAssessmentRequestedFor(null);
+        }
         if (cause !== "record_updated") setEditFieldKey("");
         merge.commands.clearPlan();
         if (cause !== "record_updated") clearTimelinePreview();
@@ -201,15 +236,21 @@ export function useEntityWorkbookInspectorComposition({
     subject,
   });
   const isOpen = workbookInspectorStateIsOpen(inspector.snapshot);
+  const detailsUpdate = useMemo(
+    () => inspectorDetailsUpdateFeature(inspectorConfig),
+    [inspectorConfig],
+  );
   const editableFields = useMemo(
     () =>
-      contract.fields.filter(
-        (field) =>
-          field.patchWritable &&
-          (field.writeKind === "direct_value" ||
-            field.fieldKey.endsWith("_party_ids")),
-      ),
-    [contract],
+      detailsUpdate === null
+        ? []
+        : contract.fields.filter(
+            (field) =>
+              field.patchWritable &&
+              (field.writeKind === "direct_value" ||
+                field.fieldKey.endsWith("_party_ids")),
+          ),
+    [contract, detailsUpdate],
   );
 
   const selectedEdit = {
@@ -295,7 +336,6 @@ export function useEntityWorkbookInspectorComposition({
     if (selectedEntity === null) tokens.add("no_row_selected");
     else tokens.add("record_not_deleted");
     tokens.add("rollback_target_unavailable");
-    tokens.add("pivot_target_unavailable");
     if (rows.length < 2) tokens.add("merge_target_unavailable");
     if (incidentClosed) tokens.add("incident_closed");
     return tokens;
@@ -436,6 +476,11 @@ export function useEntityWorkbookInspectorComposition({
       onFailure(result.failure);
   }
 
+  const canCreateAssessment =
+    currentIncidentRole !== null &&
+    currentIncidentRole !== "viewer" &&
+    !incidentClosed &&
+    interactionMode.kind === "editable";
   const close = () => inspector.commands.close();
   const mergeSnapshot = merge.snapshot;
   const node = isOpen ? (
@@ -456,7 +501,13 @@ export function useEntityWorkbookInspectorComposition({
                   "authoring_unavailable",
                   "Current access permits reading only.",
                 )
-              : null,
+              : detailsUpdate === null
+                ? null
+                : workbookInspectorDisabledReason({
+                    currentIncidentRole,
+                    featureGroup: detailsUpdate,
+                    stateTokens: disabledTokens,
+                  }),
         aliasDraft,
         aliasInputRef,
         contract,
@@ -494,6 +545,63 @@ export function useEntityWorkbookInspectorComposition({
       }}
       inspector={{
         actionFeedback: entityActionFeedback,
+        assessment: {
+          begin: (featureGroup) => {
+            if (
+              subject?.kind !== "live" ||
+              selectedEntity === null ||
+              inspectorRelatedCreationOwner(
+                contract.viewSchemaId,
+                featureGroup,
+              ) !== "assessment"
+            )
+              return;
+            const seeds = inspectorRelatedRecordSeeds(featureGroup, {
+              cells: selectedEntity.rawRow.cells,
+              subject,
+            });
+            const subjectType = seeds["assessment.subject_type"];
+            const subjectRecordId = seeds["assessment.subject_ref"];
+            setAssessmentRequestedFor(selectedEntity.recordId);
+            if (
+              !subjectRecordId ||
+              (subjectType !== "host" && subjectType !== "identity")
+            ) {
+              assessmentCreation.commands.rejectStart(
+                "Assessment creation is unavailable for this record.",
+              );
+              return;
+            }
+            if (!canCreateAssessment) {
+              assessmentCreation.commands.rejectStart(
+                "Assessment creation requires an active editor role.",
+              );
+              return;
+            }
+            assessmentCreation.commands.openForSubject({
+              recordId: subjectRecordId,
+              subjectType,
+              displayText: selectedEntity.label,
+            });
+          },
+          content:
+            selectedEntity !== null &&
+            (assessmentCreation.snapshot.attached ||
+              assessmentRequestedFor === selectedEntity.recordId) ? (
+              <div style={{ display: "grid", gap: "var(--ct-spacing-sm)" }}>
+                <AssessmentAuthoringContent
+                  creation={assessmentCreation}
+                  canCreate={canCreateAssessment}
+                  contract={assessmentsContract}
+                  candidateReader={assessmentCandidateReader}
+                />
+                <WorkbookInspectorFeedbackView
+                  feedback={assessmentCreation.snapshot.feedback}
+                  testId={assessmentCreateControlTestId("message")}
+                />
+              </div>
+            ) : null,
+        },
         config: inspectorConfig,
         currentIncidentRole,
         disabledTokens,

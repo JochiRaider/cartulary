@@ -2,10 +2,12 @@ import type { ViewSchemaRegistryEntry } from "@cartulary/protocol-ts/view-schema
 import { viewSchemaRegistry } from "@cartulary/protocol-ts/view-schemas";
 
 import {
+  listProjectedRecordContextEntries,
   listProjectedViewContracts,
   listProjectedWorkbookSurfaceContracts,
 } from "./projection.js";
 import type {
+  RecordContextEntry,
   ViewContract,
   WorkbookSurfaceContract,
   WorkbookSurfaceStatus,
@@ -20,6 +22,11 @@ const contractIndex = Object.freeze(
 
 export function listViewContracts(): readonly ViewContract[] {
   return contracts;
+}
+
+/** The Core-owned hand-off registry of Core 01 REQ-01-711, in declared order. */
+export function listRecordContextEntries(): readonly RecordContextEntry[] {
+  return listProjectedRecordContextEntries();
 }
 
 export function getViewContract(

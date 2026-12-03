@@ -40,6 +40,7 @@ import {
   type IndicatorInspectorHandler,
   resolveIndicatorInspectorHandler,
 } from "../indicators/indicatorInspectorHandlers";
+import type { ObservationSourcePort } from "../indicators/observationOperation";
 
 export function GenericWorkbookInspector({
   config,
@@ -58,6 +59,7 @@ export function GenericWorkbookInspector({
   subject,
   surfaceTitle,
   workflowContent,
+  changeStateContent,
   decisionSupersession,
   creationAttachment,
 }: {
@@ -81,6 +83,8 @@ export function GenericWorkbookInspector({
     readonly recordId: string;
     readonly rowVersion: number;
     readonly select: (handler: IndicatorInspectorHandler | null) => void;
+    /** The selected record's committed text, for observations taken from it. */
+    readonly source: ObservationSourcePort;
   } | null;
   readonly mutationError: WorkbookInspectorErrorPresentation | null;
   readonly onClose: () => void;
@@ -96,6 +100,8 @@ export function GenericWorkbookInspector({
   readonly subject: WorkbookRecordSubject | null;
   readonly surfaceTitle: string;
   readonly workflowContent: ReactNode;
+  /** The surface's Workflow state editor, shown in the Change state group. */
+  readonly changeStateContent?: ReactNode;
   readonly creationAttachment?: string | undefined;
   readonly decisionSupersession?:
     | {
@@ -200,6 +206,8 @@ export function GenericWorkbookInspector({
                   <IndicatorInspectorWorkflow
                     action={indicator.handler.action}
                     indicatorRecordId={indicator.recordId}
+                    sourceRecordId={indicator.recordId}
+                    source={indicator.source}
                     onMutationCommitted={indicator.onMutationCommitted}
                   />
                 )
@@ -287,13 +295,18 @@ export function GenericWorkbookInspector({
             : panelContent("relationships", ...relationshipsContent),
         workflow:
           subject || creationAttachment
-            ? panelContent(
-                "workflow",
-                savedInspectorRegion("creation-and-source-workflows", {
-                  kind: "populated",
-                  content: workflowContent,
-                }),
-              )
+            ? {
+                ...panelContent(
+                  "workflow",
+                  savedInspectorRegion("creation-and-source-workflows", {
+                    kind: "populated",
+                    content: workflowContent,
+                  }),
+                ),
+                ...(changeStateContent
+                  ? { changeState: changeStateContent }
+                  : {}),
+              }
             : undefined,
       }}
       onContextualAction={dispatchContextualAction}

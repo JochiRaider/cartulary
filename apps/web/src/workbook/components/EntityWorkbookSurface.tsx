@@ -32,6 +32,7 @@ import {
 } from "react";
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
+import { createAssessmentCandidateReader } from "../adapters/createAssessmentCandidateReader";
 import type { WorkbookClipboardPastePort } from "../adapters/WorkbookClipboardPastePort";
 import { useWorkbookCollaborationCoordinator } from "../collaboration/useWorkbookCollaborationCoordinator";
 import type { WorkbookCollaborationCoordinator } from "../collaboration/WorkbookCollaborationCoordinator";
@@ -136,6 +137,7 @@ const identitiesContract = requireViewContract(identitiesViewSchemaId);
 
 export type EntityWorkbookSurfaceProps = {
   readonly sheetRef: SheetRef;
+  readonly apiBase?: string | undefined;
   readonly incidentId: string;
   readonly clipboardPaste: WorkbookClipboardPastePort;
   continuityResetKey: string;
@@ -187,6 +189,7 @@ function entityCellContent(
 
 export function EntityWorkbookSurface({
   sheetRef,
+  apiBase,
   incidentId,
   clipboardPaste: clipboardPastePort,
   continuityResetKey,
@@ -380,8 +383,20 @@ export function EntityWorkbookSurface({
       ? false
       : (continuityPortRef.current?.restore(token) ?? false);
   };
+  const assessmentCandidateReader = useMemo(
+    () =>
+      createAssessmentCandidateReader({
+        apiBase,
+        incidentId,
+        recheckAuthority: () => {
+          void mutationRuntime.assessmentAuthoring.recheckAuthority();
+        },
+      }),
+    [apiBase, incidentId, mutationRuntime],
+  );
   const entityInspector = useEntityWorkbookInspectorComposition({
     sheetRef,
+    assessmentCandidateReader,
     canMerge,
     contract,
     currentIncidentRole,

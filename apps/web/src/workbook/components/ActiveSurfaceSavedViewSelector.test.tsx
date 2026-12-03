@@ -39,7 +39,7 @@ function Harness({
   selectedId = saved.saved_view_id,
   onSelect = vi.fn(),
   onBase = vi.fn(),
-  navigation = { open: vi.fn() },
+  navigation = { open: vi.fn(), pivot: vi.fn(), handOff: vi.fn() },
 }: {
   controller: WorkbookSavedViewController;
   schema?: string;
@@ -135,7 +135,11 @@ async function setup(
   };
   const controller = createSavedViewTestController(port);
   const onSelect = vi.fn();
-  const navigation = { open: vi.fn<WorkbookNavigationActions["open"]>() };
+  const navigation = {
+    open: vi.fn<WorkbookNavigationActions["open"]>(),
+    pivot: vi.fn<WorkbookNavigationActions["pivot"]>(),
+    handOff: vi.fn<WorkbookNavigationActions["handOff"]>(),
+  };
   const view = render(
     <Harness
       controller={controller}

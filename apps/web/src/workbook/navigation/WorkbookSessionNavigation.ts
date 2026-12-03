@@ -5,6 +5,7 @@ import {
   type WorkbookReturnOrigin,
   type WorkbookSessionPin,
   workbookNavigationIntentsEqual,
+  workbookReturnOriginsEqual,
 } from "./WorkbookNavigationIntent";
 
 export type {
@@ -41,6 +42,9 @@ type Snapshot = {
 export class WorkbookSessionNavigation {
   private pins: readonly WorkbookSessionPin[] = [];
   private trail: readonly WorkbookReturnOrigin[] = [];
+  // Display labels of pivot subjects, so a related-record filter can name its
+  // subject. Memory-local, bounded, and never an access grant.
+  private subjects = new Map<string, string>();
   private listeners = new Set<() => void>();
   // Admission settles the trail; its presentation may still be mounting/focusing.
   private intent: AbortController | null = null;
@@ -148,6 +152,34 @@ export class WorkbookSessionNavigation {
     this.cancel();
     this.pins = [];
     this.trail = [];
+    this.subjects.clear();
+    this.publish(null);
+  }
+  /** Remembers the label a pivot's subject was shown with when it began. */
+  nameSubject(recordId: string, label: string) {
+    if (!this.snapshot.readable || !label.trim()) return;
+    this.subjects.delete(recordId);
+    this.subjects.set(recordId, label);
+    for (const oldest of this.subjects.keys()) {
+      if (this.subjects.size <= limits.return_limit) break;
+      this.subjects.delete(oldest);
+    }
+  }
+  subjectLabel = (recordId: string): string | null =>
+    this.snapshot.readable ? (this.subjects.get(recordId) ?? null) : null;
+  /**
+   * Records where a hand-off began when its destination leaves the surface in
+   * place (Core 03 REQ-03-321). Repeating the hand-off from the same origin
+   * adds no second entry.
+   */
+  pushOrigin(origin: WorkbookReturnOrigin) {
+    if (!this.snapshot.readable || origin.incidentId !== this.incidentId)
+      return;
+    const last = this.trail.at(-1);
+    if (last && workbookReturnOriginsEqual(last, origin)) return;
+    this.trail = [...this.trail, structuredClone(origin)].slice(
+      -limits.return_limit,
+    );
     this.publish(null);
   }
   /** prepare/commit is one owner-admitted navigation, never an optimistic pivot. */

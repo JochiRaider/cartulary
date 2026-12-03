@@ -212,6 +212,7 @@ export function WorkbookSurfacesFacade({
     const isHosts = registration.renderer === "entity_hosts";
     return (
       <EntityWorkbookSurface
+        apiBase={apiBase}
         incidentId={incidentId}
         sheetRef={sheetRef}
         key={activeContract.viewSchemaId}

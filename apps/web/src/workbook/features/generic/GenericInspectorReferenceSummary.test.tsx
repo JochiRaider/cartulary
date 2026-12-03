@@ -5,6 +5,10 @@ import {
 } from "@cartulary/view-contracts";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  type WorkbookWorkbench,
+  WorkbookWorkbenchContext,
+} from "../../navigation/WorkbookWorkbenchContext";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { GenericInspectorReferenceSummary } from "./GenericInspectorReferenceSummary";
 
@@ -175,5 +179,87 @@ describe("Generic inspector reference summary", () => {
     expect(
       screen.getByText(/This record has no reference fields/u),
     ).toBeTruthy();
+  });
+
+  it("opens each related record on the surface its own reference supplies, with no chooser", () => {
+    const contract = requireViewContract("cartulary.view.lesson.v1");
+    const task = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    const gone = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const foreign = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    const open = vi.fn<WorkbookWorkbench["open"]>();
+    const { container } = render(
+      <WorkbookWorkbenchContext.Provider
+        value={{ open } as unknown as WorkbookWorkbench}
+      >
+        <GenericInspectorReferenceSummary
+          contract={contract}
+          row={row({
+            "lesson.follow_up_task_ids": {
+              value: {
+                items: [
+                  {
+                    display_text: "Task A",
+                    linked_record_id: task,
+                    view_schema_id: "cartulary.view.task_requests.v1",
+                  },
+                  // No surface: the record is unavailable to open.
+                  { display_text: "Gone task", linked_record_id: gone },
+                  // A surface the field does not admit is never trusted.
+                  {
+                    display_text: "Wrong surface",
+                    linked_record_id: foreign,
+                    view_schema_id: "cartulary.view.hosts.v1",
+                  },
+                ],
+              },
+            },
+            "lesson.evidence_refs": { value: { items: [] } },
+          })}
+          canEdit
+          onEdit={vi.fn()}
+        />
+      </WorkbookWorkbenchContext.Provider>,
+    );
+
+    expect(container.querySelector("select")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Task A in Task Requests" }),
+    );
+    expect(open).toHaveBeenLastCalledWith(
+      {
+        sheetRef: {
+          kind: "view_schema",
+          id: "cartulary.view.task_requests.v1",
+        },
+        recordId: task,
+      },
+      false,
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Open and inspect Task A in Task Requests",
+      }),
+    );
+    expect(open).toHaveBeenLastCalledWith(
+      {
+        sheetRef: {
+          kind: "view_schema",
+          id: "cartulary.view.task_requests.v1",
+        },
+        recordId: task,
+      },
+      true,
+    );
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Gone task: unavailable")).toBeTruthy();
+    expect(screen.getByText("Wrong surface: unavailable")).toBeTruthy();
+    expect(
+      container.querySelectorAll(
+        '[data-inspector-related-record="unavailable"]',
+      ),
+    ).toHaveLength(2);
+    expect(
+      screen.queryByRole("button", { name: /Gone task|Wrong surface/u }),
+    ).toBeNull();
   });
 });

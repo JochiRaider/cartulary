@@ -30,6 +30,8 @@ export type CollectionItem = {
   provenance: string | null;
   confidence: number | null;
   matchedAliasText: string | null;
+  /** The resolved item's own base surface (Core 01 REQ-01-615a). */
+  viewSchemaId?: string | null;
 };
 
 export type DismissedMention = {
@@ -61,6 +63,8 @@ export type InspectorMention = DismissedMention & {
   provenance: string | null;
   confidence: number | null;
   matchedAliasText: string | null;
+  /** Base surface of the resolved target, as its item supplied it. */
+  targetViewSchemaId?: string | null;
 };
 
 export type AutoResolutionNotice = {
@@ -323,6 +327,8 @@ function decodeCollectionItem(value: unknown): CollectionItem | null {
     ...identity,
     ...text,
     resolvedRecordId,
+    viewSchemaId:
+      typeof value.view_schema_id === "string" ? value.view_schema_id : null,
   };
 }
 
@@ -383,6 +389,8 @@ function activeInspectorMention(
     provenance: item.provenance,
     confidence: item.confidence,
     matchedAliasText: item.matchedAliasText,
+    targetViewSchemaId:
+      status === "resolved" ? (item.viewSchemaId ?? null) : null,
   };
 }
 

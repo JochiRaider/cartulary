@@ -11,6 +11,7 @@ import {
   buildSavedViewLayoutJson,
   buildSavedViewQueryJson,
   emptyWorkbookQueryState,
+  type WorkbookQueryState,
   workbookLayoutStateFromSavedViewLayoutJson,
   workbookQueryStateFromSavedViewQueryJson,
 } from "../models/workbookQuery";
@@ -104,7 +105,10 @@ export function useWorkbookWorkbench(options: {
     }
   }, [session, registry, presentation, options.actorId, readable]);
   useEffect(() => () => session.setReadable(false), [session]);
-  const origin = (): WorkbookReturnOrigin => {
+  // Navigation that starts in the Record destination names its selected
+  // record. It anchors the origin when the grid holds no active cell, as when
+  // Record was opened from a row menu.
+  const origin = (selectedRecordId?: string): WorkbookReturnOrigin => {
     const { snapshot, commands } = current.current.host;
     if (snapshot.startupSheetRef.kind === "extension_workspace")
       return {
@@ -132,7 +136,9 @@ export function useWorkbookWorkbench(options: {
       ),
       ...(anchor?.rowIdentity.kind === "core_record"
         ? { recordId: anchor.rowIdentity.recordId, fieldKey: anchor.fieldKey }
-        : {}),
+        : selectedRecordId
+          ? { recordId: selectedRecordId }
+          : {}),
       ...(selected ? { savedViewVersion: selected.saved_view_version } : {}),
       invoker: anchor ? "grid" : "view",
     };
@@ -143,8 +149,10 @@ export function useWorkbookWorkbench(options: {
     pin?: WorkbookSessionPin,
     baseFallback: "record" | "surface" | false = false,
     inspect = false,
+    pivot?: WorkbookQueryState,
+    selectedRecordId?: string,
   ) => {
-    const from = origin();
+    const from = origin(selectedRecordId);
     const intent = {
       target,
       inspect,
@@ -157,10 +165,22 @@ export function useWorkbookWorkbench(options: {
               ? ("return" as const)
               : pin
                 ? ("pin" as const)
-                : ("open" as const),
+                : pivot
+                  ? ("pivot" as const)
+                  : ("open" as const),
       ...(returning ? { returning } : {}),
+      ...(pivot ? { pivot } : {}),
     };
-    const retry = () => navigate(target, returning, pin, baseFallback, inspect);
+    const retry = () =>
+      navigate(
+        target,
+        returning,
+        pin,
+        baseFallback,
+        inspect,
+        pivot,
+        selectedRecordId,
+      );
     setNotice(null);
     void session.navigate(
       intent,
@@ -276,7 +296,8 @@ export function useWorkbookWorkbench(options: {
           !target.recordId &&
           !returning &&
           !pin &&
-          !baseFallback
+          !baseFallback &&
+          !pivot
         ) {
           if (!admitted()) return "failed";
           registry.detachPresentation(host.snapshot.surface);
@@ -323,7 +344,8 @@ export function useWorkbookWorkbench(options: {
           const queryState =
             baseFallback || (pin && target.sheetRef.kind === "view_schema")
               ? emptyWorkbookQueryState()
-              : (returning?.query ??
+              : (pivot ??
+                returning?.query ??
                 (resource
                   ? workbookQueryStateFromSavedViewQueryJson(
                       contract,
@@ -519,6 +541,32 @@ export function useWorkbookWorkbench(options: {
     session,
     open: (target, inspect = false) =>
       navigate(target, undefined, undefined, false, inspect),
+    // A pivot stages an authorized read of the target base surface under its
+    // seeded query, like a record-directed open, and pushes one Return origin.
+    pivot: (viewSchemaId, query, selected) => {
+      // The selected record names the filter it seeds, and only that filter.
+      if (
+        selected &&
+        query.filters.some((filter) => filter.arg.value === selected.recordId)
+      )
+        session.nameSubject(selected.recordId, selected.label);
+      navigate(
+        { sheetRef: { kind: "view_schema", id: viewSchemaId } },
+        undefined,
+        undefined,
+        false,
+        false,
+        query,
+        selected?.recordId,
+      );
+    },
+    // The destination owns everything after it opens. The surface, query and
+    // selection stay as they are, so only the origin is recorded.
+    handOff: (open, selectedRecordId) => {
+      if (!current.current.readable) return;
+      const from = origin(selectedRecordId);
+      if (open()) session.pushOrigin(from);
+    },
     openPin: (pin) => navigate(pin, undefined, pin),
     pinCurrentView: () => {
       const { snapshot } = current.current.host;

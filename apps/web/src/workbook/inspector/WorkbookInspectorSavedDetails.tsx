@@ -1,7 +1,8 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
-import type {
-  ViewContract,
-  ViewFieldContract,
+import {
+  getReferenceFieldContract,
+  type ViewContract,
+  type ViewFieldContract,
 } from "@cartulary/view-contracts";
 import {
   type CSSProperties,
@@ -12,13 +13,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { RecordImportSourcesDetails } from "../../imports/CommittedSourceContext";
 import { workbookTypography } from "../components/workbookFormStyles";
 import { genericCellLabelForField } from "../models/genericWorkbookModel";
 import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
 import { revealWorkbookInspectorTarget } from "./presentation/workbookInspectorFieldReveal";
+import {
+  inspectorRelatedRecords,
+  WorkbookInspectorRelatedRecordOpen,
+} from "./WorkbookInspectorRelatedRecordOpen";
 
 // These are system-produced metadata, unlike source-derived sort timestamps.
 const systemTimestampMetadata: Readonly<Record<string, string>> = {
@@ -87,7 +91,6 @@ export function WorkbookInspectorSavedDetails({
           [data-inspector-field-layout="property"] > [data-inspector-field-actions] { grid-column: 2; grid-row: 2; }
         }
       `}</style>
-      <RecordImportSourcesDetails recordId={row.record_id} />
       {contract.fields.map((field) => {
         const cell = row.cells[field.fieldKey];
         const value = cell?.value;
@@ -120,6 +123,15 @@ export function WorkbookInspectorSavedDetails({
           ? override.layout === "property"
           : kind === "scalar";
         const slots = fields?.get(field.fieldKey);
+        // A reference field offers the open-record command beside each
+        // related record it names (Core 03 REQ-03-319).
+        const reference = getReferenceFieldContract(
+          contract.viewSchemaId,
+          field.fieldKey,
+        );
+        const related = reference
+          ? inspectorRelatedRecords(reference, value)
+          : [];
         return (
           <div
             key={field.fieldKey}
@@ -174,6 +186,26 @@ export function WorkbookInspectorSavedDetails({
             >
               {slots?.controls}
             </dd>
+            {related.length > 0 ? (
+              <dd
+                data-inspector-field-related
+                style={{
+                  margin: 0,
+                  minInlineSize: 0,
+                  gridColumn: "1 / -1",
+                  display: "grid",
+                  gap: "var(--ct-spacing-xs)",
+                }}
+              >
+                {related.map((target) => (
+                  <WorkbookInspectorRelatedRecordOpen
+                    key={target.recordId}
+                    config={contract.inspectorConfig}
+                    target={target}
+                  />
+                ))}
+              </dd>
+            ) : null}
             {slots?.attachment}
           </div>
         );

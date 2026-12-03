@@ -3,6 +3,7 @@ package workbookprojection
 import (
 	"encoding/json"
 
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/google/uuid"
 )
 
@@ -59,6 +60,8 @@ type MentionRef struct {
 	Provenance        *string    `json:"provenance,omitempty"`
 	Confidence        *int       `json:"confidence,omitempty"`
 	MatchedAliasText  *string    `json:"matched_alias_text,omitempty"`
+	// ViewSchemaID is the base surface of the resolved record (REQ-01-615a).
+	ViewSchemaID string `json:"view_schema_id,omitempty"`
 }
 
 func (item MentionRef) MarshalJSON() ([]byte, error) {
@@ -70,6 +73,8 @@ type EvidenceRef struct {
 	ItemKind       string    `json:"item_kind"`
 	DisplayText    string    `json:"display_text"`
 	LinkedRecordID uuid.UUID `json:"linked_record_id"`
+	// ViewSchemaID is the Evidence base surface (REQ-01-615a).
+	ViewSchemaID string `json:"view_schema_id,omitempty"`
 }
 
 type TagRef struct {
@@ -105,6 +110,7 @@ func ApplyCollectionFacts(record *DerivedRecord, facts CollectionFacts) {
 			item.ResolutionMethod = cloneStringPointer(mention.ResolutionMethod)
 			item.MatchedAliasText = cloneStringPointer(mention.MatchedAliasText)
 			item.AutoResolved = mention.ResolutionMethod != nil && *mention.ResolutionMethod == "auto_match"
+			item.ViewSchemaID, _ = viewschema.BaseSurfaceFor(mention.EntityType, "")
 			if linkType, ok := collectionLinkType(mention.SourceFieldKey); ok {
 				for _, link := range facts.ResolvedLinks {
 					if link.TargetRecordID == *mention.ResolvedRecordID && link.LinkType == linkType {
@@ -140,12 +146,14 @@ func ApplyCollectionFacts(record *DerivedRecord, facts CollectionFacts) {
 	}
 
 	record.EvidenceCount = 0
+	evidenceSurface, _ := viewschema.BaseSurfaceFor("evidence", "")
 	for _, evidence := range facts.AttachedEvidence {
 		record.AttachedEvidence = append(record.AttachedEvidence, EvidenceRef{
 			ItemRef:        "record_ref:" + evidence.RecordID.String(),
 			ItemKind:       "record_ref",
 			DisplayText:    evidence.Title,
 			LinkedRecordID: evidence.RecordID,
+			ViewSchemaID:   evidenceSurface,
 		})
 		if evidence.UploadState == "available" {
 			record.EvidenceCount++
@@ -204,18 +212,25 @@ func mentionRefToMap(item MentionRef) map[string]any {
 	if item.MatchedAliasText != nil {
 		value["matched_alias_text"] = *item.MatchedAliasText
 	}
+	if item.ViewSchemaID != "" {
+		value["view_schema_id"] = item.ViewSchemaID
+	}
 	return value
 }
 
 func evidenceRefsToMaps(items []EvidenceRef) []map[string]any {
 	result := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		result = append(result, map[string]any{
+		value := map[string]any{
 			"item_ref":         item.ItemRef,
 			"item_kind":        item.ItemKind,
 			"display_text":     item.DisplayText,
 			"linked_record_id": item.LinkedRecordID.String(),
-		})
+		}
+		if item.ViewSchemaID != "" {
+			value["view_schema_id"] = item.ViewSchemaID
+		}
+		result = append(result, value)
 	}
 	return result
 }

@@ -610,7 +610,8 @@ const value = [
       "timeline.capture_state",
       "timeline.has_evidence",
       "timeline.has_unresolved_mentions",
-      "timeline.tags"
+      "timeline.tags",
+      "timeline.related_record"
     ],
     "groupingFields": [
       "timeline.date_entered_sort_day",
@@ -642,6 +643,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -660,107 +683,43 @@ const value = [
         },
         {
           "disabledWhen": [
-            "no_row_selected"
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "evidence.read",
-          "label": "Evidence Read",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
           "minimumIncidentRole": null,
           "mutates": false,
-          "panelId": "evidence",
+          "panelId": "relationships",
           "requiresConfirmation": false,
           "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
           },
           "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "history.read",
-          "label": "History Read",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "history",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "record_history_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
             "no_row_selected",
             "incident_closed",
             "authorization_lost",
-            "row_version_changed",
-            "record_deleted",
-            "record_merged"
+            "row_version_changed"
           ],
           "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "record.delete",
-          "label": "Record Delete",
+          "featureGroupKey": "relationships.manage",
+          "label": "Relationships Manage",
           "minimumIncidentRole": "editor",
           "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
           "routeBinding": {
-            "actionKey": "record.delete",
-            "kind": "record_action",
-            "owner": "record_delete_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "clear_to_no_row_selected"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "record_not_deleted",
-            "record_merged"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "record.restore",
-          "label": "Record Restore",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "record.restore",
-            "kind": "record_action",
-            "owner": "record_restore_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
+            "actionKey": "relationships.manage",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -901,22 +860,18 @@ const value = [
         },
         {
           "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
+            "no_row_selected"
           ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "relationships.manage",
-          "label": "Relationships Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "evidence.read",
+          "label": "Evidence Read",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "evidence",
           "requiresConfirmation": false,
           "routeBinding": {
-            "actionKey": "relationships.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
+            "kind": "panel_read",
+            "owner": "evidence_metadata_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -983,6 +938,95 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "history.read",
+          "label": "History Read",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "history",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "kind": "panel_read",
+            "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted",
+            "record_merged"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "record.delete",
+          "label": "Record Delete",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "record.delete",
+            "kind": "record_action",
+            "owner": "record_delete_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "clear_to_no_row_selected"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_not_deleted",
+            "record_merged"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "record.restore",
+          "label": "Record Restore",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "record.restore",
+            "kind": "record_action",
+            "owner": "record_restore_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "retarget_selected_row"
         },
         {
           "disabledWhen": [
@@ -1310,7 +1354,32 @@ const value = [
     ],
     "surfaceKind": "built_in_sheet",
     "surfaceStatus": "required_built_in_sheet",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "timeline.related_record",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Related record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -1777,7 +1846,8 @@ const value = [
       "host.criticality",
       "host.location",
       "host.os_platform",
-      "host.containment_status"
+      "host.containment_status",
+      "host.related_record"
     ],
     "groupingFields": [
       "host.host_state",
@@ -1807,6 +1877,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -1822,6 +1914,50 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "merge_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "entity.merge",
+          "label": "Entity Merge",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "entity.merge",
+            "kind": "record_action",
+            "owner": "record_merge_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "retarget_selected_row"
         },
         {
           "disabledWhen": [
@@ -1855,6 +1991,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -1906,179 +2065,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "entity.aliases.read",
-          "label": "Entity Aliases Read",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "entity.relationships.manage",
-          "label": "Entity Relationships Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "entity.relationships.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "merge_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "entity.merge",
-          "label": "Entity Merge",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "entity.merge",
-            "kind": "record_action",
-            "owner": "record_merge_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.timeline",
-          "label": "Surface Pivot Timeline",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.timeline",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.timeline.v2"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.evidence",
-          "label": "Surface Pivot Evidence",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.evidence",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.evidence.v1"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.assessments",
-          "label": "Surface Pivot Assessments",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.assessments",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.assessments.v1"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -2160,6 +2146,129 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.assessment",
+          "label": "Create assessment",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.assessment",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.assessments.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "assessment.subject_ref"
+            },
+            {
+              "source": {
+                "kind": "literal",
+                "value": "host"
+              },
+              "targetFieldKey": "assessment.subject_type"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.timeline",
+          "label": "Surface Pivot Timeline",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.timeline",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.timeline.v2"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "timeline.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.evidence",
+          "label": "Surface Pivot Evidence",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.evidence",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.evidence.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "evidence.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.assessments",
+          "label": "Surface Pivot Assessments",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.assessments",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.assessments.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "assessment.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -2227,7 +2336,32 @@ const value = [
     ],
     "surfaceKind": "built_in_sheet",
     "surfaceStatus": "required_built_in_sheet",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "host.related_record",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Related record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -2686,7 +2820,8 @@ const value = [
       "identity.identity_state",
       "identity.privilege_level",
       "identity.mfa_state",
-      "identity.reset_status"
+      "identity.reset_status",
+      "identity.related_record"
     ],
     "groupingFields": [
       "identity.identity_state",
@@ -2717,6 +2852,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -2732,6 +2889,50 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "merge_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "entity.merge",
+          "label": "Entity Merge",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "entity.merge",
+            "kind": "record_action",
+            "owner": "record_merge_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "retarget_selected_row"
         },
         {
           "disabledWhen": [
@@ -2765,6 +2966,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -2816,179 +3040,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "entity.aliases.read",
-          "label": "Entity Aliases Read",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "entity.relationships.manage",
-          "label": "Entity Relationships Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "entity.relationships.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "merge_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "entity.merge",
-          "label": "Entity Merge",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "entity.merge",
-            "kind": "record_action",
-            "owner": "record_merge_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.timeline",
-          "label": "Surface Pivot Timeline",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.timeline",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.timeline.v2"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.evidence",
-          "label": "Surface Pivot Evidence",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.evidence",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.evidence.v1"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.assessments",
-          "label": "Surface Pivot Assessments",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.assessments",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.assessments.v1"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -3070,6 +3121,129 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.assessment",
+          "label": "Create assessment",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.assessment",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.assessments.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "assessment.subject_ref"
+            },
+            {
+              "source": {
+                "kind": "literal",
+                "value": "identity"
+              },
+              "targetFieldKey": "assessment.subject_type"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.timeline",
+          "label": "Surface Pivot Timeline",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.timeline",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.timeline.v2"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "timeline.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.evidence",
+          "label": "Surface Pivot Evidence",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.evidence",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.evidence.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "evidence.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.assessments",
+          "label": "Surface Pivot Assessments",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.assessments",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.assessments.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "assessment.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -3143,7 +3317,32 @@ const value = [
     ],
     "surfaceKind": "built_in_sheet",
     "surfaceStatus": "required_built_in_sheet",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "identity.related_record",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Related record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -3545,7 +3744,8 @@ const value = [
       "evidence.collector_party_text",
       "evidence.source_party_text",
       "evidence.storage_ref",
-      "evidence.blob_hash"
+      "evidence.blob_hash",
+      "evidence.related_record"
     ],
     "groupingFields": [],
     "inspectorConfig": {
@@ -3571,6 +3771,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -3583,6 +3805,94 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "current_row_projection"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "indicator.observations.manage",
+          "label": "Indicator Observations Manage",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "indicator.observations.manage",
+            "kind": "indicator_observations",
+            "owner": "indicator_observations_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "party.collector.link",
+          "label": "Party Collector Link",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "party.collector.link",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "party.source.link",
+          "label": "Party Source Link",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "party.source.link",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -3607,6 +3917,69 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "evidence.attach_blob",
+          "label": "Evidence Attach Blob",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "evidence",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "evidence.attach_blob",
+            "kind": "record_action",
+            "owner": "evidence_attach_blob_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "evidence_preview_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "evidence.preview_handle",
+          "label": "Evidence Preview Handle",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "evidence",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "evidence.preview_handle",
+            "kind": "evidence_access",
+            "owner": "evidence_preview_handle_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "evidence.download_handle",
+          "label": "Evidence Download Handle",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "evidence",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "evidence.download_handle",
+            "kind": "evidence_access",
+            "owner": "evidence_download_handle_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -3619,6 +3992,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -3670,240 +4066,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "evidence_preview_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "evidence.preview_handle",
-          "label": "Evidence Preview Handle",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "evidence.preview_handle",
-            "kind": "evidence_access",
-            "owner": "evidence_preview_handle_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "evidence.download_handle",
-          "label": "Evidence Download Handle",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "evidence.download_handle",
-            "kind": "evidence_access",
-            "owner": "evidence_download_handle_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "evidence.attach_blob",
-          "label": "Evidence Attach Blob",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "evidence.attach_blob",
-            "kind": "record_action",
-            "owner": "evidence_attach_blob_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "party_text_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "party.collector.link",
-          "label": "Party Collector Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "party.collector.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "party_text_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "party.source.link",
-          "label": "Party Source Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "party.source.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "party.reference.clear",
-          "label": "Party Reference Clear",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "party.reference.clear",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "relationships.manage",
-          "label": "Relationships Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "relationships.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.linked_records",
-          "label": "Surface Pivot Linked Records",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.linked_records",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.timeline.v2"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.timeline",
-          "label": "Surface Pivot Timeline",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.timeline",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.timeline.v2"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -3985,6 +4147,35 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.timeline",
+          "label": "Surface Pivot Timeline",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.timeline",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.timeline.v2"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "timeline.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -4039,7 +4230,32 @@ const value = [
     ],
     "surfaceKind": "built_in_sheet",
     "surfaceStatus": "required_built_in_sheet",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "evidence.related_record",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Related record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -4245,6 +4461,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -4256,6 +4494,94 @@ const value = [
           "requiresConfirmation": false,
           "routeBinding": {
             "actionKey": "relationships.read",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "indicator.observations.manage",
+          "label": "Indicator Observations Manage",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "indicator.observations.manage",
+            "kind": "indicator_observations",
+            "owner": "indicator_observations_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "artifact.source_links.manage",
+          "label": "Manage sources",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "source",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "artifact.related_notes.manage",
+          "label": "Manage related notes",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "related_note",
             "kind": "note_associations",
             "owner": "note_associations_route"
           },
@@ -4283,6 +4609,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "artifact.evidence_refs.manage",
+          "label": "Manage evidence",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "evidence",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "evidence",
+            "kind": "note_associations",
+            "owner": "note_associations_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -4295,6 +4643,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -4346,146 +4717,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "artifact.source_links.manage",
-          "label": "Manage sources",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "source",
-            "kind": "note_associations",
-            "owner": "note_associations_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "artifact.evidence_refs.manage",
-          "label": "Manage evidence",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "evidence",
-            "kind": "note_associations",
-            "owner": "note_associations_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "artifact.tags.manage",
-          "label": "Artifact Tags Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "artifact.tags.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "artifact.related_notes.manage",
-          "label": "Manage related notes",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "related_note",
-            "kind": "note_associations",
-            "owner": "note_associations_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "pivot_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "surface_pivot.source_records",
-          "label": "Surface Pivot Source Records",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "surface_pivot.source_records",
-            "kind": "surface_pivot",
-            "owner": "view_query_route",
-            "targetViewSchemaId": "cartulary.view.timeline.v2"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_record_id"
-              },
-              "targetFieldKey": "record_id"
-            }
-          ],
-          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -4992,9 +5223,7 @@ const value = [
       "featureGroups": [
         {
           "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "record_deleted"
+            "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
           "featureGroupKey": "details.read",
@@ -5030,6 +5259,48 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "indicator.observations.pivot",
+          "label": "Indicator Observations Pivot",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "indicator.observations.pivot",
+            "kind": "indicator_observations",
+            "owner": "indicator_observations_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -5042,6 +5313,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -5097,50 +5391,6 @@ const value = [
         {
           "disabledWhen": [
             "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "authorization_lost",
-            "record_deleted"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "indicator.observations.pivot",
-          "label": "Indicator Observations Pivot",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "indicator.observations.pivot",
-            "kind": "indicator_observations",
-            "owner": "indicator_observations_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
             "authorization_lost",
             "record_deleted"
           ],
@@ -5178,28 +5428,6 @@ const value = [
             "actionKey": "indicator.lifecycle.manage",
             "kind": "indicator_lifecycle",
             "owner": "indicator_lifecycle_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "relationships.manage",
-          "label": "Relationships Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "relationships.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -5602,7 +5830,8 @@ const value = [
       "assessment.subject_type",
       "assessment.assessment_state",
       "assessment.confidence_band",
-      "assessment.assessed_at"
+      "assessment.assessed_at",
+      "assessment.related_record"
     ],
     "groupingFields": [],
     "inspectorConfig": {
@@ -5646,6 +5875,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -5658,6 +5908,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -5709,102 +5982,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "assessment.subject_pivot",
-          "label": "Assessment Subject Pivot",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "assessment.prior_history",
-          "label": "Assessment Prior History",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "create_related.assessment",
-          "label": "Create assessment",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "create_related.assessment",
-            "kind": "view_row_create",
-            "owner": "view_row_create_route",
-            "targetViewSchemaId": "cartulary.view.assessments.v1"
-          },
-          "seedBindings": [
-            {
-              "source": {
-                "kind": "selected_field_value",
-                "sourceFieldKey": "assessment.subject_ref"
-              },
-              "targetFieldKey": "assessment.subject_ref"
-            },
-            {
-              "source": {
-                "kind": "selected_field_value",
-                "sourceFieldKey": "assessment.subject_type"
-              },
-              "targetFieldKey": "assessment.subject_type"
-            }
-          ],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -5863,6 +6040,73 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.assessment",
+          "label": "Create assessment",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.assessment",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.assessments.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_field_value",
+                "sourceFieldKey": "assessment.subject_ref"
+              },
+              "targetFieldKey": "assessment.subject_ref"
+            },
+            {
+              "source": {
+                "kind": "selected_field_value",
+                "sourceFieldKey": "assessment.subject_type"
+              },
+              "targetFieldKey": "assessment.subject_type"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "assessment.prior_history",
+          "label": "Assessment Prior History",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "assessment.prior_history",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.assessments.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_field_value",
+                "sourceFieldKey": "assessment.subject_ref"
+              },
+              "targetFieldKey": "assessment.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -5918,7 +6162,32 @@ const value = [
     ],
     "surfaceKind": "system_view",
     "surfaceStatus": "required_system_view",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "assessment.related_record",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Related record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -6421,7 +6690,8 @@ const value = [
       "task.blocked_reason",
       "task.completed_at",
       "task.external_ticket_ref",
-      "task.no_owner"
+      "task.no_owner",
+      "task.related_record"
     ],
     "groupingFields": [],
     "inspectorConfig": {
@@ -6447,6 +6717,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -6459,6 +6751,49 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "current_row_projection"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "task.requester_party.link",
+          "label": "Task Requester Party Link",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "task.requester_party.link",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -6495,6 +6830,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -6546,140 +6904,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "task.links.manage",
-          "label": "Task Links Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "task.links.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "party_text_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "task.requester_party.link",
-          "label": "Task Requester Party Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "task.requester_party.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "task.requester_party.clear",
-          "label": "Task Requester Party Clear",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "task.requester_party.clear",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "task.decision.link",
-          "label": "Task Decision Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "task.decision.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "task.decision.clear",
-          "label": "Task Decision Clear",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "task.decision.clear",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -6857,7 +7081,32 @@ const value = [
     ],
     "surfaceKind": "system_view",
     "surfaceStatus": "required_system_view",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "task.related_record",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Related record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -7219,6 +7468,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -7234,6 +7505,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -7267,6 +7559,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -7318,95 +7633,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "decision.support_refs.manage",
-          "label": "Decision Support Refs Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "decision.support_refs.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "decision.affected_records.manage",
-          "label": "Decision Affected Records Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "decision.affected_records.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "decision.status.transition",
-          "label": "Decision Status Transition",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "decision.status.transition",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -7871,6 +8097,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -7889,6 +8137,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -7901,6 +8170,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -7956,160 +8248,147 @@ const value = [
         {
           "disabledWhen": [
             "no_row_selected",
-            "incident_closed",
             "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
+            "pivot_target_unavailable"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "party.usage_pivot.requester",
-          "label": "Party Usage Pivot Requester",
+          "featureGroupKey": "surface_pivot.evidence",
+          "label": "Show related evidence",
           "minimumIncidentRole": null,
           "mutates": false,
           "panelId": "workflow",
           "requiresConfirmation": false,
           "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
+            "actionKey": "surface_pivot.evidence",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.evidence.v1"
           },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "evidence.related_record"
+            }
           ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "party.usage_pivot.collector_source",
-          "label": "Party Usage Pivot Collector Source",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "party.usage_pivot.audience_attendee",
-          "label": "Party Usage Pivot Audience Attendee",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "party.usage_pivot.owner_stakeholder",
-          "label": "Party Usage Pivot Owner Stakeholder",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
             "no_row_selected",
-            "incident_closed",
             "authorization_lost",
-            "row_version_changed",
-            "party_text_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "party.reference.link",
-          "label": "Party Reference Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "party.reference.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "party.reference.clear",
-          "label": "Party Reference Clear",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "party.reference.clear",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
+            "pivot_target_unavailable"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "party.reference.clear_both",
-          "label": "Party Reference Clear Both",
+          "featureGroupKey": "surface_pivot.task_requests",
+          "label": "Show related task requests",
           "minimumIncidentRole": null,
           "mutates": false,
           "panelId": "workflow",
           "requiresConfirmation": false,
           "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
+            "actionKey": "surface_pivot.task_requests",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.task_requests.v1"
           },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "task.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.comm_log",
+          "label": "Show related communications",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.comm_log",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.comm_log.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "comm_log.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.hosts",
+          "label": "Show related hosts",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.hosts",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.hosts.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "host.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.identities",
+          "label": "Show related identities",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.identities",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.identities.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "identity.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -8573,7 +8852,8 @@ const value = [
       "comm_log.next_report_day",
       "comm_log.audience",
       "comm_log.channel_or_meeting",
-      "comm_log.privilege_tag"
+      "comm_log.privilege_tag",
+      "comm_log.related_record"
     ],
     "groupingFields": [
       "comm_log.comm_type",
@@ -8603,6 +8883,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -8618,6 +8920,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -8651,6 +8974,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -8702,117 +9048,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "comm.decisions.link",
-          "label": "Comm Decisions Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "comm.decisions.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "comm.action_tasks.link",
-          "label": "Comm Action Tasks Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "comm.action_tasks.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "comm.parties.manage",
-          "label": "Comm Parties Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "comm.parties.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "comm.next_report.manage",
-          "label": "Comm Next Report Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "comm.next_report.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -8933,7 +9168,32 @@ const value = [
     ],
     "surfaceKind": "system_view",
     "surfaceStatus": "required_system_view",
-    "syntheticFilterFields": [],
+    "syntheticFilterFields": [
+      {
+        "clearable": false,
+        "conflictResolutionClass": null,
+        "createWritable": false,
+        "defaultHidden": true,
+        "directReferenceContractId": null,
+        "directScalarContractId": null,
+        "entityBindingMode": null,
+        "enumValues": null,
+        "fieldKey": "comm_log.related_record",
+        "filterOps": [
+          "eq"
+        ],
+        "gridEditable": false,
+        "groupable": false,
+        "headerSortFieldKey": null,
+        "label": "Related record",
+        "patchWritable": false,
+        "readKind": "synthetic_filter",
+        "sortable": false,
+        "stringContractId": null,
+        "writeAction": null,
+        "writeKind": "read_only"
+      }
+    ],
     "technicalFields": [
       "record_id",
       "row_version"
@@ -9318,6 +9578,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -9336,6 +9618,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -9348,6 +9651,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -9399,127 +9725,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "handoff.acknowledge",
-          "label": "Handoff Acknowledge",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "handoff.acknowledge",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "handoff.open_tasks.review",
-          "label": "Handoff Open Tasks Review",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "handoff.open_decisions.review",
-          "label": "Handoff Open Decisions Review",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "handoff.risks.review",
-          "label": "Handoff Risks Review",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "handoff.next_checks.manage",
-          "label": "Handoff Next Checks Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "handoff.next_checks.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -9987,6 +10192,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -10002,6 +10229,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -10035,6 +10283,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -10086,123 +10357,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "status_review.blocked_tasks.review",
-          "label": "Status Review Blocked Tasks Review",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "status_review.pending_evidence.review",
-          "label": "Status Review Pending Evidence Review",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "status_review.open_decisions.review",
-          "label": "Status Review Open Decisions Review",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected"
-          ],
-          "failureResultBehavior": "show_same_shell_error_preserve_selection",
-          "featureGroupKey": "status_review.risks.review",
-          "label": "Status Review Risks Review",
-          "minimumIncidentRole": null,
-          "mutates": false,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "kind": "panel_read",
-            "owner": "current_row_projection"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "status_review.next_report.manage",
-          "label": "Status Review Next Report Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "status_review.next_report.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -10606,6 +10760,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -10621,6 +10797,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -10654,6 +10851,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -10705,117 +10925,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "lesson.followup_tasks.manage",
-          "label": "Lesson Followup Tasks Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "lesson.followup_tasks.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "lesson.evidence_refs.manage",
-          "label": "Lesson Evidence Refs Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "lesson.evidence_refs.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "lesson.owner.manage",
-          "label": "Lesson Owner Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "lesson.owner.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "lesson.close_or_reopen",
-          "label": "Lesson Close Or Reopen",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "lesson.close_or_reopen",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -11219,6 +11328,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -11234,6 +11365,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -11267,6 +11419,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -11318,139 +11493,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "finding.support_refs.manage",
-          "label": "Finding Support Refs Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "finding.support_refs.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "finding.contradictory_refs.manage",
-          "label": "Finding Contradictory Refs Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "relationships",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "finding.contradictory_refs.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "finding.evidence_refs.manage",
-          "label": "Finding Evidence Refs Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "finding.evidence_refs.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "finding.owner.manage",
-          "label": "Finding Owner Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "finding.owner.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "finding.close_or_reopen",
-          "label": "Finding Close Or Reopen",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "finding.close_or_reopen",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -11800,6 +11842,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -11815,6 +11879,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -11848,6 +11933,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -11899,117 +12007,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "query.source.link",
-          "label": "Query Source Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "query.source.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "query.result.link",
-          "label": "Query Result Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "query.result.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "query.evidence_refs.manage",
-          "label": "Query Evidence Refs Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "query.evidence_refs.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "query.findings.link",
-          "label": "Query Findings Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "query.findings.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -12328,6 +12325,28 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "details.update",
+          "label": "Update details",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "details",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "details.update",
+            "kind": "record_patch",
+            "owner": "record_patch_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -12343,6 +12362,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.open_record",
+          "label": "Open related record",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.open_record",
+            "kind": "record_location",
+            "owner": "view_locate_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "surface_pivot"
         },
         {
           "disabledWhen": [
@@ -12376,6 +12416,29 @@ const value = [
           "routeBinding": {
             "kind": "panel_read",
             "owner": "record_history_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "rollback_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "history.rollback",
+          "label": "History Rollback",
+          "minimumIncidentRole": "reviewer",
+          "mutates": true,
+          "panelId": "history",
+          "requiresConfirmation": true,
+          "routeBinding": {
+            "actionKey": "history.rollback",
+            "kind": "record_action",
+            "owner": "record_rollback_route"
           },
           "seedBindings": [],
           "successResultBehavior": "preserve_selected_row"
@@ -12427,95 +12490,6 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "retarget_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed",
-            "rollback_target_unavailable"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "history.rollback",
-          "label": "History Rollback",
-          "minimumIncidentRole": "reviewer",
-          "mutates": true,
-          "panelId": "history",
-          "requiresConfirmation": true,
-          "routeBinding": {
-            "actionKey": "history.rollback",
-            "kind": "record_action",
-            "owner": "record_rollback_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "keyword.evidence_refs.manage",
-          "label": "Keyword Evidence Refs Manage",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "evidence",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "keyword.evidence_refs.manage",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "keyword.timeline_rows.link",
-          "label": "Keyword Timeline Rows Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "keyword.timeline_rows.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
-        },
-        {
-          "disabledWhen": [
-            "no_row_selected",
-            "incident_closed",
-            "authorization_lost",
-            "row_version_changed"
-          ],
-          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
-          "featureGroupKey": "keyword.findings.link",
-          "label": "Keyword Findings Link",
-          "minimumIncidentRole": "editor",
-          "mutates": true,
-          "panelId": "workflow",
-          "requiresConfirmation": false,
-          "routeBinding": {
-            "actionKey": "keyword.findings.link",
-            "kind": "record_patch",
-            "owner": "record_patch_route"
-          },
-          "seedBindings": [],
-          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -12610,3 +12584,42 @@ const value = [
 ] as const;
 
 export const viewContractProjection = deepFreeze(value);
+
+const recordContextEntries = [
+  {
+    "closedIncident": "available",
+    "destination": {
+      "controlKey": "committed_sources",
+      "kind": "incident_control"
+    },
+    "entryKey": "committed_sources_for_record",
+    "label": "Open import source",
+    "minimumIncidentRole": "editor",
+    "profileId": "import",
+    "routeFamily": "/api/v1/incidents/{incident_id}/committed-sources",
+    "seed": {
+      "kind": "selected_record_id"
+    },
+    "sourceViewSchemaIds": [
+      "cartulary.view.timeline.v2",
+      "cartulary.view.hosts.v1",
+      "cartulary.view.identities.v1",
+      "cartulary.view.evidence.v1",
+      "cartulary.view.notes.v1",
+      "cartulary.view.indicators.v1",
+      "cartulary.view.assessments.v1",
+      "cartulary.view.task_requests.v1",
+      "cartulary.view.decisions.v1",
+      "cartulary.view.parties.v1",
+      "cartulary.view.comm_log.v1",
+      "cartulary.view.handoff.v1",
+      "cartulary.view.status_review.v1",
+      "cartulary.view.lesson.v1",
+      "cartulary.view.findings.v1",
+      "cartulary.view.investigative_queries.v1",
+      "cartulary.view.forensic_keywords.v1"
+    ]
+  }
+] as const;
+
+export const recordContextEntryProjection = deepFreeze(recordContextEntries);

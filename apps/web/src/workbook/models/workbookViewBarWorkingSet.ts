@@ -74,6 +74,9 @@ export type WorkbookViewBarTransientState = {
   readonly subjectKey: string;
 };
 
+/** A label the session holds for one pivot subject; null when it holds none. */
+export type WorkbookRelatedSubjectLabel = (recordId: string) => string | null;
+
 export type WorkbookViewBarWorkingSetInput = {
   readonly availableActions: WorkbookViewBarAvailableActions;
   readonly chromeMode: WorkbookChromeMode;
@@ -86,6 +89,8 @@ export type WorkbookViewBarWorkingSetInput = {
   readonly queryState: WorkbookQueryState;
   readonly savedViewResourceKind: "loading" | "ready" | "unavailable";
   readonly selectedSavedView: SavedViewResource | null;
+  /** Names the subject of a related-record filter, when the session holds it. */
+  readonly subjectLabel?: WorkbookRelatedSubjectLabel | undefined;
   readonly transient: WorkbookViewBarTransientState;
   readonly viewSchemaId: string;
 };
@@ -165,6 +170,7 @@ export function projectWorkbookViewBarWorkingSet(
   const queryEntries = projectWorkbookQueryEntries(
     input.contract,
     input.queryState,
+    input.subjectLabel,
   );
   const visibleQueryEntryCapacity = queryEntryCapacity(input.chromeMode);
   const selectedSortFields = new Set(
@@ -299,9 +305,30 @@ function projectSavedViewActionGroups(
   ].filter((group) => group.actions.length > 0);
 }
 
+const relatedRecordSuffix = ".related_record";
+
+/**
+ * A related-record filter reads as the records related to its subject, never
+ * as a complete inventory of one relationship (Core 03 REQ-03-319). Without a
+ * known label it names no record: an identifier is not a label.
+ */
+function describeRelatedRecordFilter(
+  filter: WorkbookFilter,
+  subjectLabel: WorkbookRelatedSubjectLabel | undefined,
+): string | null {
+  if (
+    !filter.fieldKey.endsWith(relatedRecordSuffix) ||
+    filter.op !== "eq" ||
+    typeof filter.arg.value !== "string"
+  )
+    return null;
+  return `Related to ${subjectLabel?.(filter.arg.value) ?? "one record"}`;
+}
+
 export function projectWorkbookQueryEntries(
   contract: ViewContract,
   queryState: WorkbookQueryState,
+  subjectLabel?: WorkbookRelatedSubjectLabel,
 ): readonly (
   | WorkbookQueryEntryDescriptor
   | (WorkbookQueryEntryDescriptor & {
@@ -347,9 +374,13 @@ export function projectWorkbookQueryEntries(
     const position = index + 1;
     const label = fieldLabel(contract, filter.fieldKey);
     const description = describeFilter(filter);
+    const related = describeRelatedRecordFilter(filter, subjectLabel);
     entries.push({
-      accessibleName: `Filter ${position}, ${label}, ${description}`,
-      detail: `${label} ${description}`,
+      accessibleName:
+        related === null
+          ? `Filter ${position}, ${label}, ${description}`
+          : `Filter ${position}, ${related}`,
+      detail: related ?? `${label} ${description}`,
       editorPanel: "filters",
       identity: { fieldKey: filter.fieldKey, kind: "filter" },
       key: `filter:${filter.fieldKey}`,

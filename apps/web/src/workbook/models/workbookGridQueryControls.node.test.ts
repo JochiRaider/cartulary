@@ -1,4 +1,7 @@
-import { requireViewContract } from "@cartulary/view-contracts";
+import {
+  listViewContracts,
+  requireViewContract,
+} from "@cartulary/view-contracts";
 import { describe, expect, it } from "vitest";
 import { defaultWorkbookLayoutState } from "../layout/workbookColumnLayout";
 import {
@@ -15,6 +18,7 @@ import {
 import {
   defaultFilterDraft,
   validateFilterDraft,
+  type WorkbookQueryState,
   type WorkbookSortEntry,
 } from "./workbookQuery";
 import {
@@ -200,6 +204,82 @@ describe("workbookGridQueryControls", () => {
     expect(JSON.stringify(projection.chips)).not.toContain("function");
     expect(projection.visibleChipCapacity).toBe(2);
     expect(projection.columns).toHaveLength(layoutState.columnOrder.length);
+  });
+
+  it("words a related-record filter as records related to its subject on every surface that declares it", () => {
+    const subject = "00000000-0000-4000-8000-0000000000c1";
+    const surfaces = listViewContracts().filter((contract) =>
+      contract.filterFields.some((fieldKey) =>
+        fieldKey.endsWith(".related_record"),
+      ),
+    );
+    expect(surfaces.length).toBeGreaterThan(0);
+    for (const contract of surfaces) {
+      const fieldKey = contract.filterFields.find((key) =>
+        key.endsWith(".related_record"),
+      );
+      if (!fieldKey) throw new Error("no related-record predicate");
+      const queryState: WorkbookQueryState = {
+        filters: [{ arg: { value: subject }, fieldKey, op: "eq" }],
+        groupBy: null,
+        sort: [],
+      };
+      // With the label the session remembers, the chip names the subject.
+      const named = projectWorkbookQueryEntries(contract, queryState, (id) =>
+        id === subject ? "WS-023" : null,
+      );
+      expect(named.map((entry) => entry.detail)).toEqual(["Related to WS-023"]);
+      expect(named.map((entry) => entry.accessibleName)).toEqual([
+        "Filter 1, Related to WS-023",
+      ]);
+      // Without one it names no record: an identifier is not a label.
+      for (const unnamed of [
+        projectWorkbookQueryEntries(contract, queryState),
+        projectWorkbookQueryEntries(contract, queryState, () => null),
+      ]) {
+        expect(unnamed.map((entry) => entry.detail)).toEqual([
+          "Related to one record",
+        ]);
+        expect(JSON.stringify(unnamed)).not.toContain(subject);
+      }
+      const chips = projectWorkbookGridQueryControls({
+        chromeMode: "narrow_desktop",
+        contract,
+        layoutState: defaultWorkbookLayoutState(contract),
+        queryState,
+        subjectLabel: () => "WS-023",
+      }).chips;
+      expect(chips.map((chip) => chip.label)).toEqual(["F1 Related to WS-023"]);
+      expect(
+        projectWorkbookRequestedFilterChanges(
+          contract,
+          [],
+          queryState.filters,
+          () => "WS-023",
+        ).map((change) => change.label),
+      ).toEqual(["Related to WS-023"]);
+    }
+    // An ordinary equality filter keeps its ordinary wording.
+    const timeline = requireViewContract(surface);
+    expect(
+      projectWorkbookQueryEntries(
+        timeline,
+        {
+          filters: [
+            {
+              arg: { value: "draft" },
+              fieldKey: "timeline.capture_state",
+              op: "eq",
+            },
+          ],
+          groupBy: null,
+          sort: [],
+        },
+        () => "WS-023",
+      ).map((entry) => entry.detail),
+    ).toEqual([
+      `${timeline.fieldMap["timeline.capture_state"]?.label} equals draft`,
+    ]);
   });
 
   it("projects deterministic semantic slots at maximum query pressure", () => {

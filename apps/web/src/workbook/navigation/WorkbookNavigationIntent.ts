@@ -46,10 +46,35 @@ export type WorkbookSessionPin = {
 
 export type WorkbookNavigationIntent = {
   readonly target: WorkbookNavigationTarget;
-  readonly entry: "open" | "pin" | "return" | "base_record" | "base_surface";
+  readonly entry:
+    | "open"
+    | "pin"
+    | "return"
+    | "base_record"
+    | "base_surface"
+    | "pivot";
   readonly inspect: boolean;
   readonly returning?: WorkbookReturnOrigin;
+  /** The working query a surface pivot opens its target base surface with. */
+  readonly pivot?: WorkbookQueryState;
 };
+
+export function workbookReturnOriginsEqual(
+  x: WorkbookReturnOrigin,
+  y: WorkbookReturnOrigin,
+): boolean {
+  return (
+    x.incidentId === y.incidentId &&
+    sheetRefsEqual(x.sheetRef, y.sheetRef) &&
+    x.viewSchemaId === y.viewSchemaId &&
+    x.recordId === y.recordId &&
+    x.fieldKey === y.fieldKey &&
+    x.savedViewVersion === y.savedViewVersion &&
+    x.invoker === y.invoker &&
+    savedViewJSONEqual(x.query, y.query) &&
+    savedViewJSONEqual(x.layout, y.layout)
+  );
+}
 
 export function workbookNavigationIntentsEqual(
   a: WorkbookNavigationIntent,
@@ -63,16 +88,11 @@ export function workbookNavigationIntentsEqual(
     sheetRefsEqual(a.target.sheetRef, b.target.sheetRef) &&
     a.target.recordId === b.target.recordId &&
     a.target.fieldKey === b.target.fieldKey &&
+    (a.pivot === undefined || b.pivot === undefined
+      ? a.pivot === b.pivot
+      : savedViewJSONEqual(a.pivot, b.pivot)) &&
     (x === undefined || y === undefined
       ? x === y
-      : x.incidentId === y.incidentId &&
-        sheetRefsEqual(x.sheetRef, y.sheetRef) &&
-        x.viewSchemaId === y.viewSchemaId &&
-        x.recordId === y.recordId &&
-        x.fieldKey === y.fieldKey &&
-        x.savedViewVersion === y.savedViewVersion &&
-        x.invoker === y.invoker &&
-        savedViewJSONEqual(x.query, y.query) &&
-        savedViewJSONEqual(x.layout, y.layout))
+      : workbookReturnOriginsEqual(x, y))
   );
 }

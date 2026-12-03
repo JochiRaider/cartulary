@@ -1,8 +1,12 @@
-import { viewContractProjection } from "./generated/view-contract-projection.js";
+import {
+  recordContextEntryProjection,
+  viewContractProjection,
+} from "./generated/view-contract-projection.js";
 
 export { viewReferenceRegistry as projectedReferenceRegistry } from "@cartulary/protocol-ts/view-schemas";
 
 import type {
+  RecordContextEntry,
   ViewContract,
   ViewFieldContract,
   WorkbookSurfaceContract,
@@ -90,4 +94,11 @@ export function listProjectedViewContracts(): readonly ViewContract[] {
 
 export function listProjectedWorkbookSurfaceContracts(): readonly WorkbookSurfaceContract[] {
   return projectedWorkbookSurfaces;
+}
+
+const projectedRecordContextEntries: readonly RecordContextEntry[] =
+  recordContextEntryProjection;
+
+export function listProjectedRecordContextEntries(): readonly RecordContextEntry[] {
+  return projectedRecordContextEntries;
 }

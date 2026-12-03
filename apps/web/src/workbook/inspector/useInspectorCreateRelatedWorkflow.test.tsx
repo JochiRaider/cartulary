@@ -53,7 +53,13 @@ describe("useInspectorCreateRelatedWorkflow", () => {
           contract.viewSchemaId === timeline.viewSchemaId &&
             feature.featureGroupKey === relatedEvidenceFeature &&
             "timeline_evidence",
-          contract.viewSchemaId === "cartulary.view.assessments.v1" &&
+          // An assessment is authored from an assessment, or from the host
+          // or identity it will assess.
+          [
+            "cartulary.view.assessments.v1",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+          ].includes(contract.viewSchemaId) &&
             feature.featureGroupKey === "create_related.assessment" &&
             "assessment",
         ].filter(Boolean);

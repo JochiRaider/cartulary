@@ -89,6 +89,46 @@ describe("session working set and return trail", () => {
     // Later interaction cancels attachment, not the already accepted trail push.
     expect(owner.getSnapshot().trail).toEqual([origin, origin]);
   });
+  it("records a hand-off origin once per origin and only while readable", () => {
+    const owner = session();
+    owner.pushOrigin(origin);
+    owner.pushOrigin(structuredClone(origin));
+    expect(owner.getSnapshot().trail).toEqual([origin]);
+    owner.pushOrigin({ ...origin, recordId: "another" });
+    expect(owner.getSnapshot().trail.map((entry) => entry.recordId)).toEqual([
+      "original",
+      "another",
+    ]);
+    owner.pushOrigin({ ...origin, incidentId: "foreign" });
+    owner.setReadable(false);
+    owner.pushOrigin({ ...origin, recordId: "concealed" });
+    owner.setReadable(true);
+    expect(owner.getSnapshot().trail).toHaveLength(2);
+  });
+  it("remembers pivot subject labels only while readable, bounded, and forgets them with the session", () => {
+    const owner = session();
+    expect(owner.subjectLabel("a")).toBeNull();
+    owner.nameSubject("a", "Host A");
+    owner.nameSubject("blank", "   ");
+    expect(owner.subjectLabel("a")).toBe("Host A");
+    expect(owner.subjectLabel("blank")).toBeNull();
+    owner.nameSubject("a", "Host A renamed");
+    expect(owner.subjectLabel("a")).toBe("Host A renamed");
+    // Concealed with the rest of the session, and never recorded while concealed.
+    owner.setReadable(false);
+    expect(owner.subjectLabel("a")).toBeNull();
+    owner.nameSubject("hidden", "Hidden");
+    owner.setReadable(true);
+    expect(owner.subjectLabel("a")).toBe("Host A renamed");
+    expect(owner.subjectLabel("hidden")).toBeNull();
+    for (let index = 0; index < 40; index++)
+      owner.nameSubject(`record-${index}`, `Record ${index}`);
+    expect(owner.subjectLabel("a")).toBeNull();
+    expect(owner.subjectLabel("record-0")).toBeNull();
+    expect(owner.subjectLabel("record-39")).toBe("Record 39");
+    owner.clear();
+    expect(owner.subjectLabel("record-39")).toBeNull();
+  });
   it("bounds semantic origins and consumes Return only after acceptance, without a bounce entry", async () => {
     const owner = session();
     for (let i = 0; i < 35; i++)

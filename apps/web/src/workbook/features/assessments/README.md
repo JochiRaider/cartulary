@@ -13,6 +13,7 @@ lives in the [workbook adapters](../../adapters/README.md).
 | File | Responsibility |
 | --- | --- |
 | [AssessmentAppendRecovery.tsx](AssessmentAppendRecovery.tsx) | Recovery presentation for retained Assessment append operations. |
+| [AssessmentAuthoringContent.tsx](AssessmentAuthoringContent.tsx) | The retained Assessment draft's form, resume and discard controls, shared by every inspector that attaches to it. |
 | [assessmentCandidatePort.ts](assessmentCandidatePort.ts) | Semantic capability for paged Assessment subject and support discovery. |
 | [AssessmentDiscovery.tsx](AssessmentDiscovery.tsx) | Assessment subject and support pickers over paged authorized candidates. |
 | [assessmentOperation.ts](assessmentOperation.ts) | Assessment drafts, reviews, captured append attempts, receipts, and transport outcomes. |

@@ -283,8 +283,18 @@ test("IR corpus source history reopens the exact committed Timeline source for a
   await inspect.click();
   await expect(page.getByTestId(timelineInspectorTestId())).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Find original import sources" })
+  // The hand-off is a Workflow command of the selected record. Details no
+  // longer carries it, and rendering it requested nothing from Import.
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  await expect(
+    inspector.getByRole("button", { name: "Find original import sources" }),
+  ).toHaveCount(0);
+  const openIn = inspector.locator('[data-inspector-workflow-group="open_in"]');
+  await expect(
+    openIn.getByText("Opens Original import sources for this record."),
+  ).toBeVisible();
+  await openIn
+    .getByRole("button", { name: "Open import source", exact: true })
     .click();
   const sourceHistory = page.getByRole("region", { name: "Source history" });
   await expect(
@@ -328,6 +338,21 @@ test("IR corpus source history reopens the exact committed Timeline source for a
   await expect(
     page.getByTestId(workbookActiveSurfaceFocusTargetTestId()),
   ).toBeFocused();
+  // The hand-off pushed one Return origin: Return and inspect restores the
+  // Record destination on the same record, with the grid left where it was.
+  if (
+    !(await page
+      .getByRole("button", { name: "Return", exact: true })
+      .isVisible())
+  )
+    await page
+      .getByRole("button", { name: "View options controls", exact: true })
+      .click();
+  await page.getByLabel("Return options", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Return and inspect", exact: true })
+    .press("Enter");
+  await expect(page.getByTestId(timelineInspectorTestId())).toBeVisible();
   await attachIRFixtureAdmission(info, corpus);
 });
 

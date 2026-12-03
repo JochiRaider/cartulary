@@ -1283,7 +1283,10 @@ func requireRecordRefItemShape(t testing.TB, row map[string]any, fieldKey string
 		t.Fatalf("expected one %s item, got %#v", fieldKey, items)
 	}
 	item := items[0]
-	requireExactItemKeys(t, item, "display_text", "item_kind", "item_ref", "linked_record_id")
+	requireExactItemKeys(t, item, "display_text", "item_kind", "item_ref", "linked_record_id", "view_schema_id")
+	if surface, ok := item["view_schema_id"].(string); !ok || !strings.HasPrefix(surface, "cartulary.view.") {
+		t.Fatalf("%s item must name its base surface, got %#v", fieldKey, item["view_schema_id"])
+	}
 	target := targetID.String()
 	requireItemString(t, item, "item_kind", "record_ref")
 	requireItemString(t, item, "item_ref", "record_ref:"+target)
@@ -1301,7 +1304,8 @@ func requirePartyRefItemShape(t testing.TB, row map[string]any, fieldKey string,
 		t.Fatalf("expected one %s item, got %#v", fieldKey, items)
 	}
 	item := items[0]
-	requireExactItemKeys(t, item, "display_text", "item_kind", "item_ref", "party_id")
+	requireExactItemKeys(t, item, "display_text", "item_kind", "item_ref", "party_id", "view_schema_id")
+	requireItemString(t, item, "view_schema_id", "cartulary.view.parties.v1")
 	target := partyID.String()
 	requireItemString(t, item, "item_kind", "party_ref")
 	requireItemString(t, item, "item_ref", "party_ref:"+target)

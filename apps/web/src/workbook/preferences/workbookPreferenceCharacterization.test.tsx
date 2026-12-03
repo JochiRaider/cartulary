@@ -116,7 +116,7 @@ function Surface({ refresh = 0 }: { refresh?: number }) {
           selectedSavedViewId: "",
           message: null,
         }}
-        navigation={{ open: vi.fn() }}
+        navigation={{ open: vi.fn(), pivot: vi.fn(), handOff: vi.fn() }}
         preferenceController={preferences}
       />
       <IncidentAdminPanel

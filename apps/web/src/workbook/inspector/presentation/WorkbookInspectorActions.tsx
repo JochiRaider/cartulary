@@ -18,6 +18,7 @@ import { WorkbookInspectorCommandSubject } from "./WorkbookInspectorCommandSubje
 import type { WorkbookInspectorActionBinding } from "./workbookInspectorPresentationModel";
 import {
   type WorkbookInspectorDisabledReason,
+  workbookInspectorCommandFamily,
   workbookInspectorDisabledReason,
   workbookInspectorDisabledReasonText,
 } from "./workbookInspectorPresentationModel";
@@ -70,13 +71,7 @@ export function WorkbookInspectorContextualAction({
     subject
       ? {
           id: `record.${binding.semanticKey}`,
-          family:
-            binding.capability.kind === "create_related" ||
-            binding.capability.kind === "note_create"
-              ? "Follow up"
-              : binding.capability.kind === "indicator"
-                ? "Relate"
-                : "Review",
+          family: workbookInspectorCommandFamily(binding.featureGroup),
           label: binding.featureGroup.label,
           terms: [binding.featureGroup.panelId],
           targetKind: "record",
@@ -137,6 +132,72 @@ export function WorkbookInspectorContextualAction({
           {workbookInspectorDisabledReasonText(reason)}
         </WorkbookInspectorDisabledReasonMessage>
       )}
+    </div>
+  );
+}
+
+/**
+ * One eligible record-context entry (Core 03 REQ-03-321). Rendering it reads
+ * nothing: the destination owner issues every request after activation.
+ */
+export function WorkbookInspectorRecordContextEntryAction({
+  identity,
+  label,
+  destinationLabel,
+  onInvoke,
+}: {
+  readonly identity: string;
+  readonly label: string;
+  readonly destinationLabel: string;
+  readonly onInvoke: (trigger: HTMLElement | null) => void;
+}) {
+  const subject = useContext(WorkbookInspectorCommandSubject);
+  const outcomeId = useId();
+  useWorkbookCommand(
+    subject
+      ? {
+          id: `record.context.${identity}`,
+          family: "Follow up",
+          label,
+          terms: ["workflow", destinationLabel],
+          targetKind: "record",
+          availability: (target) =>
+            target.kind !== "record" ||
+            target.recordId !== subject.recordId ||
+            target.viewSchemaId !== subject.viewSchemaId
+              ? "The selected record changed."
+              : null,
+          invoke: (target) => {
+            if (
+              target.kind !== "record" ||
+              target.recordId !== subject.recordId ||
+              target.viewSchemaId !== subject.viewSchemaId
+            )
+              return false;
+            onInvoke(null);
+            return true;
+          },
+        }
+      : null,
+  );
+  return (
+    <div style={contextualActionStyle}>
+      <WorkbookInspectorActionButton
+        aria-describedby={outcomeId}
+        data-record-context-entry={identity}
+        tone="quiet"
+        style={{
+          inlineSize: "100%",
+          justifyContent: "flex-start",
+          textAlign: "start",
+        }}
+        onClick={(event) => onInvoke(event.currentTarget)}
+      >
+        {label}
+      </WorkbookInspectorActionButton>
+      <p id={outcomeId} style={outcomeStyle}>
+        Opens {destinationLabel} for this record.
+      </p>
     </div>
   );
 }

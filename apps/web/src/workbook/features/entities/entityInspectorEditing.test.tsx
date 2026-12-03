@@ -1,4 +1,5 @@
 import {
+  assessmentCreateControlTestId,
   genericEditRecordSelectTestId,
   genericEditSubmitTestId,
   genericEditValueTestId,
@@ -126,6 +127,10 @@ function fixture() {
     );
     const inspector = useEntityWorkbookInspectorComposition({
       sheetRef: { kind: "view_schema", id: schema },
+      assessmentCandidateReader: {
+        subjects: async () => ({ kind: "aborted" }),
+        support: async () => ({ kind: "aborted" }),
+      },
       canMerge: false,
       contract,
       currentIncidentRole: "editor",
@@ -361,4 +366,60 @@ it("retains independent assignment add and remove drafts and dispatches the sele
       .readRecord(schema, firstId)
       .find((draft) => draft.identity.action === "add_party_ref")?.value,
   ).toBe(party);
+});
+it("starts an assessment draft seeded only with the selected host and keeps the host selected", () => {
+  const f = fixture();
+  const view = render(<f.Surface />);
+  fireEvent.click(screen.getByRole("button", { name: "Inspect selected" }));
+  const command = () => {
+    const button = document.querySelector<HTMLButtonElement>(
+      '[data-inspector-feature="create_related.assessment"] button',
+    );
+    if (!button) throw new Error("Missing Create assessment command");
+    return button;
+  };
+  // The command is declared for Hosts and seeds from its binding.
+  const feature = contract.inspectorConfig.featureGroups.find(
+    (group) => group.featureGroupKey === "create_related.assessment",
+  );
+  expect(
+    feature?.seedBindings.map((seed) => seed.targetFieldKey).sort(),
+  ).toEqual(["assessment.subject_ref", "assessment.subject_type"]);
+  expect(f.runtime.assessmentAuthoring.getSnapshot().draft).toBeNull();
+  fireEvent.click(command());
+  const draft = f.runtime.assessmentAuthoring.getSnapshot().draft;
+  expect(draft?.origin).toBeNull();
+  expect(draft?.values).toMatchObject({
+    subjectRecordId: firstId,
+    subjectType: "host",
+    subjectDisplayText: "Host A",
+    rationale: "",
+    assessedAt: "",
+    supportRecordIds: [],
+  });
+  // Nothing about the host row is copied beyond its identity and type.
+  expect(JSON.stringify(draft?.values)).not.toContain("Saved location");
+  expect(
+    screen.getByTestId(assessmentCreateControlTestId("submit")),
+  ).toBeTruthy();
+  expect(f.select).not.toHaveBeenCalled();
+
+  // Another host cannot replace the retained draft: it is offered for review.
+  view.rerender(<f.Surface selected={secondId} />);
+  fireEvent.click(command());
+  expect(
+    f.runtime.assessmentAuthoring.getSnapshot().draft?.values.subjectRecordId,
+  ).toBe(firstId);
+  expect(
+    screen.getByRole("button", { name: "Resume assessment draft" }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Discard assessment draft" }),
+  );
+  expect(f.runtime.assessmentAuthoring.getSnapshot().draft).toBeNull();
+  fireEvent.click(command());
+  expect(
+    f.runtime.assessmentAuthoring.getSnapshot().draft?.values,
+  ).toMatchObject({ subjectRecordId: secondId, subjectType: "host" });
+  expect(f.select).not.toHaveBeenCalled();
 });

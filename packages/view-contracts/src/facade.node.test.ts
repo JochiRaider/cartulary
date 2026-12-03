@@ -4,6 +4,7 @@ import * as publicFacade from "./index";
 import {
   getReferenceFieldContract,
   getViewContract,
+  listRecordContextEntries,
   listReferenceFieldContracts,
   listViewContracts,
   listWorkbookSurfaceContracts,
@@ -18,6 +19,7 @@ describe("view-contracts façade", () => {
     for (const exportedFunction of [
       getReferenceFieldContract,
       getViewContract,
+      listRecordContextEntries,
       listReferenceFieldContracts,
       listViewContracts,
       listWorkbookSurfaceContracts,
@@ -44,6 +46,7 @@ describe("view-contracts façade", () => {
         "indicatorsViewSchemaId",
         "investigativeQueriesViewSchemaId",
         "lessonViewSchemaId",
+        "listRecordContextEntries",
         "listReferenceFieldContracts",
         "listViewContracts",
         "listWorkbookSurfaceContracts",

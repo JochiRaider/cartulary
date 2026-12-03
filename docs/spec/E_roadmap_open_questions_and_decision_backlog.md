@@ -23,7 +23,7 @@ The source artifact mixed current requirements, roadmap positioning, and open qu
 | `DQ-049` | Imported-incident initial access | Core 01 §12.3.6 and §17.5; Core 03 §2.4; Core 04 §9.11 | Resolved in core. Successful incident-bundle import bootstraps exactly one target-local importer `admin` membership during final publication. | Future work MAY add migration helper tooling only if it preserves target-local membership creation, historical actor inertness, and no portable membership. |
 | `DQ-050` | Reference Pack exhaustive search and filters | Core 01 §17.4; Core 04 §9.4 | Resolved in core. `GET /api/v1/reference-packs` owns server-side exhaustive search and exact filters before pagination. | Future work MAY add additional filters only through the route owner without weakening authorization-first validation or cursor binding. |
 | `DQ-051` | No generic deployment settings or all-incident catalog | Core 01 §3.3.2.1B; Core 04 §2 and §9.10 | Resolved in core. The current profile has no deployment-wide incident catalog, generic General settings panel, browser provider-definition editor, browser recovery control, or cross-incident policy-default object. | Future work MAY add those concepts only through a later owner spec defining resource shape, authorization, disclosure, defaults, persistence, and conformance. |
-| `DQ-052` | Inspector feature-group registry and row-context workflow routing | Core 01 §7.4, Core 03 §2.3A, Core 04 §9, Core 00 §5.1 | Resolved in core. The earlier omission of Indicator-specific kinds, owners, exact rows, and `indicator.lifecycle.manage` was repaired in the owning Core 01 registry; current projections derive the same closed facts and exact-before-wildcard policy. | Future work may add external enrichment or new workflow families only through an explicit extension profile defining trust boundary, disclosure, authorization, audit, egress, route shape, and conformance. |
+| `DQ-052` | Inspector feature-group registry and row-context workflow routing | Core 01 §7.4, Core 03 §2.3A, Core 04 §9, Core 00 §5.1 | Resolved in core. The earlier omission of Indicator-specific kinds, owners, exact rows, and `indicator.lifecycle.manage` was repaired in the owning Core 01 registry. The 2026-12-02 inspector connection amendments in §E.1.5 replaced the family-and-exact-row registry with one complete binding per key. | Future work may add external enrichment or new workflow families only through an explicit extension profile defining trust boundary, disclosure, authorization, audit, egress, route shape, and conformance. |
 | `DQ-006` | Restricted evidence visibility versus export-scoped withholding | Core 01 §10.5; Core 04 §2 and §4.2 | Resolved in core. | Future work MAY add narrow live sensitive-evidence controls only through an explicit later profile. |
 | `DQ-007` | Saved-view scope and startup/default selection | Core 01 §3.3.5.2 and §6; Core 03 §2.3-§2.4 and §14; Core 04 §9.10 | Resolved in core. | Future work MAY add curation, seeding, or suggestion tooling without changing scope or startup/default semantics. |
 | `DQ-008` | Generated presentation depth | Core 01 §10; Core 04 §2.1 and §9.3 | Resolved in core. | Future work MAY add richer presentation families without relaxing the current evidence-versus-presentation boundary. |
@@ -125,6 +125,94 @@ This gate is corpus-maintenance support only. It does not define implementation 
 ### E.1.4 Implementation-maintenance backlog
 
 - Add a caller-owned `context.Context` migration path, such as `postgres.MigrateContext(ctx, ...)`, when migration cancellation becomes useful for runtime or operator workflows. The current `postgres.Migrate(...)` helper may remain a compatibility wrapper until callers have a reason to pass explicit cancellation.
+
+### E.1.5 Inspector connection amendments
+
+This subsection records the inspector connection amendments adopted on
+2026-12-02 and the future work they leave. It creates no requirement. The
+amendments supersede the `DQ-052` registry form: the registry now holds one
+complete binding per key, with no wildcard family and no resolution order.
+
+A review on 2026-12-02 found that the inspector registry closed by `DQ-052`
+declares connections it cannot execute and leaves some keys undefined. No pivot
+target lists a relationship field as filterable, so the nine `surface_pivot.*`
+groups have no valid seed. Seventeen registered keys match no family row and
+have no exact row. About fifty registered groups repeat an ordinary field edit
+that Details already performs. Core 03 assigns four behaviors to the inspector
+that have no key. There is no contract for handing a selected record to a
+workflow owned by a claimed profile.
+
+The owner decided three points on 2026-12-02: prune the redundant keys instead
+of defining them; keep the hand-off registry Core-owned, with no Extensions
+change; and defer the Network Flow hand-off.
+
+| Unit | Owner text | State |
+| --- | --- | --- |
+| Unit A: registry replacement | Core 01 REQ-01-617, REQ-01-710 and the key, variant, and membership tables in §7.4.1A; Core 03 REQ-03-320 and REQ-03-323; AC-619, AC-623 | Adopted 2026-12-02. Typed projections and implementation follow. |
+| Unit B: connections | Core 01 REQ-01-615, REQ-01-615a and REQ-01-709; Core 03 REQ-03-319 and REQ-03-322; Core 04 REQ-04-127a; AC-620 through AC-622, AC-628 | Adopted 2026-12-02. Typed projections and implementation follow. |
+| Unit C: record-context entries | Core 01 REQ-01-711; Core 02 REQ-02-272; Core 03 REQ-03-321; Core 04 REQ-04-171; AC-624 through AC-627 | Adopted 2026-12-02. No Extensions or Network Flow amendment. |
+
+Future-only entries, each with the closure it needs first:
+
+- Reference-pack lookup beside a record needs a public projection of the pack
+  consumer operations and its authorization.
+- Report citation or inclusion from a record needs a record-level read and a
+  placement for the report builder.
+- A Network Flow entry from an Indicator needs a row view or seedable filter
+  in the Network Flow workspace, and a contribution change that alters that
+  profile's backup binding digest.
+- Flow-binding read-back on Indicators needs a Network Flow binding read route.
+- Atomic evidence association needs an Evidence create input that mirrors
+  `coordination.source_record_id`. It would replace the two-write path on
+  Timeline and let Hosts, Identities, and Task Requests request evidence.
+- Graph exploration over workbook records needs a Graph Projection source
+  adapter with its own authorization.
+- External enrichment stays prohibited outside an explicit extension-profile
+  trust boundary.
+
+Core 03 REQ-03-323 closes the following by stating that the current profile
+does not provide them. Each remains a future candidate that
+needs its own owner amendment: evidence creation from surfaces other than
+Timeline; decision creation from a task; coordination creation from Notes,
+Hosts, Identities and Evidence; an evidence custody entry; the
+`stub -> canonical` normalization flow; bulk resolution of sibling mentions;
+and MITRE or data-source suggestions, for which no field key is declared.
+Core 03 REQ-03-322 governs how the merge counterpart and the supersede
+replacement are chosen. Merge candidates come from the entity rows the surface
+holds, so a duplicate outside the current filter cannot be chosen; reading
+merge candidates independently of the working query is a future candidate.
+
+Four stale statements found in the same review were independent of the
+amendments. Each lagged its own adoption record and typed projection, and each
+was corrected on 2026-12-02 without changing discovery output or behavior:
+
+- The Core 00 REQ-00-065 profile table listed Network Flow at contract major 9
+  and version `9.0.0`. It now reads major 10, matching the 2026-11-05 adoption
+  record, the Network Flow NLSpec, and the typed recognition fragment.
+- The Core 01 REQ-01-544 discovery mapping listed only
+  `/api/v1/import-sessions` for Import. It now also lists
+  `/api/v1/incidents/{incident_id}/committed-sources`, matching REQ-01-033,
+  Core 01 Table 17.1-A, and the typed discovery fragment.
+- The Extensions NLSpec Table 6-A carried the same Import and Network Flow
+  values and omitted
+  `/api/v1/incidents/{incident_id}/retained-report-artifacts` for Snapshot and
+  Reporting. EXT-REQ-032 describes that table as a human-readable summary
+  whose fidelity humans review; it now matches the typed owner fragments.
+- Network Flow Table 4-A called saved graph views out of scope, and Table
+  17-A listed eleven routes, while NF-REQ-170a and NF-REQ-170b define saved
+  graphs and NF-REQ-176 counts nineteen operations. Both tables now match
+  those requirements and the typed route inventory.
+
+The two subsystem documents pin each other's document version, so these
+corrections were recorded as one coordinated editorial patch: Extensions
+`0.14.9` and Network Flow `10.0.1`, with each document's reference to the
+other and the Core 00 row updated together. No typed contract or code carries
+either document version.
+
+The work tracker, with the key ledger, decisions, phases, and follow-ons, is
+`docs/handoffs/inspector-workflow-entry-refactor-tracker.md`. The earlier draft
+in `docs/handoffs/ui-ux/inspector-workflow-entry-amendment-draft.md` is
+superseded by the adopted text in the Core documents.
 
 ## E.2 Source roadmap extract
 

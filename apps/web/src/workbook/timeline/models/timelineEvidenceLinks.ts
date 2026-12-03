@@ -4,6 +4,8 @@ export type TimelineEvidenceLink = {
   readonly itemRef: string;
   readonly evidenceRecordId: string;
   readonly title: string;
+  /** The item's own base surface (Core 01 REQ-01-615a); null when absent. */
+  readonly viewSchemaId: string | null;
 };
 
 export type TimelineEvidenceLinks =
@@ -63,7 +65,13 @@ export function readTimelineEvidenceLinks(
       return { kind: "unavailable" };
     refs.add(itemRef);
     targets.add(target);
-    items.push({ itemRef, evidenceRecordId: target, title: label });
+    items.push({
+      itemRef,
+      evidenceRecordId: target,
+      title: label,
+      viewSchemaId:
+        typeof item.view_schema_id === "string" ? item.view_schema_id : null,
+    });
   }
   return { kind: "available", items };
 }

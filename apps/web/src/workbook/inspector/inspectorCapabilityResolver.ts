@@ -67,9 +67,13 @@ export function inspectorRelatedCreationOwner(
     viewSchemaId !== "cartulary.view.timeline.v2"
   )
     return null;
+  // An assessment is authored from an assessment (a follow-on) or from the
+  // host or identity it will assess (Core 03 REQ-03-320).
   if (
     binding[1] === "assessment" &&
-    viewSchemaId !== "cartulary.view.assessments.v1"
+    viewSchemaId !== "cartulary.view.assessments.v1" &&
+    viewSchemaId !== "cartulary.view.hosts.v1" &&
+    viewSchemaId !== "cartulary.view.identities.v1"
   )
     return null;
   return binding[1];
@@ -100,6 +104,15 @@ export type InspectorContextualCapability =
       readonly kind: "indicator";
       readonly featureGroup: InspectorFeatureGroup;
       readonly semanticKey: string;
+    }
+  | {
+      /** Show the records of one target surface related to the selected record. */
+      readonly kind: "surface_pivot";
+      readonly featureGroup: InspectorFeatureGroup;
+      readonly semanticKey: string;
+      readonly targetViewSchemaId: string;
+      readonly targetFieldKey: string;
+      readonly source: InspectorFeatureGroup["seedBindings"][number]["source"];
     };
 
 export function inspectorContextualCapabilities({
@@ -125,6 +138,25 @@ export function inspectorContextualCapabilities({
       return [];
     return capability === null ? [] : [capability];
   });
+}
+
+/**
+ * Ordinary existing-row submission exists only through an admitted
+ * `details.update` binding (Core 03 REQ-03-320). Without it Details stays
+ * readable and offers no editor.
+ */
+export function inspectorDetailsUpdateFeature(
+  config: InspectorConfig,
+): InspectorFeatureGroup | null {
+  const feature = admitCanonicalInspectorFeature(config, "details.update");
+  return feature !== null &&
+    feature.panelId === "details" &&
+    feature.routeBinding.kind === "record_patch" &&
+    feature.routeBinding.owner === "record_patch_route" &&
+    feature.routeBinding.actionKey === "details.update" &&
+    !feature.requiresConfirmation
+    ? feature
+    : null;
 }
 
 export function inspectorRecordHistoryActions(
@@ -173,6 +205,25 @@ function contextualCapability(
   ) {
     return { featureGroup, kind: "indicator", semanticKey };
   }
+  const seed = featureGroup.seedBindings[0];
+  if (
+    featureGroup.routeBinding.kind === "surface_pivot" &&
+    featureGroup.routeBinding.owner === "view_query_route" &&
+    featureGroup.routeBinding.actionKey === featureGroup.featureGroupKey &&
+    featureGroup.routeBinding.targetViewSchemaId !== undefined &&
+    featureGroup.seedBindings.length === 1 &&
+    seed?.targetFieldKey !== undefined &&
+    (seed.source.kind === "selected_record_id" ||
+      seed.source.kind === "selected_field_value")
+  )
+    return {
+      featureGroup,
+      kind: "surface_pivot",
+      semanticKey,
+      targetViewSchemaId: featureGroup.routeBinding.targetViewSchemaId,
+      targetFieldKey: seed.targetFieldKey,
+      source: seed.source,
+    };
   if (
     featureGroup.featureGroupKey === "create_related.note" &&
     featureGroup.routeBinding.kind === "record_action" &&
@@ -196,6 +247,7 @@ const recordHistoryActionsByOwner = {
   entity_mention_resolve_route: null,
   evidence_attach_blob_route: null,
   evidence_download_handle_route: null,
+  evidence_metadata_route: null,
   evidence_preview_handle_route: null,
   indicator_lifecycle_route: null,
   indicator_observations_route: null,
@@ -208,6 +260,7 @@ const recordHistoryActionsByOwner = {
   record_restore_route: "restore",
   record_rollback_route: "rollback",
   record_supersede_route: null,
+  view_locate_route: null,
   view_query_route: null,
   view_row_create_route: null,
 } satisfies Readonly<

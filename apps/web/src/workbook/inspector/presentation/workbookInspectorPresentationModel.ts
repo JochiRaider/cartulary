@@ -90,11 +90,13 @@ export function bindWorkbookInspectorAction(
 ): WorkbookInspectorActionBinding {
   return {
     outcome:
-      capability.kind === "create_related" ||
-      capability.kind === "note_create" ||
-      (capability.kind === "indicator" && capability.featureGroup.mutates)
-        ? "open_authoring"
-        : "review",
+      capability.kind === "surface_pivot"
+        ? "navigate"
+        : capability.kind === "create_related" ||
+            capability.kind === "note_create" ||
+            (capability.kind === "indicator" && capability.featureGroup.mutates)
+          ? "open_authoring"
+          : "review",
     capability,
     featureGroup: capability.featureGroup,
     semanticKey: capability.semanticKey,
@@ -103,6 +105,56 @@ export function bindWorkbookInspectorAction(
       capability.featureGroup.featureGroupKey,
     ),
   };
+}
+
+/**
+ * The Commands family of one admitted feature group. It follows from the
+ * binding and its panel, never from a label (Core 03 REQ-03-319).
+ */
+export function workbookInspectorCommandFamily(
+  featureGroup: InspectorFeatureGroup,
+): "Inspect" | "Relate" | "Follow up" | "Review" {
+  if (featureGroup.panelId === "history") return "Review";
+  const kind = featureGroup.routeBinding.kind;
+  if (
+    kind === "panel_read" ||
+    kind === "evidence_access" ||
+    featureGroup.featureGroupKey === "details.update"
+  )
+    return "Inspect";
+  if (
+    kind === "view_row_create" ||
+    kind === "surface_pivot" ||
+    kind === "record_location" ||
+    featureGroup.panelId === "workflow"
+  )
+    return "Follow up";
+  return "Relate";
+}
+
+/** The four Workflow groups of Core 03 REQ-03-319, in presentation order. */
+export const workbookInspectorWorkflowGroups = [
+  { key: "change_state", label: "Change state" },
+  { key: "create_related", label: "Create related" },
+  { key: "show_related", label: "Show related" },
+  { key: "open_in", label: "Open in" },
+] as const;
+export type WorkbookInspectorWorkflowGroupKey =
+  (typeof workbookInspectorWorkflowGroups)[number]["key"];
+
+/** A Workflow command row belongs to the group its binding kind names. */
+export function workbookInspectorWorkflowGroup(
+  capability: InspectorContextualCapability,
+): WorkbookInspectorWorkflowGroupKey {
+  switch (capability.kind) {
+    case "create_related":
+    case "note_create":
+      return "create_related";
+    case "surface_pivot":
+      return "show_related";
+    default:
+      return "change_state";
+  }
 }
 
 export type WorkbookInspectorDisabledReason =
@@ -215,6 +267,5 @@ const disabledReasonByToken = {
   record_not_deleted: "This action is available only for deleted records.",
   rollback_target_unavailable:
     "Select an available history change to roll back.",
-  party_text_unavailable: "No party reference text is available to link.",
   pivot_target_unavailable: "No matching destination is available.",
 } as const satisfies Record<InspectorDisabledCondition, string>;

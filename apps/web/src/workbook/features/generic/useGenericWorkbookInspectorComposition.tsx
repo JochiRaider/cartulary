@@ -19,7 +19,10 @@ import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { useWorkbookHistorySurfaceRefresh } from "../../history/WorkbookHistoryContext";
 import type { GenericSurfaceMutationController } from "../../hooks/useGenericSurfaceMutationController";
-import { inspectorRecordHistoryActions } from "../../inspector/inspectorCapabilityResolver";
+import {
+  inspectorDetailsUpdateFeature,
+  inspectorRecordHistoryActions,
+} from "../../inspector/inspectorCapabilityResolver";
 import { prepareWorkbookInspectorChange } from "../../inspector/prepareWorkbookInspectorChange";
 import {
   ownedInspectorRegion,
@@ -29,6 +32,7 @@ import {
 import {
   ownerInspectorDisabledReason,
   type WorkbookInspectorDisabledReason,
+  workbookInspectorDisabledReason,
 } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { useInspectorCreateRelatedWorkflow } from "../../inspector/useInspectorCreateRelatedWorkflow";
 import { useRetainedInspectorRow } from "../../inspector/useRetainedInspectorRow";
@@ -69,6 +73,7 @@ import { useEvidenceWorkbookBindings } from "../evidence/useEvidenceWorkbookBind
 import { IndicatorLifecycleContext } from "../indicators/IndicatorLifecycleContext";
 import type { IndicatorInspectorHandler } from "../indicators/indicatorInspectorHandlers";
 import { indicatorLifecycleViewId } from "../indicators/indicatorLifecycleModel";
+import { useRecordObservationSource } from "../indicators/useRecordObservationSource";
 import { NoteAssociationPanel } from "../notes/NoteAssociationPanel";
 import {
   NoteCreateContext,
@@ -161,12 +166,18 @@ export function useGenericWorkbookInspectorComposition({
   useWorkbookHistorySurfaceRefresh(inspectorConfig.viewSchemaId, () =>
     onRefresh({ requireAcceptance: true }),
   );
+  const detailsUpdate = useMemo(
+    () => inspectorDetailsUpdateFeature(inspectorConfig),
+    [inspectorConfig],
+  );
   const editableFields = useMemo(
     () =>
-      contract.fields.filter(
-        (field) => field.patchWritable && field.writeKind !== "read_only",
-      ),
-    [contract],
+      detailsUpdate === null
+        ? []
+        : contract.fields.filter(
+            (field) => field.patchWritable && field.writeKind !== "read_only",
+          ),
+    [contract, detailsUpdate],
   );
   const [deletedHistorySubject, setDeletedHistorySubject] =
     useState<WorkbookRecordSubject | null>(null);
@@ -331,12 +342,23 @@ export function useGenericWorkbookInspectorComposition({
         ? null
         : { cells: subjectRow.cells, subject },
   });
+  const observationSource = useRecordObservationSource({
+    viewSchemaId: contract.viewSchemaId,
+    incidentId: readScope?.incidentId ?? null,
+    row: subjectRow,
+    available:
+      isOpen &&
+      subject?.kind === "live" &&
+      indicatorInspectorHandler?.action === "indicator.observations.manage",
+    drafts: mutation.inspectorDrafts,
+    patches: mutation.explicitPatches,
+    mutationPending: mutation.mutationPending,
+  });
   const disabledTokens = useMemo(() => {
     const tokens = new Set<InspectorDisabledCondition>();
     if (selectedEdit.row === null) tokens.add("no_row_selected");
     else tokens.add("record_not_deleted");
     tokens.add("rollback_target_unavailable");
-    tokens.add("pivot_target_unavailable");
     if (incidentClosed) tokens.add("incident_closed");
     return tokens;
   }, [incidentClosed, selectedEdit.row]);
@@ -602,6 +624,7 @@ export function useGenericWorkbookInspectorComposition({
                 recordId: selectedEdit.row.record_id,
                 rowVersion: selectedEdit.row.row_version,
                 select: setIndicatorInspectorHandler,
+                source: observationSource,
               },
         mutationError: mutation.mutationError,
         onClose: close,
@@ -651,7 +674,13 @@ export function useGenericWorkbookInspectorComposition({
                   "authoring_unavailable",
                   "Current access permits reading only.",
                 )
-              : null,
+              : detailsUpdate === null
+                ? null
+                : workbookInspectorDisabledReason({
+                    currentIncidentRole,
+                    featureGroup: detailsUpdate,
+                    stateTokens: disabledTokens,
+                  }),
         edit,
         collectionItems: selectedEditCollectionItems,
         fieldFeedback: editFeedback.message,

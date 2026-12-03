@@ -6,7 +6,10 @@ import type {
 import type { ReactNode } from "react";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import { workbookInspectorSectionFocusDestination } from "../layout/workbookInspectorNavigation";
+import { emptyWorkbookQueryState } from "../models/workbookQuery";
+import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import type { WorkbookRecordSubject } from "../ports/WorkbookRecordSubject";
+import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
 import {
   type InspectorContextualCapability,
   inspectorContextualCapabilities,
@@ -18,6 +21,7 @@ import {
 import type { WorkbookInspectorSection } from "./presentation/WorkbookInspectorShell";
 import type { WorkbookInspectorDisabledReason } from "./presentation/workbookInspectorPresentationModel";
 import { WorkbookInspectorContextualActions } from "./WorkbookInspectorContextualActions";
+import { useWorkbookRecordContextEntries } from "./WorkbookRecordContextEntries";
 
 export function WorkbookInspectorDeclaredPanelList({
   config,
@@ -27,6 +31,7 @@ export function WorkbookInspectorDeclaredPanelList({
   additionalDisabledReasons,
   panelRef,
   onContextualAction,
+  seedFieldValue,
   subject,
   creationAttachment,
   children,
@@ -46,6 +51,8 @@ export function WorkbookInspectorDeclaredPanelList({
   readonly onContextualAction: (
     capability: InspectorContextualCapability,
   ) => void;
+  /** Current text of one field of the selected row, for a field-seeded pivot. */
+  readonly seedFieldValue?: ((fieldKey: string) => string | null) | undefined;
   readonly subject: WorkbookRecordSubject | null;
   readonly creationAttachment?:
     | { readonly id: string; readonly viewSchemaId: string }
@@ -54,6 +61,55 @@ export function WorkbookInspectorDeclaredPanelList({
     sections: readonly WorkbookInspectorSection[],
   ) => ReactNode;
 }) {
+  const workbench = useWorkbookWorkbench();
+  const recordContextEntries = useWorkbookRecordContextEntries(
+    config.viewSchemaId,
+  );
+  // The Workflow state patch is one declared binding; its editor is the
+  // owner's. A surface without the binding shows no Change state group.
+  const stateChangeAdmitted = config.featureGroups.some(
+    (feature) =>
+      feature.panelId === "workflow" &&
+      feature.routeBinding.kind === "record_patch" &&
+      admitCanonicalInspectorFeature(config, feature.featureGroupKey) !== null,
+  );
+  // A pivot is navigation owned by the workbench, the same on every surface.
+  // Its seed is the selected record or one field of the selected row.
+  const pivotSeed = (
+    capability: Extract<
+      InspectorContextualCapability,
+      { kind: "surface_pivot" }
+    >,
+  ): string | null => {
+    if (subject?.kind !== "live") return null;
+    if (capability.source.kind === "selected_record_id")
+      return subject.recordId;
+    const fieldKey = capability.source.sourceFieldKey;
+    return fieldKey === undefined ? null : (seedFieldValue?.(fieldKey) ?? null);
+  };
+  const dispatch = (capability: InspectorContextualCapability) => {
+    if (capability.kind !== "surface_pivot") {
+      onContextualAction(capability);
+      return;
+    }
+    const value = pivotSeed(capability);
+    if (value === null || !workbench) return;
+    workbench.pivot(
+      capability.targetViewSchemaId,
+      {
+        ...emptyWorkbookQueryState(),
+        filters: [
+          { fieldKey: capability.targetFieldKey, op: "eq", arg: { value } },
+        ],
+      },
+      // The selected record anchors the Return origin. It names the filter
+      // only when the pivot seeds that record: a field-seeded pivot names
+      // another record, whose label this inspector does not hold.
+      subject?.kind === "live"
+        ? { recordId: subject.recordId, label: subject.label }
+        : undefined,
+    );
+  };
   const sections = config.panels.flatMap(
     (panel): WorkbookInspectorSection[] => {
       const model = modelsByPanel[panel.panelId];
@@ -87,6 +143,44 @@ export function WorkbookInspectorDeclaredPanelList({
               panelId: panel.panelId,
             })
           : [];
+      // A pivot with no seed value, or with no workbench to navigate, is
+      // unavailable under REQ-03-319 step 4.
+      const disabledReasons = new Map(additionalDisabledReasons);
+      for (const capability of capabilities)
+        if (
+          capability.kind === "surface_pivot" &&
+          (pivotSeed(capability) === null || !workbench)
+        )
+          disabledReasons.set(capability.featureGroup.featureGroupKey, {
+            kind: "condition",
+            condition: "pivot_target_unavailable",
+          });
+      // Workflow renders in the four groups of REQ-03-319. A record-context
+      // entry renders only for a selected saved row, and rendering it reads
+      // nothing from its profile.
+      const workflow =
+        subject?.kind === "live" && panel.panelId === "workflow"
+          ? {
+              changeState:
+                stateChangeAdmitted && model.changeState !== undefined
+                  ? model.changeState
+                  : null,
+              entries: recordContextEntries,
+              onOpenEntry: (
+                entry: (typeof recordContextEntries)[number],
+                trigger: HTMLElement | null,
+              ) => {
+                const open = () => entry.open(subject.recordId, trigger);
+                if (workbench) workbench.handOff(open, subject.recordId);
+                else open();
+              },
+            }
+          : undefined;
+      const hasCommands =
+        subject?.kind === "live" &&
+        (capabilities.length > 0 ||
+          (workflow !== undefined &&
+            (workflow.entries.length > 0 || workflow.changeState !== null)));
       return [
         {
           panel,
@@ -95,22 +189,21 @@ export function WorkbookInspectorDeclaredPanelList({
           elementRef: (element) => panelRef?.(panel.panelId, element),
           content: (
             <>
-              {subject?.kind !== "live" || capabilities.length === 0 ? null : (
+              {hasCommands ? (
                 <WorkbookInspectorContextualActions
                   capabilities={capabilities}
                   featureContent={model.featureContent}
                   config={config}
                   currentIncidentRole={currentIncidentRole}
                   disabledTokens={disabledTokens}
-                  additionalDisabledReasons={additionalDisabledReasons}
-                  onAction={onContextualAction}
+                  additionalDisabledReasons={disabledReasons}
+                  onAction={dispatch}
+                  workflow={workflow}
                 />
-              )}
+              ) : null}
               <WorkbookInspectorPanelContent
                 model={model}
-                hasCommands={
-                  subject?.kind === "live" && capabilities.length > 0
-                }
+                hasCommands={hasCommands}
               />
             </>
           ),

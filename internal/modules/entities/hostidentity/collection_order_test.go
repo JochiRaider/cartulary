@@ -48,8 +48,8 @@ func exerciseEntityCollectionIdentityOrder(t *testing.T) {
 			}
 			for _, role := range []string{"subject", "responsible", "observer"} {
 				expected[family+"."+role+"_party_ids"] = []map[string]any{
-					{"item_ref": "party_ref:" + high, "item_kind": "party_ref", "party_id": high, "display_text": "Alpha"},
-					{"item_ref": "party_ref:" + low, "item_kind": "party_ref", "party_id": low, "display_text": "Zulu"},
+					{"item_ref": "party_ref:" + high, "item_kind": "party_ref", "party_id": high, "display_text": "Alpha", "view_schema_id": "cartulary.view.parties.v1"},
+					{"item_ref": "party_ref:" + low, "item_kind": "party_ref", "party_id": low, "display_text": "Zulu", "view_schema_id": "cartulary.view.parties.v1"},
 				}
 			}
 			for field, items := range expected {

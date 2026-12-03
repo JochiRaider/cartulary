@@ -82,6 +82,7 @@ describe("support workbook helpers", () => {
                   provenance: "auto_match",
                   confidence: 100,
                   matched_alias_text: "VPN Gateway",
+                  view_schema_id: "cartulary.view.hosts.v1",
                 },
                 {
                   item_ref: "mention-host-manual",
@@ -119,6 +120,8 @@ describe("support workbook helpers", () => {
         provenance: "auto_match",
         confidence: 100,
         matchedAliasText: "VPN Gateway",
+        // The item's own base surface is kept as supplied, never derived.
+        viewSchemaId: "cartulary.view.hosts.v1",
       },
       {
         entityMentionId: null,
@@ -134,6 +137,7 @@ describe("support workbook helpers", () => {
         provenance: "manual",
         confidence: null,
         matchedAliasText: null,
+        viewSchemaId: null,
       },
     ]);
   });
@@ -225,6 +229,7 @@ describe("support workbook helpers", () => {
             provenance: "auto_match",
             confidence: 100,
             matchedAliasText: "VPN Gateway",
+            viewSchemaId: "cartulary.view.hosts.v1",
           },
         ],
         identityRefs: beforeRow.collectionValues.identityRefs,
@@ -289,6 +294,7 @@ describe("support workbook helpers", () => {
         provenance: "auto_match",
         confidence: 100,
         matchedAliasText: "VPN Gateway",
+        targetViewSchemaId: "cartulary.view.hosts.v1",
       },
       {
         rowRecordId: "20000000-0000-4000-8000-000000000601",
@@ -317,6 +323,8 @@ describe("support workbook helpers", () => {
         provenance: "manual",
         confidence: null,
         matchedAliasText: null,
+        // An item without a supplied surface offers no open command.
+        targetViewSchemaId: null,
       },
       {
         rowRecordId: "20000000-0000-4000-8000-000000000601",

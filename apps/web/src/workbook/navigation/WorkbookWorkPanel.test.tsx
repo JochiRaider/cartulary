@@ -63,6 +63,8 @@ function fixture(
     requestInspectValue: () => false,
     acknowledgeInspectValue: vi.fn(),
     open: vi.fn(),
+    pivot: vi.fn(),
+    handOff: vi.fn(),
     openPin: vi.fn(),
     pinCurrentView: vi.fn(),
     pinRecord: vi.fn(),

@@ -1,4 +1,5 @@
 import type {
+  ViewInspectorActionKey,
   ViewInspectorDisabledCondition,
   ViewInspectorFailureResultBehavior,
   ViewInspectorIncidentRole,
@@ -6,7 +7,6 @@ import type {
   ViewInspectorRouteKind,
   ViewInspectorRouteOwner,
   ViewInspectorSeedSourceKind,
-  ViewInspectorSpecializedActionKey,
   ViewInspectorSuccessResultBehavior,
 } from "@cartulary/protocol-ts/view-schemas";
 
@@ -45,7 +45,7 @@ export type InspectorDisabledCondition = ViewInspectorDisabledCondition;
 export type InspectorSuccessResultBehavior = ViewInspectorSuccessResultBehavior;
 export type InspectorFailureResultBehavior = ViewInspectorFailureResultBehavior;
 export type InspectorSeedSourceKind = ViewInspectorSeedSourceKind;
-export type InspectorSpecializedActionKey = ViewInspectorSpecializedActionKey;
+export type InspectorActionKey = ViewInspectorActionKey;
 
 export type InspectorPanel = {
   readonly panelId: InspectorPanelId;
@@ -95,6 +95,25 @@ export type InspectorConfig = {
   readonly unsupportedFeatureBehavior: "omit_feature";
   readonly panels: readonly InspectorPanel[];
   readonly featureGroups: readonly InspectorFeatureGroup[];
+};
+
+/**
+ * One Core 01 REQ-01-711 hand-off from a selected record to an entry that a
+ * claimed profile owns. It is never part of an inspector configuration.
+ */
+export type RecordContextEntry = {
+  readonly profileId: string;
+  readonly entryKey: string;
+  readonly routeFamily: string;
+  readonly sourceViewSchemaIds: readonly string[];
+  readonly label: string;
+  readonly seed: { readonly kind: "selected_record_id" };
+  readonly destination: {
+    readonly kind: "incident_control";
+    readonly controlKey: "committed_sources";
+  };
+  readonly minimumIncidentRole: ViewInspectorIncidentRole;
+  readonly closedIncident: "available" | "unavailable";
 };
 
 export type ViewCreateInputContract = {

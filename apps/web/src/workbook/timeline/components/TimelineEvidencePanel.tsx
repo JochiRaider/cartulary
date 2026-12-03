@@ -4,6 +4,10 @@ import {
   timelineInspectorSectionTestId,
 } from "@cartulary/ui-contracts";
 import {
+  requireViewContract,
+  timelineViewSchemaId,
+} from "@cartulary/view-contracts";
+import {
   type RefCallback,
   useContext,
   useLayoutEffect,
@@ -22,6 +26,7 @@ import {
 import { TimelineFileContext } from "../../features/evidence/EvidenceAttachmentContext";
 import { EvidenceAttachmentEntry } from "../../features/evidence/EvidenceAttachmentEntry";
 import type { TimelineFileSnapshot } from "../../features/evidence/WorkbookTimelineFileOwner";
+import { WorkbookInspectorRelatedRecordOpen } from "../../inspector/WorkbookInspectorRelatedRecordOpen";
 import type { useTimelineEvidenceMetadata } from "../hooks/useTimelineEvidenceMetadata";
 import type { useTimelineLinkedEvidenceReview } from "../hooks/useTimelineLinkedEvidenceReview";
 import {
@@ -29,6 +34,9 @@ import {
   timelineEvidenceLinkKey,
 } from "../models/timelineEvidenceLinks";
 import { TimelineAttachmentDetails } from "./TimelineAttachmentFeedback";
+
+const inspectorConfig =
+  requireViewContract(timelineViewSchemaId).inspectorConfig;
 
 const noFileSubscription = () => () => {};
 const emptyFiles: readonly TimelineFileSnapshot[] = [];
@@ -186,6 +194,14 @@ export function TimelineEvidencePanel({
                         : ""}
                     </p>
                   ) : null}
+                  <WorkbookInspectorRelatedRecordOpen
+                    config={inspectorConfig}
+                    target={{
+                      recordId: link.evidenceRecordId,
+                      label: title,
+                      viewSchemaId: link.viewSchemaId,
+                    }}
+                  />
                   <EvidenceHandleButtons
                     canRead={!!review && !review.access.accessLost && !!item}
                     canPreview={availability?.canPreview ?? false}

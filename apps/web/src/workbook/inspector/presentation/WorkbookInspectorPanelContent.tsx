@@ -92,6 +92,11 @@ type ReadablePanel = {
   readonly access: "readable";
   readonly attention?: readonly WorkbookInspectorAttention[];
   readonly featureContent?: Readonly<Record<string, ReactNode>>;
+  /**
+   * The owner's editor for the Workflow section's state patch. It renders in
+   * the Change state group, and only when the surface admits that binding.
+   */
+  readonly changeState?: ReactNode;
   readonly feedback?: ReactNode;
 } & (
   | {

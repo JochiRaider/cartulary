@@ -262,12 +262,8 @@ func recordRefCollectionExpr(fieldKey string) sqlshape.Fragment {
 // recordRefCollectionExprFor serves a record-ref collection whose items carry
 // the REQ-01-333a linked record summary label.
 func recordRefCollectionExprFor(fieldKey string, linkType string) sqlshape.Fragment {
-	return sqlshape.Format(`(SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'item_ref', %s,
-        'item_kind', 'record_ref',
-        'display_text', %s,
-        'linked_record_id', dst.record_id::text
-    ) ORDER BY dst.record_id ASC), '[]'::jsonb)
+	dstID, dstType := sqlshape.Literal("dst.record_id"), sqlshape.Literal("dst.record_type")
+	return sqlshape.Format(`(SELECT COALESCE(jsonb_agg(%s ORDER BY dst.record_id ASC), '[]'::jsonb)
       FROM active_record_links_v1 rl
       JOIN records dst
         ON dst.incident_id = rl.incident_id
@@ -276,7 +272,7 @@ func recordRefCollectionExprFor(fieldKey string, linkType string) sqlshape.Fragm
      WHERE rl.incident_id = p.incident_id
        AND rl.src_record_id = p.record_id
        AND rl.link_type = %s
-       AND rl.field_key = %s)::text`, recordRefItemRefSQL(sqlshape.Literal("dst.record_id")), recordSummaryLabelSQL(sqlshape.Literal("dst.record_id"), sqlshape.Literal("dst.record_type")), sqlshape.Quote(linkType), sqlshape.Quote(fieldKey))
+       AND rl.field_key = %s)::text`, relatedItemSQL(recordRefItemRefSQL(dstID), "record_ref", recordSummaryLabelSQL(dstID, dstType), "linked_record_id", dstID, dstType), sqlshape.Quote(linkType), sqlshape.Quote(fieldKey))
 }
 
 func tagCollectionExprFor() sqlshape.Fragment {
@@ -295,12 +291,8 @@ func tagCollectionExprFor() sqlshape.Fragment {
 // summary, like every other record reference; served order comes from
 // collectionvalue (REQ-01-067).
 func partyRefCollectionExpr(fieldKey string) sqlshape.Fragment {
-	return sqlshape.Format(`(SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'item_ref', %s,
-        'item_kind', 'party_ref',
-        'display_text', %s,
-        'party_id', party.record_id::text
-    ) ORDER BY party.record_id ASC), '[]'::jsonb)
+	partyID, partyType := sqlshape.Literal("party.record_id"), sqlshape.Literal("'party'")
+	return sqlshape.Format(`(SELECT COALESCE(jsonb_agg(%s ORDER BY party.record_id ASC), '[]'::jsonb)
       FROM active_record_links_v1 rl
       JOIN parties party
         ON party.incident_id = rl.incident_id
@@ -312,7 +304,7 @@ func partyRefCollectionExpr(fieldKey string) sqlshape.Fragment {
      WHERE rl.incident_id = p.incident_id
        AND rl.src_record_id = p.record_id
        AND rl.link_type = 'references_record'
-       AND rl.field_key = %s)::text`, partyRefItemRefSQL(sqlshape.Literal("party.record_id")), recordSummaryLabelSQL(sqlshape.Literal("party.record_id"), sqlshape.Literal("'party'")), sqlshape.Quote(fieldKey))
+       AND rl.field_key = %s)::text`, relatedItemSQL(partyRefItemRefSQL(partyID), "party_ref", recordSummaryLabelSQL(partyID, partyType), "party_id", partyID, partyType), sqlshape.Quote(fieldKey))
 }
 
 func riskRefCollectionExpr() sqlshape.Fragment {

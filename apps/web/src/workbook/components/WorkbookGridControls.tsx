@@ -27,6 +27,7 @@ import {
   validateFilterDraft,
   type WorkbookQueryState,
 } from "../models/workbookQuery";
+import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import { WorkbookActiveQueryChips } from "./WorkbookActiveQueryChips";
 import { WorkbookColumnsControl } from "./WorkbookColumnsControl";
 import { WorkbookFiltersControl } from "./WorkbookFiltersControl";
@@ -115,6 +116,9 @@ export function WorkbookGridControls({
     subjectKey,
     filterDraft,
   );
+  // A pivot's filter names its subject from the session's own memory of the
+  // label it was shown with. Nothing is read to name it.
+  const subjectLabel = useWorkbookWorkbench()?.session.subjectLabel;
   const projection = useMemo(
     () =>
       projectWorkbookGridQueryControls({
@@ -122,8 +126,9 @@ export function WorkbookGridControls({
         contract,
         layoutState,
         queryState,
+        subjectLabel,
       }),
-    [chromeMode, contract, layoutState, queryState],
+    [chromeMode, contract, layoutState, queryState, subjectLabel],
   );
   const editorSort = requestedSort ?? queryState.sort;
   const editorFilters = requestedFilters ?? queryState.filters;
@@ -133,8 +138,9 @@ export function WorkbookGridControls({
         contract,
         queryState.filters,
         editorFilters,
+        subjectLabel,
       ),
-    [contract, editorFilters, queryState.filters],
+    [contract, editorFilters, queryState.filters, subjectLabel],
   );
   const editorGroupBy =
     requestedGroupBy === undefined ? queryState.groupBy : requestedGroupBy;
@@ -148,8 +154,17 @@ export function WorkbookGridControls({
             contract,
             layoutState,
             queryState: { ...queryState, sort: editorSort },
+            subjectLabel,
           }),
-    [chromeMode, contract, editorSort, layoutState, projection, queryState],
+    [
+      chromeMode,
+      contract,
+      editorSort,
+      layoutState,
+      projection,
+      queryState,
+      subjectLabel,
+    ],
   );
   const sortUnapplied =
     editorSort.length !== queryState.sort.length ||

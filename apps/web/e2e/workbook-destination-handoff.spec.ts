@@ -11,13 +11,17 @@ import {
   workbookColumnsMenuTriggerTestId,
   workbookGridEditorTestId,
   workbookInspectorCloseButtonTestId,
+  workbookInspectorFeatureActionTestId,
   workbookShellReadyTestId,
   workbookSurfacesMenuOptionTestId,
   workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
+  assessmentsViewSchemaId,
   evidenceViewSchemaId,
+  hostsViewSchemaId,
   notesViewSchemaId,
+  requireViewContract,
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
@@ -40,6 +44,7 @@ import { createViewRow } from "./support/workbook/query";
 import {
   activateCommittedGridCell,
   ensureTimelineGridTargetVisible,
+  openGenericInspectorForRecord,
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
 
@@ -226,6 +231,112 @@ test("Work and Return hand off usable destinations at 768 pixels.", async ({
   page,
 }) => {
   await exerciseHandoff(page, { width: 768, height: 768 });
+});
+
+test("An inspector pivot shows only the records related to the selected host and Return restores it.", async ({
+  page,
+}) => {
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("PIVOT"),
+    "Inspector pivot",
+  );
+  const hosts = [];
+  for (const name of ["WS-PIVOT-01", "WS-PIVOT-02"])
+    hosts.push(
+      await createViewRow(page, incidentId, hostsViewSchemaId, {
+        client_txn_id: uniqueTxn("pivot-host"),
+        "host.display_name": name,
+      }),
+    );
+  const [related, other] = hosts;
+  if (!related || !other) throw new Error("Missing pivot hosts");
+  const assessments = [];
+  for (const [subject, rationale] of [
+    [related, "Related assessment"],
+    [other, "Unrelated assessment"],
+  ] as const)
+    assessments.push(
+      await createViewRow(page, incidentId, assessmentsViewSchemaId, {
+        client_txn_id: uniqueTxn("pivot-assessment"),
+        "assessment.subject_ref": subject.record_id,
+        "assessment.subject_type": "host",
+        "assessment.assessment_state": "unknown",
+        "assessment.rationale": rationale,
+      }),
+    );
+  const [linked, unlinked] = assessments;
+  if (!linked || !unlinked) throw new Error("Missing pivot assessments");
+  const assessmentField = requireViewContract(assessmentsViewSchemaId)
+    .defaultVisibleFields[0];
+  const hostField =
+    requireViewContract(hostsViewSchemaId).defaultVisibleFields[0];
+  if (!assessmentField || !hostField) throw new Error("Missing visible field");
+
+  await page.goto(
+    `/?incident_id=${incidentId}&view_schema_id=${hostsViewSchemaId}`,
+  );
+  await expect(
+    page.getByTestId(gridShellTestId(hostsViewSchemaId)),
+  ).toBeVisible();
+  await openGenericInspectorForRecord(
+    page,
+    hostsViewSchemaId,
+    related.record_id,
+  );
+  const writes = observeWrites(page);
+
+  // The pivot is a declared Workflow command in the Show related group. It is
+  // enabled for a selected host and reads nothing until it is activated.
+  const pivot = page.getByTestId(
+    workbookInspectorFeatureActionTestId(
+      hostsViewSchemaId,
+      "surface_pivot.assessments",
+    ),
+  );
+  await expect(pivot).toBeEnabled();
+  await expect(
+    page
+      .locator('[data-inspector-workflow-group="show_related"]')
+      .getByTestId(
+        workbookInspectorFeatureActionTestId(
+          hostsViewSchemaId,
+          "surface_pivot.assessments",
+        ),
+      ),
+  ).toHaveCount(1);
+  await pivot.click();
+
+  // The target surface opens under exactly the seeded filter: the related
+  // assessment is listed, the other host's assessment is not.
+  await expect(
+    page.getByTestId(gridShellTestId(assessmentsViewSchemaId)),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId(rowCellTestId(linked.record_id, assessmentField)),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId(rowCellTestId(unlinked.record_id, assessmentField)),
+  ).toHaveCount(0);
+  // The filter names its subject and is an ordinary working filter.
+  await expect(
+    page.getByRole("button", {
+      name: "Filter 1, Related to WS-PIVOT-01",
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  // One Return origin: Return restores the host surface and its record.
+  await returnToOrigin(page);
+  await expect(
+    page.getByTestId(gridShellTestId(hostsViewSchemaId)),
+  ).toBeVisible();
+  await expect(cell(page, related.record_id, hostField)).toBeFocused();
+  // The pivot pushed exactly one origin, and Return consumed it.
+  await expect(
+    page.getByRole("button", { name: "Return", exact: true }),
+  ).toBeDisabled();
+  expect(writes).toEqual([]);
 });
 
 test("Record handoff falls back through hidden fields to the root and retains unsubmitted work.", async ({

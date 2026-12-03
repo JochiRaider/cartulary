@@ -31,6 +31,9 @@ const (
 	FieldKindTimestamp        FieldKind = "timestamp"
 	FieldKindStringCollection FieldKind = "string_collection"
 	FieldKindFullText         FieldKind = "full_text"
+	// FieldKindRecordID is the operand of the related-record predicate: one
+	// canonical record identifier (Core 01 REQ-01-709).
+	FieldKindRecordID FieldKind = "record_id"
 )
 
 type ValidationError struct {
@@ -494,6 +497,17 @@ func normalizeEqualityArg(index int, fieldKey string, kind FieldKind, arg map[st
 	if hasValue == hasValues {
 		return nil, filterError(index, fieldKey, "invalid_filter_operand")
 	}
+	if kind == FieldKindRecordID {
+		// Exactly one record identifier: no set form and no null.
+		if !hasValue || len(arg) != 1 {
+			return nil, filterError(index, fieldKey, "invalid_filter_operand")
+		}
+		value, err := normalizeScalar(kind, valueRaw, false)
+		if err != nil {
+			return nil, filterError(index, fieldKey, "invalid_filter_operand")
+		}
+		return map[string]any{"value": value}, nil
+	}
 	if hasValue {
 		if len(arg) != 1 {
 			return nil, filterError(index, fieldKey, "invalid_filter_operand")
@@ -830,11 +844,46 @@ func normalizeScalar(kind FieldKind, raw json.RawMessage, allowNull bool) (any, 
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 		}
 		return normalized, nil
+	case FieldKindRecordID:
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
+		}
+		if !isCanonicalRecordID(value) {
+			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
+		}
+		return value, nil
 	case FieldKindFullText:
 		return nil, &ValidationError{ReasonCode: "operator_not_allowed"}
 	default:
 		return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 	}
+}
+
+// isCanonicalRecordID reports whether value is the canonical text of a record
+// identifier: the lowercase hyphenated form, and not the nil identifier.
+func isCanonicalRecordID(value string) bool {
+	if len(value) != 36 {
+		return false
+	}
+	nonZero := false
+	for index := 0; index < len(value); index++ {
+		character := value[index]
+		switch index {
+		case 8, 13, 18, 23:
+			if character != '-' {
+				return false
+			}
+		default:
+			if (character < '0' || character > '9') && (character < 'a' || character > 'f') {
+				return false
+			}
+			if character != '0' {
+				nonZero = true
+			}
+		}
+	}
+	return nonZero
 }
 
 func normalizeGroupBy(raw json.RawMessage, schema viewschema.Schema) (*string, *ValidationError) {
@@ -948,7 +997,7 @@ func loadQuerySpecs() {
 				continue
 			}
 			spec[predicate.FieldKey] = FieldSpec{
-				Kind:       syntheticFieldKind(predicate.FilterOps),
+				Kind:       syntheticFieldKind(predicate.FieldKey, predicate.FilterOps),
 				AllowedOps: allowedOps(predicate.FilterOps...),
 			}
 		}
@@ -974,9 +1023,12 @@ func fieldKindForContract(readKind string, ops []string) FieldKind {
 	}
 }
 
-func syntheticFieldKind(ops []string) FieldKind {
+func syntheticFieldKind(fieldKey string, ops []string) FieldKind {
 	if slices.Contains(ops, "full_text") {
 		return FieldKindFullText
+	}
+	if viewschema.IsRelatedRecordPredicate(fieldKey) {
+		return FieldKindRecordID
 	}
 	return FieldKindString
 }

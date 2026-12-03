@@ -12,6 +12,7 @@ export {
   indicatorsViewSchemaId,
   investigativeQueriesViewSchemaId,
   lessonViewSchemaId,
+  listRecordContextEntries,
   listViewContracts,
   listWorkbookSurfaceContracts,
   notesViewSchemaId,
@@ -35,6 +36,7 @@ export {
 } from "./references.js";
 export { normalizeViewRowPatchV1, normalizeViewRowV1 } from "./rows.js";
 export type {
+  InspectorActionKey,
   InspectorConfig,
   InspectorDisabledCondition,
   InspectorFailureResultBehavior,
@@ -47,10 +49,10 @@ export type {
   InspectorSeedBinding,
   InspectorSeedSource,
   InspectorSeedSourceKind,
-  InspectorSpecializedActionKey,
   InspectorSuccessResultBehavior,
   NormalizedViewRowPatchV1,
   NormalizedViewRowV1,
+  RecordContextEntry,
   SortEntry,
   ViewContract,
   ViewFieldContract,

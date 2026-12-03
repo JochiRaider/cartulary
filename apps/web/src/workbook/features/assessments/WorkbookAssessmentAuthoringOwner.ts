@@ -14,6 +14,7 @@ import {
 } from "../../inspector/workbookInspectorErrorModel";
 import {
   type AssessmentCreateDraft,
+  type AssessmentSubjectType,
   assessmentCreateErrors,
   followOnAssessmentDraft,
   initialAssessmentDraft,
@@ -201,7 +202,31 @@ export class WorkbookAssessmentAuthoringOwner {
     }
     return this.open(row);
   }
-  private open(row: WorkbookQueryRow | null) {
+  /**
+   * A fresh draft for one selected host or identity (Core 03 REQ-03-320). It
+   * seeds only the subject reference and type and names no origin record, so
+   * nothing about the subject's own row is copied or succeeded.
+   */
+  openForSubject(subject: {
+    readonly recordId: string;
+    readonly subjectType: AssessmentSubjectType;
+    readonly displayText: string;
+  }) {
+    if (!this.admitNewDraft()) return false;
+    this.begin(
+      {
+        ...initialAssessmentDraft(contract, {
+          subjectRecordId: subject.recordId,
+          subjectType: subject.subjectType,
+        }),
+        subjectDisplayText: subject.displayText,
+      },
+      "standalone",
+      null,
+    );
+    return true;
+  }
+  private admitNewDraft() {
     if (!this.canSubmit()) {
       this.reject("Assessment creation requires an active editor role.");
       return false;
@@ -214,6 +239,20 @@ export class WorkbookAssessmentAuthoringOwner {
       this.publish();
       return false;
     }
+    return true;
+  }
+  private begin(
+    values: AssessmentCreateDraft,
+    mode: AssessmentDraft["mode"],
+    origin: AssessmentDraft["origin"],
+  ) {
+    this.draft = freezeAssessment({ values, mode, origin, revision: 0 });
+    this.errors = {};
+    this.feedback = null;
+    this.publish();
+  }
+  private open(row: WorkbookQueryRow | null) {
+    if (!this.admitNewDraft()) return false;
     const values = row
       ? followOnAssessmentDraft(contract, row)
       : initialAssessmentDraft(contract);
@@ -221,17 +260,11 @@ export class WorkbookAssessmentAuthoringOwner {
       this.reject("The selected assessment has no valid subject.");
       return false;
     }
-    this.draft = freezeAssessment({
+    this.begin(
       values,
-      mode: row ? "follow_on" : "standalone",
-      origin: row
-        ? { recordId: row.record_id, rowVersion: row.row_version }
-        : null,
-      revision: 0,
-    });
-    this.errors = {};
-    this.feedback = null;
-    this.publish();
+      row ? "follow_on" : "standalone",
+      row ? { recordId: row.record_id, rowVersion: row.row_version } : null,
+    );
     return true;
   }
   updateDraft(update: (draft: AssessmentCreateDraft) => AssessmentCreateDraft) {

@@ -575,6 +575,10 @@ Declared scope: repository-wide terms whose misunderstanding would cause behavio
 | Inspector | Explicit row-context secondary surface derived from active `view_schema_id` inspector config. | Workflow engine, saved-view state, full-page editor, dashboard, ticketing module, or hidden source state. | `inspector_config_v1`, `feature_group_key`, `route_binding.owner` | §11 | Core 01/Core 03/Core 04 | `base` | `current-required` |
 | Feature group key | Stable key for one declared inspector feature group within one `view_schema_id`. | Visible label, route helper, React component, CSS selector, storage column, or grid-vendor identifier. | `feature_group_key` | §11 | Core 01 §7.4 | `base` | `current-required` |
 | Route binding owner | Closed token identifying the Core-owned route family or current-row data source used by a feature group. | Implementation function name, handler name, SQL table, component name, or route-helper name. | `route_binding.owner` | §11 | Core 01 §7.4 | `base` | `current-required` |
+| Related-record predicate | Filter-only synthetic predicate that matches the rows of one surface related to one record through an active typed link or a declared reference or collection field. | Complete inventory of one relationship, incident-wide search, an Indicator observation read, or a sortable or groupable field. | `<prefix>.related_record`, `filter_ops=['eq']` | §11 | Core 01 REQ-01-709; Core 04 REQ-04-127a | `base` | `current-required` |
+| Surface pivot | Inspector command that opens one target base surface with the related-record predicate seeded from the selected record. | Saved view, relationship-role filter, or a view that mixes record types. | `surface_pivot.<target>`, `route_binding.kind='surface_pivot'` | §11 | Core 01 §7.4.1A; Core 03 REQ-03-319 | `base` | `current-required` |
+| Record location binding | Inspector route binding that opens exactly one related record on its canonical base surface through the record locator, with the surface supplied by the reference. | Surface chooser, general record lookup, or a pivot. | `route_binding.kind='record_location'`, `relationships.open_record` | §11 | Core 01 REQ-01-615a; Core 03 REQ-03-319 | `base` | `current-required` |
+| Record-context entry | Core-owned registry row that hands one selected record to a claimed profile's existing route family. | Feature group, capability, route, Extensions contribution, workflow engine, or extension-injected component. | `record_context_entry_v1`, `(profile_id, entry_key)`, `committed_sources_for_record` | §11 | Core 01 REQ-01-711; Core 03 REQ-03-321; Core 04 REQ-04-171 | `base-and-extension` | `current-extension-when-claimed` |
 | Workbook surface | Visible or addressable sheet-like working surface backed by a `view_schema_id` or distinct saved view over one schema. | Module, route family, projection table, or visible label. | `sheet_ref` | §11 | Core 01/Core 03 | `base` | `current-required` |
 | Built-in tab | Required primary sheet-like workbook surface in the base profile. | Every required surface or every visible shell tab. | Timeline, Hosts, Identities, Evidence, Notes | §11 | Core 03 | `base-required-surface` | `current-required` |
 | System view | Non-built-in contract-backed workbook surface with `surface_kind='system_view'`. | `scope='system'` saved view or requiredness by itself. | `surface_kind='system_view'`, `view_schema_id` | §11 | Core 01/Core 03 | `base` | `current-required` |
@@ -670,6 +674,10 @@ Declared scope: every term row in §11. Completion rule: each §11 term appears 
 | Inspector | Workbook Interaction | Row-context interaction language. |
 | Feature group key | Workbook Interaction | Stable inspector contract language. |
 | Route binding owner | Workbook Interaction | Stable inspector route-binding vocabulary. |
+| Related-record predicate | Workbook Interaction | Stable workbook query language. |
+| Surface pivot | Workbook Interaction | Row-context navigation language. |
+| Record location binding | Workbook Interaction | Row-context navigation language. |
+| Record-context entry | Workbook Interaction | Row-context hand-off language. |
 | Workbook surface | Workbook Interaction | Primary interaction language. |
 | Built-in tab | Workbook Interaction | Primary interaction language. |
 | System view | Workbook Interaction | Primary interaction language. |

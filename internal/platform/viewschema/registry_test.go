@@ -47,6 +47,54 @@ func TestBaseRegistryPublicResources(t *testing.T) {
 		requireFieldOrderPreserved(t, resource)
 		requireNoInternalMembers(t, resource)
 	}
+	requireBaseSurfaceClosure(t, resources)
+}
+
+// requireBaseSurfaceClosure checks that every view schema is the base surface
+// of exactly the records it serves, and that no other mapping exists.
+func requireBaseSurfaceClosure(t testing.TB, resources []ViewSchemaResource) {
+	t.Helper()
+
+	surfaces := BaseSurfaces()
+	claimed := map[string]int{}
+	for index, surface := range surfaces {
+		claimed[surface.ViewSchemaID]++
+		if index > 0 {
+			previous := surfaces[index-1]
+			if previous.RecordType > surface.RecordType ||
+				(previous.RecordType == surface.RecordType && previous.ArtifactType >= surface.ArtifactType) {
+				t.Fatalf("base surfaces must be strictly ordered: %#v before %#v", previous, surface)
+			}
+		}
+		if (surface.RecordType == "artifact") != (surface.ArtifactType != "") {
+			t.Fatalf("only an artifact carries a subtype: %#v", surface)
+		}
+		got, ok := BaseSurfaceFor(surface.RecordType, surface.ArtifactType)
+		if !ok || got != surface.ViewSchemaID {
+			t.Fatalf("BaseSurfaceFor(%q, %q) = %q, %t; want %q", surface.RecordType, surface.ArtifactType, got, ok, surface.ViewSchemaID)
+		}
+	}
+	for _, resource := range resources {
+		if claimed[resource.ViewSchemaID] != len(resource.SourceRecordTypes) {
+			t.Fatalf("%s is the base surface of %d record types, want %d", resource.ViewSchemaID, claimed[resource.ViewSchemaID], len(resource.SourceRecordTypes))
+		}
+	}
+	if len(claimed) != len(resources) {
+		t.Fatalf("base surfaces name %d view schemas, want %d", len(claimed), len(resources))
+	}
+	if _, ok := BaseSurfaceFor("artifact", ""); ok {
+		t.Fatal("an artifact without a subtype has no base surface")
+	}
+	if _, ok := BaseSurfaceFor("artifact", "unknown_subtype"); ok {
+		t.Fatal("an unknown artifact subtype has no base surface")
+	}
+	if _, ok := BaseSurfaceFor("unknown_type", ""); ok {
+		t.Fatal("an unknown record type has no base surface")
+	}
+	// The subtype is read only for an artifact.
+	if got, ok := BaseSurfaceFor("host", "note"); !ok || got != "cartulary.view.hosts.v1" {
+		t.Fatalf("BaseSurfaceFor(host, note) = %q, %t", got, ok)
+	}
 }
 
 func TestTaskDecisionInternalProjectionBindings(t *testing.T) {
@@ -460,13 +508,8 @@ func requireInspectorConfigShape(t testing.TB, resource ViewSchemaResource) {
 	if config.UnsupportedFeatureBehavior != "omit_feature" {
 		t.Fatalf("%s inspector_config unsupported behavior: got %q", resource.ViewSchemaID, config.UnsupportedFeatureBehavior)
 	}
-	allowedPanels := map[string]struct{}{
-		"details":       {},
-		"relationships": {},
-		"evidence":      {},
-		"history":       {},
-		"workflow":      {},
-	}
+	registry := loadInspectorRegistry(t)
+	allowedPanels := tokenSet(registry.Vocabularies.Panels)
 	if len(config.Panels) == 0 || len(config.Panels) > 5 {
 		t.Fatalf("%s inspector panels bound: got %d", resource.ViewSchemaID, len(config.Panels))
 	}
@@ -486,67 +529,14 @@ func requireInspectorConfigShape(t testing.TB, resource ViewSchemaResource) {
 	if len(config.FeatureGroups) > 64 {
 		t.Fatalf("%s inspector feature group bound: got %d", resource.ViewSchemaID, len(config.FeatureGroups))
 	}
-	allowedRoutes := map[string]struct{}{
-		"panel_read":             {},
-		"view_row_create":        {},
-		"record_patch":           {},
-		"record_action":          {},
-		"entity_mention_action":  {},
-		"indicator_observations": {},
-		"indicator_lifecycle":    {},
-		"note_associations":      {},
-		"evidence_access":        {},
-		"surface_pivot":          {},
-	}
-	allowedOwners := map[string]struct{}{
-		"current_row_projection":          {},
-		"view_query_route":                {},
-		"view_row_create_route":           {},
-		"record_linked_note_create_route": {},
-		"note_associations_route":         {},
-		"record_patch_route":              {},
-		"record_mark_reviewed_route":      {},
-		"record_supersede_route":          {},
-		"record_delete_route":             {},
-		"record_restore_route":            {},
-		"record_history_route":            {},
-		"record_rollback_route":           {},
-		"record_merge_route":              {},
-		"entity_mention_resolve_route":    {},
-		"indicator_observations_route":    {},
-		"indicator_lifecycle_route":       {},
-		"evidence_attach_blob_route":      {},
-		"evidence_preview_handle_route":   {},
-		"evidence_download_handle_route":  {},
-	}
-	allowedConditions := map[string]struct{}{
-		"no_row_selected":              {},
-		"incident_closed":              {},
-		"authorization_lost":           {},
-		"row_version_changed":          {},
-		"record_deleted":               {},
-		"record_merged":                {},
-		"evidence_preview_unavailable": {},
-		"merge_target_unavailable":     {},
-		"record_not_deleted":           {},
-		"rollback_target_unavailable":  {},
-		"party_text_unavailable":       {},
-		"pivot_target_unavailable":     {},
-	}
-	allowedSuccessBehaviors := map[string]struct{}{
-		"preserve_selected_row":    {},
-		"retarget_selected_row":    {},
-		"clear_to_no_row_selected": {},
-		"surface_pivot":            {},
-	}
-	allowedFailureBehaviors := map[string]struct{}{
-		"show_same_shell_error_preserve_selection":        {},
-		"show_same_shell_error_invalidate_pending_action": {},
-		"show_same_shell_error_clear_subject":             {},
-	}
-	allowedRoles := map[string]struct{}{"viewer": {}, "editor": {}, "reviewer": {}, "admin": {}}
+	allowedRoutes := tokenSet(registry.Vocabularies.RouteKinds)
+	allowedOwners := tokenSet(registry.Vocabularies.RouteOwners)
+	allowedConditions := tokenSet(registry.Vocabularies.DisabledConditions)
+	allowedSuccessBehaviors := tokenSet(registry.Vocabularies.SuccessResultBehaviors)
+	allowedFailureBehaviors := tokenSet(registry.Vocabularies.FailureResultBehaviors)
+	allowedRoles := tokenSet(registry.Vocabularies.IncidentRoles)
+	allowedSeedSources := tokenSet(registry.Vocabularies.SeedSourceKinds)
 	featureKeys := map[string]struct{}{}
-	gotFeatureKeys := make([]string, 0, len(config.FeatureGroups))
 	for _, group := range config.FeatureGroups {
 		if group.FeatureGroupKey == "create_related.note" {
 			if group.RouteBinding.Kind != "record_action" || group.RouteBinding.Owner != "record_linked_note_create_route" ||
@@ -565,7 +555,6 @@ func requireInspectorConfigShape(t testing.TB, resource ViewSchemaResource) {
 			t.Fatalf("%s duplicate inspector feature_group_key %s", resource.ViewSchemaID, group.FeatureGroupKey)
 		}
 		featureKeys[group.FeatureGroupKey] = struct{}{}
-		gotFeatureKeys = append(gotFeatureKeys, group.FeatureGroupKey)
 		if _, ok := declaredPanels[group.PanelID]; !ok {
 			t.Fatalf("%s inspector feature group references unknown panel %s", resource.ViewSchemaID, group.PanelID)
 		}
@@ -587,9 +576,7 @@ func requireInspectorConfigShape(t testing.TB, resource ViewSchemaResource) {
 			if (binding.TargetFieldKey == "") == (binding.TargetInputKey == "") {
 				t.Fatalf("%s inspector seed binding missing target field: %#v", resource.ViewSchemaID, binding)
 			}
-			switch binding.Source.Kind {
-			case "selected_record_id", "selected_field_value", "literal":
-			default:
+			if _, ok := allowedSeedSources[binding.Source.Kind]; !ok {
 				t.Fatalf("%s inspector seed binding source kind: %#v", resource.ViewSchemaID, binding.Source)
 			}
 		}
@@ -608,10 +595,19 @@ func requireInspectorConfigShape(t testing.TB, resource ViewSchemaResource) {
 			t.Fatalf("%s inspector failure_result_behavior: %#v", resource.ViewSchemaID, group)
 		}
 	}
-	if expected, ok := expectedInspectorFeatureRegistry()[resource.ViewSchemaID]; ok {
-		if !reflect.DeepEqual(gotFeatureKeys, expected) {
-			t.Fatalf("%s inspector feature registry:\ngot  %#v\nwant %#v", resource.ViewSchemaID, gotFeatureKeys, expected)
-		}
+	// Every emitted group equals its registry row, in key-table order. The
+	// label is a display hint that the view schema owns.
+	expected := registry.groupsFor(resource.ViewSchemaID)
+	if len(expected) == 0 {
+		t.Fatalf("%s has no row in the Inspector registry", resource.ViewSchemaID)
+	}
+	got := make([]InspectorFeatureGroup, 0, len(config.FeatureGroups))
+	for _, group := range config.FeatureGroups {
+		group.Label = ""
+		got = append(got, group)
+	}
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatalf("%s inspector feature groups differ from the registry:\ngot  %#v\nwant %#v", resource.ViewSchemaID, got, expected)
 	}
 	if resource.ViewSchemaID == "cartulary.view.assessments.v1" {
 		requireAssessmentCreateRelatedFeature(t, config)
@@ -672,26 +668,82 @@ func requireAssessmentCreateRelatedFeature(t testing.TB, config InspectorConfig)
 	}
 }
 
-func expectedInspectorFeatureRegistry() map[string][]string {
-	return map[string][]string{
-		"cartulary.view.assessments.v1":           {"details.read", "relationships.read", "history.read", "record.delete", "record.restore", "history.rollback", "assessment.subject_pivot", "assessment.prior_history", "create_related.assessment", "create_related.task_request", "create_related.decision"},
-		"cartulary.view.comm_log.v1":              {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "comm.decisions.link", "comm.action_tasks.link", "comm.parties.manage", "comm.next_report.manage", "create_related.task_request", "create_related.status_review"},
-		"cartulary.view.decisions.v1":             {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "decision.support_refs.manage", "decision.affected_records.manage", "decision.status.transition", "decision.supersede", "create_related.task_request", "create_related.comm_log", "create_related.status_review"},
-		"cartulary.view.evidence.v1":              {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "evidence.preview_handle", "evidence.download_handle", "evidence.attach_blob", "party.collector.link", "party.source.link", "party.reference.clear", "relationships.manage", "surface_pivot.linked_records", "surface_pivot.timeline", "create_related.note", "create_related.task_request", "create_related.decision"},
-		"cartulary.view.findings.v1":              {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "finding.support_refs.manage", "finding.contradictory_refs.manage", "finding.evidence_refs.manage", "finding.owner.manage", "finding.close_or_reopen", "create_related.task_request", "create_related.decision"},
-		"cartulary.view.forensic_keywords.v1":     {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "keyword.evidence_refs.manage", "keyword.timeline_rows.link", "keyword.findings.link", "create_related.task_request"},
-		"cartulary.view.handoff.v1":               {"details.read", "relationships.read", "history.read", "record.delete", "record.restore", "history.rollback", "handoff.acknowledge", "handoff.open_tasks.review", "handoff.open_decisions.review", "handoff.risks.review", "handoff.next_checks.manage", "create_related.task_request", "create_related.status_review"},
-		"cartulary.view.hosts.v1":                 {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "entity.aliases.read", "entity.relationships.manage", "entity.merge", "surface_pivot.timeline", "surface_pivot.evidence", "surface_pivot.assessments", "create_related.note", "create_related.task_request", "create_related.decision"},
-		"cartulary.view.identities.v1":            {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "entity.aliases.read", "entity.relationships.manage", "entity.merge", "surface_pivot.timeline", "surface_pivot.evidence", "surface_pivot.assessments", "create_related.note", "create_related.task_request", "create_related.decision"},
-		"cartulary.view.indicators.v1":            {"details.read", "relationships.read", "history.read", "record.delete", "record.restore", "history.rollback", "indicator.observations.pivot", "indicator.lifecycle.read", "indicator.lifecycle.manage", "relationships.manage", "create_related.task_request", "create_related.decision"},
-		"cartulary.view.investigative_queries.v1": {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "query.source.link", "query.result.link", "query.evidence_refs.manage", "query.findings.link", "create_related.task_request"},
-		"cartulary.view.lesson.v1":                {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "lesson.followup_tasks.manage", "lesson.evidence_refs.manage", "lesson.owner.manage", "lesson.close_or_reopen", "create_related.task_request"},
-		"cartulary.view.notes.v1":                 {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "artifact.source_links.manage", "artifact.evidence_refs.manage", "artifact.tags.manage", "artifact.related_notes.manage", "surface_pivot.source_records", "create_related.task_request", "create_related.decision"},
-		"cartulary.view.parties.v1":               {"details.read", "relationships.read", "history.read", "record.delete", "record.restore", "history.rollback", "party.usage_pivot.requester", "party.usage_pivot.collector_source", "party.usage_pivot.audience_attendee", "party.usage_pivot.owner_stakeholder", "party.reference.link", "party.reference.clear", "party.reference.clear_both"},
-		"cartulary.view.status_review.v1":         {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "status_review.blocked_tasks.review", "status_review.pending_evidence.review", "status_review.open_decisions.review", "status_review.risks.review", "status_review.next_report.manage", "create_related.task_request", "create_related.comm_log"},
-		"cartulary.view.task_requests.v1":         {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "task.links.manage", "task.requester_party.link", "task.requester_party.clear", "task.decision.link", "task.decision.clear", "task.status.transition", "create_related.comm_log", "create_related.status_review", "create_related.lesson"},
-		"cartulary.view.timeline.v2":              {"details.read", "relationships.read", "evidence.read", "history.read", "record.delete", "record.restore", "history.rollback", "entity_mentions.resolve", "entity_mentions.create_host", "entity_mentions.create_identity", "entity_mentions.dismiss", "entity_mentions.restore", "indicator.observations.manage", "relationships.manage", "evidence.attach_blob", "evidence.preview_handle", "evidence.download_handle", "timeline.mark_reviewed", "timeline.supersede", "create_related.note", "create_related.task_request", "create_related.decision", "create_related.evidence", "create_related.comm_log", "create_related.handoff", "create_related.status_review", "create_related.lesson"},
+// inspectorRegistryDocument is the Inspector key table as tests read it.
+type inspectorRegistryDocument struct {
+	Vocabularies struct {
+		Panels                 []string `json:"panels"`
+		RouteKinds             []string `json:"route_kinds"`
+		RouteOwners            []string `json:"route_owners"`
+		IncidentRoles          []string `json:"incident_roles"`
+		DisabledConditions     []string `json:"disabled_conditions"`
+		SuccessResultBehaviors []string `json:"success_result_behaviors"`
+		FailureResultBehaviors []string `json:"failure_result_behaviors"`
+		SeedSourceKinds        []string `json:"seed_source_kinds"`
+	} `json:"vocabularies"`
+	Features []struct {
+		FeatureGroupKey       string   `json:"feature_group_key"`
+		PanelID               string   `json:"panel_id"`
+		MinimumIncidentRole   *string  `json:"minimum_incident_role"`
+		Mutates               bool     `json:"mutates"`
+		RequiresConfirmation  bool     `json:"requires_confirmation"`
+		DisabledWhen          []string `json:"disabled_when"`
+		SuccessResultBehavior string   `json:"success_result_behavior"`
+		FailureResultBehavior string   `json:"failure_result_behavior"`
+		Bindings              []struct {
+			ViewSchemaIDs []string               `json:"view_schema_ids"`
+			RouteBinding  InspectorRouteBinding  `json:"route_binding"`
+			SeedBindings  []InspectorSeedBinding `json:"seed_bindings"`
+		} `json:"bindings"`
+	} `json:"features"`
+}
+
+func loadInspectorRegistry(t testing.TB) inspectorRegistryDocument {
+	t.Helper()
+
+	var document inspectorRegistryDocument
+	contracttest.DecodeContractArtifact(t, contracttest.ViewInspectorRegistryPath, &document)
+	if len(document.Features) == 0 {
+		t.Fatal("Inspector registry declares no feature")
 	}
+	return document
+}
+
+// groupsFor materializes the unlabelled groups the registry declares for one
+// view, in key-table order.
+func (registry inspectorRegistryDocument) groupsFor(viewSchemaID string) []InspectorFeatureGroup {
+	groups := []InspectorFeatureGroup{}
+	for _, feature := range registry.Features {
+		for _, binding := range feature.Bindings {
+			if !slices.Contains(binding.ViewSchemaIDs, viewSchemaID) {
+				continue
+			}
+			seeds := binding.SeedBindings
+			if seeds == nil {
+				seeds = []InspectorSeedBinding{}
+			}
+			groups = append(groups, InspectorFeatureGroup{
+				FeatureGroupKey:       feature.FeatureGroupKey,
+				PanelID:               feature.PanelID,
+				MinimumIncidentRole:   feature.MinimumIncidentRole,
+				Mutates:               feature.Mutates,
+				RequiresConfirmation:  feature.RequiresConfirmation,
+				RouteBinding:          binding.RouteBinding,
+				SeedBindings:          seeds,
+				DisabledWhen:          feature.DisabledWhen,
+				SuccessResultBehavior: feature.SuccessResultBehavior,
+				FailureResultBehavior: feature.FailureResultBehavior,
+			})
+		}
+	}
+	return groups
+}
+
+func tokenSet(tokens []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(tokens))
+	for _, token := range tokens {
+		set[token] = struct{}{}
+	}
+	return set
 }
 
 func requireFieldOrderPreserved(t testing.TB, resource ViewSchemaResource) {
