@@ -56,7 +56,7 @@
       "selector": {
         "file": "packages/view-contracts/src/facade.node.test.ts",
         "titles": [
-          "view-contracts façade exposes the supported public package facade"
+          "view-contracts fa\u00e7ade exposes the supported public package facade"
         ],
         "project_id": "node-unit"
       },
@@ -85,7 +85,8 @@
         "file": "packages/view-contracts/src/references.node.test.ts",
         "titles": [
           "ordinary reference field contracts accounts for every ordinary direct reference and declared reference action without widening specialized fields",
-          "ordinary reference field contracts keeps member identity separate and includes all eligible first-class record surfaces"
+          "ordinary reference field contracts keeps member identity separate and includes all eligible first-class record surfaces",
+          "ordinary reference field contracts marks exactly the single record-reference fields and treats every other reference contract as a member"
         ],
         "project_id": "node-unit"
       },

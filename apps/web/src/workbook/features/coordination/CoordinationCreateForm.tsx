@@ -13,6 +13,7 @@ import {
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import {
   coordinationIds,
   coordinationReferenceView,
@@ -74,7 +75,7 @@ export function CoordinationCreateForm({
   return (
     <section
       ref={root}
-      aria-label={`Create ${draft.target.title}`}
+      aria-label={draft.origin.feature.label}
       style={groupStyle}
     >
       <p style={workbookFormMessageStyle}>
@@ -83,7 +84,7 @@ export function CoordinationCreateForm({
       </p>
       <fieldset disabled={disabled} style={workbookFormGroupStyle}>
         <legend style={workbookFormHeadingStyle}>
-          Create {draft.target.title}
+          {draft.origin.feature.label}
         </legend>
         <p style={{ margin: 0 }}>
           {draft.source
@@ -353,7 +354,7 @@ export function CoordinationCreateForm({
                 ?.focus({ preventScroll: true });
           }}
         >
-          Create {draft.target.title}
+          {workbookInspectorCreateCommitLabel(draft.origin.feature.label)}
         </Button>
         <Button
           tone="secondary"

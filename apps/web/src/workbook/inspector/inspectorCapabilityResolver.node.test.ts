@@ -14,7 +14,10 @@ import {
   inspectorDetailsUpdateFeature,
   inspectorRecordHistoryActions,
 } from "./inspectorCapabilityResolver";
-import { workbookInspectorCommandFamily } from "./presentation/workbookInspectorPresentationModel";
+import {
+  workbookInspectorCommandFamily,
+  workbookInspectorCreateCommitLabel,
+} from "./presentation/workbookInspectorPresentationModel";
 
 afterEach(() => {
   vi.doUnmock("@cartulary/view-contracts");
@@ -189,6 +192,28 @@ describe("inspector capability resolver", () => {
       "Relate",
       "Review",
     ]);
+  });
+
+  it("names every create command for its opening and derives the commit text from the same label", () => {
+    const labels = new Map<string, string>();
+    for (const contract of listViewContracts())
+      for (const feature of contract.inspectorConfig.featureGroups) {
+        // One authored label for a key on every surface that carries it.
+        const known = labels.get(feature.featureGroupKey);
+        expect(
+          known ?? feature.label,
+          `${contract.viewSchemaId}:${feature.featureGroupKey}`,
+        ).toBe(feature.label);
+        labels.set(feature.featureGroupKey, feature.label);
+        if (!feature.featureGroupKey.startsWith("create_related.")) continue;
+        expect(feature.label.startsWith("New ")).toBe(true);
+        const commit = workbookInspectorCreateCommitLabel(feature.label);
+        expect(commit).toBe(`Create ${feature.label.slice(4)}`);
+        expect(commit.toLowerCase()).not.toBe(feature.label.toLowerCase());
+      }
+    expect(labels.size).toBeGreaterThan(0);
+    // A label that is not a create command label has no commit text.
+    expect(() => workbookInspectorCreateCommitLabel("Show details")).toThrow();
   });
 
   it("isolates additive, altered, and duplicate addressed tuples without losing siblings", () => {

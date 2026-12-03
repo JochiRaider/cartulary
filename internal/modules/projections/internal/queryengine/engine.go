@@ -2,6 +2,7 @@ package queryengine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -42,6 +43,11 @@ type Surface struct {
 	WhereSQL       sqlshape.Fragment
 	Fields         []Field
 	GroupingFields []string
+	// ReferenceFields are the fields whose value is one record identifier.
+	// Each of their cells also carries the label and base surface of that
+	// record (Core 01 REQ-01-615a). CompileSurface derives them from the view
+	// schema; a plan never lists them.
+	ReferenceFields []string
 }
 
 // CompileSurface validates one private executable plan and returns a defensive
@@ -105,14 +111,21 @@ func CompileSurface(surface Surface) (Surface, error) {
 			return Surface{}, fmt.Errorf("%s grouping field %s is not mapped", surface.ViewSchemaID, fieldKey)
 		}
 	}
+	referenceFields := schema.RelatedReferenceFields()
+	for _, fieldKey := range referenceFields {
+		if _, exists := seenFieldKeys[fieldKey]; !exists {
+			return Surface{}, fmt.Errorf("%s reference field %s is not mapped", surface.ViewSchemaID, fieldKey)
+		}
+	}
 	return Surface{
-		ViewSchemaID:   surface.ViewSchemaID,
-		FromSQL:        surface.FromSQL,
-		RecordExpr:     surface.RecordExpr,
-		IncidentExpr:   surface.IncidentExpr,
-		WhereSQL:       surface.WhereSQL,
-		Fields:         fields,
-		GroupingFields: append([]string(nil), groupingFields...),
+		ViewSchemaID:    surface.ViewSchemaID,
+		FromSQL:         surface.FromSQL,
+		RecordExpr:      surface.RecordExpr,
+		IncidentExpr:    surface.IncidentExpr,
+		WhereSQL:        surface.WhereSQL,
+		Fields:          fields,
+		GroupingFields:  append([]string(nil), groupingFields...),
+		ReferenceFields: append([]string(nil), referenceFields...),
 	}, nil
 }
 
@@ -167,7 +180,7 @@ func ScanRows(rows pgx.Rows, definition Surface) ([]map[string]any, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read workbook row values: %w", err)
 		}
-		if len(values) != len(definition.Fields)+2 {
+		if len(values) != rowValueCount(definition) {
 			return nil, fmt.Errorf("query workbook rows: unexpected value count %d", len(values))
 		}
 		row, err := BuildRow(definition, values)
@@ -190,11 +203,8 @@ func LoadRowTx(
 ) (map[string]any, error) {
 	var builder sqlshape.Builder
 	builder.Write(sqlshape.Literal("SELECT "))
-	builder.Write(definition.RecordExpr)
-	builder.Write(sqlshape.Literal(", r.row_version"))
-	for _, field := range definition.Fields {
-		builder.Write(sqlshape.Literal(", "))
-		builder.Write(field.Expr)
+	if err := writeSelectList(&builder, definition); err != nil {
+		return nil, err
 	}
 	builder.Write(sqlshape.Literal(" "))
 	builder.Write(definition.FromSQL)
@@ -206,7 +216,7 @@ func LoadRowTx(
 		builder.Write(definition.WhereSQL)
 	}
 	row := tx.QueryRow(ctx, sqlshape.Text(builder.Fragment()), recordID)
-	values := make([]any, len(definition.Fields)+2)
+	values := make([]any, rowValueCount(definition))
 	scanTargets := make([]any, len(values))
 	for index := range values {
 		scanTargets[index] = &values[index]
@@ -220,11 +230,8 @@ func LoadRowTx(
 func BuildQueryPageSQL(incidentID uuid.UUID, definition Surface, query viewschema.QueryMeta, window querypage.Window) (sqlshape.Fragment, []any, error) {
 	var builder sqlshape.Builder
 	builder.Write(sqlshape.Literal("SELECT "))
-	builder.Write(definition.RecordExpr)
-	builder.Write(sqlshape.Literal(", r.row_version"))
-	for _, field := range definition.Fields {
-		builder.Write(sqlshape.Literal(", "))
-		builder.Write(field.Expr)
+	if err := writeSelectList(&builder, definition); err != nil {
+		return sqlshape.Fragment{}, nil, err
 	}
 	builder.Write(sqlshape.Literal(" "))
 	builder.Write(definition.FromSQL)
@@ -315,7 +322,7 @@ func appendGenericFilter(builder *sqlshape.Builder, args *[]any, definition Surf
 		if err != nil {
 			return err
 		}
-		return appendRelatedRecordFilter(builder, args, definition.RecordExpr, definition.IncidentExpr, references, filter)
+		return appendRelatedRecordFilter(builder, args, definition.RecordExpr, references, filter)
 	}
 	field, ok := definition.Field(filter.FieldKey)
 	if !ok {
@@ -366,17 +373,23 @@ func relatedReferenceExprs(definition Surface) ([]sqlshape.Fragment, error) {
 
 // appendRelatedRecordFilter keeps the rows related to one record (Core 01
 // REQ-01-709): rows joined to it by an active typed link in either direction,
-// and rows whose direct reference field holds it. The link lookup is driven
-// from the operand. An operand that is absent, deleted, merged away, or in
-// another incident matches nothing, and the four cases are indistinguishable.
+// and rows whose direct reference field holds it. An operand that is absent,
+// deleted, merged away, or in another incident matches nothing, and the four
+// cases are indistinguishable.
+//
+// The link lookup and the operand check name only the operand and the
+// statement's incident parameter, never a column of the surface row. They are
+// therefore evaluated once for the statement, from the operand's own links,
+// and not once for every row of the surface.
 func appendRelatedRecordFilter(
 	builder *sqlshape.Builder,
 	args *[]any,
 	recordExpr sqlshape.Fragment,
-	incidentExpr sqlshape.Fragment,
 	references []sqlshape.Fragment,
 	filter viewschema.Filter,
 ) error {
+	// Every page statement binds its incident as the first parameter.
+	incidentExpr := sqlshape.Literal("$1::uuid")
 	value, ok := filter.Arg["value"].(string)
 	if filter.Op != "eq" || !ok {
 		return fmt.Errorf("related-record filter %q requires eq with one record identifier", filter.FieldKey)
@@ -397,10 +410,8 @@ func appendRelatedRecordFilter(
          FROM records operand
         WHERE operand.incident_id = %s
           AND operand.record_id = %s
-          AND operand.deleted_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM host_grid_projection merged WHERE merged.record_id = operand.record_id AND merged.host_state = 'merged')
-          AND NOT EXISTS (SELECT 1 FROM identity_grid_projection merged WHERE merged.record_id = operand.record_id AND merged.identity_state = 'merged'))
-   AND (%s)`, incidentExpr, operand, sqlshape.Join(alternatives, sqlshape.Literal("\n        OR "))))
+          AND %s)
+   AND (%s)`, incidentExpr, operand, activeOperandSQL(), sqlshape.Join(alternatives, sqlshape.Literal("\n        OR "))))
 	return nil
 }
 
@@ -515,6 +526,144 @@ func bindWithFieldCast(args *[]any, value any, field Field) sqlshape.Fragment {
 	}
 }
 
+// rowValueCount is the number of columns writeSelectList produces.
+func rowValueCount(definition Surface) int {
+	return len(definition.Fields) + 2 + len(definition.ReferenceFields)
+}
+
+// writeSelectList writes the columns of every row statement: the record
+// identifier, its version, one value for each field, then one reference-member
+// object for each reference field. The page statement and the single-row load
+// share it, so a row reads the same from either.
+func writeSelectList(builder *sqlshape.Builder, definition Surface) error {
+	builder.Write(definition.RecordExpr)
+	builder.Write(sqlshape.Literal(", r.row_version"))
+	for _, field := range definition.Fields {
+		builder.Write(sqlshape.Literal(", "))
+		builder.Write(field.Expr)
+	}
+	for _, fieldKey := range definition.ReferenceFields {
+		field, ok := definition.Field(fieldKey)
+		if !ok {
+			return fmt.Errorf("reference field %q not mapped for %s", fieldKey, definition.ViewSchemaID)
+		}
+		builder.Write(sqlshape.Literal(", "))
+		builder.Write(referenceMembersSQL(field.Expr, definition.IncidentExpr))
+	}
+	return nil
+}
+
+// activeOperandSQL holds for the record aliased operand when it is neither
+// deleted nor merged away. The related-record filter and the reference
+// members share it, so a cell never offers a record its own filter would not
+// match.
+func activeOperandSQL() sqlshape.Fragment {
+	return sqlshape.Literal(`operand.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM host_grid_projection merged WHERE merged.record_id = operand.record_id AND merged.host_state = 'merged')
+          AND NOT EXISTS (SELECT 1 FROM identity_grid_projection merged WHERE merged.record_id = operand.record_id AND merged.identity_state = 'merged')`)
+}
+
+// referenceMembersSQL renders, as one JSON object, the label and base surface
+// of the record that a single reference field names (Core 01 REQ-01-615a). It
+// is NULL unless that record is active, belongs to the row's incident, and
+// has a base surface, so an absent, deleted, merged, or foreign target reads
+// the same: the cell carries neither member.
+func referenceMembersSQL(reference, incident sqlshape.Fragment) sqlshape.Fragment {
+	return sqlshape.Format(`(SELECT %s
+       %s
+      WHERE operand.incident_id = %s
+        AND operand.record_id = (%s)::uuid
+        AND %s)`,
+		referenceMembersObjectSQL(), referenceMembersFromSQL(), incident, reference, referenceMembersActiveSQL())
+}
+
+// referenceMembersObjectSQL, referenceMembersFromSQL and
+// referenceMembersActiveSQL are the three parts every reader of reference
+// members shares: the object, its source, and the active-target test.
+func referenceMembersObjectSQL() sqlshape.Fragment {
+	return sqlshape.Format(`jsonb_build_object('display_text', %s, 'view_schema_id', surface.view_schema_id)`,
+		recordSummaryLabelSQL(sqlshape.Literal("operand.record_id"), sqlshape.Literal("operand.record_type")))
+}
+
+func referenceMembersFromSQL() sqlshape.Fragment {
+	return sqlshape.Format(`FROM records operand
+       CROSS JOIN LATERAL (SELECT %s AS view_schema_id) surface`,
+		recordBaseSurfaceSQL(sqlshape.Literal("operand.record_id"), sqlshape.Literal("operand.record_type")))
+}
+
+func referenceMembersActiveSQL() sqlshape.Fragment {
+	return sqlshape.Format(`%s
+        AND surface.view_schema_id IS NOT NULL`, activeOperandSQL())
+}
+
+// ReferenceMembersTx reads the reference members of the given records of one
+// incident inside a source transaction, for an owner that builds its row from
+// source state. It applies the same object, source and active-target test as
+// the compiled plans, so such a row carries the cells a page would.
+func ReferenceMembersTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
+	members := make(map[uuid.UUID]map[string]any, len(recordIDs))
+	if len(recordIDs) == 0 {
+		return members, nil
+	}
+	query := sqlshape.Format(`SELECT operand.record_id, %s
+       %s
+      WHERE operand.incident_id = $1
+        AND operand.record_id = ANY($2::uuid[])
+        AND %s`, referenceMembersObjectSQL(), referenceMembersFromSQL(), referenceMembersActiveSQL())
+	rows, err := tx.Query(ctx, sqlshape.Text(query), incidentID, recordIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query reference members: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var recordID uuid.UUID
+		var object any
+		if err := rows.Scan(&recordID, &object); err != nil {
+			return nil, fmt.Errorf("scan reference members: %w", err)
+		}
+		decoded, err := referenceMembers(object)
+		if err != nil {
+			return nil, fmt.Errorf("reference members of %s: %w", recordID, err)
+		}
+		members[recordID] = decoded
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate reference members: %w", err)
+	}
+	return members, nil
+}
+
+// referenceMembers reads the object referenceMembersSQL produced. A NULL
+// yields no member.
+func referenceMembers(value any) (map[string]any, error) {
+	var decoded map[string]any
+	switch typed := value.(type) {
+	case nil:
+		return nil, nil
+	case map[string]any:
+		decoded = typed
+	case []byte:
+		if err := json.Unmarshal(typed, &decoded); err != nil {
+			return nil, err
+		}
+	case string:
+		if err := json.Unmarshal([]byte(typed), &decoded); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, fmt.Errorf("unexpected value %T", value)
+	}
+	members := make(map[string]any, 2)
+	for _, member := range []string{"display_text", "view_schema_id"} {
+		text, ok := decoded[member].(string)
+		if !ok || text == "" {
+			return nil, fmt.Errorf("member %s is missing", member)
+		}
+		members[member] = text
+	}
+	return members, nil
+}
+
 func BuildRow(definition Surface, values []any) (map[string]any, error) {
 	recordID, err := uuidValue(values[0])
 	if err != nil {
@@ -522,10 +671,23 @@ func BuildRow(definition Surface, values []any) (map[string]any, error) {
 	}
 	cells := make(map[string]any, len(definition.Fields))
 	fieldValues := make(map[string]any, len(definition.Fields))
+	if len(values) != rowValueCount(definition) {
+		return nil, fmt.Errorf("query workbook rows: unexpected value count %d", len(values))
+	}
 	for index, field := range definition.Fields {
 		value := genericCellValue(field, values[index+2])
 		fieldValues[field.Key] = value
 		cells[field.Key] = map[string]any{"value": value}
+	}
+	for index, fieldKey := range definition.ReferenceFields {
+		members, err := referenceMembers(values[len(definition.Fields)+2+index])
+		if err != nil {
+			return nil, fmt.Errorf("query workbook rows: reference members of %s: %w", fieldKey, err)
+		}
+		cell := cells[fieldKey].(map[string]any)
+		for member, value := range members {
+			cell[member] = value
+		}
 	}
 	row := map[string]any{
 		"record_id":   recordID.String(),

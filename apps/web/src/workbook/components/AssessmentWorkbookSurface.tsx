@@ -43,6 +43,7 @@ import {
 import { assessmentColumnWidth } from "../models/assessmentWorkbookModel";
 import {
   genericCellLabel,
+  genericCellLabelForCell,
   workbookCreationAvailable,
 } from "../models/genericWorkbookModel";
 import { workbookGridRows } from "../models/workbookContractRows";
@@ -324,7 +325,11 @@ export function AssessmentWorkbookSurface({
     (field) => ({
       ...field,
       getClipboardValue: (row) =>
-        genericCellLabel(row.cells[field.fieldKey]?.value),
+        genericCellLabelForCell(
+          assessmentsViewSchemaId,
+          field.fieldKey,
+          row.cells[field.fieldKey],
+        ),
       renderCell: ({ row }) => (
         <WorkbookContinuityCell
           continuity={assessmentFocus.port}
@@ -345,7 +350,11 @@ export function AssessmentWorkbookSurface({
               />
             }
           >
-            {genericCellLabel(row.cells[field.fieldKey]?.value)}
+            {genericCellLabelForCell(
+              assessmentsViewSchemaId,
+              field.fieldKey,
+              row.cells[field.fieldKey],
+            )}
           </WorkbookPresenceCellLayout>
         </WorkbookContinuityCell>
       ),

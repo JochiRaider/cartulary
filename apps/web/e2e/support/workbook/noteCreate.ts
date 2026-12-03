@@ -19,6 +19,7 @@ import { createIncident } from "../incidents/fixtures";
 import { responseBarrier } from "../runtime/cleanup";
 import { uniqueIncidentKey, uniqueTxn } from "../runtime/fixtureIdentity";
 import { installOwnedRoute } from "../transport/requestInterception";
+import { expectCommandNamesItsOpening } from "./commandNaming";
 import { createViewRow, type SuppliedSourceFixture } from "./query";
 import { openRecoveryItem, recoveryEntry } from "./recovery";
 import {
@@ -73,8 +74,12 @@ export async function openNoteFixture(
   );
   await action.focus();
   await action.press("Enter");
-  const form = page.getByRole("region", { name: "Create Note", exact: true });
+  const form = page.getByRole("region", {
+    name: "New linked note",
+    exact: true,
+  });
   await expect(form).toBeVisible();
+  await expectCommandNamesItsOpening(page, view, "create_related.note");
   return { incident, source, view, form, action };
 }
 

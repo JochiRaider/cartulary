@@ -256,11 +256,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-handoff-authoring-linux.png",
-      "sha256": "3761ccf64b5c0785f0eaf992bc788d0dde476b3cb286d1dd06ae3368c2ed771d"
+      "sha256": "7e6a73809d5d2ae52fc2ae73fcecf984c826f9f3e1f50fe49bd49e31b29b64af"
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-lesson-authoring-linux.png",
-      "sha256": "b2c4c936df65059c0b234a85d7c5e3f2d37f98058bda06bd209a10848802fc60"
+      "sha256": "c550df2308d87f6e564f75e562cd981ba4b47f042b4678a92fdea64c4397d25c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-recovery-linux.png",
@@ -276,7 +276,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-status-review-authoring-linux.png",
-      "sha256": "8ae7047345f56873764fc49cf55241aeb6a7e37c6171e854ac0a7515561a8117"
+      "sha256": "82007e938513ef847f86f121bf67c20b0a48c34b343aca93e8588ac15abf0168"
     },
     {
       "path": "apps/web/e2e/visual-goldens/decision-supersession-accepted-linux.png",
@@ -520,11 +520,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/linked-note-authoring-linux.png",
-      "sha256": "18c8f4d7b578dc5980cbc08ab31a7233143a2d602f2f4f5f1355a16b2eadf7f0"
+      "sha256": "e907ff4a95c711ee7f481c4ac1bc6a67fd2696cc6e3e96f8e521b7f53d845865"
     },
     {
       "path": "apps/web/e2e/visual-goldens/linked-note-authoring-narrow-linux.png",
-      "sha256": "bd9179b7f09fbb2821531a785d690c8d5ca84b4f9676c46188d60f15eb399d01"
+      "sha256": "a49d4c54a11108d3b7e5e12902f632fe94e0cff8bddaffcaca10e5eb5deca808"
     },
     {
       "path": "apps/web/e2e/visual-goldens/linked-note-recovery-linux.png",
@@ -884,7 +884,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-actions-linux.png",
-      "sha256": "f468d879eda807ab4c7f92a7d4fc230533dc39ee36d596a1bb0e4d33c624f182"
+      "sha256": "b182cc72a5eb6b73b9ae7a87bbfc80e5b86f24db4ce489e8b387a585e6d8f6ce"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-destructive-confirmation-linux.png",
@@ -896,15 +896,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-history-linux.png",
-      "sha256": "3f95a0a1f6cd81c09087308ebd12de1629f362c39be0ee5b84b72c3558d2f358"
+      "sha256": "0fd4e764694b14efe6ab35d793dfe1911c8b99f15d3adcca2b5089a98cf4ad2b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-narrow-technical-details-linux.png",
-      "sha256": "2024dd29fc12eb63a05ba3884e23116227798608a9619ca9aac79f8b0d33b91b"
+      "sha256": "78a97d45539e1ad723a52c29d51efe12b9dc571ada047e857a5d596113378f1f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-public-error-linux.png",
-      "sha256": "1bfb37068f5722dd785ca8a0230eaf3b50c7691774dd3339ea8a41507cbf01ed"
+      "sha256": "871c61e24cc4c1c65b2b7ce5a9629b986fc5d51d50e521f282640102a6e4d12d"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-relationships-linux.png",
@@ -916,7 +916,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-rollback-preview-linux.png",
-      "sha256": "2dd2f64cb53bf2e2bbdc8d900a2e2bb75661db692254c4405beb464821c05054"
+      "sha256": "12ec2eb681ce6eb2a68843bdc38c3c43ec7e8ba08f77a46b240d7536ccda88a3"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-preferences-comfortable-linux.png",

@@ -1734,7 +1734,7 @@ describe("WorkbookShell surface selection", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
       target: { value: "Acknowledged Note" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create Note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create note" }));
     await screen.findByText(/Note created, but views need refresh/);
     expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Saved");
     expect(screen.getByRole("button", { name: "Recovery (1)" })).toBeTruthy();

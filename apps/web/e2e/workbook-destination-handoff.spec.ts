@@ -339,6 +339,278 @@ test("An inspector pivot shows only the records related to the selected host and
   expect(writes).toEqual([]);
 });
 
+async function seedAssessedHost(page: Page, name: string) {
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("CONNECT"),
+    "Inspector connections",
+  );
+  const host = await createViewRow(page, incidentId, hostsViewSchemaId, {
+    client_txn_id: uniqueTxn("connect-host"),
+    "host.display_name": name,
+  });
+  const assessment = await createViewRow(
+    page,
+    incidentId,
+    assessmentsViewSchemaId,
+    {
+      client_txn_id: uniqueTxn("connect-assessment"),
+      "assessment.subject_ref": host.record_id,
+      "assessment.subject_type": "host",
+      "assessment.assessment_state": "unknown",
+      "assessment.rationale": "Connected assessment",
+    },
+  );
+  return { incidentId, host, assessment };
+}
+
+const inspectorOf = (page: Page, recordId: string) =>
+  page.locator(
+    `aside[data-inspector-state="ready"][data-record-id="${recordId}"]`,
+  );
+
+test("A related record opens on its own surface from an inspector reference and Return restores the inspected record.", async ({
+  page,
+}) => {
+  const { incidentId, host, assessment } = await seedAssessedHost(
+    page,
+    "WS-OPEN-01",
+  );
+  const assessmentField = requireViewContract(assessmentsViewSchemaId)
+    .defaultVisibleFields[0];
+  const hostField =
+    requireViewContract(hostsViewSchemaId).defaultVisibleFields[0];
+  if (!assessmentField || !hostField) throw new Error("Missing visible field");
+  await page.goto(
+    `/?incident_id=${incidentId}&view_schema_id=${assessmentsViewSchemaId}`,
+  );
+  await expect(
+    page.getByTestId(gridShellTestId(assessmentsViewSchemaId)),
+  ).toBeVisible();
+  await openGenericInspectorForRecord(
+    page,
+    assessmentsViewSchemaId,
+    assessment.record_id,
+  );
+  const writes = observeWrites(page);
+  const locates: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/locate"))
+      locates.push(request.url());
+  });
+
+  // The subject reference supplies its own surface: one Open control names
+  // it, no surface chooser appears, and nothing is read before activation.
+  const inspector = inspectorOf(page, assessment.record_id);
+  const open = inspector.getByRole("button", {
+    name: "Open WS-OPEN-01 in Hosts",
+    exact: true,
+  });
+  await expect(open).toHaveCount(1);
+  await expect(inspector.locator("select")).toHaveCount(0);
+  expect(locates).toEqual([]);
+  await open.click();
+  await expect(
+    page.getByTestId(gridShellTestId(hostsViewSchemaId)),
+  ).toBeVisible();
+  await expect(cell(page, host.record_id, hostField)).toBeFocused();
+
+  // One Return origin: Return restores the assessment that was inspected.
+  await returnToOrigin(page);
+  await expect(
+    page.getByTestId(gridShellTestId(assessmentsViewSchemaId)),
+  ).toBeVisible();
+  await expect(cell(page, assessment.record_id, assessmentField)).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Return", exact: true }),
+  ).toBeDisabled();
+
+  // Open and inspect adds the Record destination for the related record.
+  await openGenericInspectorForRecord(
+    page,
+    assessmentsViewSchemaId,
+    assessment.record_id,
+  );
+  await inspectorOf(page, assessment.record_id)
+    .getByRole("button", {
+      name: "Open and inspect WS-OPEN-01 in Hosts",
+      exact: true,
+    })
+    .click();
+  await expect(inspectorOf(page, host.record_id)).toBeVisible();
+  await expect(inspectorOf(page, host.record_id)).toContainText("WS-OPEN-01");
+  expect(writes).toEqual([]);
+});
+
+test("A pivot from the inspector overlay closes it, is announced once, and states its scope.", async ({
+  page,
+}) => {
+  const { incidentId, host, assessment } = await seedAssessedHost(
+    page,
+    "WS-OVERLAY-01",
+  );
+  const assessmentField = requireViewContract(assessmentsViewSchemaId)
+    .defaultVisibleFields[0];
+  if (!assessmentField) throw new Error("Missing visible field");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(
+    `/?incident_id=${incidentId}&view_schema_id=${hostsViewSchemaId}`,
+  );
+  await expect(
+    page.getByTestId(gridShellTestId(hostsViewSchemaId)),
+  ).toBeVisible();
+  await openGenericInspectorForRecord(page, hostsViewSchemaId, host.record_id);
+  const frame = (viewSchemaId: string) =>
+    page.locator(
+      `[data-inspector-layout][data-workbook-view-schema-id="${viewSchemaId}"]`,
+    );
+  // At this width Record is an overlay over the grid, not an adjacent dock.
+  await expect(frame(hostsViewSchemaId)).toHaveAttribute(
+    "data-inspector-layout",
+    /overlay$/,
+  );
+  await page
+    .getByTestId(
+      workbookInspectorFeatureActionTestId(
+        hostsViewSchemaId,
+        "surface_pivot.assessments",
+      ),
+    )
+    .click();
+
+  // The overlay closed before the destination took over, and focus is on
+  // the destination's first eligible target.
+  await expect(
+    page.getByTestId(gridShellTestId(assessmentsViewSchemaId)),
+  ).toBeVisible();
+  await expect(frame(assessmentsViewSchemaId)).toHaveAttribute(
+    "data-inspector-layout",
+    "closed",
+  );
+  await expect(inspectorOf(page, host.record_id)).toHaveCount(0);
+  await expect(
+    page.getByTestId(rowCellTestId(assessment.record_id, assessmentField)),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (shell) =>
+          !!document.activeElement &&
+          document.activeElement !== document.body &&
+          !!document
+            .querySelector(`[data-testid="${shell}"]`)
+            ?.contains(document.activeElement),
+        gridShellTestId(assessmentsViewSchemaId),
+      ),
+    )
+    .toBe(true);
+
+  // One polite announcement names the destination and the applied filter.
+  const title = requireViewContract(assessmentsViewSchemaId).title;
+  await expect(
+    page.getByRole("status", { name: "Navigation updates", exact: true }),
+  ).toHaveText(`${title} opened. Filter: Related to WS-OVERLAY-01.`);
+
+  // The filter states that it lists related records, not one relationship.
+  await page
+    .getByRole("button", { name: /^Filters, 1 active filters/ })
+    .click();
+  await expect(page.locator("[data-query-entry-scope-note]")).toHaveText(
+    "Shows related records, not a complete inventory of one relationship.",
+  );
+});
+
+test("Inspector connections keep their group order and reachable controls at 320 pixels and with text spacing.", async ({
+  page,
+}) => {
+  const { incidentId, host, assessment } = await seedAssessedHost(
+    page,
+    "WS-NARROW-01",
+  );
+  const narrow = { width: 320, height: 720 };
+  const groupOrder = [
+    "change_state",
+    "create_related",
+    "show_related",
+    "open_in",
+  ];
+  // Every control sits inside the viewport: nothing is clipped or pushed off.
+  const expectWithinViewport = async (controls: Locator) => {
+    const count = await controls.count();
+    expect(count).toBeGreaterThan(0);
+    for (let index = 0; index < count; index++) {
+      const control = controls.nth(index);
+      await control.scrollIntoViewIfNeeded();
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      if (!box) throw new Error("Control has no layout box");
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(narrow.width + 0.5);
+    }
+  };
+  const textSpacing = `
+    aside[data-inspector-state] * {
+      letter-spacing: 0.12em !important;
+      line-height: 1.5 !important;
+      word-spacing: 0.16em !important;
+    }
+    aside[data-inspector-state] p { margin-block-end: 2em !important; }
+  `;
+
+  // Workflow groups of a host: declared order, each named by its heading.
+  await page.goto(
+    `/?incident_id=${incidentId}&view_schema_id=${hostsViewSchemaId}`,
+  );
+  await expect(
+    page.getByTestId(gridShellTestId(hostsViewSchemaId)),
+  ).toBeVisible();
+  await openGenericInspectorForRecord(page, hostsViewSchemaId, host.record_id);
+  await page.setViewportSize(narrow);
+  const hostInspector = inspectorOf(page, host.record_id);
+  await expect(hostInspector).toBeVisible();
+  const groups = hostInspector.locator("[data-inspector-workflow-group]");
+  const checkGroups = async () => {
+    const keys = await groups.evaluateAll((elements) =>
+      elements.map((element) =>
+        element.getAttribute("data-inspector-workflow-group"),
+      ),
+    );
+    expect(keys.length).toBeGreaterThanOrEqual(2);
+    expect(keys).toEqual(groupOrder.filter((key) => keys.includes(key)));
+    // Two or more groups: each carries its heading.
+    await expect(groups.locator("h4")).toHaveCount(keys.length);
+    await expectWithinViewport(groups.getByRole("button"));
+  };
+  await checkGroups();
+  const spacing = await page.addStyleTag({ content: textSpacing });
+  await checkGroups();
+  await spacing.evaluate((element) => element.parentNode?.removeChild(element));
+
+  // The Open controls of a related record, on an assessment.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(
+    `/?incident_id=${incidentId}&view_schema_id=${assessmentsViewSchemaId}`,
+  );
+  await expect(
+    page.getByTestId(gridShellTestId(assessmentsViewSchemaId)),
+  ).toBeVisible();
+  await openGenericInspectorForRecord(
+    page,
+    assessmentsViewSchemaId,
+    assessment.record_id,
+  );
+  await page.setViewportSize(narrow);
+  const assessmentInspector = inspectorOf(page, assessment.record_id);
+  await expect(assessmentInspector).toBeVisible();
+  const openControls = assessmentInspector.getByRole("button", {
+    name: /^Open (and inspect )?WS-NARROW-01 in Hosts$/,
+  });
+  await expect(openControls).toHaveCount(2);
+  await expectWithinViewport(openControls);
+  await page.addStyleTag({ content: textSpacing });
+  await expectWithinViewport(openControls);
+});
+
 test("Record handoff falls back through hidden fields to the root and retains unsubmitted work.", async ({
   page,
 }) => {

@@ -24,7 +24,10 @@ import {
 import { useWorkbookWorkbench } from "../../navigation/WorkbookWorkbenchContext";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 import { WorkbookInspectorActionButton } from "./WorkbookInspectorActions";
-import { WorkbookInspectorCommandSubject } from "./WorkbookInspectorCommandSubject";
+import {
+  WorkbookInspectorCommandSubject,
+  WorkbookInspectorSectionReveal,
+} from "./WorkbookInspectorCommandSubject";
 import {
   WorkbookInspectorCompactMetadata,
   WorkbookInspectorTechnicalDetails,
@@ -177,6 +180,14 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
   const chooseDeliberately: typeof choose = (section, destination) => {
     props.onDeliberateNavigation?.();
     choose(section, destination);
+  };
+  // A command whose owner lives inside a section goes to that section the
+  // way the section navigation does.
+  const revealSection = (panelId: InspectorPanel["panelId"]) => {
+    const section = sections.find((item) => item.panel.panelId === panelId);
+    if (!section) return false;
+    chooseDeliberately(section);
+    return true;
   };
   return (
     <WorkbookInspectorCommandSubject value={subject}>
@@ -457,20 +468,22 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
               ))}
             </section>
           ) : null}
-          {sections.map((section) => (
-            <WorkbookInspectorPanelSection
-              key={section.panel.panelId}
-              panel={section.panel}
-              viewSchemaId={config.viewSchemaId}
-              onFocus={() => remember(section.panel.panelId)}
-              elementRef={(element) => {
-                registerSection(section.panel.panelId, element);
-                section.elementRef?.(element);
-              }}
-            >
-              {section.content}
-            </WorkbookInspectorPanelSection>
-          ))}
+          <WorkbookInspectorSectionReveal value={revealSection}>
+            {sections.map((section) => (
+              <WorkbookInspectorPanelSection
+                key={section.panel.panelId}
+                panel={section.panel}
+                viewSchemaId={config.viewSchemaId}
+                onFocus={() => remember(section.panel.panelId)}
+                elementRef={(element) => {
+                  registerSection(section.panel.panelId, element);
+                  section.elementRef?.(element);
+                }}
+              >
+                {section.content}
+              </WorkbookInspectorPanelSection>
+            ))}
+          </WorkbookInspectorSectionReveal>
           {mode === "saved" ? props.feedback : null}
           {subject === null ? null : (
             <section

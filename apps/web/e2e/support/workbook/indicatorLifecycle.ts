@@ -14,6 +14,7 @@ import { apiBase } from "../runtime/configuration";
 import { uniqueIncidentKey, uniqueTxn } from "../runtime/fixtureIdentity";
 import { publicHttpOperation } from "../transport/publicHttpOperationClient";
 import { atJsonOrigin } from "../transport/publicJsonClient";
+import { expectCommandNamesItsOpening } from "./commandNaming";
 import { createViewRow } from "./query";
 import { activateCommittedGridCell } from "./rowMutations";
 export async function createLifecycleFixture(page: Page) {
@@ -64,6 +65,11 @@ export async function openLifecycleEditor(
   await action.press("Enter");
   const editor = page.getByTestId(indicatorLifecycleTestId("editor"));
   await expect(editor).toBeVisible();
+  await expectCommandNamesItsOpening(
+    page,
+    indicatorsViewSchemaId,
+    "indicator.lifecycle.manage",
+  );
   return editor;
 }
 export async function listLifecycleIntervals(page: Page, recordId: string) {

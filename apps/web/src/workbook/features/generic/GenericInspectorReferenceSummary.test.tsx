@@ -39,7 +39,11 @@ describe("Generic inspector reference summary", () => {
       <GenericInspectorReferenceSummary
         contract={contract}
         row={row({
-          "evidence.collector_party_id": { value: "Accepted collector" },
+          "evidence.collector_party_id": {
+            value: "00000000-0000-4000-8000-0000000000c7",
+            display_text: "Accepted collector",
+            view_schema_id: "cartulary.view.parties.v1",
+          },
           "evidence.source_party_id": { value: null },
           "evidence.owner_user_id": { value: null },
         })}
@@ -57,6 +61,8 @@ describe("Generic inspector reference summary", () => {
         .map((definition) => definition.textContent),
     ).toEqual([
       "Accepted collector",
+      // The Open control's cell, empty here: no workbench is attached.
+      "",
       "Edit Collector Party",
       "None",
       "Edit Source Party",
@@ -204,11 +210,11 @@ describe("Generic inspector reference summary", () => {
                   },
                   // No surface: the record is unavailable to open.
                   { display_text: "Gone task", linked_record_id: gone },
-                  // A surface the field does not admit is never trusted.
+                  // A surface this client holds no contract for is never trusted.
                   {
                     display_text: "Wrong surface",
                     linked_record_id: foreign,
-                    view_schema_id: "cartulary.view.hosts.v1",
+                    view_schema_id: "cartulary.view.unknown.v1",
                   },
                 ],
               },
@@ -234,6 +240,7 @@ describe("Generic inspector reference summary", () => {
         recordId: task,
       },
       false,
+      undefined,
     );
     fireEvent.click(
       screen.getByRole("button", {
@@ -249,6 +256,7 @@ describe("Generic inspector reference summary", () => {
         recordId: task,
       },
       true,
+      undefined,
     );
     expect(open).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Gone task: unavailable")).toBeTruthy();

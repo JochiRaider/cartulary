@@ -2,10 +2,15 @@ import { fixtureDigest, readPerformanceContract, validateLargeGridTraffic } from
 import validateMeasurementPolicy from "../../contract/generated/schema-validators/validateCartularyMeasurementPolicy.cjs";
 import validatePerformanceLargeGridContract from "../../contract/generated/schema-validators/validateCartularyPerformanceLargeGridContract.cjs";
 
-const profileID = "timeline_large_grid_snapshot_v2";
+// The interactive predicates run on the default large grid and, with every
+// profile claimed, on the large grid of the Import snapshot.
+const profileIDs = new Set([
+  "timeline_large_grid_snapshot_v2",
+  "timeline_large_grid_import_snapshot_v1",
+]);
 
 export function validateInteractiveMeasurementObservation(root, profile, observation, contractPath, validateContract) {
-  if (profile.fixture_profile_id !== profileID) {
+  if (!profileIDs.has(profile.fixture_profile_id)) {
     throw new Error("Interactive observation adapter received another fixture profile");
   }
   const contract = readPerformanceContract(

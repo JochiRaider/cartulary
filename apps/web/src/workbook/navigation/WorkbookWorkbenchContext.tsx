@@ -16,7 +16,16 @@ export type WorkbookInspectValue = {
   readonly fieldKey: string;
 };
 export type WorkbookNavigationActions = {
-  readonly open: (target: WorkbookNavigationTarget, inspect?: boolean) => void;
+  /**
+   * Open one destination. Navigation that starts in the Record destination
+   * names its selected record, which anchors the Return origin when the grid
+   * holds no active cell.
+   */
+  readonly open: (
+    target: WorkbookNavigationTarget,
+    inspect?: boolean,
+    selectedRecordId?: string,
+  ) => void;
   /**
    * Open a base surface under one seeded working query (Core 03 REQ-03-319).
    * The selected record it starts from anchors the Return origin, and names
@@ -30,9 +39,14 @@ export type WorkbookNavigationActions = {
   /**
    * Run a hand-off whose destination leaves the surface in place, and push
    * one Return origin when it opened (Core 03 REQ-03-321). The selected
-   * record it starts from anchors that origin.
+   * record it starts from anchors that origin, and with the destination's
+   * name it words the one announcement of the hand-off.
    */
-  readonly handOff: (open: () => boolean, selectedRecordId?: string) => void;
+  readonly handOff: (
+    open: () => boolean,
+    selected?: { readonly recordId: string; readonly label: string },
+    destinationLabel?: string,
+  ) => void;
 };
 export type WorkbookWorkbench = WorkbookNavigationActions & {
   readonly navigationReady: boolean;
@@ -57,6 +71,11 @@ export type WorkbookWorkbench = WorkbookNavigationActions & {
   ) => () => void;
   readonly pinViewLabel: "Pin view" | "Pin base surface";
   readonly cancelNavigation: () => void;
+  /**
+   * Names the destination and applied filter of the last successful pivot or
+   * hand-off, for one polite announcement. Null once other navigation starts.
+   */
+  readonly arrival: string | null;
   readonly message: string | null;
   readonly retry: (() => void) | null;
   readonly openBase: (() => void) | null;

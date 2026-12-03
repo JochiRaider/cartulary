@@ -4,8 +4,10 @@ import { scrollGridTargetIntoView } from "@cartulary/test-utils/grid";
 import {
   type CartularyAc043PredicateId,
   type CartularyAc044PredicateId,
+  type CartularyAc627PredicateId,
   cartularyAc043PerformanceContract,
   cartularyAc044PerformanceContract,
+  cartularyAc627PerformanceContract,
   cartularyInteractiveP95MeasurementPolicy,
   cartularyLargeGridFixture,
   dataTestIdSelector,
@@ -48,15 +50,57 @@ export type MeasurementSample = {
 type CommittedRowSummaryMatch = { recordId: string; rowVersion: number };
 const workbookTimingMarkPrefix = "cartulary.workbook.";
 const fixtureProfileId = "timeline_large_grid_snapshot_v2";
+/** The large grid of the runtime that claims every profile (Core 04 AC-627). */
+export const recordOpenFixtureProfileId =
+  "timeline_large_grid_import_snapshot_v1";
 
-export function performancePredicate(predicateId: CartularyAc043PredicateId) {
-  const predicate = cartularyAc043PerformanceContract.predicates.find(
-    (candidate) => candidate.predicateId === predicateId,
-  );
-  if (predicate === undefined) {
-    throw new Error(`unknown AC-043 performance predicate ${predicateId}`);
+/** An interaction predicate, measured with Record closed or open. */
+export type InteractionPredicateId =
+  | CartularyAc043PredicateId
+  | CartularyAc627PredicateId;
+export type TypingAckPredicateId = Extract<
+  InteractionPredicateId,
+  "perf.typing_ack.v1" | "perf.typing_ack.record_open.v1"
+>;
+export type BlankRowCreatePredicateId = Extract<
+  InteractionPredicateId,
+  | "perf.timeline_blank_row_create.v1"
+  | "perf.timeline_blank_row_create.record_open.v1"
+>;
+
+const interactionContracts = [
+  {
+    contract: cartularyAc043PerformanceContract,
+    fixtureProfileId,
+  },
+  {
+    contract: cartularyAc627PerformanceContract,
+    fixtureProfileId: recordOpenFixtureProfileId,
+  },
+] as const;
+
+/** The owning contract, fixture profile and declaration of one predicate. */
+function interactionPredicate(predicateId: string) {
+  for (const { contract, fixtureProfileId: profile } of interactionContracts) {
+    const predicate = contract.predicates.find(
+      (candidate) => candidate.predicateId === predicateId,
+    );
+    if (predicate !== undefined)
+      return {
+        predicate,
+        criterionId: contract.criterionId,
+        fixtureProfileId: profile,
+      };
   }
-  return predicate;
+  return null;
+}
+
+export function performancePredicate(predicateId: InteractionPredicateId) {
+  const owned = interactionPredicate(predicateId);
+  if (owned === null) {
+    throw new Error(`unknown interaction performance predicate ${predicateId}`);
+  }
+  return owned.predicate;
 }
 
 export function ac043FixtureDigest() {
@@ -113,9 +157,11 @@ export async function measureFocusEdit(
 
 export async function measureTypingAck(
   page: Page,
-  options: { recordId: string },
+  options: { recordId: string; predicateId?: TypingAckPredicateId },
 ): Promise<MeasurementSample> {
-  const predicate = performancePredicate("perf.typing_ack.v1");
+  const predicate = performancePredicate(
+    options.predicateId ?? "perf.typing_ack.v1",
+  );
   const testId = timelineScalarEditorTestId({
     fieldKey: predicate.fieldKey,
     recordId: options.recordId,
@@ -140,10 +186,11 @@ export async function measureTypingAck(
 export async function measureBlankRowCreate(
   page: Page,
   expectedSummary: string,
+  predicateId: BlankRowCreatePredicateId = "perf.timeline_blank_row_create.v1",
 ): Promise<
   MeasurementSample & { status: number; window: BlankRowSampleWindow }
 > {
-  const predicate = performancePredicate("perf.timeline_blank_row_create.v1");
+  const predicate = performancePredicate(predicateId);
   const draftSummary = page.getByTestId(draftCellTestId(predicate.fieldKey));
   await draftSummary.focus({ timeout: 5_000 });
   await resetWorkbookClientTiming(page);
@@ -216,26 +263,27 @@ export async function attachMeasurementObservation(
   options: {
     failureReason?: string;
     fixtureDigest: string;
-    predicateId: CartularyAc043PredicateId | CartularyAc044PredicateId;
+    predicateId: InteractionPredicateId | CartularyAc044PredicateId;
     samples: MeasurementSample[];
   },
 ) {
-  const interaction = cartularyAc043PerformanceContract.predicates.find(
-    (candidate) => candidate.predicateId === options.predicateId,
-  );
+  const interaction = interactionPredicate(options.predicateId);
   const viewChange = cartularyAc044PerformanceContract.predicates.find(
     (candidate) => candidate.predicate_id === options.predicateId,
   );
   const predicate =
-    interaction ??
+    interaction?.predicate ??
     (viewChange && {
       predicateId: viewChange.predicate_id,
       thresholdMs: viewChange.threshold_ms,
     });
   if (!predicate) throw new Error("Unknown interactive measurement predicate");
   const criterionId = interaction
-    ? cartularyAc043PerformanceContract.criterionId
+    ? interaction.criterionId
     : cartularyAc044PerformanceContract.criterion_id;
+  // The observation names the fixture profile its predicate is bound to.
+  const observedFixtureProfileId =
+    interaction?.fixtureProfileId ?? fixtureProfileId;
   const measured = options.samples.slice(
     interactiveMeasurementSamplePolicy.warmupPasses,
   );
@@ -274,7 +322,7 @@ export async function attachMeasurementObservation(
   const measuredSamples = Math.max(0, options.samples.length - warmupSamples);
   const observation = {
     schema_id: "cartulary.frontend_measurement_observation.v4",
-    fixture_profile_id: fixtureProfileId,
+    fixture_profile_id: observedFixtureProfileId,
     criterion_id: criterionId,
     predicate_id: predicate.predicateId,
     fixture_id: cartularyLargeGridFixture.fixtureId,

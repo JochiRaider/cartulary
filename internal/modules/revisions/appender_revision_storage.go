@@ -123,6 +123,24 @@ func canonicalRevisionConflictFacts(input []RevisionConflictFact) ([]RevisionCon
 		if index > 0 && facts[index-1].FieldKey == fact.FieldKey {
 			return nil, fmt.Errorf("field key %q is duplicated", fact.FieldKey)
 		}
+		facts[index].BeforeValue = conflictFactCell(fact.BeforeValue)
+		facts[index].AfterValue = conflictFactCell(fact.AfterValue)
 	}
 	return facts, nil
+}
+
+// conflictFactCell keeps the one cell member a conflict compares. A cell may
+// also carry the label and base surface of a record it references; those
+// describe another record, are read fresh with every row, and are never
+// stored, so a stored fact cannot reveal a target that has since gone.
+func conflictFactCell(value any) any {
+	cell, ok := value.(map[string]any)
+	if !ok {
+		return value
+	}
+	stored, present := cell["value"]
+	if !present || len(cell) == 1 {
+		return value
+	}
+	return map[string]any{"value": stored}
 }

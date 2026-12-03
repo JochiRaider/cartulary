@@ -61,7 +61,7 @@ export function validateViewChangeCapabilities(contract, viewSchema) {
   }
 }
 
-export function loadPerformanceContracts({ performancePath, policyPath, pastePath, fixturePath, viewChangePath, viewSchemaPath, presencePath, historyPath, anchorPath, importDiscoveryPath, importApplyPath, reportingProgressPath, evidenceVerificationPath, evidenceInspectorPath, referencePackProgressPath }) {
+export function loadPerformanceContracts({ performancePath, recordOpenPath, policyPath, pastePath, fixturePath, viewChangePath, viewSchemaPath, presencePath, historyPath, anchorPath, importDiscoveryPath, importApplyPath, reportingProgressPath, evidenceVerificationPath, evidenceInspectorPath, referencePackProgressPath }) {
   const evidenceVerification = loadJSON(evidenceVerificationPath, validatePerformanceEvidenceVerificationContract);
   const evidenceInspector = loadJSON(evidenceInspectorPath, validatePerformanceEvidenceInspectorContract);
   if (evidenceVerification.value.fixture_contract_id !== evidenceInspector.value.contract_id || evidenceVerification.value.workload.object_bytes !== evidenceInspector.value.fixture.linked_object_bytes || evidenceVerification.value.workload.preview_preflight_records !== evidenceInspector.value.fixture.linked_evidence_count) throw new Error("Evidence verification fixture binding differs from its owner");
@@ -70,6 +70,8 @@ export function loadPerformanceContracts({ performancePath, policyPath, pastePat
   const importDiscovery = loadJSON(importDiscoveryPath, validatePerformanceImportDiscoveryContract);
   const importApply = loadJSON(importApplyPath, validatePerformanceImportApplyContract);
   const performance = loadJSON(performancePath, validatePerformanceInteractionContract);
+  // The same interaction predicates, measured with Record open (Core 04 AC-627).
+  const recordOpen = loadJSON(recordOpenPath, validatePerformanceInteractionContract);
   const policy = loadJSON(policyPath, validateMeasurementPolicy);
   const presence = loadJSON(presencePath, validatePerformancePresenceContract);
   const anchor = loadJSON(anchorPath, validatePerformanceAnchorTraceContract);
@@ -91,6 +93,31 @@ export function loadPerformanceContracts({ performancePath, policyPath, pastePat
     throw new Error(
       `${performancePath}.measurement_policy_id does not match ${policyPath}.policy_id`,
     );
+  }
+  if (
+    recordOpen.value.measurement_policy_id !== policy.value.policy_id ||
+    recordOpen.value.fixture_contract_id !== fixture.value.contract_id
+  ) {
+    throw new Error(
+      `${recordOpenPath} does not match the interactive policy or the shared large-grid owner`,
+    );
+  }
+  // Each Record-open predicate keeps the marks and threshold of its base.
+  for (const predicate of recordOpen.value.predicates) {
+    const base = performance.value.predicates.find(
+      (candidate) => `${candidate.predicate_id.slice(0, -3)}.record_open.v1` === predicate.predicate_id,
+    );
+    if (
+      base === undefined ||
+      base.start_mark !== predicate.start_mark ||
+      base.stop_mark !== predicate.stop_mark ||
+      base.threshold_ms !== predicate.threshold_ms ||
+      base.initiating_key !== predicate.initiating_key
+    ) {
+      throw new Error(
+        `${recordOpenPath}.${predicate.predicate_id} differs from its base predicate`,
+      );
+    }
   }
   const predicateIDs = performance.value.predicates.map(
     (predicate) => predicate.predicate_id,
@@ -115,8 +142,10 @@ export function loadPerformanceContracts({ performancePath, policyPath, pastePat
       .update(reportingProgress.bytes)
       .update(evidenceVerification.bytes)
       .update(evidenceInspector.bytes)
+      .update(recordOpen.bytes)
       .digest("hex"),
     performance: performance.value,
+    recordOpen: recordOpen.value,
     viewChange: viewChange.value,
     presence: presence.value,
     history: history.value,
@@ -149,12 +178,12 @@ export function renderPerformanceContractsTypeScript(document) {
     backgroundUpdatesPerSecond: fixture.background_updates_per_second,
     trafficTraceId: fixture.traffic_trace_id,
   };
-  const performance = {
-    contractId: document.performance.contract_id,
-    criterionId: document.performance.criterion_id,
-    measurementPolicyId: document.performance.measurement_policy_id,
-    fixtureContractId: document.performance.fixture_contract_id,
-    predicates: document.performance.predicates.map((predicate) => ({
+  const interactionContract = (source) => ({
+    contractId: source.contract_id,
+    criterionId: source.criterion_id,
+    measurementPolicyId: source.measurement_policy_id,
+    fixtureContractId: source.fixture_contract_id,
+    predicates: source.predicates.map((predicate) => ({
       predicateId: predicate.predicate_id,
       viewSchemaId: predicate.view_schema_id,
       fieldKey: predicate.field_key,
@@ -165,7 +194,9 @@ export function renderPerformanceContractsTypeScript(document) {
       startState: predicate.start_state,
       stopState: predicate.stop_state,
     })),
-  };
+  });
+  const performance = interactionContract(document.performance);
+  const recordOpen = interactionContract(document.recordOpen);
   const policy = {
     policyId: document.policy.policy_id,
     warmupPasses: document.policy.warmup_passes,
@@ -182,6 +213,7 @@ export function renderPerformanceContractsTypeScript(document) {
     `// Input SHA-256: ${document.inputSha256}`,
     "",
     `export const cartularyAc043PerformanceContract = ${JSON.stringify(performance, null, 2)} as const;`,
+    `export const cartularyAc627PerformanceContract = ${JSON.stringify(recordOpen, null, 2)} as const;`,
     `export const cartularyLargeGridFixture = ${JSON.stringify(sharedFixture, null, 2)} as const;`,
     "",
     `export const cartularyInteractiveP95MeasurementPolicy = ${JSON.stringify(policy, null, 2)} as const;`,
@@ -207,6 +239,7 @@ export function renderPerformanceContractsTypeScript(document) {
     "",
     "export type CartularyAc043Predicate = (typeof cartularyAc043PerformanceContract.predicates)[number];",
     "export type CartularyAc043PredicateId = CartularyAc043Predicate[\"predicateId\"];",
+    "export type CartularyAc627PredicateId = (typeof cartularyAc627PerformanceContract.predicates)[number][\"predicateId\"];",
     "",
   ].join("\n");
 }

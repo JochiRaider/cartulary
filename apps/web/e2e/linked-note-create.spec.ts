@@ -90,7 +90,7 @@ test("Incident revocation conceals retained Note authoring and late atomic accep
     },
   );
   await f.form
-    .getByRole("button", { name: "Create Note", exact: true })
+    .getByRole("button", { name: "Create linked note", exact: true })
     .click();
   await expect.poll(() => committed).toBe(true);
   const memberships = await testActorRequest.get(

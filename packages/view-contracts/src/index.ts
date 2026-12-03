@@ -32,6 +32,7 @@ export type {
 } from "./references.js";
 export {
   getReferenceFieldContract,
+  isRecordReferenceField,
   listReferenceFieldContracts,
 } from "./references.js";
 export { normalizeViewRowPatchV1, normalizeViewRowV1 } from "./rows.js";

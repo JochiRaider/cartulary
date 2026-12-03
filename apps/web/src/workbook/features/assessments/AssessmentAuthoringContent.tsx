@@ -6,6 +6,7 @@ import {
   workbookFormActionsStyle,
 } from "../../components/workbookFormStyles";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { isAssessmentConfidenceBand } from "../../models/assessmentWorkbookModel";
 import { enumValuesFor } from "../../models/genericWorkbookModel";
 import {
@@ -36,6 +37,12 @@ export function AssessmentAuthoringContent({
   readonly start?: string | undefined;
 }) {
   const { draft, isSubmitting } = creation.snapshot;
+  // The commit names what the declared command opens: one authored label.
+  const command = contract.inspectorConfig.featureGroups.find(
+    (feature) => feature.featureGroupKey === "create_related.assessment",
+  );
+  if (!command) throw new Error("Assessments declares no create command");
+  const commit = workbookInspectorCreateCommitLabel(command.label);
   const stateOptions = enumValuesFor(contract, "assessment.assessment_state", [
     "unknown",
     "suspected",
@@ -233,7 +240,7 @@ export function AssessmentAuthoringContent({
           type="button"
           onClick={() => void creation.commands.submit(canCreate)}
         >
-          Create assessment
+          {commit}
         </Button>
         <Button tone="secondary" onClick={creation.commands.cancel}>
           Close draft

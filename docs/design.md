@@ -1,5 +1,5 @@
 ---
-version: 0.7.0
+version: 0.7.1
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -273,7 +273,8 @@ Design contract. `domain.md` governs repository vocabulary interpretation. This 
 External dependency. Core 00 §1.1 records adoption of the 0.6.0 workbench
 revision. Version 0.7.0 adds §12.7A, adopted on 2026-12-02 with the inspector
 connection amendments that the Core 00 adoption ledger records; it changes no
-token, fixture, or machine projection. Typed design projections and rendered/behavioral/accessibility evidence
+token, fixture, or machine projection. Version 0.7.1 adds the command and
+commit naming contract to §12.7, adopted on 2026-12-03 under the same ledger. Typed design projections and rendered/behavioral/accessibility evidence
 were pending downstream implementation at adoption; document adoption establishes
 no pass. Subsequent engineering implementation and routed evidence are recorded in
 `docs/handoffs/ui-ux/workbook-workbench-implementation.md`, without establishing
@@ -2374,6 +2375,15 @@ originating command in the same group, keyed by stable feature identity.
 Outcome descriptions are compact and local; no generic Cancel may imply that
 a dispatched operation or accepted write was undone.
 
+Design contract. A command that opens an authoring or review form names the
+opening, and the form's one primary affirmative action names the commit. The
+two MUST have different accessible names, compared without letter case. A
+command that creates a related record is labelled `New {record kind}`, and its
+form commits with `Create {record kind}`; both come from the one authored
+label. An owner MAY extend the commit text when the action does more than
+create, as in `Create evidence and link`. A feature key has one authored label
+on every surface that carries it.
+
 Design contract. Unfinished work is record-scoped attention, not a combined
 operation/read/draft status. Existing owners contribute stable work identity,
 subject and authority context, category, safe label, original section/region or
@@ -2451,8 +2461,7 @@ Rationale. Validation covers Workflow group order and heading suppression,
 absence of hand-off rows for an unclaimed profile, item `Open` controls at 320
 CSS px and enlarged text, close-before-navigate in the overlay band, the
 query-context wording, and Return restoring the originating record. No
-measured usability claim is implied; the Appendix D formative protocol remains
-the route to one.
+measured usability claim is implied.
 
 ### 12.8 Empty states, messages, and dialogs
 

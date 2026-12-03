@@ -73,6 +73,7 @@ function fixture(
     registerInspectorFocus: () => () => {},
     pinViewLabel,
     cancelNavigation: () => session.cancel(),
+    arrival: null,
     message: null,
     retry: null,
     openBase: null,

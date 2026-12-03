@@ -1,0 +1,31 @@
+{
+  "schema_id": "cartulary.performance_interaction_contract.v2",
+  "contract_id": "cartulary.performance.ac627.v1",
+  "criterion_id": "AC-627",
+  "measurement_policy_id": "cartulary.measurement.interactive_p95.v1",
+  "predicates": [
+    {
+      "predicate_id": "perf.typing_ack.record_open.v1",
+      "view_schema_id": "cartulary.view.timeline.v2",
+      "field_key": "timeline.activity_synopsis_text",
+      "initiating_key": "x",
+      "start_mark": "cartulary.workbook.typing_ack_accepted",
+      "stop_mark": "cartulary.workbook.typing_ack_visible_paint",
+      "threshold_ms": 100,
+      "start_state": "Every profile is claimed and Record is open on Details for the selected record. An existing visible committed Timeline summary editor is active for the selected record, focused, at a collapsed end caret, and not composing.",
+      "stop_state": "The same active editor visibly renders the prior text with one trailing literal x and remains anchored to the same record and field."
+    },
+    {
+      "predicate_id": "perf.timeline_blank_row_create.record_open.v1",
+      "view_schema_id": "cartulary.view.timeline.v2",
+      "field_key": "timeline.activity_synopsis_text",
+      "initiating_key": "Input",
+      "start_mark": "cartulary.workbook.blank_row_commit_accepted",
+      "stop_mark": "cartulary.workbook.blank_row_create_visible_paint",
+      "threshold_ms": 150,
+      "start_state": "Every profile is claimed and Record is open on Details for a committed Timeline record. The default Timeline view has a visible blank row; input supplies the first qualifying non-empty summary value.",
+      "stop_state": "The committed row intersects the visible grid viewport with a stable record ID, positive integer row version, and the entered value rendered."
+    }
+  ],
+  "fixture_contract_id": "cartulary.performance.large_grid.v1"
+}

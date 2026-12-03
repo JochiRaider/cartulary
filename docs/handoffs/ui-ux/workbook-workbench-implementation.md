@@ -206,13 +206,12 @@ cleanup receipts; no private screenshot paths are retained in this handoff.
 | A010–A011 inspector and continuity | PASS: focused navigation tests and fresh rendered record-selection confirmation above |
 | A012–A017 transactions, recovery, editing, conflict, query and authorization | PASS for the routed checks: all initial nonvisual workbook failures have successful corrective reruns; the full original run itself remains failed |
 | A018 evidence | PASS for retained source/evidence behavior and reviewed evidence states in the final visual matrix |
-| A019–A022 accessibility, compound states, virtualization and visuals | PASS for routed keyboard/axe, query-window and compound-state checks plus reviewed final visuals; this is not a whole-application accessibility certification or analyst-study result |
+| A019–A022 accessibility, compound states, virtualization and visuals | PASS for routed keyboard/axe, query-window and compound-state checks plus reviewed final visuals; this is not a whole-application accessibility certification |
 | A023 selectors | PASS: stable surface/record/field identities and 10/10 shared UI verification units |
 | A024 test authority | PASS by dependency/diff audit: no executable checks read Markdown |
 | A025 generated outputs | PASS: generation, drift and generated policy checks above |
 | A026 compatibility | PASS: additive read interface, preserved source ownership, explicit no-migration and rollback decision |
 | A027 handoff | PASS: owner mapping, correction record, exact visual inventory, verification evidence, compatibility/rollback decision and limitations recorded |
 
-The eight-analyst formative study requires human participants and has not been
-conducted. No timed, fixture-sensitive public performance or release-conformance
-claim is made. Deployment and release checks are outside this implementation run.
+No timed, fixture-sensitive public performance or release-conformance claim is
+made. Deployment and release checks are outside this implementation run.

@@ -257,7 +257,7 @@ test("Contextual Task plain candidate clicks retain editable source context thro
       { incidentId: f.incident, source: f.source },
     );
     const form = page.getByRole("region", {
-      name: "Create task request",
+      name: "New task request",
       exact: true,
     });
     const choose = form.getByRole("button", {

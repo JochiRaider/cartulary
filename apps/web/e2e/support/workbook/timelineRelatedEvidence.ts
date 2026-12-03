@@ -18,6 +18,7 @@ import {
   awaitResponseBarrier,
   installOwnedRoute,
 } from "../transport/requestInterception";
+import { expectCommandNamesItsOpening } from "./commandNaming";
 import { createViewRow, type SuppliedSourceFixture } from "./query";
 import { openRecoveryItem, recoveryEntry } from "./recovery";
 import { openTimelineInspector } from "./rowMutations";
@@ -62,10 +63,15 @@ export async function openTimelineEvidenceFixture(
     )
     .click();
   const form = page.getByRole("region", {
-    name: "Create evidence",
+    name: "New evidence",
     exact: true,
   });
   await expect(form).toBeVisible();
+  await expectCommandNamesItsOpening(
+    page,
+    timelineViewSchemaId,
+    "create_related.evidence",
+  );
   await form
     .getByTestId(genericCreateFieldTestId("evidence.collector_party_text"))
     .fill("Response team collection log");

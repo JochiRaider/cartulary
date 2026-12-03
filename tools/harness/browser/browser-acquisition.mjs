@@ -83,6 +83,12 @@ export function readBrowserAcquisition(file, runtime) {
 const objectStoreBinding = ["CARTULARY_S3TEST_ENDPOINT", "CARTULARY_S3TEST_ACCESS_KEY_ID", "CARTULARY_S3TEST_SECRET_ACCESS_KEY",
   "CARTULARY_S3TEST_SECURE", "CARTULARY_S3TEST_PROBE_BUCKET", "CARTULARY_HARNESS_SERVICE_DEPENDENCIES",
   "CARTULARY_TEST_SERVICES_LIFECYCLE_MODE", "CARTULARY_TEST_SERVICES_PERSISTENT_BORROWER"];
+// postgresBinding is the suite's Postgres administration connection. Retiring
+// a performance fixture clone revokes the clone's sessions, proves that no
+// connection remains and drops the clone through it
+// (internal/testutil/performancefixturelifecycle CleanupLease); an ordinary
+// fixture's database goes with its suite and reads none of it.
+const postgresBinding = ["CARTULARY_PGTEST_ADMIN_DSN"];
 
 function resourceFile(file, name) { return path.join(path.dirname(file), name); }
 
@@ -398,7 +404,7 @@ async function settle({ file, runtime, root, environment = {}, producerActive = 
         }
         stage = "browser_data_retirement";
         const result = run(path.join(root, `${workspaceLayout.toolbin}/cartulary-test-services`), ["cleanup-web-e2e", "--metadata-file", metadata, "--process-cleanup", "complete"], {
-          cwd: root, env: childEnvironment(environment, { pass: ["CARTULARY_HARNESS_RUNTIME_BIN", ...objectStoreBinding], set: { ...suiteAttachmentEnvironment({ suiteID: owner.suite_id, callMode: "attach" }),
+          cwd: root, env: childEnvironment(environment, { pass: ["CARTULARY_HARNESS_RUNTIME_BIN", ...objectStoreBinding, ...postgresBinding], set: { ...suiteAttachmentEnvironment({ suiteID: owner.suite_id, callMode: "attach" }),
             ...runContextEnvironment({ resultsDir: resultsRoot, runID: owner.run_id, target: suite.target }),
             ...runtimeHandleEnvironment({ root: owner.runtime_root, leaseID: owner.runtime_lease_id, runID: owner.run_id }) } }),
           timeout: 120000, killSignal: "SIGKILL", stdio: ["ignore", "ignore", "pipe"], maxBuffer: 4096,

@@ -26993,7 +26993,17 @@
       "ViewCell": {
         "additionalProperties": true,
         "properties": {
-          "value": {}
+          "display_text": {
+            "description": "Label of the record a single record-reference field names. Present only with view_schema_id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "value": {},
+          "view_schema_id": {
+            "description": "Base surface of the record a single record-reference field names. Absent when that record is not an active record with a base surface.",
+            "minLength": 1,
+            "type": "string"
+          }
         },
         "required": [
           "value"

@@ -390,7 +390,7 @@ describe("Coordination authoring", () => {
         />
       </>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Create Lesson" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create lesson" }));
     const field = screen.getByLabelText("Summary (required)");
     expect(field.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(field);

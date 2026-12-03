@@ -4,6 +4,7 @@ import * as publicFacade from "./index";
 import {
   getReferenceFieldContract,
   getViewContract,
+  isRecordReferenceField,
   listRecordContextEntries,
   listReferenceFieldContracts,
   listViewContracts,
@@ -19,6 +20,7 @@ describe("view-contracts façade", () => {
     for (const exportedFunction of [
       getReferenceFieldContract,
       getViewContract,
+      isRecordReferenceField,
       listRecordContextEntries,
       listReferenceFieldContracts,
       listViewContracts,
@@ -40,6 +42,7 @@ describe("view-contracts façade", () => {
         "forensicKeywordsViewSchemaId",
         "getReferenceFieldContract",
         "getViewContract",
+        "isRecordReferenceField",
         "handoffViewSchemaId",
         "hostsViewSchemaId",
         "identitiesViewSchemaId",

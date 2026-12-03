@@ -13,6 +13,7 @@ import {
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { NoteSourceControl } from "./NoteSourceControl";
 import { noteCreateView } from "./noteCreateModel";
 import type { WorkbookNoteCreateOwner } from "./WorkbookNoteCreateOwner";
@@ -58,6 +59,14 @@ export function NoteCreateForm({
   };
   if (!state.draft || state.attachment !== attachment) return null;
   const reader = owner.getReader();
+  // A linked note is opened by its declared command; a note created on the
+  // Notes surface has none. Either way the form names its opening and its
+  // primary action names the commit.
+  const command = state.draft.origin.feature;
+  const opening = command ? command.label : "New note";
+  const commit = command
+    ? workbookInspectorCreateCommitLabel(command.label)
+    : "Create note";
   return (
     <section
       ref={root}
@@ -71,7 +80,7 @@ export function NoteCreateForm({
         )
           focused.current = false;
       }}
-      aria-label="Create Note"
+      aria-label={opening}
       style={workbookFormFieldsStyle}
     >
       <p style={workbookFormMessageStyle}>
@@ -82,7 +91,7 @@ export function NoteCreateForm({
         disabled={owner.busy || !owner.canSubmit()}
         style={workbookFormGroupStyle}
       >
-        <legend style={workbookFormHeadingStyle}>Create Note</legend>
+        <legend style={workbookFormHeadingStyle}>{opening}</legend>
         {(
           [
             ["note.title", "Title"],
@@ -166,7 +175,7 @@ export function NoteCreateForm({
           disabled={owner.busy || !owner.canSubmit() || state.needsReview}
           onClick={onSubmit}
         >
-          Create Note
+          {commit}
         </Button>
         <Button
           tone="secondary"

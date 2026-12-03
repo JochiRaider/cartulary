@@ -111,7 +111,7 @@
       {
         "feature_group_key": "details.read",
         "panel_id": "details",
-        "label": "Details Read",
+        "label": "Show details",
         "minimum_incident_role": null,
         "mutates": false,
         "requires_confirmation": false,
@@ -151,7 +151,7 @@
       {
         "feature_group_key": "relationships.read",
         "panel_id": "relationships",
-        "label": "Relationships Read",
+        "label": "Show relationships",
         "minimum_incident_role": null,
         "mutates": false,
         "requires_confirmation": false,
@@ -191,7 +191,7 @@
       {
         "feature_group_key": "indicator.observations.manage",
         "panel_id": "relationships",
-        "label": "Indicator Observations Manage",
+        "label": "Manage indicator observations",
         "minimum_incident_role": "editor",
         "mutates": true,
         "requires_confirmation": false,
@@ -258,7 +258,7 @@
       {
         "feature_group_key": "evidence.read",
         "panel_id": "evidence",
-        "label": "Evidence Read",
+        "label": "Show evidence",
         "minimum_incident_role": null,
         "mutates": false,
         "requires_confirmation": false,
@@ -299,7 +299,7 @@
       {
         "feature_group_key": "history.read",
         "panel_id": "history",
-        "label": "History Read",
+        "label": "Show history",
         "minimum_incident_role": null,
         "mutates": false,
         "requires_confirmation": false,
@@ -317,7 +317,7 @@
       {
         "feature_group_key": "history.rollback",
         "panel_id": "history",
-        "label": "History Rollback",
+        "label": "Roll back a change",
         "minimum_incident_role": "reviewer",
         "mutates": true,
         "requires_confirmation": true,
@@ -340,7 +340,7 @@
       {
         "feature_group_key": "record.delete",
         "panel_id": "history",
-        "label": "Record Delete",
+        "label": "Delete record",
         "minimum_incident_role": "editor",
         "mutates": true,
         "requires_confirmation": true,
@@ -364,7 +364,7 @@
       {
         "feature_group_key": "record.restore",
         "panel_id": "history",
-        "label": "Record Restore",
+        "label": "Restore record",
         "minimum_incident_role": "reviewer",
         "mutates": true,
         "requires_confirmation": true,
@@ -388,7 +388,7 @@
       {
         "feature_group_key": "create_related.task_request",
         "panel_id": "workflow",
-        "label": "Create task request",
+        "label": "New task request",
         "minimum_incident_role": "editor",
         "mutates": true,
         "requires_confirmation": false,
@@ -417,7 +417,7 @@
       {
         "feature_group_key": "create_related.decision",
         "panel_id": "workflow",
-        "label": "Create decision",
+        "label": "New decision",
         "minimum_incident_role": "editor",
         "mutates": true,
         "requires_confirmation": false,

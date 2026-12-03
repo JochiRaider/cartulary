@@ -405,6 +405,8 @@ export function WorkbookNavigationStatus({
   const message = pending
     ? "Opening destination…"
     : (workbench.message ??
+      // A pivot or hand-off names its destination and filter once it arrives.
+      workbench.arrival ??
       (state.outcome === "failed"
         ? "Navigation failed."
         : state.outcome === "cancelled"

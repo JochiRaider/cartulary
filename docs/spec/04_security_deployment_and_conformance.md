@@ -632,8 +632,9 @@ pivots are read operations and are authorized as the ordinary locate and query
 routes. The related-record predicate of Core 01 REQ-01-709 MUST match only
 records the caller may read in the addressed incident, and an operand the caller
 may not read MUST behave exactly as an operand that does not exist. The
-`view_schema_id` member of a related-record item under Core 01 REQ-01-615a is
-served only with an item the caller is already authorized to read. Neither
+`view_schema_id` and `display_text` members of a related-record reference
+under Core 01 REQ-01-615a are served only with a reference the caller is
+already authorized to read. Neither
 operation introduces a record-specific ACL, a `deployment_admin` incident-access
 bypass, or any third-party egress.
 Profiles: base
@@ -1662,6 +1663,8 @@ remains rendered, visible, and anchored on the second frame.
 | `perf.timeline_summary_focus_edit.v1` | `AC-043` | The same exact Timeline summary selection state holds; a single primary pointer click is accepted. | The editor for the same `record_id` and `field_key` is visibly active and focused with a collapsed caret at the rendered text end. | `cartulary.perf.large_grid.v1`; p95 |
 | `perf.typing_ack.v1` | `AC-043` | An existing committed Timeline row is in active edit mode for `timeline.activity_synopsis_text`; the same row remains selected; the editor is focused; the caret is collapsed at the rendered text end; there is no selection and IME composition is inactive; the literal ASCII character `x` is accepted. | The same editor visibly renders the prior text plus one trailing `x` and remains anchored to the same `record_id` and field. Saved/sync state, badges, DOM mutation, network completion, collaboration messages, or `row_version` changes do not satisfy this predicate. | `cartulary.perf.large_grid.v1`; p95 |
 | `perf.timeline_blank_row_create.v1` | `AC-043` | Timeline is loaded in its default state; a visible blank row receives its first qualifying non-empty summary input; automatic create admission is accepted. | The committed row is visibly painted with stable `record_id`, integer `row_version`, and the entered value in the target field. | `cartulary.perf.large_grid.v1`; p95 |
+| `perf.typing_ack.record_open.v1` | `AC-627` | The `perf.typing_ack.v1` start state holds with every profile claimed and Record open on Details for the edited row. | The `perf.typing_ack.v1` stop state. | `cartulary.perf.large_grid.v1`; p95 |
+| `perf.timeline_blank_row_create.record_open.v1` | `AC-627` | The `perf.timeline_blank_row_create.v1` start state holds with every profile claimed and Record open on Details for a committed Timeline row. | The `perf.timeline_blank_row_create.v1` stop state. | `cartulary.perf.large_grid.v1`; p95 |
 | `perf.timeline_sort.first_useful_viewport.v1` | `AC-044` | Default Timeline; the sort workload below is accepted. | The Core 04 first useful viewport is visible. | `cartulary.perf.large_grid.v1`; independent p95 |
 | `perf.timeline_sort.stable_viewport.v1` | `AC-044` | Default Timeline; the sort workload below is accepted. | The Core 04 stable viewport is visible. | `cartulary.perf.large_grid.v1`; independent p95 |
 | `perf.timeline_filter.first_useful_viewport.v1` | `AC-044` | Default Timeline; the filter workload below is accepted. | The Core 04 first useful viewport is visible. | `cartulary.perf.large_grid.v1`; independent p95 |
@@ -3298,7 +3301,7 @@ guarantees.
   - Verifies: REQ-01-709, REQ-04-127a
 - **AC-621**: Every emitted `surface_pivot` binding names a seed target that is filterable on its target schema, and a binding seeded with `record_id` fails validation. For each pivot in the Core 01 §7.4.1A pivot table, activation opens the target base surface with exactly the seeded filter and returns the linked fixture rows and no unrelated row.
   - Verifies: REQ-01-615a, REQ-01-709, REQ-03-319
-- **AC-622**: Related-record opening locates the activated reference on the base surface that the reference itself supplies, with no surface chooser, handles outside-query and unavailable outcomes without disclosing existence, pushes one Return origin, and Return restores the originating record. An item that carries no `view_schema_id` is shown as unavailable and offers no open command. Neither a pivot nor related-record opening submits or discards authoring.
+- **AC-622**: Related-record opening locates the activated reference on the base surface that the reference itself supplies, with no surface chooser, handles outside-query and unavailable outcomes without disclosing existence, pushes one Return origin, and Return restores the originating record. A reference, whether a collection item or the cell of a single record-reference field, that carries no `view_schema_id` is shown as unavailable and offers no open command. A single record-reference cell presents its `display_text` as the primary label and never its identifier. Neither a pivot nor related-record opening submits or discards authoring.
   - Verifies: REQ-01-615a, REQ-03-319, REQ-04-127a
 - **AC-623**: On Evidence and Task Requests, each party-pair key offers `Create party from text`, `Link existing party`, `Clear party link`, `Clear party text`, and `Clear both` for its pair. Each mode changes only the pair's two fields through the ordinary patch route, and `Clear both` requires explicit confirmation. Parties emits no party-pair key. On every surface, an edit submitted from Details is unavailable exactly when `details.update` is absent or disabled, and a role below `editor` is refused by the patch route regardless of client state.
   - Verifies: REQ-03-320
@@ -3308,7 +3311,7 @@ guarantees.
   - Verifies: REQ-01-711, REQ-03-321, REQ-04-171
 - **AC-626**: `committed_sources_for_record` opens the committed-source control filtered to the selected record, shows the owner's empty state for a record with no committed source, pushes one Return origin, and its dismissal leaves query, selection, and scroll unchanged.
   - Verifies: REQ-01-711, REQ-03-321
-- **AC-627**: With every profile claimed and Record open on Details, the `perf.typing_ack.v1` predicate and blank-row creation in the Timeline sheet meet their existing thresholds. Following selection with Record open does not replace grid row objects or close an active grid editor.
+- **AC-627**: With every profile claimed and Record open on Details, `perf.typing_ack.record_open.v1` and `perf.timeline_blank_row_create.record_open.v1` meet the thresholds of `perf.typing_ack.v1` and `perf.timeline_blank_row_create.v1`. Following selection with Record open does not replace grid row objects or close an active grid editor.
   - Verifies: REQ-03-318, REQ-03-321
 - **AC-628**: In `entity.merge`, `timeline.supersede`, and `decision.supersede`, the selected record is respectively the survivor, the superseded row, and the superseded Decision, and no control swaps the roles. The second record is chosen only from the candidate list of Core 03 REQ-03-322, an ineligible candidate cannot be chosen, and the review names both records with their versions. A newer version of either record invalidates the review before submission, and the originally selected record stays selected after success.
   - Verifies: REQ-03-322

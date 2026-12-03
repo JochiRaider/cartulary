@@ -60,7 +60,9 @@ type viewInspectorVocabularies struct {
 }
 
 type viewInspectorFeature struct {
-	FeatureGroupKey       string                 `json:"feature_group_key"`
+	FeatureGroupKey string `json:"feature_group_key"`
+	// Label is the one authored label of the key on every surface.
+	Label                 string                 `json:"label"`
 	PanelID               string                 `json:"panel_id"`
 	MinimumIncidentRole   *string                `json:"minimum_incident_role"`
 	Mutates               bool                   `json:"mutates"`
@@ -79,6 +81,11 @@ type viewInspectorBinding struct {
 	SeedBindings  []any          `json:"seed_bindings"`
 }
 
+const (
+	inspectorCreateRelatedPrefix = "create_related."
+	inspectorCreateLabelPrefix   = "New "
+)
+
 var (
 	viewInspectorRegistryKeys   = stringSet("$schema", "schema_id", "registry_id", "note", "vocabularies", "features", "record_context_entries")
 	viewInspectorEntryKeys      = stringSet("profile_id", "entry_key", "route_family", "source_view_schema_ids", "label", "seed", "destination", "minimum_incident_role", "closed_incident")
@@ -88,7 +95,7 @@ var (
 		"record_context_control_keys",
 	)
 	viewInspectorFeatureKeys = stringSet(
-		"feature_group_key", "panel_id", "minimum_incident_role", "mutates", "requires_confirmation",
+		"feature_group_key", "label", "panel_id", "minimum_incident_role", "mutates", "requires_confirmation",
 		"disabled_when", "success_result_behavior", "failure_result_behavior", "bindings",
 	)
 	viewInspectorBindingKeys = stringSet("view_schema_ids", "route_binding", "seed_bindings")
@@ -261,6 +268,14 @@ func validateViewInspectorRegistry(registry viewInspectorRegistry, label string)
 		seenKeys[key] = struct{}{}
 		if _, ok := prefixes[strings.SplitN(key, ".", 2)[0]]; !ok {
 			return fmt.Errorf("%s.feature_group_key %s uses an undeclared owner prefix", featureLabel, key)
+		}
+		if feature.Label == "" || strings.TrimSpace(feature.Label) != feature.Label {
+			return fmt.Errorf("%s.label is required and carries no surrounding space", featureLabel)
+		}
+		// A command that creates a related record names the opening; the form
+		// it opens derives its commit text from the same label.
+		if strings.HasPrefix(key, inspectorCreateRelatedPrefix) && !strings.HasPrefix(feature.Label, inspectorCreateLabelPrefix) {
+			return fmt.Errorf("%s.label must begin with %q for %s, got %q", featureLabel, inspectorCreateLabelPrefix, key, feature.Label)
 		}
 		if _, ok := panels[feature.PanelID]; !ok {
 			return fmt.Errorf("%s.panel_id references unknown panel %s", featureLabel, feature.PanelID)
@@ -584,8 +599,8 @@ func validateViewSchemasAgainstInspectorRegistry(
 }
 
 // expectedInspectorGroups materializes, in key-table order, the complete
-// feature groups the registry declares for one view. Labels are display hints
-// and stay with the view schema.
+// feature groups the registry declares for one view, each with the one label
+// its key carries.
 func expectedInspectorGroups(registry viewInspectorRegistry, viewSchemaID string) []map[string]any {
 	groups := []map[string]any{}
 	for _, feature := range registry.Features {
@@ -607,6 +622,7 @@ func expectedInspectorGroups(registry viewInspectorRegistry, viewSchemaID string
 			}
 			groups = append(groups, map[string]any{
 				"feature_group_key":       feature.FeatureGroupKey,
+				"label":                   feature.Label,
 				"panel_id":                feature.PanelID,
 				"minimum_incident_role":   role,
 				"mutates":                 feature.Mutates,
@@ -623,7 +639,7 @@ func expectedInspectorGroups(registry viewInspectorRegistry, viewSchemaID string
 }
 
 var inspectorGroupComparedMembers = []string{
-	"panel_id", "minimum_incident_role", "mutates", "requires_confirmation", "route_binding",
+	"label", "panel_id", "minimum_incident_role", "mutates", "requires_confirmation", "route_binding",
 	"seed_bindings", "disabled_when", "success_result_behavior", "failure_result_behavior",
 }
 

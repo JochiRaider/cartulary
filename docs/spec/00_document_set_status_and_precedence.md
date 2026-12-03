@@ -94,6 +94,20 @@ contract changes. This is a pre-production cutover with no compatibility
 reader. Typed projections, implementation, and validation are downstream work
 and are separate from this adoption.
 
+The maintainer's 2026-12-03 approval of the closing remediation plan corrects
+those amendments in five places. Core 03 REQ-03-321 step 3 no longer reserves
+an availability generation at activation; REQ-03-303 already reserves it
+before the destination's first request. Core 01 REQ-01-615a states one rule
+for every related-record reference: a collection item or the cell of a single
+record-reference field supplies its own identifier and `view_schema_id`, and
+such a cell also carries `display_text`. The `assessment.subject_ref` clause is
+removed, and that field leaves the Assessments sort fields. Core 04 REQ-04-127a
+and AC-622 follow that rule. Core 04 AC-627 names two predicates measured with
+Record open. Design 0.7.1 §12.7 adds the command and commit naming contract.
+The same approval corrects the party-assignment citations of Reporting
+Table 5-B and removes a superseded Reference Pack restatement from Core 03;
+both are corpus maintenance and change no document version.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -133,8 +147,11 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | None |
 | Links remediation | 2026-11-09 | Core 02 REQ-02-066 clarification | The record is the last paragraph of §1 above this ledger. | None |
 | Linux reference profile | 2026-11-25 | Package qualification target | Core 04 §1.3 and Testing Harness §§13.7–14, as summarised in §1 above. | None |
-| Inspector connection amendments | 2026-12-02 | Units A, B and C adopted together | Core 00 REQ-00-078 and REQ-00-079; Core 01 REQ-01-615, REQ-01-615a, REQ-01-617, REQ-01-709, REQ-01-710, REQ-01-711 and §7.4.1A; Core 02 REQ-02-272; Core 03 REQ-03-319 through REQ-03-323; Core 04 REQ-04-127a, REQ-04-171 and AC-619 through AC-628; Design 0.7.0 §12.7A. The record is the paragraph of §1 above this ledger. | None |
+| Inspector connection amendments | 2026-12-02 | Units A, B and C adopted together | Core 00 REQ-00-078 and REQ-00-079; Core 01 REQ-01-615, REQ-01-615a, REQ-01-617, REQ-01-709, REQ-01-710, REQ-01-711 and §7.4.1A; Core 02 REQ-02-272; Core 03 REQ-03-319 through REQ-03-323; Core 04 REQ-04-127a, REQ-04-171 and AC-619 through AC-628; Design 0.7.0 §12.7A. The record is the paragraph of §1 above this ledger. | Inspector connection corrections |
 | Editorial patch | 2026-12-02 | Stale parity statements corrected | The Network Flow row of the §4.2 profile table, the Core 01 REQ-01-544 Import route-family mapping, Extensions Table 6-A, and Network Flow Tables 4-A and 17-A for saved graph views. Recorded in the status headers of Extensions 0.14.9 and Network Flow 10.0.1. | None |
+| Inspector connection corrections | 2026-12-03 | Closing remediation approved | Core 01 REQ-01-615a, the `view_row_v1` cell rule and the Assessments sort fields; Core 03 REQ-03-321 step 3; Core 04 REQ-04-127a, AC-622 and AC-627 with two performance predicates; Design 0.7.1 §12.7. The record is the 2026-12-03 paragraph of §1 above this ledger. | None |
+| Editorial patch | 2026-12-03 | Wrong citations and a superseded restatement removed | Reporting Table 5-B party-assignment rows cite REQ-RPT-055 through REQ-RPT-061; the "Native Reference Pack coordinated amendment" section of Core 03 is deleted. No document version changes. | None |
+| Editorial patch | 2026-12-03 | Formative analyst protocol removed | The "Formative analyst protocol" section of Appendix D, the two other mentions of it in Appendix D, and the clause of the Design §12.7A rationale that cited it. All were non-normative guidance. No document version changes. | None |
 
 ## 2. Precedence
 

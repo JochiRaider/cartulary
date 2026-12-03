@@ -4133,8 +4133,9 @@ Algorithm: `open_record_context_entry(entry, subject)`.
 1. Capture the origin under §2.5.5 and the selected record identifier.
 2. Re-evaluate eligibility under Core 01 REQ-01-711. If it no longer holds,
    remove the entry and do nothing else.
-3. Reserve the next availability generation under REQ-03-303, then open the
-   named incident control.
+3. Open the named incident control. Activation reserves no availability
+   generation. The destination's first route request reserves the next one
+   under REQ-03-303.
 4. Hand the seed to the destination owner. The owner validates it, applies it
    to its own existing inputs, and owns every later read, write, error, and
    focus destination.
@@ -4505,8 +4506,3 @@ record or scroll position. The source presentation does not depend on the lifeti
 of Import sessions or jobs.
 Profiles: import
 Verified by: AC-626, AC-629
-
-
-## Native Reference Pack coordinated amendment — 2026-11-06
-
-Reference Pack 0.3.0 / profile major 3 governs the clean pack-contract v2 cutover. Only current immutable v2 pack sets and `reference_pack_refs.v2` are admitted; incident-bundle outer version remains 7. Incompatible retained pack state and dependent inputs fail before mutation or readiness. No reset, historical rewrite or compatibility reader is authorized. Required Base registry content is retained under new release-bound manifest identities. Activation remains deployment-scoped and reference-only, with no automatic incident mutation. Current authorization, offline TUF thresholds and trusted wall-clock admission remain unchanged.

@@ -16,17 +16,23 @@
       "const": "cartulary.performance_interaction_contract.v2"
     },
     "contract_id": {
-      "const": "cartulary.performance.ac043.v2"
+      "enum": [
+        "cartulary.performance.ac043.v2",
+        "cartulary.performance.ac627.v1"
+      ]
     },
     "criterion_id": {
-      "const": "AC-043"
+      "enum": [
+        "AC-043",
+        "AC-627"
+      ]
     },
     "measurement_policy_id": {
       "const": "cartulary.measurement.interactive_p95.v1"
     },
     "predicates": {
       "type": "array",
-      "minItems": 4,
+      "minItems": 2,
       "maxItems": 4,
       "items": {
         "type": "object",
@@ -48,7 +54,9 @@
               "perf.timeline_summary_selection_down.v1",
               "perf.timeline_summary_focus_edit.v1",
               "perf.typing_ack.v1",
-              "perf.timeline_blank_row_create.v1"
+              "perf.timeline_blank_row_create.v1",
+              "perf.typing_ack.record_open.v1",
+              "perf.timeline_blank_row_create.record_open.v1"
             ]
           },
           "view_schema_id": {
@@ -164,6 +172,44 @@
                 "const": 150
               }
             }
+          },
+          {
+            "properties": {
+              "predicate_id": {
+                "const": "perf.typing_ack.record_open.v1"
+              },
+              "initiating_key": {
+                "const": "x"
+              },
+              "start_mark": {
+                "const": "cartulary.workbook.typing_ack_accepted"
+              },
+              "stop_mark": {
+                "const": "cartulary.workbook.typing_ack_visible_paint"
+              },
+              "threshold_ms": {
+                "const": 100
+              }
+            }
+          },
+          {
+            "properties": {
+              "predicate_id": {
+                "const": "perf.timeline_blank_row_create.record_open.v1"
+              },
+              "initiating_key": {
+                "const": "Input"
+              },
+              "start_mark": {
+                "const": "cartulary.workbook.blank_row_commit_accepted"
+              },
+              "stop_mark": {
+                "const": "cartulary.workbook.blank_row_create_visible_paint"
+              },
+              "threshold_ms": {
+                "const": 150
+              }
+            }
           }
         ]
       }
@@ -171,5 +217,57 @@
     "fixture_contract_id": {
       "const": "cartulary.performance.large_grid.v1"
     }
-  }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "contract_id": {
+          "const": "cartulary.performance.ac043.v2"
+        },
+        "criterion_id": {
+          "const": "AC-043"
+        },
+        "predicates": {
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "properties": {
+              "predicate_id": {
+                "enum": [
+                  "perf.timeline_summary_selection_down.v1",
+                  "perf.timeline_summary_focus_edit.v1",
+                  "perf.typing_ack.v1",
+                  "perf.timeline_blank_row_create.v1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "contract_id": {
+          "const": "cartulary.performance.ac627.v1"
+        },
+        "criterion_id": {
+          "const": "AC-627"
+        },
+        "predicates": {
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "properties": {
+              "predicate_id": {
+                "enum": [
+                  "perf.typing_ack.record_open.v1",
+                  "perf.timeline_blank_row_create.record_open.v1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

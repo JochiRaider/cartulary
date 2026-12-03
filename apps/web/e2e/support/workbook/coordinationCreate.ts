@@ -19,6 +19,7 @@ import {
   uniqueTxn,
 } from "../runtime/fixtureIdentity";
 import { installOwnedRoute } from "../transport/requestInterception";
+import { expectCommandNamesItsOpening } from "./commandNaming";
 import { createViewRow, type SuppliedSourceFixture } from "./query";
 import { openRecoveryItem, recoveryEntry } from "./recovery";
 import {
@@ -85,12 +86,25 @@ export async function openCoordinationFixture(
   );
   await action.focus();
   await action.press("Enter");
-  const form = page.getByRole("region", {
-    name: `Create ${target.title}`,
-    exact: true,
-  });
+  // The form is named for the command that opened it.
+  const command = requireViewContract(view).inspectorConfig.featureGroups.find(
+    (feature) => feature.featureGroupKey === `create_related.${variant}`,
+  );
+  if (!command) throw new Error(`Missing create_related.${variant} on ${view}`);
+  const form = page.getByRole("region", { name: command.label, exact: true });
   await expect(form).toBeVisible();
-  return { incident, source, view, target, variant, action, form, member };
+  await expectCommandNamesItsOpening(page, view, `create_related.${variant}`);
+  return {
+    incident,
+    source,
+    view,
+    target,
+    variant,
+    action,
+    form,
+    member,
+    commandLabel: command.label,
+  };
 }
 export async function fillCoordinationMinimum(
   f: Awaited<ReturnType<typeof openCoordinationFixture>>,

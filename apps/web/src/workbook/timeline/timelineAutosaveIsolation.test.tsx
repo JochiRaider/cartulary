@@ -3,6 +3,8 @@ import {
   rowCellTestId,
   saveStateTestId,
   timelineCollectionInputTestId,
+  timelineInspectorTestId,
+  timelineScalarEditorTestId,
   workbookInspectorToggleTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -402,4 +404,84 @@ it("Timeline inspector isolates unrelated drafts and observes selected retained 
   expect(
     runtime.inspectorDrafts.readRecord(timelineViewSchemaId, recordId),
   ).toEqual([]);
+});
+
+it("Record following selection keeps the grid row objects and the editor the selecting gesture opened", async () => {
+  const followedId = "20000000-0000-4000-8000-000000000002";
+  const summaryField = "timeline.activity_synopsis_text";
+  fetchMock.mockResolvedValue(
+    successEnvelope({
+      incident_id: "10000000-0000-4000-8000-000000000001",
+      view_schema_id: timelineViewSchemaId,
+      rows: [
+        timelineRow({
+          recordId,
+          rowVersion: 1,
+          summary: "Original",
+          captureState: "rough",
+        }),
+        timelineRow({
+          recordId: followedId,
+          rowVersion: 1,
+          summary: "Followed",
+          captureState: "rough",
+        }),
+      ],
+    }),
+  );
+  await mounted();
+  fireEvent.click(screen.getByTestId(rowCellTestId(recordId, summaryField)));
+  fireEvent.click(
+    screen.getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId)),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const inspected = () =>
+    screen
+      .getByTestId(timelineInspectorTestId())
+      .getAttribute("data-record-id");
+  expect(inspected()).toBe(recordId);
+  const grid = observed.grids.at(-1);
+  if (!grid) throw new Error("Timeline grid did not mount");
+  const start = observed.grids.length;
+  const rowsKept = () => {
+    for (const next of observed.grids.slice(start))
+      expect(next.rows).toBe(grid.rows);
+  };
+
+  // One gesture selects the second row and opens its Summary editor. Record
+  // follows; the grid receives the same row objects (Core 04 AC-627).
+  fireEvent.click(screen.getByTestId(rowCellTestId(followedId, summaryField)));
+  const editorTestId = timelineScalarEditorTestId({
+    fieldKey: summaryField,
+    recordId: followedId,
+    surface: "grid",
+  });
+  const editor = screen.getByTestId(editorTestId) as HTMLInputElement;
+  fireEvent.input(editor, { target: { value: "Typed during the follow" } });
+  expect(editor.value).toBe("Typed during the follow");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(inspected()).toBe(followedId);
+  expect(observed.grids.length).toBeGreaterThan(start);
+  rowsKept();
+  expect(screen.getByTestId(editorTestId)).toBe(editor);
+  expect(editor.value).toBe("Typed during the follow");
+
+  // Following back from a row with no editor leaves the open editor alone.
+  const firstRow = screen
+    .getByTestId(rowCellTestId(recordId, summaryField))
+    .closest('[role="row"]');
+  if (!(firstRow instanceof HTMLElement))
+    throw new Error("First Timeline row is absent");
+  fireEvent.keyDown(firstRow, { key: "Enter" });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(inspected()).toBe(recordId);
+  rowsKept();
+  expect(screen.getByTestId(editorTestId)).toBe(editor);
+  expect(editor.value).toBe("Typed during the follow");
 });

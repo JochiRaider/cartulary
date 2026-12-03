@@ -107,6 +107,7 @@
   "features": [
     {
       "feature_group_key": "details.read",
+      "label": "Show details",
       "panel_id": "details",
       "minimum_incident_role": null,
       "mutates": false,
@@ -147,6 +148,7 @@
     },
     {
       "feature_group_key": "details.update",
+      "label": "Update details",
       "panel_id": "details",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -189,6 +191,7 @@
     },
     {
       "feature_group_key": "relationships.read",
+      "label": "Show relationships",
       "panel_id": "relationships",
       "minimum_incident_role": null,
       "mutates": false,
@@ -239,6 +242,7 @@
     },
     {
       "feature_group_key": "relationships.open_record",
+      "label": "Open related record",
       "panel_id": "relationships",
       "minimum_incident_role": null,
       "mutates": false,
@@ -282,6 +286,7 @@
     },
     {
       "feature_group_key": "relationships.manage",
+      "label": "Edit relationships",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -310,6 +315,7 @@
     },
     {
       "feature_group_key": "entity.merge",
+      "label": "Merge a duplicate into this record",
       "panel_id": "relationships",
       "minimum_incident_role": "reviewer",
       "mutates": true,
@@ -340,6 +346,7 @@
     },
     {
       "feature_group_key": "entity_mentions.resolve",
+      "label": "Resolve mention",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -369,6 +376,7 @@
     },
     {
       "feature_group_key": "entity_mentions.create_host",
+      "label": "Create host from mention",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -397,6 +405,7 @@
     },
     {
       "feature_group_key": "entity_mentions.create_identity",
+      "label": "Create identity from mention",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -425,6 +434,7 @@
     },
     {
       "feature_group_key": "entity_mentions.dismiss",
+      "label": "Dismiss mention",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -453,6 +463,7 @@
     },
     {
       "feature_group_key": "entity_mentions.restore",
+      "label": "Restore dismissed mention",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -481,6 +492,7 @@
     },
     {
       "feature_group_key": "indicator.observations.manage",
+      "label": "Manage indicator observations",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -512,6 +524,7 @@
     },
     {
       "feature_group_key": "indicator.observations.pivot",
+      "label": "Show indicator observations",
       "panel_id": "relationships",
       "minimum_incident_role": null,
       "mutates": false,
@@ -539,6 +552,7 @@
     },
     {
       "feature_group_key": "artifact.source_links.manage",
+      "label": "Manage sources",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -567,6 +581,7 @@
     },
     {
       "feature_group_key": "artifact.related_notes.manage",
+      "label": "Manage related notes",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -595,6 +610,7 @@
     },
     {
       "feature_group_key": "party.collector.link",
+      "label": "Link collector party",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -623,6 +639,7 @@
     },
     {
       "feature_group_key": "party.source.link",
+      "label": "Link source party",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -651,6 +668,7 @@
     },
     {
       "feature_group_key": "task.requester_party.link",
+      "label": "Link requester party",
       "panel_id": "relationships",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -679,6 +697,7 @@
     },
     {
       "feature_group_key": "evidence.read",
+      "label": "Show evidence",
       "panel_id": "evidence",
       "minimum_incident_role": null,
       "mutates": false,
@@ -734,6 +753,7 @@
     },
     {
       "feature_group_key": "evidence.attach_blob",
+      "label": "Attach evidence file",
       "panel_id": "evidence",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -763,6 +783,7 @@
     },
     {
       "feature_group_key": "evidence.preview_handle",
+      "label": "Preview evidence",
       "panel_id": "evidence",
       "minimum_incident_role": null,
       "mutates": false,
@@ -791,6 +812,7 @@
     },
     {
       "feature_group_key": "evidence.download_handle",
+      "label": "Download evidence",
       "panel_id": "evidence",
       "minimum_incident_role": null,
       "mutates": false,
@@ -818,6 +840,7 @@
     },
     {
       "feature_group_key": "artifact.evidence_refs.manage",
+      "label": "Manage evidence",
       "panel_id": "evidence",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -846,6 +869,7 @@
     },
     {
       "feature_group_key": "history.read",
+      "label": "Show history",
       "panel_id": "history",
       "minimum_incident_role": null,
       "mutates": false,
@@ -886,6 +910,7 @@
     },
     {
       "feature_group_key": "history.rollback",
+      "label": "Roll back a change",
       "panel_id": "history",
       "minimum_incident_role": "reviewer",
       "mutates": true,
@@ -931,6 +956,7 @@
     },
     {
       "feature_group_key": "record.delete",
+      "label": "Delete record",
       "panel_id": "history",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -977,6 +1003,7 @@
     },
     {
       "feature_group_key": "record.restore",
+      "label": "Restore record",
       "panel_id": "history",
       "minimum_incident_role": "reviewer",
       "mutates": true,
@@ -1023,6 +1050,7 @@
     },
     {
       "feature_group_key": "timeline.mark_reviewed",
+      "label": "Mark reviewed",
       "panel_id": "history",
       "minimum_incident_role": "reviewer",
       "mutates": true,
@@ -1051,6 +1079,7 @@
     },
     {
       "feature_group_key": "timeline.supersede",
+      "label": "Supersede",
       "panel_id": "history",
       "minimum_incident_role": "reviewer",
       "mutates": true,
@@ -1079,6 +1108,7 @@
     },
     {
       "feature_group_key": "decision.supersede",
+      "label": "Supersede",
       "panel_id": "history",
       "minimum_incident_role": "reviewer",
       "mutates": true,
@@ -1107,6 +1137,7 @@
     },
     {
       "feature_group_key": "indicator.lifecycle.read",
+      "label": "Show lifecycle intervals",
       "panel_id": "history",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1134,6 +1165,7 @@
     },
     {
       "feature_group_key": "indicator.lifecycle.manage",
+      "label": "Manage lifecycle intervals",
       "panel_id": "history",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1163,6 +1195,7 @@
     },
     {
       "feature_group_key": "task.status.transition",
+      "label": "Change task status",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1191,6 +1224,7 @@
     },
     {
       "feature_group_key": "create_related.note",
+      "label": "New linked note",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1223,6 +1257,7 @@
     },
     {
       "feature_group_key": "create_related.task_request",
+      "label": "New task request",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1272,6 +1307,7 @@
     },
     {
       "feature_group_key": "create_related.decision",
+      "label": "New decision",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1314,6 +1350,7 @@
     },
     {
       "feature_group_key": "create_related.evidence",
+      "label": "New evidence",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1342,6 +1379,7 @@
     },
     {
       "feature_group_key": "create_related.comm_log",
+      "label": "New Communications Log entry",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1382,6 +1420,7 @@
     },
     {
       "feature_group_key": "create_related.handoff",
+      "label": "New handoff",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1419,6 +1458,7 @@
     },
     {
       "feature_group_key": "create_related.status_review",
+      "label": "New status review",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1460,6 +1500,7 @@
     },
     {
       "feature_group_key": "create_related.lesson",
+      "label": "New lesson",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1498,6 +1539,7 @@
     },
     {
       "feature_group_key": "create_related.assessment",
+      "label": "New assessment",
       "panel_id": "workflow",
       "minimum_incident_role": "editor",
       "mutates": true,
@@ -1593,6 +1635,7 @@
     },
     {
       "feature_group_key": "surface_pivot.timeline",
+      "label": "Show related Timeline rows",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1630,6 +1673,7 @@
     },
     {
       "feature_group_key": "surface_pivot.evidence",
+      "label": "Show related evidence",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1667,6 +1711,7 @@
     },
     {
       "feature_group_key": "surface_pivot.assessments",
+      "label": "Show related assessments",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1703,6 +1748,7 @@
     },
     {
       "feature_group_key": "surface_pivot.task_requests",
+      "label": "Show related task requests",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1738,6 +1784,7 @@
     },
     {
       "feature_group_key": "surface_pivot.comm_log",
+      "label": "Show related communications",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1773,6 +1820,7 @@
     },
     {
       "feature_group_key": "surface_pivot.hosts",
+      "label": "Show related hosts",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1808,6 +1856,7 @@
     },
     {
       "feature_group_key": "surface_pivot.identities",
+      "label": "Show related identities",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,
@@ -1843,6 +1892,7 @@
     },
     {
       "feature_group_key": "assessment.prior_history",
+      "label": "Show assessments of the same subject",
       "panel_id": "workflow",
       "minimum_incident_role": null,
       "mutates": false,

@@ -188,32 +188,8 @@ The [WCAG 2.2 Recommendation (2024-12-12)](https://www.w3.org/TR/2024/REC-WCAG22
 supplies accessibility criteria including target-size exceptions.
 The primary [CHI 2021 spreadsheet-comprehension study](https://advait.org/files/ragavan_2021_spreadsheet_comprehension.pdf)
 supports reducing context-recovery effort. None establishes the product's exact
-twenty-pin, thirty-two-origin, pixel geometry or timing thresholds. Those are
-adopted product decisions or formative screening choices, respectively.
-
-### Formative analyst protocol
-
-This is research guidance, not Core conformance or a published performance claim.
-Evaluate an interactive shell/command prototype before broad cutover, with eight
-analysts: four familiar with Cartulary and four experienced in spreadsheet
-investigation but unfamiliar with this redesign. Use matched synthetic incidents,
-counterbalance baseline/prototype order, and record familiarity and task errors.
-
-After five minutes of orientation, screen whether at least seven of eight
-participants independently find Evidence, create a related Task Request, and
-restore their origin after a pivot, each discovery within thirty seconds.
-Record facilitator assistance as a missed screening target. Probe the meanings
-of saved versus pending, loaded-row Find versus incident search, and Session only
-pins versus durable records using the displayed labels.
-
-Calculate each participant's paired capture-time difference using matched tasks;
-report the paired median with task definitions and individual observations.
-A regression over five percent triggers investigation and revision, not a claim
-of statistical inferiority/equivalence. Scope or state confusion produces a
-documented correction and retest. Safety failures—silent data loss, cross-record
-mutation, concealed failed writes or unauthorized disclosure—remain blocking
-under the Core owners regardless of formative outcomes. Any later public timed
-or fixture-sensitive claim goes through Core 05.
+twenty-pin, thirty-two-origin or pixel geometry thresholds. Those are adopted
+product decisions.
 
 ### Implementation handoff and completion boundaries
 
@@ -221,7 +197,7 @@ or fixture-sensitive claim goes through Core 05.
 | --- | --- |
 | Documents | Coordinated Core 00/01/03/04 and Design adoption; vocabulary/guidance updated; complete clause and acceptance dispositions; Markdown lint and semantic consistency review. |
 | Rendered baseline | Run the existing UI-review harness against current fixtures; inspect real rendering and record baseline limitations. No baseline result is implied by this adoption. |
-| Shell and command prototype | Project adopted design values; implement shared dock/navigation and command homes; run formative discovery early. |
+| Shell and command prototype | Project adopted design values; implement shared dock/navigation and command homes. |
 | Reader and actions | Preserve owner-retained authoring, independent reads and exact source copy; validate keyboard and failure boundaries. |
 | Locator and navigation | Implement server contract before activating dependent UI; then pins, target reveal and Return with canonical tests. |
 | Coordination and hardening | Integrate canonical coordination paths; run full affected behavior, visual and accessibility matrices before broad cutover. |
@@ -552,7 +528,8 @@ sequenceDiagram
     A->>UI: Select imported Timeline row and open Workflow
     UI-->>A: Entry row shown only when Import is claimed and supported; no request made
     A->>UI: Choose the import source entry
-    UI->>UI: Reserve availability generation and capture Return origin
+    UI->>UI: Capture Return origin and open the committed-source control
+    Note over UI,IMP: The first Import request reserves the availability generation
     UI->>IMP: GET /api/v1/incidents/{incident_id}/committed-sources with record_id
     IMP-->>UI: Committed sources for the record, or the owner's empty state, or its authorization error
     UI-->>A: Committed-source control replaces Record

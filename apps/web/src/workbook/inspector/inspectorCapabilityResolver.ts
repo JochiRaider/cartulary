@@ -129,15 +129,61 @@ export function inspectorContextualCapabilities({
       candidate.featureGroupKey,
     );
     if (canonical === null) return [];
-    const capability = contextualCapability(config.viewSchemaId, canonical);
-    if (
-      canonical.requiresConfirmation &&
-      capability?.kind !== "decision_supersede" &&
-      capability?.kind !== "timeline_capture"
-    )
-      return [];
+    const capability = commandRowCapability(config.viewSchemaId, canonical);
     return capability === null ? [] : [capability];
   });
+}
+
+/** An admitted feature group whose owner presents it inside its home panel. */
+export type InspectorHomeFeature = {
+  readonly featureGroup: InspectorFeatureGroup;
+  readonly semanticKey: string;
+};
+
+/**
+ * The admitted feature groups of one panel that have no command row. With the
+ * rows of `inspectorContextualCapabilities` they are exactly the panel's
+ * admitted groups, so each group contributes one Commands descriptor
+ * (Core 03 REQ-03-319).
+ */
+export function inspectorHomeFeatures({
+  config,
+  panelId,
+}: {
+  readonly config: InspectorConfig;
+  readonly panelId: InspectorFeatureGroup["panelId"];
+}): readonly InspectorHomeFeature[] {
+  return config.featureGroups.flatMap((candidate) => {
+    if (candidate.panelId !== panelId) return [];
+    const canonical = admitCanonicalInspectorFeature(
+      config,
+      candidate.featureGroupKey,
+    );
+    if (
+      canonical === null ||
+      commandRowCapability(config.viewSchemaId, canonical) !== null
+    )
+      return [];
+    return [
+      {
+        featureGroup: canonical,
+        semanticKey: inspectorFeatureIdentity(config.viewSchemaId, canonical),
+      },
+    ];
+  });
+}
+
+/** A confirmed action takes a command row only where its owner reviews it. */
+function commandRowCapability(
+  viewSchemaId: string,
+  canonical: InspectorFeatureGroup,
+): InspectorContextualCapability | null {
+  const capability = contextualCapability(viewSchemaId, canonical);
+  return canonical.requiresConfirmation &&
+    capability?.kind !== "decision_supersede" &&
+    capability?.kind !== "timeline_capture"
+    ? null
+    : capability;
 }
 
 /**

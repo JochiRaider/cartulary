@@ -259,7 +259,7 @@ describe("Note authoring", () => {
     fireEvent.change(screen.getByLabelText("Title"), {
       target: { value: "invalid\u0001" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create Note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create linked note" }));
     expect(screen.getByLabelText("Title").getAttribute("aria-invalid")).toBe(
       "true",
     );

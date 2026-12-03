@@ -41,6 +41,8 @@ export type WorkbookQueryEntryDescriptor = {
   >;
   readonly identity: WorkbookQueryEntryIdentity;
   readonly key: string;
+  /** What the entry's result covers, where its name alone could mislead. */
+  readonly scopeNote?: string;
   readonly token: string;
 };
 
@@ -325,6 +327,25 @@ function describeRelatedRecordFilter(
   return `Related to ${subjectLabel?.(filter.arg.value) ?? "one record"}`;
 }
 
+/** The scope a related-record filter states beside its name. */
+export const relatedRecordScopeNote =
+  "Shows related records, not a complete inventory of one relationship.";
+
+/** Names where a pivot arrived and the filter it applied, for one announcement. */
+export function describeWorkbookPivotArrival(
+  surfaceTitle: string,
+  queryState: WorkbookQueryState,
+  subjectLabel?: WorkbookRelatedSubjectLabel,
+): string {
+  const related = queryState.filters.flatMap((filter) => {
+    const description = describeRelatedRecordFilter(filter, subjectLabel);
+    return description === null ? [] : [description];
+  });
+  return related.length === 0
+    ? `${surfaceTitle} opened.`
+    : `${surfaceTitle} opened. Filter: ${related.join("; ")}.`;
+}
+
 export function projectWorkbookQueryEntries(
   contract: ViewContract,
   queryState: WorkbookQueryState,
@@ -384,6 +405,7 @@ export function projectWorkbookQueryEntries(
       editorPanel: "filters",
       identity: { fieldKey: filter.fieldKey, kind: "filter" },
       key: `filter:${filter.fieldKey}`,
+      ...(related === null ? {} : { scopeNote: relatedRecordScopeNote }),
       token: `F${position}`,
     });
   });

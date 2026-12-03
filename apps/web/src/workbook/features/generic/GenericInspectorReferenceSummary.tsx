@@ -1,14 +1,14 @@
 import {
   getReferenceFieldContract,
-  type ReferenceFieldContract,
   type ViewContract,
 } from "@cartulary/view-contracts";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import {
   inspectorRelatedRecords,
+  type WorkbookInspectorReferenceCell,
   WorkbookInspectorRelatedRecordOpen,
 } from "../../inspector/WorkbookInspectorRelatedRecordOpen";
-import { genericCellLabel } from "../../models/genericWorkbookModel";
+import { genericCellLabelForCell } from "../../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 
 /** Reference membership and permitted target kinds come from authored fields.
@@ -60,15 +60,16 @@ export function GenericInspectorReferenceSummary({
               <dd style={{ marginInlineStart: 0, overflowWrap: "anywhere" }}>
                 {cell?.value === undefined
                   ? "Not available in this row."
-                  : genericCellLabel(cell.value)}
+                  : genericCellLabelForCell(
+                      contract.viewSchemaId,
+                      field.fieldKey,
+                      cell,
+                    )}
               </dd>
               <ReferenceDestinations
                 contract={contract}
-                reference={getReferenceFieldContract(
-                  contract.viewSchemaId,
-                  field.fieldKey,
-                )}
-                value={cell?.value}
+                field={field}
+                cell={cell}
               />
               {field.patchWritable ? (
                 <dd style={{ marginInlineStart: 0, minInlineSize: 0 }}>
@@ -96,15 +97,14 @@ export function GenericInspectorReferenceSummary({
  * reference is not a record and offers none. */
 function ReferenceDestinations({
   contract,
-  reference,
-  value,
+  field,
+  cell,
 }: {
   readonly contract: ViewContract;
-  readonly reference: ReferenceFieldContract | undefined;
-  readonly value: unknown;
+  readonly field: { readonly directReferenceContractId: string | null };
+  readonly cell: WorkbookInspectorReferenceCell | undefined;
 }) {
-  if (!reference) return null;
-  return inspectorRelatedRecords(reference, value).map((target) => (
+  return inspectorRelatedRecords(field, cell).map((target) => (
     <dd
       key={target.recordId}
       style={{ marginInlineStart: 0, minInlineSize: 0 }}

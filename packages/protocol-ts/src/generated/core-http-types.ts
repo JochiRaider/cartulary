@@ -591,7 +591,15 @@ export interface ViewRow {
  * via the `definition` "ViewCell".
  */
 export interface ViewCell {
+  /**
+   * Label of the record a single record-reference field names. Present only with view_schema_id.
+   */
+  display_text?: string;
   value: unknown;
+  /**
+   * Base surface of the record a single record-reference field names. Absent when that record is not an active record with a base surface.
+   */
+  view_schema_id?: string;
   [k: string]: unknown;
 }
 /**

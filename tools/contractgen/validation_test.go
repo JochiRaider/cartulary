@@ -1376,6 +1376,12 @@ func TestValidateViewSchemaRejectsInvalidInspectorConfig(t *testing.T) {
 		requireErrorContains(t, err, "groups follow key-table order")
 
 		groups = build()
+		groups[0].(map[string]any)["label"] = "Another label"
+		config["feature_groups"] = groups
+		err = validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts)
+		requireErrorContains(t, err, "label does not match the Inspector registry row for details.read")
+
+		groups = build()
 		groups[0].(map[string]any)["disabled_when"] = []any{"no_row_selected", "authorization_lost"}
 		config["feature_groups"] = groups
 		err = validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts)
@@ -1410,8 +1416,13 @@ func TestValidateViewInspectorRegistryRules(t *testing.T) {
 		if kind == "view_row_create" || kind == "surface_pivot" {
 			route["target_view_schema_id"] = "cartulary.view.other.v1"
 		}
+		label := "Test label"
+		if strings.HasPrefix(key, "create_related.") {
+			label = "New test record"
+		}
 		return viewInspectorFeature{
 			FeatureGroupKey:       key,
+			Label:                 label,
 			PanelID:               panel,
 			DisabledWhen:          []string{"no_row_selected"},
 			SuccessResultBehavior: "preserve_selected_row",
@@ -1460,6 +1471,21 @@ func TestValidateViewInspectorRegistryRules(t *testing.T) {
 			row := feature("details.read", "details", "panel_read", "current_row_projection", view)
 			return registry(row, row)
 		}, "every key has exactly one row"},
+		{"missing label", func() viewInspectorRegistry {
+			row := feature("details.read", "details", "panel_read", "current_row_projection", view)
+			row.Label = ""
+			return registry(row)
+		}, "label is required"},
+		{"padded label", func() viewInspectorRegistry {
+			row := feature("details.read", "details", "panel_read", "current_row_projection", view)
+			row.Label = " Show details"
+			return registry(row)
+		}, "label is required and carries no surrounding space"},
+		{"create label names the commit", func() viewInspectorRegistry {
+			row := feature("create_related.other", "workflow", "view_row_create", "view_row_create_route", view)
+			row.Label = "Create other"
+			return registry(row)
+		}, `label must begin with "New " for create_related.other`},
 		{"undeclared prefix", func() viewInspectorRegistry {
 			return registry(feature("legacy.read", "details", "panel_read", "current_row_projection", view))
 		}, "uses an undeclared owner prefix"},

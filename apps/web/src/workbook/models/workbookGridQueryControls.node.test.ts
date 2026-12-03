@@ -22,6 +22,7 @@ import {
   type WorkbookSortEntry,
 } from "./workbookQuery";
 import {
+  describeWorkbookPivotArrival,
   projectWorkbookQueryEntries,
   projectWorkbookViewBarWorkingSet,
 } from "./workbookViewBarWorkingSet";
@@ -232,6 +233,21 @@ describe("workbookGridQueryControls", () => {
       expect(named.map((entry) => entry.accessibleName)).toEqual([
         "Filter 1, Related to WS-023",
       ]);
+      // The entry states its scope, and the pivot's one announcement names
+      // the destination and this filter.
+      expect(named.map((entry) => entry.scopeNote)).toEqual([
+        "Shows related records, not a complete inventory of one relationship.",
+      ]);
+      expect(
+        describeWorkbookPivotArrival(
+          contract.title,
+          queryState,
+          () => "WS-023",
+        ),
+      ).toBe(`${contract.title} opened. Filter: Related to WS-023.`);
+      expect(describeWorkbookPivotArrival(contract.title, queryState)).toBe(
+        `${contract.title} opened. Filter: Related to one record.`,
+      );
       // Without one it names no record: an identifier is not a label.
       for (const unnamed of [
         projectWorkbookQueryEntries(contract, queryState),
@@ -280,6 +296,19 @@ describe("workbookGridQueryControls", () => {
     ).toEqual([
       `${timeline.fieldMap["timeline.capture_state"]?.label} equals draft`,
     ]);
+    expect(
+      projectWorkbookQueryEntries(timeline, {
+        filters: [
+          {
+            arg: { value: "draft" },
+            fieldKey: "timeline.capture_state",
+            op: "eq",
+          },
+        ],
+        groupBy: null,
+        sort: [],
+      })[0]?.scopeNote,
+    ).toBeUndefined();
   });
 
   it("projects deterministic semantic slots at maximum query pressure", () => {

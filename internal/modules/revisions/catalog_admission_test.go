@@ -194,6 +194,21 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 	if err != nil || len(facts) != 2 || facts[0].FieldKey != "catalog_admission.tags" || facts[1].FieldKey != "catalog_admission.title" || !facts[0].BeforePresent || !facts[0].AfterPresent {
 		t.Fatalf("canonical explicit live conflict facts = %#v, err = %v", facts, err)
 	}
+	// A cell's reference label and surface describe another record and are
+	// never stored: a fact keeps the value member alone.
+	referenceFacts, err := canonicalRevisionConflictFacts([]RevisionConflictFact{{
+		FieldKey: "catalog_admission.reference", BeforePresent: true,
+		BeforeValue:  map[string]any{"value": "record-a", "display_text": "Host A", "view_schema_id": "cartulary.view.hosts.v1"},
+		AfterPresent: true, AfterValue: map[string]any{"value": "record-b"},
+	}})
+	if err != nil || len(referenceFacts) != 1 {
+		t.Fatalf("canonical reference conflict facts = %#v, err = %v", referenceFacts, err)
+	}
+	before, _ := referenceFacts[0].BeforeValue.(map[string]any)
+	after, _ := referenceFacts[0].AfterValue.(map[string]any)
+	if len(before) != 1 || before["value"] != "record-a" || len(after) != 1 || after["value"] != "record-b" {
+		t.Fatalf("conflict facts must store the value member only, got before %#v after %#v", before, after)
+	}
 	if _, err := canonicalRevisionConflictFacts([]RevisionConflictFact{{FieldKey: "duplicate"}, {FieldKey: "duplicate"}}); err == nil {
 		t.Fatal("duplicate explicit conflict facts must be rejected")
 	}

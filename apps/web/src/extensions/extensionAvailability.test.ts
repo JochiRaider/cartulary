@@ -170,6 +170,40 @@ describe("extension availability lifecycle", () => {
     });
   });
 
+  it("reserves no generation for an eligibility check and exactly one for the destination's first request", async () => {
+    // Core 03 REQ-03-321 step 3: activation opens the control and reserves
+    // nothing; the destination's first route request reserves the next one.
+    const controller = new ExtensionAvailabilityController({
+      incidentId: "incident-1",
+      randomValues: deterministicRandom(4),
+    });
+    controller.setDiscovery([
+      {
+        profile_id: "import",
+        claimable: true,
+        claimed: true,
+        contract_major: 1,
+        route_families: ["/api/v1/incidents/{incident_id}/committed-sources"],
+        workspace_keys: [],
+        capabilities: [],
+      },
+    ]);
+    const family = "/api/v1/incidents/{incident_id}/committed-sources";
+    const before = controller.reserve();
+    if (before === null) throw new Error("fixture reservation");
+    // Rendering and re-evaluating an entry asks only local availability.
+    for (let check = 0; check < 3; check++)
+      expect(controller.isRouteAvailable("import", family)).toBe(true);
+    expect(controller.isCurrent(before)).toBe(true);
+    // The destination's first request is what moves the generation on.
+    await controller.runProfileRequest("import", family, async () => true);
+    expect(controller.isCurrent(before)).toBe(false);
+    const after = controller.reserve();
+    if (after === null) throw new Error("fixture reservation");
+    expect(after.epochId).toBe(before.epochId);
+    expect(after.generation - before.generation).toBe(2n);
+  });
+
   it("admits exact profile routes and discards a response after claim loss", async () => {
     const controller = new ExtensionAvailabilityController({
       incidentId: "incident-1",

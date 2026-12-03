@@ -7412,6 +7412,18 @@
       "classification": "breaking",
       "owner_id": "platform.viewschema",
       "rationale": "Remove the party_text_unavailable disabled condition (Core 01 REQ-01-615). One feature key per party text/reference pair now covers the clear modes, which need no text, so no binding uses the token; each mode's availability follows from the row's own values (Core 03 REQ-03-320). Removing an enum member is breaking against 1.0.0; no deployment exists and no alias is emitted."
+    },
+    {
+      "fingerprint": "143d1bfbe513426b13dfd37d341c8aadbb2313d42a742499523118a8579dec60",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add the optional display_text member to ViewCell (Core 01 REQ-01-615a). The cell of a single record-reference field carries the label of the record it names, so a client never presents the identifier as the primary label. The member is not required and existing clients ignore it."
+    },
+    {
+      "fingerprint": "98658f583a301a7900a8c95bfad4b48588bb8a7df865df8c46765e77d4d1a497",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add the optional view_schema_id member to ViewCell (Core 01 REQ-01-615a). The cell of a single record-reference field carries the base surface of the record it names, as a collection item already does, so related-record opening needs no surface chooser and no per-field special case. The member is not required and existing clients ignore it."
     }
   ]
 }

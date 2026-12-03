@@ -66,6 +66,7 @@ import {
   workbookFrozenDataColumnPrefix,
 } from "../layout/workbookColumnLayout";
 import {
+  genericCellLabelForCell,
   genericCellLabelForField,
   genericContractColumnWidth,
   genericRowLabel,
@@ -588,9 +589,10 @@ export function ContractWorkbookSurface({
                       : undefined
                   }
                 >
-                  {genericCellLabelForField(
+                  {referenceAwareCellLabel(
                     surface,
                     column.fieldKey,
+                    row,
                     displayedValue(row),
                   )}
                 </span>
@@ -864,3 +866,20 @@ const secondaryActionButtonStyle = {
 const draftCellPlaceholderStyle = {
   color: "var(--ct-colors-ink-subtle)",
 };
+
+/**
+ * The label of a displayed value. The committed cell of a record reference
+ * carries its record's label; a value that differs from the committed one is
+ * local work, which has no server label yet.
+ */
+function referenceAwareCellLabel(
+  surface: string,
+  fieldKey: string,
+  row: WorkbookQueryRow,
+  displayed: unknown,
+): string {
+  const cell = row.cells[fieldKey];
+  return cell !== undefined && Object.is(cell.value, displayed)
+    ? genericCellLabelForCell(surface, fieldKey, cell)
+    : genericCellLabelForField(surface, fieldKey, displayed);
+}

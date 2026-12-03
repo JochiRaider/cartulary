@@ -108,6 +108,7 @@
     "module.parties.portability.party_portable_apply_preserves_exact_state_claim_7a428a3abd",
     "module.parties.references.party_reference_targets_must_be_active_parties_i_6ca84ebe53",
     "module.parties.store.party_create_reuses_exactly_one_active_same_inci_f7f18f1c5c",
+    "module.projections.query.related_record_predicate_plan_is_operand_driven_ec8170002c",
     "module.projections.rebuild.incident_rebuild_round_trips_are_bounded_by_page_8a10fd85db",
     "module.projections.rebuild.managed_service_assertions_for_atomic_catalog_a9d64032f0",
     "module.projections.rebuild.managed_service_assertions_for_restore_contract_f5f84e9227",

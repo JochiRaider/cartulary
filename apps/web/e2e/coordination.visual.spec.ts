@@ -354,7 +354,7 @@ test("Capture contextual Task and Decision authoring references and retained rec
       (url) => navigateVisualApplication(page, url),
     );
     const form = page.getByRole("region", {
-      name: target === "decision" ? "Create decision" : "Create task request",
+      name: target === "decision" ? "New decision" : "New task request",
       exact: true,
     });
     const anchor: VisualAnchor = {
@@ -528,9 +528,8 @@ test("Capture contextual coordination target authoring source selection and reta
     if (pixelAuthoringVariants.has(variant))
       await capture(`coordination-${variant}-authoring`, { anchor });
     else {
-      await expect(f.form.locator("legend").first()).toHaveText(
-        `Create ${f.target.title}`,
-      );
+      // The form is headed by the command that opened it.
+      await expect(f.form.locator("legend").first()).toHaveText(f.commandLabel);
       for (const field of f.target.fields.filter(
         (field) => field.createWritable,
       ))

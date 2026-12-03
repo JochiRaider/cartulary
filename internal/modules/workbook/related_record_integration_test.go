@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -151,6 +152,81 @@ func TestRelatedRecordPredicate_Integration(t *testing.T) {
 			t.Fatalf("a merged operand must match nothing and must not redirect to its survivor: %#v", merged)
 		}
 	})
+
+	// A relation that is not an active typed link or a direct reference never
+	// matches: an Indicator observation, an unresolved or dismissed mention,
+	// and a link that was removed (Core 04 AC-620).
+	t.Run("observations, unresolved or dismissed mentions and removed links do not match", func(t *testing.T) {
+		post := func(path string, body map[string]any, want int) map[string]any {
+			t.Helper()
+			response := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, h.Server.HTTP.URL+path, body,
+				httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value))
+			return httptestx.RequireSuccessEnvelope(t, response, want)["data"].(map[string]any)
+		}
+
+		// An observation binds an Indicator to a span of Timeline text. It is
+		// not a link, so neither record is related to the other.
+		indicator := create("cartulary.view.indicators.v1", map[string]any{
+			"client_txn_id": "rr-indicator", "indicator.indicator_type": "domain_name",
+			"indicator.value_kind": "atomic", "indicator.display_value": "alpha.example",
+		})
+		observed := CreateTimelineRow(t, h, login, incident, "rr-timeline-observed", "alpha.example beacon")
+		observedID := observed["record_id"].(string)
+		post("/api/v1/records/"+observedID+"/indicator-observations", map[string]any{
+			"client_txn_id": "rr-observation", "base_row_version": observed["row_version"],
+			"source_field_key": "timeline.activity_synopsis_text", "span_start_byte": 0, "span_end_byte": len("alpha.example"),
+			"resolved_indicator_record_id": indicator,
+		}, http.StatusCreated)
+		if got := related("cartulary.view.timeline.v2", "timeline.related_record", indicator); len(got) != 0 {
+			t.Fatalf("an Indicator observation must not relate the Timeline row to the Indicator, got %v", got)
+		}
+
+		// An unresolved mention names no record. Resolving it creates the
+		// link; dismissing it afterwards removes the relation again.
+		mentioned := requireWorkbookCreate(t, h, login, incident, "cartulary.view.timeline.v2", map[string]any{
+			"client_txn_id": "rr-timeline-mention", "timeline.activity_synopsis_text": "Mention source",
+			"timeline.host_refs": collectionActions(map[string]any{"op": "add_token", "raw_text": "unmatched mention token"}),
+		})["row"].(map[string]any)
+		mentionedID := mentioned["record_id"].(string)
+		items := mentioned["cells"].(map[string]any)["timeline.host_refs"].(map[string]any)["value"].(map[string]any)["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("mention fixture captured %d host items", len(items))
+		}
+		mentionID := entitytest.MentionIDFromItemRef(t, items[0].(map[string]any)["item_ref"].(string))
+		if got := related("cartulary.view.hosts.v1", "host.related_record", mentionedID); len(got) != 0 {
+			t.Fatalf("an unresolved mention must relate no host, got %v", got)
+		}
+		otherHostID := storesupport.MustUUID(t, otherHost)
+		post("/api/v1/entity-mentions/"+mentionID.String()+"/resolve",
+			entitytest.MentionResolveRoutePayload(1, "rr-mention-resolve", entitytest.MentionActionResolve, &otherHostID, nil), http.StatusOK)
+		if got := related("cartulary.view.timeline.v2", "timeline.related_record", otherHost); !slices.Equal(got, []string{mentionedID}) {
+			t.Fatalf("a resolved mention must relate its Timeline row to the host, got %v", got)
+		}
+		post("/api/v1/entity-mentions/"+mentionID.String()+"/resolve",
+			entitytest.MentionResolveRoutePayload(2, "rr-mention-dismiss", entitytest.MentionActionDismiss, nil, nil), http.StatusOK)
+		if got := related("cartulary.view.timeline.v2", "timeline.related_record", otherHost); len(got) != 0 {
+			t.Fatalf("a dismissed mention must relate nothing, got %v", got)
+		}
+
+		// A removed link is a tombstone, not a relation.
+		removable := create("cartulary.view.task_requests.v1", map[string]any{
+			"client_txn_id": "rr-task-removable", "task.title": "Task that drops its link", "task.task_kind": "request",
+			"task.linked_record_ids": recordRef(otherHost),
+		})
+		if got := related("cartulary.view.hosts.v1", "host.related_record", removable); !slices.Equal(got, []string{otherHost}) {
+			t.Fatalf("the task must relate to the host before the link is removed, got %v", got)
+		}
+		requireWorkbookPatch(t, h, login, storesupport.MustUUID(t, removable), map[string]any{
+			"view_schema_id": "cartulary.view.task_requests.v1", "base_row_version": 1, "client_txn_id": "rr-task-remove-link",
+			"changes": []map[string]any{{"field_key": "task.linked_record_ids", "action_payload": collectionActions(map[string]any{"op": "remove_record_ref", "item_ref": "record_ref:" + otherHost})}},
+		})
+		if got := related("cartulary.view.hosts.v1", "host.related_record", removable); len(got) != 0 {
+			t.Fatalf("a removed link must relate nothing, got %v", got)
+		}
+		if got := related("cartulary.view.task_requests.v1", "task.related_record", otherHost); slices.Contains(got, removable) {
+			t.Fatalf("a removed link must not relate the host to the task, got %v", got)
+		}
+	})
 }
 
 func relatedRecordPage(t testing.TB, h *appsupport.ServerHarness, login authcookietest.AuthCookies, incident uuid.UUID, view, predicate, operand string) map[string]any {
@@ -168,4 +244,85 @@ func relatedRecordIDs(t testing.TB, h *appsupport.ServerHarness, login authcooki
 	}
 	slices.Sort(ids)
 	return ids
+}
+
+// TestReferenceCellMembers_Integration checks the Core 01 REQ-01-615a cell of a
+// single record-reference field through the public routes: a create response,
+// a patch response and a query page each carry the referenced record's label
+// and base surface beside the identifier, and a reference that names no record
+// carries the value alone.
+func TestReferenceCellMembers_Integration(t *testing.T) {
+	h, login, _, incident := ConflictFixture(t, "reference-cell-members", "IR-REFERENCE-CELLS")
+	create := func(view string, body map[string]any) map[string]any {
+		t.Helper()
+		return requireWorkbookCreate(t, h, login, incident, view, body)["row"].(map[string]any)
+	}
+	cell := func(row map[string]any, fieldKey string) map[string]any {
+		t.Helper()
+		value, ok := row["cells"].(map[string]any)[fieldKey].(map[string]any)
+		if !ok {
+			t.Fatalf("row has no cell %s: %#v", fieldKey, row["cells"])
+		}
+		return value
+	}
+	queried := func(view, recordID string) map[string]any {
+		t.Helper()
+		url := h.Server.HTTP.URL + "/api/v1/incidents/" + incident.String() + "/views/" + view + "/query"
+		for _, raw := range queryWorkbook(t, h, login, url, map[string]any{})["data"].(map[string]any)["rows"].([]any) {
+			if row := raw.(map[string]any); row["record_id"] == recordID {
+				return row
+			}
+		}
+		t.Fatalf("%s page lacks record %s", view, recordID)
+		return nil
+	}
+	requireReference := func(name string, got map[string]any, id, label, surface string) {
+		t.Helper()
+		want := map[string]any{"value": id, "display_text": label, "view_schema_id": surface}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s cell = %#v, want %#v", name, got, want)
+		}
+	}
+	requireValueOnly := func(name string, got map[string]any) {
+		t.Helper()
+		if len(got) != 1 || got["value"] != nil {
+			t.Fatalf("%s cell without a reference must carry a null value alone, got %#v", name, got)
+		}
+	}
+
+	party := create("cartulary.view.parties.v1", map[string]any{"client_txn_id": "rc-party", "party.display_name": "Collector Party", "party.party_kind": "person"})["record_id"].(string)
+	host := create("cartulary.view.hosts.v1", map[string]any{"client_txn_id": "rc-host", "host.display_name": "WS-REFERENCE-01"})["record_id"].(string)
+
+	// Evidence builds its write response from source state; the cell still
+	// carries what a page carries.
+	evidence := create("cartulary.view.evidence.v1", map[string]any{
+		"client_txn_id": "rc-evidence", "evidence.title": "Reference evidence",
+		"evidence.collector_party_text": "Collector Party", "evidence.collector_party_id": party,
+	})
+	evidenceID := evidence["record_id"].(string)
+	requireReference("evidence create collector", cell(evidence, "evidence.collector_party_id"), party, "Collector Party", "cartulary.view.parties.v1")
+	requireValueOnly("evidence create source", cell(evidence, "evidence.source_party_id"))
+	patched := requireWorkbookPatch(t, h, login, storesupport.MustUUID(t, evidenceID), map[string]any{
+		"view_schema_id": "cartulary.view.evidence.v1", "base_row_version": evidence["row_version"], "client_txn_id": "rc-evidence-patch",
+		"changes": []map[string]any{{"field_key": "evidence.title", "value": "Reference evidence, renamed"}},
+	})["row"].(map[string]any)
+	requireReference("evidence patch collector", cell(patched, "evidence.collector_party_id"), party, "Collector Party", "cartulary.view.parties.v1")
+	page := queried("cartulary.view.evidence.v1", evidenceID)
+	requireReference("evidence page collector", cell(page, "evidence.collector_party_id"), party, "Collector Party", "cartulary.view.parties.v1")
+	requireValueOnly("evidence page source", cell(page, "evidence.source_party_id"))
+
+	task := create("cartulary.view.task_requests.v1", map[string]any{
+		"client_txn_id": "rc-task", "task.title": "Reference task", "task.task_kind": "request",
+		"task.requester_party_text": "Collector Party", "task.requester_party_id": party,
+	})
+	requireReference("task create requester", cell(task, "task.requester_party_id"), party, "Collector Party", "cartulary.view.parties.v1")
+	requireValueOnly("task create decision", cell(task, "task.decision_record_id"))
+	requireReference("task page requester", cell(queried("cartulary.view.task_requests.v1", task["record_id"].(string)), "task.requester_party_id"), party, "Collector Party", "cartulary.view.parties.v1")
+
+	assessment := create("cartulary.view.assessments.v1", map[string]any{
+		"client_txn_id": "rc-assessment", "assessment.subject_ref": host, "assessment.subject_type": "host",
+		"assessment.assessment_state": "suspected", "assessment.rationale": "Reference assessment",
+	})
+	requireReference("assessment create subject", cell(assessment, "assessment.subject_ref"), host, "WS-REFERENCE-01", "cartulary.view.hosts.v1")
+	requireReference("assessment page subject", cell(queried("cartulary.view.assessments.v1", assessment["record_id"].(string)), "assessment.subject_ref"), host, "WS-REFERENCE-01", "cartulary.view.hosts.v1")
 }

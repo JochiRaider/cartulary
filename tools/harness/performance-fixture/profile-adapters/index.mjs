@@ -16,7 +16,14 @@ import validatePerformanceViewChangeContract from "../../contract/generated/sche
 
 const observationValidators = new Map([
   ["timeline_large_grid_reporting_snapshot_v1", validateReportingProgressObservation],
-  ["timeline_large_grid_import_snapshot_v1", validateImportProgressObservation],
+  ["timeline_large_grid_import_snapshot_v1", (root, profile, observation) => {
+    // AC-627 measures the interactive predicates with every profile claimed.
+    if (observation.criterion_id === "AC-627") {
+      validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac627.v1.json", validatePerformanceInteractionContract);
+    } else {
+      validateImportProgressObservation(root, profile, observation);
+    }
+  }],
   ["evidence_heavy_snapshot_v3", (root, profile, observation) => {
     if (observation.predicate_id === "perf.evidence_verification.visible_with_cancel.v1") validateEvidenceVerificationObservation(root, profile, observation);
     else validateEvidenceInspectorObservation(root, profile, observation);

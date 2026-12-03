@@ -4,6 +4,7 @@ import {
   gridSortHeaderTestId,
   rowCellTestId,
   saveStateTestId,
+  timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
   timelineScalarEditorTestId,
 } from "@cartulary/ui-contracts";
@@ -16,12 +17,16 @@ import {
   startAc043SnapshotTraffic,
 } from "../support/performance/ac043Snapshot";
 import { uniqueTxn } from "../support/runtime/fixtureIdentity";
-import { activateCommittedGridCell } from "../support/workbook/rowMutations";
+import {
+  activateCommittedGridCell,
+  openTimelineInspector,
+} from "../support/workbook/rowMutations";
 import { expect, test } from "./fixtures";
 import { installBlankRowDiagnostics } from "./mainThreadDiagnostics";
 import {
   ac043FixtureDigest,
   attachMeasurementObservation,
+  type BlankRowCreatePredicateId,
   interactiveMeasurementSamplePolicy,
   type MeasurementSample,
   measureBlankRowCreate,
@@ -29,6 +34,8 @@ import {
   measureSelectionDown,
   measureTypingAck,
   performancePredicate,
+  recordOpenFixtureProfileId,
+  type TypingAckPredicateId,
 } from "./timingSupport";
 
 test.describe.configure({ mode: "serial", timeout: 30 * 60 * 1_000 });
@@ -40,11 +47,25 @@ type PreparedMeasurement = {
   visibleRecordIds: readonly [string, string];
 };
 
+/**
+ * The Record-open predicates of Core 04 AC-627 run in the runtime that claims
+ * every profile, on its large-grid snapshot, with Record open on Details for
+ * the first visible row. Opening Record is setup, never part of a sample.
+ */
+function isRecordOpenPredicate(predicateId: string) {
+  return predicateId.endsWith(".record_open.v1");
+}
+
 async function prepareMeasurement(
   page: Page,
   testActor: FixtureActorCredentials,
+  recordOpen = false,
 ): Promise<PreparedMeasurement> {
-  const snapshot = await prepareAc043Snapshot(page, testActor);
+  const snapshot = await prepareAc043Snapshot(
+    page,
+    testActor,
+    recordOpen ? { fixtureProfileId: recordOpenFixtureProfileId } : {},
+  );
   const incidentId = snapshot.incidentId;
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(
@@ -75,6 +96,17 @@ async function prepareMeasurement(
     throw new Error(
       "AC-043 fixture did not expose two deterministic Timeline rows",
     );
+  }
+  if (recordOpen) {
+    const inspected = visibleRecordIds[0] as string;
+    await openTimelineInspector(page, inspected);
+    const inspector = page.getByTestId(timelineInspectorTestId());
+    await expect(inspector).toBeVisible();
+    await expect(inspector).toHaveAttribute("data-record-id", inspected);
+    // Details is the first section: Record opens on it.
+    await expect(
+      inspector.getByRole("button", { name: "Details", exact: true }).first(),
+    ).toBeVisible();
   }
   return {
     snapshot,
@@ -282,12 +314,18 @@ test("measures paint-qualified Timeline summary pointer focus within AC-043", as
   }
 });
 
-test("measures paint-qualified committed Timeline summary typing acknowledgment within AC-043", async ({
-  browserScope,
-  page,
-  sessionTracker,
-  testActor,
-}, testInfo) => {
+type MeasurementFixtures = {
+  browserScope: Parameters<typeof startAc043SnapshotTraffic>[0];
+  page: Page;
+  sessionTracker: Parameters<typeof startAc043SnapshotTraffic>[1];
+  testActor: FixtureActorCredentials;
+};
+
+async function measureTypingAcknowledgment(
+  { browserScope, page, sessionTracker, testActor }: MeasurementFixtures,
+  testInfo: TestInfo,
+  predicateId: TypingAckPredicateId,
+) {
   const samples: MeasurementSample[] = [];
   const fixtureDigest = ac043FixtureDigest();
   let attached = false;
@@ -295,7 +333,11 @@ test("measures paint-qualified committed Timeline summary typing acknowledgment 
   try {
     const prepared =
       await test.step("validate the sealed supported-envelope snapshot", () =>
-        prepareMeasurement(page, testActor));
+        prepareMeasurement(
+          page,
+          testActor,
+          isRecordOpenPredicate(predicateId),
+        ));
     const recordId = prepared.visibleRecordIds[0];
     const excluded = new Set(prepared.visibleRecordIds);
     traffic =
@@ -308,7 +350,7 @@ test("measures paint-qualified committed Timeline summary typing acknowledgment 
             (row) => !excluded.has(row.record_id),
           ),
           prepared.snapshot.runtime.backgroundAccounts,
-          "perf.typing_ack.v1",
+          predicateId,
         ));
     const content = page.getByTestId(
       rowCellTestId(recordId, "timeline.activity_synopsis_text"),
@@ -326,23 +368,23 @@ test("measures paint-qualified committed Timeline summary typing acknowledgment 
       sampleIndex < interactiveMeasurementSamplePolicy.totalSamples;
       sampleIndex += 1
     ) {
-      samples.push(await measureTypingAck(page, { recordId }));
+      samples.push(await measureTypingAck(page, { recordId, predicateId }));
     }
     await traffic.stop();
     traffic = null;
     const summary = await attachObservation(testInfo, {
       fixtureDigest: prepared.fixtureDigest,
-      predicateId: "perf.typing_ack.v1",
+      predicateId: predicateId,
       samples,
     });
     attached = true;
-    assertObservation(summary, "perf.typing_ack.v1");
+    assertObservation(summary, predicateId);
   } catch (error) {
     if (!attached) {
       await attachMeasurementObservation(testInfo, {
         failureReason: error instanceof Error ? error.message : String(error),
         fixtureDigest,
-        predicateId: "perf.typing_ack.v1",
+        predicateId: predicateId,
         samples,
       });
     }
@@ -350,14 +392,39 @@ test("measures paint-qualified committed Timeline summary typing acknowledgment 
   } finally {
     await traffic?.stop();
   }
-});
+}
 
-test("measures paint-qualified Timeline blank-row creation within AC-043", async ({
+test("measures paint-qualified committed Timeline summary typing acknowledgment within AC-043", async ({
   browserScope,
   page,
   sessionTracker,
   testActor,
 }, testInfo) => {
+  await measureTypingAcknowledgment(
+    { browserScope, page, sessionTracker, testActor },
+    testInfo,
+    "perf.typing_ack.v1",
+  );
+});
+
+test("measures paint-qualified committed Timeline summary typing acknowledgment with Record open within AC-627", async ({
+  browserScope,
+  page,
+  sessionTracker,
+  testActor,
+}, testInfo) => {
+  await measureTypingAcknowledgment(
+    { browserScope, page, sessionTracker, testActor },
+    testInfo,
+    "perf.typing_ack.record_open.v1",
+  );
+});
+
+async function measureBlankRowCreation(
+  { browserScope, page, sessionTracker, testActor }: MeasurementFixtures,
+  testInfo: TestInfo,
+  predicateId: BlankRowCreatePredicateId,
+) {
   const samples: MeasurementSample[] = [];
   const fixtureDigest = ac043FixtureDigest();
   let attached = false;
@@ -368,7 +435,11 @@ test("measures paint-qualified Timeline blank-row creation within AC-043", async
   try {
     const prepared =
       await test.step("validate the sealed supported-envelope snapshot", () =>
-        prepareMeasurement(page, testActor));
+        prepareMeasurement(
+          page,
+          testActor,
+          isRecordOpenPredicate(predicateId),
+        ));
     const excluded = new Set(prepared.visibleRecordIds);
     traffic =
       await test.step("establish and qualify 25-session background traffic", () =>
@@ -380,7 +451,7 @@ test("measures paint-qualified Timeline blank-row creation within AC-043", async
             (row) => !excluded.has(row.record_id),
           ),
           prepared.snapshot.runtime.backgroundAccounts,
-          "perf.timeline_blank_row_create.v1",
+          predicateId,
         ));
     for (
       let sampleIndex = 0;
@@ -389,7 +460,7 @@ test("measures paint-qualified Timeline blank-row creation within AC-043", async
     ) {
       const summary = `AC-043 blank sample ${sampleIndex} ${uniqueTxn("blank-row")}`;
       await diagnostics.beforeSample();
-      const sample = await measureBlankRowCreate(page, summary);
+      const sample = await measureBlankRowCreate(page, summary, predicateId);
       expect(sample.status).toBe(201);
       samples.push({ stagesMs: sample.stagesMs, totalMs: sample.totalMs });
       await diagnostics.recordSample({
@@ -405,11 +476,11 @@ test("measures paint-qualified Timeline blank-row creation within AC-043", async
     traffic = null;
     const summary = await attachObservation(testInfo, {
       fixtureDigest: prepared.fixtureDigest,
-      predicateId: "perf.timeline_blank_row_create.v1",
+      predicateId: predicateId,
       samples,
     });
     attached = true;
-    assertObservation(summary, "perf.timeline_blank_row_create.v1");
+    assertObservation(summary, predicateId);
   } catch (error) {
     if (!diagnosticsAttached) {
       diagnosticsAttached = true;
@@ -419,7 +490,7 @@ test("measures paint-qualified Timeline blank-row creation within AC-043", async
       await attachMeasurementObservation(testInfo, {
         failureReason: error instanceof Error ? error.message : String(error),
         fixtureDigest,
-        predicateId: "perf.timeline_blank_row_create.v1",
+        predicateId: predicateId,
         samples,
       });
     }
@@ -427,4 +498,30 @@ test("measures paint-qualified Timeline blank-row creation within AC-043", async
   } finally {
     await traffic?.stop();
   }
+}
+
+test("measures paint-qualified Timeline blank-row creation within AC-043", async ({
+  browserScope,
+  page,
+  sessionTracker,
+  testActor,
+}, testInfo) => {
+  await measureBlankRowCreation(
+    { browserScope, page, sessionTracker, testActor },
+    testInfo,
+    "perf.timeline_blank_row_create.v1",
+  );
+});
+
+test("measures paint-qualified Timeline blank-row creation with Record open within AC-627", async ({
+  browserScope,
+  page,
+  sessionTracker,
+  testActor,
+}, testInfo) => {
+  await measureBlankRowCreation(
+    { browserScope, page, sessionTracker, testActor },
+    testInfo,
+    "perf.timeline_blank_row_create.record_open.v1",
+  );
 });

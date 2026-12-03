@@ -1228,7 +1228,7 @@ For this wire family:
 
 - `record_id` and `row_version` MUST remain top-level members and MUST NOT be duplicated inside `cells`,
 - `cells` MUST be a map keyed only by stable `field_key`,
-- each base-profile cell object MUST use exactly `{ "value": <field-read-payload> }`,
+- each base-profile cell object MUST use `{ "value": <field-read-payload> }`; the cell of a single record-reference field also carries the optional members `display_text` and `view_schema_id` under REQ-01-615a, and no other member is defined,
 - `cells[field_key].value` MUST reuse the field's existing read contract rather than retyping all fields to one scalar family,
 - `group_values` MUST remain a top-level sibling of `cells` and MUST NOT be treated as a writable cell family,
 - full-row field membership is governed by REQ-01-310,
@@ -5881,19 +5881,27 @@ the analyst activates:
 
 - for an item of a collection field, the item's own record identifier and
   `view_schema_id`,
-- for a single reference field, the field's current value and the one base
-  surface of the field's declared reference target,
-- for `assessment.subject_ref`, the field's current value and the surface that
-  `assessment.subject_type` names: `host` is `cartulary.view.hosts.v1` and
-  `identity` is `cartulary.view.identities.v1`.
+- for the cell of a single record-reference field, the cell's `value` and the
+  cell's own `view_schema_id`.
+
+A single record-reference field is a field whose direct reference contract
+targets a record: `same_incident_record_ref_v1`,
+`same_incident_decision_ref_v1`, or `same_incident_party_ref_v1`. No reference
+takes its surface from another field, from a registry of candidate surfaces,
+or from a label.
 
 Every related-record item that a row cell exposes MUST carry its record
 identifier. When the referenced record is active and its record type has a
 canonical base surface under Table 7.4-A, the item MUST also carry that
-surface's `view_schema_id`. An item without `view_schema_id` MUST be presented
-as unavailable and MUST NOT offer the open command. The member discloses
-nothing beyond the label the item already carries, and its absence MUST NOT
-distinguish a deleted, merged, foreign, or unauthorized record.
+surface's `view_schema_id`. Under the same condition, the cell of a single
+record-reference field MUST carry `view_schema_id` and `display_text`, the
+REQ-01-333a label of the referenced record, as members beside `value`.
+Otherwise the cell carries neither. A reference without `view_schema_id` MUST
+be presented as unavailable and MUST NOT offer the open command. These members
+disclose nothing beyond a label the caller may already read, and their absence
+MUST NOT distinguish a deleted, merged, foreign, or unauthorized record.
+`value` remains the only cell member that a write, a filter, a sort, a page
+cursor, or a stored conflict fact uses.
 
 A `surface_pivot` binding MUST carry `target_view_schema_id` and exactly one
 seed binding. That seed's `target_field_key` MUST be a member of the target
@@ -7340,7 +7348,7 @@ Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-
 - `default_visible_fields`: `assessment.subject_ref`, `assessment.subject_type`, `assessment.assessment_state`, `assessment.confidence_band`, `assessment.confidence_score`, `assessment.rationale`, `assessment.assessor`, `assessment.assessed_at`, `assessment.supporting_link_count`
 - `default_hidden_fields`: `record_id`, `row_version`, `assessment.support_refs`
 - `default_sort`: `assessment.assessed_at desc`, `record_id asc`
-- `sort_fields`: `assessment.subject_ref`, `assessment.subject_type`, `assessment.assessment_state`, `assessment.confidence_band`, `assessment.confidence_score`, `assessment.rationale`, `assessment.assessor`, `assessment.assessed_at`, `assessment.supporting_link_count`
+- `sort_fields`: `assessment.subject_type`, `assessment.assessment_state`, `assessment.confidence_band`, `assessment.confidence_score`, `assessment.rationale`, `assessment.assessor`, `assessment.assessed_at`, `assessment.supporting_link_count`
 - `filter_fields`: `assessment.subject_type`, `assessment.assessment_state`, `assessment.confidence_band`, `assessment.assessed_at`
 - `synthetic_filter_predicates`: `assessment.related_record`
 - `assessment.related_record` is the filter-only related-record predicate of REQ-01-709, with `label='Related record'` and `filter_ops=['eq']`.

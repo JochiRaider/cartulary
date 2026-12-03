@@ -2,6 +2,7 @@ import { workbookInspectorPanelTestId } from "@cartulary/ui-contracts";
 import {
   type InspectorDisabledCondition,
   type InspectorFeatureGroup,
+  isRecordReferenceField,
   listViewContracts,
   requireViewContract,
 } from "@cartulary/view-contracts";
@@ -77,6 +78,8 @@ const relationshipsPanel = hosts.inspectorConfig.panels.find(
 if (relationshipsPanel === undefined) {
   throw new Error("Missing Hosts relationships panel");
 }
+
+const noReference = { directReferenceContractId: null };
 
 describe("Workbook Inspector presentation", () => {
   it("guards requested edit focus against newer navigation, subject replacement and authority loss", () => {
@@ -473,9 +476,14 @@ describe("Workbook Inspector presentation", () => {
         ).toBe(
           index === rows.length - 1
             ? "Not loaded"
-            : ["Not set", "False", "0", "Empty text", "Readable value"][
-                index % 5
-              ],
+            : index % 5 === 4 &&
+                isRecordReferenceField(contract.fields[index] ?? noReference)
+              ? // A record reference never shows its stored text: without a
+                // label from the server its record is unavailable.
+                "Unavailable record"
+              : ["Not set", "False", "0", "Empty text", "Readable value"][
+                  index % 5
+                ],
         );
       });
       view.unmount();
@@ -1412,8 +1420,7 @@ describe("Workbook Inspector presentation", () => {
       "Relationships",
     );
     expect(screen.getByText("Relationship content")).not.toBeNull();
-    expect(screen.queryByText("Relationships Read")).toBeNull();
-    expect(screen.queryByText("Entity Aliases Read")).toBeNull();
+    expect(screen.queryByText("Show relationships")).toBeNull();
   });
 
   it("keeps Timeline review discoverable without permitting unauthorized pointer or keyboard activation", async () => {

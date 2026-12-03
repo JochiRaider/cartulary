@@ -17,6 +17,10 @@ import { preserveWorkbookRowObservation } from "../query/workbookRowObservation"
 
 export type WorkbookViewApiCell = {
   value: unknown;
+  /** Label of the record a single record-reference field names. */
+  display_text?: string;
+  /** Base surface of that record. */
+  view_schema_id?: string;
 };
 
 export type WorkbookViewApiRow = {
@@ -34,7 +38,8 @@ function materializeViewRowCells(
   return Object.fromEntries(
     Object.entries(cells).map(([fieldKey, cell]) => [
       fieldKey,
-      { value: cell.value },
+      // The cell is already normalized: keep its reference members.
+      { ...cell },
     ]),
   );
 }

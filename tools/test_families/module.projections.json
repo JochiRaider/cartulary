@@ -352,6 +352,7 @@
         "tests": [
           "TestCompileSurfaceOwnsExecutablePlanValidation",
           "TestCompileSurfaceReturnsImmutableSchemaDerivedPlan",
+          "TestReferenceCellMembers",
           "TestRelatedRecordFilterSQL"
         ]
       },
@@ -401,6 +402,36 @@
       "aggregate_placement": "standard",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.projections.query.related_record_predicate_plan_is_operand_driven_ec8170002c",
+      "owner_id": "module.projections",
+      "family_id": "module.projections.query",
+      "collaborator_ids": [
+        "module.tasksdecisions",
+        "platform.viewquery"
+      ],
+      "verification_ids": [
+        "module.projections.verification.query_and_storage"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/projections/internal/runtime",
+        "tests": [
+          "TestRelatedRecordPredicatePlanIsOperandDriven"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
     },
     {
       "row_id": "module.projections.query.timeline_keyset_bounds_e67384caff",

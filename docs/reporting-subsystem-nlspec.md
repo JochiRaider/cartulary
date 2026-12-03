@@ -165,11 +165,11 @@ A `blocked-until-core-adoption` row MUST name the affected Reporting requirement
 | Core 01 | Report-composition preview job or attempt identity for `cartulary.report_composition_preview_view.v1`. | `core-owned-current`; Reporting imports identity only | REQ-RPT-087h |
 | Core 01 | Release tuple `graph_projection_refs[]` admission and exact completed-projection binding. | `core-owned-current`; Graph Projection remains adopted owner of lifecycle/output | REQ-RPT-027g, REQ-RPT-076..REQ-RPT-080 |
 | Core 01 | Redaction-profile actions `mask` and `stub`; Reporting-owned token substitution consumes those actions through the closed Reporting-facing profile view. | `core-owned-current`; token derivation remains `reporting-owned-current` | REQ-RPT-091..REQ-RPT-105 |
-| Core 02 | `record_party_assignment.v1` source-state relation for Host and Identity records. | `core-owned-current` | REQ-RPT-075..REQ-RPT-090 |
+| Core 02 | `record_party_assignment.v1` source-state relation for Host and Identity records. | `core-owned-current` | REQ-RPT-055..REQ-RPT-056 |
 | Core 02 | Party partition segment exposed or derivable for every Party used in Reporting disclosure partition refs. | `core-owned-current` | REQ-RPT-057..REQ-RPT-059 |
 | Core 02 | Immutable snapshot `record_created_at` materialized for every selected timeline event. | `core-owned-current` | REQ-RPT-070..REQ-RPT-073 |
-| Core 03 | Workbook or inspector interaction boundary for Host and Identity party assignments. | `core-owned-current` | REQ-RPT-075..REQ-RPT-081 |
-| Core 04 | Live authorization remains incident-role based; export partitions do not affect live workspace access. | `core-owned-current` | REQ-RPT-016, REQ-RPT-075..REQ-RPT-090 |
+| Core 03 | Workbook or inspector interaction boundary for Host and Identity party assignments. | `core-owned-current` | REQ-RPT-055..REQ-RPT-061 |
+| Core 04 | Live authorization remains incident-role based; export partitions do not affect live workspace access. | `core-owned-current` | REQ-RPT-016, REQ-RPT-055..REQ-RPT-061 |
 | Core 04 | Reveal-map sensitive-release-artifact authorization and retention. | `core-owned-current` | REQ-RPT-100..REQ-RPT-105 |
 | Core 04 | Render sandbox trust boundary. | `core-owned-current` | REQ-RPT-119..REQ-RPT-122 |
 | Core 04 | Redaction-profile `allow_authored_presentation_text` control with default `false`. | `core-owned-current` | REQ-RPT-062, REQ-RPT-087f |

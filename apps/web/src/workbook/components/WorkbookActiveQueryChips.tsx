@@ -172,7 +172,9 @@ export function WorkbookActiveQueryChips({
                   : visuallyHiddenStyle
               }
             >
-              {chip.accessibleName}
+              {chip.scopeNote
+                ? `${chip.accessibleName}. ${chip.scopeNote}`
+                : chip.accessibleName}
             </span>
           </span>
         );

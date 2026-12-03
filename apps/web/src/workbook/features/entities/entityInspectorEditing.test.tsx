@@ -375,7 +375,7 @@ it("starts an assessment draft seeded only with the selected host and keeps the 
     const button = document.querySelector<HTMLButtonElement>(
       '[data-inspector-feature="create_related.assessment"] button',
     );
-    if (!button) throw new Error("Missing Create assessment command");
+    if (!button) throw new Error("Missing New assessment command");
     return button;
   };
   // The command is declared for Hosts and seeds from its binding.

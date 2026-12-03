@@ -124,6 +124,35 @@ describe("view row normalization", () => {
     expect(row.cells).toEqual(fixtureCells());
     expect(row.groupValues).toEqual({ "fixture.group": "bucket" });
     expect(row).not.toHaveProperty("additive");
+    // The two reference members of a cell are kept together or not at all.
+    const firstKey = "fixture.editable";
+    const referenced = (members: Record<string, unknown>) =>
+      normalizeViewRowV1(contract, {
+        cells: {
+          ...fixtureCells(),
+          [firstKey]: { ...fixtureCells()[firstKey], ...members },
+        },
+        group_values: { "fixture.group": "bucket" },
+        record_id: "record-1",
+        row_version: 2,
+      }).cells[firstKey];
+    expect(
+      referenced({
+        display_text: "WS-01",
+        view_schema_id: "cartulary.view.hosts.v1",
+      }),
+    ).toEqual({
+      ...fixtureCells()[firstKey],
+      display_text: "WS-01",
+      view_schema_id: "cartulary.view.hosts.v1",
+    });
+    for (const partial of [
+      { display_text: "WS-01" },
+      { view_schema_id: "cartulary.view.hosts.v1" },
+      { display_text: "", view_schema_id: "cartulary.view.hosts.v1" },
+      { display_text: 7, view_schema_id: "cartulary.view.hosts.v1" },
+    ])
+      expect(referenced(partial)).toEqual(fixtureCells()[firstKey]);
     expect(Object.isFrozen(row)).toBe(true);
     expect(Object.isFrozen(row.cells)).toBe(true);
     expect(Object.isFrozen(row.groupValues)).toBe(true);

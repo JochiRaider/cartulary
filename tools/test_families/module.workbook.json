@@ -2741,6 +2741,45 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.evidence_records_indicator_observation_cd00e822ed",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.evidence",
+        "module.indicators",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/indicator-observations.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_evidence_records_indicator_observation"
+        ],
+        "titles": [
+          "An Evidence item records an Indicator observation from its own title"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.existing_task_plain_candidate_clicks_stage_addit_2f405d8a84",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",
@@ -4280,6 +4319,45 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.inspector_connections_narrow_layout_1e4b03ee42",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.assessments",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-destination-handoff.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_inspector_connections_narrow_layout"
+        ],
+        "titles": [
+          "Inspector connections keep their group order and reachable controls at 320 pixels and with text spacing."
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.inspector_detached_refresh",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",
@@ -4391,6 +4469,45 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.inspector_overlay_pivot_announcement_0f4db9e07e",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.assessments",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-destination-handoff.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_inspector_overlay_pivot_announcement"
+        ],
+        "titles": [
+          "A pivot from the inspector overlay closes it, is announced once, and states its scope."
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.inspector_persistent_header",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",
@@ -4450,6 +4567,45 @@
         ],
         "titles": [
           "An inspector pivot shows only the records related to the selected host and Return restores it."
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.inspector_related_record_open_74f812a97b",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.assessments",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-destination-handoff.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_inspector_related_record_open"
+        ],
+        "titles": [
+          "A related record opens on its own surface from an inspector reference and Return restores the inspected record."
         ]
       },
       "evidence_class": "browser",
@@ -4836,6 +4992,82 @@
         ],
         "titles": [
           "Every contextual Note action creates one atomic source association with title-only or body-only input"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.note_records_indicator_observation_660c811e10",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.artifacts",
+        "module.indicators",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/indicator-observations.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_note_records_indicator_observation"
+        ],
+        "titles": [
+          "A Note records an Indicator observation from its own body text"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.open_grid_editor_survives_record_follow_5fba6eb4a4",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/inspector-actions.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_open_grid_editor_survives_record_follow"
+        ],
+        "titles": [
+          "An open grid editor stays open and keeps its text while Record follows selection to its row."
         ]
       },
       "evidence_class": "browser",
@@ -7851,6 +8083,7 @@
       "selector": {
         "package": "./internal/modules/workbook",
         "tests": [
+          "TestReferenceCellMembers_Integration",
           "TestRelatedRecordPredicate_Integration"
         ]
       },

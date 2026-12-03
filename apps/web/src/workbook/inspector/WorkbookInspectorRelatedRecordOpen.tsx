@@ -1,12 +1,13 @@
 import {
   getViewContract,
   type InspectorConfig,
-  type ReferenceFieldContract,
+  isRecordReferenceField,
 } from "@cartulary/view-contracts";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useContext } from "react";
 import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
 import { WorkbookInspectorActionButton as Button } from "./presentation/WorkbookInspectorActions";
+import { WorkbookInspectorCommandSubject } from "./presentation/WorkbookInspectorCommandSubject";
 
 /** One related record and the base surface its own reference supplies. */
 export type WorkbookInspectorRelatedRecord = {
@@ -19,36 +20,43 @@ export type WorkbookInspectorRelatedRecord = {
 const recordIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
+/** A row cell as the server sent it: a value and, for a single record
+ * reference, the label and base surface of the record it names. */
+export type WorkbookInspectorReferenceCell = {
+  readonly value: unknown;
+  readonly display_text?: string;
+  readonly view_schema_id?: string;
+};
+
 /**
- * Each related record of one reference field, with the base surface its own
- * reference supplies (Core 01 REQ-01-615a): a collection item carries
- * `view_schema_id`; a single reference field has the one surface of its
- * declared target. A display label is never parsed as identity, no candidate
- * surface is scanned or guessed, and a member reference names no record.
+ * Each related record that one cell names, with the base surface its own
+ * reference supplies (Core 01 REQ-01-615a). A collection item carries
+ * `view_schema_id`; so does the cell of a single record-reference field. A
+ * display label is never parsed as identity, no candidate surface is scanned
+ * or guessed, and a member reference names no record.
  */
 export function inspectorRelatedRecords(
-  reference: ReferenceFieldContract,
-  value: unknown,
+  field: { readonly directReferenceContractId: string | null },
+  cell: WorkbookInspectorReferenceCell | undefined,
 ): readonly WorkbookInspectorRelatedRecord[] {
-  if (reference.identityKind === "incident_member") return [];
-  const admitted = (viewSchemaId: unknown): string | null =>
-    typeof viewSchemaId === "string" &&
-    reference.targetViewSchemaIds.includes(viewSchemaId)
+  // Only a surface this client holds a contract for can be opened.
+  const known = (viewSchemaId: unknown): string | null =>
+    typeof viewSchemaId === "string" && getViewContract(viewSchemaId)
       ? viewSchemaId
       : null;
-  const targets = new Map<string, WorkbookInspectorRelatedRecord>();
-  if (reference.kind === "direct") {
-    if (typeof value === "string" && recordIdPattern.test(value))
-      targets.set(value, {
-        recordId: value,
-        label: "linked record",
-        viewSchemaId:
-          reference.targetViewSchemaIds.length === 1
-            ? admitted(reference.targetViewSchemaIds[0])
-            : null,
-      });
-    return [...targets.values()];
+  const value = cell?.value;
+  if (isRecordReferenceField(field)) {
+    return typeof value === "string" && recordIdPattern.test(value)
+      ? [
+          {
+            recordId: value,
+            label: cell?.display_text || "linked record",
+            viewSchemaId: known(cell?.view_schema_id),
+          },
+        ]
+      : [];
   }
+  const targets = new Map<string, WorkbookInspectorRelatedRecord>();
   const items: unknown[] =
     value &&
     typeof value === "object" &&
@@ -69,7 +77,7 @@ export function inspectorRelatedRecords(
         typeof record.display_text === "string" && record.display_text !== ""
           ? record.display_text
           : "linked record",
-      viewSchemaId: admitted(record.view_schema_id),
+      viewSchemaId: known(record.view_schema_id),
     });
   }
   return [...targets.values()];
@@ -91,6 +99,8 @@ export function WorkbookInspectorRelatedRecordOpen({
   readonly style?: CSSProperties | undefined;
 }) {
   const workbench = useWorkbookWorkbench();
+  // The inspected record anchors the Return origin of this navigation.
+  const subject = useContext(WorkbookInspectorCommandSubject);
   const binding = admitCanonicalInspectorFeature(
     config,
     "relationships.open_record",
@@ -121,6 +131,7 @@ export function WorkbookInspectorRelatedRecordOpen({
         recordId: target.recordId,
       },
       inspect,
+      subject?.recordId,
     );
   return (
     <span

@@ -17,6 +17,15 @@ export type WorkbookQueryRow = {
   readonly observation?: WorkbookRowObservation;
   readonly record_id: string;
   readonly row_version: number;
-  readonly cells: Record<string, { readonly value: unknown }>;
+  readonly cells: Record<
+    string,
+    {
+      readonly value: unknown;
+      /** Label of the record a single record-reference field names. */
+      readonly display_text?: string;
+      /** Base surface of that record. */
+      readonly view_schema_id?: string;
+    }
+  >;
   readonly group_values?: Record<string, unknown>;
 };

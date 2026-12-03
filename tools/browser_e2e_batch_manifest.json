@@ -579,6 +579,7 @@
         "harness.browser.boundary_support.visual_preference_lifetime",
         "module.assessments.browser.append_recovery",
         "module.assessments.browser.contextual_decision_refresh",
+        "module.assessments.browser.host_starts_assessment_ba13cbd95c",
         "module.assessments.browser.the_browser_appends_a_subject_only_assessment_fo_2a82260393",
         "module.assessments.browser.the_browser_workbook_assessment_workflow_appends_aefa86174b",
         "module.assessments.browser.the_browser_workbook_drives_the_assessments_surf_4f277414a9",
@@ -870,6 +871,7 @@
         "module.workbook.browser.entity_find_scope",
         "module.workbook.browser.entity_find_virtualized",
         "module.workbook.browser.entity_find_window",
+        "module.workbook.browser.evidence_records_indicator_observation_cd00e822ed",
         "module.workbook.browser.existing_task_plain_candidate_clicks_stage_addit_2f405d8a84",
         "module.workbook.browser.existing_task_reference_queries_stage_typed_time_f92c8c967a",
         "module.workbook.browser.filter_editor_keyboard_focus",
@@ -911,11 +913,14 @@
         "module.workbook.browser.indicator_observations_exact_recovery",
         "module.workbook.browser.indicator_observations_paging_source_edits",
         "module.workbook.browser.inspector_collection_feedback",
+        "module.workbook.browser.inspector_connections_narrow_layout_1e4b03ee42",
         "module.workbook.browser.inspector_detached_refresh",
         "module.workbook.browser.inspector_exact_replay",
         "module.workbook.browser.inspector_local_feedback",
+        "module.workbook.browser.inspector_overlay_pivot_announcement_0f4db9e07e",
         "module.workbook.browser.inspector_persistent_header",
         "module.workbook.browser.inspector_pivot_related_records_091288e57a",
+        "module.workbook.browser.inspector_related_record_open_74f812a97b",
         "module.workbook.browser.inspector_subject_retention",
         "module.workbook.browser.literal_assessment_support_membership_d541f44d18",
         "module.workbook.browser.literal_contextual_candidate_staging_1c1261f5df",
@@ -926,6 +931,8 @@
         "module.workbook.browser.note_create_revocation",
         "module.workbook.browser.note_create_source_edit",
         "module.workbook.browser.note_create_sources",
+        "module.workbook.browser.note_records_indicator_observation_660c811e10",
+        "module.workbook.browser.open_grid_editor_survives_record_follow_5fba6eb4a4",
         "module.workbook.browser.ordinary_create_closure",
         "module.workbook.browser.ordinary_create_continuity",
         "module.workbook.browser.ordinary_create_detached_refresh",
@@ -1143,6 +1150,36 @@
       ]
     },
     {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
+      "name": "partition-45bcdb5ea33cc4e3f0968b3d9bfb4fe8450f56b44a12b2178cbf345b51c02a59",
+      "browser_session_group": "partition-45bcdb5ea33cc4e3f0968b3d9bfb4fe8450f56b44a12b2178cbf345b51c02a59",
+      "selected_row_ids": [
+        "module.timeline.measurement.blank_row_creation_with_record_open_860cc1bcbe"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/timeline-grid.spec.ts"
+      ]
+    },
+    {
       "target": "browser-e2e-webserver-backed",
       "kind": "duration_balanced_specs",
       "execution_stage": "webserver-backed",
@@ -1169,6 +1206,7 @@
         "module.extensions.browser_stateful.bc015_availability_continuity_d538000c38",
         "module.imports.browser.claimed_import_assistant_production_workflow_986c2117ee",
         "module.imports.browser.density_containment",
+        "module.imports.browser.import_source_empty_state_for_typed_record_433f490a8a",
         "module.imports.browser.ir_corpus_cisco_network_flow_imports_retain_the_69f408a153",
         "module.imports.browser.ir_corpus_import",
         "module.imports.browser.ir_corpus_source_history_reopens_the_exact_commi_ad005b7ffd",
@@ -1559,6 +1597,36 @@
       ],
       "specs": [
         "apps/web/e2e/measurement/timeline-history.spec.ts"
+      ]
+    },
+    {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
+      "name": "partition-896d546d2aa173181c82954b143e1b8189b5485f03bd3b1d69791ed68a3cf62e",
+      "browser_session_group": "partition-896d546d2aa173181c82954b143e1b8189b5485f03bd3b1d69791ed68a3cf62e",
+      "selected_row_ids": [
+        "module.timeline.measurement.typing_acknowledgment_with_record_open_e9efc08684"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/timeline-grid.spec.ts"
       ]
     },
     {
@@ -2158,6 +2226,7 @@
             "harness.browser.boundary_support.visual_preference_lifetime",
             "module.assessments.browser.append_recovery",
             "module.assessments.browser.contextual_decision_refresh",
+            "module.assessments.browser.host_starts_assessment_ba13cbd95c",
             "module.assessments.browser.the_browser_appends_a_subject_only_assessment_fo_2a82260393",
             "module.assessments.browser.the_browser_workbook_assessment_workflow_appends_aefa86174b",
             "module.assessments.browser.the_browser_workbook_drives_the_assessments_surf_4f277414a9",
@@ -2425,6 +2494,7 @@
             "module.workbook.browser.entity_find_scope",
             "module.workbook.browser.entity_find_virtualized",
             "module.workbook.browser.entity_find_window",
+            "module.workbook.browser.evidence_records_indicator_observation_cd00e822ed",
             "module.workbook.browser.existing_task_plain_candidate_clicks_stage_addit_2f405d8a84",
             "module.workbook.browser.existing_task_reference_queries_stage_typed_time_f92c8c967a",
             "module.workbook.browser.filter_editor_keyboard_focus",
@@ -2466,11 +2536,14 @@
             "module.workbook.browser.indicator_observations_exact_recovery",
             "module.workbook.browser.indicator_observations_paging_source_edits",
             "module.workbook.browser.inspector_collection_feedback",
+            "module.workbook.browser.inspector_connections_narrow_layout_1e4b03ee42",
             "module.workbook.browser.inspector_detached_refresh",
             "module.workbook.browser.inspector_exact_replay",
             "module.workbook.browser.inspector_local_feedback",
+            "module.workbook.browser.inspector_overlay_pivot_announcement_0f4db9e07e",
             "module.workbook.browser.inspector_persistent_header",
             "module.workbook.browser.inspector_pivot_related_records_091288e57a",
+            "module.workbook.browser.inspector_related_record_open_74f812a97b",
             "module.workbook.browser.inspector_subject_retention",
             "module.workbook.browser.literal_assessment_support_membership_d541f44d18",
             "module.workbook.browser.literal_contextual_candidate_staging_1c1261f5df",
@@ -2481,6 +2554,8 @@
             "module.workbook.browser.note_create_revocation",
             "module.workbook.browser.note_create_source_edit",
             "module.workbook.browser.note_create_sources",
+            "module.workbook.browser.note_records_indicator_observation_660c811e10",
+            "module.workbook.browser.open_grid_editor_survives_record_follow_5fba6eb4a4",
             "module.workbook.browser.ordinary_create_closure",
             "module.workbook.browser.ordinary_create_continuity",
             "module.workbook.browser.ordinary_create_detached_refresh",
@@ -2532,6 +2607,7 @@
           "selected_row_ids": [
             "module.imports.browser.claimed_import_assistant_production_workflow_986c2117ee",
             "module.imports.browser.density_containment",
+            "module.imports.browser.import_source_empty_state_for_typed_record_433f490a8a",
             "module.imports.browser.ir_corpus_cisco_network_flow_imports_retain_the_69f408a153",
             "module.imports.browser.ir_corpus_import",
             "module.imports.browser.ir_corpus_source_history_reopens_the_exact_commi_ad005b7ffd",
@@ -2770,6 +2846,12 @@
           ]
         },
         {
+          "partition": "partition-45bcdb5ea33cc4e3f0968b3d9bfb4fe8450f56b44a12b2178cbf345b51c02a59",
+          "selected_row_ids": [
+            "module.timeline.measurement.blank_row_creation_with_record_open_860cc1bcbe"
+          ]
+        },
+        {
           "partition": "partition-46f53c54f758fe018d2fb062c78694040e1c8ae0d7f5153635f6171e26c775bc",
           "selected_row_ids": [
             "module.reference_data.measurement.import_progress"
@@ -2815,6 +2897,12 @@
           "partition": "partition-896248d52b54b289824cfdea25903efa0ded9968f6f12b10c6fdf761865237b4",
           "selected_row_ids": [
             "module.revisions.measurement.history_entry"
+          ]
+        },
+        {
+          "partition": "partition-896d546d2aa173181c82954b143e1b8189b5485f03bd3b1d69791ed68a3cf62e",
+          "selected_row_ids": [
+            "module.timeline.measurement.typing_acknowledgment_with_record_open_e9efc08684"
           ]
         },
         {

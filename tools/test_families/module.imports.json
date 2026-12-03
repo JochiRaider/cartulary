@@ -114,6 +114,48 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.imports.browser.import_source_empty_state_for_typed_record_433f490a8a",
+      "owner_id": "module.imports",
+      "family_id": "module.imports.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.imports.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/import-assistant.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_import_source_empty_state"
+        ],
+        "titles": [
+          "The import source of a record that was never imported shows the owner's empty state and Return restores the record"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/ir-incident/v1",
+        "fixtures/network-flow-orientation/v1"
+      ]
+    },
+    {
       "row_id": "module.imports.browser.ir_corpus_cisco_network_flow_imports_retain_the_69f408a153",
       "owner_id": "module.imports",
       "family_id": "module.imports.browser",

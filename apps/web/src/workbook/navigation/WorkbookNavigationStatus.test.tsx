@@ -32,6 +32,7 @@ it("navigation details retain keyboard access and stable status controls across 
     registerInspectorFocus: () => () => {},
     pinViewLabel: "Pin view",
     cancelNavigation: () => session.cancel(),
+    arrival: null,
     message: null,
     retry: null,
     openBase: null,
@@ -83,10 +84,29 @@ it("navigation details retain keyboard access and stable status controls across 
     screen.getByRole("dialog", { name: "Navigation details" }),
   );
   expect(screen.getByRole("button", { name: "Navigation" })).toBe(trigger);
+  // A pivot or hand-off that arrived is announced once, in the same polite
+  // region, and a navigation notice still takes precedence over it.
   view.rerender(
     <WorkbookWorkbenchContext
       value={{
         ...value,
+        arrival: "Hosts opened. Filter: Related to WS-023.",
+      }}
+    >
+      <WorkbookNavigationStatus />
+    </WorkbookWorkbenchContext>,
+  );
+  expect(
+    screen.getAllByRole("status", { name: "Navigation updates" }),
+  ).toHaveLength(1);
+  expect(
+    screen.getByRole("status", { name: "Navigation updates" }).textContent,
+  ).toBe("Hosts opened. Filter: Related to WS-023.");
+  view.rerender(
+    <WorkbookWorkbenchContext
+      value={{
+        ...value,
+        arrival: "Hosts opened. Filter: Related to WS-023.",
         message: "A destination is unavailable.",
         retry: vi.fn(),
         openBase: vi.fn(),

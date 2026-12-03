@@ -124,6 +124,7 @@
       "additionalProperties": false,
       "required": [
         "feature_group_key",
+        "label",
         "panel_id",
         "minimum_incident_role",
         "mutates",
@@ -136,6 +137,12 @@
       "properties": {
         "feature_group_key": {
           "$ref": "#/$defs/featureKey"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^\\S(.*\\S)?$"
         },
         "panel_id": {
           "$ref": "#/$defs/token"

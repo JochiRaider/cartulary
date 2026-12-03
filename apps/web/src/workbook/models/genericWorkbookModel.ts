@@ -1,6 +1,8 @@
 import {
   evidenceViewSchemaId,
+  getViewContract,
   indicatorsViewSchemaId,
+  isRecordReferenceField,
   requireViewContract,
   type ViewContract,
   type ViewFieldContract,
@@ -302,6 +304,28 @@ export function genericCellPresentation(value: unknown): {
 }
 export function genericCellLabel(value: unknown): string {
   return genericCellPresentation(value).text;
+}
+
+/**
+ * The label of one cell. A single record reference reads as the label of the
+ * record it names and never as an identifier; when that record is not
+ * available the cell says so.
+ */
+export function genericCellLabelForCell(
+  surface: string,
+  fieldKey: string,
+  cell: { readonly value: unknown; readonly display_text?: string } | undefined,
+): string {
+  const field = getViewContract(surface)?.fieldMap[fieldKey];
+  const value = cell?.value;
+  if (
+    field &&
+    isRecordReferenceField(field) &&
+    typeof value === "string" &&
+    value !== ""
+  )
+    return cell?.display_text ?? "Unavailable record";
+  return genericCellLabelForField(surface, fieldKey, value);
 }
 
 export function genericCellLabelForField(

@@ -14,6 +14,7 @@ import {
 import { expect, type Page } from "@playwright/test";
 import { createIncident } from "../incidents/fixtures";
 import { uniqueIncidentKey, uniqueTxn } from "../runtime/fixtureIdentity";
+import { expectCommandNamesItsOpening } from "./commandNaming";
 import { createViewRow, type SuppliedSourceFixture } from "./query";
 import { openRecoveryItem } from "./recovery";
 import {
@@ -75,6 +76,11 @@ export async function openContextualCreationFixture(
       ),
     )
     .click();
+  await expectCommandNamesItsOpening(
+    page,
+    sourceContext.viewSchemaId,
+    `create_related.${target}`,
+  );
   const view =
     target === "task_request"
       ? taskRequestsViewSchemaId
@@ -134,7 +140,7 @@ export async function retainTimelineContextualSource(
   page.on("request", observe);
   try {
     const form = page.getByRole("region", {
-      name: target === "decision" ? "Create decision" : "Create task request",
+      name: target === "decision" ? "New decision" : "New task request",
       exact: true,
     });
     const fields =

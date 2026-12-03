@@ -18,6 +18,7 @@ import {
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
 import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
+import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { ContextualReferenceControl } from "./ContextualReferenceControl";
 import {
   contextualCreateSourceLabel,
@@ -176,7 +177,7 @@ export function ContextualCreateForm({
           disabled={disabled || snapshot.needsReview || !owner.canSubmit()}
           onClick={onSubmit}
         >
-          Create related row
+          {workbookInspectorCreateCommitLabel(draft.feature.label)}
         </WorkbookInspectorActionButton>
         <WorkbookInspectorActionButton
           tone="secondary"

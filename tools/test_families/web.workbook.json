@@ -1241,6 +1241,7 @@
           "inspector capability resolver classifies every contextual and history binding by its declared route",
           "inspector capability resolver derives each command family from the binding and its panel, never from a label",
           "inspector capability resolver isolates additive, altered, and duplicate addressed tuples without losing siblings",
+          "inspector capability resolver names every create command for its opening and derives the commit text from the same label",
           "inspector capability resolver omits a canonically declared future confirmed capability"
         ],
         "project_id": "node-unit"
@@ -2028,6 +2029,7 @@
           "extension availability lifecycle loads the generated standard support registry and rejects capability facts",
           "extension availability lifecycle rejects duplicate, unsorted, extra-member, and oversized availability rows",
           "extension availability lifecycle requires the exact discovery, support, authorization, and current-generation intersection",
+          "extension availability lifecycle reserves no generation for an eligibility check and exactly one for the destination's first request",
           "extension availability lifecycle rolls over atomically and disables extensions when secure randomness fails",
           "extension availability lifecycle separates pending readiness withdrawal and current protocol defects",
           "extension availability lifecycle uses the build-bound browser bootstrap and fails closed when it is malformed"
@@ -3747,6 +3749,7 @@
         "file": "apps/web/src/workbook/inspector/WorkbookInspectorDeclaredPanelList.test.tsx",
         "titles": [
           "Declared inspector panels conceals inaccessible content and limits a deleted subject to history",
+          "Declared inspector panels contributes one Commands descriptor for every admitted feature group and sends an in-panel group to its home section",
           "Declared inspector panels offers an eligible record-context entry last, reads nothing to render it, and hands the record off once activated",
           "Declared inspector panels presents Workflow in the declared groups, with a heading only when two groups hold a row",
           "Declared inspector panels preserves declared order and forwards semantic focus and refs without owning data reads",
@@ -5871,6 +5874,7 @@
       "selector": {
         "file": "apps/web/src/workbook/timeline/timelineAutosaveIsolation.test.tsx",
         "titles": [
+          "Record following selection keeps the grid row objects and the editor the selecting gesture opened",
           "Timeline composition isolates unchanged publications and overlapping save status from grid and inspector cells",
           "Timeline composition observes editor activation drafts inspector changes and replacement conflicts independently",
           "Timeline inspector isolates unrelated drafts and observes selected retained work and authority"

@@ -59,7 +59,20 @@ function sanitizeViewRowCell(
   if (!hasOwn(cell, "value")) {
     viewRowInvariant(source, `cell ${fieldKey} missing value`);
   }
-  return Object.freeze({ value: cell.value });
+  // A single record reference carries its record's label and base surface
+  // beside the value. Both travel together or not at all.
+  const label = cell.display_text;
+  const surface = cell.view_schema_id;
+  return typeof label === "string" &&
+    label !== "" &&
+    typeof surface === "string" &&
+    surface !== ""
+    ? Object.freeze({
+        value: cell.value,
+        display_text: label,
+        view_schema_id: surface,
+      })
+    : Object.freeze({ value: cell.value });
 }
 
 function sanitizeGroupValues({

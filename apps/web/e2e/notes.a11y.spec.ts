@@ -20,7 +20,7 @@ test("a11y.linked-note authoring source selection and uncertain recovery remain 
     exact: true,
   });
   const submit = f.form.getByRole("button", {
-    name: "Create Note",
+    name: "Create linked note",
     exact: true,
   });
   await expect(title).toBeFocused();

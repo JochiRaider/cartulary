@@ -428,7 +428,15 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
-        "value": true
+        "value": true,
+        "display_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "view_schema_id": {
+          "type": "string",
+          "minLength": 1
+        }
       },
       "required": [
         "value"

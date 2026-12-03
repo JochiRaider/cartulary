@@ -32,12 +32,14 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
+import { expectCommandNamesItsOpening } from "./support/workbook/commandNaming";
 import { fetchFullRecordHistory } from "./support/workbook/history";
 import {
   createViewRow,
   queryViewRows,
   readWorkbookMutation,
 } from "./support/workbook/query";
+import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
 
 test("creates append-only assessment history through the workbook UI", async ({
   page,
@@ -534,5 +536,92 @@ test("assessment workflow keeps invalid timestamp drafts local", async ({
     page.getByTestId(
       rowCellTestId(createdDisproven.record_id, "assessment.subject_ref"),
     ),
-  ).toHaveText(subjectB.record_id as string);
+  ).toHaveText("Workbook inspector Assessment Host B");
+});
+
+test("starts an assessment from a selected host, seeded with that host, and keeps the host selected", async ({
+  page,
+}) => {
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("WORKBOOK-ASSESSMENT-FROM-HOST"),
+    "Assessment from a host",
+  );
+  const host = await createViewRow(page, incidentId, hostsViewSchemaId, {
+    client_txn_id: uniqueTxn("assessed-host"),
+    "host.display_name": "Assessed Host",
+  });
+  await page.goto(
+    `/?incident_id=${incidentId}&view_schema_id=${encodeURIComponent(
+      hostsViewSchemaId,
+    )}`,
+  );
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  await openGenericInspectorForRecord(page, hostsViewSchemaId, host.record_id);
+  const inspector = page.locator(
+    `aside[data-inspector-state="ready"][data-record-id="${host.record_id}"]`,
+  );
+
+  // The entry is a declared Workflow command of the host. It opens the
+  // assessment form seeded with the host and its subject type only.
+  await page
+    .getByTestId(
+      workbookInspectorFeatureActionTestId(
+        hostsViewSchemaId,
+        "create_related.assessment",
+      ),
+    )
+    .click();
+  await expect(
+    inspector.getByTestId(assessmentCreateControlTestId("subject-type")),
+  ).toHaveValue("host");
+  // The command names the opening; the form's submit names the commit.
+  await expectCommandNamesItsOpening(
+    page,
+    hostsViewSchemaId,
+    "create_related.assessment",
+  );
+  await expect(
+    inspector.getByTestId(assessmentCreateControlTestId("submit")),
+  ).toHaveText("Create assessment");
+  await expect(
+    inspector.getByTestId(assessmentCreateControlTestId("state")),
+  ).toHaveValue("unknown");
+  await expect(
+    inspector.getByTestId(assessmentCreateControlTestId("rationale")),
+  ).toHaveValue("");
+  await inspector
+    .getByTestId(assessmentCreateControlTestId("state"))
+    .selectOption("suspected");
+  await inspector
+    .getByTestId(assessmentCreateControlTestId("rationale"))
+    .fill("Assessed from the host record.");
+  const createResponsePromise = waitForAssessmentCreate(page);
+  await inspector.getByTestId(assessmentCreateControlTestId("submit")).click();
+  const createResponse = await createResponsePromise;
+  expect(createResponse.request().postDataJSON()).toMatchObject({
+    "assessment.subject_ref": host.record_id,
+    "assessment.subject_type": "host",
+    "assessment.assessment_state": "suspected",
+    "assessment.rationale": "Assessed from the host record.",
+  });
+  expect(createResponse.request().postDataJSON()).not.toHaveProperty(
+    "assessment.support_refs",
+  );
+  const created = await readWorkbookMutation(createResponse, "createViewRow");
+
+  // Success keeps the host selected on its own surface.
+  await expect(inspector).toBeVisible();
+  await expect(
+    page.getByTestId(gridRowTestId(hostsViewSchemaId, host.record_id)),
+  ).toHaveAttribute("data-inspector-active", "true");
+  const assessments = await queryViewRows(
+    page,
+    incidentId,
+    assessmentsViewSchemaId,
+  );
+  expect(assessments.map((row) => row.record_id)).toEqual([
+    created.data.row.record_id,
+  ]);
+  expect(assessments[0]?.cells["assessment.subject_type"]?.value).toBe("host");
 });

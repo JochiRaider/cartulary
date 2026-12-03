@@ -6,6 +6,7 @@ import {
 } from "./contracts.js";
 import {
   getReferenceFieldContract,
+  isRecordReferenceField,
   listReferenceFieldContracts,
 } from "./references.js";
 
@@ -90,6 +91,29 @@ describe("ordinary reference field contracts", () => {
         "timeline.host_refs",
       ),
     ).toBeUndefined();
+  });
+
+  it("marks exactly the single record-reference fields and treats every other reference contract as a member", () => {
+    const record: string[] = [];
+    const otherContracts = new Set<string>();
+    for (const contract of listViewContracts())
+      for (const field of contract.fields) {
+        if (isRecordReferenceField(field)) record.push(field.fieldKey);
+        else if (field.directReferenceContractId !== null)
+          otherContracts.add(field.directReferenceContractId);
+      }
+    expect(record.sort()).toEqual([
+      "assessment.subject_ref",
+      "evidence.collector_party_id",
+      "evidence.source_party_id",
+      "task.decision_record_id",
+      "task.requester_party_id",
+    ]);
+    // A new reference contract must be classified here before it ships.
+    expect([...otherContracts]).toEqual(["incident_member_user_ref_v1"]);
+    expect(isRecordReferenceField({ directReferenceContractId: null })).toBe(
+      false,
+    );
   });
 
   it("keeps member identity separate and includes all eligible first-class record surfaces", () => {

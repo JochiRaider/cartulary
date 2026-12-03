@@ -1,6 +1,6 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import {
-  getReferenceFieldContract,
+  isRecordReferenceField,
   type ViewContract,
   type ViewFieldContract,
 } from "@cartulary/view-contracts";
@@ -105,13 +105,17 @@ export function WorkbookInspectorSavedDetails({
                   ? value
                     ? "True"
                     : "False"
-                  : typeof value === "string" && field.readKind === "text"
-                    ? value
-                    : genericCellLabelForField(
-                        contract.viewSchemaId,
-                        field.fieldKey,
-                        value,
-                      );
+                  : isRecordReferenceField(field) && typeof value === "string"
+                    ? // A record reference reads as its record's label, never
+                      // as an identifier.
+                      (cell.display_text ?? "Unavailable record")
+                    : typeof value === "string" && field.readKind === "text"
+                      ? value
+                      : genericCellLabelForField(
+                          contract.viewSchemaId,
+                          field.fieldKey,
+                          value,
+                        );
         const kind = inspectorSavedValueKind(field);
         const override =
           cartularyDesignPresentation.inspector.fieldLayoutOverrides.find(
@@ -123,15 +127,9 @@ export function WorkbookInspectorSavedDetails({
           ? override.layout === "property"
           : kind === "scalar";
         const slots = fields?.get(field.fieldKey);
-        // A reference field offers the open-record command beside each
-        // related record it names (Core 03 REQ-03-319).
-        const reference = getReferenceFieldContract(
-          contract.viewSchemaId,
-          field.fieldKey,
-        );
-        const related = reference
-          ? inspectorRelatedRecords(reference, value)
-          : [];
+        // A reference offers the open-record command beside each related
+        // record it names (Core 03 REQ-03-319).
+        const related = inspectorRelatedRecords(field, cell);
         return (
           <div
             key={field.fieldKey}

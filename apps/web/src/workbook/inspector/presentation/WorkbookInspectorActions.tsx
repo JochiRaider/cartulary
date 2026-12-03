@@ -1,5 +1,8 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
-import type { InspectorDisabledCondition } from "@cartulary/view-contracts";
+import type {
+  InspectorDisabledCondition,
+  InspectorFeatureGroup,
+} from "@cartulary/view-contracts";
 import {
   type ComponentPropsWithRef,
   type CSSProperties,
@@ -9,12 +12,20 @@ import {
 } from "react";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { useWorkbookCommand } from "../../commands/WorkbookCommands";
+import type {
+  WorkbookCommandDescriptor,
+  WorkbookCommandFamily,
+} from "../../commands/workbookCommandIndex";
 import {
   workbookFormButtonStyle,
   workbookQuietCommandStyle,
   workbookTypography,
 } from "../../components/workbookFormStyles";
-import { WorkbookInspectorCommandSubject } from "./WorkbookInspectorCommandSubject";
+import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
+import {
+  WorkbookInspectorCommandSubject,
+  WorkbookInspectorSectionReveal,
+} from "./WorkbookInspectorCommandSubject";
 import type { WorkbookInspectorActionBinding } from "./workbookInspectorPresentationModel";
 import {
   type WorkbookInspectorDisabledReason,
@@ -68,34 +79,17 @@ export function WorkbookInspectorContextualAction({
     additionalDisabledReason ??
     null;
   useWorkbookCommand(
-    subject
-      ? {
-          id: `record.${binding.semanticKey}`,
-          family: workbookInspectorCommandFamily(binding.featureGroup),
-          label: binding.featureGroup.label,
-          terms: [binding.featureGroup.panelId],
-          targetKind: "record",
-          availability: (target) =>
-            target.kind !== "record" ||
-            target.recordId !== subject.recordId ||
-            target.viewSchemaId !== subject.viewSchemaId
-              ? "The selected record changed."
-              : reason
-                ? workbookInspectorDisabledReasonText(reason)
-                : null,
-          invoke: (target) => {
-            if (
-              target.kind !== "record" ||
-              target.recordId !== subject.recordId ||
-              target.viewSchemaId !== subject.viewSchemaId ||
-              reason
-            )
-              return false;
-            onInvoke();
-            return true;
-          },
-        }
-      : null,
+    inspectorRecordCommand(subject, {
+      id: `record.${binding.semanticKey}`,
+      family: workbookInspectorCommandFamily(binding.featureGroup),
+      label: binding.featureGroup.label,
+      terms: [binding.featureGroup.panelId],
+      unavailable: reason ? workbookInspectorDisabledReasonText(reason) : null,
+      invoke: () => {
+        onInvoke();
+        return true;
+      },
+    }),
   );
   return (
     <div style={contextualActionStyle}>
@@ -154,31 +148,17 @@ export function WorkbookInspectorRecordContextEntryAction({
   const subject = useContext(WorkbookInspectorCommandSubject);
   const outcomeId = useId();
   useWorkbookCommand(
-    subject
-      ? {
-          id: `record.context.${identity}`,
-          family: "Follow up",
-          label,
-          terms: ["workflow", destinationLabel],
-          targetKind: "record",
-          availability: (target) =>
-            target.kind !== "record" ||
-            target.recordId !== subject.recordId ||
-            target.viewSchemaId !== subject.viewSchemaId
-              ? "The selected record changed."
-              : null,
-          invoke: (target) => {
-            if (
-              target.kind !== "record" ||
-              target.recordId !== subject.recordId ||
-              target.viewSchemaId !== subject.viewSchemaId
-            )
-              return false;
-            onInvoke(null);
-            return true;
-          },
-        }
-      : null,
+    inspectorRecordCommand(subject, {
+      id: `record.context.${identity}`,
+      family: "Follow up",
+      label,
+      terms: ["workflow", destinationLabel],
+      unavailable: null,
+      invoke: () => {
+        onInvoke(null);
+        return true;
+      },
+    }),
   );
   return (
     <div style={contextualActionStyle}>
@@ -200,6 +180,83 @@ export function WorkbookInspectorRecordContextEntryAction({
       </p>
     </div>
   );
+}
+
+/**
+ * The Commands descriptor of an admitted feature group that has no command
+ * row (Core 03 REQ-03-319). Its owner presents it inside its home section, so
+ * invoking the command goes there and never runs the feature.
+ */
+export function WorkbookInspectorHomeCommand({
+  featureGroup,
+  semanticKey,
+  panelLabel,
+  currentIncidentRole,
+  disabledTokens,
+}: {
+  readonly featureGroup: InspectorFeatureGroup;
+  readonly semanticKey: string;
+  readonly panelLabel: string;
+  readonly currentIncidentRole: WorkbookIncidentRole | null;
+  readonly disabledTokens: ReadonlySet<InspectorDisabledCondition>;
+}) {
+  const subject = useContext(WorkbookInspectorCommandSubject);
+  const reveal = useContext(WorkbookInspectorSectionReveal);
+  const reason = workbookInspectorDisabledReason({
+    currentIncidentRole,
+    featureGroup,
+    stateTokens: disabledTokens,
+  });
+  useWorkbookCommand(
+    reveal === null
+      ? null
+      : inspectorRecordCommand(subject, {
+          id: `record.${semanticKey}`,
+          family: workbookInspectorCommandFamily(featureGroup),
+          label: featureGroup.label,
+          terms: [featureGroup.panelId, panelLabel],
+          unavailable: reason
+            ? workbookInspectorDisabledReasonText(reason)
+            : null,
+          invoke: () => reveal(featureGroup.panelId),
+        }),
+  );
+  return null;
+}
+
+/**
+ * One record-targeted command of the attached inspector. The captured target
+ * must still be the inspected record when the command is used.
+ */
+function inspectorRecordCommand(
+  subject: WorkbookRecordSubject | null,
+  command: {
+    readonly id: string;
+    readonly family: WorkbookCommandFamily;
+    readonly label: string;
+    readonly terms: readonly string[];
+    readonly unavailable: string | null;
+    readonly invoke: () => boolean;
+  },
+): WorkbookCommandDescriptor | null {
+  if (subject === null) return null;
+  const current = (
+    target: Parameters<WorkbookCommandDescriptor["invoke"]>[0],
+  ) =>
+    target.kind === "record" &&
+    target.recordId === subject.recordId &&
+    target.viewSchemaId === subject.viewSchemaId;
+  return {
+    id: command.id,
+    family: command.family,
+    label: command.label,
+    terms: command.terms,
+    targetKind: "record",
+    availability: (target) =>
+      current(target) ? command.unavailable : "The selected record changed.",
+    invoke: (target) =>
+      current(target) && command.unavailable === null && command.invoke(),
+  };
 }
 
 export function WorkbookInspectorActionButton({

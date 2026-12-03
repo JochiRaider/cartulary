@@ -3992,7 +3992,17 @@
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "value": {}
+          "value": {},
+          "display_text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label of the record a single record-reference field names. Present only with view_schema_id."
+          },
+          "view_schema_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base surface of the record a single record-reference field names. Absent when that record is not an active record with a base surface."
+          }
         },
         "required": [
           "value"

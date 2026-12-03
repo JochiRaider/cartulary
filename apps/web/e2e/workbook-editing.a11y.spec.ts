@@ -642,7 +642,7 @@ test("a11y.workbook-batch retained paste retry remains reachable across narrow l
     )
     .click();
   await page
-    .getByRole("region", { name: "Create Note", exact: true })
+    .getByRole("region", { name: "New linked note", exact: true })
     .getByRole("textbox", { name: "Title", exact: true })
     .fill("  Retained Note alongside an uncertain batch  ");
   await page

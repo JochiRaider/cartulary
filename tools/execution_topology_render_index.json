@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:59f0fef906aebac198cb2178714719135cfde31db75dcc82c0e1848ea897d338",
+  "input_digest": "sha256:b7a58e48bd4eb3735b6013df22bffd57fb62f3cfb8da768263f249c9ec0b8d01",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -28,6 +28,11 @@
       "path": "contracts/performance/ac047.v2.json",
       "role": "performance_fixture_source_contract",
       "hash": "sha256:d8f23ec845b06ea3fee1098b2bc96d2f231254e95ae9a4d0d16976409f4ee925"
+    },
+    {
+      "path": "contracts/performance/ac627.v1.json",
+      "role": "performance_fixture_source_contract",
+      "hash": "sha256:d005c9c63d14e86621bef4f617ac0abb51852e244ebf618edb33612a21605d87"
     },
     {
       "path": "contracts/performance/evidence-verification.v2.json",
@@ -272,7 +277,7 @@
     {
       "path": "contracts/verification/owners/module.timeline.json",
       "role": "verification_owner_contract",
-      "hash": "sha256:343f00426145443b128ea83df954d8029f3201eb57fe5844f2bc7edcd6dd0e5f"
+      "hash": "sha256:eeac8677de80e28cd18c6e0a729c47235a5af26cb0ce8be722d6002cd56e03c2"
     },
     {
       "path": "contracts/verification/owners/module.workbook.json",
@@ -417,22 +422,22 @@
     {
       "path": "contracts/view-schemas/cartulary.view.evidence.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:c0e3551acd418167db74f3e924452f64b33fc11da2dbc74f3c814a0d6887c037"
+      "hash": "sha256:1e6d3393b875c66925e5eca5acc866a2045168963b012f94c57838c0ddcd7cdf"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.hosts.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:b60dbac3327ef9feec662e73e04e72ba4ec7649bab52efa33b1227f93ba74337"
+      "hash": "sha256:7ac3edd0e2b513dda74592134bfae7eddc41d2031b79e4fcee0a919718125beb"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.identities.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:e90e1c38d3befc5c6230b534a65c2cbd58b6588882a4f22ec60cab80fec3e9af"
+      "hash": "sha256:99377410293b0c94ce320161ea8f36b5ff37f5e45b3bfc67e7820d49e0363c13"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.timeline.v2.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:2514c0a996db230eca019a9d698c23f6eeec4ab989dbfe7adac068c32709ecf0"
+      "hash": "sha256:632574ac3c2b19e3d5dfc1134802f64a582bcbef30518579c34be163ccb1b8c3"
     },
     {
       "path": "tools/execution_topology_manifest.json",
@@ -452,7 +457,7 @@
     {
       "path": "tools/harness/browser/browser-acquisition.mjs",
       "role": "renderer_source",
-      "hash": "sha256:9cc9bc2f76966e03eb854d5c9ebdf0f5b40da58e2733b4f6126d2d59e876783b"
+      "hash": "sha256:6b5c385b1c286cebe824b6cb6593ff8ef5bc60fdf8ac07feda3d52adae438c3a"
     },
     {
       "path": "tools/harness/browser/browser-batch-manifest.mjs",
@@ -1162,12 +1167,12 @@
     {
       "path": "tools/harness/generated-artifacts/performance/performance-contracts-cli.mjs",
       "role": "renderer_source",
-      "hash": "sha256:5e90ecb418fe47b357a10bc920f787c2627b06b344404e9cfee9159aac2d19f1"
+      "hash": "sha256:f6bf995d6ad0b595537263f76dfd975c9e64dcc650a83b8b4681fc753dedc3ef"
     },
     {
       "path": "tools/harness/generated-artifacts/performance/performance-contracts.mjs",
       "role": "renderer_source",
-      "hash": "sha256:caa4a8b45b1f9e68ac8bf8f0031c229aaa2e83b697816a55a89574e596d786c2"
+      "hash": "sha256:8462e1395460af3dc71b0fbd24b4cb859dffb68d58ea121bf3f371c720e4ca69"
     },
     {
       "path": "tools/harness/generated-artifacts/redaction-policy.mjs",
@@ -1357,12 +1362,12 @@
     {
       "path": "tools/performance_fixture_snapshot_owner.json",
       "role": "performance_fixture_snapshot_owner",
-      "hash": "sha256:2cff5185342eabffb9fad559c2784be57c8816727d57d6b91950fb091030ce72"
+      "hash": "sha256:2f1d4631d83d9e54ccf0c15825d5353ec4881d8185436c2f8648fcbced7d9395"
     },
     {
       "path": "tools/postgres_fixture_policy_registry.json",
       "role": "postgres_fixture_policy_registry",
-      "hash": "sha256:db03154483b5da6c0a26a98a7cbbf2fb147251ad88ad97a0ce9a51d4bb9d0289"
+      "hash": "sha256:792f37b3db408a442c887ba004e926ab1103249e797b90dc0727405d77bcd762"
     },
     {
       "path": "tools/scheduler_resource_registry.json",
@@ -1432,7 +1437,7 @@
     {
       "path": "tools/test_families/module.assessments.json",
       "role": "test_family_manifest",
-      "hash": "sha256:afdbe25a48c23da8e74661b4f74c95fd6cae11877b4d858552fe0b7a336e2f54"
+      "hash": "sha256:d47f690a5eb0c58ed8e24d52720b5c4293033dfb50883381ef1788346e004a1a"
     },
     {
       "path": "tools/test_families/module.auth.json",
@@ -1477,7 +1482,7 @@
     {
       "path": "tools/test_families/module.imports.json",
       "role": "test_family_manifest",
-      "hash": "sha256:b039fad46574b54a21d299419690a657967aa74f102d1b3ff6418ba946151159"
+      "hash": "sha256:171e07e10e91e796e504cf672c2f22a0b4bc795687221fcc4feff2e73f11c4b2"
     },
     {
       "path": "tools/test_families/module.incidentbundles.json",
@@ -1517,7 +1522,7 @@
     {
       "path": "tools/test_families/module.projections.json",
       "role": "test_family_manifest",
-      "hash": "sha256:a1bba17d1b373488570f0aef55b6ecda599ad3c76120e0166ed2518c70403000"
+      "hash": "sha256:b4a46662020d120d43ec9e47b1990df1e4900f34935b03bcd19e3c512aad2711"
     },
     {
       "path": "tools/test_families/module.records.json",
@@ -1572,12 +1577,12 @@
     {
       "path": "tools/test_families/module.timeline.json",
       "role": "test_family_manifest",
-      "hash": "sha256:5b61f2c18f18b247b6646987badff256d641baf2d35977c8ce5d9c05505629a0"
+      "hash": "sha256:f3e73b87c57626f37a9f780d07a109241066555079dafc728d9f16705734c2c9"
     },
     {
       "path": "tools/test_families/module.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:ba789925715e0418eb3af3cd69770744f124f6b30781a04062001e350d863ead"
+      "hash": "sha256:a4ad5c20f5660098bf0eb876f6b75f4e63aee1a32d3633a95aff60ad389db10f"
     },
     {
       "path": "tools/test_families/package.grid_adapter.json",
@@ -1602,7 +1607,7 @@
     {
       "path": "tools/test_families/package.view_contracts.json",
       "role": "test_family_manifest",
-      "hash": "sha256:a0f7700b625b9d1403a84d4bb3daf84d8a3b4c06392a54bd3d55a274cbb4c27b"
+      "hash": "sha256:4ad1fbbbcaea277f7bb98d8fc66a19d85997e5ef20051458a27173648c998307"
     },
     {
       "path": "tools/test_families/platform.audit.json",
@@ -1707,7 +1712,7 @@
     {
       "path": "tools/test_families/web.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:db2fc816c7c1b66f3d2162308a041c3a635f1557acddc295ab9d191ce6eab662"
+      "hash": "sha256:af3b0e5fea633561ea8fa61cab41e6af23aa204ce6bf52e6bfa8b73fd39d9f60"
     },
     {
       "path": "tools/test_runner_registry.json",
@@ -1726,7 +1731,7 @@
     }
   ],
   "outputs": {
-    "tools/browser_e2e_batch_manifest.json": "sha256:03f667414389331dee5824c5473a129af4053b3fa9c7eb8dd67092f7dca08422",
+    "tools/browser_e2e_batch_manifest.json": "sha256:6dea7efc41c33a7261288d1162c18298d7f5e5baf1f230bad016f8e0bc85798e",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
     "tools/task_surface_manifest.json": "sha256:bd60c3e02167d47a95b49213df3a6a75dd427062a8190656897bf39aec50640f",
     "tools/task_surface.generated.mk": "sha256:2b5c9f0f5d6af4f92bed29e4bec6c793ef8323a65dbfd08757a96360bc9ee356",

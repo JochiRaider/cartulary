@@ -46,6 +46,10 @@ export const declarationBindings = {
     "appendRelatedRecordFilter": "compiled_projection",
     // REQ-01-615a base surface of a related record reads the artifact subtype.
     "recordBaseSurfaceSQL": "compiled_projection",
+    // REQ-01-615a label and surface of a single reference read its record.
+    "referenceMembersFromSQL": "compiled_projection",
+    // The active-record test the filter and the reference members share.
+    "activeOperandSQL": "compiled_projection",
     // REQ-01-333a linked record summary labels read every grid projection.
     "recordSummaryLabelSQL": "compiled_projection",
     "RecordSummaryLabelsTx": "compiled_projection",

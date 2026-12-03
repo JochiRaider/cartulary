@@ -42,6 +42,7 @@ try {
       content: renderPerformanceContractsTypeScript(
         loadPerformanceContracts({
           performancePath, policyPath,
+          recordOpenPath: path.join(root, "contracts/performance/ac627.v1.json"),
           referencePackProgressPath: path.join(root, "contracts/performance/reference-pack-progress.v1.json"),
           evidenceVerificationPath: path.join(root, "contracts/performance/evidence-verification.v2.json"),
           evidenceInspectorPath: path.join(root, "contracts/performance/ac045.v3.json"),

@@ -125,6 +125,8 @@ func TestGenericProjectionRowShapeForEverySurface(t *testing.T) {
 			for _, field := range surface.Fields {
 				values = append(values, sampleProjectionValue(field))
 			}
+			// No reference target: the row carries values only.
+			values = append(values, make([]any, len(surface.ReferenceFields))...)
 			row, err := queryengine.BuildRow(surface, values)
 			if err != nil {
 				t.Fatalf("build generic row: %v", err)
@@ -186,6 +188,8 @@ func TestGenericProjectionNullAndCollectionCellShape(t *testing.T) {
 					}
 					values = append(values, sampleProjectionValue(candidate))
 				}
+				// No reference target: the row carries values only.
+				values = append(values, make([]any, len(surface.ReferenceFields))...)
 				row, err := queryengine.BuildRow(surface, values)
 				if err != nil {
 					t.Fatalf("build generic row with null %s: %v", field.Key, err)
@@ -433,6 +437,8 @@ func TestGenericProjectionCollectionCanonicalOrder(t *testing.T) {
 						}
 						values = append(values, sampleProjectionValue(candidate))
 					}
+					// No reference target: the row carries values only.
+					values = append(values, make([]any, len(surface.ReferenceFields))...)
 					row, err := queryengine.BuildRow(surface, values)
 					if err != nil {
 						t.Fatalf("build row: %v", err)

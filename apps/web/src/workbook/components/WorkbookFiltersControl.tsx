@@ -763,6 +763,11 @@ function FilterQueryActions({
           >
             ×
           </button>
+          {chip.scopeNote ? (
+            <span data-query-entry-scope-note style={scopeNoteStyle}>
+              {chip.scopeNote}
+            </span>
+          ) : null}
         </div>
       ))}
       {filterCount > 0 || requestedFilterCount > 0 ? (
@@ -834,4 +839,8 @@ const appliedRowStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr) max-content",
   gap: "var(--ct-spacing-xs)",
+};
+const scopeNoteStyle = {
+  gridColumn: "1 / -1",
+  color: "var(--ct-colors-ink-muted)",
 };

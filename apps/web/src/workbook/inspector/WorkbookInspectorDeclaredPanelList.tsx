@@ -13,7 +13,9 @@ import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
 import {
   type InspectorContextualCapability,
   inspectorContextualCapabilities,
+  inspectorHomeFeatures,
 } from "./inspectorCapabilityResolver";
+import { WorkbookInspectorHomeCommand } from "./presentation/WorkbookInspectorActions";
 import {
   WorkbookInspectorPanelContent,
   type WorkbookInspectorPanelModel,
@@ -143,6 +145,12 @@ export function WorkbookInspectorDeclaredPanelList({
               panelId: panel.panelId,
             })
           : [];
+      // A group whose owner presents it inside this panel still contributes
+      // one Commands descriptor, which goes to the panel (REQ-03-319).
+      const homeFeatures =
+        subject?.kind === "live"
+          ? inspectorHomeFeatures({ config, panelId: panel.panelId })
+          : [];
       // A pivot with no seed value, or with no workbench to navigate, is
       // unavailable under REQ-03-319 step 4.
       const disabledReasons = new Map(additionalDisabledReasons);
@@ -171,7 +179,12 @@ export function WorkbookInspectorDeclaredPanelList({
                 trigger: HTMLElement | null,
               ) => {
                 const open = () => entry.open(subject.recordId, trigger);
-                if (workbench) workbench.handOff(open, subject.recordId);
+                if (workbench)
+                  workbench.handOff(
+                    open,
+                    { recordId: subject.recordId, label: subject.label },
+                    entry.destinationLabel,
+                  );
                 else open();
               },
             }
@@ -189,6 +202,16 @@ export function WorkbookInspectorDeclaredPanelList({
           elementRef: (element) => panelRef?.(panel.panelId, element),
           content: (
             <>
+              {homeFeatures.map(({ featureGroup, semanticKey }) => (
+                <WorkbookInspectorHomeCommand
+                  key={semanticKey}
+                  featureGroup={featureGroup}
+                  semanticKey={semanticKey}
+                  panelLabel={panel.label}
+                  currentIncidentRole={currentIncidentRole}
+                  disabledTokens={disabledTokens}
+                />
+              ))}
               {hasCommands ? (
                 <WorkbookInspectorContextualActions
                   capabilities={capabilities}

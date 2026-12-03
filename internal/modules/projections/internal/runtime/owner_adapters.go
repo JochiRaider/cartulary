@@ -252,6 +252,10 @@ func (r *EvidenceRows) RefreshEvidenceTx(ctx context.Context, tx pgx.Tx, recordI
 	return r.store.refreshEvidenceTxCore(ctx, tx, recordID, r.source)
 }
 
+// LoadEvidenceTx builds the Evidence row from source state, which a write
+// reads before its projection is refreshed. The cells of its record-reference
+// fields then take the label and base surface the compiled plan gives them, so
+// a write response carries the same cells a page does.
 func (r *EvidenceRows) LoadEvidenceTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {
 	if r == nil || r.source == nil {
 		return nil, errors.New("evidence projection source is required")
@@ -263,7 +267,44 @@ func (r *EvidenceRows) LoadEvidenceTx(ctx context.Context, tx pgx.Tx, recordID u
 	if !found {
 		return nil, pgx.ErrNoRows
 	}
-	return evidenceprojection.ViewRow(input), nil
+	row := evidenceprojection.ViewRow(input)
+	if err := attachReferenceMembersTx(ctx, tx, evidenceViewSchemaID, input.IncidentID, row); err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// attachReferenceMembersTx adds, to a row an owner built from source state,
+// the reference members of the view's record-reference fields.
+func attachReferenceMembersTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, incidentID uuid.UUID, row map[string]any) error {
+	schema, ok := viewschema.Lookup(viewSchemaID)
+	if !ok {
+		return fmt.Errorf("missing view schema %s", viewSchemaID)
+	}
+	cells, _ := row["cells"].(map[string]any)
+	targets := map[string]uuid.UUID{}
+	recordIDs := []uuid.UUID{}
+	for _, fieldKey := range schema.RelatedReferenceFields() {
+		cell, _ := cells[fieldKey].(map[string]any)
+		text, _ := cell["value"].(string)
+		target, err := uuid.Parse(text)
+		if err != nil {
+			continue
+		}
+		targets[fieldKey] = target
+		recordIDs = append(recordIDs, target)
+	}
+	members, err := queryengine.ReferenceMembersTx(ctx, tx, incidentID, recordIDs)
+	if err != nil {
+		return err
+	}
+	for fieldKey, target := range targets {
+		cell := cells[fieldKey].(map[string]any)
+		for member, value := range members[target] {
+			cell[member] = value
+		}
+	}
+	return nil
 }
 
 type PartyRows struct {

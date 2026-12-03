@@ -14,6 +14,7 @@ import {
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
+import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { RelatedEvidencePartyControl } from "./RelatedEvidencePartyControl";
 import { metadataEvidenceStates } from "./timelineRelatedEvidenceModel";
 import type { WorkbookTimelineRelatedEvidenceOwner } from "./WorkbookTimelineRelatedEvidenceOwner";
@@ -183,7 +184,7 @@ export function TimelineRelatedEvidenceForm({
           aria-disabled={owner.busy || !owner.canSubmit() || state.needsReview}
           onClick={onSubmit}
         >
-          Create Evidence and link
+          {workbookInspectorCreateCommitLabel(draft.feature.label)} and link
         </Button>
         <Button
           type="button"

@@ -132,6 +132,23 @@ export function workbookInspectorCommandFamily(
   return "Relate";
 }
 
+const createCommandPrefix = "New ";
+
+/**
+ * The commit text of the form a create command opens. The command names the
+ * opening (`New X`) and the form's primary action names the commit
+ * (`Create X`), so the two never share a name. Both come from the one
+ * authored label; the contract generator guarantees the prefix for every
+ * `create_related.*` key.
+ */
+export function workbookInspectorCreateCommitLabel(
+  commandLabel: string,
+): string {
+  if (!commandLabel.startsWith(createCommandPrefix))
+    throw new Error(`Not a create command label: ${commandLabel}`);
+  return `Create ${commandLabel.slice(createCommandPrefix.length)}`;
+}
+
 /** The four Workflow groups of Core 03 REQ-03-319, in presentation order. */
 export const workbookInspectorWorkflowGroups = [
   { key: "change_state", label: "Change state" },

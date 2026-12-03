@@ -155,6 +155,8 @@ export interface HttpsContractsCartularyLocalGeneratedCollaborationProjectedV1 {
  */
 export interface ViewCell {
   value: unknown;
+  display_text?: string;
+  view_schema_id?: string;
 }
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCollaborationProjectedV1`'s JSON-Schema

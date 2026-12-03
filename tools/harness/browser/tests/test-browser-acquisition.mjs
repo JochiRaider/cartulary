@@ -183,9 +183,17 @@ for (const recovery of [false, true]) test(`browser fixture retirement binds ${r
   let calls = 0;
   await settleBrowserAcquisition({ ...f, root, recovery, recoveryResultsRoot: recovery ? recoveryOutput(f) : undefined,
     environment: { ...(f.attempt?.environment() ?? {}), CARTULARY_TEST_RESULTS_DIR: "/unrelated-results", CARTULARY_TEST_RUN_ID: "unrelated-run",
-      CARTULARY_TEST_TARGET: "unrelated-target", CARTULARY_TEST_SUITE_ID: "unrelated-suite" },
+      CARTULARY_TEST_TARGET: "unrelated-target", CARTULARY_TEST_SUITE_ID: "unrelated-suite",
+      CARTULARY_PGTEST_ADMIN_DSN: "postgres://admin@fixture/postgres", CARTULARY_S3TEST_ENDPOINT: "fixture-store:9000",
+      CARTULARY_PGTEST_TEMPLATE_DB: "caller-template" },
     run: (command, args, options) => {
       calls++;
+      // The child reaches the suite's services by the connections retirement
+      // forwards by name: a performance fixture clone is dropped through the
+      // Postgres administration connection. No other caller name passes.
+      assert.equal(options.env.CARTULARY_PGTEST_ADMIN_DSN, "postgres://admin@fixture/postgres");
+      assert.equal(options.env.CARTULARY_S3TEST_ENDPOINT, "fixture-store:9000");
+      assert.equal(Object.hasOwn(options.env, "CARTULARY_PGTEST_TEMPLATE_DB"), false);
       assert.equal(command, path.join(root, ".cache/cartulary/toolbin/cartulary-test-services"));
       assert.deepEqual(args, ["cleanup-web-e2e", "--metadata-file", metadata, "--process-cleanup", "complete"]);
       assert.equal(options.env.CARTULARY_TEST_RUN_ID, f.runtime.runID);

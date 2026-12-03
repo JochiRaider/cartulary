@@ -7,6 +7,7 @@ import type {
 import {
   type CartularyAc043PredicateId,
   type CartularyAc044PredicateId,
+  type CartularyAc627PredicateId,
   type CartularyHistoryPredicateId,
   type CartularyImportApplyPredicateId,
   type CartularyImportDiscoveryPredicateId,
@@ -156,6 +157,7 @@ export async function startAc043SnapshotTraffic(
   predicateId:
     | CartularyAc043PredicateId
     | CartularyAc044PredicateId
+    | CartularyAc627PredicateId
     | CartularyPresencePredicateId
     | CartularyHistoryPredicateId
     | CartularyImportDiscoveryPredicateId

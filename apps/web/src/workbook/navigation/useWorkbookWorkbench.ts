@@ -18,6 +18,7 @@ import {
 import type { SavedViewResource } from "../models/workbookSavedViews";
 import { savedViewJSONEqual } from "../models/workbookSavedViews";
 import { workbookContractForViewSchemaId } from "../models/workbookSurfaceQueryRuntime";
+import { describeWorkbookPivotArrival } from "../models/workbookViewBarWorkingSet";
 import type { WorkbookOperationFailure } from "../mutations/workbookOperationOutcome";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
 import type { WorkbookQueryAcceptance } from "../query/WorkbookQueryBrowser";
@@ -83,6 +84,7 @@ export function useWorkbookWorkbench(options: {
   );
   const inspectRevision = useRef(0);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [arrival, setArrival] = useState<string | null>(null);
   const current = useRef(options);
   current.current = options;
   const actor = useRef(options.actorId);
@@ -93,6 +95,7 @@ export function useWorkbookWorkbench(options: {
       presentation.cancel();
       registry.clearNavigation();
       setNotice(null);
+      setArrival(null);
       setInspectValue(null);
     }
     if (options.actorId) actor.current = options.actorId;
@@ -101,6 +104,7 @@ export function useWorkbookWorkbench(options: {
       presentation.cancel();
       registry.clearNavigation();
       setNotice(null);
+      setArrival(null);
       setInspectValue(null);
     }
   }, [session, registry, presentation, options.actorId, readable]);
@@ -182,6 +186,7 @@ export function useWorkbookWorkbench(options: {
         selectedRecordId,
       );
     setNotice(null);
+    setArrival(null);
     void session.navigate(
       intent,
       from,
@@ -220,6 +225,15 @@ export function useWorkbookWorkbench(options: {
               "idle",
             settled: (outcome) => {
               session.completePresentation(attempt, outcome);
+              // One announcement names where a pivot arrived and its filter.
+              if (outcome === "succeeded" && pivot && admitted())
+                setArrival(
+                  describeWorkbookPivotArrival(
+                    workbookContractForViewSchemaId(view).title,
+                    pivot,
+                    session.subjectLabel,
+                  ),
+                );
               if (outcome === "failed" && admitted())
                 setNotice({
                   message:
@@ -539,8 +553,16 @@ export function useWorkbookWorkbench(options: {
       return true;
     },
     session,
-    open: (target, inspect = false) =>
-      navigate(target, undefined, undefined, false, inspect),
+    open: (target, inspect = false, selectedRecordId) =>
+      navigate(
+        target,
+        undefined,
+        undefined,
+        false,
+        inspect,
+        undefined,
+        selectedRecordId,
+      ),
     // A pivot stages an authorized read of the target base surface under its
     // seeded query, like a record-directed open, and pushes one Return origin.
     pivot: (viewSchemaId, query, selected) => {
@@ -562,10 +584,16 @@ export function useWorkbookWorkbench(options: {
     },
     // The destination owns everything after it opens. The surface, query and
     // selection stay as they are, so only the origin is recorded.
-    handOff: (open, selectedRecordId) => {
+    handOff: (open, selected, destinationLabel) => {
       if (!current.current.readable) return;
-      const from = origin(selectedRecordId);
-      if (open()) session.pushOrigin(from);
+      const from = origin(selected?.recordId);
+      if (!open()) return;
+      session.pushOrigin(from);
+      setArrival(
+        selected && destinationLabel
+          ? `${destinationLabel} opened for ${selected.label}.`
+          : null,
+      );
     },
     openPin: (pin) => navigate(pin, undefined, pin),
     pinCurrentView: () => {
@@ -605,11 +633,13 @@ export function useWorkbookWorkbench(options: {
       presentation.cancel();
       registry.clearNavigation();
       setNotice(null);
+      setArrival(null);
     },
     returnToOrigin: (inspect = false) => {
       const entry = session.getSnapshot().trail.at(-1);
       if (entry) navigate(entry, entry, undefined, false, inspect);
     },
+    arrival,
     message: notice?.message ?? null,
     retry: notice?.retry ?? null,
     openBase: notice?.openBase ?? null,

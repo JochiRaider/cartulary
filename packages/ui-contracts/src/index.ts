@@ -152,6 +152,7 @@ export {
 export {
   type CartularyAc043PredicateId,
   type CartularyAc044PredicateId,
+  type CartularyAc627PredicateId,
   type CartularyHistoryPredicateId,
   type CartularyImportApplyPredicateId,
   type CartularyImportDiscoveryPredicateId,
@@ -161,6 +162,7 @@ export {
   cartularyAc003PerformanceContract,
   cartularyAc043PerformanceContract,
   cartularyAc044PerformanceContract,
+  cartularyAc627PerformanceContract,
   cartularyAnchorTraceContract,
   cartularyEvidenceInspectorContract,
   cartularyEvidenceVerificationContract,

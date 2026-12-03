@@ -84,6 +84,44 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.assessments.browser.host_starts_assessment_ba13cbd95c",
+      "owner_id": "module.assessments",
+      "family_id": "module.assessments.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.assessments.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook.assessments.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_host_starts_assessment"
+        ],
+        "titles": [
+          "starts an assessment from a selected host, seeded with that host, and keeps the host selected"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.assessments.browser.the_browser_appends_a_subject_only_assessment_fo_2a82260393",
       "owner_id": "module.assessments",
       "family_id": "module.assessments.browser",

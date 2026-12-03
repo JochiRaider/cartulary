@@ -32,6 +32,26 @@ const fields: readonly ReferenceFieldContract[] = Object.freeze(
   }),
 );
 
+const recordReferenceContractIds: ReadonlySet<string> = new Set([
+  "same_incident_record_ref_v1",
+  "same_incident_decision_ref_v1",
+  "same_incident_party_ref_v1",
+]);
+
+/**
+ * A field whose value is one same-incident record identifier (Core 01
+ * REQ-01-615a). Its cell also carries that record's label and base surface. A
+ * member reference names a user, not a record.
+ */
+export function isRecordReferenceField(field: {
+  readonly directReferenceContractId: string | null;
+}): boolean {
+  return (
+    field.directReferenceContractId !== null &&
+    recordReferenceContractIds.has(field.directReferenceContractId)
+  );
+}
+
 export function listReferenceFieldContracts(): readonly ReferenceFieldContract[] {
   return fields;
 }

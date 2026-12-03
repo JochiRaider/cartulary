@@ -74,6 +74,7 @@ import { openRecoveryItem } from "./support/workbook/recovery";
 import {
   activateCommittedGridCell,
   clickTimelineRowAction,
+  ensureTimelineGridTargetVisible,
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
 import { createSavedView } from "./support/workbook/savedViews";
@@ -832,6 +833,63 @@ test("Verify default-closed inspector state, no-row state, surface switch config
 
     await browserScope.closeContext(memberContext);
   }
+});
+
+test("An open grid editor stays open and keeps its text while Record follows selection to its row.", async ({
+  page,
+}) => {
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("RECORDFOLLOW"),
+    "Record follows selection beside an open editor",
+  );
+  const summaryField = "timeline.activity_synopsis_text";
+  const first = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("record-follow-first"),
+    [summaryField]: "Record follow first row",
+  });
+  const second = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("record-follow-second"),
+    [summaryField]: "Record follow second row",
+  });
+  await openTimelineSurface(page, incidentId);
+  await expect(
+    page.getByTestId(timelineMutationSubstrateReadyTestId()),
+  ).toBeVisible();
+  await openTimelineInspector(page, first.record_id);
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  await expect(inspector).toHaveAttribute("data-record-id", first.record_id);
+
+  // One pointer gesture selects the second row and opens its Summary editor.
+  // Record follows the selection, and the editor that gesture opened stays
+  // open with focus (Core 04 AC-627).
+  const secondSummary = rowCellTestId(second.record_id, summaryField);
+  await ensureTimelineGridTargetVisible(page, secondSummary);
+  await page.getByTestId(secondSummary).click({ position: { x: 3, y: 3 } });
+  const editor = page.getByTestId(
+    timelineScalarEditorTestId({
+      fieldKey: summaryField,
+      recordId: second.record_id,
+      surface: "grid",
+    }),
+  );
+  await expect(inspector).toHaveAttribute("data-record-id", second.record_id);
+  await expect(editor).toBeVisible();
+  await expect(editor).toBeFocused();
+
+  // The same editor keeps taking text after Record has followed.
+  await editor.pressSequentially(" edited");
+  await expect(editor).toHaveValue("Record follow second row edited");
+  await expect(editor).toBeFocused();
+  await expect(inspector).toHaveAttribute("data-record-id", second.record_id);
+
+  // Committing saves what the editor held through the follow.
+  await editor.press("Enter");
+  await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
+  await expect(page.getByTestId(secondSummary)).toContainText(
+    "Record follow second row edited",
+  );
+  await expect(inspector).toHaveAttribute("data-record-id", second.record_id);
 });
 
 async function openTimelineSurface(page: Page, incidentId: string) {

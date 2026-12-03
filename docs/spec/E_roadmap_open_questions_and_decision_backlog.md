@@ -211,8 +211,8 @@ either document version.
 
 The work tracker, with the key ledger, decisions, phases, and follow-ons, is
 `docs/handoffs/inspector-workflow-entry-refactor-tracker.md`. The earlier draft
-in `docs/handoffs/ui-ux/inspector-workflow-entry-amendment-draft.md` is
-superseded by the adopted text in the Core documents.
+under `docs/handoffs/ui-ux/` was superseded by the adopted text in the Core
+documents and has been removed; its findings are the tracker's gap register.
 
 ## E.2 Source roadmap extract
 

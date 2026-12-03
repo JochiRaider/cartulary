@@ -5,15 +5,23 @@ import {
   rowHistoryActionTestId,
   rowHistoryRollbackConfirmButtonTestId,
   workbookInspectorCloseButtonTestId,
+  workbookInspectorFeatureActionTestId,
 } from "@cartulary/ui-contracts";
 import {
+  evidenceViewSchemaId,
   indicatorsViewSchemaId,
+  notesViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { csrfHeaders } from "./support/auth/browserSession";
+import { createIncident } from "./support/incidents/fixtures";
 import { apiBase } from "./support/runtime/configuration";
-import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import {
+  uniqueIncidentKey,
+  uniqueTxn,
+} from "./support/runtime/fixtureIdentity";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
@@ -35,6 +43,7 @@ import {
 } from "./support/workbook/indicatorObservations";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openRecoveryItem } from "./support/workbook/recovery";
+import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
 
 test("Indicator observations replay source capture and every transition after commit without duplicate history", async ({
   page,
@@ -484,4 +493,118 @@ test("Indicator observation browsing retains failed pages and independent target
     }),
     contentType: "application/json",
   });
+});
+
+// A Note and an Evidence item are observation sources too: the same flow
+// reads their own committed text (Core 03 REQ-03-320).
+async function recordObservationFromSource(
+  page: Page,
+  viewSchemaId: string,
+  fieldKey: string,
+  fields: Record<string, string>,
+) {
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("OBSERVATION-SOURCE"),
+    "Observation from a workbook record",
+  );
+  const text = fields[fieldKey];
+  if (!text) throw new Error("Missing observation source text");
+  const source = await createViewRow(page, incidentId, viewSchemaId, {
+    client_txn_id: uniqueTxn("observation-source"),
+    ...fields,
+  });
+  const target = await createViewRow(page, incidentId, indicatorsViewSchemaId, {
+    client_txn_id: uniqueTxn("observation-target"),
+    "indicator.indicator_type": "domain_name",
+    "indicator.value_kind": "atomic",
+    "indicator.display_value": "alpha.example",
+  });
+  await page.goto(
+    `/?incident_id=${incidentId}&view_schema_id=${encodeURIComponent(viewSchemaId)}`,
+  );
+  await openGenericInspectorForRecord(page, viewSchemaId, source.record_id);
+  await page
+    .getByTestId(
+      workbookInspectorFeatureActionTestId(
+        viewSchemaId,
+        "indicator.observations.manage",
+      ),
+    )
+    .click();
+  const editor = page.getByTestId(indicatorObservationTestId("editor"));
+  await expect(editor).toBeVisible();
+  await editor
+    .getByLabel("Source field", { exact: true })
+    .selectOption(fieldKey);
+  const start = text.indexOf("alpha.example");
+  await page
+    .getByTestId(indicatorObservationTestId("source"))
+    .evaluate((node, at) => {
+      const control = node as HTMLTextAreaElement;
+      control.focus();
+      control.setSelectionRange(at, at + 13);
+    }, start);
+  await page
+    .getByRole("button", { name: "Use selected text", exact: true })
+    .click();
+  await expect(
+    page.getByTestId(indicatorObservationTestId("preview")),
+  ).toContainText("alpha.example");
+  await editor
+    .getByLabel("Existing Indicator", { exact: true })
+    .selectOption(target.record_id);
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response
+        .url()
+        .endsWith(`/api/v1/records/${source.record_id}/indicator-observations`),
+  );
+  await editor
+    .getByRole("button", { name: "Create observation", exact: true })
+    .click();
+  const response = await created;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toEqual({
+    client_txn_id: expect.any(String),
+    base_row_version: source.row_version,
+    source_field_key: fieldKey,
+    span_start_byte: Buffer.byteLength(text.slice(0, start)),
+    span_end_byte: Buffer.byteLength(text.slice(0, start)) + 13,
+    resolved_indicator_record_id: target.record_id,
+  });
+  await expect
+    .poll(
+      async () =>
+        (await listSourceObservations(page, source.record_id)).data.observations
+          .length,
+    )
+    .toBe(1);
+  // The source record stays selected on its own surface.
+  await expect(
+    page.locator(
+      `aside[data-inspector-state="ready"][data-record-id="${source.record_id}"]`,
+    ),
+  ).toBeVisible();
+}
+
+test("A Note records an Indicator observation from its own body text", async ({
+  page,
+}) => {
+  await recordObservationFromSource(page, notesViewSchemaId, "note.body", {
+    "note.title": "Observation note",
+    "note.body": "Beacon to alpha.example seen in proxy logs.",
+  });
+});
+
+test("An Evidence item records an Indicator observation from its own title", async ({
+  page,
+}) => {
+  await recordObservationFromSource(
+    page,
+    evidenceViewSchemaId,
+    "evidence.title",
+    { "evidence.title": "Packet capture of alpha.example traffic" },
+  );
 });

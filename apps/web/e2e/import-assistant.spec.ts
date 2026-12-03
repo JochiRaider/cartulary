@@ -11,6 +11,7 @@ import {
   incidentControlsPanelTestId,
   incidentControlsTriggerTestId,
   networkAnalysisTestId,
+  rowCellTestId,
   rowInspectButtonTestId,
   surfaceTabTestId,
   timelineInspectorTestId,
@@ -35,14 +36,20 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { observePageRequests } from "./support/runtime/observations";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
   fulfillOperationError,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
-import { queryViewRows } from "./support/workbook/query";
-import { openTimelineRowActions } from "./support/workbook/rowMutations";
+import { createViewRow, queryViewRows } from "./support/workbook/query";
+import {
+  activateCommittedGridCell,
+  ensureTimelineGridTargetVisible,
+  openTimelineInspector,
+  openTimelineRowActions,
+} from "./support/workbook/rowMutations";
 
 // TH-HARNESS-REQ-864: an import job's settlement wait has its own bound,
 // about twice a normal apply, instead of the whole test budget.
@@ -270,6 +277,17 @@ test("IR corpus source history reopens the exact committed Timeline source for a
 
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  // Opening Record, following selection, and rendering the entry request
+  // nothing from the Import profile. Its first request follows activation.
+  const importRequests: string[] = [];
+  observePageRequests(page, (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      path.startsWith("/api/v1/import-sessions") ||
+      /^\/api\/v1\/incidents\/[^/]+\/committed-sources/.test(path)
+    )
+      importRequests.push(`${request.method()} ${path}`);
+  });
   await openTimelineRowActions(page, firstRecord.record_id);
   await expect(
     page.getByTestId(
@@ -293,6 +311,33 @@ test("IR corpus source history reopens the exact committed Timeline source for a
   await expect(
     openIn.getByText("Opens Original import sources for this record."),
   ).toBeVisible();
+  // Record follows a new selection and back, still without a request.
+  const secondRecord = timeline[1];
+  if (!secondRecord) throw new Error("Missing second imported Timeline record");
+  const summaryField = "timeline.activity_synopsis_text";
+  const selectRow = async (recordId: string) => {
+    const target = rowCellTestId(recordId, summaryField);
+    await ensureTimelineGridTargetVisible(page, target);
+    await activateCommittedGridCell(
+      page
+        .getByTestId(target)
+        .locator('xpath=ancestor::*[@role="gridcell"][1]'),
+    );
+  };
+  await selectRow(secondRecord.record_id);
+  await expect(inspector).toHaveAttribute(
+    "data-record-id",
+    secondRecord.record_id,
+  );
+  await expect(
+    openIn.getByRole("button", { name: "Open import source", exact: true }),
+  ).toBeVisible();
+  await selectRow(firstRecord.record_id);
+  await expect(inspector).toHaveAttribute(
+    "data-record-id",
+    firstRecord.record_id,
+  );
+  expect(importRequests).toEqual([]);
   await openIn
     .getByRole("button", { name: "Open import source", exact: true })
     .click();
@@ -301,6 +346,15 @@ test("IR corpus source history reopens the exact committed Timeline source for a
     sourceHistory.getByText("Showing sources that produced this record."),
   ).toBeVisible();
   await expect(sourceHistory.getByRole("listitem")).toHaveCount(1);
+  // Activation issued the destination's own request, and only that.
+  expect(importRequests.length).toBeGreaterThan(0);
+  expect(
+    importRequests.every((request) => request.includes("/committed-sources")),
+  ).toBe(true);
+  // One polite announcement names the destination and the record.
+  await expect(
+    page.getByRole("status", { name: "Navigation updates", exact: true }),
+  ).toHaveText(/^Original import sources opened for .+\.$/);
   await sourceHistory
     .getByRole("button", { name: "timeline.csv", exact: true })
     .click();
@@ -354,6 +408,56 @@ test("IR corpus source history reopens the exact committed Timeline source for a
     .press("Enter");
   await expect(page.getByTestId(timelineInspectorTestId())).toBeVisible();
   await attachIRFixtureAdmission(info, corpus);
+});
+
+test("The import source of a record that was never imported shows the owner's empty state and Return restores the record", async ({
+  page,
+}) => {
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("IMPORT-EMPTY"),
+    "Import source of a typed record",
+  );
+  const typed = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("import-empty-row"),
+    "timeline.activity_synopsis_text": "Typed by hand, never imported",
+  });
+  await page.goto(`/?incident_id=${incidentId}`);
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  await openTimelineInspector(page, typed.record_id);
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  await inspector
+    .locator('[data-inspector-workflow-group="open_in"]')
+    .getByRole("button", { name: "Open import source", exact: true })
+    .click();
+
+  // The seed resolves to nothing: the owner keeps the record scope and shows
+  // its ordinary empty state. It never broadens to every source.
+  const sourceHistory = page.getByRole("region", { name: "Source history" });
+  await expect(
+    sourceHistory.getByText("Showing sources that produced this record."),
+  ).toBeVisible();
+  await expect(
+    sourceHistory.getByText("No committed import sources."),
+  ).toBeVisible();
+  await expect(sourceHistory.getByRole("listitem")).toHaveCount(0);
+
+  // Dismissal leaves the surface as it was, and Return restores the record.
+  await page.getByRole("button", { name: "Close incident controls" }).click();
+  if (
+    !(await page
+      .getByRole("button", { name: "Return", exact: true })
+      .isVisible())
+  )
+    await page
+      .getByRole("button", { name: "View options controls", exact: true })
+      .click();
+  await page.getByLabel("Return options", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Return and inspect", exact: true })
+    .press("Enter");
+  await expect(inspector).toBeVisible();
+  await expect(inspector).toHaveAttribute("data-record-id", typed.record_id);
 });
 
 test("IR corpus Cisco Network Flow imports retain the table list, exact source download and accessible source history", async ({
@@ -928,8 +1032,27 @@ test("Workbook Import Assistant is absent when the Import profile is unclaimed",
     uniqueIncidentKey("IMPORT-BASE"),
     "Workbook Base profile fallback",
   );
+  const baseRow = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("import-base-row"),
+    "timeline.activity_synopsis_text": "Base profile row",
+  });
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  // Record carries no entry for the unclaimed profile: no row, no disabled
+  // row, no group and no label.
+  await openTimelineInspector(page, baseRow.record_id);
+  const baseInspector = page.getByTestId(timelineInspectorTestId());
+  await expect(baseInspector).toBeVisible();
+  await expect(
+    baseInspector.locator("[data-inspector-workflow-group]").first(),
+  ).toBeVisible();
+  await expect(
+    baseInspector.locator("[data-record-context-entry]"),
+  ).toHaveCount(0);
+  await expect(
+    baseInspector.locator('[data-inspector-workflow-group="open_in"]'),
+  ).toHaveCount(0);
+  await expect(baseInspector.getByText("Open import source")).toHaveCount(0);
   await page.getByLabel("Account and application navigation").click();
   await page.getByTestId(incidentControlsTriggerTestId()).click();
   await expect(page.getByTestId(incidentControlsMenuTestId())).toBeVisible();

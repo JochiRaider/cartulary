@@ -442,7 +442,18 @@ describe("workbench navigation admission", () => {
     act(() => f.hook.result.current.handOff(() => true));
     expect(f.session.getSnapshot().trail[0]?.recordId).toBeUndefined();
     const anchored = fixture();
-    act(() => anchored.hook.result.current.handOff(() => true, recordId));
+    expect(anchored.hook.result.current.arrival).toBeNull();
+    act(() =>
+      anchored.hook.result.current.handOff(
+        () => true,
+        { recordId, label: "Row A" },
+        "Original import sources",
+      ),
+    );
+    // One announcement names the destination and the record it opened for.
+    expect(anchored.hook.result.current.arrival).toBe(
+      "Original import sources opened for Row A.",
+    );
     expect(anchored.session.getSnapshot().trail).toHaveLength(1);
     expect(anchored.session.getSnapshot().trail[0]).toMatchObject({
       recordId,
@@ -505,6 +516,17 @@ describe("workbench navigation admission", () => {
     expect(field.session.getSnapshot().trail[0]?.recordId).toBe(recordId);
     expect(field.session.subjectLabel(recordId)).toBeNull();
     expect(field.session.subjectLabel(other)).toBeNull();
+
+    // Opening a related record from Record anchors its origin the same way.
+    const opened = fixture();
+    act(() => opened.hook.result.current.open(opened.target, false, other));
+    await waitFor(() =>
+      expect(opened.session.getSnapshot().trail).toHaveLength(1),
+    );
+    expect(opened.session.getSnapshot().trail[0]).toMatchObject({
+      recordId: other,
+      invoker: "view",
+    });
   });
   it("retains the origin when a surface pivot read is rejected", async () => {
     const f = fixture();

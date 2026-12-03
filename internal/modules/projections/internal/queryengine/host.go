@@ -198,7 +198,7 @@ SELECT
 
 	for _, filter := range query.Filters {
 		if viewschema.IsRelatedRecordPredicate(filter.FieldKey) {
-			if err := appendRelatedRecordFilter(&builder, &args, sqlshape.Literal("p.record_id"), sqlshape.Literal("p.incident_id"), nil, filter); err != nil {
+			if err := appendRelatedRecordFilter(&builder, &args, sqlshape.Literal("p.record_id"), nil, filter); err != nil {
 				return sqlshape.Fragment{}, nil, err
 			}
 			continue

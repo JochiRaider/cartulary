@@ -1,3 +1,4 @@
+import type { GridHandle } from "@cartulary/grid-adapter";
 import {
   listRecordContextEntries,
   listViewContracts,
@@ -7,16 +8,29 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  WorkbookCommandsControl,
+  WorkbookCommandsProvider,
+} from "../commands/WorkbookCommands";
+import {
   type WorkbookWorkbench,
   WorkbookWorkbenchContext,
 } from "../navigation/WorkbookWorkbenchContext";
-import { inspectorContextualCapabilities } from "./inspectorCapabilityResolver";
+import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
+import {
+  inspectorContextualCapabilities,
+  inspectorHomeFeatures,
+} from "./inspectorCapabilityResolver";
+import {
+  WorkbookInspectorCommandSubject,
+  WorkbookInspectorSectionReveal,
+} from "./presentation/WorkbookInspectorCommandSubject";
 import {
   inspectorPanel,
   savedInspectorRegion,
 } from "./presentation/WorkbookInspectorPanelContent";
 import type { WorkbookInspectorSection } from "./presentation/WorkbookInspectorShell";
 import {
+  workbookInspectorCommandFamily,
   workbookInspectorWorkflowGroup,
   workbookInspectorWorkflowGroups,
 } from "./presentation/workbookInspectorPresentationModel";
@@ -456,9 +470,11 @@ describe("Declared inspector panels", () => {
         fireEvent.click(button);
         expect(handOff).toHaveBeenCalledTimes(1);
         // The selected record anchors the origin the hand-off records.
+        // It also names the record and the destination for the announcement.
         expect(handOff).toHaveBeenLastCalledWith(
           expect.any(Function),
-          subject.recordId,
+          { recordId: subject.recordId, label: subject.label },
+          "Original sources",
         );
         expect(open).toHaveBeenLastCalledWith(subject.recordId, button);
         view.unmount();
@@ -518,4 +534,126 @@ describe("Declared inspector panels", () => {
     ).toBeNull();
     creation.unmount();
   });
+  it("contributes one Commands descriptor for every admitted feature group and sends an in-panel group to its home section", () => {
+    for (const contract of listViewContracts()) {
+      const surface = contract.inspectorConfig;
+      const record = { ...subject, viewSchemaId: surface.viewSchemaId };
+      const grid = {
+        getActiveCell: () => ({
+          rowIdentity: { kind: "core_record", recordId: record.recordId },
+          fieldKey: contract.defaultVisibleFields[0],
+        }),
+        getSelectedRecordIds: () => [],
+      } as unknown as GridHandle;
+      const reveal = vi.fn(() => true);
+      const view = render(
+        <WorkbookCommandsProvider
+          grid={() => grid}
+          readable
+          surface={surface.viewSchemaId}
+        >
+          <WorkbookInspectorCommandSubject value={record}>
+            <WorkbookInspectorSectionReveal value={reveal}>
+              <WorkbookInspectorDeclaredPanelList
+                config={surface}
+                modelsByPanel={Object.fromEntries(
+                  surface.panels.map(({ panelId }) => [
+                    panelId,
+                    inspectorPanel(
+                      savedInspectorRegion(`fixture-${panelId}`, {
+                        kind: "populated",
+                        content: <p>{`Content ${panelId}`}</p>,
+                      }),
+                    ),
+                  ]),
+                )}
+                currentIncidentRole="viewer"
+                disabledTokens={new Set()}
+                onContextualAction={vi.fn()}
+                subject={record}
+              >
+                {(value) =>
+                  value.map((section) => (
+                    <section key={section.panel.panelId}>
+                      {section.content}
+                    </section>
+                  ))
+                }
+              </WorkbookInspectorDeclaredPanelList>
+            </WorkbookInspectorSectionReveal>
+          </WorkbookInspectorCommandSubject>
+          <WorkbookCommandsControl />
+        </WorkbookCommandsProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Commands" }));
+      const admitted = surface.featureGroups.flatMap((feature) => {
+        const canonical = admitCanonicalInspectorFeature(
+          surface,
+          feature.featureGroupKey,
+        );
+        return canonical === null ? [] : [canonical];
+      });
+      expect(admitted.length, surface.viewSchemaId).toBe(
+        surface.featureGroups.length,
+      );
+      // Rows and home commands partition the admitted groups of each panel.
+      const rows = surface.panels.flatMap(({ panelId }) =>
+        inspectorContextualCapabilities({ config: surface, panelId }),
+      );
+      const home = surface.panels.flatMap(({ panelId }) =>
+        inspectorHomeFeatures({ config: surface, panelId }),
+      );
+      expect(
+        [...rows, ...home].map((item) => item.featureGroup).sort(byKey),
+        surface.viewSchemaId,
+      ).toEqual([...admitted].sort(byKey));
+      // The descriptor names the group by its label and derived family.
+      const listed: string[] = [];
+      for (;;) {
+        listed.push(
+          ...[
+            ...within(
+              screen.getByRole("region", { name: "Commands" }),
+            ).getAllByRole("listitem"),
+          ].map((item) => within(item).getByRole("button").textContent ?? ""),
+        );
+        const next = screen.getByRole("button", { name: "Next commands" });
+        if ((next as HTMLButtonElement).disabled) break;
+        fireEvent.click(next);
+      }
+      expect([...listed].sort(), surface.viewSchemaId).toEqual(
+        admitted
+          .map(
+            (feature) =>
+              `${workbookInspectorCommandFamily(feature)} \u00b7 ${feature.label}`,
+          )
+          .sort(),
+      );
+      // A viewer may read. The command goes to the group's home section and
+      // runs nothing itself.
+      const read = home.find(
+        ({ featureGroup }) => featureGroup.routeBinding.kind === "panel_read",
+      );
+      if (!read) throw new Error(`No panel read: ${surface.viewSchemaId}`);
+      fireEvent.change(screen.getByLabelText("Search commands"), {
+        target: { value: read.featureGroup.label },
+      });
+      expect(reveal).not.toHaveBeenCalled();
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: `Inspect \u00b7 ${read.featureGroup.label}`,
+        }),
+      );
+      expect(reveal).toHaveBeenCalledTimes(1);
+      expect(reveal).toHaveBeenLastCalledWith(read.featureGroup.panelId);
+      view.unmount();
+    }
+  });
 });
+
+function byKey(
+  a: { readonly featureGroupKey: string },
+  b: { readonly featureGroupKey: string },
+) {
+  return a.featureGroupKey.localeCompare(b.featureGroupKey);
+}

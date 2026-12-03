@@ -72,7 +72,7 @@ test("Literal candidate filters stage exact members and retain contextual select
     )
     .click();
   const task = page.getByRole("region", {
-    name: "Create task request",
+    name: "New task request",
     exact: true,
   });
   await button(task, "Choose Linked Records").click();
@@ -301,7 +301,7 @@ test("Party timestamp candidate filters stage explicitly and preserve selected i
     )
     .click();
   const task = page.getByRole("region", {
-    name: "Create task request",
+    name: "New task request",
     exact: true,
   });
   await button(task, "Choose Requester Party").click();
@@ -811,7 +811,7 @@ test("Timeline retained Owner reconciles accepted membership labels only on Appl
       )
       .click();
     const task = page.getByRole("region", {
-      name: "Create task request",
+      name: "New task request",
       exact: true,
     });
     const title = task.getByTestId(genericCreateFieldTestId("task.title"));
@@ -903,7 +903,7 @@ test("Timeline retained Requester Party updates accepted presentation through re
     )
     .click();
   const task = page.getByRole("region", {
-    name: "Create task request",
+    name: "New task request",
     exact: true,
   });
   const choose = button(task, "Choose Requester Party");
@@ -1058,7 +1058,7 @@ test("Authoring Party pages retain ordinary contextual and related Evidence sele
     )
     .click();
   const task = page.getByRole("region", {
-    name: "Create task request",
+    name: "New task request",
     exact: true,
   });
   await task
@@ -1159,7 +1159,7 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
     )
     .click();
   const task = page.getByRole("region", {
-    name: "Create task request",
+    name: "New task request",
     exact: true,
   });
   const title = task.getByTestId(genericCreateFieldTestId("task.title"));
@@ -1317,7 +1317,7 @@ test("Timeline contextual reference removal keeps keyboard focus in the referenc
     )
     .click();
   const task = page.getByRole("region", {
-    name: "Create task request",
+    name: "New task request",
     exact: true,
   });
   const title = task.getByTestId(genericCreateFieldTestId("task.title"));
@@ -1779,7 +1779,7 @@ test("Single-target equal-label identities remain inspectable through contextual
   const [first, chosen] = parties;
   if (!first || !chosen) throw new Error("Missing equal-label Parties");
   const task = page.getByRole("region", {
-    name: "Create task request",
+    name: "New task request",
     exact: true,
   });
   const wording = "  Requester wording remains independent  ";
