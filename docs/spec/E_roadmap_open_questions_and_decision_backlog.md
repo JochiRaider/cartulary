@@ -232,6 +232,12 @@ Network Flow `10.1.0` on 2026-12-03 in the same way.
 
 Verification debt from Units A to C, as of 2026-12-03: AC-623 is partly
 covered, and AC-628 was not re-run; it is re-run when Unit F is implemented.
+As of 2026-12-04, when the implementation of Units D to M closed: AC-628 was
+re-run with Unit F and passes. AC-623 is covered except for one clause:
+`Clear both` is sent on activation without the explicit confirmation the
+criterion requires, and no row tests that confirmation. The covering rows and
+the open clause are recorded in sections 10.2 and 14.3 of
+`docs/handoffs/inspector-workflow-implementation-tracker.md`.
 Bundle import already preserves record identifiers under AC-165, which
 answers the second half of the earlier tracker's open question.
 

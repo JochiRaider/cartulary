@@ -33,7 +33,7 @@ Source-specific composition belongs in [features](../features/README.md) and
 | [WorkbookInspectorRelatedRecordOpen.test.tsx](WorkbookInspectorRelatedRecordOpen.test.tsx) | Tests that a related record opens on the surface its own reference supplies, from Details and from items. |
 | [WorkbookInspectorRelatedRecordOpen.tsx](WorkbookInspectorRelatedRecordOpen.tsx) | The open-record command beside one related-record reference, shared by every Record panel, including the assessment subject, whose surface its subject type names. |
 | [WorkbookRecordContextEntries.node.test.ts](WorkbookRecordContextEntries.node.test.ts) | Tests record-context entry eligibility and its re-evaluation at activation. |
-| [WorkbookRecordContextEntries.ts](WorkbookRecordContextEntries.ts) | Eligible record-context entries from local availability, and the port the shell fills with their destination owners. |
+| [WorkbookRecordContextEntries.ts](WorkbookRecordContextEntries.ts) | Eligible record-context entries from declared eligibility (always, or a field value in a closed set), local availability and the renderable workspaces; the field-value seed captured at activation; and the port the shell fills with their destination owners. |
 | [WorkbookRecordReferenceContext.ts](WorkbookRecordReferenceContext.ts) | The record-reference reader, stale marks and in-memory expansion the shell supplies to the region. |
 | [WorkbookRecordReferenceReadController.ts](WorkbookRecordReferenceReadController.ts) | Read discipline for one region: read on expansion, settle a retarget, abort superseded reads, retain at most one hundred items. |
 
@@ -45,7 +45,7 @@ Source-specific composition belongs in [features](../features/README.md) and
 | [inspectorRelatedRecordModel.node.test.ts](inspectorRelatedRecordModel.node.test.ts) | Tests related-record field and input seeds. |
 | [inspectorRelatedRecordModel.ts](inspectorRelatedRecordModel.ts) | Shared draft seed builder and retained-owner presentation types. |
 | [useInspectorCreateRelatedWorkflow.test.tsx](useInspectorCreateRelatedWorkflow.test.tsx) | Checks every authored creation feature has exactly one retained owner and unbound actions cannot dispatch. |
-| [useInspectorCreateRelatedWorkflow.ts](useInspectorCreateRelatedWorkflow.ts) | Presentation attachments to retained contextual Task/Decision, coordination and Note owners. |
+| [useInspectorCreateRelatedWorkflow.ts](useInspectorCreateRelatedWorkflow.ts) | Presentation attachments to the retained contextual, coordination, anchored Evidence and Note create owners. |
 
 ## Record History
 

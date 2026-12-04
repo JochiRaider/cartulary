@@ -8,7 +8,7 @@ adopted. The Create related sub-group that Unit M left out was redrawn to keep
 declared order and adopted into Design §12.7A as version 0.7.4 by "Adopt it" on
 2026-12-03. No text of this work remains proposed. This file is non-normative. The adopted text is in the Core documents and, for Unit K,
 in the Network Flow Activity NLSpec; where it differs from the drafts in section 5 the
-adopted text governs. No typed contract, generated artifact, test or code has changed.
+adopted text governs. The typed projections, implementation and rows followed on 2026-12-03 and 2026-12-04 under `docs/handoffs/inspector-workflow-implementation-tracker.md`, whose section 14 records the final state.
 
 ## 1. Purpose and state
 
@@ -26,15 +26,15 @@ no column, cell editor, badge or request to grid rendering.
 
 | Unit | Subject | Depends on | State |
 | --- | --- | --- | --- |
-| D | Referenced by: record-reference read and Relationships region | none | Adopted 2026-12-03. Typed projections and implementation follow. |
-| E | Atomic evidence association | none | Adopted 2026-12-03. Typed projections and implementation follow. |
-| F | Merge candidates independent of the working query | none | Adopted 2026-12-03. No route changes; implementation follows. |
-| G | Seeds, coordination matrix and REQ-03-256 | none; reads best with D | Adopted 2026-12-03. Typed projections and implementation follow. |
-| H | Findings as a create target | none; reads best with D | Adopted 2026-12-03. Typed projections and implementation follow. |
-| I | Base closures stated in Core | none | Adopted 2026-12-03. No route, key or field changes; conformance checks follow. |
-| J | Record-context entry shape `v2` | none | Adopted 2026-12-03. Adds no row; the typed registry shape and generator checks follow. |
-| K | Network Flow entry from an IP Indicator | J, and Network Flow owner adoption | Adopted 2026-12-03 with Network Flow `10.1.0` and Extensions `0.14.10`. No route or wire change; the typed entry-target declaration, registry row and implementation follow. |
-| L | External enrichment statement | none | Adopted 2026-12-03. No contract changes; conformance checks follow. |
+| D | Referenced by: record-reference read and Relationships region | none | Adopted 2026-12-03. Implemented 2026-12-04, except the Notes case, which waits for the owner's adoption of feedback SF-4 of the implementation tracker. |
+| E | Atomic evidence association | none | Adopted 2026-12-03. Implemented 2026-12-04. |
+| F | Merge candidates independent of the working query | none | Adopted 2026-12-03. No route changes; implemented 2026-12-04. |
+| G | Seeds, coordination matrix and REQ-03-256 | none; reads best with D | Adopted 2026-12-03. Implemented 2026-12-04. |
+| H | Findings as a create target | none; reads best with D | Adopted 2026-12-03. Implemented 2026-12-04. |
+| I | Base closures stated in Core | none | Adopted 2026-12-03. No route, key or field changes; conformance rows added 2026-12-04. |
+| J | Record-context entry shape `v2` | none | Adopted 2026-12-03. Adds no row; the typed registry shape and generator checks landed 2026-12-03. |
+| K | Network Flow entry from an IP Indicator | J, and Network Flow owner adoption | Adopted 2026-12-03 with Network Flow `10.1.0` and Extensions `0.14.10`. No route or wire change; the typed entry-target declaration, registry row and implementation landed 2026-12-04. |
+| L | External enrichment statement | none | Adopted 2026-12-03. No contract changes; the AC-648 egress row was added 2026-12-04. |
 | M | Appendices, Design and backlog | whichever units are adopted | Adopted 2026-12-03 without the Create related grouping. Creates no requirement. |
 
 No unit is left, and no candidate remains: the Create related sub-group was adopted

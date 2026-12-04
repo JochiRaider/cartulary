@@ -64,6 +64,23 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | [useNetworkFlowExtensionEvents.test.tsx](useNetworkFlowExtensionEvents.test.tsx) | Shared-session Network Flow reconnect and sequence-deduplication tests. |
 | [useNetworkFlowExtensionEvents.ts](useNetworkFlowExtensionEvents.ts) | Network Flow subscription adapter over the shared incident collaboration session. |
 
+## Seeded entry
+
+A Core record-context entry, such as Open in Network Analysis on an IP
+Indicator, opens this workspace with a field-value seed. The seed arrives
+through the shell's in-memory
+[seed hand-off](../workbook/navigation/WorkbookWorkspaceSeedHandOff.ts), never
+through the URL, history, storage or navigation intent. The workspace takes it
+once on mount, admits it against its declared entry targets, and applies one
+removable filter. Removing the filter returns the unseeded view.
+
+| File | Responsibility |
+| --- | --- |
+| [networkAnalysisSeedOffer.ts](networkAnalysisSeedOffer.ts) | Seed and port types, and the entry targets this workspace implements with their filter field, operator and outcome. |
+| [networkAnalysisSeededQuery.node.test.ts](networkAnalysisSeededQuery.node.test.ts) | Tests declared entry targets, seed admission and rejection, table scopes within and above the selected-table limit, and the seeded rows request. |
+| [networkAnalysisSeededQuery.ts](networkAnalysisSeededQuery.ts) | Admits a seed into one filter and working query, and splits active tables into scopes in workspace order. |
+| [useNetworkFlowSeededRowsController.ts](useNetworkFlowSeededRowsController.ts) | Seeded `nf.rows.query` results: one all-tables scope within the limit, otherwise consecutive selected-table scopes, with further scopes and pages only on explicit action. |
+
 ## Grid and control presentation
 
 | File | Responsibility |

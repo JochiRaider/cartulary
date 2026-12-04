@@ -20,6 +20,14 @@ owns account/incident concealment and retirement (REQ-04-169–170).
 | [useWorkbookWorkbench.ts](useWorkbookWorkbench.ts) | Staged query/locator admission, saved-view observation, Return and inspector handoff. |
 | [WorkbookSessionNavigation.ts](WorkbookSessionNavigation.ts) | Memory-local pins, bounded Return origins and cancellable attempt identity. |
 | [WorkbookWorkPanel.tsx](WorkbookWorkPanel.tsx) | Work, Return and stable footer navigation feedback. |
+| [WorkbookWorkspaceSeedHandOff.ts](WorkbookWorkspaceSeedHandOff.ts) | In-memory field-value seed slot from a record-context entry to the extension workspace it opens, bound to incident and workspace and consumed once. |
+
+A record-context entry that opens an extension workspace offers its seed to
+`WorkbookWorkspaceSeedHandOff` before the workbench hands off. The seed is not a
+`WorkbookNavigationIntent` member, so no URL, history, storage or Return-origin
+writer can serialize it. The workbench pushes one Return origin when the
+workspace opens, and discards the seed with no origin when it does not
+(REQ-03-321).
 
 Admission and presentation completion are distinct. The coordinator observes an
 opaque query-owner acceptance handle; source selection commits before Grid
@@ -72,8 +80,11 @@ phase is the pending-feedback source; trail push/pop happens once at admission.
 
 Tests: `WorkbookNavigationPresentation.node.test.ts` covers commit/focus sequencing,
 replacement, cancellation and delayed attachment;
-`useWorkbookWorkbench.test.tsx` covers staged admission and presentation;
+`useWorkbookWorkbench.test.tsx` covers staged admission and presentation, and
+seed hand-off with one Return origin or none;
 `WorkbookSessionNavigation.node.test.ts` covers pins, trail and cancellation;
+`WorkbookWorkspaceSeedHandOff.node.test.ts` covers binding, replacement and
+single consumption;
 `WorkbookNavigationStatus.test.tsx` covers feedback and keyboard access. Use
 `make task-guide OWNER=web.workbook` for current verification;
 browser evidence is routed through `module.workbook`.
