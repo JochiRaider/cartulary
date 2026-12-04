@@ -5753,6 +5753,84 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.referenced_by_is_reached_by_keyboard_and_its_ins_9e38f0b32d",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.links",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/record-references.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_referenced_by_keyboard_and_focus"
+        ],
+        "titles": [
+          "Referenced by is reached by keyboard and by its Inspect command, shows no count, and keeps focus on its disclosure row."
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.referenced_by_reads_nothing_while_collapsed_acro_aa78c687f5",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.links",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/record-references.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_referenced_by_request_discipline"
+        ],
+        "titles": [
+          "Referenced by reads nothing while collapsed across twenty selections, and a retarget aborts an expanded read whose response never renders."
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.requested_filters_stay_editable_through_held_and_598bebf8f3",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",
@@ -9650,6 +9728,72 @@
         "package": "./internal/modules/workbook",
         "tests": [
           "TestPartiesSurface_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.integration.the_record_reference_read_conceals_every_unreada_6f161ff921",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.integration",
+      "collaborator_ids": [
+        "module.artifacts",
+        "module.entities",
+        "module.links",
+        "module.projections"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.route_security"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/workbook",
+        "tests": [
+          "TestRecordReferencesConcealmentAndMergedCounterparts"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.integration.the_record_reference_read_lists_exactly_its_memb_902cc4e76d",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.integration",
+      "collaborator_ids": [
+        "module.artifacts",
+        "module.entities",
+        "module.links",
+        "module.projections"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/workbook",
+        "tests": [
+          "TestRecordReferencesMembershipOrderAndPaging"
         ]
       },
       "evidence_class": "integration",

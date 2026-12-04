@@ -88,6 +88,7 @@ import {
   entityViewSchemas,
   type WorkbookMutationVersionComposition,
 } from "./WorkbookMutationVersionComposition";
+import { WorkbookRecordReferenceChangeSignal } from "./WorkbookRecordReferenceChangeSignal";
 import { WorkbookRetryScheduler } from "./WorkbookRetryScheduler";
 import { WorkbookRuntimeLifecycle } from "./WorkbookRuntimeLifecycle";
 import {
@@ -334,6 +335,8 @@ export class WorkbookMutationRuntime {
     return drafts;
   }
   readonly taskDrafts = new TaskLifecycleDraftStore();
+  /** Stale marks for the Referenced by region; never a mutation owner. */
+  readonly recordReferences = new WorkbookRecordReferenceChangeSignal();
   readonly sessionNavigation: WorkbookSessionNavigation;
   readonly scope: PendingReplayScope;
   readonly history: WorkbookRecordHistoryOwner;
@@ -415,6 +418,7 @@ export class WorkbookMutationRuntime {
       conflicts: this.conflicts,
       drivers: this.drivers,
       surfaces: this.surfaces,
+      recordReferences: this.recordReferences,
       taskDrafts: this.taskDrafts,
       entityWrites: this.writeCoordinator.entityWrites,
       get timelineActions() {

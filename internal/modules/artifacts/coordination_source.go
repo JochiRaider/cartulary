@@ -53,6 +53,15 @@ func (f *MutationFacade) validateCoordinationSourceTx(ctx context.Context, tx pg
 	if envelope.IncidentID != incidentID || envelope.DeletedAt != nil || !isCoordinationView(targetView) {
 		return invalid()
 	}
+	// Core 02 REQ-02-273: a merged Host or Identity fails as a soft-deleted
+	// source does.
+	merged, err := f.linkStore.IsMergedEndpointTx(ctx, tx, incidentID, sourceID)
+	if err != nil {
+		return err
+	}
+	if merged {
+		return invalid()
+	}
 	var subtype string
 	if coordinationSourceHasSubtype(envelope.RecordType) {
 		if err := tx.QueryRow(ctx, `SELECT artifact_type FROM artifacts WHERE record_id=$1 AND incident_id=$2`, sourceID, incidentID).Scan(&subtype); err != nil {

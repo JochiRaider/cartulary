@@ -39,7 +39,7 @@ func (s *Store) UpsertLinkCommandTx(ctx context.Context, tx pgx.Tx, command Upse
 	if command.IncidentID == uuid.Nil || command.OwnerUserID == uuid.Nil || command.Now.IsZero() {
 		return RecordLinkCommandResult{}, fmt.Errorf("%w: missing command identity or time", errInvalidRecordLink)
 	}
-	if err := validateActiveLinkEndpointsTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.DstRecordID); err != nil {
+	if err := s.validateFreshLinkEndpointsTx(ctx, tx, command.IncidentID, command.SrcRecordID, command.DstRecordID); err != nil {
 		return RecordLinkCommandResult{}, err
 	}
 

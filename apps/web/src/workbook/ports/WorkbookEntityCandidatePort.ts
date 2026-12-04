@@ -1,28 +1,28 @@
-import type { WorkbookOperationOutcome } from "../../mutations/workbookOperationOutcome";
-export type MentionCandidate = Readonly<{
+import type { WorkbookOperationOutcome } from "../mutations/workbookOperationOutcome";
+export type WorkbookEntityCandidate = Readonly<{
   recordId: string;
   rowVersion: number;
   displayText: string;
   entityType: "host" | "identity";
 }>;
-export type MentionCandidateRequest = Readonly<{
-  entityType: MentionCandidate["entityType"];
+export type WorkbookEntityCandidateRequest = Readonly<{
+  entityType: WorkbookEntityCandidate["entityType"];
   search: string;
   cursor: string | null;
 }>;
-export interface TimelineMentionCandidatePort {
+export interface WorkbookEntityCandidatePort {
   readonly policy: Readonly<{
     pageSize: number;
     previousCursorLimit: number;
     settledInputMs: number;
   }>;
   page(
-    request: MentionCandidateRequest,
+    request: WorkbookEntityCandidateRequest,
     signal: AbortSignal,
   ): Promise<
     | WorkbookOperationOutcome<
         Readonly<{
-          candidates: readonly MentionCandidate[];
+          candidates: readonly WorkbookEntityCandidate[];
           nextCursor: string | null;
           hasMore: boolean;
         }>

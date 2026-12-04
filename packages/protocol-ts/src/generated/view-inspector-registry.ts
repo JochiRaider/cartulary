@@ -196,6 +196,50 @@ const value = {
       "bindings": [
         {
           "route_binding": {
+            "action_key": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seed_bindings": [],
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ]
+        }
+      ],
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "record_deleted"
+      ],
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "feature_group_key": "relationships.referenced_by",
+      "label": "Referenced by",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "panel_id": "relationships",
+      "requires_confirmation": false,
+      "success_result_behavior": "preserve_selected_row"
+    },
+    {
+      "bindings": [
+        {
+          "route_binding": {
             "action_key": "relationships.manage",
             "kind": "record_patch",
             "owner": "record_patch_route"
@@ -1981,7 +2025,8 @@ const value = {
       "record_location",
       "indicator_observations",
       "indicator_lifecycle",
-      "note_associations"
+      "note_associations",
+      "record_references"
     ],
     "route_owners": [
       "current_row_projection",
@@ -2004,6 +2049,7 @@ const value = {
       "evidence_preview_handle_route",
       "evidence_download_handle_route",
       "note_associations_route",
+      "record_references_route",
       "evidence_metadata_route"
     ],
     "seed_source_kinds": [

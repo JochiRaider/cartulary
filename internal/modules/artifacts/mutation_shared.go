@@ -43,6 +43,7 @@ type LinkCapability interface {
 	ApplyRecordRefCollectionWithMutationValuesTx(context.Context, pgx.Tx, links.RecordRefCollectionCommand) (links.CollectionMutationResult, error)
 	ApplyTagCollectionWithMutationValuesTx(context.Context, pgx.Tx, links.TagCollectionCommand) (links.CollectionMutationResult, error)
 	UpsertLinkCommandTx(context.Context, pgx.Tx, links.UpsertLinkCommand) (links.RecordLinkCommandResult, error)
+	IsMergedEndpointTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (bool, error)
 }
 
 type RevisionCapability interface {

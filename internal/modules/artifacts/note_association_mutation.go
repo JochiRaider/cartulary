@@ -61,7 +61,8 @@ func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCom
 	if _, err := o.access.CheckTx(ctx, tx, command.IncidentID, command.ActorUserID, admission.Requirement{AllowedRoles: admission.RolesEditorReviewerAdmin, Lifecycle: admission.LifecycleOpen}); err != nil {
 		return MutationResult{}, err
 	}
-	linkType, _ := associationSemantics(a.kind)
+	binding, _ := noteAssociationBindingFor(a.kind)
+	linkType := binding.linkType
 	actions := append([]noteAssociationAction(nil), a.actions...)
 	ids := []uuid.UUID{command.NoteID}
 	for i := range actions {

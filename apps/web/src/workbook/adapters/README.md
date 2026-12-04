@@ -59,6 +59,8 @@ capabilities live in [ports](../ports/README.md).
 | [createWorkbookClipboardPasteAdapter.ts](createWorkbookClipboardPasteAdapter.ts) | Admits captured Timeline and Entity paste plans into the retained batch owner; does not allocate IDs or own completion. |
 | [createWorkbookDecisionSupersessionAdapter.node.test.ts](createWorkbookDecisionSupersessionAdapter.node.test.ts) | Tests complete supersession receipts, exact replay with current credentials, and candidate boundaries. |
 | [createWorkbookDecisionSupersessionAdapter.ts](createWorkbookDecisionSupersessionAdapter.ts) | Executes captured Decision supersession requests through validated generated operations. |
+| [createWorkbookEntityCandidateReader.ts](createWorkbookEntityCandidateReader.ts) | Reads paged, searchable entity-candidates pages for Timeline mention resolution and Entity merge, independent of the loaded grid. |
+| [createWorkbookRecordReferenceReader.ts](createWorkbookRecordReferenceReader.ts) | Reads one page of both directions of the record-reference read and validates its paging. |
 | [createWorkbookEntityMergeAdapter.test.ts](createWorkbookEntityMergeAdapter.test.ts) | Tests exact Entity merge replay, current CSRF, full receipts, and uncertain malformed outcomes. |
 | [createWorkbookEntityMergeAdapter.ts](createWorkbookEntityMergeAdapter.ts) | Executes captured Entity merges and validates both participants' receipt identities and versions. |
 | [createWorkbookIncidentAdapter.ts](createWorkbookIncidentAdapter.ts) | Loads validated incident identity and memberships with exact resource correlation. |

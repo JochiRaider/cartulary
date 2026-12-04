@@ -239,6 +239,44 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.entities.browser.the_browser_inspector_merges_a_duplicate_the_wor_ddc3157eb5",
+      "owner_id": "module.entities",
+      "family_id": "module.entities.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.entities.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/merge.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_3c5067ff4d13"
+        ],
+        "titles": [
+          "lists, reviews and merges a duplicate Host that the working query filters out"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.entities.browser.the_browser_inspector_merges_duplicate_entities_d0cb95b021",
       "owner_id": "module.entities",
       "family_id": "module.entities.browser",

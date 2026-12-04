@@ -35,6 +35,7 @@ import {
   WorkbookRelationshipChip,
   WorkbookRelationshipChipDetails,
 } from "../../components/WorkbookRelationshipChip";
+import { WorkbookSearchableCandidateChooser } from "../../components/WorkbookSearchableCandidateChooser";
 import { useWorkbookHistorySurfaceRefresh } from "../../history/WorkbookHistoryContext";
 import { useEntityTimelinePreview } from "../../hooks/useEntityTimelinePreview";
 import {
@@ -60,6 +61,7 @@ import type { WorkbookInspectorDisabledReason } from "../../inspector/presentati
 import {
   ownerInspectorDisabledReason,
   workbookInspectorDisabledReason,
+  workbookInspectorDisabledReasonText,
 } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { useInspectorCreateRelatedWorkflow } from "../../inspector/useInspectorCreateRelatedWorkflow";
 import { useWorkbookInspectorCoordinator } from "../../inspector/useWorkbookInspectorCoordinator";
@@ -85,7 +87,9 @@ import {
   genericCollectionItems,
 } from "../../models/genericWorkbookModel";
 import { workbookInspectorStateIsOpen } from "../../models/workbookInspectorModel";
+import type { WorkbookEntityCandidatePort } from "../../ports/WorkbookEntityCandidatePort";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
+import type { WorkbookRecordLocatorPort } from "../../query/WorkbookRecordLocatorPort";
 import type { WorkbookViewQueryPort } from "../../query/WorkbookViewQueryPort";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
 import { timelineRelationshipChipPresentation } from "../../timeline/models/workbookMentionChips";
@@ -109,6 +113,8 @@ export function useEntityWorkbookInspectorComposition({
   incidentClosed,
   inspectorResetKey,
   interactionMode,
+  mergeCandidateReader,
+  mergeTargetLocator,
   mutationError,
   mutationRuntime,
   onClearSurfaceSelection,
@@ -133,6 +139,10 @@ export function useEntityWorkbookInspectorComposition({
   readonly incidentClosed: boolean;
   readonly inspectorResetKey: string;
   readonly interactionMode: GridInteractionMode;
+  /** The entity-candidates read that lists merge candidates. */
+  readonly mergeCandidateReader: WorkbookEntityCandidatePort;
+  /** Reads the chosen merge candidate's current row once. */
+  readonly mergeTargetLocator: WorkbookRecordLocatorPort;
   readonly mutationError: WorkbookInspectorErrorPresentation | null;
   readonly mutationRuntime: WorkbookMutationRuntime;
   readonly sheetRef: SheetRef;
@@ -190,6 +200,10 @@ export function useEntityWorkbookInspectorComposition({
   const merge = useEntityMergeController({
     canMerge:
       canMerge && !incidentClosed && interactionMode.kind === "editable",
+    candidatePort: mergeCandidateReader,
+    contract,
+    knownRows: rows,
+    locator: mergeTargetLocator,
     owner: mutationRuntime.entityMerge,
     originSurface: sheetRefKey(sheetRef),
     hasAffectedDraft: (ids) => mutationRuntime.inspectorDrafts.hasRecords(ids),
@@ -198,7 +212,6 @@ export function useEntityWorkbookInspectorComposition({
     lifecycleResetKey: inspectorResetKey,
     loadSurvivorPreview: (recordId) =>
       loadTimelinePreview(recordId, { requireAcceptance: true }),
-    rows,
     selectedEntity,
   });
   // The assessment draft is one retained owner. This inspector attaches to it
@@ -336,10 +349,11 @@ export function useEntityWorkbookInspectorComposition({
     if (selectedEntity === null) tokens.add("no_row_selected");
     else tokens.add("record_not_deleted");
     tokens.add("rollback_target_unavailable");
-    if (rows.length < 2) tokens.add("merge_target_unavailable");
+    // `merge_target_unavailable` gates the merge flow's submission, never the
+    // command that opens it (EntityMergePresentation).
     if (incidentClosed) tokens.add("incident_closed");
     return tokens;
-  }, [incidentClosed, rows.length, selectedEntity]);
+  }, [incidentClosed, selectedEntity]);
 
   useEffect(() => {
     if (selectedEntity === null) clearTimelinePreview();
@@ -674,7 +688,6 @@ export function useEntityWorkbookInspectorComposition({
         entityIndex,
         entityType,
         merge,
-        rows,
         selectedEntity,
         setEntityActionFeedback,
         timelinePreviewRows:
@@ -1044,7 +1057,6 @@ type EntityRelationshipsProps = {
   readonly entityIndex: Record<string, EntityRow>;
   readonly entityType: EntityRow["entityType"];
   readonly merge: ReturnType<typeof useEntityMergeController>;
-  readonly rows: readonly EntityRow[];
   readonly selectedEntity: EntityRow | null;
   readonly setEntityActionFeedback: Dispatch<
     SetStateAction<WorkbookInspectorFeedback | null>
@@ -1169,7 +1181,6 @@ function EntityRelationships(
         <EntityMergePresentation
           canMerge={props.canMerge}
           merge={props.merge}
-          rows={props.rows}
           selectedEntity={selected}
           setEntityActionFeedback={props.setEntityActionFeedback}
         />
@@ -1238,19 +1249,31 @@ function EntityIdentifiers({
 function EntityMergePresentation({
   canMerge,
   merge,
-  rows,
   selectedEntity,
   setEntityActionFeedback,
 }: {
   readonly canMerge: boolean;
   readonly merge: ReturnType<typeof useEntityMergeController>;
-  readonly rows: readonly EntityRow[];
   readonly selectedEntity: EntityRow;
   readonly setEntityActionFeedback: Dispatch<
     SetStateAction<WorkbookInspectorFeedback | null>
   >;
 }) {
   const regionRef = useRef<HTMLElement | null>(null);
+  const pickerRef = useRef<HTMLFieldSetElement | null>(null);
+  const gateId = useId();
+  const open = canMerge && merge.snapshot.open;
+  const focusChooser = () =>
+    pickerRef.current
+      ?.querySelector<HTMLInputElement>('[role="combobox"]')
+      ?.focus({ preventScroll: true });
+  // Opening replaces the Start control, so focus moves to the search field.
+  useEffect(() => {
+    if (open)
+      pickerRef.current
+        ?.querySelector<HTMLInputElement>('[role="combobox"]')
+        ?.focus({ preventScroll: true });
+  }, [open]);
   if (!canMerge) {
     return (
       <section
@@ -1266,9 +1289,22 @@ function EntityMergePresentation({
       </section>
     );
   }
-  const { candidateId, loser, reason, reviewed, hasAffectedDraft } =
+  const { loser, reason, reviewed, hasAffectedDraft, target, unavailable } =
     merge.snapshot;
   const plan = reviewed?.plan ?? merge.snapshot.plan;
+  const candidates = merge.candidates;
+  // The selected record is the survivor and is never its own candidate.
+  const listed = candidates.candidates.filter(
+    (candidate) => candidate.recordId !== selectedEntity.recordId,
+  );
+  // Core 01 REQ-01-615: `merge_target_unavailable` is this flow's submit gate.
+  const gate =
+    loser === null
+      ? workbookInspectorDisabledReasonText({
+          kind: "condition",
+          condition: "merge_target_unavailable",
+        })
+      : null;
   return (
     <section
       ref={regionRef}
@@ -1277,108 +1313,219 @@ function EntityMergePresentation({
       style={inspectorSectionStyle}
     >
       <h3 style={sectionTitleStyle}>Merge</h3>
-      <label style={labelStyle}>
-        Merge loser
-        <select
-          data-testid={entityMergeControlTestId("loser-record")}
-          style={selectStyle}
-          value={candidateId}
-          onChange={(event) => {
+      {!open ? (
+        <button
+          data-testid={entityMergeControlTestId("start")}
+          style={secondaryActionButtonStyle}
+          type="button"
+          onClick={() => {
             setEntityActionFeedback(null);
-            merge.commands.selectCandidate(event.target.value);
+            merge.commands.start();
           }}
         >
-          <option value="">Select duplicate</option>
-          {rows
-            .filter(
-              (row) =>
-                row.recordId !== selectedEntity.recordId &&
-                row.entityType === selectedEntity.entityType &&
-                ["stub", "canonical"].includes(row.state),
-            )
-            .map((row) => (
-              <option key={row.recordId} value={row.recordId}>
-                {row.label} ({row.recordId})
-              </option>
-            ))}
-        </select>
-      </label>
-      <label style={labelStyle}>
-        Merge reason
-        <input
-          data-testid={entityMergeControlTestId("reason")}
-          style={inputStyle}
-          type="text"
-          value={reason}
-          onChange={(event) => merge.commands.setReason(event.target.value)}
-        />
-      </label>
-      {loser && plan ? (
-        <div
-          data-testid={entityMergeControlTestId("plan")}
-          style={mergePlanStyle}
-        >
-          <p style={noticeTitleStyle}>
-            Survivor {selectedEntity.label} absorbs loser {loser.label}
-          </p>
-          <p style={bodyStyle}>
-            Survivor record {selectedEntity.recordId}
-            <br />
-            Loser record {loser.recordId}
-          </p>
-          <ul style={flatListStyle}>
-            {plan.identifierOutcomes.map((line) => (
-              <li key={`${line.identifierClass}:${line.normalizedValue}`}>
-                {line.label}: {mergeIdentifierOutcomeText(line)}
-              </li>
-            ))}
-            <li>
-              Aliases to copy:{" "}
-              {plan.aliasesToCopy.length > 0
-                ? plan.aliasesToCopy.join(", ")
-                : "none"}
-            </li>
-            <li>
-              Alias duplicate no-op:{" "}
-              {plan.duplicateAliases.length > 0
-                ? plan.duplicateAliases.join(", ")
-                : "none"}
-            </li>
-            <li>Provenance-only values: {plan.provenanceOnlySummary}</li>
-            <li>{plan.dependencySummary}</li>
-          </ul>
-          {plan.issues.length > 0 ? (
-            <ul>
-              {plan.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
-              ))}
-            </ul>
-          ) : null}
-          {hasAffectedDraft ? (
-            <div>
-              <p style={bodyStyle}>
-                Finish or explicitly discard changes to both merge participants
-                before reviewing.
-              </p>
-              <button
-                style={secondaryActionButtonStyle}
-                type="button"
-                onClick={merge.commands.discardDrafts}
+          Start merge
+        </button>
+      ) : (
+        <>
+          <fieldset ref={pickerRef} style={mergeFieldsetStyle}>
+            <legend style={mergeLegendStyle}>
+              Duplicate to merge into {selectedEntity.label}
+            </legend>
+            <WorkbookSearchableCandidateChooser
+              testId={entityMergeControlTestId("loser-record")}
+              label="Search duplicates"
+              listLabel="Matching duplicates"
+              disabled={!candidates.canRead}
+              busy={candidates.phase === "loading"}
+              search={candidates.search}
+              candidates={listed}
+              selected={candidates.selectionStale ? null : candidates.selected}
+              unavailable={unavailable}
+              onSearch={(text) => {
+                setEntityActionFeedback(null);
+                candidates.changeSearch(text);
+              }}
+              onSelect={(recordId) => {
+                setEntityActionFeedback(null);
+                merge.commands.selectCandidate(recordId);
+              }}
+              onComposition={candidates.setComposing}
+            />
+            <p
+              role={candidates.phase === "failed" ? "alert" : "status"}
+              style={bodyStyle}
+            >
+              {!candidates.canRead
+                ? "Duplicate search is unavailable until access is restored."
+                : candidates.phase === "failed"
+                  ? candidates.error
+                  : candidates.phase === "loading" ||
+                      candidates.phase === "idle"
+                    ? "Searching duplicates…"
+                    : listed.length === 0
+                      ? "No eligible duplicates found in this search."
+                      : `${listed.length} duplicate${listed.length === 1 ? "" : "s"} on this page.${candidates.hasMore ? " More duplicates are available." : ""}`}
+            </p>
+            <div style={mergeActionsStyle}>
+              <WorkbookInspectorActionButton
+                tone="quiet"
+                aria-disabled={
+                  candidates.previous.length === 0 ||
+                  candidates.phase !== "ready" ||
+                  undefined
+                }
+                onClick={() => void candidates.previousPage()}
               >
-                Discard participant drafts
-              </button>
+                Previous duplicates
+              </WorkbookInspectorActionButton>
+              {candidates.failedRead !== null &&
+              candidates.failure !== "unusable_continuation" ? (
+                <WorkbookInspectorActionButton
+                  tone="quiet"
+                  aria-disabled={candidates.pendingAction !== null || undefined}
+                  onClick={() => {
+                    focusChooser();
+                    void candidates.retry();
+                  }}
+                >
+                  Retry duplicate read
+                </WorkbookInspectorActionButton>
+              ) : null}
+              <WorkbookInspectorActionButton
+                tone="quiet"
+                aria-disabled={
+                  !candidates.hasMore ||
+                  candidates.phase !== "ready" ||
+                  undefined
+                }
+                onClick={() => void candidates.next()}
+              >
+                Next duplicates
+              </WorkbookInspectorActionButton>
+              <WorkbookInspectorActionButton
+                tone="quiet"
+                aria-disabled={
+                  candidates.pendingAction !== null ||
+                  candidates.failure === "authority" ||
+                  undefined
+                }
+                onClick={() => void candidates.restart()}
+              >
+                Restart duplicate search
+              </WorkbookInspectorActionButton>
+            </div>
+          </fieldset>
+          {target?.phase === "reading" ? (
+            <p role="status" style={bodyStyle}>
+              Reading the chosen record…
+            </p>
+          ) : target?.phase === "failed" ? (
+            <div style={mergeActionsStyle}>
+              <p role="alert" style={bodyStyle}>
+                {target.message}
+              </p>
+              <WorkbookInspectorActionButton
+                tone="quiet"
+                onClick={() => {
+                  focusChooser();
+                  merge.commands.retryTarget();
+                }}
+              >
+                Retry merge target read
+              </WorkbookInspectorActionButton>
+            </div>
+          ) : null}
+          <label style={labelStyle}>
+            Merge reason
+            <input
+              data-testid={entityMergeControlTestId("reason")}
+              style={inputStyle}
+              type="text"
+              value={reason}
+              onChange={(event) => merge.commands.setReason(event.target.value)}
+            />
+          </label>
+          {loser && plan ? (
+            <div
+              data-testid={entityMergeControlTestId("plan")}
+              style={mergePlanStyle}
+            >
+              <p style={noticeTitleStyle}>
+                Survivor {selectedEntity.label} absorbs loser {loser.label}
+              </p>
+              <p style={bodyStyle}>
+                Survivor record {selectedEntity.recordId}
+                <br />
+                Loser record {loser.recordId}
+              </p>
+              <ul style={flatListStyle}>
+                {plan.identifierOutcomes.map((line) => (
+                  <li key={`${line.identifierClass}:${line.normalizedValue}`}>
+                    {line.label}: {mergeIdentifierOutcomeText(line)}
+                  </li>
+                ))}
+                <li>
+                  Aliases to copy:{" "}
+                  {plan.aliasesToCopy.length > 0
+                    ? plan.aliasesToCopy.join(", ")
+                    : "none"}
+                </li>
+                <li>
+                  Alias duplicate no-op:{" "}
+                  {plan.duplicateAliases.length > 0
+                    ? plan.duplicateAliases.join(", ")
+                    : "none"}
+                </li>
+                <li>Provenance-only values: {plan.provenanceOnlySummary}</li>
+                <li>{plan.dependencySummary}</li>
+              </ul>
+              {plan.issues.length > 0 ? (
+                <ul>
+                  {plan.issues.map((issue) => (
+                    <li key={issue}>{issue}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {hasAffectedDraft ? (
+                <div>
+                  <p style={bodyStyle}>
+                    Finish or explicitly discard changes to both merge
+                    participants before reviewing.
+                  </p>
+                  <button
+                    style={secondaryActionButtonStyle}
+                    type="button"
+                    onClick={merge.commands.discardDrafts}
+                  >
+                    Discard participant drafts
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
           {reviewed === null ? (
-            <button
-              data-testid={entityMergeControlTestId("review")}
-              disabled={!plan.valid || hasAffectedDraft}
-              style={secondaryActionButtonStyle}
-              type="button"
-              onClick={merge.commands.review}
-            >
-              Review merge
-            </button>
+            <div>
+              <button
+                data-testid={entityMergeControlTestId("review")}
+                aria-describedby={gate === null ? undefined : gateId}
+                disabled={
+                  gate !== null ||
+                  plan === null ||
+                  !plan.valid ||
+                  hasAffectedDraft
+                }
+                style={secondaryActionButtonStyle}
+                type="button"
+                onClick={merge.commands.review}
+              >
+                Review merge
+              </button>
+              {gate === null ? null : (
+                <p id={gateId} style={bodyStyle}>
+                  {gate}
+                </p>
+              )}
+            </div>
           ) : (
             <>
               <p style={bodyStyle}>Reviewed reason: {reviewed.reason}</p>
@@ -1400,19 +1547,7 @@ function EntityMergePresentation({
               />
             </>
           )}
-        </div>
-      ) : (
-        <button
-          data-testid={entityMergeControlTestId("start")}
-          style={secondaryActionButtonStyle}
-          type="button"
-          onClick={() => {
-            setEntityActionFeedback(null);
-            merge.commands.start();
-          }}
-        >
-          Start merge
-        </button>
+        </>
       )}
     </section>
   );
@@ -1447,6 +1582,26 @@ const actionButtonStyle = {
 const secondaryActionButtonStyle = {
   ...actionButtonStyle,
   background: "var(--ct-colors-surface-3)",
+};
+const mergeFieldsetStyle = {
+  display: "grid",
+  gap: "0.5rem",
+  minWidth: 0,
+  margin: 0,
+  padding: 0,
+  border: 0,
+};
+const mergeLegendStyle = {
+  padding: 0,
+  marginBottom: "0.4rem",
+  fontSize: "0.95rem",
+  color: "var(--ct-colors-ink-muted)",
+};
+const mergeActionsStyle = {
+  display: "flex",
+  flexWrap: "wrap" as const,
+  gap: "0.5rem",
+  alignItems: "center",
 };
 const labelStyle = {
   display: "grid",
@@ -1526,7 +1681,6 @@ const aliasAddRowStyle = {
   gap: "0.5rem",
 };
 const noticeTitleStyle = { margin: 0, fontSize: "0.95rem", fontWeight: 600 };
-const selectStyle = { ...inputStyle, appearance: "auto" as const };
 const mergePlanStyle = {
   borderRadius: "var(--ct-rounded-lg)",
   border: "var(--ct-border-hairline)",

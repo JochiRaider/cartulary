@@ -3,7 +3,7 @@ import type {
   InspectorDisabledCondition,
   InspectorPanelId,
 } from "@cartulary/view-contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import { workbookInspectorSectionFocusDestination } from "../layout/workbookInspectorNavigation";
 import { emptyWorkbookQueryState } from "../models/workbookQuery";
@@ -23,7 +23,12 @@ import {
 import type { WorkbookInspectorSection } from "./presentation/WorkbookInspectorShell";
 import type { WorkbookInspectorDisabledReason } from "./presentation/workbookInspectorPresentationModel";
 import { WorkbookInspectorContextualActions } from "./WorkbookInspectorContextualActions";
+import {
+  inspectorRecordReferenceFeature,
+  WorkbookInspectorReferencedByRegion,
+} from "./WorkbookInspectorReferencedByRegion";
 import { useWorkbookRecordContextEntries } from "./WorkbookRecordContextEntries";
+import { WorkbookRecordReferenceContext } from "./WorkbookRecordReferenceContext";
 
 export function WorkbookInspectorDeclaredPanelList({
   config,
@@ -67,6 +72,10 @@ export function WorkbookInspectorDeclaredPanelList({
   const recordContextEntries = useWorkbookRecordContextEntries(
     config.viewSchemaId,
   );
+  const recordReferences = useContext(WorkbookRecordReferenceContext);
+  // Referenced by reads only when expanded; its Inspect command expands it
+  // before revealing its panel (Core 03 REQ-03-325).
+  const referencedBy = inspectorRecordReferenceFeature(config);
   // The Workflow state patch is one declared binding; its editor is the
   // owner's. A surface without the binding shows no Change state group.
   const stateChangeAdmitted = config.featureGroups.some(
@@ -210,6 +219,12 @@ export function WorkbookInspectorDeclaredPanelList({
                   panelLabel={panel.label}
                   currentIncidentRole={currentIncidentRole}
                   disabledTokens={disabledTokens}
+                  beforeReveal={
+                    featureGroup.featureGroupKey ===
+                      referencedBy?.featureGroupKey && recordReferences
+                      ? () => recordReferences.expansion.set(true)
+                      : undefined
+                  }
                 />
               ))}
               {hasCommands ? (
@@ -228,6 +243,16 @@ export function WorkbookInspectorDeclaredPanelList({
                 model={model}
                 hasCommands={hasCommands}
               />
+              {subject?.kind === "live" &&
+              referencedBy?.panelId === panel.panelId ? (
+                <WorkbookInspectorReferencedByRegion
+                  config={config}
+                  feature={referencedBy}
+                  subjectId={subject.recordId}
+                  currentIncidentRole={currentIncidentRole}
+                  disabledTokens={disabledTokens}
+                />
+              ) : null}
             </>
           ),
         },

@@ -49,7 +49,7 @@ func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, incidentID, r
 	// Lock the whole addition set before executing the ordered actions. Reusing
 	// the set command for the entire payload would move every add before every
 	// remove and change both membership and retained Link identity.
-	store := links.NewStore()
+	store := links.NewStore(NewSourceFacts())
 	if err := store.ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{
 		IncidentID: incidentID, FieldKey: field, LinkType: command.LinkType,
 		ExpectedTargetType: command.ExpectedTargetType, AddPartyIDs: command.AddPartyIDs,
@@ -188,7 +188,7 @@ func partyAssignmentConflictLabelsTx(ctx context.Context, tx pgx.Tx, incidentID 
 	if len(ids) == 0 {
 		return map[uuid.UUID]string{}, nil
 	}
-	if err := links.NewStore().ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{IncidentID: incidentID, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: ids}); err != nil {
+	if err := links.NewStore(NewSourceFacts()).ValidatePartyRefCollectionTx(ctx, tx, links.PartyRefCollectionValidation{IncidentID: incidentID, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: ids}); err != nil {
 		return nil, partyAssignmentMutationError(field, err)
 	}
 	return partyreferences.LoadLabels(ctx, tx, incidentID, ids)

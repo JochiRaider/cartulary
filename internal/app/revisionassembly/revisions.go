@@ -151,7 +151,7 @@ func (r *Runtime) NewCommandService(
 		Idempotency:                 commandIdempotencyAdapter{store: authn.NewStore(db)},
 		ImportedAttributionResolver: attributionResolver,
 		Projections:                 projections,
-		ProjectionDependencies:      []revisions.ProjectionDependencyReader{links.NewStore(), entities.ProjectionDependencies{}},
+		ProjectionDependencies:      []revisions.ProjectionDependencyReader{links.NewCoordinatorStore(), entities.ProjectionDependencies{}},
 		LiveRecords:                 liveRecords,
 		DeleteRestoreSources:        r.deleteRestore,
 		TargetSemantics:             r.targetSemantics,

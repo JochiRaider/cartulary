@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	artifactprojection "github.com/JochiRaider/cartulary/internal/modules/artifacts/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
@@ -316,7 +317,7 @@ func NewArtifactMutationContribution(
 	if appender == nil {
 		return nil, fmt.Errorf("compose Artifacts mutation contribution: Revisions appender is required")
 	}
-	linkStore, err := links.NewMutationStore(linkRows)
+	linkStore, err := links.NewMutationStore(linkRows, hostidentity.NewSourceFacts())
 	if err != nil {
 		return nil, err
 	}

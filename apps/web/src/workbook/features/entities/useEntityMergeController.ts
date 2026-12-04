@@ -1,10 +1,15 @@
+import type { ViewContract } from "@cartulary/view-contracts";
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { boundedRead } from "../../../services/asyncObservation";
+import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
+import { useWorkbookEntityCandidates } from "../../hooks/useWorkbookEntityCandidates";
 import {
   type WorkbookInspectorFeedback,
   workbookInspectorLocalErrorFeedback,
@@ -15,8 +20,21 @@ import {
   buildMergePlan,
   type EntityMergePlan,
 } from "../../models/entityMergePlan";
-import type { EntityRow } from "../../models/entityWorkbookModel";
+import {
+  type EntityRow,
+  entityRowFromApi,
+} from "../../models/entityWorkbookModel";
+import { emptyWorkbookQueryState } from "../../models/workbookQuery";
 import type { WorkbookOperationFieldFailure } from "../../mutations/workbookOperationOutcome";
+import type { WorkbookEntityCandidatePort } from "../../ports/WorkbookEntityCandidatePort";
+import {
+  type WorkbookPortResult,
+  workbookFailureLifecycle,
+} from "../../ports/WorkbookPortResult";
+import type {
+  WorkbookLocation,
+  WorkbookRecordLocatorPort,
+} from "../../query/WorkbookRecordLocatorPort";
 
 export type EntityMergePreconditionDetail = {
   readonly key: string;
@@ -24,7 +42,16 @@ export type EntityMergePreconditionDetail = {
   readonly value: string;
 };
 
+/** The one read of the chosen candidate's current row (Core 03 REQ-03-322). */
+export type EntityMergeTargetRead = {
+  readonly recordId: string;
+  readonly phase: "reading" | "located" | "failed";
+  readonly message: string | null;
+};
+
 export type EntityMergeController = {
+  /** The paged, searchable entity-candidates read, independent of the grid. */
+  readonly candidates: ReturnType<typeof useWorkbookEntityCandidates>;
   readonly commands: {
     readonly clearPlan: () => void;
     readonly confirm: () => Promise<void>;
@@ -32,11 +59,16 @@ export type EntityMergeController = {
     readonly review: () => void;
     readonly invalidateReview: () => void;
     readonly discardDrafts: () => void;
+    readonly retryTarget: () => void;
     readonly selectCandidate: (recordId: string) => void;
     readonly setReason: (reason: string) => void;
     readonly start: () => void;
   };
   readonly snapshot: {
+    readonly open: boolean;
+    readonly target: EntityMergeTargetRead | null;
+    /** Reasons by record identifier for candidates that cannot be chosen. */
+    readonly unavailable: Readonly<Record<string, string>>;
     readonly candidateId: string;
     readonly loser: EntityRow | null;
     readonly feedback: WorkbookInspectorFeedback | null;
@@ -52,6 +84,21 @@ import type { EntityMergeReview } from "./entityMergeReview";
 import type { WorkbookEntityMergeOwner } from "./WorkbookEntityMergeOwner";
 
 const defaultMergeReason = "Merge duplicate entity";
+const unavailableTargetReason =
+  "Unavailable: deleted, merged or no longer visible.";
+const ineligibleTargetReason =
+  "Unavailable: only a stub or canonical record can be merged.";
+
+function targetIneligibility(row: EntityRow): string | null {
+  return row.state === "stub" || row.state === "canonical"
+    ? null
+    : ineligibleTargetReason;
+}
+
+type TargetState = EntityMergeTargetRead & {
+  readonly key: string;
+  readonly row: EntityRow | null;
+};
 
 const mergeDetailLabels: Readonly<Record<string, string>> = {
   reason_code: "Reason",
@@ -79,28 +126,51 @@ function preconditionDetails(
   });
 }
 
+/**
+ * The `entity.merge` flow. Candidates come only from the entity-candidates
+ * read, never from rows the surface has loaded; the chosen candidate's current
+ * row is read once through the locator on its base surface with no filter.
+ */
 export function useEntityMergeController({
   canMerge,
+  candidatePort,
+  contract,
   hasAffectedDraft,
   discardAffectedDrafts,
+  knownRows,
   lifecycleResetKey,
   loadSurvivorPreview,
+  locator,
   originSurface,
   owner,
-  rows,
   selectedEntity,
 }: {
   readonly canMerge: boolean;
+  readonly candidatePort: WorkbookEntityCandidatePort;
+  /** The base surface of the selected record's entity type. */
+  readonly contract: ViewContract;
   readonly hasAffectedDraft: (recordIds: readonly string[]) => boolean;
   readonly discardAffectedDrafts: (recordIds: readonly string[]) => void;
+  /**
+   * Rows the surface has loaded. They only supply a newer known version of
+   * the chosen record; they are never a candidate source.
+   */
+  readonly knownRows: readonly EntityRow[];
   readonly lifecycleResetKey: string;
   readonly loadSurvivorPreview: (recordId: string) => Promise<void>;
+  readonly locator: WorkbookRecordLocatorPort;
   readonly originSurface: string;
   readonly owner: WorkbookEntityMergeOwner;
-  readonly rows: readonly EntityRow[];
   readonly selectedEntity: EntityRow | null;
 }): EntityMergeController {
+  const candidateAuthority = useContext(WorkbookCandidateAuthorityContext);
   const [candidateId, setCandidateId] = useState("");
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const [target, setTarget] = useState<TargetState | null>(null);
+  const [unavailable, setUnavailable] = useState<{
+    readonly key: string;
+    readonly reasons: Readonly<Record<string, string>>;
+  }>({ key: "", reasons: {} });
   const [reason, setReasonState] = useState(defaultMergeReason);
   const [feedback, setFeedback] = useState<WorkbookInspectorFeedback | null>(
     null,
@@ -119,15 +189,7 @@ export function useEntityMergeController({
   );
   const generationRef = useRef(0);
   const inFlight = useRef(false);
-  const loser = rows.find((row) => row.recordId === candidateId) ?? null;
-  const plan =
-    selectedEntity === null || loser === null
-      ? null
-      : buildMergePlan(selectedEntity, loser);
-  const affectedDraft =
-    selectedEntity !== null &&
-    loser !== null &&
-    hasAffectedDraft([selectedEntity.recordId, loser.recordId]);
+  const targetRead = useRef<AbortController | null>(null);
   const presentationKey = JSON.stringify([
     lifecycleResetKey,
     originSurface,
@@ -139,7 +201,51 @@ export function useEntityMergeController({
     previousPresentationKey.current = presentationKey;
     generationRef.current++;
     reviewedRef.current = null;
+    targetRead.current?.abort();
+    targetRead.current = null;
   }
+  const open = openFor === presentationKey && selectedEntity !== null;
+  const candidates = useWorkbookEntityCandidates(
+    candidatePort,
+    selectedEntity?.entityType ?? "host",
+    `merge:${presentationKey}`,
+    open && canMerge,
+    candidateId,
+  );
+  const located =
+    target !== null &&
+    target.key === presentationKey &&
+    target.recordId === candidateId &&
+    target.phase === "located"
+      ? target.row
+      : null;
+  // A loaded row at the same or a later version is the newer known version.
+  const observed =
+    located === null
+      ? null
+      : (knownRows.find(
+          (row) =>
+            row.recordId === located.recordId &&
+            row.entityType === located.entityType &&
+            row.rowVersion >= located.rowVersion,
+        ) ?? located);
+  const observedIneligibility =
+    observed === null ? null : targetIneligibility(observed);
+  const loser = observedIneligibility === null ? observed : null;
+  const unavailableReasons: Readonly<Record<string, string>> = {
+    ...(unavailable.key === presentationKey ? unavailable.reasons : {}),
+    ...(observed !== null && observedIneligibility !== null
+      ? { [observed.recordId]: observedIneligibility }
+      : {}),
+  };
+  const plan =
+    selectedEntity === null || loser === null
+      ? null
+      : buildMergePlan(selectedEntity, loser);
+  const affectedDraft =
+    selectedEntity !== null &&
+    loser !== null &&
+    hasAffectedDraft([selectedEntity.recordId, loser.recordId]);
   const reviewKey = JSON.stringify([
     presentationKey,
     canMerge,
@@ -155,26 +261,24 @@ export function useEntityMergeController({
     plan,
   ]);
   if (reviewedRef.current?.key !== reviewKey) reviewedRef.current = null;
-  const latest = useRef({
+  const latestValues = {
     reviewKey,
+    presentationKey,
     candidateId,
+    pageIds: candidates.candidates.map((candidate) => candidate.recordId),
+    selectCandidateOnPage: candidates.select,
+    unavailableReasons,
     plan,
     loser,
     selectedEntity,
     affectedDraft,
     reason,
     canMerge,
-  });
-  latest.current = {
-    reviewKey,
-    candidateId,
-    plan,
-    loser,
-    selectedEntity,
-    affectedDraft,
-    reason,
-    canMerge,
+    contract,
+    onAuthorityFailure: candidateAuthority.onAuthorityFailure,
   };
+  const latest = useRef(latestValues);
+  latest.current = latestValues;
 
   const invalidateReview = useCallback(() => {
     reviewedRef.current = null;
@@ -186,14 +290,21 @@ export function useEntityMergeController({
     if (selectedEntity !== null && loser !== null)
       discardAffectedDrafts([selectedEntity.recordId, loser.recordId]);
   }, [discardAffectedDrafts, invalidateReview]);
+  const abortTargetRead = useCallback(() => {
+    targetRead.current?.abort();
+    targetRead.current = null;
+  }, []);
   const clearPlan = useCallback(() => {
     generationRef.current++;
     invalidateReview();
+    abortTargetRead();
+    setTarget(null);
     setCandidateId("");
     setDetails([]);
-  }, [invalidateReview]);
+  }, [abortTargetRead, invalidateReview]);
   const reset = useCallback(() => {
     clearPlan();
+    setOpenFor(null);
     setReasonState(defaultMergeReason);
     setFeedback(null);
   }, [clearPlan]);
@@ -201,19 +312,116 @@ export function useEntityMergeController({
     () => () => {
       generationRef.current++;
       reviewedRef.current = null;
+      targetRead.current?.abort();
+      targetRead.current = null;
     },
     [],
   );
+  const readTarget = useCallback(
+    async (recordId: string) => {
+      const { presentationKey: key, selectedEntity } = latest.current;
+      if (selectedEntity === null) return;
+      abortTargetRead();
+      const controller = new AbortController();
+      targetRead.current = controller;
+      const entityType = selectedEntity.entityType;
+      setTarget({ key, recordId, phase: "reading", message: null, row: null });
+      const current = () =>
+        !controller.signal.aborted &&
+        targetRead.current === controller &&
+        latest.current.presentationKey === key;
+      let result: WorkbookPortResult<WorkbookLocation>;
+      try {
+        result = await boundedRead(
+          (signal) =>
+            locator.locate({
+              contract: latest.current.contract,
+              recordId,
+              queryState: emptyWorkbookQueryState(),
+              signal,
+            }),
+          controller.signal,
+        );
+      } catch {
+        result = controller.signal.aborted
+          ? { kind: "aborted" }
+          : {
+              kind: "rejected",
+              failure: {
+                kind: "retryable",
+                message: "The merge target could not be read. Retry the read.",
+              },
+            };
+      }
+      if (!current()) return;
+      targetRead.current = null;
+      if (result.kind === "aborted") {
+        setTarget(null);
+        return;
+      }
+      if (result.kind === "rejected") {
+        if (
+          workbookFailureLifecycle(result.failure).kind ===
+          "authority_unavailable"
+        )
+          latest.current.onAuthorityFailure(result.failure);
+        setTarget({
+          key,
+          recordId,
+          phase: "failed",
+          message: result.failure.message,
+          row: null,
+        });
+        return;
+      }
+      const raw =
+        result.value.outcome === "located"
+          ? result.value.page.rows[0]
+          : undefined;
+      const row =
+        raw?.record_id === recordId ? entityRowFromApi(raw, entityType) : null;
+      const reason =
+        row === null ? unavailableTargetReason : targetIneligibility(row);
+      if (row === null || reason !== null) {
+        setUnavailable((previous) => ({
+          key,
+          reasons: {
+            ...(previous.key === key ? previous.reasons : {}),
+            [recordId]: reason ?? unavailableTargetReason,
+          },
+        }));
+        setTarget(null);
+        setCandidateId((selected) => (selected === recordId ? "" : selected));
+        return;
+      }
+      setTarget({ key, recordId, phase: "located", message: null, row });
+    },
+    [abortTargetRead, locator],
+  );
   const selectCandidate = useCallback(
     (id: string) => {
+      const current = latest.current;
+      if (
+        current.selectedEntity === null ||
+        id === current.selectedEntity.recordId ||
+        !current.pageIds.includes(id) ||
+        current.unavailableReasons[id] !== undefined
+      )
+        return;
       generationRef.current++;
       invalidateReview();
+      current.selectCandidateOnPage(id);
       setCandidateId(id);
       setFeedback(null);
       setDetails([]);
+      void readTarget(id);
     },
-    [invalidateReview],
+    [invalidateReview, readTarget],
   );
+  const retryTarget = useCallback(() => {
+    const id = latest.current.candidateId;
+    if (id !== "" && targetRead.current === null) void readTarget(id);
+  }, [readTarget]);
   const setReason = useCallback(
     (value: string) => {
       invalidateReview();
@@ -222,11 +430,8 @@ export function useEntityMergeController({
     [invalidateReview],
   );
   const start = useCallback(() => {
-    setFeedback(
-      workbookInspectorLocalErrorFeedback(
-        "Select a loser to review the merge plan.",
-      ),
-    );
+    setFeedback(null);
+    setOpenFor(latest.current.presentationKey);
   }, []);
   const review = useCallback(() => {
     const current = latest.current;
@@ -326,8 +531,11 @@ export function useEntityMergeController({
           currentPresentation() &&
           latest.current.candidateId === reviewed.loser.recordId &&
           latest.current.reason === reviewed.reason
-        )
+        ) {
           setCandidateId("");
+          setTarget(null);
+          setOpenFor(null);
+        }
       },
     });
     if (attempt === null) {
@@ -365,11 +573,14 @@ export function useEntityMergeController({
     }
   }, [hasAffectedDraft, invalidateReview, loadSurvivorPreview, owner]);
 
+  const role = authority.authority?.role;
   return {
+    candidates,
     commands: {
       clearPlan,
       confirm,
       reset,
+      retryTarget,
       selectCandidate,
       setReason,
       start,
@@ -378,12 +589,22 @@ export function useEntityMergeController({
       discardDrafts,
     },
     snapshot: {
-      candidateId: authority.authority?.role ? candidateId : "",
-      feedback: authority.authority?.role ? feedback : null,
-      loser: authority.authority?.role ? loser : null,
-      plan: authority.authority?.role ? plan : null,
-      preconditionDetails: authority.authority?.role ? details : [],
-      reason: authority.authority?.role ? reason : "",
+      open: role ? open : false,
+      target:
+        role && target !== null && target.key === presentationKey
+          ? {
+              recordId: target.recordId,
+              phase: target.phase,
+              message: target.message,
+            }
+          : null,
+      unavailable: role ? unavailableReasons : {},
+      candidateId: role ? candidateId : "",
+      feedback: role ? feedback : null,
+      loser: role ? loser : null,
+      plan: role ? plan : null,
+      preconditionDetails: role ? details : [],
+      reason: role ? reason : "",
       reviewed: reviewedRef.current?.review ?? null,
       hasAffectedDraft: affectedDraft,
     },

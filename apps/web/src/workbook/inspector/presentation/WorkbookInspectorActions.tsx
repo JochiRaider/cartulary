@@ -193,12 +193,15 @@ export function WorkbookInspectorHomeCommand({
   panelLabel,
   currentIncidentRole,
   disabledTokens,
+  beforeReveal,
 }: {
   readonly featureGroup: InspectorFeatureGroup;
   readonly semanticKey: string;
   readonly panelLabel: string;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly disabledTokens: ReadonlySet<InspectorDisabledCondition>;
+  /** Prepares the panel the command opens, such as expanding a region. */
+  readonly beforeReveal?: (() => void) | undefined;
 }) {
   const subject = useContext(WorkbookInspectorCommandSubject);
   const reveal = useContext(WorkbookInspectorSectionReveal);
@@ -218,7 +221,10 @@ export function WorkbookInspectorHomeCommand({
           unavailable: reason
             ? workbookInspectorDisabledReasonText(reason)
             : null,
-          invoke: () => reveal(featureGroup.panelId),
+          invoke: () => {
+            beforeReveal?.();
+            return reveal(featureGroup.panelId);
+          },
         }),
   );
   return null;

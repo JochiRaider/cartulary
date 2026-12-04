@@ -15,6 +15,7 @@ import (
 
 type service struct {
 	noteAssociations NoteAssociationProvider
+	recordReferences RecordReferenceProvider
 	contributions    *WorkbookContributionCatalog
 	recordTargets    RecordTargetResolver
 	conflictTokens   ConflictTokenDecoder
@@ -30,6 +31,7 @@ type StartupStoreFactory func(httpapi.DependencySet) (*workbookstartup.Store, er
 
 type RouteDependencies struct {
 	NoteAssociations    NoteAssociationProvider
+	RecordReferences    RecordReferenceProvider
 	Catalog             *WorkbookContributionCatalog
 	RecordTargets       RecordTargetResolver
 	ConflictTokens      ConflictTokenDecoder
@@ -55,6 +57,9 @@ func RegisterRoutes(routeDependencies RouteDependencies) httpapi.RouteRegistrar 
 		if isNilContributionProvider(routeDependencies.NoteAssociations) {
 			return errors.New("workbook route composition requires Note associations")
 		}
+		if isNilContributionProvider(routeDependencies.RecordReferences) {
+			return errors.New("workbook route composition requires record references")
+		}
 		service, err := newService(
 			deps,
 			routeDependencies,
@@ -71,6 +76,7 @@ func RegisterRoutes(routeDependencies RouteDependencies) httpapi.RouteRegistrar 
 			"getIncidentDefaultWorkbookPreferences": service.handleGetDefaultWorkbookPreferences,
 			"getIncidentWorkbookStartup":            service.handleWorkbookStartup,
 			"listNoteAssociations":                  service.handleListNoteAssociations,
+			"listRecordReferences":                  service.handleListRecordReferences,
 			"locateWorkbookViewRecord":              service.handleLocate,
 			"mutateNoteAssociations":                service.handleMutateNoteAssociations,
 			"patchRecord":                           service.handlePatch,
@@ -121,6 +127,7 @@ func newService(
 	}
 	return &service{
 		noteAssociations: routeDependencies.NoteAssociations,
+		recordReferences: routeDependencies.RecordReferences,
 		contributions:    routeDependencies.Catalog,
 		recordTargets:    routeDependencies.RecordTargets,
 		conflictTokens:   routeDependencies.ConflictTokens,

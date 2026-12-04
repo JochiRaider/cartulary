@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/reportingassembly"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
@@ -50,7 +51,7 @@ func testPartyAssignmentFacts(t *testing.T, db dbport.DB, incident, actor uuid.U
 	host, identity := uuid.New(), uuid.New()
 	entitytest.SeedHostRecord(t, db, incident, actor, host, "Assignment host", "assignment-host", "", "")
 	entitytest.SeedIdentityRecord(t, db, incident, actor, identity, "Assignment identity", "assignment@example.test", "", "")
-	store := links.NewStore()
+	store := links.NewStore(hostidentity.NewSourceFacts())
 	for name, apply := range map[string]func(pgx.Tx) (links.CollectionMutationResult, error){
 		"wrong family": func(tx pgx.Tx) (links.CollectionMutationResult, error) {
 			return store.ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, links.PartyRefCollectionCommand{IncidentID: incident, SourceRecordID: identity, ActorUserID: actor, FieldKey: "host.subject_party_ids", LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{party.RecordID}, Now: now})

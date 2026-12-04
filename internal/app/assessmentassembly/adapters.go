@@ -60,6 +60,15 @@ func (a referenceAdmission) AdmitAssessmentReferencesTx(ctx context.Context, tx 
 			return result, nil
 		}
 	}
+	// Core 02 REQ-02-273: a merged Host or Identity fails as a soft-deleted
+	// support record does.
+	merged, err := a.entities.MergedRecordIDsTx(ctx, tx, incidentID, refs.SupportRefs)
+	if err != nil {
+		return assessments.ReferenceAdmissionResult{}, err
+	}
+	if len(merged) > 0 {
+		return result, nil
+	}
 	result.SupportValid = true
 	return result, nil
 }
@@ -137,7 +146,7 @@ type supportLinkApplier struct {
 }
 
 func NewSupportLinkApplier(rows links.ProjectionRows) (assessments.InitialSupportLinkApplier, error) {
-	store, err := links.NewMutationStore(rows)
+	store, err := links.NewMutationStore(rows, hostidentity.NewSourceFacts())
 	if err != nil {
 		return nil, err
 	}

@@ -14,7 +14,7 @@ type linkEffects struct {
 }
 
 func NewLinkEffects() entitymerge.LinkEffectsPort {
-	return linkEffects{store: links.NewStore()}
+	return linkEffects{store: links.NewCoordinatorStore()}
 }
 
 func (effects linkEffects) RepointLinksTx(

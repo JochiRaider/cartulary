@@ -10,7 +10,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
-	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/google/uuid"
 )
 
@@ -112,7 +111,7 @@ func (s *service) handleListNoteAssociations(w http.ResponseWriter, r *http.Requ
 	}
 	var next *string
 	if page.HasMore {
-		token, err := s.cursorCodec.Encode(pagination.Cursor{Mode: pagination.ModeKeyset, Route: binding.Route, ActorUserID: binding.ActorUserID, Limit: binding.Limit, Scope: binding.Scope, Position: map[string]string{"created_at": page.LastTime.UTC().Format(time.RFC3339Nano), "link_id": page.LastID.String()}})
+		token, err := encodeKeysetCursor(s.cursorCodec, binding, page.LastTime, page.LastID)
 		if err != nil {
 			writeAPIError(w, r, internalAPIError(err))
 			return

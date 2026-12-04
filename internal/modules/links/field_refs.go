@@ -43,11 +43,11 @@ SELECT
 	return states, nil
 }
 
-func upsertFieldReferenceStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, fieldKey string, linkType LinkType, actorUserID uuid.UUID, now time.Time) (recordLinkState, bool, error) {
+func (s *Store) upsertFieldReferenceStateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, fieldKey string, linkType LinkType, actorUserID uuid.UUID, now time.Time) (recordLinkState, bool, error) {
 	if err := validateRecordLinkCommand(linkType, LinkProvenanceManual, nil, srcRecordID, dstRecordID); err != nil {
 		return recordLinkState{}, false, err
 	}
-	if err := validateActiveLinkEndpointsTx(ctx, tx, incidentID, srcRecordID, dstRecordID); err != nil {
+	if err := s.validateFreshLinkEndpointsTx(ctx, tx, incidentID, srcRecordID, dstRecordID); err != nil {
 		return recordLinkState{}, false, err
 	}
 	row := tx.QueryRow(ctx, `

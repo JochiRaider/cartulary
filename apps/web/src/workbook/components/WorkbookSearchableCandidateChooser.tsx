@@ -5,7 +5,11 @@ import {
   workbookTypography,
 } from "./workbookFormStyles";
 
-/** Controlled discovery presentation; requests, selection and authority stay with the owner. */
+/**
+ * Controlled discovery presentation; requests, selection and authority stay
+ * with the owner. An entry the owner marks unavailable stays listed with its
+ * reason and cannot be chosen.
+ */
 export function WorkbookSearchableCandidateChooser({
   candidates,
   search,
@@ -13,6 +17,9 @@ export function WorkbookSearchableCandidateChooser({
   disabled,
   busy,
   testId,
+  label = "Search targets",
+  listLabel = "Matching targets",
+  unavailable = {},
   onSearch,
   onSelect,
   onComposition,
@@ -29,6 +36,10 @@ export function WorkbookSearchableCandidateChooser({
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly testId: string;
+  readonly label?: string;
+  readonly listLabel?: string;
+  /** Reasons by record identifier for entries that cannot be chosen. */
+  readonly unavailable?: Readonly<Record<string, string>>;
   readonly onSearch: (text: string) => void;
   readonly onSelect: (id: string) => void;
   readonly onComposition: (composing: boolean) => void;
@@ -48,7 +59,7 @@ export function WorkbookSearchableCandidateChooser({
   }, [open, activeCandidate, id]);
   return (
     <div>
-      <label htmlFor={id}>Search targets</label>
+      <label htmlFor={id}>{label}</label>
       <input
         id={id}
         role="combobox"
@@ -100,7 +111,7 @@ export function WorkbookSearchableCandidateChooser({
           } else if (event.key === "Enter" && open) {
             event.preventDefault();
             event.stopPropagation();
-            if (activeCandidate) {
+            if (activeCandidate && !unavailable[activeCandidate.recordId]) {
               onSelect(activeCandidate.recordId);
               setOpen(false);
             }
@@ -111,7 +122,7 @@ export function WorkbookSearchableCandidateChooser({
         <div
           id={`${id}-list`}
           role="listbox"
-          aria-label="Matching targets"
+          aria-label={listLabel}
           style={{
             maxBlockSize: `${cartularyDesignPresentation.inspector.candidateChooserMaxBlockSizeRem}rem`,
             overflow: "auto",
@@ -119,47 +130,58 @@ export function WorkbookSearchableCandidateChooser({
             background: "var(--ct-colors-surface-2)",
           }}
         >
-          {candidates.map((candidate) => (
-            <button
-              type="button"
-              tabIndex={-1}
-              key={candidate.recordId}
-              id={optionId(candidate.recordId)}
-              role="option"
-              aria-selected={active === candidate.recordId}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => {
-                onSelect(candidate.recordId);
-                setActive(candidate.recordId);
-                setOpen(false);
-              }}
-              style={{
-                display: "block",
-                inlineSize: "100%",
-                border: 0,
-                color: "inherit",
-                font: "inherit",
-                textAlign: "start",
-                padding: "var(--ct-spacing-xs)",
-                minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
-                overflowWrap: "anywhere",
-                cursor: "pointer",
-                background:
-                  candidate.recordId === active
-                    ? "var(--ct-colors-surface-3)"
-                    : "transparent",
-              }}
-            >
-              {candidate.displayText}
-              {candidates.some(
-                (other) =>
-                  other !== candidate &&
-                  other.displayText === candidate.displayText,
-              ) ? (
-                <small style={{ display: "block" }}>{candidate.recordId}</small>
-              ) : null}
-            </button>
-          ))}
+          {candidates.map((candidate) => {
+            const reason = unavailable[candidate.recordId];
+            return (
+              <button
+                type="button"
+                tabIndex={-1}
+                key={candidate.recordId}
+                id={optionId(candidate.recordId)}
+                data-candidate-record-id={candidate.recordId}
+                role="option"
+                aria-selected={active === candidate.recordId}
+                aria-disabled={reason === undefined ? undefined : true}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  if (reason !== undefined) return;
+                  onSelect(candidate.recordId);
+                  setActive(candidate.recordId);
+                  setOpen(false);
+                }}
+                style={{
+                  display: "block",
+                  inlineSize: "100%",
+                  border: 0,
+                  color: "inherit",
+                  font: "inherit",
+                  textAlign: "start",
+                  padding: "var(--ct-spacing-xs)",
+                  minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
+                  overflowWrap: "anywhere",
+                  cursor: reason === undefined ? "pointer" : "not-allowed",
+                  background:
+                    candidate.recordId === active
+                      ? "var(--ct-colors-surface-3)"
+                      : "transparent",
+                }}
+              >
+                {candidate.displayText}
+                {candidates.some(
+                  (other) =>
+                    other !== candidate &&
+                    other.displayText === candidate.displayText,
+                ) ? (
+                  <small style={{ display: "block" }}>
+                    {candidate.recordId}
+                  </small>
+                ) : null}
+                {reason === undefined ? null : (
+                  <small style={{ display: "block" }}>{reason}</small>
+                )}
+              </button>
+            );
+          })}
         </div>
       ) : null}
       {selected ? (

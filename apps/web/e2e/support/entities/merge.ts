@@ -66,9 +66,10 @@ export async function exerciseEntityMerge(
     page.getByTestId(entityMergeControlTestId("start")),
   ).toBeVisible();
   await page.getByTestId(entityMergeControlTestId("start")).click();
-  await page
-    .getByTestId(entityMergeControlTestId("loser-record"))
-    .selectOption(options.loserRecordId);
+  await chooseMergeLoser(page, {
+    label: options.loserLabel,
+    recordId: options.loserRecordId,
+  });
   await page
     .getByTestId(entityMergeControlTestId("reason"))
     .fill(options.mergeReason);
@@ -141,6 +142,25 @@ export async function exerciseEntityMerge(
       top: node.scrollTop,
     })),
   ).toEqual(scrollBefore);
+}
+
+/**
+ * Chooses the merge loser from the entity-candidates list: the search field
+ * takes focus when the flow opens, and the candidate is picked by identity.
+ */
+export async function chooseMergeLoser(
+  page: Page,
+  loser: { readonly label: string; readonly recordId: string },
+): Promise<void> {
+  const search = page.getByTestId(entityMergeControlTestId("loser-record"));
+  await expect(search).toBeFocused();
+  await search.fill(loser.label);
+  const option = page
+    .getByRole("listbox", { name: "Matching duplicates", exact: true })
+    .locator(`[data-candidate-record-id="${loser.recordId}"]`);
+  await expect(option).toContainText(loser.label);
+  await option.click();
+  await expect(page.getByText(`Selected: ${loser.label}`)).toBeVisible();
 }
 
 async function expectCurrentIncidentRole(page: Page, roleText: string) {

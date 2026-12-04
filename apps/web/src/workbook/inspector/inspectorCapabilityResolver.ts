@@ -319,6 +319,7 @@ const recordHistoryActionsByOwner = {
   record_mark_reviewed_route: null,
   record_merge_route: null,
   record_patch_route: null,
+  record_references_route: null,
   record_restore_route: "restore",
   record_rollback_route: "rollback",
   record_supersede_route: null,

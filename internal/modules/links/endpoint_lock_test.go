@@ -3,10 +3,10 @@ package links_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
@@ -75,7 +75,7 @@ func testFreshLinkEndpointLocks(t *testing.T, db dbport.DB, incident, actor uuid
 					}
 					writer := begin()
 					before := snapshot(writer)
-					store := links.NewStore()
+					store := links.NewStore(hostidentity.NewSourceFacts())
 					apply := func() ([]links.Mutation, error) {
 						if mode == "field" {
 							r, err := store.SyncFieldReferenceWithMutationValuesTx(ctx, writer, links.SyncFieldReferenceCommand{IncidentID: incident, SrcRecordID: source, FieldKey: "task.decision_record_id", LinkType: links.LinkTypeReferencesRecord, TargetID: &target, ActorUserID: actor, Now: now})
@@ -161,7 +161,8 @@ func testFreshLinkEndpointLocks(t *testing.T, db dbport.DB, incident, actor uuid
 						case <-ctx.Done():
 							t.Fatal(ctx.Err())
 						}
-						if err == nil || !strings.Contains(err.Error(), "invalid record link") || len(mutations) != 0 {
+						var unavailable *links.EndpointUnavailableError
+						if !errors.As(err, &unavailable) || unavailable.RecordID != selected || len(mutations) != 0 {
 							t.Fatalf("deleted endpoint accepted: mutations=%#v error=%v", mutations, err)
 						}
 						if snapshot(writer) != before {
@@ -261,7 +262,7 @@ func testLinkProjectionWriterOverlap(t *testing.T, db dbport.DB, incident, actor
 	if mode == "upsert" {
 		projection.release = release
 	}
-	store, err := links.NewMutationStore(projection)
+	store, err := links.NewMutationStore(projection, hostidentity.NewSourceFacts())
 	if err != nil {
 		t.Fatal(err)
 	}

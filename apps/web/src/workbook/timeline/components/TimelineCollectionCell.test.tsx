@@ -19,6 +19,7 @@ import {
   mentionWorkbookRow,
 } from "../../../testing/timelineMentionTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
+import { workbookEntityCandidatePolicy } from "../../adapters/createWorkbookEntityCandidateReader";
 import type {
   RecordPatchOutcome,
   RecordPatchTransport,
@@ -28,7 +29,6 @@ import { WorkbookInspectorDraftStore } from "../../inspector/WorkbookInspectorDr
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import { WorkbookExplicitPatchOwner } from "../../runtime/WorkbookExplicitPatchOwner";
 import { WorkbookTimelineMentionOperationOwner } from "../actions/WorkbookTimelineMentionOperationOwner";
-import { timelineMentionCandidatePolicy } from "../adapters/createTimelineMentionCandidateReader";
 import { createTimelineMentionResolutionAdapter } from "../adapters/createTimelineMentionResolutionAdapter";
 import { createTimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import { createTimelineInspectorElementRegistry } from "../focus/timelineInspectorElementRegistry";
@@ -1006,7 +1006,7 @@ describe("Timeline collection inspection", () => {
       },
     };
     const candidatePort = {
-      policy: timelineMentionCandidatePolicy,
+      policy: workbookEntityCandidatePolicy,
       page: vi.fn(async () => ({
         kind: "accepted" as const,
         value: { candidates: [], hasMore: false, nextCursor: null },

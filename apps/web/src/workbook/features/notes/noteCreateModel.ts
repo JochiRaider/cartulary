@@ -1,7 +1,7 @@
 import {
   getViewContract,
   type InspectorFeatureGroup,
-  listViewContracts,
+  listWorkbookSurfaceContracts,
   notesViewSchemaId,
   requireViewContract,
 } from "@cartulary/view-contracts";
@@ -13,13 +13,16 @@ import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringRea
 import { freezeWorkbookValue } from "../../utils/freezeWorkbookValue";
 
 export const noteCreateView = notesViewSchemaId;
-/** The surfaces whose Inspector declares the record-linked Note command. */
+/**
+ * The surfaces whose Inspector declares the record-linked Note command, in
+ * declared workbook surface order. The first is the chooser's initial sheet.
+ */
 export const noteSourceViews: readonly string[] = Object.freeze(
-  listViewContracts()
-    .filter((contract) =>
-      contract.inspectorConfig.featureGroups.some(isNoteCreateFeature),
+  listWorkbookSurfaceContracts()
+    .filter((surface) =>
+      surface.contract.inspectorConfig.featureGroups.some(isNoteCreateFeature),
     )
-    .map((contract) => contract.viewSchemaId),
+    .map((surface) => surface.viewSchemaId),
 );
 export type NoteSource = Readonly<{
   recordId: string;

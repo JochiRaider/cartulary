@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
@@ -52,9 +53,9 @@ func testCollectionTargetLocking(t *testing.T, db dbport.DB, incident, actor uui
 				now := time.Date(2026, 11, 14, 1, 0, 0, 0, time.UTC)
 				apply := func(tx pgx.Tx) (links.CollectionMutationResult, error) {
 					if mode == "record" {
-						return links.NewStore().ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{IncidentID: commandIncident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{target}, Now: now})
+						return links.NewStore(hostidentity.NewSourceFacts()).ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{IncidentID: commandIncident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddRecordIDs: []uuid.UUID{target}, Now: now})
 					}
-					return links.NewStore().ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, links.PartyRefCollectionCommand{IncidentID: commandIncident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{target}, Now: now})
+					return links.NewStore(hostidentity.NewSourceFacts()).ApplyPartyRefCollectionWithMutationValuesTx(ctx, tx, links.PartyRefCollectionCommand{IncidentID: commandIncident, SourceRecordID: source, ActorUserID: actor, FieldKey: field, LinkType: links.LinkTypeReferencesRecord, ExpectedTargetType: "party", AddPartyIDs: []uuid.UUID{target}, Now: now})
 				}
 				snapshot := func(tx pgx.Tx) string {
 					t.Helper()

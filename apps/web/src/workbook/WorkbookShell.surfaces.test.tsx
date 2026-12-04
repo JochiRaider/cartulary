@@ -1,3 +1,4 @@
+import { entityCandidateDiscovery } from "@cartulary/protocol-ts/entities";
 import {
   coordinationWorkflowTestId,
   currentIncidentRoleTestId,
@@ -1251,6 +1252,88 @@ describe("WorkbookShell surface selection", () => {
           change_set_id: "30000000-0000-4000-8000-000000000001",
           row,
         });
+      }
+      const entityCandidatesMatch = url.match(
+        /\/api\/v1\/incidents\/10000000-0000-4000-8000-000000000001\/entity-candidates\?(.*)$/,
+      );
+      if (method === "GET" && entityCandidatesMatch) {
+        const params = new URLSearchParams(entityCandidatesMatch[1] ?? "");
+        const entityType =
+          params.get("entity_type") === "identity" ? "identity" : "host";
+        const view =
+          entityType === "host" ? hostsViewSchemaId : identitiesViewSchemaId;
+        const search = (params.get("search") ?? "").toLowerCase();
+        const candidates = (currentScenario.genericRowsByView[view] ?? [])
+          .filter((row) =>
+            ["stub", "canonical"].includes(
+              String(
+                row.cells[`${entityType}.${entityType}_state`]?.value ??
+                  "canonical",
+              ),
+            ),
+          )
+          .map((row) => ({
+            record_id: row.record_id,
+            row_version: row.row_version,
+            entity_type: entityType,
+            display_name: String(
+              row.cells[`${entityType}.display_name`]?.value ?? "",
+            ),
+          }))
+          .filter((candidate) =>
+            candidate.display_name.toLowerCase().includes(search),
+          )
+          .sort(
+            (left, right) =>
+              left.display_name.localeCompare(right.display_name) ||
+              left.record_id.localeCompare(right.record_id),
+          );
+        return new Response(
+          JSON.stringify({
+            data: {
+              incident_id: "10000000-0000-4000-8000-000000000001",
+              entity_type: entityType,
+              candidates,
+            },
+            meta: {
+              request_id: "entity-candidates",
+              paging: {
+                limit: entityCandidateDiscovery.page_size,
+                has_more: false,
+                next_cursor: null,
+              },
+            },
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      }
+      const entityLocateMatch = url.match(
+        /\/api\/v1\/incidents\/10000000-0000-4000-8000-000000000001\/views\/([^/]+)\/locate$/,
+      );
+      const entityLocateView = decodeURIComponent(entityLocateMatch?.[1] ?? "");
+      if (
+        method === "POST" &&
+        (entityLocateView === hostsViewSchemaId ||
+          entityLocateView === identitiesViewSchemaId)
+      ) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          record_id?: unknown;
+        };
+        const row = (
+          currentScenario.genericRowsByView[entityLocateView] ?? []
+        ).find((candidate) => candidate.record_id === body.record_id);
+        return successEnvelope(
+          row === undefined
+            ? { outcome: "unavailable" }
+            : {
+                outcome: "located",
+                target_record_id: row.record_id,
+                incident_id: "10000000-0000-4000-8000-000000000001",
+                view_schema_id: entityLocateView,
+                rows: [row],
+                window_start_cursor: null,
+              },
+        );
       }
       const viewQueryMatch = url.match(
         /\/api\/v1\/incidents\/10000000-0000-4000-8000-000000000001\/views\/([^/]+)\/query(?:\?.*)?$/,
@@ -4122,12 +4205,7 @@ describe("WorkbookShell surface selection", () => {
       ).textContent,
     ).toContain("Dependent row");
 
-    fireEvent.change(
-      screen.getByTestId(entityMergeControlTestId("loser-record")),
-      {
-        target: { value: loserId },
-      },
-    );
+    await chooseMergeLoser("Loser host");
     const mergePlan = await screen.findByTestId(
       entityMergeControlTestId("plan"),
     );
@@ -4464,12 +4542,8 @@ describe("WorkbookShell surface selection", () => {
         ),
       ).textContent,
     ).toBe("Email: legacy@example.test");
-    fireEvent.change(
-      await screen.findByTestId(entityMergeControlTestId("loser-record")),
-      {
-        target: { value: "00000000-0000-4000-8000-000000000802" },
-      },
-    );
+    await chooseMergeLoser("Loser identity");
+    await screen.findByTestId(entityMergeControlTestId("plan"));
     fireEvent.click(screen.getByTestId(entityMergeControlTestId("review")));
     fireEvent.click(
       await screen.findByTestId(entityMergeControlTestId("confirm")),
@@ -5521,6 +5595,16 @@ function openSavedViewActions(
   fireEvent.click(
     screen.getByTestId(savedViewActionMenuTriggerTestId(surface)),
   );
+}
+
+/** Opens the merge flow and chooses a loser from the entity-candidates read. */
+async function chooseMergeLoser(label: string) {
+  fireEvent.click(await screen.findByTestId(entityMergeControlTestId("start")));
+  const search = await screen.findByTestId(
+    entityMergeControlTestId("loser-record"),
+  );
+  fireEvent.focus(search);
+  fireEvent.click(await screen.findByRole("option", { name: label }));
 }
 
 async function expectRecordIds(

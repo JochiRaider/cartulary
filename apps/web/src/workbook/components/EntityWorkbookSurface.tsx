@@ -33,6 +33,8 @@ import {
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import { createAssessmentCandidateReader } from "../adapters/createAssessmentCandidateReader";
+import { createWorkbookEntityCandidateReader } from "../adapters/createWorkbookEntityCandidateReader";
+import { createWorkbookRecordLocatorAdapter } from "../adapters/createWorkbookRecordLocatorAdapter";
 import type { WorkbookClipboardPastePort } from "../adapters/WorkbookClipboardPastePort";
 import { useWorkbookCollaborationCoordinator } from "../collaboration/useWorkbookCollaborationCoordinator";
 import type { WorkbookCollaborationCoordinator } from "../collaboration/WorkbookCollaborationCoordinator";
@@ -394,6 +396,19 @@ export function EntityWorkbookSurface({
       }),
     [apiBase, incidentId, mutationRuntime],
   );
+  const mergeCandidateReader = useMemo(
+    () => createWorkbookEntityCandidateReader({ apiBase, incidentId }),
+    [apiBase, incidentId],
+  );
+  const mergeTargetLocator = useMemo(
+    () =>
+      createWorkbookRecordLocatorAdapter({
+        apiBase,
+        incidentId,
+        readScope: () => viewQuery.readScope?.() ?? null,
+      }),
+    [apiBase, incidentId, viewQuery],
+  );
   const entityInspector = useEntityWorkbookInspectorComposition({
     sheetRef,
     assessmentCandidateReader,
@@ -406,6 +421,8 @@ export function EntityWorkbookSurface({
     incidentClosed,
     inspectorResetKey,
     interactionMode,
+    mergeCandidateReader,
+    mergeTargetLocator,
     mutationError,
     mutationRuntime,
     onClearSurfaceSelection: () => {

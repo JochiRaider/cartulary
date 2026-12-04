@@ -54,3 +54,9 @@ func uuidFromItemRef(itemRef string, prefix string) (uuid.UUID, error) {
 	}
 	return parsed, nil
 }
+
+// RecordLinkItemRef is the opaque item reference of one listed link of the
+// record-reference read.
+func RecordLinkItemRef(recordLinkID uuid.UUID) string {
+	return "record_link:" + recordLinkID.String()
+}

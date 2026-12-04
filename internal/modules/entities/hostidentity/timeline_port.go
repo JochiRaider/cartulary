@@ -104,3 +104,28 @@ func (*SourceFacts) ValidateResolvedTargetTx(ctx context.Context, tx pgx.Tx, inc
 	}
 	return nil
 }
+
+// MergedRecordIDsTx reports which of the given records of the incident are a
+// Host or an Identity in state merged (Core 02 REQ-02-170). Other records are
+// absent from the result.
+func (*SourceFacts) MergedRecordIDsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	merged := make(map[uuid.UUID]bool)
+	if len(recordIDs) == 0 {
+		return merged, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT record_id FROM hosts WHERE incident_id = $1 AND record_id = ANY($2::uuid[]) AND host_state = 'merged'
+UNION ALL
+SELECT record_id FROM identities WHERE incident_id = $1 AND record_id = ANY($2::uuid[]) AND identity_state = 'merged'`, incidentID, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var recordID uuid.UUID
+		if err := rows.Scan(&recordID); err != nil {
+			return nil, err
+		}
+		merged[recordID] = true
+	}
+	return merged, rows.Err()
+}

@@ -15,19 +15,19 @@ import {
   mentionReview,
   mentionWorkbookRow,
 } from "../../../testing/timelineMentionTestSupport";
-import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
 import {
-  createTimelineMentionCandidateReader,
-  timelineMentionCandidatePolicy,
-} from "../adapters/createTimelineMentionCandidateReader";
+  createWorkbookEntityCandidateReader,
+  workbookEntityCandidatePolicy,
+} from "../../adapters/createWorkbookEntityCandidateReader";
+import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
+import { useWorkbookEntityCandidates } from "../../hooks/useWorkbookEntityCandidates";
+import type { WorkbookEntityCandidatePort } from "../../ports/WorkbookEntityCandidatePort";
 import { TimelineMentionActionControls } from "../components/TimelineMentionActionControls";
 import { useTimelineMentionActions } from "../hooks/useTimelineMentionActions";
-import type { TimelineMentionCandidatePort } from "./TimelineMentionCandidatePort";
 import {
   initialMentionCreateDraft,
   mentionCreateRequest,
 } from "./timelineMentionCreationModel";
-import { useTimelineMentionCandidates } from "./useTimelineMentionCandidates";
 import { WorkbookTimelineMentionOperationOwner } from "./WorkbookTimelineMentionOperationOwner";
 
 afterEach(() => {
@@ -43,8 +43,8 @@ it("Mention server search invalidates selection and exposes keyboard reachable u
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   owner.setAuthority(review.authority);
-  const port: TimelineMentionCandidatePort = {
-    policy: timelineMentionCandidatePolicy,
+  const port: WorkbookEntityCandidatePort = {
+    policy: workbookEntityCandidatePolicy,
     page: async () => ({
       kind: "accepted",
       value: {
@@ -169,7 +169,7 @@ it("Mention candidates query eligible targets independently with contract sortin
       ),
   );
   vi.stubGlobal("fetch", fetch);
-  const reader = createTimelineMentionCandidateReader({
+  const reader = createWorkbookEntityCandidateReader({
     apiBase: "/service",
     incidentId: review.subject.incidentId,
   });
@@ -205,7 +205,7 @@ it("Mention candidate paging retains the current page through read failure and r
   };
   const second = { ...first, recordId: "second", displayText: "Second" };
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [first], hasMore: true, nextCursor: "page-2" },
@@ -218,9 +218,9 @@ it("Mention candidate paging retains the current page through read failure and r
       kind: "accepted",
       value: { candidates: [second], hasMore: false, nextCursor: null },
     });
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const hook = renderHook(() =>
-    useTimelineMentionCandidates(port, "host", "mention", true),
+    useWorkbookEntityCandidates(port, "host", "mention", true),
   );
   await waitFor(() => expect(hook.result.current.phase).toBe("ready"));
   await act(() => hook.result.current.next());
@@ -245,7 +245,7 @@ it("Mention failed cursor-free restart retries the first page rather than the ol
     entityType: "host" as const,
   };
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [first], hasMore: true, nextCursor: "page-2" },
@@ -262,9 +262,9 @@ it("Mention failed cursor-free restart retries the first page rather than the ol
       kind: "accepted",
       value: { candidates: [first], hasMore: false, nextCursor: null },
     });
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const hook = renderHook(() =>
-    useTimelineMentionCandidates(port, "host", "mention", true),
+    useWorkbookEntityCandidates(port, "host", "mention", true),
   );
   await waitFor(() => expect(hook.result.current.phase).toBe("ready"));
   await act(() => hook.result.current.next());
@@ -294,16 +294,16 @@ it("Mention retry remains connected and focused while its response is held", asy
   };
   let finish:
     | ((
-        value: Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>,
+        value: Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>,
       ) => void)
     | undefined;
   const held = new Promise<
-    Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>
+    Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>
   >((resolve) => {
     finish = resolve;
   });
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [first], hasMore: true, nextCursor: "page-2" },
@@ -313,7 +313,7 @@ it("Mention retry remains connected and focused while its response is held", asy
       failure: { kind: "retryable", message: "Offline" },
     })
     .mockImplementationOnce(() => held);
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   function Panel() {
     const [selectedTargetId, setSelectedTargetId] = useState("");
     const actions = useTimelineMentionActions({
@@ -377,16 +377,16 @@ it("Mention scope replacement retires pending read focus intent", async () => {
   };
   let finish:
     | ((
-        value: Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>,
+        value: Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>,
       ) => void)
     | undefined;
   const held = new Promise<
-    Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>
+    Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>
   >((resolve) => {
     finish = resolve;
   });
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [first], hasMore: true, nextCursor: "page-2" },
@@ -396,7 +396,7 @@ it("Mention scope replacement retires pending read focus intent", async () => {
       kind: "accepted",
       value: { candidates: [first], hasMore: false, nextCursor: null },
     });
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   function Panel({ scope }: { scope: string }) {
     const [selectedTargetId, setSelectedTargetId] = useState("");
     const actions = useTimelineMentionActions({
@@ -452,16 +452,16 @@ it("Mention initial retry and terminal paging admit one read per activation", as
   };
   let finish:
     | ((
-        value: Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>,
+        value: Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>,
       ) => void)
     | undefined;
   const held = new Promise<
-    Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>
+    Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>
   >((resolve) => {
     finish = resolve;
   });
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "rejected",
       failure: { kind: "retryable", message: "Offline" },
@@ -471,9 +471,9 @@ it("Mention initial retry and terminal paging admit one read per activation", as
       value: { candidates: [candidate], hasMore: true, nextCursor: "next" },
     })
     .mockImplementationOnce(() => held);
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const hook = renderHook(() =>
-    useTimelineMentionCandidates(port, "identity", "initial", true),
+    useWorkbookEntityCandidates(port, "identity", "initial", true),
   );
   await waitFor(() => expect(hook.result.current.phase).toBe("failed"));
   expect(hook.result.current.failedRead).toMatchObject({
@@ -513,7 +513,7 @@ it("Mention malformed and repeated continuations require an explicit fresh chain
   };
   const second = { ...first, recordId: "second", displayText: "Second" };
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [first], hasMore: true, nextCursor: "page-2" },
@@ -526,9 +526,9 @@ it("Mention malformed and repeated continuations require an explicit fresh chain
       kind: "accepted",
       value: { candidates: [second], hasMore: false, nextCursor: null },
     });
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const hook = renderHook(() =>
-    useTimelineMentionCandidates(port, "host", "chain", true, "first"),
+    useWorkbookEntityCandidates(port, "host", "chain", true, "first"),
   );
   await waitFor(() => expect(hook.result.current.phase).toBe("ready"));
   await act(() => hook.result.current.next());
@@ -559,16 +559,16 @@ it("Mention server-invalid continuation retains failed identity and requires Res
     },
   };
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [first], hasMore: true, nextCursor: "page-2" },
     })
     .mockResolvedValueOnce(invalid)
     .mockResolvedValueOnce(invalid);
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const hook = renderHook(() =>
-    useTimelineMentionCandidates(port, "host", "invalid", true),
+    useWorkbookEntityCandidates(port, "host", "invalid", true),
   );
   await waitFor(() => expect(hook.result.current.phase).toBe("ready"));
   await act(() => hook.result.current.next());
@@ -594,16 +594,16 @@ it("Mention late scope results are fenced and current authority loss conceals ca
   const fresh = { ...old, recordId: "fresh", displayText: "Fresh" };
   let releaseOld:
     | ((
-        value: Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>,
+        value: Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>,
       ) => void)
     | undefined;
   const held = new Promise<
-    Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>
+    Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>
   >((resolve) => {
     releaseOld = resolve;
   });
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockImplementationOnce(() => held)
     .mockResolvedValueOnce({
       kind: "accepted",
@@ -613,7 +613,7 @@ it("Mention late scope results are fenced and current authority loss conceals ca
       kind: "rejected",
       failure: { kind: "authorization_lost", message: "No access" },
     });
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const onAuthorityFailure = vi.fn();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <WorkbookCandidateAuthorityContext.Provider
@@ -627,7 +627,7 @@ it("Mention late scope results are fenced and current authority loss conceals ca
     </WorkbookCandidateAuthorityContext.Provider>
   );
   const hook = renderHook(
-    ({ scope }) => useTimelineMentionCandidates(port, "host", scope, true),
+    ({ scope }) => useWorkbookEntityCandidates(port, "host", scope, true),
     { initialProps: { scope: "old" }, wrapper },
   );
   hook.rerender({ scope: "new" });
@@ -655,22 +655,22 @@ it("Mention obsolete authority failure cannot affect a replacement entity type",
   };
   let releaseOld:
     | ((
-        value: Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>,
+        value: Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>,
       ) => void)
     | undefined;
   const held = new Promise<
-    Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>
+    Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>
   >((resolve) => {
     releaseOld = resolve;
   });
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockImplementationOnce(() => held)
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [identity], hasMore: false, nextCursor: null },
     });
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const onAuthorityFailure = vi.fn();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <WorkbookCandidateAuthorityContext.Provider
@@ -681,7 +681,7 @@ it("Mention obsolete authority failure cannot affect a replacement entity type",
   );
   const hook = renderHook(
     ({ entityType }) =>
-      useTimelineMentionCandidates(port, entityType, "mention", true),
+      useWorkbookEntityCandidates(port, entityType, "mention", true),
     { initialProps: { entityType: "host" as "host" | "identity" }, wrapper },
   );
   hook.rerender({ entityType: "identity" });
@@ -717,22 +717,22 @@ it("Mention restart retains selected observation and search without admitting an
   const second = { ...first, recordId: "second", displayText: "Second" };
   let finish:
     | ((
-        value: Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>,
+        value: Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>,
       ) => void)
     | undefined;
   const held = new Promise<
-    Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>
+    Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>
   >((resolve) => {
     finish = resolve;
   });
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockResolvedValueOnce({
       kind: "accepted",
       value: { candidates: [first], hasMore: false, nextCursor: null },
     })
     .mockImplementationOnce(() => held);
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   function Panel() {
     const [selectedTargetId, setSelectedTargetId] = useState("");
     const actions = useTimelineMentionActions({
@@ -813,7 +813,7 @@ it("Mention contextual authoring seeds only display name and requires reviewed i
 
 it("Mention search defers composition fences late results and bounds page checkpoints independently of selection", async () => {
   const page = vi
-    .fn<TimelineMentionCandidatePort["page"]>()
+    .fn<WorkbookEntityCandidatePort["page"]>()
     .mockImplementation(async (request) => {
       const n = Number(request.cursor ?? 0);
       return {
@@ -832,9 +832,9 @@ it("Mention search defers composition fences late results and bounds page checkp
         },
       };
     });
-  const port = { page, policy: timelineMentionCandidatePolicy };
+  const port = { page, policy: workbookEntityCandidatePolicy };
   const hook = renderHook(() =>
-    useTimelineMentionCandidates(port, "host", "bounded", true, "record-0"),
+    useWorkbookEntityCandidates(port, "host", "bounded", true, "record-0"),
   );
   await waitFor(() => expect(hook.result.current.phase).toBe("ready"));
   for (let n = 1; n <= 12; n++) await act(() => hook.result.current.next());
@@ -857,10 +857,10 @@ it("Mention search defers composition fences late results and bounds page checkp
   );
   expect(page.mock.calls.at(-1)?.[0].cursor).toBeNull();
   let completeOld!: (
-    value: Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>,
+    value: Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>,
   ) => void;
   const oldRead = new Promise<
-    Awaited<ReturnType<TimelineMentionCandidatePort["page"]>>
+    Awaited<ReturnType<WorkbookEntityCandidatePort["page"]>>
   >((resolve) => {
     completeOld = resolve;
   });

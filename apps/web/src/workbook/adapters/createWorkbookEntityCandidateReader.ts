@@ -1,8 +1,8 @@
 import { entityCandidateDiscovery } from "@cartulary/protocol-ts/entities";
-import { createWorkbookOperationExecutor } from "../../adapters/workbookOperationExecutor";
-import type { TimelineMentionCandidatePort } from "../actions/TimelineMentionCandidatePort";
+import type { WorkbookEntityCandidatePort } from "../ports/WorkbookEntityCandidatePort";
+import { createWorkbookOperationExecutor } from "./workbookOperationExecutor";
 
-export const timelineMentionCandidatePolicy: TimelineMentionCandidatePort["policy"] =
+export const workbookEntityCandidatePolicy: WorkbookEntityCandidatePort["policy"] =
   Object.freeze({
     pageSize: entityCandidateDiscovery.page_size,
     previousCursorLimit: entityCandidateDiscovery.previous_cursor_limit,
@@ -10,13 +10,13 @@ export const timelineMentionCandidatePolicy: TimelineMentionCandidatePort["polic
   });
 
 /** Authoritative entity discovery is independent of the displayed workbook page. */
-export function createTimelineMentionCandidateReader(options: {
+export function createWorkbookEntityCandidateReader(options: {
   readonly apiBase: string | undefined;
   readonly incidentId: string;
-}): TimelineMentionCandidatePort {
+}): WorkbookEntityCandidatePort {
   const operations = createWorkbookOperationExecutor(options);
   return {
-    policy: timelineMentionCandidatePolicy,
+    policy: workbookEntityCandidatePolicy,
     async page({ entityType, search, cursor }, signal) {
       if (signal.aborted) return { kind: "aborted" };
       let responseAccepted = false;

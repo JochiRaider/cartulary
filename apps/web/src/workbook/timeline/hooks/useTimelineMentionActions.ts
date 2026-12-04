@@ -7,12 +7,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import { WorkbookSurfaceRefreshError } from "../../collaboration/workbookSurfacePort";
+import { useWorkbookEntityCandidates } from "../../hooks/useWorkbookEntityCandidates";
 import {
   targetWorkbookInspectorFeedback,
   type WorkbookInspectorFeedback,
   workbookInspectorMessageFeedback,
 } from "../../inspector/workbookInspectorErrorModel";
-import type { TimelineMentionCandidatePort } from "../actions/TimelineMentionCandidatePort";
+import type { WorkbookEntityCandidatePort } from "../../ports/WorkbookEntityCandidatePort";
 import {
   initialMentionCreateDraft,
   type MentionCreateReview,
@@ -23,7 +24,6 @@ import {
   type MentionSubject,
   sameMentionIntent,
 } from "../actions/timelineMentionOperationModel";
-import { useTimelineMentionCandidates } from "../actions/useTimelineMentionCandidates";
 import type {
   AutoResolutionDisclosure,
   WorkbookTimelineMentionOperationOwner,
@@ -54,7 +54,7 @@ type Input = {
     readonly stale: boolean;
   };
   readonly owner: WorkbookTimelineMentionOperationOwner;
-  readonly candidatePort: TimelineMentionCandidatePort;
+  readonly candidatePort: WorkbookEntityCandidatePort;
   readonly rowsRef: { readonly current: readonly WorkbookRow[] };
   readonly earlierSaves: { readonly current: Promise<void> };
   readonly selectedMention: InspectorMention | null;
@@ -328,7 +328,7 @@ export function useTimelineMentionActions(input: Input) {
   );
   const draftRef = useRef(createReview);
   draftRef.current = createReview;
-  const candidates = useTimelineMentionCandidates(
+  const candidates = useWorkbookEntityCandidates(
     input.candidatePort,
     subject?.entityType ?? "host",
     `${presentationKey}:${snapshot.generation}`,

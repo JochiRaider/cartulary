@@ -99,7 +99,7 @@ func NewOwnerCreateRegistry(
 	taskDecisionImportDependencies := tasksdecisions.ImportDependencies{
 		ReferenceTargets: tasksdecisionassembly.NewReferenceTargetCapability(),
 		RecordEnvelopes:  records.NewStore(),
-		Links:            links.NewStore(),
+		Links:            links.NewStore(hostidentity.NewSourceFacts()),
 		Projections:      dependencies.TaskDecisionProjections,
 		Revisions:        dependencies.RevisionAppender,
 		Collaboration:    dependencies.Collaboration,

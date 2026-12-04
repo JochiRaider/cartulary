@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -80,7 +81,7 @@ func TestImportContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 	operations := compositionOperations{}
 	completeImport := func() ImportDependencies {
 		return ImportDependencies{
-			RecordEnvelopes: records.NewStore(), ReferenceTargets: operations, Links: links.NewStore(),
+			RecordEnvelopes: records.NewStore(), ReferenceTargets: operations, Links: links.NewStore(hostidentity.NewSourceFacts()),
 			Projections: operations, Revisions: compositionImportRevisions{}, Collaboration: operations,
 		}
 	}
@@ -133,7 +134,7 @@ func completeMutationDependencies() MutationDependencies {
 		Idempotency:          compositionIdempotency{},
 		RecordEnvelopes:      records.NewStore(),
 		ReferenceTargets:     operations,
-		Links:                links.NewStore(),
+		Links:                links.NewStore(hostidentity.NewSourceFacts()),
 		LinkFacts:            operations,
 		Projections:          operations,
 		Revisions:            operations,

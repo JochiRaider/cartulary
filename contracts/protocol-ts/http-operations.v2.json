@@ -75,6 +75,7 @@
     "listIndicatorObservations",
     "listIndicatorStateIntervals",
     "listNoteAssociations",
+    "listRecordReferences",
     "listReferencePacks",
     "listSourceRecordIndicatorObservations",
     "listViewSchemas",

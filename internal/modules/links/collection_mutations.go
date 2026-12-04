@@ -39,7 +39,7 @@ func (s *Store) SyncFieldReferenceWithMutationValuesTx(ctx context.Context, tx p
 		if err := validateRecordLinkCommand(command.LinkType, LinkProvenanceManual, nil, command.SrcRecordID, *command.TargetID); err != nil {
 			return CollectionMutationResult{}, err
 		}
-		if err := validateActiveLinkEndpointsTx(ctx, tx, command.IncidentID, command.SrcRecordID, *command.TargetID); err != nil {
+		if err := s.validateFreshLinkEndpointsTx(ctx, tx, command.IncidentID, command.SrcRecordID, *command.TargetID); err != nil {
 			return CollectionMutationResult{}, err
 		}
 	}
@@ -68,7 +68,7 @@ func (s *Store) SyncFieldReferenceWithMutationValuesTx(ctx context.Context, tx p
 	if command.TargetID == nil || retainedTarget {
 		return result, s.publishProjectionEffectsTx(ctx, tx, command.IncidentID, result.mutations)
 	}
-	created, inserted, err := upsertFieldReferenceStateTx(ctx, tx, command.IncidentID, command.SrcRecordID, *command.TargetID, command.FieldKey, command.LinkType, command.ActorUserID, command.Now.UTC())
+	created, inserted, err := s.upsertFieldReferenceStateTx(ctx, tx, command.IncidentID, command.SrcRecordID, *command.TargetID, command.FieldKey, command.LinkType, command.ActorUserID, command.Now.UTC())
 	if err != nil {
 		return CollectionMutationResult{}, err
 	}
@@ -150,13 +150,13 @@ func (s *Store) applyReferenceCollectionWithMutationValuesTx(ctx context.Context
 		if command.linkType != LinkTypeReferencesRecord || command.expectedTargetType != "party" {
 			return CollectionMutationResult{}, collectionValidationError(command.fieldKey)
 		}
-		if err := validateCollectionTargetRecordsTx(ctx, tx, command.incidentID, []uuid.UUID{command.sourceRecordID}, family, command.fieldKey); err != nil {
+		if err := s.validateCollectionTargetRecordsTx(ctx, tx, command.incidentID, []uuid.UUID{command.sourceRecordID}, family, command.fieldKey); err != nil {
 			return CollectionMutationResult{}, err
 		}
 	}
 	result := newCollectionMutationResult()
 	for _, recordID := range command.addRecordIDs {
-		state, inserted, err := upsertFieldReferenceStateTx(ctx, tx, command.incidentID, command.sourceRecordID, recordID, command.fieldKey, command.linkType, command.actorUserID, command.now.UTC())
+		state, inserted, err := s.upsertFieldReferenceStateTx(ctx, tx, command.incidentID, command.sourceRecordID, recordID, command.fieldKey, command.linkType, command.actorUserID, command.now.UTC())
 		if err != nil {
 			return CollectionMutationResult{}, err
 		}

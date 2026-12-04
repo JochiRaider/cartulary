@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
@@ -160,7 +161,7 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
-	store := links.NewStore()
+	store := links.NewStore(hostidentity.NewSourceFacts())
 	confidence := 100
 	nonCanonicalConfidence := 99
 	if _, err := store.UpsertLinkCommandTx(context.Background(), tx, links.UpsertLinkCommand{
@@ -362,7 +363,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	store := links.NewStore()
+	store := links.NewStore(hostidentity.NewSourceFacts())
 	fieldA := "fixture.links.field_a"
 	fieldB := "fixture.links.field_b"
 	fieldAResult, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{

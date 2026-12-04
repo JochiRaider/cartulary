@@ -51,7 +51,8 @@
       "record_location",
       "indicator_observations",
       "indicator_lifecycle",
-      "note_associations"
+      "note_associations",
+      "record_references"
     ],
     "route_owners": [
       "current_row_projection",
@@ -74,6 +75,7 @@
       "evidence_preview_handle_route",
       "evidence_download_handle_route",
       "note_associations_route",
+      "record_references_route",
       "evidence_metadata_route"
     ],
     "incident_roles": [
@@ -318,6 +320,50 @@
             "kind": "record_location",
             "owner": "view_locate_route",
             "action_key": "relationships.open_record"
+          },
+          "seed_bindings": []
+        }
+      ]
+    },
+    {
+      "feature_group_key": "relationships.referenced_by",
+      "label": "Referenced by",
+      "panel_id": "relationships",
+      "minimum_incident_role": null,
+      "mutates": false,
+      "requires_confirmation": false,
+      "disabled_when": [
+        "no_row_selected",
+        "authorization_lost",
+        "record_deleted"
+      ],
+      "success_result_behavior": "preserve_selected_row",
+      "failure_result_behavior": "show_same_shell_error_preserve_selection",
+      "bindings": [
+        {
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.forensic_keywords.v1"
+          ],
+          "route_binding": {
+            "kind": "record_references",
+            "owner": "record_references_route",
+            "action_key": "relationships.referenced_by"
           },
           "seed_bindings": []
         }

@@ -28,10 +28,14 @@ Source-specific composition belongs in [features](../features/README.md) and
 | [WorkbookInspectorDetails.tsx](WorkbookInspectorDetails.tsx) | Explicit editor attachments, focus and commands supplied by source owners. |
 | [WorkbookInspectorSavedDetails.tsx](WorkbookInspectorSavedDetails.tsx) | Independent saved-value reading in declared order with optional presentation slots. |
 | [WorkbookInspectorDeclaredPanelList.tsx](WorkbookInspectorDeclaredPanelList.tsx) | Renders declared inspector panels in their owner-defined order. |
+| [WorkbookInspectorReferencedByRegion.test.tsx](WorkbookInspectorReferencedByRegion.test.tsx) | Tests that Referenced by reads only when expanded, aborts on retarget, pages on request, marks itself stale without reading, and keeps focus on its disclosure row. |
+| [WorkbookInspectorReferencedByRegion.tsx](WorkbookInspectorReferencedByRegion.tsx) | The Referenced by disclosure at the end of Relationships: incoming and outgoing links, text states, Retry, Refresh, Show more and the scope sentence. |
 | [WorkbookInspectorRelatedRecordOpen.test.tsx](WorkbookInspectorRelatedRecordOpen.test.tsx) | Tests that a related record opens on the surface its own reference supplies, from Details and from items. |
 | [WorkbookInspectorRelatedRecordOpen.tsx](WorkbookInspectorRelatedRecordOpen.tsx) | The open-record command beside one related-record reference, shared by every Record panel, including the assessment subject, whose surface its subject type names. |
 | [WorkbookRecordContextEntries.node.test.ts](WorkbookRecordContextEntries.node.test.ts) | Tests record-context entry eligibility and its re-evaluation at activation. |
 | [WorkbookRecordContextEntries.ts](WorkbookRecordContextEntries.ts) | Eligible record-context entries from local availability, and the port the shell fills with their destination owners. |
+| [WorkbookRecordReferenceContext.ts](WorkbookRecordReferenceContext.ts) | The record-reference reader, stale marks and in-memory expansion the shell supplies to the region. |
+| [WorkbookRecordReferenceReadController.ts](WorkbookRecordReferenceReadController.ts) | Read discipline for one region: read on expansion, settle a retarget, abort superseded reads, retain at most one hundred items. |
 
 ## Related-record authoring
 

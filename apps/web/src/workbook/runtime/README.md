@@ -87,6 +87,7 @@ queued microtasks and mounted surface registrations.
 | [workbookMutationStatusProjector.ts](workbookMutationStatusProjector.ts) | Pure queue/conflict/explicit-operation status and save-state projection. |
 | [workbookPendingMutationSettlement.ts](workbookPendingMutationSettlement.ts) | Maps semantic mutation failures to common queue settlement outcomes. |
 | [workbookPendingReplayRuntime.ts](workbookPendingReplayRuntime.ts) | Pending-replay runtime state, admission contracts, and refresh barriers. |
+| [WorkbookRecordReferenceChangeSignal.ts](WorkbookRecordReferenceChangeSignal.ts) | Stale marks for Referenced by from `record_changed` and accepted create receipts that name a source; it never reads. |
 | [WorkbookRetryScheduler.ts](WorkbookRetryScheduler.ts) | Injected, single-flight retry scheduling and cancellation. |
 | [WorkbookRuntimeLifecycle.ts](WorkbookRuntimeLifecycle.ts) | Listener lifetime, coalesced drain notification, and terminal disposal. |
 | [workbookRuntimePorts.ts](workbookRuntimePorts.ts) | Clock and scheduler ports with the browser composition defaults. |

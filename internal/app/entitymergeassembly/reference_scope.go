@@ -21,7 +21,7 @@ type referenceScope struct {
 }
 
 func NewReferenceScope() merge.ReferenceScopePort {
-	return referenceScope{links: links.NewStore(), mentions: entities.ProjectionDependencies{}}
+	return referenceScope{links: links.NewCoordinatorStore(), mentions: entities.ProjectionDependencies{}}
 }
 
 func (scope referenceScope) DependentsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {

@@ -901,6 +901,7 @@ class WorkbookCollaborationCoordinatorRuntime {
   }
 
   private handleRecordChanged(payload: RecordChangedPayload): void {
+    this.options.mutationRuntime.recordReferences.mark(payload.record_id);
     this.options.mutationRuntime.explicitPatches.observeRecordChanged(payload);
     this.options.mutationRuntime.timelineRelatedEvidence.observe(
       payload.record_id,

@@ -142,7 +142,7 @@ func compose(dependencies Dependencies) (composition, error) {
 	timelineWriter := dependencies.TimelineProjection
 	entityProjectionWriter := dependencies.EntityProjection
 	mentionEffects := mentioneffects.NewProvider(recordsPort, collectionFacts, timelineWriter)
-	linkStore := links.NewStore()
+	linkStore := links.NewStore(hostidentity.NewSourceFacts())
 	entityMentionStore, err := mentions.NewStore(mentions.StoreDependencies{
 		Postgres:      dependencies.Postgres,
 		Revisions:     dependencies.Revisions,

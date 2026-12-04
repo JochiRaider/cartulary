@@ -37,6 +37,7 @@ const workbookOperationIDs = [
   "listIndicatorObservations",
   "listIndicatorStateIntervals",
   "listNoteAssociations",
+  "listRecordReferences",
   "listSourceRecordIndicatorObservations",
   "listViewSchemas",
   "markTimelineRecordReviewed",

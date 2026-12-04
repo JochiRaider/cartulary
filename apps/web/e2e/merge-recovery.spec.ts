@@ -31,6 +31,7 @@ import {
   findRow,
   requireItemByRawText,
 } from "./support/entities/mentions";
+import { chooseMergeLoser } from "./support/entities/merge";
 import { createIncident } from "./support/incidents/fixtures";
 import {
   uniqueIncidentKey,
@@ -168,11 +169,7 @@ async function exerciseRecovery(
     .getByTestId(entityInspectButtonTestId(entityType, survivor.record_id))
     .click();
   await page.getByTestId(entityMergeControlTestId("start")).click();
-  const choices = page.getByTestId(entityMergeControlTestId("loser-record"));
-  await expect(
-    choices.locator(`option[value="${loser.record_id}"]`),
-  ).toContainText(`${label} (${loser.record_id})`);
-  await choices.selectOption(loser.record_id);
+  await chooseMergeLoser(page, { label, recordId: loser.record_id });
   await page
     .getByTestId(entityMergeControlTestId("reason"))
     .fill("Reviewed duplicate with retained exact recovery");

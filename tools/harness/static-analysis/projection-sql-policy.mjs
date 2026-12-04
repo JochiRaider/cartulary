@@ -53,6 +53,8 @@ export const declarationBindings = {
     // REQ-01-333a linked record summary labels read every grid projection.
     "recordSummaryLabelSQL": "compiled_projection",
     "RecordSummaryLabelsTx": "compiled_projection",
+    // REQ-01-712 counterpart label and base surface read every grid projection.
+    "RecordSummariesTx": "compiled_projection",
     "IndicatorPlans": "indicator",
     "EvidencePlans": "evidence",
     "AssessmentPlans": "assessment",

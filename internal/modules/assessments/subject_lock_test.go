@@ -25,7 +25,7 @@ import (
 
 func exerciseAssessmentSubjectAdmission(t *testing.T, h *appsupport.ServerHarness, login authcookietest.AuthCookies, incident, actor uuid.UUID) {
 	for _, kind := range []string{"host", "identity"} {
-		for _, change := range []string{"deleted", "merged", "support_deleted"} {
+		for _, change := range []string{"deleted", "merged", "support_deleted", "support_merged"} {
 			t.Run(kind+"/"+change, func(t *testing.T) {
 				ctx, cancel := testdeadline.Context(t)
 				defer cancel()
@@ -65,7 +65,7 @@ func exerciseAssessmentSubjectAdmission(t *testing.T, h *appsupport.ServerHarnes
 					if _, err := tx.Exec(ctx, "UPDATE "+table+" SET row_version=2 WHERE record_id=$1", subject); err != nil {
 						t.Fatal(err)
 					}
-					if change != "merged" {
+					if !strings.HasSuffix(change, "merged") {
 						envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: subject, DeletedBy: actor, AtLastUpdate: true})
 					} else if _, err := tx.Exec(ctx, "UPDATE "+table+" SET "+stateField+"='merged',merged_into_record_id=$2 WHERE record_id=$1", subject, survivor); err != nil {
 						t.Fatal(err)
@@ -83,11 +83,14 @@ func exerciseAssessmentSubjectAdmission(t *testing.T, h *appsupport.ServerHarnes
 				}
 				invalidate(holder)
 				subjectRef, invalidField, supportCount := subject, "assessment.subject_ref", float64(0)
-				if change == "support_deleted" {
+				// Core 02 REQ-02-273: a merged support record fails exactly as a
+				// soft-deleted one does.
+				support := strings.HasPrefix(change, "support_")
+				if support {
 					subjectRef, invalidField, supportCount = survivor, "assessment.support_refs", 1
 				}
 				body := validAssessmentBody("subject-admission-"+kind+"-"+change, subjectRef, kind, "confirmed")
-				if change == "support_deleted" {
+				if support {
 					body["assessment.support_refs"] = map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{
 						{"op": "add_record_ref", "linked_record_id": subject.String()},
 						{"op": "add_record_ref", "linked_record_id": subject.String()},

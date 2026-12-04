@@ -74,6 +74,12 @@ func (s *Store) RecordSummaryLabelsTx(ctx context.Context, tx pgx.Tx, incidentID
 	return queryengine.RecordSummaryLabelsTx(ctx, tx, incidentID, recordIDs)
 }
 
+// RecordSummariesTx returns REQ-01-333a labels and REQ-01-615a base surfaces
+// for live records in the incident; see queryengine.RecordSummariesTx.
+func (s *Store) RecordSummariesTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]queryengine.RecordSummary, error) {
+	return queryengine.RecordSummariesTx(ctx, tx, incidentID, recordIDs)
+}
+
 func (s *Store) LoadRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) (map[string]any, error) {
 	registry, err := s.providerRegistry()
 	if err != nil {

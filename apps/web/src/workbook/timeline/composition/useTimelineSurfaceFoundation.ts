@@ -1,8 +1,8 @@
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createWorkbookEntityCandidateReader } from "../../adapters/createWorkbookEntityCandidateReader";
 import { timelineMentionOwnerFor } from "../actions/timelineMentionOwnerFor";
 import { createTimelineBulkTagCommandAdapter } from "../adapters/createTimelineBulkTagCommandAdapter";
-import { createTimelineMentionCandidateReader } from "../adapters/createTimelineMentionCandidateReader";
 import { createTimelineRecordActionAdapter } from "../adapters/createTimelineRecordActionAdapter";
 import { createTimelineBulkTagReadiness } from "../bulk/createTimelineBulkTagReadiness";
 import { useTimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
@@ -46,7 +46,7 @@ export function useTimelineSurfaceFoundation({
     [mutationRuntime],
   );
   const mentionCandidates = useMemo(
-    () => createTimelineMentionCandidateReader({ apiBase, incidentId }),
+    () => createWorkbookEntityCandidateReader({ apiBase, incidentId }),
     [apiBase, incidentId],
   );
   const evidenceAttachmentPort = mutationRuntime.timelineFiles;

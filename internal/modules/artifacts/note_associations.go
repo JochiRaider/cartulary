@@ -26,6 +26,7 @@ type NoteAssociationLinks interface {
 	LoadAssociationTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (links.AssociationLink, links.LinkType, error)
 	EnsureAssociationTx(context.Context, pgx.Tx, links.UpsertLinkCommand) (links.RecordLinkCommandResult, error)
 	TombstoneActiveLinkCommandTx(context.Context, pgx.Tx, links.TombstoneActiveLinkCommand) (links.RecordLinkCommandResult, bool, error)
+	IsMergedEndpointTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (bool, error)
 }
 
 // Counterpart rows are contributed by their source/projection owners. Artifacts
@@ -77,17 +78,49 @@ type NoteAssociationPage struct {
 	LastID     uuid.UUID
 }
 
-func associationSemantics(kind NoteAssociationKind) (links.LinkType, []string) {
-	switch kind {
-	case NoteAssociationSource:
-		return links.LinkTypeReferencesArtifact, []string{"timeline_event", "host", "identity", "evidence"}
-	case NoteAssociationEvidence:
-		return links.LinkTypeAttachedEvidence, []string{"evidence"}
-	case NoteAssociationRelatedNote:
-		return links.LinkTypeReferencesArtifact, []string{"artifact"}
-	default:
-		return links.LinkTypeInvalid, nil
+// noteAssociationBinding is one null-field link kind of the Note association
+// read (Core 01 REQ-01-675), seen from the Note. The table is the single
+// declaration that the association read, its mutation and the record-reference
+// presentation all consult.
+type noteAssociationBinding struct {
+	kind     NoteAssociationKind
+	linkType links.LinkType
+	// incoming: the counterpart is the link source; outgoing: the Note is.
+	incoming, outgoing bool
+	counterpartTypes   []string
+	// counterpartNote requires an Artifact counterpart to be a Note.
+	counterpartNote bool
+}
+
+var noteAssociationBindings = []noteAssociationBinding{
+	{kind: NoteAssociationSource, linkType: links.LinkTypeReferencesArtifact, incoming: true, counterpartTypes: []string{"timeline_event", "host", "identity", "evidence"}},
+	{kind: NoteAssociationEvidence, linkType: links.LinkTypeAttachedEvidence, outgoing: true, counterpartTypes: []string{"evidence"}},
+	{kind: NoteAssociationRelatedNote, linkType: links.LinkTypeReferencesArtifact, incoming: true, outgoing: true, counterpartTypes: []string{"artifact"}, counterpartNote: true},
+}
+
+func noteAssociationBindingFor(kind NoteAssociationKind) (noteAssociationBinding, bool) {
+	for _, binding := range noteAssociationBindings {
+		if binding.kind == kind {
+			return binding, true
+		}
 	}
+	return noteAssociationBinding{}, false
+}
+
+// admitsCounterpartTx reports whether a live counterpart in the Note's incident
+// has a type this binding admits.
+func (b noteAssociationBinding) admitsCounterpartTx(ctx context.Context, tx pgx.Tx, counterpart recordenvelope.Envelope) (bool, error) {
+	if !slices.Contains(b.counterpartTypes, counterpart.RecordType) {
+		return false, nil
+	}
+	if !b.counterpartNote {
+		return true, nil
+	}
+	err := validateArtifactViewRecordTx(ctx, tx, counterpart.RecordID, NotesViewSchemaID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // associationView returns the base surface of a Note association counterpart.
@@ -134,8 +167,8 @@ func (o *NoteAssociations) noteMutationTargetTx(ctx context.Context, tx pgx.Tx, 
 }
 
 func (o *NoteAssociations) List(ctx context.Context, request NoteAssociationRead) (NoteAssociationPage, error) {
-	linkType, types := associationSemantics(request.Kind)
-	if linkType == links.LinkTypeInvalid || request.Limit < 1 || request.Limit > 500 {
+	binding, known := noteAssociationBindingFor(request.Kind)
+	if !known || request.Limit < 1 || request.Limit > 500 {
 		return NoteAssociationPage{}, &ValidationError{Field: "kind", ReasonCode: "invalid_value"}
 	}
 	tx, err := o.mutations.pool.BeginTx(ctx, pgx.TxOptions{})
@@ -158,7 +191,7 @@ func (o *NoteAssociations) List(ctx context.Context, request NoteAssociationRead
 	if err != nil {
 		return NoteAssociationPage{}, err
 	}
-	lookup := links.AssociationLookup{IncidentID: request.IncidentID, RecordID: request.NoteID, LinkType: linkType, Incoming: request.Kind != NoteAssociationEvidence, Outgoing: request.Kind != NoteAssociationSource, Limit: request.Limit + 1, BeforeTime: request.BeforeTime, BeforeID: request.BeforeID}
+	lookup := links.AssociationLookup{IncidentID: request.IncidentID, RecordID: request.NoteID, LinkType: binding.linkType, Incoming: binding.incoming, Outgoing: binding.outgoing, Limit: request.Limit + 1, BeforeTime: request.BeforeTime, BeforeID: request.BeforeID}
 	page := NoteAssociationPage{NoteID: note.RecordID, RowVersion: note.RowVersion, Items: []NoteAssociationItem{}}
 	// Links supplies bounded canonical windows; this owner decides eligibility.
 	// Only an eligible lookahead establishes another page. Scan position and the
@@ -176,15 +209,13 @@ func (o *NoteAssociations) List(ctx context.Context, request NoteAssociationRead
 			if err != nil {
 				return NoteAssociationPage{}, err
 			}
-			if counterpart.DeletedAt != nil || counterpart.IncidentID != note.IncidentID || !slices.Contains(types, counterpart.RecordType) {
+			if counterpart.DeletedAt != nil || counterpart.IncidentID != note.IncidentID {
 				continue
 			}
-			if request.Kind == NoteAssociationRelatedNote {
-				if err := validateArtifactViewRecordTx(ctx, tx, counterpart.RecordID, NotesViewSchemaID); errors.Is(err, pgx.ErrNoRows) {
-					continue
-				} else if err != nil {
-					return NoteAssociationPage{}, err
-				}
+			if admitted, err := binding.admitsCounterpartTx(ctx, tx, counterpart); err != nil {
+				return NoteAssociationPage{}, err
+			} else if !admitted {
+				continue
 			}
 			if len(page.Items) == request.Limit {
 				page.HasMore = true
@@ -210,21 +241,29 @@ func (o *NoteAssociations) List(ctx context.Context, request NoteAssociationRead
 }
 
 func (o *NoteAssociations) validateCounterpartTx(ctx context.Context, tx pgx.Tx, note recordenvelope.Envelope, kind NoteAssociationKind, id uuid.UUID) (recordenvelope.Envelope, error) {
-	_, types := associationSemantics(kind)
+	binding, known := noteAssociationBindingFor(kind)
 	other, err := o.mutations.recordEnvelopes.LoadEnvelopeTx(ctx, tx, id, false)
 	if err != nil && !errors.Is(err, recordenvelope.ErrEnvelopeNotFound) {
 		return recordenvelope.Envelope{}, err
 	}
-	if err != nil || other.IncidentID != note.IncidentID || other.DeletedAt != nil || id == note.RecordID || !slices.Contains(types, other.RecordType) {
+	if !known || err != nil || other.IncidentID != note.IncidentID || other.DeletedAt != nil || id == note.RecordID {
 		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
 	}
-	if kind == NoteAssociationRelatedNote {
-		if err := validateArtifactViewRecordTx(ctx, tx, id, NotesViewSchemaID); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
-			}
-			return recordenvelope.Envelope{}, err
-		}
+	// Core 02 REQ-02-273: a merged Host or Identity fails as a soft-deleted
+	// counterpart does.
+	merged, err := o.links.IsMergedEndpointTx(ctx, tx, note.IncidentID, id)
+	if err != nil {
+		return recordenvelope.Envelope{}, err
+	}
+	if merged {
+		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
+	}
+	admitted, err := binding.admitsCounterpartTx(ctx, tx, other)
+	if err != nil {
+		return recordenvelope.Envelope{}, err
+	}
+	if !admitted {
+		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
 	}
 	return other, nil
 }

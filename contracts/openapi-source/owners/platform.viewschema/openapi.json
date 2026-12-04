@@ -368,7 +368,8 @@
               "evidence_access",
               "surface_pivot",
               "record_location",
-              "note_associations"
+              "note_associations",
+              "record_references"
             ]
           },
           "owner": {
@@ -394,6 +395,7 @@
               "evidence_preview_handle_route",
               "evidence_download_handle_route",
               "note_associations_route",
+              "record_references_route",
               "evidence_metadata_route"
             ]
           },

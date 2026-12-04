@@ -1556,6 +1556,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.entity_merge_candidates_come_from_the_entity_can_8dc09e8e2c",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "module.entities"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/features/entities/useEntityMergeController.test.tsx",
+        "titles": [
+          "useEntityMergeController lists candidates only from the entity-candidates read, reads the chosen one once and gates submission on a choosable record"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.entity_merge_owner",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -5840,6 +5868,38 @@
           "isolated layout hosts one dock without query providers and restores focus across responsive closure",
           "query presentation cleanup fences replaced mounts and retires changed surface identities",
           "query surfaces and auxiliary destinations reject missing required providers"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.workbook.regression.the_referenced_by_region_reads_only_when_expande_947340fce6",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/inspector/WorkbookInspectorReferencedByRegion.test.tsx",
+        "titles": [
+          "Referenced by region follows the next page only on Show more and keeps at most one hundred items",
+          "Referenced by region is declared on every workbook surface and reads nothing while collapsed across twenty selections",
+          "Referenced by region is unavailable without reading while authorization is lost, and expansion outlives the subject",
+          "Referenced by region names the Show related commands that reach what the list omits",
+          "Referenced by region offers Retry and Refresh without running them, and focus stays on the disclosure row",
+          "Referenced by region opens an item through the related-record control and marks an item without a surface unavailable",
+          "Referenced by region reads on expansion, aborts on retarget and never renders an earlier subject's response"
         ],
         "project_id": "browser-unit"
       },

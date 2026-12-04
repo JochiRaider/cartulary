@@ -1556,6 +1556,11 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, fmt.Errorf("compose Note associations: %w", err)
 	}
+	recordReferenceProvider, err := workbookassembly.NewRecordReferenceProvider(postgresHandle, projectionRuntime.RecordReferenceCounterparts())
+	if err != nil {
+		runtime.Close()
+		return nil, fmt.Errorf("compose record references: %w", err)
+	}
 	workbookContributionCatalog, err := workbookassembly.NewContributionCatalog(
 		workbookassembly.ContributionDependencies{
 			Postgres:              postgresHandle,
@@ -1599,6 +1604,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 			id: "workbook",
 			registrar: workbook.RegisterRoutes(workbook.RouteDependencies{
 				NoteAssociations:    noteAssociationProvider,
+				RecordReferences:    recordReferenceProvider,
 				Catalog:             workbookContributionCatalog,
 				RecordTargets:       workbookassembly.NewRecordTargetResolver(postgresHandle),
 				ConflictTokens:      workbookassembly.NewConflictTokenDecoder(workbookConflictTokens),

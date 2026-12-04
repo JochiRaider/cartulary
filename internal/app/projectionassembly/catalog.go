@@ -89,6 +89,13 @@ func (runtime *Runtime) RecordSummaryLabels() projectionadapters.RecordSummaryLa
 	return runtime.ports.RecordSummaryLabels()
 }
 
+func (runtime *Runtime) RecordReferenceCounterparts() links.RecordReferenceCounterparts {
+	if runtime == nil {
+		return nil
+	}
+	return runtime.ports.RecordReferenceCounterparts()
+}
+
 func (runtime *Runtime) ImportRebuilder() incidentbundles.ImportProjectionRebuilder {
 	if runtime == nil {
 		return nil

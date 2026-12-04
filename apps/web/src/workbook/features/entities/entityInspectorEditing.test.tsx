@@ -17,9 +17,12 @@ import { useMemo, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { taskAuthority } from "../../../testing/taskWorkbookTestSupport";
 import { acceptedQueryMetadata } from "../../../testing/workbookFixtureData";
+import { workbookEntityCandidatePolicy } from "../../adapters/createWorkbookEntityCandidateReader";
 import type { RecordPatchTransport } from "../../adapters/workbookRecordPatchTransport";
 import { WorkbookHistoryContext } from "../../history/WorkbookHistoryContext";
 import { entityRowFromApi } from "../../models/entityWorkbookModel";
+import type { WorkbookEntityCandidatePort } from "../../ports/WorkbookEntityCandidatePort";
+import type { WorkbookRecordLocatorPort } from "../../query/WorkbookRecordLocatorPort";
 import { createWorkbookMutationRuntime } from "../../runtime/createWorkbookMutationRuntime";
 import { useEntityWorkbookInspectorComposition } from "./useEntityWorkbookInspectorComposition";
 
@@ -63,6 +66,14 @@ function row(id: string, version = 1) {
     "host",
   );
 }
+// Ports are stable for a surface's lifetime, as the surface memoizes them.
+const mergeCandidateReader: WorkbookEntityCandidatePort = {
+  policy: workbookEntityCandidatePolicy,
+  page: async () => ({ kind: "aborted" }),
+};
+const mergeTargetLocator: WorkbookRecordLocatorPort = {
+  locate: async () => ({ kind: "aborted" }),
+};
 function fixture() {
   let sequence = 0;
   const runtime = createWorkbookMutationRuntime(
@@ -140,6 +151,8 @@ function fixture() {
       incidentClosed: false,
       inspectorResetKey: "hosts",
       interactionMode: { kind: "editable" },
+      mergeCandidateReader,
+      mergeTargetLocator,
       mutationError: error,
       mutationRuntime: runtime,
       onClearSurfaceSelection: vi.fn(),

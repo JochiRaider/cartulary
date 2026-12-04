@@ -40,6 +40,36 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.links.integration.a_fresh_link_addition_refuses_a_merged_host_or_i_1c16e39c8d",
+      "owner_id": "module.links",
+      "family_id": "module.links.integration",
+      "collaborator_ids": [
+        "module.entities",
+        "module.records"
+      ],
+      "verification_ids": [
+        "module.links.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/links",
+        "tests": [
+          "TestFreshLinkAdditionRefusesMergedEntities"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.links.integration.active_links_and_tags_views_v1_contract_eaf4aac3b7",
       "owner_id": "module.links",
       "family_id": "module.links.integration",
@@ -109,6 +139,33 @@
         "package": "./internal/modules/links",
         "tests": [
           "TestPartyAssignmentSnapshotSource"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.links.integration.the_record_reference_window_is_answered_from_sub_b44ac64863",
+      "owner_id": "module.links",
+      "family_id": "module.links.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.links.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/links",
+        "tests": [
+          "TestRecordReferenceWindowPlanIsSubjectDriven"
         ]
       },
       "evidence_class": "integration",

@@ -247,6 +247,19 @@ export type RecordPatchChange1 = {
 };
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "RecordReferenceDirection".
+ */
+export type RecordReferenceDirection = "incoming" | "outgoing";
+/**
+ * The closed link types the reference read lists. A link type added to the link vocabulary is not listed until the read's membership is amended.
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "RecordReferenceLinkType".
+ */
+export type RecordReferenceLinkType =
+  "references_record" | "supported_by" | "references_artifact" | "attached_evidence" | "derived_from" | "supersedes";
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "RecordRollbackTarget".
  */
 export type RecordRollbackTarget =
@@ -2623,6 +2636,38 @@ export interface RecordPatchRequest {
   changes: [RecordPatchChange, ...RecordPatchChange[]];
   client_txn_id: string;
   view_schema_id: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "RecordReferencesEnvelope".
+ */
+export interface RecordReferencesEnvelope {
+  data: RecordReferencesData;
+  meta: PagedEnvelopeMeta;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "RecordReferencesData".
+ */
+export interface RecordReferencesData {
+  items: RecordReferenceItem[];
+  record_id: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "RecordReferenceItem".
+ */
+export interface RecordReferenceItem {
+  direction: RecordReferenceDirection;
+  display_text: string;
+  field_key: string | null;
+  item_ref: string;
+  link_type: RecordReferenceLinkType;
+  record_id: string;
+  /**
+   * The counterpart's canonical base surface; absent when it has none.
+   */
+  view_schema_id?: string;
 }
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
@@ -5544,7 +5589,8 @@ export interface InspectorRouteBindingV1 {
     | "evidence_access"
     | "surface_pivot"
     | "record_location"
-    | "note_associations";
+    | "note_associations"
+    | "record_references";
   owner:
     | "current_row_projection"
     | "view_query_route"
@@ -5566,6 +5612,7 @@ export interface InspectorRouteBindingV1 {
     | "evidence_preview_handle_route"
     | "evidence_download_handle_route"
     | "note_associations_route"
+    | "record_references_route"
     | "evidence_metadata_route";
   target_view_schema_id?: string;
 }

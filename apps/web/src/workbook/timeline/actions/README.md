@@ -55,7 +55,6 @@ alone enters the retained mutation and exact-replay lifetime.
 | [timelineCaptureOwnerFor.ts](timelineCaptureOwnerFor.ts) | Resolves the Timeline capture-action owner for a workbook mutation runtime. |
 | [TimelineCaptureRecovery.tsx](TimelineCaptureRecovery.tsx) | Retained Timeline review/supersession replay and reconciliation recovery controls. |
 | [timelineMentionAuthority.ts](timelineMentionAuthority.ts) | Derives Timeline mention operation authority from the current workbook binding. |
-| [TimelineMentionCandidatePort.ts](TimelineMentionCandidatePort.ts) | Semantic Entity candidate pages for Timeline mention resolution. |
 | [timelineMentionCreationModel.ts](timelineMentionCreationModel.ts) | Mention-driven Entity creation reviews, captured attempts, receipts, and operation state. |
 | [timelineMentionOperationModel.ts](timelineMentionOperationModel.ts) | Mention subjects, authority, actions, reviews, attempts, and retained resolution state. |
 | [timelineMentionOwnerFor.ts](timelineMentionOwnerFor.ts) | Resolves the Timeline mention-operation owner for a workbook mutation runtime. |
@@ -63,7 +62,6 @@ alone enters the retained mutation and exact-replay lifetime.
 | [TimelineSupersessionEditor.tsx](TimelineSupersessionEditor.tsx) | Timeline supersession reason authoring, replacement selection, and explicit confirmation. |
 | [useTimelineCandidates.ts](useTimelineCandidates.ts) | Paged Timeline replacement candidate reads with authority and request-lifetime fencing. |
 | [useTimelineCaptureActions.ts](useTimelineCaptureActions.ts) | React binding for reviewed Timeline capture actions and retained operation state. |
-| [useTimelineMentionCandidates.ts](useTimelineMentionCandidates.ts) | Accumulated eligible Entity pages, exact failed-read identity, restart and authority/scope fencing for mention resolution. |
 | [WorkbookTimelineCaptureActionOwner.ts](WorkbookTimelineCaptureActionOwner.ts) | Timeline review/supersession admission, captured attempts, acknowledgement, and reconciliation ownership. |
 | [WorkbookTimelineMentionOperationOwner.ts](WorkbookTimelineMentionOperationOwner.ts) | Owns mention resolution and optional Entity creation with independent attempts and receipts. |
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/tasksdecisionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
@@ -294,7 +295,7 @@ func newTaskDecisionMutationDependencies(
 	linkRows links.ProjectionRows,
 	publications collaboration.RecordChangedAppender,
 ) (tasksdecisions.MutationDependencies, error) {
-	linkStore, err := links.NewMutationStore(linkRows)
+	linkStore, err := links.NewMutationStore(linkRows, hostidentity.NewSourceFacts())
 	if err != nil {
 		return tasksdecisions.MutationDependencies{}, err
 	}

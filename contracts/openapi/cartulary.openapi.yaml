@@ -11119,6 +11119,139 @@
         "x-cartulary-state-changing": true
       }
     },
+    "/api/v1/records/{record_id}/references": {
+      "get": {
+        "description": "Lists incoming links of six closed link types with any field key, and outgoing links of the same types with a null field key. For a Note, the null-field bindings the Note associations read presents are not listed. Ordered by link creation time descending, then link identity descending.",
+        "operationId": "listRecordReferences",
+        "parameters": [
+          {
+            "description": "Omitted lists both directions.",
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RecordReferenceDirection"
+            }
+          },
+          {
+            "description": "Initial requests default to 100. Continuation requests that omit limit reuse the cursor-bound limit; a supplied empty value is invalid.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor_token",
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReferencesEnvelope"
+                }
+              }
+            },
+            "description": "Authorized reference page."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid reference list query or opaque cursor; details contain only the registered reason_code.",
+            "x-cartulary-error-codes": [
+              "invalid_list_query",
+              "invalid_pagination_request"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required.",
+            "x-cartulary-error-codes": [
+              "session_required"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Record is not visible.",
+            "x-cartulary-error-codes": [
+              "incident_not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Version, lifecycle, or transaction conflict.",
+            "x-cartulary-error-codes": [
+              "credential_bootstrap_rejected"
+            ]
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerErrorResponse"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableErrorResponse"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "summary": "Read a page of the active reference links that have a record as one endpoint.",
+        "tags": [
+          "records",
+          "workbook"
+        ],
+        "x-cartulary-state-changing": false
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "record_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "x-cartulary-not-found-code": "incident_not_found"
+        }
+      ]
+    },
     "/api/v1/records/{record_id}/restore": {
       "post": {
         "operationId": "restoreRecord",
@@ -21454,7 +21587,8 @@
               "evidence_access",
               "surface_pivot",
               "record_location",
-              "note_associations"
+              "note_associations",
+              "record_references"
             ],
             "type": "string"
           },
@@ -21480,6 +21614,7 @@
               "evidence_preview_handle_route",
               "evidence_download_handle_route",
               "note_associations_route",
+              "record_references_route",
               "evidence_metadata_route"
             ],
             "type": "string"
@@ -23526,6 +23661,104 @@
           "base_row_version",
           "client_txn_id",
           "changes"
+        ],
+        "type": "object"
+      },
+      "RecordReferenceDirection": {
+        "enum": [
+          "incoming",
+          "outgoing"
+        ],
+        "type": "string"
+      },
+      "RecordReferenceItem": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/RecordReferenceDirection"
+          },
+          "display_text": {
+            "type": "string"
+          },
+          "field_key": {
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item_ref": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "link_type": {
+            "$ref": "#/components/schemas/RecordReferenceLinkType"
+          },
+          "record_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "view_schema_id": {
+            "description": "The counterpart's canonical base surface; absent when it has none.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_ref",
+          "direction",
+          "link_type",
+          "field_key",
+          "record_id",
+          "display_text"
+        ],
+        "type": "object"
+      },
+      "RecordReferenceLinkType": {
+        "description": "The closed link types the reference read lists. A link type added to the link vocabulary is not listed until the read's membership is amended.",
+        "enum": [
+          "references_record",
+          "supported_by",
+          "references_artifact",
+          "attached_evidence",
+          "derived_from",
+          "supersedes"
+        ],
+        "type": "string"
+      },
+      "RecordReferencesData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordReferenceItem"
+            },
+            "type": "array"
+          },
+          "record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "items"
+        ],
+        "type": "object"
+      },
+      "RecordReferencesEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RecordReferencesData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PagedEnvelopeMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "type": "object"
       },

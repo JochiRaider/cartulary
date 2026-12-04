@@ -296,7 +296,10 @@ describe("Coordination authoring", () => {
     expect(comm.validate()).toBe(false);
   });
   it("reviews source changes and off-page references without treating page absence as deletion", async () => {
-    const { owner, reader } = fixture(lessonViewSchemaId, "cartulary.view.timeline.v2");
+    const { owner, reader } = fixture(
+      lessonViewSchemaId,
+      "cartulary.view.timeline.v2",
+    );
     fill(owner, lessonViewSchemaId);
     owner.update("lesson.follow_up_task_ids", memberId);
     owner.observe(sourceId, 2);

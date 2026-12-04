@@ -40,6 +40,7 @@ import type {
 } from "./WorkbookConflictStore";
 import { WorkbookExplicitPatchOwner } from "./WorkbookExplicitPatchOwner";
 import type { WorkbookMutationDriverRegistry } from "./WorkbookMutationDriverRegistry";
+import type { WorkbookRecordReferenceChangeSignal } from "./WorkbookRecordReferenceChangeSignal";
 import type { WorkbookSurfaceRegistry } from "./WorkbookSurfaceRegistry";
 import type { WorkbookPendingQueueRuntime } from "./workbookPendingReplayRuntime";
 
@@ -74,6 +75,7 @@ export type WorkbookMutationFeatureHost = {
   readonly conflicts: WorkbookConflictStore;
   readonly drivers: WorkbookMutationDriverRegistry;
   readonly surfaces: WorkbookSurfaceRegistry;
+  readonly recordReferences: WorkbookRecordReferenceChangeSignal;
   readonly taskDrafts: TaskLifecycleDraftStore;
   readonly entityWrites: ReadonlyMap<symbol, EntityRecordWriteTarget>;
   readonly timelineActions: WorkbookTimelineActionRuntimePort | null;
@@ -267,6 +269,7 @@ export function assembleWorkbookMutationFeatures(
         ),
       accepted: (receipt, id) => {
         host.rememberClientTransaction(id);
+        host.recordReferences.markReceipt(receipt);
         history.acceptVersion(
           receipt.data.row.record_id,
           receipt.data.row.row_version,
@@ -300,6 +303,7 @@ export function assembleWorkbookMutationFeatures(
           ),
         accepted: (receipt, id) => {
           host.rememberClientTransaction(id);
+          host.recordReferences.markReceipt(receipt);
           history.acceptVersion(
             receipt.data.row.record_id,
             receipt.data.row.row_version,

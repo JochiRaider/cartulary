@@ -705,6 +705,27 @@ const value = [
         {
           "disabledWhen": [
             "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
             "incident_closed",
             "authorization_lost",
             "row_version_changed"
@@ -1939,6 +1960,27 @@ const value = [
         {
           "disabledWhen": [
             "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
             "incident_closed",
             "authorization_lost",
             "row_version_changed",
@@ -2914,6 +2956,27 @@ const value = [
         {
           "disabledWhen": [
             "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
             "incident_closed",
             "authorization_lost",
             "row_version_changed",
@@ -3833,6 +3896,27 @@ const value = [
         {
           "disabledWhen": [
             "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
             "incident_closed",
             "authorization_lost",
             "row_version_changed",
@@ -4520,6 +4604,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -5285,6 +5390,27 @@ const value = [
             "record_deleted"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
           "featureGroupKey": "indicator.observations.pivot",
           "label": "Show indicator observations",
           "minimumIncidentRole": null,
@@ -5893,6 +6019,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -6778,6 +6925,27 @@ const value = [
         {
           "disabledWhen": [
             "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
             "incident_closed",
             "authorization_lost",
             "row_version_changed"
@@ -7528,6 +7696,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -8154,6 +8343,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -8943,6 +9153,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -9638,6 +9869,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -10252,6 +10504,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -10817,6 +11090,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [
@@ -11388,6 +11682,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -11902,6 +12217,27 @@ const value = [
         },
         {
           "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
             "no_row_selected"
           ],
           "failureResultBehavior": "show_same_shell_error_preserve_selection",
@@ -12382,6 +12718,27 @@ const value = [
           },
           "seedBindings": [],
           "successResultBehavior": "surface_pivot"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "relationships.referenced_by",
+          "label": "Referenced by",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "relationships",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "relationships.referenced_by",
+            "kind": "record_references",
+            "owner": "record_references_route"
+          },
+          "seedBindings": [],
+          "successResultBehavior": "preserve_selected_row"
         },
         {
           "disabledWhen": [

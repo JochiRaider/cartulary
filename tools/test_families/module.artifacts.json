@@ -253,6 +253,41 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.artifacts.linked_notes.note_associations_and_linked_notes_refuse_a_merg_3612f4e0d1",
+      "owner_id": "module.artifacts",
+      "family_id": "module.artifacts.linked_notes",
+      "collaborator_ids": [
+        "module.collaboration",
+        "module.entities",
+        "module.links",
+        "module.projections",
+        "module.records",
+        "module.revisions",
+        "module.workbook"
+      ],
+      "verification_ids": [
+        "module.artifacts.verification.linked_note_atomicity"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/artifacts",
+        "tests": [
+          "TestNoteLinksRefuseMergedEntities"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.artifacts.rollback_provider.artifact_rollback_maps_all_scalar_artifact_varia_4126aafbba",
       "owner_id": "module.artifacts",
       "family_id": "module.artifacts.rollback_provider",

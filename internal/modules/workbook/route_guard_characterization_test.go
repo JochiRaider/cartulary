@@ -33,6 +33,7 @@ func TestWorkbookRouteAuthentication_Integration(t *testing.T) {
 		{"getIncidentDefaultWorkbookPreferences", "GET", incidentPath + "/workbook-preferences/default"},
 		{"getIncidentWorkbookStartup", "GET", incidentPath + "/workbook-startup"},
 		{"listNoteAssociations", "GET", recordPath + "/note-associations"},
+		{"listRecordReferences", "GET", recordPath + "/references"},
 		{"mutateNoteAssociations", "POST", recordPath + "/note-associations"},
 		{"patchRecord", "PATCH", recordPath},
 		{"pasteWorkbookClipboard", "POST", incidentPath + "/views/cartulary.view.notes.v1/clipboard-paste"},
@@ -378,7 +379,7 @@ func TestWorkbookCurrentMembership_Integration(t *testing.T) {
 }
 
 // TestWorkbookRouteAdmissionOrder_Integration covers Core 01 REQ-01-707 and
-// AC-617 for the sixteen workbook routes: route resolution rejects undeclared
+// AC-617 for the seventeen workbook routes: route resolution rejects undeclared
 // methods and HEAD with registered envelopes; authentication and CSRF precede
 // path parameters; a malformed or encoded-slash incident_id, record_id,
 // note_record_id, view_schema_id or conflict_token receives the declared
@@ -462,6 +463,7 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 		{name: "resolveRecordSameFieldConflict", method: http.MethodPost, suffix: "/conflicts/" + token + "/resolve", csrf: true, gated: true},
 		{name: "createRecordLinkedNote", method: http.MethodPost, suffix: "/linked-notes", csrf: true, gated: true},
 		{name: "supersedeRecord", method: http.MethodPost, suffix: "/supersede", csrf: true, gated: true},
+		{name: "listRecordReferences", method: http.MethodGet, suffix: "/references"},
 	}
 	// invalid is a request body no route accepts, or none for a read.
 	invalid := func(r route) any {
@@ -550,6 +552,7 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 			incidentPath + "/workbook-preferences/me":      "GET, PUT",
 			incidentPath + "/workbook-startup":             "GET",
 			recordPath + "/note-associations":              "GET, POST",
+			recordPath + "/references":                     "GET",
 		} {
 			head := httptestx.DoJSON(t, client, http.MethodHead, base+path, nil, httptestx.WithCookies(admin.Session))
 			body, err := io.ReadAll(head.Body)
@@ -608,6 +611,11 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 				response := send(r.method, prefix+r.suffix+"?limit=1", viewerLogin, invalid(r))
 				if r.gated {
 					httptestx.RequireErrorEnvelope(t, response, http.StatusForbidden, "authorization_denied")
+					continue
+				}
+				if r.name == "listRecordReferences" {
+					// Its filter is optional, so the query is a valid read.
+					httptestx.RequireSuccessEnvelope(t, response, http.StatusOK)
 					continue
 				}
 				httptestx.RequireErrorEnvelope(t, response, http.StatusBadRequest, codes[r.name])

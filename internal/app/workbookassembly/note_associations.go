@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
@@ -59,7 +60,7 @@ func NewNoteAssociationProvider(pool dbport.DB, mutations *artifacts.MutationFac
 	if isNilDependency(pool) || isNilDependency(rows) || isNilDependency(labels) {
 		return nil, errors.New("note association projection dependencies are required")
 	}
-	owner, err := artifacts.NewNoteAssociations(mutations, admission.NewChecker(pool), links.NewStore(), noteAssociationRows{projections: rows, labels: labels})
+	owner, err := artifacts.NewNoteAssociations(mutations, admission.NewChecker(pool), links.NewStore(hostidentity.NewSourceFacts()), noteAssociationRows{projections: rows, labels: labels})
 	if err != nil {
 		return nil, err
 	}

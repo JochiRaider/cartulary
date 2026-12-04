@@ -17,7 +17,7 @@ attempts. Paste execution consumes the shared private
 | [entityMergeReview.ts](entityMergeReview.ts) | Entity merge authority and reviewed survivor/loser identities and versions. |
 | [EntityWorkbookInspector.tsx](EntityWorkbookInspector.tsx) | Entity inspector facade over feature-owned composition and presentation. |
 | [useEntityClipboardPasteController.ts](useEntityClipboardPasteController.ts) | Preserves scalar editing and admits Entity-origin table plans to retained batch ownership, coordinated with existing merge/write reservations. |
-| [useEntityMergeController.ts](useEntityMergeController.ts) | Entity merge selection, eligibility, review, and confirmation controller. |
+| [useEntityMergeController.ts](useEntityMergeController.ts) | Entity merge flow: candidates from the entity-candidates read, one locator read of the chosen record, eligibility, the `merge_target_unavailable` submit gate, review, and confirmation. |
 | [useEntityWorkbookInspectorComposition.tsx](useEntityWorkbookInspectorComposition.tsx) | Assembles Entity inspector sections, merge actions, and owner-local workflows. |
 | [WorkbookEntityMergeOwner.ts](WorkbookEntityMergeOwner.ts) | Entity merge participant reservation, retained operation, acknowledgement, and recovery ownership. |
 | [WorkbookEntityMergeRecovery.tsx](WorkbookEntityMergeRecovery.tsx) | Retained Entity merge recovery with replay and reconciliation actions. |

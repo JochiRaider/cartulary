@@ -628,6 +628,9 @@ var concealmentCases = map[string]func(*concealmentEnv) []concealmentPair{
 		request.query = "kind=related_note"
 		return one(addressed(request, "note_record_id"))
 	},
+	"listRecordReferences": func(e *concealmentEnv) []concealmentPair {
+		return one(addressed(recordRequest("Note references", "record_id", e.note("Concealed reference list"), nil), "record_id"))
+	},
 	"resolveRecordSameFieldConflict": func(e *concealmentEnv) []concealmentPair {
 		recordID, token := e.timelineConflict("Concealed conflict")
 		return one(addressed(e.conflictResolutions(recordID, token)[0], "record_id"))

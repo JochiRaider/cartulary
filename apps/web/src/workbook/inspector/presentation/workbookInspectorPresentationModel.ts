@@ -118,6 +118,7 @@ export function workbookInspectorCommandFamily(
   const kind = featureGroup.routeBinding.kind;
   if (
     kind === "panel_read" ||
+    kind === "record_references" ||
     kind === "evidence_access" ||
     featureGroup.featureGroupKey === "details.update"
   )

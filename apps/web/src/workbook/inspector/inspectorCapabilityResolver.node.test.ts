@@ -168,6 +168,8 @@ describe("inspector capability resolver", () => {
           group.panelId === "history"
             ? "Review"
             : kind === "panel_read" ||
+                // Referenced by contributes one Inspect command (REQ-03-325).
+                kind === "record_references" ||
                 kind === "evidence_access" ||
                 group.featureGroupKey === "details.update"
               ? "Inspect"

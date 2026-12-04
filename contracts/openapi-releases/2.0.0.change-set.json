@@ -802,16 +802,16 @@
       "rationale": "Publish the exact Indicator lifecycle interval resource."
     },
     {
-      "fingerprint": "c65e154f479e8be975585afff4d969b21d3d87e506291181dc4e445d038f21cb",
+      "fingerprint": "0cda5de76da2524da6c0e4a1430a7431e204358957662237f7b411fb7c7d2dcc",
       "classification": "additive",
       "owner_id": "platform.viewschema",
-      "rationale": "Allow Inspector features to bind explicitly to Indicator observation and lifecycle route families. Add the Notes association resource binding adopted in Core 01 REQ-01-675. Add the record_location binding kind, which opens one related record on its base surface through the record locator (Core 01 REQ-01-615, REQ-01-615a)."
+      "rationale": "Allow Inspector features to bind explicitly to Indicator observation and lifecycle route families. Add the Notes association resource binding adopted in Core 01 REQ-01-675. Add the record_location binding kind, which opens one related record on its base surface through the record locator (Core 01 REQ-01-615, REQ-01-615a). Add the record_references binding kind for the relationships.referenced_by key, which reads listRecordReferences (Core 01 REQ-01-712, §7.4.1A)."
     },
     {
-      "fingerprint": "60eeb1ead40590014c54f2d44baa9e72577381755c451dc7c6607fddd1603bb2",
+      "fingerprint": "99c6e44e9aabc89dc551f33e26d7adbe58016229e4bb76007c41e73b4b8b3cd5",
       "classification": "additive",
       "owner_id": "platform.viewschema",
-      "rationale": "Publish Indicator-owned observation and lifecycle route owners and the existing atomic linked-Note route owner for explicit Inspector bindings. Add the Notes association resource binding adopted in Core 01 REQ-01-675. Add the view_locate_route owner for related-record opening and the evidence_metadata_route owner for the Timeline Evidence panel read (Core 01 REQ-01-615)."
+      "rationale": "Publish Indicator-owned observation and lifecycle route owners and the existing atomic linked-Note route owner for explicit Inspector bindings. Add the Notes association resource binding adopted in Core 01 REQ-01-675. Add the view_locate_route owner for related-record opening and the evidence_metadata_route owner for the Timeline Evidence panel read (Core 01 REQ-01-615). Add the record_references_route owner, GET /api/v1/records/{record_id}/references (Core 01 REQ-01-712, §7.4.1A)."
     },
     {
       "fingerprint": "674e501e4270da82872793f921faa05cbfb6ec2bcaa22e323bdf3afac1bf2c3b",
@@ -7424,6 +7424,54 @@
       "classification": "additive",
       "owner_id": "module.workbook",
       "rationale": "Add the optional view_schema_id member to ViewCell (Core 01 REQ-01-615a). The cell of a single record-reference field carries the base surface of the record it names, as a collection item already does, so related-record opening needs no surface chooser and no per-field special case. The member is not required and existing clients ignore it."
+    },
+    {
+      "fingerprint": "2913c3f287376edf5825b7b76ba285090eabfcba15313fa5ff48198ae04a9205",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Publish the Links-owned record reference read under Core 01 REQ-01-712, composed by Workbook beside the Note associations read: active links of six closed types that have the addressed record as one endpoint, incoming with any field key and outgoing with a null field key, ordered by link creation time then link identity descending, with live-authorized keyset paging bound to actor, incident, record, direction, ordering and effective limit. An absent, deleted, merged-away, foreign or unreadable record receives the concealed 404 incident_not_found. This route is additive to the immutable 1.0.0 baseline and changes no existing operation."
+    },
+    {
+      "fingerprint": "77a04445d3d60dae1cf60d6bbf38dc40ee824a72b9e30420933ae85e6473b091",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add RecordReferenceDirection, the incoming or outgoing direction of a listRecordReferences item and query member under Core 01 REQ-01-712."
+    },
+    {
+      "fingerprint": "0b75229359d43fab417780eb8abc0e235594f6143a6cc4b91fad67d95ff54608",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add RecordReferenceLinkType, the closed set of six link types listRecordReferences lists under Core 01 REQ-01-712; a later link type is not listed until that membership is amended."
+    },
+    {
+      "fingerprint": "a4e716e560841d387397ede4a747ff332ee9594ce146dc163ab71493659740a2",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add RecordReferenceItem, the exact listRecordReferences item of Core 01 REQ-01-712: opaque item_ref, direction, link_type, nullable field_key, counterpart record_id, display_text, and view_schema_id omitted when the counterpart has no canonical base surface."
+    },
+    {
+      "fingerprint": "91f9f83cf0281d84fe986e1f3c1f1cec57c2c12895fbb10804b56d6f942308cd",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add RecordReferencesData, the listRecordReferences page body under Core 01 REQ-01-712. It carries no row content, row version, count or total."
+    },
+    {
+      "fingerprint": "8a1cc7cb584dcd4f675d33d85f077eb90585eccd5eafb40a8762ed2f49110479",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add RecordReferencesEnvelope, the listRecordReferences success envelope with the common meta.paging members of Core 01 REQ-01-242."
+    },
+    {
+      "fingerprint": "70ad9137579f08397419fb9c17480a079e97ccd027d92cc0ef9cb94b7605f156",
+      "classification": "security_sensitive",
+      "owner_id": "module.workbook",
+      "rationale": "Account explicitly for the published security requirements of listRecordReferences (GET /api/v1/records/{record_id}/references): [{\"sessionCookie\":[]},{\"bearerSession\":[]}]. Preserve the separately adopted operation contract; an added path or operation cannot hide this security surface inside its structural review."
+    },
+    {
+      "fingerprint": "2fa00f65af5770d351d1ab66edda4fbf7b21781740bba359c7111eaf5ba7be59",
+      "classification": "security_sensitive",
+      "owner_id": "module.workbook",
+      "rationale": "Account explicitly for listRecordReferences (GET /api/v1/records/{record_id}/references) declaring x-cartulary-state-changing=false under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
     }
   ]
 }

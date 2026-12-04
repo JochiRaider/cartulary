@@ -253,6 +253,30 @@ func (ports Ports) RecordSummaryLabels() RecordSummaryLabels {
 	return ports.store
 }
 
+// RecordReferenceCounterparts describes the counterparts of the
+// record-reference read (Core 01 REQ-01-712) by their REQ-01-333a labels and
+// REQ-01-615a base surfaces. Absent, deleted and foreign records are omitted.
+func (ports Ports) RecordReferenceCounterparts() links.RecordReferenceCounterparts {
+	if ports.store == nil {
+		return nil
+	}
+	return recordReferenceCounterparts{store: ports.store}
+}
+
+type recordReferenceCounterparts struct{ store *projectionruntime.Store }
+
+func (c recordReferenceCounterparts) DescribeTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]links.RecordReferenceCounterpart, error) {
+	summaries, err := c.store.RecordSummariesTx(ctx, tx, incidentID, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	described := make(map[uuid.UUID]links.RecordReferenceCounterpart, len(summaries))
+	for recordID, summary := range summaries {
+		described[recordID] = links.RecordReferenceCounterpart{DisplayText: summary.DisplayText, ViewSchemaID: summary.ViewSchemaID}
+	}
+	return described, nil
+}
+
 func (ports Ports) ImportRebuilder() incidentbundles.ImportProjectionRebuilder {
 	if ports.store == nil {
 		return nil

@@ -62,6 +62,7 @@ const operationFamilyByID = {
   listIndicatorObservations: "field_mutation",
   listIndicatorStateIntervals: "field_mutation",
   listNoteAssociations: "surface_load",
+  listRecordReferences: "surface_load",
   listSourceRecordIndicatorObservations: "field_mutation",
   listViewSchemas: "surface_load",
   markTimelineRecordReviewed: "field_mutation",

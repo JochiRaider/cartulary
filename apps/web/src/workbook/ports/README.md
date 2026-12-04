@@ -28,6 +28,8 @@ WorkbookReferenceReadPort separates record, Party and incident-member identities
 | File | Responsibility |
 | --- | --- |
 | [WorkbookCandidateReadPort.ts](WorkbookCandidateReadPort.ts) | Typed candidate observation and query capability, independent of selection. |
+| [WorkbookEntityCandidatePort.ts](WorkbookEntityCandidatePort.ts) | Semantic Host and Identity candidate pages from the entity-candidates read. |
+| [WorkbookRecordReferencePort.ts](WorkbookRecordReferencePort.ts) | Record-reference pages, their read policy, and the stale marks a listing watches. |
 
 ## Accepted record observations
 

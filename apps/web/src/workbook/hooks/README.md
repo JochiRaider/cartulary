@@ -88,6 +88,7 @@ no disclosure state.
 | File | Responsibility |
 | --- | --- |
 | [useWorkbookCandidateDiscovery.ts](useWorkbookCandidateDiscovery.ts) | React attachment and semantic authority/target/query fencing for candidate discovery. |
+| [useWorkbookEntityCandidates.ts](useWorkbookEntityCandidates.ts) | One entity-candidates page with bounded Previous checkpoints, exact failed-read identity, restart and authority/scope fencing, shared by mention resolution and Entity merge. |
 
 useWorkbookAuthoringInventory uses the typed discovery lifecycle for the finite
 implemented-surface inventory; member selection uses the membership read directly.

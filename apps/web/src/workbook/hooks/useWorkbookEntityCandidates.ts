@@ -1,16 +1,16 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { boundedRead } from "../../../services/asyncObservation";
-import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
-import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
-import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
+import { boundedRead } from "../../services/asyncObservation";
+import type { WorkbookOperationFailure } from "../mutations/workbookOperationOutcome";
 import type {
-  MentionCandidate,
-  MentionCandidateRequest,
-  TimelineMentionCandidatePort,
-} from "./TimelineMentionCandidatePort";
+  WorkbookEntityCandidate,
+  WorkbookEntityCandidatePort,
+  WorkbookEntityCandidateRequest,
+} from "../ports/WorkbookEntityCandidatePort";
+import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
+import { WorkbookCandidateAuthorityContext } from "./useWorkbookCandidateDiscovery";
 
 type ReadAction = "initial" | "next" | "previous" | "retry" | "restart";
-type Read = MentionCandidateRequest &
+type Read = WorkbookEntityCandidateRequest &
   Readonly<{
     kind: "initial" | "continuation" | "previous" | "restart";
     previous: readonly (string | null)[];
@@ -18,9 +18,9 @@ type Read = MentionCandidateRequest &
 type State = Readonly<{
   key: string;
   phase: "idle" | "loading" | "ready" | "failed";
-  candidates: readonly MentionCandidate[];
-  staleCandidates: readonly MentionCandidate[];
-  selected: MentionCandidate | null;
+  candidates: readonly WorkbookEntityCandidate[];
+  staleCandidates: readonly WorkbookEntityCandidate[];
+  selected: WorkbookEntityCandidate | null;
   selectionStale: boolean;
   cursor: string | null;
   previous: readonly (string | null)[];
@@ -51,9 +51,9 @@ function empty(key: string): State {
 }
 
 /** One page, bounded checkpoints and an independent selected observation. */
-export function useTimelineMentionCandidates(
-  port: TimelineMentionCandidatePort,
-  entityType: MentionCandidate["entityType"],
+export function useWorkbookEntityCandidates(
+  port: WorkbookEntityCandidatePort,
+  entityType: WorkbookEntityCandidate["entityType"],
   scopeKey: string,
   enabled: boolean,
   selectedTargetId = "",

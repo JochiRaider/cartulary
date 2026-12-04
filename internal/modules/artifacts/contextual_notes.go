@@ -44,8 +44,10 @@ func (f *MutationFacade) CreateContextualNote(
 // contextIncidentTx classifies the linked-note source record through Records
 // under FOR UPDATE (REQ-01-705): a missing record reports
 // records.ErrTargetNotFound and a soft-deleted one records.ErrTargetDeleted,
-// before its type and the incident lifecycle. The caller's exact-replay lookup
-// precedes this classification.
+// before its type and the incident lifecycle. A merged Host or Identity cannot
+// take the fresh context link, so it reports records.ErrTargetDeleted too
+// (Core 02 REQ-02-273). The caller's exact-replay lookup precedes this
+// classification.
 func (f *MutationFacade) contextIncidentTx(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -60,6 +62,13 @@ func (f *MutationFacade) contextIncidentTx(
 		envelope.RecordType,
 	) {
 		return uuid.UUID{}, pgx.ErrNoRows
+	}
+	merged, err := f.linkStore.IsMergedEndpointTx(ctx, tx, envelope.IncidentID, sourceRecordID)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	if merged {
+		return uuid.UUID{}, records.ErrTargetDeleted
 	}
 	return envelope.IncidentID, nil
 }

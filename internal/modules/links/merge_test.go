@@ -51,7 +51,7 @@ INSERT INTO record_links (
 `, incident.ID, survivor, loser, target, actor.ID, now); err != nil {
 		t.Fatalf("seed merge links: %v", err)
 	}
-	result, err := links.NewStore().RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{
+	result, err := links.NewCoordinatorStore().RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{
 		IncidentID: incident.ID, SurvivorRecordID: survivor, LoserRecordID: loser,
 		ActorUserID: actor.ID, Now: now.Add(time.Minute),
 	})
@@ -201,7 +201,7 @@ SELECT
 				if _, err := tx.Exec(ctx, `UPDATE record_links SET owner_user_id=$2 WHERE record_link_id=$1`, linkID, creator.ID); err != nil {
 					t.Fatal(err)
 				}
-				result, err := links.NewStore().RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{
+				result, err := links.NewCoordinatorStore().RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{
 					IncidentID: incident.ID, SurvivorRecordID: survivor, LoserRecordID: loser,
 					ActorUserID: actor.ID, Now: now.Add(2 * time.Hour),
 				})
@@ -265,7 +265,7 @@ SELECT
 			if _, err := tx.Exec(ctx, `INSERT INTO record_links(incident_id,src_record_id,dst_record_id,link_type,provenance,confidence,owner_user_id,created_by_user_id,decided_at,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7,$8,$8)`, incident.ID, target, loser, invalid.linkType, invalid.provenance, invalid.confidence, actor.ID, now); err != nil {
 				t.Fatal(err)
 			}
-			result, err := links.NewStore().RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{IncidentID: incident.ID, SurvivorRecordID: survivor, LoserRecordID: loser, ActorUserID: actor.ID, Now: now.Add(time.Hour)})
+			result, err := links.NewCoordinatorStore().RepointMergedLinksTx(ctx, tx, links.RepointMergedLinksCommand{IncidentID: incident.ID, SurvivorRecordID: survivor, LoserRecordID: loser, ActorUserID: actor.ID, Now: now.Add(time.Hour)})
 			if err == nil || len(result.Mutations()) != 0 {
 				t.Fatal("invalid retained tuple was transformed")
 			}

@@ -80,3 +80,45 @@ func RecordSummaryLabelsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID,
 	}
 	return labels, nil
 }
+
+// RecordSummary is the REQ-01-333a label and the REQ-01-615a base surface of
+// one live record. ViewSchemaID is empty when the record type has no base
+// surface.
+type RecordSummary struct {
+	DisplayText  string
+	ViewSchemaID string
+}
+
+// RecordSummariesTx returns the summary of each requested live record in the
+// incident. Records that are deleted, absent, or in another incident are
+// omitted, so a caller cannot learn their state.
+func RecordSummariesTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]RecordSummary, error) {
+	summaries := make(map[uuid.UUID]RecordSummary, len(recordIDs))
+	if len(recordIDs) == 0 {
+		return summaries, nil
+	}
+	query := sqlshape.Format(`SELECT r.record_id, %s, COALESCE(%s, '')
+  FROM records r
+ WHERE r.incident_id = $1
+   AND r.record_id = ANY($2::uuid[])
+   AND r.deleted_at IS NULL`,
+		recordSummaryLabelSQL(sqlshape.Literal("r.record_id"), sqlshape.Literal("r.record_type")),
+		recordBaseSurfaceSQL(sqlshape.Literal("r.record_id"), sqlshape.Literal("r.record_type")))
+	rows, err := tx.Query(ctx, sqlshape.Text(query), incidentID, recordIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query record summaries: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var recordID uuid.UUID
+		var summary RecordSummary
+		if err := rows.Scan(&recordID, &summary.DisplayText, &summary.ViewSchemaID); err != nil {
+			return nil, fmt.Errorf("scan record summary: %w", err)
+		}
+		summaries[recordID] = summary
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate record summaries: %w", err)
+	}
+	return summaries, nil
+}
