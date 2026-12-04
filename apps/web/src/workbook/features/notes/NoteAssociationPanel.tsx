@@ -110,19 +110,11 @@ export function NoteAssociationPanel({
       : owner.blocksRecord(row.record_id)
         ? "An association operation is pending. Recover it before making another change."
         : null;
-  const page = list?.page,
-    incoming =
-      page?.items.filter(
-        (item) => kind === "related_note" && item.direction === "incoming",
-      ) ?? [],
-    managed =
-      page?.items.filter(
-        (item) => kind !== "related_note" || item.direction === "outgoing",
-      ) ?? [];
-  const renderItems = (
-    items: NonNullable<typeof page>["items"],
-    readonly: boolean,
-  ) => (
+  const page = list?.page;
+  // Every listed item is managed from this Note: a related-note read lists
+  // outgoing references only, and the Referenced by region lists the Notes
+  // that cite this one.
+  const renderItems = (items: NonNullable<typeof page>["items"]) => (
     <ul
       style={{
         ...workbookFormFieldsStyle,
@@ -142,52 +134,33 @@ export function NoteAssociationPanel({
           ) : (
             <span>{item.display_label}</span>
           )}
-          {!readonly ? (
-            <Button
-              tone="secondary"
-              aria-label={`Remove ${item.display_label}`}
-              style={{ marginInlineStart: "var(--ct-spacing-xs)" }}
-              disabled={reason !== null || !page}
-              aria-describedby={reason ? reasonId : undefined}
-              onClick={() =>
-                void owner.submit({
-                  row: {
-                    ...row,
-                    row_version: page?.row_version ?? row.row_version,
-                  },
-                  kind,
-                  sheetRef,
-                  label,
-                  actions: [{ op: "remove", item_ref: item.item_ref }],
-                })
-              }
-            >
-              Remove
-            </Button>
-          ) : null}
+          <Button
+            tone="secondary"
+            aria-label={`Remove ${item.display_label}`}
+            style={{ marginInlineStart: "var(--ct-spacing-xs)" }}
+            disabled={reason !== null || !page}
+            aria-describedby={reason ? reasonId : undefined}
+            onClick={() =>
+              void owner.submit({
+                row: {
+                  ...row,
+                  row_version: page?.row_version ?? row.row_version,
+                },
+                kind,
+                sheetRef,
+                label,
+                actions: [{ op: "remove", item_ref: item.item_ref }],
+              })
+            }
+          >
+            Remove
+          </Button>
         </li>
       ))}
     </ul>
   );
   const content: WorkbookInspectorPanelContentModel = page?.items.length
-    ? {
-        kind: "populated",
-        content: (
-          <>
-            {managed.length ? (
-              renderItems(managed, false)
-            ) : (
-              <p style={workbookFormMessageStyle}>No outgoing references.</p>
-            )}
-            {incoming.length ? (
-              <section aria-label="Referenced by">
-                <h4 style={workbookFormMessageStyle}>Referenced by</h4>
-                {renderItems(incoming, true)}
-              </section>
-            ) : null}
-          </>
-        ),
-      }
+    ? { kind: "populated", content: renderItems(page.items) }
     : {
         kind: "empty",
         message: page?.next_cursor_token

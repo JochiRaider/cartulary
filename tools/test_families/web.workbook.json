@@ -4555,7 +4555,7 @@
           "Note association lifetime composes independent production reads and retries only the failed region",
           "Note association lifetime conceals late acceptance while suspended and retires account-replaced attempts",
           "Note association lifetime keeps corrected list errors local to reads and preserves readable data",
-          "Note association lifetime navigates incoming related Notes without exposing a removal action",
+          "Note association lifetime lists outgoing related Notes with navigation and removal, and no Referenced by list",
           "Note association lifetime preserves readable data on refresh failure and conceals it on incident revocation",
           "Note association lifetime rejects stale preparation and fences late list responses after authority loss",
           "Note association lifetime replays captured bytes and retains accepted receipts through read-only refresh recovery"
@@ -9859,7 +9859,7 @@
         "titles": [
           "WorkbookShell surface selection Verify attach flow uses generated protocol types, public error envelopes, and stable evidence selectors without raw object URLs or paths.",
           "WorkbookShell surface selection Verify saved-view create/update/select/default UI uses active surface scope and public saved-view/workbook-preference contracts.",
-          "WorkbookShell surface selection admits directional Note navigation through the shell locator before selection and inspection",
+          "WorkbookShell surface selection admits related Note navigation through the shell locator before selection and inspection",
           "WorkbookShell surface selection conceals session navigation during uncertainty and retires it on account replacement or incident departure",
           "WorkbookShell surface selection dispatches entity-origin paste through create targets while preserving exact-match reuse results",
           "WorkbookShell surface selection ignores superseded generic surface query responses after rapid filters",

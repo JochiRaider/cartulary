@@ -5885,6 +5885,11 @@ These route families already exist in the public route inventory and record muta
 
 `disabled_when[]` MUST use only these current-profile condition tokens: `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted`, `record_merged`, `evidence_preview_unavailable`, `merge_target_unavailable`, `record_not_deleted`, `rollback_target_unavailable`, and `pivot_target_unavailable`. These tokens are presentation hints only and MUST NOT authorize or deny a server action. Server routes must re-derive authorization and validate target state.
 
+`merge_target_unavailable` holds while the merge flow has no choosable second
+record selected. It gates the flow's submit action. It never disables the
+command that opens the flow, because deciding it before the flow opens would
+need a request.
+
 An emitted current-profile `inspector_config_v1` with an unknown panel id, unknown route-binding kind, unknown route-binding owner, unknown disabled condition token, unknown success result behavior, unknown failure result behavior, duplicate panel id, duplicate feature-group key, invalid bound, mismatched `view_schema_id`, unsupported `subject_binding.kind`, unsupported `no_row_state`, `default_open=true`, or unsupported feature behavior is invalid conformance material.
 
 Inspector route bindings MUST reuse existing Core-owned route and mutation contracts. The inspector MUST NOT define a generic workflow route, workflow engine, hidden sub-workspace, inspector-state record family, record-specific ACL system, or forms-first capture path.
@@ -7362,10 +7367,11 @@ authorization on each page, and order by creation time descending then stable
 link identity descending. Bind opaque server cursors to actor, incident, Note,
 kind, ordering and effective limit. Return the current Note identity/version and
 items containing opaque `item_ref`, counterpart record identity, canonical
-`view_schema_id`, safe display label (REQ-01-333a) and direction. Related-note reads distinguish
-outgoing references from incoming `Referenced by` entries. Incoming entries
-navigate to the referring Note; mutation from the current Note manages outgoing
-references only. Lists load asynchronously; inspector metadata does not wait for
+`view_schema_id`, safe display label (REQ-01-333a) and direction. A
+`related_note` read lists the Note's outgoing references only. References from
+another Note to this Note are incoming links, which the record-reference read
+of REQ-01-712 lists in the Referenced by region. Mutation from the current Note
+manages outgoing references only. Lists load asynchronously; inspector metadata does not wait for
 complete lists or retrieve evidence bytes.
 
 Note GET query validation MUST run after current authentication and incident
@@ -7455,7 +7461,7 @@ A field-routed outgoing link is already a field of the row and is not listed.
 The read MUST NOT list `observed_on_host`, `observed_as_identity`,
 `references_indicator`, or `merged_into` links, entity mentions, indicator
 observations, or tombstoned links. For a Note it MUST NOT list a null-field
-binding that REQ-01-675 presents. A link type added to the closed vocabulary
+binding that REQ-01-675 presents for that Note. A link type added to the closed vocabulary
 later is not listed until this membership is amended.
 
 The request accepts only optional `direction` (`incoming` or `outgoing`;

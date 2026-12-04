@@ -46,11 +46,12 @@ source replacement review remain Note-owner decisions.
 creation drafts. Source and related-note contributions appear in Relationships;
 evidence appears in Evidence. `NoteAssociationPanel.tsx` uses asynchronously paged
 reads, explicit empty/loading/stale/access states, canonical action bindings and
-existing reference discovery. Incoming related Notes navigate to the referring
-record; only outgoing references can be removed from the inspected Note.
+existing reference discovery. The related-note read lists the inspected Note's
+outgoing references only, and each can be removed from it; the Notes that cite
+it appear in the Referenced by region, as other incoming links do.
 
-Both directions use the required navigation action supplied by generic inspector
-composition. The workbench locates and admits the destination before replacing
+Related-note navigation uses the required navigation action supplied by generic
+inspector composition. The workbench locates and admits the destination before replacing
 selection and opening Record. Association authoring still uses its owner reader;
 there is no providerless navigation scan or extra retained navigated row.
 

@@ -213,11 +213,17 @@ func TestNoteAssociationResource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	incoming := list(artifacts.NoteAssociationRelatedNote, second.RecordID, 100, nil, uuid.Nil)
-	if len(incoming.Items) != 1 || incoming.Items[0].Direction != "incoming" || incoming.Items[0].CounterpartID != note.RecordID {
-		t.Fatalf("incoming traversal: %#v", incoming)
+	outgoing := list(artifacts.NoteAssociationRelatedNote, note.RecordID, 100, nil, uuid.Nil)
+	if len(outgoing.Items) != 1 || outgoing.Items[0].Direction != "outgoing" || outgoing.Items[0].CounterpartID != second.RecordID {
+		t.Fatalf("outgoing related Note: %#v", outgoing)
 	}
-	c := command(artifacts.NoteAssociationRelatedNote, incoming.RowVersion, "incoming-remove", remove(incoming.Items[0].ItemRef))
+	// Core 01 REQ-01-675: a related-note read lists the Note's outgoing
+	// references only; the record-reference read lists the citing Note.
+	cited := list(artifacts.NoteAssociationRelatedNote, second.RecordID, 100, nil, uuid.Nil)
+	if len(cited.Items) != 0 || cited.HasMore {
+		t.Fatalf("cited Note listed an incoming reference: %#v", cited)
+	}
+	c := command(artifacts.NoteAssociationRelatedNote, cited.RowVersion, "incoming-remove", remove(outgoing.Items[0].ItemRef))
 	c.NoteID = second.RecordID
 	if _, err = o.Apply(ctx, c); err == nil {
 		t.Fatal("incoming reference mutated from target Note")
@@ -341,7 +347,13 @@ func TestNoteAssociationResource(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = tx.Rollback(ctx) }()
-			linked, err := links.NewStore(hostidentity.NewSourceFacts()).UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{IncidentID: pagingIncident.ID, SrcRecordID: fixture.recordID, DstRecordID: current, LinkType: links.LinkTypeReferencesArtifact, Provenance: links.LinkProvenanceManual, OwnerUserID: actor.ID, Now: fixture.stamp})
+			// The two Artifact fixtures are related-note candidates, which the
+			// Note holds as outgoing references; the rest cite the Note as sources.
+			src, dst := fixture.recordID, current
+			if index < 2 {
+				src, dst = current, fixture.recordID
+			}
+			linked, err := links.NewStore(hostidentity.NewSourceFacts()).UpsertLinkCommandTx(ctx, tx, links.UpsertLinkCommand{IncidentID: pagingIncident.ID, SrcRecordID: src, DstRecordID: dst, LinkType: links.LinkTypeReferencesArtifact, Provenance: links.LinkProvenanceManual, OwnerUserID: actor.ID, Now: fixture.stamp})
 			if err != nil {
 				t.Fatal(err)
 			}

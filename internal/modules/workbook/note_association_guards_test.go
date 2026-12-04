@@ -177,13 +177,18 @@ func TestNoteAssociationHTTPGuardsAndEffects(t *testing.T) {
 	exec(`DELETE FROM incident_memberships WHERE incident_id=$1 AND user_id=$2`, incidentID, viewer.id)
 	reject("HC11/revoked-between-pages", http.MethodGet, route+"?kind=related_note&cursor_token="+url.QueryEscape(viewerPage["next_cursor_token"].(string)), nil, 404, "incident_not_found", empty, cookie(viewer.login)...)
 	storesupport.SeedMembershipSQL(t, h.DB, incidentID, viewer.id, "viewer", adminID)
-	// An incoming related Note is readable, but cannot be removed by this Note.
+	// A related Note that cites this Note is not in this Note's related-note
+	// read (Core 01 REQ-01-675), and this Note cannot remove it.
 	success(http.MethodPost, routeFor(otherIDs[3]), payload("guards-incoming", version(otherIDs[3]), noteID), cookie(admin)...)
-	items := success(http.MethodGet, route+"?kind=related_note", nil, cookie(admin)...)["items"].([]any)
+	for _, raw := range success(http.MethodGet, route+"?kind=related_note", nil, cookie(admin)...)["items"].([]any) {
+		if item := raw.(map[string]any); item["direction"] != "outgoing" {
+			t.Fatalf("related-note read listed a non-outgoing item: %#v", item)
+		}
+	}
 	var incoming any
-	for _, raw := range items {
+	for _, raw := range success(http.MethodGet, routeFor(otherIDs[3])+"?kind=related_note", nil, cookie(admin)...)["items"].([]any) {
 		item := raw.(map[string]any)
-		if item["direction"] == "incoming" {
+		if item["counterpart_record_id"] == noteID.String() {
 			incoming = item["item_ref"]
 		}
 	}

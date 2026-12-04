@@ -95,7 +95,9 @@ type noteAssociationBinding struct {
 var noteAssociationBindings = []noteAssociationBinding{
 	{kind: NoteAssociationSource, linkType: links.LinkTypeReferencesArtifact, incoming: true, counterpartTypes: []string{"timeline_event", "host", "identity", "evidence"}},
 	{kind: NoteAssociationEvidence, linkType: links.LinkTypeAttachedEvidence, outgoing: true, counterpartTypes: []string{"evidence"}},
-	{kind: NoteAssociationRelatedNote, linkType: links.LinkTypeReferencesArtifact, incoming: true, outgoing: true, counterpartTypes: []string{"artifact"}, counterpartNote: true},
+	// A related-note read lists the Note's outgoing references only; a Note
+	// that cites this one is listed by the record-reference read.
+	{kind: NoteAssociationRelatedNote, linkType: links.LinkTypeReferencesArtifact, outgoing: true, counterpartTypes: []string{"artifact"}, counterpartNote: true},
 }
 
 func noteAssociationBindingFor(kind NoteAssociationKind) (noteAssociationBinding, bool) {

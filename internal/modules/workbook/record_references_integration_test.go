@@ -235,31 +235,37 @@ func TestRecordReferencesMembershipOrderAndPaging(t *testing.T) {
 		citingNote := storesupport.MustUUID(t, CreateNote(t, h, login, incidentID, "txn-reference-citing-note", "Citing related note", "Body")["record_id"].(string))
 		hostView := baseSurface(t, "host", "")
 		// Presented by the Note association read (REQ-01-675): a source, an
-		// Evidence attachment, and related Notes in both directions.
+		// Evidence attachment, and an outgoing related Note.
 		f.link(host, subjectNote, "references_artifact", nil, 20)
 		f.link(subjectNote, evidence, "attached_evidence", nil, 21)
 		f.link(subjectNote, relatedNote, "references_artifact", nil, 22)
-		f.link(citingNote, subjectNote, "references_artifact", nil, 23)
-		// Not presented there, so listed here.
+		// Not presented there, so listed here. A related-note read lists the
+		// Note's outgoing references only, so a Note that cites this one is
+		// listed here.
 		listed := []referenceItem{
+			{f.link(citingNote, subjectNote, "references_artifact", nil, 23), "incoming", "references_artifact", nil, citingNote, noteView, "Citing related note"},
 			{f.link(host, subjectNote, "references_artifact", field("host.related_record_ids"), 24), "incoming", "references_artifact", field("host.related_record_ids"), host, hostView, "Observed host"},
 			{f.link(subjectNote, evidence, "references_artifact", nil, 25), "outgoing", "references_artifact", nil, evidence, evidenceView, "Supporting evidence"},
 			{f.link(citing, subjectNote, "references_record", nil, 26), "incoming", "references_record", nil, citing, taskView, "Citing task"},
 		}
-		if items := get(login, subjectNote, "")["data"].(map[string]any)["items"]; !reflect.DeepEqual(items, wireItems(listed[2], listed[1], listed[0])) {
-			t.Fatalf("Note reference items:\n got %#v\nwant %#v", items, wireItems(listed[2], listed[1], listed[0]))
+		if items := get(login, subjectNote, "")["data"].(map[string]any)["items"]; !reflect.DeepEqual(items, wireItems(listed[3], listed[2], listed[1], listed[0])) {
+			t.Fatalf("Note reference items:\n got %#v\nwant %#v", items, wireItems(listed[3], listed[2], listed[1], listed[0]))
 		}
 		// Withheld links never count towards a page: one item per page still
 		// walks exactly the listed links.
-		envelope := get(login, subjectNote, "?limit=1&direction=incoming")
-		items := envelope["data"].(map[string]any)["items"]
-		next, _ := envelope["meta"].(map[string]any)["paging"].(map[string]any)["next_cursor"].(string)
-		if !reflect.DeepEqual(items, wireItems(listed[2])) || next == "" {
-			t.Fatalf("first incoming Note page %#v next %q", items, next)
-		}
-		envelope = get(login, subjectNote, "?limit=1&direction=incoming&cursor_token="+url.QueryEscape(next))
-		if items := envelope["data"].(map[string]any)["items"]; !reflect.DeepEqual(items, wireItems(listed[0])) || envelope["meta"].(map[string]any)["paging"].(map[string]any)["has_more"] != false {
-			t.Fatalf("last incoming Note page %#v", envelope)
+		cursor := ""
+		for index, want := range []referenceItem{listed[3], listed[1], listed[0]} {
+			query := "?limit=1&direction=incoming"
+			if cursor != "" {
+				query += "&cursor_token=" + url.QueryEscape(cursor)
+			}
+			envelope := get(login, subjectNote, query)
+			paging := envelope["meta"].(map[string]any)["paging"].(map[string]any)
+			cursor, _ = paging["next_cursor"].(string)
+			last := index == 2
+			if items := envelope["data"].(map[string]any)["items"]; !reflect.DeepEqual(items, wireItems(want)) || (cursor == "") != last || paging["has_more"] != !last {
+				t.Fatalf("incoming Note page %d %#v", index, envelope)
+			}
 		}
 	})
 }

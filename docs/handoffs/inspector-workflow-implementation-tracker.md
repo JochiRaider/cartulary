@@ -1,9 +1,10 @@
 # Inspector workflow connections: implementation tracker
 
-Status: done 2026-12-04, except the Notes case of W-17, which waits for the
-owner's adoption of the SF-4 block of section 5.2. Phase 0 and Phase 1 done
-2026-12-03; Phases 2 to 6 done 2026-12-04. Section 14.4 records the completion
-criteria. Archiving this file and the closure tracker waits for the owner.
+Status: done 2026-12-04. Phase 0 and Phase 1 done 2026-12-03; Phases 2 to 6
+done 2026-12-04. The owner adopted the SF-3 and SF-4 units of section 5.2 on
+2026-12-04, and the Notes case of W-17 followed the same day. Section 14.4
+records the completion criteria. Archiving this file and the closure tracker
+waits for the owner.
 Written 2026-12-03. Non-normative.
 
 This file plans the implementation of the specification text adopted on
@@ -307,20 +308,20 @@ text is silent or wrong, report it; do not decide it in code.
 | SF-8 | Requirement trailers and criterion `Verifies` lines disagree. Leaving the aggregate gates aside, 399 pairs are named only by a trailer and 1,663 only by a `Verifies` line; 488 tagged requirements omit their profile's gate from the trailer. In the inspector records, REQ-03-324 named AC-626 and AC-626 did not name it; that pair was corrected on 2026-12-03. The Core 00 owner rows REQ-00-078 to REQ-00-080 name 20 criteria that do not name them, as earlier owner rows do. | G-S5 |
 | SF-9 | Smaller inconsistencies met during the refresh. Thirteen requirements have a table row whose profile or criteria cells differ from their own trailer, for example REQ-00-077 with `AC-596` against `AC-572–597`. The REQ-03-309 trailer holds a phrase beside its identifier. AC-444 to AC-462 and AC-619 to AC-648 sit under the §9.4 Reference Pack heading. | G-S5 |
 
-### 5.2 Proposed amendments awaiting adoption
+### 5.2 Amendments adopted on 2026-12-04
 
-Drafted on 2026-12-03 from the SF-3 and SF-4 decisions. Each unit is
-proposed and not adopted, and each can be adopted alone. On adoption the
-replacement text goes into the named Core section, the change is recorded
-in Core 00 §1 and its ledger, and section 14.1 records the outcome. Nothing
-in the build reads this text.
+Drafted on 2026-12-03 from the SF-3 and SF-4 decisions and adopted together
+on 2026-12-04 with the owner's instruction "Adopt both". The text below is in
+Core 01. Core 00 §1 records the adoption in the "Adopt both" paragraph and
+the ledger row "Inspector connection clarifications", and section 14.1
+records the outcome. Nothing in the build reads this text.
 
 #### SF-3 unit: meaning of `merge_target_unavailable`
 
-Proposed and not adopted. Location: Core 01 REQ-01-615, after the paragraph
-that lists the `disabled_when[]` condition tokens.
+Adopted 2026-12-04. Location: Core 01 REQ-01-615, after the paragraph that
+lists the `disabled_when[]` condition tokens.
 
-On adoption, insert this paragraph:
+Inserted paragraph:
 
 > `merge_target_unavailable` holds while the merge flow has no choosable
 > second record selected. It gates the flow's submit action. It never
@@ -333,10 +334,10 @@ No Core 04 criterion restates the token's meaning.
 
 #### SF-4 unit: incoming Note references move to the region
 
-Proposed and not adopted. Locations: Core 01 REQ-01-675, sixth paragraph;
-Core 01 REQ-01-712, second paragraph.
+Adopted 2026-12-04. Locations: Core 01 REQ-01-675, sixth paragraph; Core 01
+REQ-01-712, second paragraph.
 
-On adoption, replace in REQ-01-675:
+Replaced in REQ-01-675:
 
 > Related-note reads distinguish outgoing references from incoming
 > `Referenced by` entries. Incoming entries navigate to the referring Note;
@@ -349,7 +350,7 @@ with:
 > record-reference read of REQ-01-712 lists in the Referenced by region.
 > Mutation from the current Note manages outgoing references only.
 
-On adoption, replace in REQ-01-712:
+Replaced in REQ-01-712:
 
 > For a Note it MUST NOT list a null-field binding that REQ-01-675 presents.
 
@@ -363,9 +364,8 @@ and its `direction` member stay, because `source` items remain incoming. The
 Note panel drops its incoming list, and on a Note the region lists citing
 Notes. No Core 04 criterion tests incoming related-note entries; AC-605 tests
 labels only. Design §12.7A needs no change, because it names only the
-region's headings. Work that waits for adoption: the Notes case of W-17, the
-Artifacts read change, the Artifacts exclusion patterns, and the panel and
-test changes listed in G-F2.
+region's headings. The work that followed the adoption, the Notes case of
+W-17, is recorded in section 14.2.
 
 ## 6. Gap register
 
@@ -995,21 +995,20 @@ client, tests, documentation.
   is unavailable for a soft-deleted record and available in a closed incident;
   expansion state lives in memory. Register one Inspect command. For SF-4 the
   owner chose on 2026-12-03 that the region owns incoming references on every
-  surface: once the drafted REQ-01-675 amendment is adopted, the
+  surface, and adopted the REQ-01-675 amendment on 2026-12-04: the
   `related_note` read lists outgoing references only, the Note association
-  panel drops its incoming `Referenced by` list, and the region on a Note
-  lists the Notes that cite it. The Notes case waits for that adoption; the
-  other sixteen surfaces do not.
-- **Areas:** client, tests; after the SF-4 adoption also specification and
-  server (the Artifacts `related_note` read).
+  panel has no incoming `Referenced by` list, and the region on a Note lists
+  the Notes that cite it.
+- **Areas:** client, tests, specification, and server (the Artifacts
+  `related_note` read).
 - **Rationale:** One component gives all seventeen surfaces the same read
   discipline. The request rules are what keep the capture path free of cost.
   One incoming list per surface removes the two lists under one heading.
 - **Long-term benefit:** Relationship reads have one place for abort, paging
   and staleness rules, and incoming references have one owner.
-- **Compatibility and migration:** New region. After the SF-4 adoption the
-  `related_note` read stops returning incoming items; the packaged client
-  ships with the server, so no client reads them.
+- **Compatibility and migration:** New region. Since the SF-4 adoption the
+  `related_note` read returns no incoming items; the packaged client ships
+  with the server, so no client reads them.
 - **Risk if left:** The server read has no consumer, or each feature adds its
   own region with its own request behavior.
 - **Done when:** AC-632 passes: zero reference requests across twenty
@@ -1053,8 +1052,8 @@ client, tests, documentation.
   chosen. Remove the loaded-row source and the row-count gate. For SF-3 the
   owner chose on 2026-12-03 that `merge_target_unavailable` is the flow's
   submit gate, set while no choosable second record is selected; the command
-  row is never disabled by it. A Core 01 clarification is drafted for
-  adoption. The candidate reader moves out of the Timeline adapter into a
+  row is never disabled by it. The Core 01 clarification was adopted on
+  2026-12-04. The candidate reader moves out of the Timeline adapter into a
   shared workbook adapter that both consumers import.
 - **Areas:** client, tests.
 - **Rationale:** A duplicate hidden by the working filter is the common case
@@ -1389,7 +1388,7 @@ root or summary artifact path, recorded when the item closes.
 | W-14 | Paging plan measurement and index decision | G-B2 | 2 | W-13, D-4 | Done 2026-12-04 | Plan row `20261204T035855Z-p3267346`; measurement `20261204T035929Z-p3269061`; D-4: no index |
 | W-15 | Reject a fresh link to a merged Host or Identity | G-B3 | 2 | W-13 | Done 2026-12-04 | `module.links` slice `20261204T041602Z-p3302222`; Artifacts `20261204T041836Z-p3311155`, `20261204T041907Z-p3312236`; Assessments `20261204T041918Z-p3312780`; Workbook `20261204T041932Z-p3313360`; R-2 rows `20261204T042012Z-p3314471`, `20261204T042030Z-p3315130`, `20261204T042052Z-p3315863` |
 | W-16 | Unit D registry rows | G-C4 | 2 | W-13 | Done 2026-12-04 | `make generate` `20261204T042724Z-p3354974`; generated-artifacts rows `20261204T043108Z-p3364718`; `platform.viewschema` slice `20261204T043108Z-p3364840`; `package.view_contracts` slice `20261204T043137Z-p3366392`; `web.workbook` inspector and Note association rows `20261204T043139Z-p3366826` |
-| W-17 | Referenced by region and controller | G-F2 | 2 | W-16, SF-4 | Done 2026-12-04 on all 17 surfaces; the Notes case (the `related_note` read and the Note panel's incoming list) waits for the SF-4 adoption | Region vitest row `20261204T044249Z-p3380745`; browser rows `20261204T044708Z-p3392830`; `web.workbook` slice `20261204T044754Z-p3397669` with its one repaired row `20261204T044907Z-p3403969`; accessibility and functional browser rows `20261204T045003Z-p3405363` and six owner runs; visual classification runs, section 14.2 |
+| W-17 | Referenced by region and controller | G-F2 | 2 | W-16, SF-4 | Done 2026-12-04 on all 17 surfaces; the Notes case followed the SF-4 adoption the same day | Notes case: section 14.2. Region vitest row `20261204T044249Z-p3380745`; browser rows `20261204T044708Z-p3392830`; `web.workbook` slice `20261204T044754Z-p3397669` with its one repaired row `20261204T044907Z-p3403969`; accessibility and functional browser rows `20261204T045003Z-p3405363` and six owner runs; visual classification runs, section 14.2 |
 | W-18 | Evidence anchor contract | G-C5 | 3 | W-06 | Done 2026-12-04 | `make generate` `20261204T050904Z-p3509941`; `make openapi-compatibility-check` `20261204T051101Z-p3518305`; source checks `20261204T051034Z-p3515108`, `20261204T051045Z-p3515374`, `20261204T051059Z-p3518153`; rows `20261204T051027Z-p3514834`, `20261204T051021Z-p3514283`, `20261204T051022Z-p3514415` |
 | W-19 | Evidence anchor transaction | G-B4 | 3 | W-18, W-15 | Done 2026-12-04 | AC-633, AC-634 and the R-1 row `20261204T053612Z-p3599791`; Evidence rows `20261204T053624Z-p3600343` with its repaired row `20261204T053711Z-p3602039`; Timeline rows `20261204T053719Z-p3602366`; generator rows `20261204T053758Z-p3603196`; view-schema, OpenAPI and server rows `20261204T053759Z-p3603320`, `20261204T053759Z-p3603448`, `20261204T053802Z-p3603659` |
 | W-20 | Unit E registry rows and anchored Evidence create owner; delete the two-request path | G-C4, G-F3 | 3 | W-19, W-10 | Done 2026-12-04 | `make generate` `20261204T061323Z-p3654604`; source checks `20261204T061344Z-p3657315`, `20261204T061348Z-p3657548`; `web.workbook` slice `20261204T060007Z-p3637039`; browser rows `20261204T061624Z-p3677014`, `20261204T061737Z-p3691085`, `20261204T061806Z-p3697706`, `20261204T061833Z-p3701579`, `20261204T063702Z-p3808191`; visual refresh `20261204T062640Z-p3750214`, validation passes `20261204T062959Z-p3768386`, `20261204T063251Z-p3786513` |
@@ -1493,7 +1492,7 @@ family; the owner cell is corrected when the row is added.
 | Record-context entry shape | Build and packaged client | `v2` replaces `v1`, no alias | None at run time |
 | Network Flow | Nothing on the wire | Contract major 10 and state 7 unchanged; one build-time declaration; one grid schema | None |
 | Extensions | Nothing | No descriptor, fragment, binding or generated-schema digest changes; the generator-provenance digests change with producer-source edits | None |
-| Note associations `related_note` read | API clients | After the SF-4 amendment is adopted, lists outgoing references only; incoming Notes appear in the record references read | None. The packaged client ships with the server. |
+| Note associations `related_note` read | API clients | Since the SF-4 adoption on 2026-12-04, lists outgoing references only; incoming Notes appear in the record references read | None. The packaged client ships with the server. |
 | Database | Nothing by default | One additive index only if D-4 authorizes it | None; no data rewrite |
 
 Behavior deliberately not carried forward:
@@ -1570,8 +1569,8 @@ The work is complete when every statement below is true.
 | D-10 | Accepted with "Yes, add them" and carried out in part: twenty criteria added to Core 04 §9.0.1, recorded in Core 00 as the "Yes, add them" paragraph of §1 and the ledger row "Inspector connection closure, Base claim manifest". Ten profile-dependent criteria were held and then placed with "Yes, split them": AC-624 in the Base list, AC-625, AC-626 and AC-629 in the Import list, AC-627 and AC-643 to AC-647 unlisted. Recorded in Core 00 as the "Yes, split them" paragraph of §1 and the ledger row "Inspector connection closure, claim manifest placement". | 2026-12-03 | Assistant session |
 | SF-1 | Settled from the text, no change: REQ-01-711 requires a field that Core 01 or Core 02 limits to a closed token set, and D-5's Indicators-owned typed vocabulary is that set's typed projection. It is the field registry AC-641 checks against. | 2026-12-03 | Assistant session |
 | SF-2 | Settled from the text, no change: Core 01 §7.4.1A requires an unimplemented optional surface to be omitted from `GET /api/v1/view-schemas`, which serves the view-schema index. "Implemented" therefore means listed in `contracts/view-schemas/index.json`. No runtime switch is added. | 2026-12-03 | Assistant session |
-| SF-3 | Decided with "Submit gate in the flow": `merge_target_unavailable` is set inside the merge flow while no choosable second record is selected, and never disables the command row. A Core 01 clarification is drafted as a proposed block for adoption. | 2026-12-03 | Assistant session |
-| SF-4 | Decided with "Region owns incoming": REQ-01-675 is to be amended so the `related_note` read lists outgoing references only, and the Referenced by region lists incoming Notes on a Note. The amendment is drafted as a proposed block; the Notes case of W-17 waits for its adoption. | 2026-12-03 | Assistant session |
+| SF-3 | Decided with "Submit gate in the flow": `merge_target_unavailable` is set inside the merge flow while no choosable second record is selected, and never disables the command row. The Core 01 clarification was drafted as a proposed block and adopted with "Adopt both" on 2026-12-04: a paragraph of REQ-01-615, recorded in Core 00 as the "Adopt both" paragraph of §1 and the ledger row "Inspector connection clarifications". | 2026-12-03; adopted 2026-12-04 | Assistant session |
+| SF-4 | Decided with "Region owns incoming": REQ-01-675 is amended so the `related_note` read lists outgoing references only, and the Referenced by region lists incoming Notes on a Note. The amendment was drafted as a proposed block and adopted with "Adopt both" on 2026-12-04, in REQ-01-675 and REQ-01-712, recorded with SF-3. The Notes case of W-17 followed the same day (section 14.2). | 2026-12-03; adopted 2026-12-04 | Assistant session |
 | SF-5 | Settled from the text, no change: the seeded grid item uses only members the contributors grid already uses, so the document shape and `cartulary.network_flow.presentation.v3` stay; Network Flow 10.1.0 adopted the path. Only the closed identifier list of the shape check widens. | 2026-12-03 | Assistant session |
 | SF-6 | Reported to the owner and left: the eleven incomplete trailers and nine missing `Verifies` lines predate this work. Nothing in the build reads them. | 2026-12-03 | Assistant session |
 | SF-7 | Reported to the owner and left: the 106 criteria in no claim manifest, including AC-627 and AC-643 to AC-647, wait for the separate manifest patch and a Network Flow manifest. Section 10.2 still requires a passing row for each inspector criterion. | 2026-12-03 | Assistant session |
@@ -1626,6 +1625,7 @@ artifact or run root, and how it relates to the change.
 | 2026-12-04 | W-31 | AC-627 contract: two predicates, `perf.typing_ack.record_open_referenced_by_expanded.v1` and `perf.timeline_blank_row_create.record_open_referenced_by_expanded.v1`, with the marks, keys and thresholds of their bases and a start state with the Referenced by region expanded and its listing shown. The v2 interaction schema admits them (enum, per-predicate branch, AC-627 count four), as the record-open predicates were added; the generator ties each AC-627 predicate to its base through either start-state variant and rejects duplicates. The measurement spec expands the region during setup; two `module.timeline` verification entries, fixture bindings and measurement rows. Visual: one `module.workbook` row captures the region collapsed and expanded on a one-row Timeline fixture that a Task Request cites, and the Coordination sub-group at 320 CSS px; one `module.networkflow` row captures the seeded arrival from an IPv4 Indicator. Refresh record: trigger, adopted UI contracts with no golden (Design §12.7A region and sub-group, NF-REQ-054g seeded results); owner rows `module.workbook.visual.capture_referenced_by_collapsed_and_expanded_and_ec00c7e563` and `module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6`; no registered fixture; goldens added `workbook-inspector-referenced-by-collapsed`, `workbook-inspector-referenced-by-expanded`, `workbook-inspector-coordination-subgroup-narrow` and `network-flow-analysis-seeded-arrival` (`-linux.png`), none changed or deleted; captures declared in the normalization policy and, for the three Timeline captures, the Timeline profiles (`sparse`); viewport, zoom, masks, scroll normalization and screenshot scope of existing captures unchanged; every new image reviewed | `make generate`, `make source-check CHECK=catalog`, `CHECK=generated`, `CHECK=schema`, `make lint CHECK=scripts`, `CHECK=types`, `CHECK=frontend`, `make format`: pass. Measurement, on a host with no other harness run: all four Record-open rows pass; p95 typing 25.9 ms open and 25.5 ms expanded (limit 100), blank-row create 128.5 ms open and 131.1 ms expanded (limit 150). Visual baseline: only the two new rows failed, on undeclared captures (infrastructure); after declaring them they failed only on missing goldens. The first update added the four goldens; review found the seeded arrival showing two table groups in table-identifier order, which varies between runs, so the fixture puts every match in one table; the second update replaced that golden. Two ordinary visual passes: pass, reconciliation `pass` with 260 capture intents, 260 goldens, no orphan or missing golden. After the update `CHECK=schema`, `CHECK=catalog`, `CHECK=generated`: pass | `20261204T083340Z-p4139594` (measurement), `20261204T084233Z-p4174567` (baseline, two undeclared captures), `20261204T084648Z-p6886` and `20261204T084712Z-p10506` (missing goldens only), `20261204T084749Z-p14318` (first update), `20261204T085200Z-p38215` (seeded arrival differs after the fixture change), `20261204T085236Z-p42001` (second update), `20261204T085550Z-p64691`, `20261204T085858Z-p88508`, `20261204T090214Z-p109943` | The predicates were added to the AC-627 contract in place, as the record-open ones were, rather than as a new contract version. The seeded-arrival golden shows one table group (section 14.3) |
 | 2026-12-04 | W-32 | AC-623 settled (section 14.3): five clauses pass on named rows; the `Clear both` confirmation is open and outside Units D to M. A new `party_link_controls` test reads every emitted configuration and finds the party-pair keys on Evidence and Task Requests only, each on its own pair, and none on Parties. Every row of section 10.2 names passing rows. The first `make check` found three omissions from earlier phases, none a behavior defect: the codegen boundary test had no consumer entry for the `evidence` contract family that W-19 added (now `internal/modules/evidence`); `tools/frontend_source_ownership.json` did not list the W-28 and W-29 tests `WorkbookWorkspaceSeedHandOff.node.test.ts` and `networkAnalysisSeededQuery.node.test.ts`; and the OpenTelemetry conformance scan of browser source matched the vendor name `sentry` inside `NetworkAnalysisEntrySeed` ("Analys*isEntry*"), its port and admission function, and `networkAnalysisEntryTargets`. Those Phase 4 names became `NetworkAnalysisSeedOffer`, `NetworkAnalysisSeedOfferPort`, `admitNetworkAnalysisSeedOffer`, `NetworkAnalysisSeedTarget` and `networkAnalysisSeedTargets`, in `networkAnalysisSeedOffer.ts`; behavior is unchanged. | `make check` `20261204T090358Z-p114697`: fail (Go `TestOnlyApprovedGeneratedContractBoundariesImportGeneratedContracts`, the source-ownership Vitest row, `operation:harness.otel_conformance`). After the repairs: `make lint CHECK=frontend` fail on import order and format from the rename, `make format`, then `CHECK=frontend` and `CHECK=types` pass; `make test-slice OPERATION=harness.otel_conformance` pass; the Go boundary row, `web.architecture.boundary_support.source_ownership_policy_suite_80cf87ef19`, `web.workbook.regression.workspace_seed_hand_off_binds_copies_replaces_an_dbf8e89a26` and `web.networkflow.regression.network_analysis_entry_seed_admission_table_scop_1656cb7bb0` pass; `CARTULARY_HARNESS_CACHE_MODE=cold make check`: 388 units, 1,933 rows, no cache read, pass | `20261204T090358Z-p114697` (failed); `20261204T092302Z-p180192`, `20261204T092305Z-p180393`, `20261204T092330Z-p180891`, `20261204T092348Z-p181700`, `20261204T092349Z-p181837`, `20261204T092352Z-p182262`, `20261204T092353Z-p182376`; `20261204T092408Z-p182977` | The final check ran with cache reads bypassed because the harness was found to record a failed operation unit as passed (section 14.3). Browser rows were not re-run for the rename; it changes identifiers only, and the type check and web build in `make check` cover it. |
 | 2026-12-04 | W-33 | `apps/web/src/workbook/inspector/README.md`: the create-related owners (contextual, coordination, anchored Evidence, Note) and the record-context entries (declared eligibility, `field_in`, renderable workspaces, seed capture). `apps/web/src/workbook/navigation/README.md`: `WorkbookWorkspaceSeedHandOff.ts`, the seed hand-off rule (REQ-03-321) and its tests. `apps/web/src/networkFlow/README.md`: a Seeded entry section and its four files. The Evidence feature and adapters READMEs were updated with W-20. Appendix E: a 2026-12-04 verification-debt note on AC-628 and AC-623. The closure tracker's status and unit table name the implementation state. Section 14.4 records each completion criterion. | `make lint-markdown`: 127 files, pass. README sweep: none of the 23 files deleted or renamed since `34812175f` is named by a README or a document under `docs/` other than the trackers. The link check found six broken README links, all older than this work and left as they are. `make generate`: pass, tree unchanged. Baseline comparison: section 14.4, item 8 | `20261204T093224Z-p243313` | The six older broken links were reported as a separate task. |
+| 2026-12-04 | SF-3, SF-4, W-17 Notes case | The owner adopted both units of section 5.2 with "Adopt both". Core 01 REQ-01-615 gains the `merge_target_unavailable` paragraph; REQ-01-675 says a `related_note` read lists the Note's outgoing references only, with incoming Note references listed by the record-reference read; REQ-01-712 withholds only the bindings REQ-01-675 presents for that Note. Core 00 §1 gains the "Adopt both" paragraph and the ledger row "Inspector connection clarifications", whose name is added to the "later records" cells of the rows that adopted REQ-01-615 and REQ-01-712. Notes case of W-17: the `related_note` binding in `artifacts/note_associations.go` is outgoing only, so the association read drops incoming items and the record-reference read of a Note lists the Notes that cite it, through the one binding table both reads consult. `NoteAssociationPanel.tsx` drops its incoming `Referenced by` list and the read-only item variant; every listed item can be removed. Tests: the Artifacts resource test reads the cited Note's related-note list as empty and its paging fixture holds the related Notes as outgoing links; the Workbook guards test takes the item reference from the citing Note; the record-reference test lists the citing Note on the cited Note and pages three incoming items; the panel and shell vitest cases use outgoing items, with two catalog titles renamed; the Note browser spec reaches the citing Note through the Referenced by region. The notes README follows. No route, wire shape, registry row or Design text changes. | `make format`, `make generate`: pass. `module.artifacts.linked_notes.note_association_resource`; `module.workbook.integration.note_associations_public_contract` and both record-reference integration rows; `web.workbook.regression.note_associations` and `web.workbook.regression.workbookshell_surfaces_suite_668e482b1e`; `module.workbook.browser.note_associations`: pass, each executed (no cache record). `make lint CHECK=go`, `CHECK=types`, `CHECK=frontend`; `make source-check CHECK=catalog`, `CHECK=generated`, `CHECK=schema`; `make lint-markdown`: pass. `CARTULARY_HARNESS_CACHE_MODE=cold make check`: 388 units, 1,933 rows, no cache read, pass | `20261204T115230Z-p306149`, `20261204T115244Z-p309041`, `20261204T115315Z-p311519`, `20261204T115335Z-p313060`, `20261204T115620Z-p344299` | No visual golden captures a Note inspector, so no golden changes. |
 
 ### 14.3 Handoff notes
 
@@ -1645,10 +1645,6 @@ artifact or run root, and how it relates to the change.
   `record-relationships-mention-chips.png` of
   `module.entities.visual.the_visual_harness_captures_unresolved_mention_a_4b882068c7`
   was settled with W-20 on 2026-12-04 (section 14.2); W-31 no longer owes it.
-- The Notes case of W-17 starts when the owner adopts the SF-4 block of
-  section 5.2: the Artifacts `related_note` read drops incoming items, the
-  Artifacts exclusion patterns drop that pattern, and the Note panel drops its
-  incoming list and its test.
 - The AC-639 browser row rewrites the Evidence query response, because no
   route can persist `quarantined` Evidence over an available file. If a test
   route for that state is ever added, the row should use it instead.
@@ -1694,20 +1690,20 @@ artifact or run root, and how it relates to the change.
 - All criteria of section 13 hold (section 14.4). The final state is
   recorded here and in the closure tracker, and the Appendix E
   verification-debt note was updated. Both trackers are archived on the
-  owner's instruction. Two items stay open after this work: the Notes case of
-  W-17 (SF-4 adoption) and the SF-3 clarification, which is implemented but
-  not adopted; and the `Clear both` confirmation of AC-623, a client change
-  outside Units D to M.
+  owner's instruction. The SF-3 and SF-4 units were adopted on 2026-12-04 and
+  the Notes case of W-17 is done. One item stays open after this work: the
+  `Clear both` confirmation of AC-623, a client change outside Units D to M.
 
 ### 14.4 Completion record
 
 Each statement of section 13, checked on 2026-12-04 after the last source
-change (commit `5b4f5c1c8`).
+change (commit `5b4f5c1c8`), and checked again after the Notes case of W-17,
+the last source change of this work.
 
 | Item | State | Evidence |
 | --- | --- | --- |
-| 1 | True once the Phase 6 commit lands | The commit holds every remaining change under `docs/`; the closure tracker has been tracked since `34812175f`. The staged `docs/handoffs/auth-module-refactor-tracker.md` is unrelated work that D-1 keeps out of this effort. |
-| 2 | True | Section 14.1 has an outcome for D-1 to D-10 and SF-1 to SF-9. |
+| 1 | True once the closing commit lands | The commit holds every remaining change under `docs/`; the closure tracker has been tracked since `34812175f`. The staged `docs/handoffs/auth-module-refactor-tracker.md` is unrelated work that D-1 keeps out of this effort. |
+| 2 | True | Section 14.1 has an outcome for D-1 to D-10 and SF-1 to SF-9; SF-3 and SF-4 are adopted. |
 | 3 | True | `git grep '"inspector_config"' -- contracts/view-schemas` matches no file. The Phase 1 comparisons were identical (W-05 to W-10 in section 14.2). |
 | 4 | True | The Table 7.4.1A-M count check and the registry checks of W-22 and W-23 pass in `make check` `20261204T092408Z-p182977`. |
 | 5 | True | The only match outside generated modules and tests is a comment in `workbookInspectorPresentationModel.ts`. The architecture row `web.workbook.regression.inspector_client_selects_behavior_from_typed_reg_7eab014226` passes in the same check. |
@@ -1715,5 +1711,5 @@ change (commit `5b4f5c1c8`).
 | 7 | True | Every row of section 10.2 names passing rows. AC-623 is recorded as settled with one open clause (section 14.3). |
 | 8 | True | Against the W-03 baseline, the descriptor, owner-fragment, implementation-binding and generated-schema digests are identical. `generator_sources` differs only for `contracts/index.json`, `tools/contractgen/main.go` and `tools/contractgen/validation.go`, which are listed producer sources. The emitted view schemas differ only in `inspector_config` (and `create_inputs` on Evidence), which are the Unit D to L rows. |
 | 9 | True | `git diff 34812175f HEAD -- db/` is empty. D-4 recorded no index. |
-| 10 | True | `make generate` `20261204T093224Z-p243313` leaves the tree unchanged. The source checks (`json_shape_check`, `test_catalog_check`, `source_generated`, `generated_artifact_policy_check`) pass in `make check` `20261204T092408Z-p182977`, which ran after the last source change and read no cache. |
+| 10 | True | `make generate` leaves the tree unchanged (`20261204T093224Z-p243313`, and again after the Notes case). The source checks (`json_shape_check`, `test_catalog_check`, `source_generated`, `generated_artifact_policy_check`) pass in `make check` `20261204T115620Z-p344299`, which ran after the last source change and read no cache, as `20261204T092408Z-p182977` did before it. |
 | 11 | True | `make lint-markdown` passes; the README sweep of W-33 finds no deleted or renamed file. |

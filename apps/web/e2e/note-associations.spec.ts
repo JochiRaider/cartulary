@@ -95,21 +95,30 @@ test("Notes manage existing sources evidence and directional references with ret
   await related
     .getByRole("button", { name: "Related Note", exact: true })
     .click();
-  const incoming = page.getByRole("region", {
-    name: "Referenced by",
-    exact: true,
-  });
-  await expect(
-    incoming.getByRole("button", { name: "Inspected Note" }),
-  ).toBeVisible();
-  await expect(incoming.getByRole("button", { name: /Remove/ })).toHaveCount(0);
   await expect(
     page.getByTestId(workbookNavigationStatusTestId()),
   ).toHaveAttribute("data-navigation-outcome", "succeeded");
   await expect(
     page.getByTestId(workbookInspectorCloseButtonTestId(notesViewSchemaId)),
   ).toBeFocused();
-  await incoming.getByRole("button", { name: "Inspected Note" }).click();
+  // The related-note read lists outgoing references only (Core 01
+  // REQ-01-675); the citing Note is listed by the Referenced by region.
+  await expect(related).toContainText(
+    "No related notes associated with this Note.",
+  );
+  await page
+    .getByRole("button", { name: "Referenced by", exact: true })
+    .click();
+  const incoming = page.getByRole("region", {
+    name: "Referenced by",
+    exact: true,
+  });
+  const citing = incoming.getByRole("button", {
+    name: /^Open and inspect Inspected Note in /u,
+  });
+  await expect(citing).toBeVisible();
+  await expect(incoming.getByRole("button", { name: /Remove/ })).toHaveCount(0);
+  await citing.click();
   await expect(sources).toContainText("Original host source");
   await expect(
     page.getByTestId(workbookNavigationStatusTestId()),

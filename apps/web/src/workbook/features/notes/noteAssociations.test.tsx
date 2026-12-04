@@ -430,7 +430,7 @@ describe("Note association lifetime", () => {
     expect(f.effects.accepted).not.toHaveBeenCalled();
     expect(f.owner.getSnapshot().entries).toEqual([]);
   });
-  it("navigates incoming related Notes without exposing a removal action", async () => {
+  it("lists outgoing related Notes with navigation and removal, and no Referenced by list", async () => {
     const f = fixture(),
       navigate = vi.fn(async () => {});
     f.transport.list.mockResolvedValue({
@@ -445,8 +445,8 @@ describe("Note association lifetime", () => {
             item_ref: "opaque",
             counterpart_record_id: otherId,
             view_schema_id: noteAssociationView,
-            display_label: "Referring Note",
-            direction: "incoming",
+            display_label: "Cited Note",
+            direction: "outgoing",
           },
         ],
       },
@@ -461,12 +461,13 @@ describe("Note association lifetime", () => {
         onNavigateNote={navigate}
       />,
     );
-    await screen.findByRole("button", { name: "Referring Note" });
+    await screen.findByRole("button", { name: "Cited Note" });
+    // Incoming Note references belong to the Referenced by region.
+    expect(screen.queryByRole("region", { name: "Referenced by" })).toBeNull();
     expect(
-      screen.getByRole("region", { name: "Referenced by" }),
+      screen.getByRole("button", { name: "Remove Cited Note" }),
     ).not.toBeNull();
-    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Referring Note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cited Note" }));
     expect(navigate).toHaveBeenCalledWith(otherId);
   });
   it("accepts a public no-op receipt and rejects contradictory mutation versions", async () => {

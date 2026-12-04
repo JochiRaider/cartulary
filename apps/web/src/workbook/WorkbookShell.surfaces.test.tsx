@@ -2948,7 +2948,7 @@ describe("WorkbookShell surface selection", () => {
     expect(window.location.search).not.toContain("view_schema_id=");
   });
 
-  it("admits directional Note navigation through the shell locator before selection and inspection", async () => {
+  it("admits related Note navigation through the shell locator before selection and inspection", async () => {
     const incidentId = "10000000-0000-4000-8000-000000000001";
     const originId = "00000000-0000-4000-8000-000000007001";
     const targetId = "00000000-0000-4000-8000-000000007002";
@@ -2968,7 +2968,7 @@ describe("WorkbookShell surface selection", () => {
     };
     const originalFetch = fetchMock.getMockImplementation();
     if (!originalFetch) throw new Error("Missing shell transport fixture");
-    let held = deferred<Response>();
+    const held = deferred<Response>();
     fetchMock.mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), "http://localhost");
@@ -2984,15 +2984,18 @@ describe("WorkbookShell surface selection", () => {
                 row_version: 1,
                 kind,
                 next_cursor_token: null,
+                // A related-note read lists outgoing references only.
                 items:
                   association[1] === originId && kind === "related_note"
-                    ? ["incoming", "outgoing"].map((direction) => ({
-                        item_ref: direction,
-                        counterpart_record_id: targetId,
-                        view_schema_id: notesViewSchemaId,
-                        display_label: `${direction} Note`,
-                        direction,
-                      }))
+                    ? [
+                        {
+                          item_ref: "outgoing",
+                          counterpart_record_id: targetId,
+                          view_schema_id: notesViewSchemaId,
+                          display_label: "Cited Note",
+                          direction: "outgoing",
+                        },
+                      ]
                     : [],
               },
               meta: {
@@ -3013,72 +3016,64 @@ describe("WorkbookShell surface selection", () => {
     const nav = screen.getByTestId(workbookNavigationStatusTestId());
     const locations = () =>
       fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/locate"));
-    for (const [index, direction] of ["incoming", "outgoing"].entries()) {
-      if (index > 0) held = deferred<Response>();
-      fireEvent.click(
-        screen.getByTestId(rowCellTestId(originId, "note.title")),
-      );
-      fireEvent.click(
-        screen.getByTestId(workbookInspectorToggleTestId(notesViewSchemaId)),
-      );
-      const link = await screen.findByRole("button", {
-        name: `${direction} Note`,
-      });
-      expect(
-        screen.queryByRole("button", { name: "Remove incoming Note" }),
-      ).toBeNull();
-      expect(
-        screen.getByRole("button", { name: "Remove outgoing Note" }),
-      ).toBeTruthy();
-      const queries = () =>
-        fetchMock.mock.calls.filter(([url]) =>
-          String(url).includes(`/views/${notesViewSchemaId}/query`),
-        ).length;
-      const before = queries();
-      fireEvent.click(link);
-      await waitFor(() => expect(locations()).toHaveLength(index + 1));
-      expect(JSON.parse(String(locations()[index]?.[1]?.body))).toMatchObject({
-        record_id: targetId,
-      });
-      expect(
-        screen.getByRole("complementary").getAttribute("data-record-id"),
-      ).toBe(originId);
-      expect(nav.getAttribute("data-navigation-outcome")).toBe("pending");
-      expect(queries()).toBe(before);
-      await act(async () =>
-        held.resolve(
-          successEnvelope({
-            outcome: "located",
-            target_record_id: targetId,
-            incident_id: incidentId,
-            view_schema_id: notesViewSchemaId,
-            rows: [target],
-            window_start_cursor: null,
-          }),
-        ),
-      );
-      await expectRecordIds(notesViewSchemaId, [targetId]);
-      await waitFor(() =>
-        expect(
-          screen.getByRole("complementary").getAttribute("data-record-id"),
-        ).toBe(targetId),
-      );
-      await waitFor(() =>
-        expect(nav.getAttribute("data-navigation-outcome")).toBe("succeeded"),
-      );
+    fireEvent.click(screen.getByTestId(rowCellTestId(originId, "note.title")));
+    fireEvent.click(
+      screen.getByTestId(workbookInspectorToggleTestId(notesViewSchemaId)),
+    );
+    const link = await screen.findByRole("button", {
+      name: "Cited Note",
+    });
+    expect(
+      screen.getByRole("button", { name: "Remove Cited Note" }),
+    ).toBeTruthy();
+    const queries = () =>
+      fetchMock.mock.calls.filter(([url]) =>
+        String(url).includes(`/views/${notesViewSchemaId}/query`),
+      ).length;
+    const before = queries();
+    fireEvent.click(link);
+    await waitFor(() => expect(locations()).toHaveLength(1));
+    expect(JSON.parse(String(locations()[0]?.[1]?.body))).toMatchObject({
+      record_id: targetId,
+    });
+    expect(
+      screen.getByRole("complementary").getAttribute("data-record-id"),
+    ).toBe(originId);
+    expect(nav.getAttribute("data-navigation-outcome")).toBe("pending");
+    expect(queries()).toBe(before);
+    await act(async () =>
+      held.resolve(
+        successEnvelope({
+          outcome: "located",
+          target_record_id: targetId,
+          incident_id: incidentId,
+          view_schema_id: notesViewSchemaId,
+          rows: [target],
+          window_start_cursor: null,
+        }),
+      ),
+    );
+    await expectRecordIds(notesViewSchemaId, [targetId]);
+    await waitFor(() =>
       expect(
         screen.getByRole("complementary").getAttribute("data-record-id"),
-      ).toBe(targetId);
-      expect(
-        screen.getByRole("complementary").contains(document.activeElement),
-      ).toBe(true);
-      fireEvent.click(screen.getByRole("button", { name: "Return" }));
-      await expectRecordIds(notesViewSchemaId, [originId]);
-      await waitFor(() =>
-        expect(nav.getAttribute("data-navigation-outcome")).toBe("succeeded"),
-      );
-      expect(screen.queryByRole("complementary")).toBeNull();
-    }
+      ).toBe(targetId),
+    );
+    await waitFor(() =>
+      expect(nav.getAttribute("data-navigation-outcome")).toBe("succeeded"),
+    );
+    expect(
+      screen.getByRole("complementary").getAttribute("data-record-id"),
+    ).toBe(targetId);
+    expect(
+      screen.getByRole("complementary").contains(document.activeElement),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Return" }));
+    await expectRecordIds(notesViewSchemaId, [originId]);
+    await waitFor(() =>
+      expect(nav.getAttribute("data-navigation-outcome")).toBe("succeeded"),
+    );
+    expect(screen.queryByRole("complementary")).toBeNull();
     expect(
       fetchMock.mock.calls.filter(
         ([url, init]) =>

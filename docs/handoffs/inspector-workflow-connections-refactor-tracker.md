@@ -26,7 +26,7 @@ no column, cell editor, badge or request to grid rendering.
 
 | Unit | Subject | Depends on | State |
 | --- | --- | --- | --- |
-| D | Referenced by: record-reference read and Relationships region | none | Adopted 2026-12-03. Implemented 2026-12-04, except the Notes case, which waits for the owner's adoption of feedback SF-4 of the implementation tracker. |
+| D | Referenced by: record-reference read and Relationships region | none | Adopted 2026-12-03. Implemented 2026-12-04; the Notes case followed the owner's adoption of feedback SF-4 of the implementation tracker the same day. |
 | E | Atomic evidence association | none | Adopted 2026-12-03. Implemented 2026-12-04. |
 | F | Merge candidates independent of the working query | none | Adopted 2026-12-03. No route changes; implemented 2026-12-04. |
 | G | Seeds, coordination matrix and REQ-03-256 | none; reads best with D | Adopted 2026-12-03. Implemented 2026-12-04. |
