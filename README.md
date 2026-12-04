@@ -33,7 +33,7 @@ For example, begin with “Repeated sign-in failures reported for demo-host-01; 
 
 Use a Linux environment with Bash 4.3 or newer, Git, Make, a Go launcher, and a running Docker engine with the Compose plugin. The scripts also use `curl`, `rg` (ripgrep), `tar` with xz support, `flock`, and `setsid`; `ss` enables port diagnostics. Have a TOTP authenticator application ready for first sign-in.
 
-Bootstrap needs network access to download dependencies. It installs the pinned Node.js, pnpm, development tools, and browser-test dependencies. Make selects the pinned Go toolchain. Exact versions live in [the toolchain manifest](tools/toolchain_pins.json); see the [bootstrap guide](docs/guides/cartulary_repository_bootstrap_guide.md) for diagnostics and toolchain recovery.
+Bootstrap needs network access to download dependencies. It installs the pinned Node.js, pnpm, development tools, and browser-test dependencies. Make selects the pinned Go toolchain. Exact versions live in [the toolchain manifest](tools/toolchain_pins.json); `make doctor` diagnoses prerequisites and the effective Go toolchain.
 
 ### Start the development environment
 
@@ -68,7 +68,7 @@ Open **<http://localhost:5173>**. In another terminal, check backend readiness:
 curl -fsS http://127.0.0.1:8080/readyz
 ```
 
-HTTP 200 indicates that the active backend dependencies are ready. Startup logs are in `tmp/dev-stack/server.log` and `tmp/dev-stack/web.log`. If a port is occupied or startup fails, inspect the logs and the bootstrap guide before retrying; do not reset existing data to troubleshoot a fresh setup.
+HTTP 200 indicates that the active backend dependencies are ready. Startup logs are in `tmp/dev-stack/server.log` and `tmp/dev-stack/web.log`. If a port is occupied or startup fails, inspect the logs and `make doctor` output before retrying; do not reset existing data to troubleshoot a fresh setup.
 
 **Keep this environment local.** Its database, object-store credentials, and initial account are development examples, and the database port is published beyond loopback by the development Compose file. Do not expose this configuration on an untrusted network or reuse its credentials for deployment.
 
@@ -94,7 +94,7 @@ To stop, press Ctrl+C in the development terminal, then run `make services-down`
 
 - **Using Cartulary:** The [Incident Coordination Playbook](docs/user_guides/incident_coordination_playbook.md) explains working practices, follow-up, handoffs, and review.
 - **Operating it:** The [MVP deployment guide](deploy/mvp/README.md) covers the on-prem package, configuration, backup, restore verification, and troubleshooting. It is separate from the development setup above and does not claim disconnected-profile conformance.
-- **Contributing:** Start with [repository procedures](AGENTS.md), the [bootstrap guide](docs/guides/cartulary_repository_bootstrap_guide.md), and the [development guide](docs/guides/cartulary-dev-guide.md). Run `make help` to find the maintained command surface.
+- **Contributing:** Start with [repository procedures](AGENTS.md), which link the nested backend, tooling, and test-operations guidance. Run `make help` to find the maintained command surface.
 - **Understanding the design:** Read the [domain vocabulary](docs/domain.md), [design direction](docs/design.md), and [specification entry point](docs/spec/00_document_set_status_and_precedence.md). Specifications describe required behavior and are not a checklist of shipped features.
 
 ## Project status

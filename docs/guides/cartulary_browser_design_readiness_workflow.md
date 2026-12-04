@@ -305,12 +305,12 @@ state. Restart the session to recover the initial scenario.
 
 ### Existing development environments
 
-For iterative development with persistent data, follow the
-[development guide](cartulary-dev-guide.md). `make services-up`, `make db-migrate`, and
-`make dev` retain their separate meanings. Migration uses the selected migration
-DSN; the server uses the selected runtime DSN. Use the same configuration and
-managed-service binding for both. Follow their current task contracts instead of
-copying a credential-bearing example into this guide.
+For iterative development with persistent data, use `make services-up`,
+`make db-migrate`, and `make dev`; they retain their separate meanings.
+Migration uses the selected migration DSN; the server uses the selected runtime
+DSN. Use the same configuration and managed-service binding for both. Follow
+their current task contracts instead of copying a credential-bearing example into
+this guide.
 
 An existing database must meet the current migration-lineage contract. Reset is
 an explicit destructive operation, not a routine readiness prerequisite. The
@@ -460,6 +460,7 @@ surface remains a coverage gap even when its backend passes. Actual readiness
 acceptance is a human decision. Neither a successful helper nor a golden refresh
 establishes that decision automatically.
 
-The [overhaul record](../handoffs/browser-design-readiness-overhaul.md) tracks this
-workflow's implementation, verification and known limits. Consult it for setup
-validation, not as a permanent product-readiness certificate.
+The archived overhaul record (`browser-design-readiness-overhaul.md` in
+[ui-ux-arch.tar](../archive/ui-ux-arch.tar)) records this workflow's
+implementation, verification and known limits. Consult it for setup validation,
+not as a permanent product-readiness certificate.

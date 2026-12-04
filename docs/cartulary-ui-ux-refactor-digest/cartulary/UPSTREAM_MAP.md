@@ -50,7 +50,8 @@ evidence. It required a temporary full checkout because `test_catalog_refresh.py
 and `test_relevance_evaluator.py` depend on repository-root maintenance scripts
 outside the copied subtree. Those scripts remain excluded. This unchanged-source
 localization does not rerun or newly claim that suite or bundled data validation;
-its gates are defined in the [controlling handoff](../../handoffs/ui-ux/ui-ux-refactor-digest-update-handoff.md).
+its gates are defined in the archived `ui-ux-refactor-digest-update-handoff.md`
+handoff in [ui-ux-arch.tar](../../archive/ui-ux-arch.tar).
 
 `meta/source.json` preserves the historical source-refresh consultation paths,
 including their former locations. Those entries are provenance, not current

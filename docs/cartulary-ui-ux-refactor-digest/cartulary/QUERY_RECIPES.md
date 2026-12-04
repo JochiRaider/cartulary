@@ -110,8 +110,9 @@ as semantic controls, icon consistency, contrast, and reduced motion.
 
 The current localization leaves the upstream tree and source provenance unchanged.
 Its gates are protected-source integrity, the two smoke queries, overlay/metadata
-review, manifest reconciliation, and repository documentation finalization in the
-[controlling handoff](../../handoffs/ui-ux/ui-ux-refactor-digest-update-handoff.md).
+review, manifest reconciliation, and repository documentation finalization, as
+recorded in the archived `ui-ux-refactor-digest-update-handoff.md` handoff in
+[ui-ux-arch.tar](../../archive/ui-ux-arch.tar).
 Do not run product suites or add a product dependency on these documents.
 
 The complete 153-test full-checkout suite and bundled data validation were run

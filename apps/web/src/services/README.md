@@ -32,8 +32,7 @@ availability live in [extensions](../extensions/README.md).
 | File | Responsibility |
 | --- | --- |
 | [browserApi.test.ts](browserApi.test.ts) | Tests for browser API base/path helpers and operation-contract public-error decoding. |
-| [clientTransactionId.node.test.ts](clientTransactionId.node.test.ts) | Tests for platform UUID use, secure-random fallback formatting, prefixes, and unavailable-crypto failure. |
-| [clientTransactionIdPolicy.test.ts](clientTransactionIdPolicy.test.ts) | Static policy test excluding counters, clocks, and insecure randomness from browser mutation IDs. |
+| [clientTransactionId.node.test.ts](clientTransactionId.node.test.ts) | Tests that browser mutation IDs use secure entropy rather than clocks or insecure randomness, plus platform UUID use, secure-random fallback formatting, prefixes, and unavailable-crypto failure. |
 | [importClient.test.ts](importClient.test.ts) | Tests exact workbook upload replay, acceptance/resource separation, and selection receipts. |
 | [importTargetContractAdapter.node.test.ts](importTargetContractAdapter.node.test.ts) | Tests for strict Import target contract decoding and generated-protocol alignment. |
 | [networkFlowContractAdapter.node.test.ts](networkFlowContractAdapter.node.test.ts) | Network Flow claimed-profile and compiled-contract-major admission tests. |
