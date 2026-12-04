@@ -87,11 +87,28 @@ async function applyPartyPatchAndWait(
   };
   page.on("request", capturePatchRequest);
   try {
+    let submitTestId = expectation.clickTestId;
+    if (expectation.confirmation) {
+      // Core 04 AC-623: activation opens a confirmation and sends nothing;
+      // the final sentinel below counts any PATCH from activation or Cancel.
+      const trigger = page.getByTestId(expectation.clickTestId);
+      const { cancelTestId, confirmTestId } = expectation.confirmation;
+      if (expectation.confirmation.cancelFirst) {
+        await trigger.click();
+        await expect(page.getByTestId(cancelTestId)).toBeFocused();
+        await page.getByTestId(cancelTestId).click();
+        await expect(page.getByTestId(confirmTestId)).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      }
+      await trigger.click();
+      await expect(page.getByTestId(confirmTestId)).toBeVisible();
+      submitTestId = confirmTestId;
+    }
     const [response] = await Promise.all([
       page.waitForResponse((candidate) =>
         isTargetPatchRequest(candidate.request()),
       ),
-      page.getByTestId(expectation.clickTestId).click(),
+      page.getByTestId(submitTestId).click(),
     ]);
 
     expect(patchRequests).toHaveLength(1);
@@ -122,6 +139,11 @@ async function applyPartyPatchAndWait(
 type PartyPatchExpectation = {
   changes: PartyPatchChange[];
   clickTestId: string;
+  confirmation?: {
+    cancelFirst: boolean;
+    cancelTestId: string;
+    confirmTestId: string;
+  };
   expectedCells: Record<string, unknown>;
   incidentId: string;
   recordId: string;
@@ -395,6 +417,11 @@ test("Party create and link preserve raw text on the workbook surface", async ({
     viewSchemaId: evidenceViewSchemaId,
     recordId: evidence.record_id as string,
     clickTestId: coordinationWorkflowTestId("party-clear-both"),
+    confirmation: {
+      cancelFirst: true,
+      cancelTestId: coordinationWorkflowTestId("party-clear-both-cancel"),
+      confirmTestId: coordinationWorkflowTestId("party-clear-both-confirm"),
+    },
     changes: [
       { field_key: "evidence.source_party_text", value: null },
       { field_key: "evidence.source_party_id", value: null },
@@ -584,6 +611,11 @@ test("Party create and link preserve raw text on the workbook surface", async ({
     viewSchemaId: taskRequestsViewSchemaId,
     recordId: task.record_id as string,
     clickTestId: coordinationWorkflowTestId("party-clear-both"),
+    confirmation: {
+      cancelFirst: false,
+      cancelTestId: coordinationWorkflowTestId("party-clear-both-cancel"),
+      confirmTestId: coordinationWorkflowTestId("party-clear-both-confirm"),
+    },
     changes: [
       { field_key: "task.requester_party_text", value: null },
       { field_key: "task.requester_party_id", value: null },

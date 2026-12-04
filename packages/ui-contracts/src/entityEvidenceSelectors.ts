@@ -44,6 +44,8 @@ export type CoordinationWorkflowSelector =
   | "decision-submit"
   | "decision-target"
   | "party-clear-both"
+  | "party-clear-both-cancel"
+  | "party-clear-both-confirm"
   | "party-clear-link"
   | "party-clear-text"
   | "party-create-from-text"
@@ -95,6 +97,8 @@ const coordinationWorkflowTestIds = Object.freeze({
   "decision-submit": "decision-supersede-submit",
   "decision-target": "decision-supersede-target",
   "party-clear-both": "party-link-clear-both",
+  "party-clear-both-cancel": "party-link-clear-both-cancel",
+  "party-clear-both-confirm": "party-link-clear-both-confirm",
   "party-clear-link": "party-link-clear-link",
   "party-clear-text": "party-link-clear-text",
   "party-create-from-text": "party-link-create-from-text",

@@ -41,3 +41,10 @@ focus to the first enabled candidate or loaded-Party filter; it does not clear a
 saved link or source wording. Link existing party remains the explicit mutation
 boundary. The accumulated-page reader and revision invalidation remain Party-owned.
 Authority concealment applies to both labels and IDs.
+
+`Clear both` is the one mode that asks first: it opens the shared inline
+confirmation below its trigger with focus on Cancel. Cancel or Escape sends
+nothing and returns focus to `Clear both`; Confirm sends one patch clearing
+the pair's two fields and is disabled while the controls are. A saved row
+version remounts the controls and drops an open confirmation. The other four
+modes stay one-step.

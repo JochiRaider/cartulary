@@ -3,13 +3,21 @@ import {
   genericCreateFieldTestId,
 } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
-import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookRecordCandidatePicker } from "../../components/WorkbookRecordCandidatePicker";
 import { workbookReferenceIdentityStyle } from "../../components/workbookFormStyles";
 import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
 import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
+import { WorkbookInspectorConfirmation } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { extractEmailFromPartyText } from "../../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { buildGenericCreateRequest } from "../generic/genericCreateRequestBuilder";
@@ -50,8 +58,10 @@ export function PartyLinkControls({
   const formId = useId();
   const candidates = usePartyCandidates(reader, scopeKey, candidateRevision);
   const createTrigger = useRef<HTMLButtonElement>(null),
+    clearBothTrigger = useRef<HTMLButtonElement>(null),
     form = useRef<HTMLFormElement>(null),
     restoreCreateFocus = useRef(false);
+  const [confirmingClearBoth, setConfirmingClearBoth] = useState(false);
   const [selection, setSelection] = useState({
     recordId: "",
     revision: candidateRevision,
@@ -87,6 +97,12 @@ export function PartyLinkControls({
     restoreCreateFocus.current = true;
     setCreating(false);
   };
+  // The trigger stays mounted beside its confirmation, so focus returns to
+  // it before the confirmation closes.
+  const closeClearBoth = () => {
+    clearBothTrigger.current?.focus({ preventScroll: true });
+    setConfirmingClearBoth(false);
+  };
   const { text, reference } = partyValues(row, pair);
   const [draft, setDraft] = useState(() => partyCreateDraft(text));
   const [includeEmail, setIncludeEmail] = useState(false);
@@ -103,10 +119,11 @@ export function PartyLinkControls({
     label: string,
     unavailable: boolean,
     action: () => void,
+    trigger?: RefObject<HTMLButtonElement | null>,
   ) => (
     <WorkbookInspectorActionButton
       tone="secondary"
-      ref={id === "party-create-from-text" ? createTrigger : undefined}
+      ref={trigger}
       data-testid={coordinationWorkflowTestId(id)}
       disabled={disabled || unavailable}
       onClick={action}
@@ -175,6 +192,7 @@ export function PartyLinkControls({
           setIncludeEmail(false);
           setCreating(true);
         },
+        createTrigger,
       )}
       {creating ? (
         <form
@@ -368,9 +386,32 @@ export function PartyLinkControls({
       {button("party-clear-text", "Clear party text", !text, () =>
         onPatch("clear_text"),
       )}
-      {button("party-clear-both", "Clear both", !text && !reference, () =>
-        onPatch("clear_both"),
+      {button(
+        "party-clear-both",
+        "Clear both",
+        !text && !reference,
+        () => setConfirmingClearBoth(true),
+        clearBothTrigger,
       )}
+      {confirmingClearBoth ? (
+        // Core 04 AC-623: only this mode asks first; the other four stay
+        // one-step. A saved row version remounts these controls and drops
+        // an open confirmation, so it never confirms values it did not show.
+        <WorkbookInspectorConfirmation
+          operation="Clear both"
+          subject={`${pair.label} Party source wording and link`}
+          destructive
+          confirmLabel="Confirm clear both"
+          confirmDisabled={disabled || (!text && !reference)}
+          cancelTestId={coordinationWorkflowTestId("party-clear-both-cancel")}
+          confirmTestId={coordinationWorkflowTestId("party-clear-both-confirm")}
+          onCancel={closeClearBoth}
+          onConfirm={() => {
+            closeClearBoth();
+            onPatch("clear_both");
+          }}
+        />
+      ) : null}
     </section>
   );
 }

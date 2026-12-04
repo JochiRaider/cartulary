@@ -238,6 +238,8 @@ re-run with Unit F and passes. AC-623 is covered except for one clause:
 criterion requires, and no row tests that confirmation. The covering rows and
 the open clause are recorded in sections 10.2 and 14.3 of the implementation
 tracker, `inspector-workflow-implementation-tracker.md`.
+Later on 2026-12-04 `Clear both` gained its explicit confirmation, tested by
+the same rows, and AC-623 is covered.
 Bundle import already preserves record identifiers under AC-165, which
 answers the second half of the earlier tracker's open question.
 
