@@ -236,14 +236,18 @@ As of 2026-12-04, when the implementation of Units D to M closed: AC-628 was
 re-run with Unit F and passes. AC-623 is covered except for one clause:
 `Clear both` is sent on activation without the explicit confirmation the
 criterion requires, and no row tests that confirmation. The covering rows and
-the open clause are recorded in sections 10.2 and 14.3 of
-`docs/handoffs/inspector-workflow-implementation-tracker.md`.
+the open clause are recorded in sections 10.2 and 14.3 of the implementation
+tracker, `inspector-workflow-implementation-tracker.md`.
 Bundle import already preserves record identifiers under AC-165, which
 answers the second half of the earlier tracker's open question.
 
 The work tracker for Units A to C, with the key ledger, decisions, phases, and
-follow-ons, is archived in `docs/archive/archive-3.tar`. The tracker for Units
-D to M is `docs/handoffs/inspector-workflow-connections-refactor-tracker.md`.
+follow-ons, is archived in `docs/archive/archive-3.tar`. The two trackers for
+Units D to M were archived there on 2026-12-04:
+`inspector-workflow-connections-refactor-tracker.md` records how the text was
+drafted and adopted, and `inspector-workflow-implementation-tracker.md`
+records the implementation, its decisions D-1 to D-10 and feedback SF-1 to
+SF-9, which Core 00 cites under its earlier path in `docs/handoffs/`.
 The earlier draft under `docs/handoffs/ui-ux/` was superseded by the adopted
 text in the Core documents and has been removed; its findings are the gap
 register of the archived tracker.
