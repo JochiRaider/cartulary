@@ -18,7 +18,7 @@ func TestQuarantineLifecycleService_Integration(t *testing.T) {
 	actor := authstoretest.SeedActor(t, harness, authstoretest.ActorAttributes{Email: "evidence-quarantine@example.test", DisplayName: "Evidence Quarantine"})
 	incident := createTestIncident(t, harness, actor, "txn-evidence-quarantine-incident", "IR-EVIDENCE-QUARANTINE", "Evidence quarantine")
 
-	recordID := seedEvidenceAttachmentRecord(t, harness, incident.ID, actor.ID, "available")
+	recordID := seedEvidenceAttachmentRecord(t, harness, incident.ID, actor.ID, "received")
 	blobID := seedBlob(t, harness, incident.ID, actor.ID, "available", BlobOptions{
 		ByteSize:            4,
 		ObservedSize:        ptrInt64(4),
@@ -29,6 +29,9 @@ func TestQuarantineLifecycleService_Integration(t *testing.T) {
 	if _, err := service.AttachBlob(context.Background(), actor, recordID, request, attachBlobRequestHash(request), "req-evidence-quarantine-attach", time.Now().UTC()); err != nil {
 		t.Fatalf("attach available blob: %v", err)
 	}
+	// Available over the attached available Blob satisfies REQ-02-190; the
+	// record was seeded received so no committed state lacked that Blob.
+	updateEvidenceLifecycleInStore(t, harness, recordID, "available")
 	before := DurableAttachCounts(t, harness, recordID)
 
 	if _, err := service.QuarantineBlob(context.Background(), actor.ID, blobID, "unsupported_trigger", "req-evidence-quarantine-invalid", time.Now().UTC()); !errors.Is(err, errIllegalBlobTransition) {

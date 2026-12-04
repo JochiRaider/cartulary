@@ -63,35 +63,35 @@ DELETE FROM incident_memberships
 	scenarios := []struct {
 		name       string
 		reasonCode string
-		mutate     func(recordID uuid.UUID, objectBlobID uuid.UUID)
+		mutate     func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID)
 	}{
-		{name: "blob detach", reasonCode: "no_visible_blob", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
-			updateEvidenceBlobLink(t, harness, recordID, nil)
+		{name: "blob detach", reasonCode: "no_visible_blob", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
+			degradeAvailableBlob(t, harness, activeIncidentID, recordID, func() { updateEvidenceBlobLink(t, harness, recordID, nil) })
 		}},
-		{name: "blob replacement", reasonCode: "evidence_inconsistent", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
+		{name: "blob replacement", reasonCode: "evidence_inconsistent", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
 			replacementID := linkSeededBlob(t, harness, activeIncidentID, activeAdminID, recordID, "available", "available", "evidence_lifecycle/i-03/replacement-"+recordID.String())
 			updateEvidenceBlobLink(t, harness, recordID, &replacementID)
 		}},
-		{name: "evidence delete", reasonCode: "evidence_inconsistent", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
+		{name: "evidence delete", reasonCode: "evidence_inconsistent", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
 			updateRecordDeletedState(t, harness, recordID, true)
 		}},
-		{name: "evidence restore", reasonCode: "evidence_inconsistent", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
+		{name: "evidence restore", reasonCode: "evidence_inconsistent", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
 			updateRecordDeletedState(t, harness, recordID, true)
 			updateRecordDeletedState(t, harness, recordID, false)
 		}},
-		{name: "quarantine", reasonCode: "evidence_quarantined", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
-			blobfixture.Move(t, harness.Pool, objectBlobID, "quarantined")
+		{name: "quarantine", reasonCode: "evidence_quarantined", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
+			degradeAvailableBlob(t, harness, activeIncidentID, recordID, func() { blobfixture.Move(t, harness.Pool, objectBlobID, "quarantined") })
 		}},
-		{name: "pending transition", reasonCode: "blob_pending", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
-			blobfixture.Move(t, harness.Pool, objectBlobID, "pending")
+		{name: "pending transition", reasonCode: "blob_pending", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
+			degradeAvailableBlob(t, harness, activeIncidentID, recordID, func() { blobfixture.Move(t, harness.Pool, objectBlobID, "pending") })
 		}},
-		{name: "failed transition", reasonCode: "blob_failed", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
-			blobfixture.Move(t, harness.Pool, objectBlobID, "failed")
+		{name: "failed transition", reasonCode: "blob_failed", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
+			degradeAvailableBlob(t, harness, activeIncidentID, recordID, func() { blobfixture.Move(t, harness.Pool, objectBlobID, "failed") })
 		}},
-		{name: "object missing", reasonCode: "blob_missing", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
+		{name: "object missing", reasonCode: "blob_missing", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
 			deleteBlobObject(t, harness, blobStorageKey(t, harness, objectBlobID))
 		}},
-		{name: "metadata mismatch", reasonCode: "evidence_inconsistent", mutate: func(recordID uuid.UUID, objectBlobID uuid.UUID) {
+		{name: "metadata mismatch", reasonCode: "evidence_inconsistent", mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
 			updateBlobObservedMetadata(t, harness, objectBlobID, int64(999), "text/plain", "")
 		}},
 	}
@@ -104,7 +104,7 @@ DELETE FROM incident_memberships
 				attachData := attachUploadedBlobWithMetadata(t, harness, activeLogin, activeIncidentID, recordID, []byte("evidence_lifecycle invalidation"), "invalidate.txt", "text/plain", "txn-"+recordID.String()+"-blob", "txn-"+recordID.String()+"-attach")
 				objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 				handle := issueEvidenceHandle(t, harness, activeLogin, recordID, endpoint)
-				scenario.mutate(recordID, objectBlobID)
+				scenario.mutate(t, recordID, objectBlobID)
 				requireEvidenceAccessUnavailableReason(t,
 					httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+handle["href"].(string), nil, httptestx.WithCookies(activeLogin.Session)),
 					scenario.reasonCode,

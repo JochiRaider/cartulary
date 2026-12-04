@@ -14,6 +14,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
+	"github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/lifecyclecontract"
@@ -203,8 +204,9 @@ func TestEvidenceInconsistentBridgeFailsClosedUntilCorrected_Unit(t *testing.T) 
 	}`)
 	recordID := mustRowID(t, created.Row)
 	// Persist available with no linked Blob: a bridge contradiction that no
-	// legal mutation can produce.
-	if _, err := harness.DB.Exec(context.Background(), "UPDATE evidence SET lifecycle_state = 'available' WHERE record_id = $1", recordID); err != nil {
+	// legal mutation can produce, written by the custody fault function
+	// (Testing Harness §12.2.10).
+	if _, err := harnesscontrol.SetCustodyFault(context.Background(), harness.DB, workbooksupport.EvidenceProjectionRows(harness.DB), incident.ID, recordID, "available"); err != nil {
 		t.Fatal(err)
 	}
 	requireIllegalLifecyclePatch(t, evidenceOwner, actor, recordID, `{

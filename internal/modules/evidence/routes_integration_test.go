@@ -205,6 +205,18 @@ func setCustodyFault(t *testing.T, harness *appsupport.ServerHarness, incidentID
 	return result
 }
 
+// degradeAvailableBlob runs change, which unlinks the available record's Blob
+// or moves it out of the available upload state, while the record holds the
+// consistent received state, then restores available through the custody
+// fault function: under Testing Harness §12.2.10 no other test write persists
+// available over such a Blob.
+func degradeAvailableBlob(t *testing.T, harness *appsupport.ServerHarness, incidentID uuid.UUID, recordID uuid.UUID, change func()) {
+	t.Helper()
+	updateEvidenceLifecycle(t, harness, recordID, "received")
+	change()
+	setCustodyFault(t, harness, incidentID, recordID, "available")
+}
+
 func deleteBlobObject(t *testing.T, harness *appsupport.ServerHarness, storageKey string) {
 	t.Helper()
 	if err := harness.ObjectStore.DeleteObject(context.Background(), storageKey); err != nil {

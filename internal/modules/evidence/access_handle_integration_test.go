@@ -275,21 +275,21 @@ func TestEvidenceHandleRedemptionReportsRegisteredUnavailableReasons(t *testing.
 			name:       "detached blob",
 			reasonCode: "no_visible_blob",
 			mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
-				updateEvidenceBlobLink(t, harness, recordID, nil)
+				degradeAvailableBlob(t, harness, incidentID, recordID, func() { updateEvidenceBlobLink(t, harness, recordID, nil) })
 			},
 		},
 		{
 			name:       "pending blob",
 			reasonCode: "blob_pending",
 			mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
-				blobfixture.Move(t, harness.Pool, objectBlobID, "pending")
+				degradeAvailableBlob(t, harness, incidentID, recordID, func() { blobfixture.Move(t, harness.Pool, objectBlobID, "pending") })
 			},
 		},
 		{
 			name:       "failed blob",
 			reasonCode: "blob_failed",
 			mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
-				blobfixture.Move(t, harness.Pool, objectBlobID, "failed")
+				degradeAvailableBlob(t, harness, incidentID, recordID, func() { blobfixture.Move(t, harness.Pool, objectBlobID, "failed") })
 			},
 		},
 		{
@@ -303,7 +303,7 @@ func TestEvidenceHandleRedemptionReportsRegisteredUnavailableReasons(t *testing.
 			name:       "quarantined blob",
 			reasonCode: "evidence_quarantined",
 			mutate: func(t *testing.T, recordID uuid.UUID, objectBlobID uuid.UUID) {
-				blobfixture.Move(t, harness.Pool, objectBlobID, "quarantined")
+				degradeAvailableBlob(t, harness, incidentID, recordID, func() { blobfixture.Move(t, harness.Pool, objectBlobID, "quarantined") })
 			},
 		},
 		{

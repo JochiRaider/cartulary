@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -17,14 +18,14 @@ func TestHandleRedemptionRechecksCurrentState_Unit(t *testing.T) {
 	actor := authstoretest.SeedActor(t, harness, authstoretest.ActorAttributes{Email: "evidence_lifecycle-handle-current@example.test", DisplayName: "EvidenceLifecycle Handle Current"})
 	incident := createTestIncident(t, harness, actor, "txn-evidence_lifecycle-handle-current-incident", "IR-P5-HANDLE-CURRENT", "Evidence handle current state")
 
-	unsupportedRecordID := seedEvidenceAttachmentRecord(t, harness, incident.ID, actor.ID, "available")
+	unsupportedRecordID := seedEvidenceAttachmentRecord(t, harness, incident.ID, actor.ID, "received")
 	unsupportedBlobID := seedBlob(t, harness, incident.ID, actor.ID, "available", BlobOptions{
 		ByteSize:            11,
 		ObservedSize:        ptrInt64(11),
 		ObservedContentType: ptrString("audio/wav"),
 		ObservedSHA:         ptrString(strings.Repeat("a", 64)),
 	})
-	linkEvidenceBlobInStore(t, harness, unsupportedRecordID, unsupportedBlobID)
+	linkEvidenceBlobInStore(t, harness, incident.ID, unsupportedRecordID, unsupportedBlobID)
 	unsupportedAccess, err := store.LoadEvidenceAccess(context.Background(), unsupportedRecordID)
 	if err != nil {
 		t.Fatalf("load unsupported preview access: %v", err)
@@ -43,17 +44,17 @@ func TestHandleRedemptionRechecksCurrentState_Unit(t *testing.T) {
 	}{
 		{name: "pending blob", reasonCode: "blob_pending", arrange: func(recordID uuid.UUID) handleRecord {
 			blobID := seedBlob(t, harness, incident.ID, actor.ID, "pending", BlobOptions{ByteSize: 11})
-			linkEvidenceBlobInStore(t, harness, recordID, blobID)
+			linkEvidenceBlobInStore(t, harness, incident.ID, recordID, blobID)
 			return currentStoreHandle(t, store, recordID, "preview")
 		}},
 		{name: "failed blob", reasonCode: "blob_failed", arrange: func(recordID uuid.UUID) handleRecord {
 			blobID := seedBlob(t, harness, incident.ID, actor.ID, "failed", BlobOptions{ByteSize: 11})
-			linkEvidenceBlobInStore(t, harness, recordID, blobID)
+			linkEvidenceBlobInStore(t, harness, incident.ID, recordID, blobID)
 			return currentStoreHandle(t, store, recordID, "preview")
 		}},
 		{name: "quarantined", reasonCode: "evidence_quarantined", arrange: func(recordID uuid.UUID) handleRecord {
 			blobID := seedBlob(t, harness, incident.ID, actor.ID, "quarantined", BlobOptions{ByteSize: 11})
-			linkEvidenceBlobInStore(t, harness, recordID, blobID)
+			linkEvidenceBlobInStore(t, harness, incident.ID, recordID, blobID)
 			return currentStoreHandle(t, store, recordID, "preview")
 		}},
 		{name: "inconsistent", reasonCode: "evidence_inconsistent", arrange: func(recordID uuid.UUID) handleRecord {
@@ -63,7 +64,7 @@ func TestHandleRedemptionRechecksCurrentState_Unit(t *testing.T) {
 				ObservedContentType: ptrString("text/plain"),
 				ObservedSHA:         ptrString(strings.Repeat("b", 64)),
 			})
-			linkEvidenceBlobInStore(t, harness, recordID, blobID)
+			linkEvidenceBlobInStore(t, harness, incident.ID, recordID, blobID)
 			updateEvidenceLifecycleInStore(t, harness, recordID, "received")
 			return currentStoreHandle(t, store, recordID, "preview")
 		}},
@@ -74,7 +75,7 @@ func TestHandleRedemptionRechecksCurrentState_Unit(t *testing.T) {
 				ObservedContentType: ptrString("text/plain"),
 				ObservedSHA:         ptrString(strings.Repeat("c", 64)),
 			})
-			linkEvidenceBlobInStore(t, harness, recordID, blobID)
+			linkEvidenceBlobInStore(t, harness, incident.ID, recordID, blobID)
 			handle := currentStoreHandle(t, store, recordID, "preview")
 			incrementRecordVersionInStore(t, harness, recordID)
 			return handle
@@ -82,7 +83,7 @@ func TestHandleRedemptionRechecksCurrentState_Unit(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			recordID := seedEvidenceAttachmentRecord(t, harness, incident.ID, actor.ID, "available")
+			recordID := seedEvidenceAttachmentRecord(t, harness, incident.ID, actor.ID, "received")
 			handle := scenario.arrange(recordID)
 			reason, err := store.CheckHandleAccess(context.Background(), handle)
 			if err != nil {
@@ -95,17 +96,40 @@ func TestHandleRedemptionRechecksCurrentState_Unit(t *testing.T) {
 	}
 }
 
-func linkEvidenceBlobInStore(t testing.TB, db dbport.DB, recordID uuid.UUID, blobID uuid.UUID) {
+// linkEvidenceBlobInStore links blobID to the record and makes the record
+// available. Over a Blob that is not available that state violates
+// REQ-02-190, so the custody fault function writes it (Testing Harness
+// §12.2.10); otherwise a plain update does.
+func linkEvidenceBlobInStore(t testing.TB, db dbport.DB, incidentID uuid.UUID, recordID uuid.UUID, blobID uuid.UUID) {
 	t.Helper()
-	if _, err := db.Exec(context.Background(), `
+	var uploadState string
+	if err := db.QueryRow(context.Background(), `
 UPDATE evidence
    SET object_blob_id = $2,
-       lifecycle_state = 'available',
        upload_state = (SELECT upload_state FROM object_blobs WHERE object_blob_id = $2),
        updated_at = now()
  WHERE record_id = $1
-`, recordID, blobID); err != nil {
+RETURNING upload_state
+`, recordID, blobID).Scan(&uploadState); err != nil {
 		t.Fatalf("link evidence blob in store: %v", err)
+	}
+	if harnesscontrol.IsCustodyFault("available", &uploadState) {
+		setCustodyFaultInStore(t, db, incidentID, recordID, "available")
+		return
+	}
+	updateEvidenceLifecycleInStore(t, db, recordID, "available")
+}
+
+// setCustodyFaultInStore persists lifecycleState, which violates REQ-02-190
+// over the record's current Blob, through the custody fault function.
+func setCustodyFaultInStore(t testing.TB, db dbport.DB, incidentID uuid.UUID, recordID uuid.UUID, lifecycleState string) {
+	t.Helper()
+	projectionContribution, err := NewProjectionContribution()
+	if err != nil {
+		t.Fatalf("compose Evidence projection contribution: %v", err)
+	}
+	if _, err := harnesscontrol.SetCustodyFault(context.Background(), db, testEvidenceProjectionRows{source: projectionContribution.Source()}, incidentID, recordID, lifecycleState); err != nil {
+		t.Fatalf("set custody fault %s: %v", lifecycleState, err)
 	}
 }
 

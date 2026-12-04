@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/timelineassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	timelineadmission "github.com/JochiRaider/cartulary/internal/modules/timeline/admission"
@@ -275,10 +276,13 @@ func TestLinkTagProjectionHistoryQuery_Integration(t *testing.T) {
 	recordID := mustUUID(t, row["record_id"].(string))
 	evidenceID := uuid.New()
 	envelopetest.SeedRecordEnvelope(t, harness.DB, incidentID, actorID, evidenceID, "evidence")
+	// Available Evidence counts toward timeline.evidence_count; REQ-02-190
+	// lets it be available only over an available Blob.
+	evidenceBlobID := blobfixture.Seed(t, harness.Pool, blobfixture.Spec{IncidentID: incidentID, CreatedByUserID: actorID, State: blobfixture.Available, ByteSize: 3})
 	if _, err := harness.DB.Exec(`
-INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state)
-VALUES ($1, $2, 'saved_view_query evidence', 'available', 'available')
-`, evidenceID, incidentID); err != nil {
+INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, object_blob_id)
+VALUES ($1, $2, 'saved_view_query evidence', 'available', 'available', $3)
+`, evidenceID, incidentID, evidenceBlobID); err != nil {
 		t.Fatalf("seed evidence: %v", err)
 	}
 

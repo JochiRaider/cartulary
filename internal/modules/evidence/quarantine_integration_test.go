@@ -31,19 +31,22 @@ func TestQuarantineBoundaryPreservesTwoStepAttach_Integration(t *testing.T) {
 		objectBlobID := storesupport.MustUUID(t, attachData["object_blob_id"].(string))
 		preview := issueEvidenceHandle(t, harness, login, recordID, "preview-handle")
 		download := issueEvidenceHandle(t, harness, login, recordID, "download-handle")
+		// One statement moves the Blob and its available Evidence together, so
+		// no committed state holds available over a quarantined Blob (REQ-02-190;
+		// Testing Harness §12.2.10).
 		if _, err := harness.DB.ExecContext(context.Background(), `
+WITH quarantined_blob AS (
 UPDATE object_blobs
    SET upload_state = 'quarantined', updated_at = now()
  WHERE object_blob_id = $1
-`, objectBlobID); err != nil {
-			t.Fatalf("seed quarantined blob state: %v", err)
-		}
-		if _, err := harness.DB.ExecContext(context.Background(), `
+RETURNING object_blob_id
+)
 UPDATE evidence
    SET lifecycle_state = 'quarantined', upload_state = 'quarantined', updated_at = now()
- WHERE record_id = $1
-`, recordID); err != nil {
-			t.Fatalf("seed quarantined evidence state: %v", err)
+ WHERE record_id = $2
+   AND object_blob_id IN (SELECT object_blob_id FROM quarantined_blob)
+`, objectBlobID, recordID); err != nil {
+			t.Fatalf("seed quarantined blob and evidence state: %v", err)
 		}
 		requireEvidenceStates(t, harness, recordID, "quarantined", "quarantined")
 		for _, handle := range []map[string]any{preview, download} {
