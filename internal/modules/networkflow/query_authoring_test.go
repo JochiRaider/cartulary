@@ -73,11 +73,11 @@ func assertPaginatedLimitAdmission(t *testing.T) {
 		name, body string
 		decode     func(string, EffectiveLimits) (int, *semanticFailure)
 	}{
-		{"table", `{"schema_id":"cartulary.network_flow.table_query_request.v2"}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
+		{"table", `{"schema_id":"cartulary.network_flow.table_query_request.v3"}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
 			r, f := decodeAcceptedRowQueryRequest(strings.NewReader(body), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 			return r.Limit, f
 		}},
-		{"rows", `{"schema_id":"cartulary.network_flow.rows_query_request.v2","table_scope":{"mode":"all_active_tables"}}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
+		{"rows", `{"schema_id":"cartulary.network_flow.rows_query_request.v3","table_scope":{"mode":"all_active_tables"}}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
 			r, f := decodeAcceptedRowQueryRequest(strings.NewReader(body), schemaRowsQueryRequest, schemaRowsQueryContinuation, limits)
 			return r.Limit, f
 		}},

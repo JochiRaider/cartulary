@@ -36,7 +36,7 @@
       "const": "network_flow_activity"
     },
     "contract_major": {
-      "const": 10
+      "const": 11
     },
     "admission_algorithm_id": {
       "const": "network_flow_route_admission_v1"

@@ -1,7 +1,7 @@
 {
   "schema_id": "cartulary.network_flow_route_contracts.v1",
   "profile_id": "network_flow_activity",
-  "contract_major": 10,
+  "contract_major": 11,
   "route_root": "/api/v1/incidents/{incident_id}/network-flow",
   "path_parameters": {
     "graph_view_id": {
@@ -218,9 +218,9 @@
           "sessionCookie"
         ]
       ],
-      "request_schema_id": "cartulary.network_flow.table_query_request.v2",
-      "continuation_schema_id": "cartulary.network_flow.table_query_continuation.v2",
-      "success_schema_id": "cartulary.network_flow.table_query_result.v3",
+      "request_schema_id": "cartulary.network_flow.table_query_request.v3",
+      "continuation_schema_id": "cartulary.network_flow.table_query_continuation.v3",
+      "success_schema_id": "cartulary.network_flow.table_query_result.v4",
       "success_http_statuses": [
         200
       ],
@@ -271,9 +271,9 @@
           "sessionCookie"
         ]
       ],
-      "request_schema_id": "cartulary.network_flow.rows_query_request.v2",
-      "continuation_schema_id": "cartulary.network_flow.rows_query_continuation.v2",
-      "success_schema_id": "cartulary.network_flow.rows_query_result.v3",
+      "request_schema_id": "cartulary.network_flow.rows_query_request.v3",
+      "continuation_schema_id": "cartulary.network_flow.rows_query_continuation.v3",
+      "success_schema_id": "cartulary.network_flow.rows_query_result.v4",
       "success_http_statuses": [
         200
       ],

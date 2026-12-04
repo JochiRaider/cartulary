@@ -2155,8 +2155,8 @@ func waitForNetworkFlowJob(t testing.TB, serverURL string, login authcookietest.
 }
 
 const (
-	schemaTableQueryRequestForTest      = "cartulary.network_flow.table_query_request.v2"
-	schemaTableQueryContinuationForTest = "cartulary.network_flow.table_query_continuation.v2"
+	schemaTableQueryRequestForTest      = "cartulary.network_flow.table_query_request.v3"
+	schemaTableQueryContinuationForTest = "cartulary.network_flow.table_query_continuation.v3"
 )
 
 func claimedNetworkFlowServerForRouteTest(

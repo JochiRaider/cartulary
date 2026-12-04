@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.test.evidence_custody_fault.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "lifecycle_state"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.test.evidence_custody_fault.v1"
+    },
+    "lifecycle_state": {
+      "type": "string",
+      "enum": [
+        "available",
+        "quarantined",
+        "released"
+      ]
+    }
+  }
+}

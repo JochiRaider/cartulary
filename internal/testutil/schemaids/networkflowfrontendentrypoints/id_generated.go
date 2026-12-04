@@ -4,4 +4,4 @@
 package networkflowfrontendentrypoints
 
 // ID is the schema's current ID.
-const ID = "cartulary.network_flow_frontend_entrypoints.v10"
+const ID = "cartulary.network_flow_frontend_entrypoints.v11"

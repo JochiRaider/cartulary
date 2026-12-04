@@ -199,8 +199,13 @@ function renderMakeRecipe(recipe, manifest) {
       renderCommandEntryCall(recipe, entry)];
   }
   // Documentation maintenance runs the installed linter directly, outside the
-  // harness's preparation, input hashing and retained evidence.
-  if (recipe.target === "lint-markdown") return [`${recipe.target}:`, `\t$(Q)$(RUN_ADMITTED) ${recipe.command.join(" ")}`];
+  // harness's preparation, input hashing and retained evidence. The declared
+  // documentation checker is a second recipe line, so it runs only when the
+  // linter succeeds and nothing else invokes it.
+  if (recipe.target === "lint-markdown") {
+    const checker = recipe.script === undefined ? [] : [`\t$(Q)$(RUN_ADMITTED) "$(NODE_BIN)" ${[recipe.script, ...(recipe.args ?? [])].join(" ")}`];
+    return [`${recipe.target}:`, `\t$(Q)$(RUN_ADMITTED) ${recipe.command.join(" ")}`, ...checker];
+  }
   if (recipe.type === "print_help") {
     if (!entry.input_contract?.inputs.some((input) => input.name === "JSON")) throw new Error("help must declare its JSON selector");
     return [`${recipe.target}:`, renderUndeclaredInputGuard(recipe.target, entry, manifest), ...renderBootstrapSelectorAdmission(entry),

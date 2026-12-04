@@ -312,6 +312,36 @@ gains AC-542, one of the fourteen held pairs. "Yes adopt the text" adds the
 their statements. Identifiers are unchanged, and no document version
 changes.
 
+The maintainer's 2026-12-04 answer "Yes, adopt C3 to C7" adopts companions
+C-3 to C-7 of `docs/handoffs/closure-follow-on-companion-drafts.md`, with the
+recommended answers to its questions Q-1 to Q-4. Network Flow 11.0.0
+(contract major 11, state 7 unchanged) adds the sort token
+`network_flow_table_order`, so that seeded groups follow workspace order, and
+corrects ten schema identifiers that lagged the contracts. Extensions 0.14.11
+names that major and gains five trailer pairs. The §4.2 profile table, Core 01
+REQ-01-267A, and Core 04 AC-370, AC-568 and the complete incident portability
+amendment follow the major; Core 03 REQ-03-011A selects it by reference and
+does not change. A destination at major 11 rejects Network Flow members
+exported at major 10 before publication (Q-1). The two Network Flow pairs of
+the held fourteen are retired, because the Network Flow document carries no
+requirement trailers (Q-2). The Testing Harness gains the Evidence custody
+fault fixture route in TH-HARNESS-REQ-450, a new §12.2.10 and
+TH-HARNESS-AC-008. Implementation is downstream work and separate from this
+adoption.
+
+The maintainer's further 2026-12-04 answer "All four" adopts companions C-7a,
+C-7b, C-6a and C-4a of the same file. Testing Harness §12.2.10: the custody
+fault also refreshes the record's Evidence grid projection row in the same
+transaction, as product writes do (C-7a); no other test persists a state
+that violates REQ-02-190 below the product boundaries, and the fixture admits
+every such state for the record's current blob (C-7b). Network Flow 11.0.1,
+an editorial patch, restates `target_table_schema_id` as the persisted
+mapping target `cartulary.network_flow_table.v2` in three table rows, and the
+§4.2 profile table, NF-REQ-181 and Extensions EXT-REQ-170 name that version
+(C-6a). Extensions EXT-AC-064 no longer names a Network Flow major (C-4a);
+Extensions stays at 0.14.11. Contract majors, states, identifiers and wire
+behavior are unchanged.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -348,7 +378,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | VERIS reference pack v2 | 2026-11-07 | Native VERIS amendment | RP-REQ-270 through RP-REQ-274. | Generic reference packs and independence |
 | Reference Pack temporary-resource completion | 2026-11-07 | Cleanup clarification | RP-REQ-094, RP-REQ-098, RP-REQ-238 and RP-REQ-239. | None |
 | Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | None |
-| Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | Inspector connection closure, Unit K, for the Network Flow document version within major 10 |
+| Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | Inspector connection closure, Unit K, for the Network Flow document version within major 10; Closure follow-on Network Flow major 11, for the Network Flow major and document version |
 | Links remediation | 2026-11-09 | Core 02 REQ-02-066 clarification | The record is the last paragraph of §1 above this ledger. | None |
 | Linux reference profile | 2026-11-25 | Package qualification target | Core 04 §1.3 and Testing Harness §§13.7–14, as summarised in §1 above. | None |
 | Inspector connection amendments | 2026-12-02 | Units A, B and C adopted together | Core 00 REQ-00-078 and REQ-00-079; Core 01 REQ-01-615, REQ-01-615a, REQ-01-617, REQ-01-709, REQ-01-710, REQ-01-711 and §7.4.1A; Core 02 REQ-02-272; Core 03 REQ-03-319 through REQ-03-323; Core 04 REQ-04-127a, REQ-04-171 and AC-619 through AC-628; Design 0.7.0 §12.7A. The record is the paragraph of §1 above this ledger. | Inspector connection corrections; Inspector connection closure; Inspector connection closure, Units G and H; Inspector connection closure, Units I and L, for the REQ-03-323 trailer; Inspector connection closure, Unit J, for REQ-00-079, REQ-01-711, REQ-03-321 and REQ-04-171; Inspector connection closure, Unit K, for the same four; Editorial patch of 2026-12-03 (normalization wording and trailers), for the first REQ-03-323 item; Editorial patch of 2026-12-03 (AC-626 `Verifies` line), for AC-626; Inspector connection clarifications, for REQ-01-615 |
@@ -362,7 +392,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Finding draft rule | 2026-12-03 | Contextual draft rule extended to the Finding action | The second paragraph of Core 03 REQ-03-256 names the contextual Finding action beside Task Request and Decision, so the `create_related.finding` draft adopted with Unit H is retained, verified, and replayed under the same rule. The maintainer approved this on 2026-12-03; the record is this row. | None |
 | Inspector connection closure, Units I and L | 2026-12-03 | Units I and L adopted; Units J, K and M remain proposed | Core 02 REQ-02-274 and §6.6; Core 03 REQ-03-327 and the trailer of REQ-03-323; Core 04 REQ-04-173, the second paragraph of REQ-04-127, AC-639, AC-640 and AC-648, and the `Verifies` lines of AC-453 and AC-460. The record is the "Adopt I and L" paragraph of §1 above this ledger. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-04-127 trailer; Closure follow-on traceability and claims, for the `Verifies` lines of AC-453 and AC-460 |
 | Inspector connection closure, Unit J | 2026-12-03 | Unit J adopted; Units K and M remain proposed | The REQ-00-079 owner row; Core 01 REQ-01-711 member table, vocabularies, generation rules, eligibility conditions and row table; Core 03 REQ-03-321 steps 1 and 3 and its seed paragraph; Core 04 REQ-04-171 seed-operand paragraph, AC-641 and AC-642; the `docs/domain.md` glossary token. The record is the "Adopt J" paragraph of §1 above this ledger. | Inspector connection closure, Unit K, for REQ-00-079, REQ-01-711, REQ-03-321 and REQ-04-171 |
-| Inspector connection closure, Unit K | 2026-12-03 | Unit K adopted with Network Flow 10.1.0 and Extensions 0.14.10; Unit M remains proposed | The §4.2 Network Flow profile row and the REQ-00-079 owner row; Core 01 REQ-01-711 second registry row, vocabularies and closing sentence; Core 03 REQ-03-321 step 5 and trailer; Core 04 REQ-04-171 trailer and AC-643 through AC-647; Network Flow 10.1.0 with NF-REQ-054g, NF-REQ-054b through NF-REQ-054d, Tables 1-A, 1-B, 4-A, 7-A, 7-C and 23-A, and NF-REQ-181; Extensions 0.14.10 with EXT-REQ-170; Design 0.7.3 §12.7A. The record is the "Adopt K" paragraph of §1 above this ledger. | None |
+| Inspector connection closure, Unit K | 2026-12-03 | Unit K adopted with Network Flow 10.1.0 and Extensions 0.14.10; Unit M remains proposed | The §4.2 Network Flow profile row and the REQ-00-079 owner row; Core 01 REQ-01-711 second registry row, vocabularies and closing sentence; Core 03 REQ-03-321 step 5 and trailer; Core 04 REQ-04-171 trailer and AC-643 through AC-647; Network Flow 10.1.0 with NF-REQ-054g, NF-REQ-054b through NF-REQ-054d, Tables 1-A, 1-B, 4-A, 7-A, 7-C and 23-A, and NF-REQ-181; Extensions 0.14.10 with EXT-REQ-170; Design 0.7.3 §12.7A. The record is the "Adopt K" paragraph of §1 above this ledger. | Closure follow-on Network Flow major 11, for the Network Flow and Extensions versions |
 | Inspector connection closure, Unit M | 2026-12-03 | Unit M adopted without the Create related grouping; no closure unit remains proposed | Appendix A closure rationale; Appendix E §E.1.5 table of closed items, verification-debt note and tracker reference. Supporting material only: no requirement, acceptance criterion or document version changes. The Create related grouping of Design §16.6 stays a proposed candidate. The record is the "Adopt M" paragraph of §1 above this ledger. | Inspector connection closure, Create related sub-group, for the Design §16.6 candidate |
 | Editorial patch | 2026-12-03 | Stale normalization wording and trailers corrected; two glossary rows added | Core 03 REQ-03-246 no longer words a `stub -> canonical` transition as a current permission, and the first item of REQ-03-323 no longer cites that permission; both point to Core 02 REQ-02-274. The Core 02 REQ-02-035 row says a created Host or Identity starts in `stub` whether or not its identifiers are complete. The Core 04 REQ-04-127 trailer lists AC-459 and AC-460 and the Core 03 REQ-03-318 trailer lists AC-627, matching the `Verifies` lines of those criteria. `docs/domain.md` §11 and §11.1 gain rows for the record-reference read and the evidence anchor. The maintainer approved the corrections with "Yes, fix them". The Core 00 §8.2 entry for stub entity and the `docs/domain.md` Stub entity row no longer define a stub by incomplete detail; both follow REQ-02-274, approved with "Yes, align them". The §8.2 entry for canonical entity names the reserved `canonical` state and says a requirement that names canonical entities applies to records in either state, approved with "Yes, align it". `docs/domain.md` §11.1 gains the twenty context-map rows it lacked for existing §11 terms, so that every term maps once, approved with "Yes, add them". No behavior, acceptance criterion, or document version changes. | Closure follow-on traceability and claims, for the REQ-03-318 and REQ-04-127 trailers |
 | Inspector connection closure, Create related sub-group | 2026-12-03 | Redrawn candidate adopted; no inspector closure text remains proposed | Design 0.7.4 §12.7A: two Design contract paragraphs, one rationale paragraph and one validation sentence, with REQ-01-674 added to the §12.7A owner list; Design §16.6 holds no candidate. Presentation only: no Core requirement, acceptance criterion, registry row, or key order changes. The record is the "Adopt it" paragraph of §1 above this ledger. | None |
@@ -374,6 +404,8 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Editorial patch | 2026-12-03 | AC-626 names REQ-03-324 | The `Verifies` line of Core 04 AC-626 gains REQ-03-324. That requirement already names AC-626 in its trailer, and AC-626 tests two of its statements: imported-record provenance is reached only through the `committed_sources_for_record` entry, and dismissal leaves query, selected record, and scroll position unchanged. The Appendix F §F.7 row for AC-626 follows. No behavior, criterion statement, or document version changes. The maintainer approved the correction with "Yes, add it", recorded as feedback SF-8 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. | Closure follow-on traceability and claims, which merges the line into the REQ-03-324 trailer and deletes it |
 | Inspector connection clarifications | 2026-12-04 | Feedback SF-3 and SF-4 adopted | Core 01 REQ-01-615, the paragraph after the `disabled_when[]` condition tokens; Core 01 REQ-01-675, the sentences on related-note reads; Core 01 REQ-01-712, the Note exclusion sentence. No requirement, acceptance criterion, trailer, or document version changes. The record is the "Adopt both" paragraph of §1 above this ledger. | None |
 | Closure follow-on traceability and claims | 2026-12-04 | Units T1 to T7 adopted, with Base and Import as the Network Flow Activity prerequisites | §5.2 first paragraph and REQ-00-064; every requirement trailer and every table statement in Core 00 through Core 05; Core 04 §9.0 with §9.0.7, AC-231 through AC-236, AC-627, AC-649 through AC-659, one `Claim:` line on every criterion, the removal of every `Verifies:` line, and the §9.4 criteria moved to §9.1B, §9.2, §9.16 and §9.17; Core 05 §5 and §5.1; Appendix F §F.3, generated §F.4 to §F.6, and §F.7 removed. Follow-ups of the same date: the §5.2 rule for table rows naming several requirements, and Testing Harness TH-HARNESS-REQ-608, the §4.3 `lint-markdown` row (command ID v3) and the TH-HARNESS-REQ-811 trailer. The record is the "Yes, T1 to T7" paragraph of §1 above this ledger and the paragraph after it. | None |
+| Closure follow-on Network Flow major 11 | 2026-12-04 | Companions C-3 to C-7 adopted | Network Flow 11.0.0 (contract major 11) and its identifier corrections; Extensions 0.14.11; the §4.2 profile table; Core 01 REQ-01-267A; Core 04 AC-370, AC-568 and the complete incident portability amendment; Testing Harness TH-HARNESS-REQ-450, §12.2.10 and TH-HARNESS-AC-008. The record is the "Yes, adopt C3 to C7" paragraph of §1 above this ledger. | None |
+| Closure follow-on custody fault and identifier patch | 2026-12-04 | Companions C-7a, C-7b, C-6a and C-4a adopted | Testing Harness §12.2.10 (the custody fault refreshes the Evidence grid projection row; which tests may persist a REQ-02-190 violation; the admitted values); Network Flow 11.0.1 (`target_table_schema_id` rows, NF-REQ-181); the §4.2 profile table; Extensions 0.14.11 EXT-REQ-170 and EXT-AC-064. The record is the "All four" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 
@@ -461,7 +493,7 @@ With `docs/extension-subsystem-nlspec.md` and every companion named by its coord
 | `enterprise_authentication` | `true` | `1` | Enterprise Authentication owner sections in Core 01/Core 04 | `[]` |
 | `import` | `true` | `1` | Import owner sections in Core 01 | `[]` |
 | `incident_portability` | `true` | `1` | Incident Portability owner sections in Core 01 | `[]` |
-| `network_flow_activity` | `true` | `10` | `docs/network-flow-activity-nlspec.md` version `10.1.0` | exactly `import@1` |
+| `network_flow_activity` | `true` | `11` | `docs/network-flow-activity-nlspec.md` version `11.0.1` | exactly `import@1` |
 | `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec 0.5.0 generic cutover | `[]` |
 | `snapshot_reporting` | `true` | `1` | adopted Reporting and Report Composition owner documents | `[]` |
 

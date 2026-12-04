@@ -4,7 +4,9 @@
     "docs"
   ],
   "documentation_only_sources": [
-    "biome.markdown.json"
+    "biome.markdown.json",
+    "tools/docs/spec-trace.mjs",
+    "tools/docs/tests/spec-trace-fixtures.mjs"
   ],
   "machine_evidence_roots": [
     "contracts",

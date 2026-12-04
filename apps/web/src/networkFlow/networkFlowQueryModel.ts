@@ -656,7 +656,7 @@ export function acceptedInitialRequest(
 ): NetworkFlowAcceptedInitialRequest {
   const filters = compileAcceptedFilters(query);
   return {
-    schema_id: "cartulary.network_flow.table_query_request.v2",
+    schema_id: "cartulary.network_flow.table_query_request.v3",
     ...(filters.length === 0 ? {} : { filters }),
     ...(query.sort.length === 0 ? {} : { sort: [...query.sort] }),
   };
@@ -666,7 +666,7 @@ export function acceptedContinuationRequest(
   cursorToken: string,
 ): NetworkFlowTableQueryContinuation {
   return {
-    schema_id: "cartulary.network_flow.table_query_continuation.v2",
+    schema_id: "cartulary.network_flow.table_query_continuation.v3",
     cursor_token: cursorToken,
   };
 }

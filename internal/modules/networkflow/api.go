@@ -8,6 +8,7 @@ import (
 
 const (
 	ProfileID                   = "network_flow_activity"
+	contractMajor               = 11 // public Network Flow contract major
 	workspaceKeyNetworkAnalysis = "network_analysis"
 	RouteContributionID         = "network_flow_activity.route_family"
 	WorkspaceContributionID     = "network_flow_activity.network_analysis_workspace"

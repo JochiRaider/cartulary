@@ -26,7 +26,7 @@ func graphEndpointSelector(graph map[string]any, endpoint string) any {
 }
 
 func TestNetworkFlowStaleGraphFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-009-soft-delete-stale-graph", 7, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-009-soft-delete-stale-graph", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return runGraphFixtureFamily(t, bundle, func(r *publicationFixtureRuntime, input graphFixtureCase, result map[string]any) error {
 			root := "/api/v1/incidents/" + input.IncidentID + "/network-flow"
 			tablePath := root + "/tables/nft_" + strings.ReplaceAll(input.TableUUID, "-", "")
@@ -37,7 +37,7 @@ func TestNetworkFlowStaleGraphFixtureComparison(t *testing.T) {
 			}
 			initial := graphContributorRequest(graph, selector, 1)
 			page, token, payload := r.normalizedPage(r.request(http.MethodPost, root+"/graphs/contributors/query", initial, 200), "stale-contributor")
-			rows, rowToken, rowPayload := r.normalizedPage(r.request(http.MethodPost, tablePath+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2", "limit": 1}, 200), "stale-row")
+			rows, rowToken, rowPayload := r.normalizedPage(r.request(http.MethodPost, tablePath+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3", "limit": 1}, 200), "stale-row")
 			if token == "" || rowToken == "" {
 				return fmt.Errorf("both stale-scope cursors must exist before deletion")
 			}
@@ -50,7 +50,7 @@ func TestNetworkFlowStaleGraphFixtureComparison(t *testing.T) {
 			rejected := map[string]any{
 				"initial_contributors":     r.observedError(http.MethodPost, root+"/graphs/contributors/query", initial),
 				"contributor_continuation": r.observedError(http.MethodPost, root+"/graphs/contributors/query", map[string]any{"schema_id": "cartulary.network_flow.graph_contributor_query_continuation.v2", "cursor_token": token}),
-				"row_continuation":         r.observedError(http.MethodPost, tablePath+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": rowToken}),
+				"row_continuation":         r.observedError(http.MethodPost, tablePath+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": rowToken}),
 				"explicit_deleted_scope":   r.observedError(http.MethodPost, root+"/graphs/query", input.Queries[0].Request),
 			}
 			if !reflect.DeepEqual(state, r.durableState()) {

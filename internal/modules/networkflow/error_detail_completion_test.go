@@ -188,7 +188,7 @@ func assertRouteErrorDetailsComplete(t *testing.T) {
 		}
 		_, mismatch := decodePositiveInt(json.RawMessage(`"seven"`), "limit")
 		request := operationWrite(t, "nf.rows.query", semanticHTTPError(mismatch))
-		if request["actual_kind"] != "string" || request["expected_contract"] != "cartulary.network_flow.rows_query_request.v2" {
+		if request["actual_kind"] != "string" || request["expected_contract"] != "cartulary.network_flow.rows_query_request.v3" {
 			t.Fatalf("invalid request details = %v", request)
 		}
 		if bodyless := operationWrite(t, "nf.tables.list", semanticHTTPError(invalidNetworkFlowRequest("query", "explicit_null"))); bodyless["expected_contract"] != nil || bodyless["actual_kind"] != "null" {

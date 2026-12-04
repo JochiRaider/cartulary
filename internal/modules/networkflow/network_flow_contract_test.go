@@ -223,9 +223,9 @@ func TestNetworkFlowImportFacadePublishesCompleteBinding(t *testing.T) {
 	if binding.SchemaID != "cartulary.imports.analytical_facade_binding.v1" ||
 		binding.TargetKind != targetKindNetworkFlowTable ||
 		binding.ExtensionProfileID != ProfileID ||
-		binding.OwnerContractRef != "network_flow_activity@10" ||
+		binding.OwnerContractRef != "network_flow_activity@11" ||
 		binding.FacadeID != "network_flow_import_facade_v1" ||
-		binding.ContractMajor != 10 ||
+		binding.ContractMajor != 11 ||
 		binding.MappingSchemaID != "cartulary.network_flow.approved_mapping.v2" ||
 		binding.PreviewRequestSchemaID != "cartulary.network_flow.import_preview_request.v2" ||
 		binding.PreviewResultSchemaID != "cartulary.network_flow.import_preview_result.v2" ||
@@ -241,9 +241,9 @@ func TestNetworkFlowImportFacadePublishesCompleteBinding(t *testing.T) {
 func AssertJSONAdmissionAndErrorDetails(t *testing.T) {
 	t.Helper()
 	limits := defaultLimits()
-	_, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v2","visible_label":"Source IP"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","visible_label":"Source IP"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_request", "unknown_member")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v2","schema_id":"cartulary.network_flow.table_query_request.v2"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","schema_id":"cartulary.network_flow.table_query_request.v3"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_request", "duplicate_member")
 	for _, body := range []string{`[]`, `{`, `{"schema_id":null}`} {
 		_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(body), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
@@ -306,17 +306,17 @@ func AssertMappingApprovalBoundary(t *testing.T) {
 func AssertQueryAndTableScopeBoundary(t *testing.T) {
 	t.Helper()
 	limits := defaultLimits()
-	_, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.rows_query_request.v2","table_scope":{"mode":"selected_tables","selected_table_ids":["nft_a","nft_a"]}}`), schemaRowsQueryRequest, schemaRowsQueryContinuation, limits)
+	_, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.rows_query_request.v3","table_scope":{"mode":"selected_tables","selected_table_ids":["nft_a","nft_a"]}}`), schemaRowsQueryRequest, schemaRowsQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_table_scope", "duplicate_table_id")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v2","filters":[{"field_key":"Source IP","op":"eq","value":"192.0.2.10"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","filters":[{"field_key":"Source IP","op":"eq","value":"192.0.2.10"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_filter", "unknown_field")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v2","filters":[{"field_key":"network_flow.endpoint_a_ip","op":"in","value":["198.51.100.200","198.51.100.200"]}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","filters":[{"field_key":"network_flow.endpoint_a_ip","op":"in","value":["198.51.100.200","198.51.100.200"]}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_filter", "duplicate_in_value")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v2","sort":[{"field_key":"network_flow.endpoint_ip","direction":"asc"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","sort":[{"field_key":"network_flow.endpoint_ip","direction":"asc"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_sort", "unknown_field")
 	for _, maximum := range []int64{50, 150, 1000} {
 		limits.MaxQueryLimit = maximum
-		request, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v2"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+		request, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 		if apiErr != nil || request.Limit != int(min(200, maximum)) {
 			t.Fatalf("default query limit for maximum %d got request=%#v err=%v", maximum, request, apiErr)
 		}
@@ -357,7 +357,7 @@ func AssertKeysetAndCursorRuntime(t *testing.T) {
 		t.Fatalf("invalid cursor: %s %v", encoded, err)
 	}
 	args := []any{}
-	fragment, err := appendRowKeysetSQL(position.EffectiveSort, position, &args)
+	fragment, err := appendRowKeysetSQL(position.EffectiveSort, position, []string{position.NetworkFlowTableID}, &args)
 	clause := sqlshape.Text(fragment)
 	if err != nil || !strings.Contains(strings.ReplaceAll(clause, " ", ""), "$1::") || strings.Contains(clause, position.NetworkFlowRowID) {
 		t.Fatalf("keyset SQL must be whitelisted and parameterized: clause=%q args=%#v err=%v", clause, args, err)

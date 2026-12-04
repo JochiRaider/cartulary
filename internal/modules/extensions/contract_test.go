@@ -277,8 +277,8 @@ func TestExtensionBC015BrowserAvailability_Integration(t *testing.T) {
 			break
 		}
 	}
-	if networkFlow == nil || networkFlow["claimable"] != true || networkFlow["contract_major"] != float64(10) {
-		t.Fatalf("Network Flow browser descriptor is not claimable major 10: %#v", networkFlow)
+	if networkFlow == nil || networkFlow["claimable"] != true || networkFlow["contract_major"] != float64(11) {
+		t.Fatalf("Network Flow browser descriptor is not claimable major 11: %#v", networkFlow)
 	}
 	requireJSONStrings(t, networkFlow["workspace_keys"], []string{"network_analysis"}, "Network Flow workspace keys")
 	requireJSONStrings(t, networkFlow["capability_ids"], []string{}, "Network Flow capabilities")
@@ -306,9 +306,9 @@ func TestExtensionBC015BrowserAvailability_Integration(t *testing.T) {
 	requireJSONStrings(t, importRow["public_schema_ids"], []string{}, "Import client support public schemas")
 
 	row := rowsByProfile["network_flow_activity"]
-	if row == nil || row["profile_id"] != "network_flow_activity" || row["contract_major"] != float64(10) ||
+	if row == nil || row["profile_id"] != "network_flow_activity" || row["contract_major"] != float64(11) ||
 		row["client_asset_set_id"] != "network_flow_activity.standard.v10" {
-		t.Fatalf("client support row does not select Network Flow major 10: %#v", row)
+		t.Fatalf("client support row does not select Network Flow major 11: %#v", row)
 	}
 	requireJSONStrings(t, row["workspace_keys"], []string{"network_analysis"}, "client support workspaces")
 	requireJSONStrings(t, row["capability_ids"], []string{}, "client support capabilities")

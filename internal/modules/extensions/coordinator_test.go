@@ -278,7 +278,7 @@ func TestExtensionProfileAdoptionMatrix_Static(t *testing.T) {
 		"enterprise_authentication": 1,
 		"import":                    1,
 		"incident_portability":      1,
-		"network_flow_activity":     10,
+		"network_flow_activity":     11,
 		"reference_pack":            4,
 		"snapshot_reporting":        1,
 	}
@@ -398,7 +398,7 @@ func TestExtensionProfileAdoptionMatrix_Static(t *testing.T) {
 			t.Fatalf("invalid live worker runtime contract %#v", liveWorker)
 		}
 	}
-	if networkFlow, ok := byProfile["network_flow_activity"]; !ok || !networkFlow.Claimable || networkFlow.ContractMajor != 10 {
+	if networkFlow, ok := byProfile["network_flow_activity"]; !ok || !networkFlow.Claimable || networkFlow.ContractMajor != 11 {
 		t.Fatalf("Network Flow v5 adopted profile = %#v/%t", networkFlow, ok)
 	}
 
@@ -430,7 +430,7 @@ func TestCoordinatorPortabilityPolicyProjection_Unit(t *testing.T) {
 		byProfile[policy.ProfileID] = policy
 	}
 	networkFlow := byProfile["network_flow_activity"]
-	if networkFlow.Mode != PortabilityParticipant || networkFlow.ContractMajor != 10 ||
+	if networkFlow.Mode != PortabilityParticipant || networkFlow.ContractMajor != 11 ||
 		networkFlow.ParticipantID != "network_flow_activity.incident_portability_v1" ||
 		networkFlow.ParticipantSchemaID != "cartulary.extension_participant_specialization.v5" ||
 		len(networkFlow.ParticipantSHA256) != 64 ||

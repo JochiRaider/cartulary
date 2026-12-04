@@ -1,7 +1,7 @@
 {
   "schema_id": "cartulary.network_flow_error_contracts.v2",
   "profile_id": "network_flow_activity",
-  "contract_major": 10,
+  "contract_major": 11,
   "errors": [
     {
       "code": "network_flow_invalid_request",

@@ -309,7 +309,7 @@ func irBindFlowIndicator(c irPublicClient, tableID, indicatorID string) {
 	c.t.Helper()
 	root := "/api/v1/incidents/" + c.incident + "/network-flow"
 	for _, field := range []string{"network_flow.endpoint_a_ip", "network_flow.endpoint_b_ip"} {
-		page := c.request(http.MethodPost, root+"/tables/"+tableID+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2", "limit": 1, "filters": []any{map[string]any{"field_key": field, "op": "eq", "value": "10.20.20.10"}}}, http.StatusOK)
+		page := c.request(http.MethodPost, root+"/tables/"+tableID+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3", "limit": 1, "filters": []any{map[string]any{"field_key": field, "op": "eq", "value": "10.20.20.10"}}}, http.StatusOK)
 		rows := page["rows"].([]any)
 		if len(rows) == 0 {
 			continue

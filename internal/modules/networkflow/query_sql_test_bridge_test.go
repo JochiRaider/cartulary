@@ -157,7 +157,7 @@ func assertOrientationSQLParity(t *testing.T, store *store) {
 				where := sqlshape.Literal("TRUE")
 				if page > 0 {
 					var err error
-					where, err = appendRowKeysetSQL(effectiveSort(specs), newRowCursorPosition(expected[page-1], specs), &args)
+					where, err = appendRowKeysetSQL(effectiveSort(specs), newRowCursorPosition(expected[page-1], specs), nil, &args)
 					if err != nil {
 						t.Fatal(err)
 					}

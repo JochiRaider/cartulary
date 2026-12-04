@@ -94,7 +94,7 @@ func retentionAliases(t *testing.T, value any, bindingID string, closedAt time.T
 	return visit(result).(map[string]any)
 }
 func TestNetworkFlowRetentionFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-027-retention-soft-delete", 7, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-027-retention-soft-delete", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return runPublicationFamily(t, bundle, func(r *publicationFixtureRuntime, input publicationFixtureCase, result map[string]any) error {
 			root := "/api/v1/incidents/" + input.IncidentID
 			nfroot := root + "/network-flow"
@@ -116,7 +116,7 @@ func TestNetworkFlowRetentionFixtureComparison(t *testing.T) {
 			if replay := r.request(http.MethodPost, nfroot+"/indicator-links", linkBody, http.StatusCreated); !reflect.DeepEqual(link, replay) {
 				return fmt.Errorf("link replay changed exact response")
 			}
-			rowPage, rowToken, rowPayload := r.normalizedPage(r.request(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2", "limit": 1}, http.StatusOK), "retention-row")
+			rowPage, rowToken, rowPayload := r.normalizedPage(r.request(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3", "limit": 1}, http.StatusOK), "retention-row")
 			diagPage, diagToken, diagPayload := r.normalizedPage(r.request(http.MethodPost, path+"/rejected-rows/query", map[string]any{"schema_id": "cartulary.network_flow.rejected_rows_query_request.v2", "limit": 1}, http.StatusOK), "retention-diagnostic")
 			if rowToken == "" || diagToken == "" {
 				return fmt.Errorf("retention requires both real cursor variants")
@@ -170,9 +170,9 @@ func TestNetworkFlowRetentionFixtureComparison(t *testing.T) {
 			freshLink["client_txn_id"] = "fixture-link-after-transition"
 			retention["rejected_operations"] = map[string]any{
 				"table":                   r.observedError(http.MethodGet, path, nil),
-				"rows":                    r.observedError(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2"}),
+				"rows":                    r.observedError(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3"}),
 				"diagnostics":             r.observedError(http.MethodPost, path+"/rejected-rows/query", map[string]any{"schema_id": "cartulary.network_flow.rejected_rows_query_request.v2"}),
-				"row_continuation":        r.observedError(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": rowToken}),
+				"row_continuation":        r.observedError(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": rowToken}),
 				"diagnostic_continuation": r.observedError(http.MethodPost, path+"/rejected-rows/query", map[string]any{"schema_id": "cartulary.network_flow.rejected_rows_query_continuation.v2", "cursor_token": diagToken}),
 				"link":                    r.observedError(http.MethodPost, nfroot+"/indicator-links", freshLink),
 				"rename":                  r.observedError(http.MethodPatch, path, map[string]any{"client_txn_id": "fixture-rename-after-transition", "base_table_version": 2, "display_name": "Impossible"}),

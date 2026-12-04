@@ -1,7 +1,7 @@
 {
   "schema_id": "cartulary.network_flow_operation_policy.v3",
   "profile_id": "network_flow_activity",
-  "contract_major": 10,
+  "contract_major": 11,
   "admission_algorithm_id": "network_flow_route_admission_v1",
   "dispatch_owner": "core",
   "admission_stages": [

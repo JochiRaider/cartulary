@@ -3715,7 +3715,6 @@
     {
       "name": "lint-markdown",
       "backing_scripts": [
-        "tools/docs/lint-markdown.mjs",
         "tools/docs/spec-trace.mjs"
       ],
       "output_policy": {

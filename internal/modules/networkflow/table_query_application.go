@@ -358,6 +358,8 @@ func stringSet(values []string) map[string]struct{} {
 	return out
 }
 
+// splitTableIDs reads a cursor's bound scope in its stored workspace order:
+// a network_flow_table_order sort ranks each table by its position there.
 func splitTableIDs(value string) []string {
 	if value == "" {
 		return nil
@@ -369,7 +371,6 @@ func splitTableIDs(value string) []string {
 			out = append(out, part)
 		}
 	}
-	sort.Strings(out)
 	return out
 }
 

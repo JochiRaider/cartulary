@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-001-cisco-sna-minimal",
-  "freeze_revision": 11,
+  "freeze_revision": 12,
   "outcomes": [
     {
       "case": "minimal-publication",
@@ -1429,7 +1429,7 @@
         }
       },
       "rows": {
-        "schema_id": "cartulary.network_flow.table_query_result.v3",
+        "schema_id": "cartulary.network_flow.table_query_result.v4",
         "network_flow_table_id": "nft_00000000000040008000000000000005",
         "rows": [
           {

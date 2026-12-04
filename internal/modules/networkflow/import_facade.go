@@ -24,7 +24,7 @@ type importFacade struct {
 const (
 	importFacadeBindingSchemaID          = "cartulary.imports.analytical_facade_binding.v1"
 	importFacadeID                       = "network_flow_import_facade_v1"
-	importOwnerContractRef               = "network_flow_activity@10"
+	importOwnerContractRef               = "network_flow_activity@11"
 	importMappingSchemaID                = "cartulary.network_flow.approved_mapping.v2"
 	importPreviewRequestID               = "cartulary.network_flow.import_preview_request.v2"
 	importPreviewResultSchemaID          = "cartulary.network_flow.import_preview_result.v2"
@@ -46,7 +46,7 @@ func (f *importFacade) Binding() imports.ExtensionImportFacadeBinding {
 		ExtensionProfileID:              ProfileID,
 		OwnerContractRef:                importOwnerContractRef,
 		FacadeID:                        importFacadeID,
-		ContractMajor:                   10,
+		ContractMajor:                   contractMajor,
 		MappingSchemaID:                 importMappingSchemaID,
 		PreviewRequestSchemaID:          importPreviewRequestID,
 		SourceInspectionRequestSchemaID: importSourceInspectionRequestID,

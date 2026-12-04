@@ -1329,13 +1329,6 @@
       "service_dependencies": [],
       "postgres_isolation": "none"
     },
-    "harness.assurance_spec_trace": {
-      "needs": [],
-      "estimated_work_ms": 2000,
-      "resource_profile_id": "harness_contract",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
     "harness.assurance_json_shapes": {
       "needs": [
         "harness.frontend_install"
@@ -3250,10 +3243,19 @@
         "mode": "command",
         "command": [
           "\"$(NODE_BIN)\"",
-          "tools/docs/lint-markdown.mjs"
+          "node_modules/@biomejs/biome/bin/biome",
+          "lint",
+          "--config-path=biome.markdown.json",
+          "--write",
+          "--error-on-warnings",
+          "."
+        ],
+        "script": "tools/docs/spec-trace.mjs",
+        "args": [
+          "--mode",
+          "fix"
         ],
         "backing_scripts": [
-          "tools/docs/lint-markdown.mjs",
           "tools/docs/spec-trace.mjs"
         ]
       },
@@ -4219,25 +4221,6 @@
           "tools/harness/generated-artifacts/tests/test-generated-artifact-policy.sh",
           "tools/harness/generated-artifacts/check-generated-artifact-policy.mjs",
           "tools/generated_artifact_policy.json"
-        ]
-      }
-    },
-    "harness.assurance_spec_trace": {
-      "report_key": "harness-smoke-spec-trace",
-      "kind": "policy",
-      "execution": {
-        "type": "step_command",
-        "mode": "command",
-        "prerequisites": [],
-        "command": [
-          "env",
-          "CARTULARY_OUTPUT_MODE=summary",
-          "$(NODE_BIN)",
-          "--test",
-          "tools/docs/tests/test-spec-trace.mjs"
-        ],
-        "backing_scripts": [
-          "tools/docs/tests/test-spec-trace.mjs"
         ]
       }
     },

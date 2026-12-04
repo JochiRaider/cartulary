@@ -11467,7 +11467,7 @@ Test support MUST preserve the evidence a load-dependent failure needs:
 Verified by: TH-HARNESS-AC-159
 
 **TH-HARNESS-REQ-450**
-Test-only harness routes are harness routes. Runtime-control routes include `GET /api/v1/test/runtime/identity`, `POST /api/v1/test/clock/set`, `POST /api/v1/test/clock/reset`, `GET /api/v1/test/clock/state`, `POST /api/v1/test/runtime/network-flow-faults`, `POST /api/v1/test/runtime/network-flow-randomness`, `POST /api/v1/test/runtime/network-flow-auth-transitions`, `POST /api/v1/test/runtime/network-flow-audit-assertions`, and `POST /api/v1/test/runtime/hold-jobs`. Fixture routes include `POST /api/v1/test/incidents/{incident_id}/saved-views/system`. Any future `/api/v1/test/*` or `/ws/v1/test/*` route that observes or mutates harness runtime state or fixture state is also a test-only harness route. These routes MUST be unavailable unless every enablement predicate below is satisfied. They MUST NOT be documented as production API behavior. Each test-only harness route serves exactly one method. After the §12.2 and TH-HARNESS-REQ-451 checks admit a request, any other method, `HEAD` included, receives `405` with `error.code=method_not_allowed`, an `Allow` header naming the route's method and `error.details.allowed_methods`, in the common error envelope; a `HEAD` response has no body. The token, host and origin checks therefore precede any disclosure of the route's method.
+Test-only harness routes are harness routes. Runtime-control routes include `GET /api/v1/test/runtime/identity`, `POST /api/v1/test/clock/set`, `POST /api/v1/test/clock/reset`, `GET /api/v1/test/clock/state`, `POST /api/v1/test/runtime/network-flow-faults`, `POST /api/v1/test/runtime/network-flow-randomness`, `POST /api/v1/test/runtime/network-flow-auth-transitions`, `POST /api/v1/test/runtime/network-flow-audit-assertions`, and `POST /api/v1/test/runtime/hold-jobs`. Fixture routes include `POST /api/v1/test/incidents/{incident_id}/saved-views/system` and `POST /api/v1/test/incidents/{incident_id}/evidence/{record_id}/custody-state`. Any future `/api/v1/test/*` or `/ws/v1/test/*` route that observes or mutates harness runtime state or fixture state is also a test-only harness route. These routes MUST be unavailable unless every enablement predicate below is satisfied. They MUST NOT be documented as production API behavior. Each test-only harness route serves exactly one method. After the §12.2 and TH-HARNESS-REQ-451 checks admit a request, any other method, `HEAD` included, receives `405` with `error.code=method_not_allowed`, an `Allow` header naming the route's method and `error.details.allowed_methods`, in the common error envelope; a `HEAD` response has no body. The token, host and origin checks therefore precede any disclosure of the route's method.
 
 Runtime-linked implementations of Section 12 routes that are registered by application binaries are owned by the platform harness runtime adapter boundary. Private implementation package paths are not public route contracts. Non-test runtime code MUST NOT import broad test-helper packages to register or execute Section 12 routes once a platform harness runtime adapter exists for that route family.
 The hold-job control exists only in the server-harness build with test routes
@@ -11803,6 +11803,56 @@ incident, operation, event, resource and correlation. Missing/unconsumed or fail
 required assertions fail the fixture. No-extra-audit replay applies only to
 adopted replay operations. Table creation through Imports uses the resulting
 table resource. Controls do not create new product audit events.
+
+### 12.2.10 Evidence custody fault fixture
+
+`POST /api/v1/test/incidents/{incident_id}/evidence/{record_id}/custody-state`
+is a harness fixture route with the same enablement, host/origin, and token
+authorization predicates as the runtime identity route (amended 2026-12-04,
+D-9). It persists one Evidence custody state that Core 02 REQ-02-190 forbids
+every product write to produce, for scenarios that verify how the product
+reads, presents, refuses access to, and corrects such a row. It MUST NOT be
+exposed as production API behavior, MUST NOT be listed in production OpenAPI,
+MUST NOT accept ordinary session, role, CSRF, bearer, bootstrap-token, or
+`deployment_admin` authorization as a substitute for the test-route token,
+and MUST fail host/origin or token checks before decoding the body or reading
+the record.
+
+Evidence owns the route. One Evidence harness control function performs the
+write, and the harness server profile registers it as an Evidence test-route
+contribution; ordinary builds contain neither the route nor the function.
+Integration tests that need such a state call the same function, and no other
+test persists a state that violates REQ-02-190 below the product boundaries
+(amended 2026-12-04, C-7b).
+
+The request body is exactly `schema_id` and `lifecycle_state`. `schema_id` is
+`cartulary.test.evidence_custody_fault.v1`. `lifecycle_state` is a Core 02
+Evidence lifecycle value that, with the record's current linked blob,
+violates REQ-02-190: `quarantined` over a blob in any `upload_state` other
+than `quarantined`, or `available` or `released` over no blob or over a blob in
+any `upload_state` other than `available` (amended 2026-12-04, C-7b). Any
+other value, a value that satisfies the
+bridge for the current blob, an unknown, duplicate, missing or null member,
+non-object JSON, invalid JSON, or trailing data fails with `400`,
+`error.code=invalid_mutation_payload`. An unknown incident fails with `404`,
+`error.code=incident_not_found`; a record that is not an active Evidence
+record of that incident fails with `404`,
+`error.code=evidence_record_not_found`.
+
+The write changes the Evidence row's lifecycle state and, in the same
+transaction, refreshes that record's Evidence grid projection row from the
+row, as every product write does, so every read of the record reflects the
+persisted state (amended 2026-12-04, C-7a). It leaves the row version, the linked blob and its upload state, revisions, history, audit,
+collaboration events and access handles unchanged, and it runs no product
+validation or side effect. Success returns `200` in the standard success
+envelope with `data` exactly
+`schema_id='cartulary.test.evidence_custody_fault_result.v1'`, `record_id`,
+`lifecycle_state`, and `blob_upload_state`, which is null when no blob is
+linked.
+
+The route does not weaken REQ-02-190 for any product path. Every product
+write still rejects the state, and only an ordinary lifecycle edit that
+satisfies the bridge leaves it.
 
 ### 12.3 Retired Runtime Reset Route
 
@@ -13665,7 +13715,7 @@ closure. Every historical failure remains visible in the accumulated ledger.
 | TH-HARNESS-AC-005 | Section 7          | Machine output rejected          | No child work                                                                | `CARTULARY_OUTPUT_MODE=machine make clean`; `... make dev`; `... make help`               | `2`                                                            | Empty                                                  | Bounded `usage_error` diagnostic                             | None required                                                                                      | Child work starts despite rejection                                          | no deletion or service start                            |
 | TH-HARNESS-AC-006 | Section 10         | Scheduler determinism and contract-test lifetime | Controlled manifest with simultaneous child completions, browser groups, inert helper imports and named child diagnostic/deadline cases | Run scheduler fixture twice; validate generated browser worker-admin slots; run contract import, lifetime and direct/aggregate claim checks | `0`                                                            | Bounded summary or machine object                      | Empty on success                                             | Byte-identical scheduler events after allowed timestamp normalization; explicit non-overlapping browser slots; one contract file worker with bounded child fanout; named failures and awaited finalization | Event ordering differs; slots overlap; imports execute work; asynchronous work outlives its case; direct/aggregate worker bounds or claims differ | finalizers reap children and remove settled private captures |
 | TH-HARNESS-AC-007 | Section 11         | Service modes and eager resource lifetime | Owned and attach fixtures, object-store mutation-probe faults, dedicated and migration database finalizers, active-connection and drop-failure injection, interruption, stale recovery, and package-scoped object-store reuse | Owned service target; attach target missing one required var; controlled owner slice; focused single-forced-drop, shared-cleanup-deadline and parent-clamp, cleanup-failure, interruption, stale-recovery, bucket, and prefix fixtures | owned success; attach failure `2`; readiness expiry `3`; zero successful per-test databases at suite teardown; owned per-test resources released at their completed owner boundary | Bounded normalized stage, cause, attempt, timeout, cleanup, lane-state, peak-live, and exact success/failure count summary | Empty on owned success; config, readiness, ownership, or cleanup diagnostic | Owned lease before child work; one atomic forced deletion after exact ownership and owner shutdown; failed cleanup remains in the private ledger; same-lane object probe succeeds with zero residue; package bucket reuse remains active | Attach mode deletes unrelated resources, successful per-test resources survive to terminal sweep, forced cleanup runs without exact ownership, retries after timeout, or hides owner-close failure, capability rejection polls, readiness expiry replaces lane, raw service data is retained, or package-scoped object-store reuse is removed | owner finalizers close runtimes, jobs, pools, handles, buckets, and prefixes before eager deletion; suite teardown and stale recovery remain idempotent fallback |
-| TH-HARNESS-AC-008 | Section 12         | Test-only harness routes         | Browser test runtime with test route token and saved-view fixture inputs     | Runtime identity, retired reset-path not-found, saved-view fixture success, auth rejection, and origin/host rejection fixtures | Expected HTTP statuses from Section 12 | HTTP JSON response | n/a | Identity validates schema; reset path is absent; saved-view response is a normal system-scoped resource; no permissive CORS | Default runtime exposes a test route, reset endpoint exists, wrong host/origin reaches mutation, product auth bypasses token, saved-view accepts owned fields, or wildcard CORS appears | owned backend terminated on fixture completion |
+| TH-HARNESS-AC-008 | Section 12         | Test-only harness routes         | Browser test runtime with test route token and saved-view fixture inputs, and Evidence custody fault fixture inputs | Runtime identity, retired reset-path not-found, saved-view fixture success, Evidence custody fault success and rejection of a bridge-satisfying value, auth rejection, and origin/host rejection fixtures | Expected HTTP statuses from Section 12 | HTTP JSON response | n/a | Identity validates schema; reset path is absent; saved-view response is a normal system-scoped resource; no permissive CORS | Default runtime exposes a test route, reset endpoint exists, wrong host/origin reaches mutation, product auth bypasses token, saved-view accepts owned fields, custody fault accepts a bridge-satisfying value or changes the row version, or wildcard CORS appears | owned backend terminated on fixture completion |
 | TH-HARNESS-AC-009 | Section 13         | Cleanup and destructive reset guard | Disposable Git checkouts with complete directory inventory, absent runtimes, active lock holders, symlinks, unreadable trees, injected enumeration/I/O failure; fake service commands | Public shell cleanup fixtures through `make test-slice OWNER=harness.command_surface`; exact/whitespace/invalid preview inputs; dry-run and missing-confirmation invocations for `services-down`, `db-reset`, and `object-store-reset` | `0` for safe dry-run; nonzero for unsafe synthetic path or missing destructive confirmation | Dry-run lines match format                             | Bounded guard or confirmation diagnostic before mutation      | Candidate list, guard evidence, and command-shape evidence for confirmed local resets                              | Empty path, `/`, `.`, `..`, traversal, protected root, outside-repo path, symlink-following, inherited-env-only destructive confirmation, object-store reset touching another bucket, or `services-down` removing volumes accepted | zero content/permission/installation/report writes in preview or validation rejection; live descendants block deletion; repeated cleanup is idempotent  |
 | TH-HARNESS-AC-010 | Section 13         | Stale janitor proof gates        | Fake DB, bucket, container, and browser fixtures with/without proof          | Focused stale-janitor tests                                                               | `0`                                                            | Bounded summary                                        | Empty on success                                             | Evidence that unproven resources retained and proven stale fixtures deleted only outside dry-run   | Resource lacking generated name/proof deleted                                | unproven resources retained                             |
 | TH-HARNESS-AC-011 | Section 15         | Redaction and secret-free retention | Fake DSN, object-store secret, token, header, cookie, CLI arg, nested JSON, structural session fields, private key, forbidden filename, symlink, injected-value, early-delete, permission, process-crash, concurrent capture, partial acquisition, tail-read, and cleanup-failure fixtures | Redaction unit, real subprocess capture boundary, wrapper capture, private-runtime lifecycle, and terminal retained-root scan | `0`; capture/redaction/write/scan failure exits `11`; cleanup-only failure exits `12`; Section 9.1 preserves an earlier primary failure | No unredacted secret in machine JSON                   | No unredacted secret in captured stderr                      | Summaries and bounded tails contain required redaction tokens; retained roots contain no secret-capable filename, symlink, or injected value; private files and roots are removed after cleanup | Any runtime file is retained, any injected value or secret syntax survives, required structural fields are redacted, cleanup removes an unproven root, or a retained file is group/world-readable | exact private files and directories removed; no physical-media sanitization claim |

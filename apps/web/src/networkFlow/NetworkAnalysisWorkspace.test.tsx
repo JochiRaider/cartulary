@@ -322,7 +322,7 @@ describe("NetworkAnalysisWorkspace", () => {
       ),
     );
     expect(JSON.parse(String(initialRowsCall?.[1]?.body))).toEqual({
-      schema_id: "cartulary.network_flow.table_query_request.v2",
+      schema_id: "cartulary.network_flow.table_query_request.v3",
     });
 
     fireEvent.change(screen.getByLabelText("Endpoint IP operator"), {
@@ -347,7 +347,7 @@ describe("NetworkAnalysisWorkspace", () => {
       );
       expect(rowQueries.length).toBeGreaterThanOrEqual(2);
       expect(JSON.parse(String(rowQueries.at(-1)?.[1]?.body))).toEqual({
-        schema_id: "cartulary.network_flow.table_query_request.v2",
+        schema_id: "cartulary.network_flow.table_query_request.v3",
         filters: [
           {
             field_key: "network_flow.endpoint_ip",
@@ -1913,7 +1913,7 @@ describe("NetworkAnalysisWorkspace seeded entry", () => {
     expect(rowQueries).toHaveLength(1);
     expect(rowQueries[0]?.[1]?.method).toBe("POST");
     expect(JSON.parse(String(rowQueries[0]?.[1]?.body))).toEqual({
-      schema_id: "cartulary.network_flow.rows_query_request.v2",
+      schema_id: "cartulary.network_flow.rows_query_request.v3",
       table_scope: { mode: "all_active_tables" },
       filters: [
         {
@@ -1922,7 +1922,7 @@ describe("NetworkAnalysisWorkspace seeded entry", () => {
           value: seededAddress,
         },
       ],
-      sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
+      sort: [{ field_key: "network_flow_table_order", direction: "asc" }],
     });
     // A seed selects no table and starts no table, graph or link request.
     expect(requestsTo(fetchSpy, /\/tables\/[^/]+\/query$/u)).toEqual([]);
@@ -1943,7 +1943,7 @@ describe("NetworkAnalysisWorkspace seeded entry", () => {
     expect(tableQueries.length).toBeGreaterThan(0);
     for (const [, init] of tableQueries)
       expect(JSON.parse(String(init?.body))).toEqual({
-        schema_id: "cartulary.network_flow.table_query_request.v2",
+        schema_id: "cartulary.network_flow.table_query_request.v3",
       });
     expect(requestsCarrying(fetchSpy, seededAddress)).toEqual(rowQueries);
   });
@@ -1994,7 +1994,7 @@ describe("NetworkAnalysisWorkspace seeded entry", () => {
       ),
     ).toEqual(
       [[tableId], [secondTableId]].map((selected) => ({
-        schema_id: "cartulary.network_flow.rows_query_request.v2",
+        schema_id: "cartulary.network_flow.rows_query_request.v3",
         table_scope: { mode: "selected_tables", selected_table_ids: selected },
         filters: [
           {
@@ -2003,7 +2003,7 @@ describe("NetworkAnalysisWorkspace seeded entry", () => {
             value: seededAddress,
           },
         ],
-        sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
+        sort: [{ field_key: "network_flow_table_order", direction: "asc" }],
       })),
     );
     expect(requestsTo(fetchSpy, /\/tables\/[^/]+\/query$/u)).toEqual([]);
@@ -2136,7 +2136,7 @@ function installImportFlowFetchMock(returnedTableId: string) {
           ? returnedTableId
           : tableId;
         return jsonResponse({
-          schema_id: "cartulary.network_flow.table_query_result.v3",
+          schema_id: "cartulary.network_flow.table_query_result.v4",
           network_flow_table_id: responseTableId,
           rows: [],
           meta: {
@@ -2790,7 +2790,7 @@ function installNetworkFlowFetchMock(
               row["network_flow.endpoint_b"].ip === value),
         );
         return jsonResponse({
-          schema_id: "cartulary.network_flow.rows_query_result.v3",
+          schema_id: "cartulary.network_flow.rows_query_result.v4",
           table_scope: { mode: request.table_scope.mode, table_ids: scopeIds },
           rows,
           meta: {
@@ -2977,7 +2977,7 @@ function installNetworkFlowFetchMock(
           );
         }
         return jsonResponse({
-          schema_id: "cartulary.network_flow.table_query_result.v3",
+          schema_id: "cartulary.network_flow.table_query_result.v4",
           network_flow_table_id: tableId,
           rows: [rowResource()],
           meta: {

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.test.evidence_custody_fault_result.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "record_id",
+    "lifecycle_state",
+    "blob_upload_state"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.test.evidence_custody_fault_result.v1"
+    },
+    "record_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "lifecycle_state": {
+      "type": "string",
+      "enum": [
+        "available",
+        "quarantined",
+        "released"
+      ]
+    },
+    "blob_upload_state": {
+      "enum": [
+        null,
+        "pending",
+        "available",
+        "failed",
+        "quarantined"
+      ]
+    }
+  }
+}

@@ -42,9 +42,9 @@ function deepFreeze<Value>(value: Value): Value {
 }
 
 const value = {
-  "registry_sha256": "fc3e211fa34d0d2b12b7c7bdf7666a9e7cdd99481928f3424bbeae8650dce4d1",
+  "registry_sha256": "87a34312826e065c2ddcd8133e9c42e96d2b678e236635654961ee07966e83fb",
   "schema_id": "cartulary.import_target_frontend_projection.v1",
-  "source_sha256": "bad9c3e31ade5f30df963aea53e61eef9205bf60d288caaa7b3534e28931fb51",
+  "source_sha256": "0d8df73a8f6e6b2fb468e17d5c4bfbf30d580c7057adb3881bfa504249ef5d96",
   "targets": [
     {
       "activation_policy": "always",
@@ -308,10 +308,10 @@ const value = {
       "entity_bearing_default": "target_owned_explicit_binding_only",
       "extension_profile_id": "network_flow_activity",
       "mapping_contract_schema_id": "cartulary.network_flow.approved_mapping.v2",
-      "owner_contract_ref": "network_flow_activity@10",
+      "owner_contract_ref": "network_flow_activity@11",
       "public_projection_disposition": "extension_claim_gated",
       "registry_order": 17,
-      "row_sha256": "2b6ae29cfee47e86cd2db5290da110478b1fb096740954cbfdaa5534ac127f08",
+      "row_sha256": "fa1ff2e412e3ba1efcc26dc4694c52c90e9a3db962766b20b69690b18da2dd4c",
       "target_id": "network_flow_table:network_flow_activity",
       "target_kind": "network_flow_table",
       "target_view_schema_id": null

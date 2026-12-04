@@ -127,7 +127,7 @@ describe("Protocol-TS authored family entrypoints", () => {
   it("keeps Network Flow projections and exact decoders in one family", () => {
     expect(networkFlowContractDescriptor).toEqual({
       profile_id: "network_flow_activity",
-      contract_major: 10,
+      contract_major: 11,
     });
     expect(networkFlowMappingRegistry).toMatchObject({
       profile_id: networkFlowContractDescriptor.profile_id,

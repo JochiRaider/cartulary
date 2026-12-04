@@ -16,7 +16,7 @@ func TestNetworkFlowV8GraphContractProjection_Unit(t *testing.T) {
 	t.Run("Reporting source canonical budget", checkReportingSourceBudget)
 	t.Parallel()
 	policy := decodeNetworkFlowContractArtifact(t, "contracts/network-flow/operation-policy.v3.json")
-	if policy["contract_major"] != float64(10) || policy["query_completion_boundary"] != "audit_transaction_commit" || policy["durable_state_version"] != float64(7) || policy["semantic_query_version"] != float64(3) || policy["job_payload_version"] != float64(2) {
+	if policy["contract_major"] != float64(11) || policy["query_completion_boundary"] != "audit_transaction_commit" || policy["durable_state_version"] != float64(7) || policy["semantic_query_version"] != float64(3) || policy["job_payload_version"] != float64(2) {
 		t.Fatalf("operation policy cutover drift: %#v", policy)
 	}
 	policies := map[string]map[string]any{}
@@ -39,8 +39,8 @@ func TestNetworkFlowV8GraphContractProjection_Unit(t *testing.T) {
 	}
 
 	index := decodeNetworkFlowContractArtifact(t, "contracts/network-flow/index.json")
-	if index["contract_major"] != float64(10) || index["schema_id"] != "cartulary.network_flow_contract_index.v5" {
-		t.Fatalf("Network Flow contract identity = %#v; want major 10/index v4", index)
+	if index["contract_major"] != float64(11) || index["schema_id"] != "cartulary.network_flow_contract_index.v5" {
+		t.Fatalf("Network Flow contract identity = %#v; want major 11/index v5", index)
 	}
 	graphSchemas := make([]string, 0)
 	for _, rawSchemaID := range index["public_schema_ids"].([]any) {

@@ -236,11 +236,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-authoring-linux.png",
-      "sha256": "787972e8da77c897f11bce410a91274d223205fbdb625f4643b18206495c1b69"
+      "sha256": "3ae5e35724b0e1f0800810ac5b56ad7c96f2ebf25e6c202e1c8d0a79eb02fcaf"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-authoring-narrow-linux.png",
-      "sha256": "b03d9fd8fa915051374dfd1cff60b26352988c8f7eaf69647023fe5705f9c793"
+      "sha256": "58919c59b58d7bb4bc934bacc980c9056ef83d6fd77c5c73783bf3d50893f4c3"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-recovery-linux.png",
@@ -252,15 +252,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-references-narrow-linux.png",
-      "sha256": "5e1d82a5a4a732d1808de4aa631d97c34d1615fc58e289a3154a1cdb2621da97"
+      "sha256": "b95dcc854c50d78e6e20f8bb647820b574dc37870abaf922830741faa201e2ad"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-authoring-linux.png",
-      "sha256": "020f81a00cd43279809270abdf93ae2a86adcdc70e5127e942dae9dc2ffcc270"
+      "sha256": "4bf828d3635dd9deb06d77d5d5d9e043a617295782b38177c5c84eb7b3c2ef32"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-authoring-narrow-linux.png",
-      "sha256": "2055f3c825874057c5360e51e28a70495c599accf6ebf4b6676d2457eb52ff5c"
+      "sha256": "387849143a07581d7e069775622ed2aa1656196bee39084fba977c3af2e90d95"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-recovery-linux.png",
@@ -272,7 +272,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-references-narrow-linux.png",
-      "sha256": "0f0461c14f68b4cf458e68ff97ac6ac867d867088cf34d4079e081c26eeb479b"
+      "sha256": "1eb74d91da95f54f1d8d6420f526b5576b2a23936ccac27d5daa0cb7120d9a2a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-handoff-authoring-linux.png",
@@ -344,7 +344,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/evidence-affordance-states-linux.png",
-      "sha256": "54444b2f40d8faad714e0dae040986d8a2710923803b6f942076d71975a0b97c"
+      "sha256": "2ab7ec906bd28aea132120a24c7f785841c5d61c7ce406beb6f97c1ccb6fea55"
     },
     {
       "path": "apps/web/e2e/visual-goldens/evidence-grid-available-evidence-linux.png",
@@ -724,7 +724,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png",
-      "sha256": "d5a8c36be36cd33694e59d77b0b020831d318963ec395f8a2ad3c8d09c941d97"
+      "sha256": "b269dcfa82bd828b6c1b41aa9c3530747cad6d8737bfe64bc1b360bea48cd251"
     },
     {
       "path": "apps/web/e2e/visual-goldens/ordinary-closed-retained-narrow-linux.png",

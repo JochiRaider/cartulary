@@ -118,16 +118,16 @@ func runPublicationFamily(t *testing.T, bundle *networkflowfixtures.Bundle, afte
 	return results, nil
 }
 func TestNetworkFlowPagingFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-014-cursor-pagination", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-014-cursor-pagination", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return runPublicationFamily(t, bundle, func(r *publicationFixtureRuntime, input publicationFixtureCase, result map[string]any) error {
 			path := "/api/v1/incidents/" + input.IncidentID + "/network-flow/tables/nft_" + strings.ReplaceAll(input.TableUUID, "-", "")
-			initial := map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2", "limit": 1, "sort": []map[string]any{{"field_key": "network_flow.bytes_count", "direction": "desc"}}}
+			initial := map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3", "limit": 1, "sort": []map[string]any{{"field_key": "network_flow.bytes_count", "direction": "desc"}}}
 			first, token, payload := r.normalizedPage(r.request(http.MethodPost, path+"/query", initial, http.StatusOK), "first")
 			if token == "" {
 				return fmt.Errorf("first page must have a continuation")
 			}
 			continuation := func(token string) map[string]any {
-				return map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": token}
+				return map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": token}
 			}
 			restore := r.alternateActor(input.IncidentID)
 			mismatch := r.errorRequest(http.MethodPost, path+"/query", continuation(token), 400, "network_flow_cursor_invalid")
@@ -181,7 +181,7 @@ func (r *publicationFixtureRuntime) cursorAtExpiry(token string, expires time.Ti
 	return "nfc4.test-cursor." + base64.RawURLEncoding.EncodeToString(sealed)
 }
 func TestNetworkFlowQueryNormalizationFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-024-query-normalization-cursors", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-024-query-normalization-cursors", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		raw, err := bundle.Read("source/cases.json")
 		if err != nil {
 			return nil, err
@@ -228,7 +228,7 @@ func TestNetworkFlowQueryNormalizationFixtureComparison(t *testing.T) {
 					}
 					probes = append(probes, map[string]any{"name": probe.Name, "response": response})
 				}
-				rows, token, payload := r.normalizedPage(r.request(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2", "limit": 1}, 200), "row")
+				rows, token, payload := r.normalizedPage(r.request(http.MethodPost, path+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3", "limit": 1}, 200), "row")
 				if token == "" {
 					return fmt.Errorf("row cursor is required")
 				}
@@ -256,7 +256,7 @@ func TestNetworkFlowQueryNormalizationFixtureComparison(t *testing.T) {
 					return fmt.Errorf("diagnostic traversal did not terminate")
 				}
 				rowContinuation := func(value string) map[string]any {
-					return map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": value}
+					return map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": value}
 				}
 				crossRow := r.errorRequest(http.MethodPost, path+"/query", rowContinuation(firstDiagToken), 400, "network_flow_cursor_invalid")
 				crossDiag := r.errorRequest(http.MethodPost, path+"/rejected-rows/query", map[string]any{"schema_id": "cartulary.network_flow.rejected_rows_query_continuation.v2", "cursor_token": token}, 400, "network_flow_cursor_invalid")

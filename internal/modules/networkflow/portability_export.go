@@ -222,7 +222,7 @@ func requirePortabilityExportAccess(invocation incidentbundles.ExportInvocation)
 	access, ok := invocation.ReadAccess.(interface {
 		ExportRetained(context.Context, incidentportability.MemberWriter, incidentportability.ActorReferences) error
 	})
-	if !ok || invocation.ProfileID != ProfileID || invocation.ContractMajor != 10 || invocation.ClaimState != incidentbundles.ClaimStateClaimed || invocation.ReadAccess.IncidentScope() != invocation.IncidentID {
+	if !ok || invocation.ProfileID != ProfileID || invocation.ContractMajor != contractMajor || invocation.ClaimState != incidentbundles.ClaimStateClaimed || invocation.ReadAccess.IncidentScope() != invocation.IncidentID {
 		return nil, fmt.Errorf("%w: Network Flow snapshot scope", incidentbundles.ErrPortabilityUnavailable)
 	}
 	return access, nil

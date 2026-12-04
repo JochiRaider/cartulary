@@ -57,8 +57,8 @@
     },
     {
       "profile_id": "network_flow_activity",
-      "contract_major": 10,
-      "implementation_id": "cartulary.network_flow_activity.builtin.v10",
+      "contract_major": 11,
+      "implementation_id": "cartulary.network_flow_activity.builtin.v11",
       "state_ownership_kind": "extension_versioned",
       "implemented_contribution_ids": [
         "network_flow_activity.import_apply",

@@ -432,7 +432,7 @@ func runPublicationBytes(t *testing.T, bundle *networkflowfixtures.Bundle, input
 	if queryLimit == 0 {
 		queryLimit = 10
 	}
-	outcome["rows"] = r.request(http.MethodPost, root+"/tables/"+tableID+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2", "limit": queryLimit}, http.StatusOK)
+	outcome["rows"] = r.request(http.MethodPost, root+"/tables/"+tableID+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3", "limit": queryLimit}, http.StatusOK)
 	outcome["diagnostics"] = r.request(http.MethodPost, root+"/tables/"+tableID+"/rejected-rows/query", map[string]any{"schema_id": "cartulary.network_flow.rejected_rows_query_request.v2", "limit": queryLimit}, http.StatusOK)
 
 	if input.Graph {
@@ -442,25 +442,25 @@ func runPublicationBytes(t *testing.T, bundle *networkflowfixtures.Bundle, input
 }
 
 func TestNetworkFlowMinimalImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-001-cisco-sna-minimal", 11, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-001-cisco-sna-minimal", 12, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }
 
 func TestNetworkFlowInterfacesImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-002-cisco-sna-interface-fields", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-002-cisco-sna-interface-fields", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }
 
 func TestNetworkFlowRejectedImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-004-rejected-rows", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-004-rejected-rows", 10, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }
 
 func TestNetworkFlowAtomicImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-020-atomic-import-commit", 5, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-020-atomic-import-commit", 6, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }

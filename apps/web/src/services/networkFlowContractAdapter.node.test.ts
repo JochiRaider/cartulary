@@ -34,8 +34,8 @@ describe("networkFlowContractAdapter", () => {
     expect(
       networkFlowRouteError("network_flow_resource_limit_exceeded", 400),
     ).toBeUndefined();
-    expect(isSupportedNetworkFlowContract({ contract_major: 10 })).toBe(true);
-    expect(isSupportedNetworkFlowContract({ contract_major: 9 })).toBe(false);
+    expect(isSupportedNetworkFlowContract({ contract_major: 11 })).toBe(true);
+    expect(isSupportedNetworkFlowContract({ contract_major: 10 })).toBe(false);
     expect(isSupportedNetworkFlowContract({ contract_major: 8 })).toBe(false);
     expect(isSupportedNetworkFlowContract({ contract_major: 6 })).toBe(false);
     expect(isSupportedNetworkFlowContract({ contract_major: 7 })).toBe(false);
@@ -46,7 +46,7 @@ describe("networkFlowContractAdapter", () => {
     expect(isSupportedNetworkFlowContract({ contract_major: 1 })).toBe(false);
   });
 
-  it("decodes saved graphs only through the generated major-10 contract", () => {
+  it("decodes saved graphs only through the generated major-11 contract", () => {
     expect(
       decodeNetworkFlowSavedGraphList({
         schema_id: "cartulary.network_flow.graph_view_list.v6",

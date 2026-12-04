@@ -19,10 +19,10 @@ import (
 )
 
 const (
-	schemaTableQueryRequest             = "cartulary.network_flow.table_query_request.v2"
-	schemaTableQueryContinuation        = "cartulary.network_flow.table_query_continuation.v2"
-	schemaRowsQueryRequest              = "cartulary.network_flow.rows_query_request.v2"
-	schemaRowsQueryContinuation         = "cartulary.network_flow.rows_query_continuation.v2"
+	schemaTableQueryRequest             = "cartulary.network_flow.table_query_request.v3"
+	schemaTableQueryContinuation        = "cartulary.network_flow.table_query_continuation.v3"
+	schemaRowsQueryRequest              = "cartulary.network_flow.rows_query_request.v3"
+	schemaRowsQueryContinuation         = "cartulary.network_flow.rows_query_continuation.v3"
 	schemaRejectedRowsQueryRequest      = "cartulary.network_flow.rejected_rows_query_request.v2"
 	schemaRejectedRowsQueryContinuation = "cartulary.network_flow.rejected_rows_query_continuation.v2"
 )
@@ -647,6 +647,11 @@ func filterOpAllowed(filter queryFilter) bool {
 
 const fieldEndpointIP = "network_flow.endpoint_ip"
 
+// fieldTableOrder sorts by the position of the row's table in the query's
+// resolved table_ids[] (NF-REQ-123). It is a sort key only: it names no
+// column, no filter admits it, and a cursor position stores no value for it.
+const fieldTableOrder = "network_flow_table_order"
+
 func isFilterField(field string) bool {
 	if directionalQueryField(field) || field == fieldDirectionKind || field == fieldDirectionReason {
 		return true
@@ -664,7 +669,7 @@ func isSortField(field string) bool {
 		return true
 	}
 	switch field {
-	case fieldFromIP, fieldToIP, fieldEndpointAIP, fieldEndpointBIP, fieldEndpointAPort, fieldEndpointBPort, fieldIPProtocol, fieldFlowStartUTC, fieldFlowEndUTC, fieldBytesCount, fieldPacketsCount, fieldExporterID, fieldInputInterface, fieldOutputInterface, "source_row_number", "network_flow_row_id", "network_flow_table_id":
+	case fieldFromIP, fieldToIP, fieldEndpointAIP, fieldEndpointBIP, fieldEndpointAPort, fieldEndpointBPort, fieldIPProtocol, fieldFlowStartUTC, fieldFlowEndUTC, fieldBytesCount, fieldPacketsCount, fieldExporterID, fieldInputInterface, fieldOutputInterface, "source_row_number", "network_flow_row_id", "network_flow_table_id", fieldTableOrder:
 		return true
 	default:
 		return false
@@ -675,6 +680,10 @@ func newRowCursorPosition(row flowRow, specs []sortSpec) rowCursorPosition {
 	effective := effectiveSort(specs)
 	values := make([]any, 0, len(effective))
 	for _, spec := range effective {
+		if spec.FieldKey == fieldTableOrder {
+			values = append(values, nil)
+			continue
+		}
 		values = append(values, rowPublicFieldValue(row, spec.FieldKey))
 	}
 	return rowCursorPosition{

@@ -387,17 +387,17 @@ test("Open in Network Analysis applies one endpoint filter, lists the matching r
   expect(queries).toHaveLength(1);
   expect(queries[0]?.method).toBe("POST");
   expect(JSON.parse(queries[0]?.body ?? "null")).toEqual({
-    schema_id: "cartulary.network_flow.rows_query_request.v2",
+    schema_id: "cartulary.network_flow.rows_query_request.v3",
     table_scope: { mode: "all_active_tables" },
     filters: [{ field_key: "network_flow.endpoint_ip", op: "eq", value: seed }],
-    sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
+    sort: [{ field_key: "network_flow_table_order", direction: "asc" }],
   });
-  // Every active table's matching row, and only those, grouped by table.
+  // Every active table's matching row, and only those, with tables in the
+  // workspace order the resolved scope lists.
   expect(result.table_scope.mode).toBe("all_active_tables");
   expect(result.table_scope.table_ids).toHaveLength(2);
-  expect(result.rows).toHaveLength(2);
-  expect(new Set(result.rows.map((row) => row.network_flow_table_id))).toEqual(
-    new Set(result.table_scope.table_ids),
+  expect(result.rows.map((row) => row.network_flow_table_id)).toEqual(
+    result.table_scope.table_ids,
   );
   for (const row of result.rows) expect(endpoints(row)).toContain(seed);
   for (const counterpart of ["192.0.2.21", "192.0.2.24"])
@@ -480,7 +480,7 @@ test("Above the selected-table limit the seeded results state their scope, and a
     .map((request) => JSON.parse(request.body ?? "null"));
   expect(requested).toEqual(
     [first, second].map((page) => ({
-      schema_id: "cartulary.network_flow.rows_query_request.v2",
+      schema_id: "cartulary.network_flow.rows_query_request.v3",
       table_scope: {
         mode: "selected_tables",
         selected_table_ids: page.table_scope.table_ids,
@@ -488,7 +488,7 @@ test("Above the selected-table limit the seeded results state their scope, and a
       filters: [
         { field_key: "network_flow.endpoint_ip", op: "eq", value: seed },
       ],
-      sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
+      sort: [{ field_key: "network_flow_table_order", direction: "asc" }],
     })),
   );
   expect(first.table_scope.table_ids).toHaveLength(limit);

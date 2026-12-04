@@ -3027,7 +3027,7 @@ These criteria provide direct runtime-family verification for substantive base-p
   permutation, signed-int64 boundary and overflow, finite-number failure,
   UTF-8 byte ceiling, cancellation point, and failure-atomicity branch. Exact
   current Network Flow default and temporal identities remain unchanged.
-  Network Flow major 10/state 7 retains the orientation-aware source contracts
+  Network Flow state 7 retains the orientation-aware source contracts
   and adds committed provenance and immutable selected-source bindings. Fresh
   state 7, state-1/2/3/4/5/6 rejection before mutation, invalid current-diagnostic
   rejection and atomic predecessor-declaration rejection are direct evidence.
@@ -4065,7 +4065,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 
 
-- **AC-370**: `GET /api/v1/extensions` succeeds for an authenticated current session, including one with `is_deployment_admin=false` and zero current incident memberships. The route returns the common success envelope with `data.extensions[]` ordered by `profile_id asc`; the exact current-profile set is `enterprise_authentication`, `import`, `incident_portability`, `network_flow_activity`, `reference_pack`, and `snapshot_reporting`; each item contains exactly `profile_id`, `claimable`, `claimed`, `contract_major`, `route_families[]`, `workspace_keys[]`, and `capabilities[]`; `network_flow_activity` uses major `10`, workspace `network_analysis`, its validated published claim state, and an empty capability array; every other capability array is empty; each route family matches Core 01 and is ordered ascending; compatible decoders ignore unknown additive members but never execute them; pagination members fail with `400 error.code='invalid_pagination_request'` and `error.details.reason_code='pagination_not_supported'`; and the route discloses no provider secrets, provider claim maps, implementation/document versions, registry digests, or live extension-family payload.
+- **AC-370**: `GET /api/v1/extensions` succeeds for an authenticated current session, including one with `is_deployment_admin=false` and zero current incident memberships. The route returns the common success envelope with `data.extensions[]` ordered by `profile_id asc`; the exact current-profile set is `enterprise_authentication`, `import`, `incident_portability`, `network_flow_activity`, `reference_pack`, and `snapshot_reporting`; each item contains exactly `profile_id`, `claimable`, `claimed`, `contract_major`, `route_families[]`, `workspace_keys[]`, and `capabilities[]`; `network_flow_activity` uses major `11`, workspace `network_analysis`, its validated published claim state, and an empty capability array; every other capability array is empty; each route family matches Core 01 and is ordered ascending; compatible decoders ignore unknown additive members but never execute them; pagination members fail with `400 error.code='invalid_pagination_request'` and `error.details.reason_code='pagination_not_supported'`; and the route discloses no provider secrets, provider claim maps, implementation/document versions, registry digests, or live extension-family payload.
   - Claim: `base`
 - **AC-371**: When `GET /api/v1/extensions` reports one or more items with `claimed=false`, probing each such profile's declared `route_families[]` root and one descendant route under that same family returns `404 error.code='extension_profile_not_claimed'`, `error.retryable=false`, and `error.details` containing the matching `profile_id` and canonical matched `route_family`. That result is returned before family-specific authorization or policy evaluation for the unclaimed family; a path outside all reserved base and extension families does not use `extension_profile_not_claimed`; and a valid path inside a claimed extension family does not use `extension_profile_not_claimed` solely because the family currently has zero resources or because ordinary family authorization later denies access.
   - Claim: `base`
@@ -5687,7 +5687,9 @@ change the backend cancellation/commit rules.
 ## Complete incident portability security amendment (2026-11-05)
 
 Current complete-incident transfer requires bundle version 8 and compatible,
-enabled Network Flow major 10/state 7 whenever that state is present. Transfer
+enabled Network Flow major 11/state 7 whenever that state is present.
+Network Flow members exported at another major are incompatible and are
+rejected before publication. Transfer
 never grants source permissions, creates login accounts from historical actors,
 automatically enables profiles or silently omits extension data. Committed
 source access uses the corresponding Imports source-inspection/mapping-approval

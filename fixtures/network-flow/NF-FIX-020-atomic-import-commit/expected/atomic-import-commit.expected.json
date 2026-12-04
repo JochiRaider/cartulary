@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-020-atomic-import-commit",
-  "freeze_revision": 5,
+  "freeze_revision": 6,
   "outcomes": [
     {
       "case": "before_owner_apply",
@@ -5959,7 +5959,7 @@
         }
       },
       "rows": {
-        "schema_id": "cartulary.network_flow.table_query_result.v3",
+        "schema_id": "cartulary.network_flow.table_query_result.v4",
         "network_flow_table_id": "nft_00000000000040008000000000000005",
         "rows": [
           {

@@ -254,7 +254,7 @@ func TestNetworkFlowIncidentTransferThroughPublicOperations_Integration(t *testi
 					t.Fatalf("public table field %s changed", field)
 				}
 			}
-			leftQuery := map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v2", "limit": 200}
+			leftQuery := map[string]any{"schema_id": "cartulary.network_flow.table_query_request.v3", "limit": 200}
 			rightQuery := leftQuery
 			for {
 				left := call(a.Server.HTTP.URL, loginA, http.MethodPost, path+"/query", leftQuery, http.StatusOK)
@@ -271,8 +271,8 @@ func TestNetworkFlowIncidentTransferThroughPublicOperations_Integration(t *testi
 				if leftCursor == nil {
 					break
 				}
-				leftQuery = map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": leftCursor}
-				rightQuery = map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": rightCursor}
+				leftQuery = map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": leftCursor}
+				rightQuery = map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": rightCursor}
 			}
 		}
 		if total != 4500 {

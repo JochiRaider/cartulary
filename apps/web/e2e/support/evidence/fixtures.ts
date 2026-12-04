@@ -13,6 +13,7 @@ import { apiBase } from "../runtime/configuration";
 import { uniqueTxn } from "../runtime/fixtureIdentity";
 import { publicHttpOperation } from "../transport/publicHttpOperationClient";
 import { atJsonOrigin } from "../transport/publicJsonClient";
+import { createEnvironmentTestControlClient } from "../transport/testControlEnvironment";
 import { createViewRow, patchRecord, queryViewRows } from "../workbook/query";
 import { createAndUploadObjectBlob, verifyUploadedObjectBlob } from "./uploads";
 
@@ -136,6 +137,49 @@ export async function createUploadedEvidenceFixture(
       options.receivedAt,
     );
   return available;
+}
+
+export type EvidenceCustodyFault = {
+  readonly blob_upload_state:
+    | "pending"
+    | "available"
+    | "failed"
+    | "quarantined"
+    | null;
+  readonly lifecycle_state: "available" | "quarantined" | "released";
+  readonly record_id: string;
+  readonly schema_id: "cartulary.test.evidence_custody_fault_result.v1";
+};
+
+/**
+ * Persists one Evidence custody state that every product write refuses to
+ * produce, through the harness custody fault route (Testing Harness
+ * §12.2.10). The route changes the lifecycle state and refreshes the
+ * record's grid row from it, as product writes do: the row version, the
+ * linked file, history and handles stay as they were.
+ */
+export async function setEvidenceCustodyFault(
+  page: Page,
+  incidentId: string,
+  recordId: string,
+  lifecycleState: EvidenceCustodyFault["lifecycle_state"],
+): Promise<EvidenceCustodyFault> {
+  const response = await createEnvironmentTestControlClient(page.request, {
+    endpointOrigin: apiBase,
+  }).request({
+    body: {
+      lifecycle_state: lifecycleState,
+      schema_id: "cartulary.test.evidence_custody_fault.v1",
+    },
+    method: "POST",
+    path: `/api/v1/test/incidents/${incidentId}/evidence/${recordId}/custody-state`,
+  });
+  if (!response.ok) {
+    throw new Error(
+      `evidence custody fault failed with HTTP ${response.status}: ${JSON.stringify(response.body)}`,
+    );
+  }
+  return (response.body as { readonly data: EvidenceCustodyFault }).data;
 }
 
 async function waitForEvidenceFixtureState(

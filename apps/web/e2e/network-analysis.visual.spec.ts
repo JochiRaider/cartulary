@@ -162,9 +162,9 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
 
 // Network Flow NF-REQ-054g: the seeded arrival from Open in Network Analysis
 // on an IPv4 Indicator, with one endpoint filter over every active table.
-// Seeded rows are grouped in table-identifier order, and browser runs cannot
-// fix table identifiers, so every match is in one table: two groups would
-// swap places between runs.
+// Seeded rows follow workspace order (import order), so the matches of both
+// tables keep their places between runs although table identifiers differ;
+// flow time order would interleave them.
 test("Capture the seeded Network Analysis arrival from an IPv4 Indicator at the deterministic desktop viewport.", async ({
   page,
 }) => {
@@ -186,7 +186,7 @@ test("Capture the seeded Network Analysis arrival from an IPv4 Indicator at the 
     [
       "visual-seeded-second",
       ["192.0.2.12", "192.0.2.13"],
-      ["192.0.2.15", "192.0.2.16"],
+      [seed, "192.0.2.15"],
     ],
   ] as const;
   for (const [name, ...flows] of tables)
@@ -246,9 +246,14 @@ test("Capture the seeded Network Analysis arrival from an IPv4 Indicator at the 
   ).toHaveText(
     "Flows with this address as either endpoint in all 2 active tables.",
   );
-  for (const counterpart of ["203.0.113.10", "192.0.2.14"])
+  // The first table's matches, then the second table's.
+  const counterparts = ["203.0.113.10", "192.0.2.14", "192.0.2.15"];
+  for (const counterpart of counterparts)
     await expect(seeded.getByText(counterpart, { exact: true })).toBeVisible();
-  for (const other of ["192.0.2.11", "192.0.2.13", "192.0.2.16"])
+  await expect(
+    seeded.getByText(/^(?:203\.0\.113\.10|192\.0\.2\.1[45])$/u),
+  ).toHaveText(counterparts);
+  for (const other of ["192.0.2.11", "192.0.2.13"])
     await expect(seeded.getByText(other, { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Endpoint IP value")).toHaveValue(seed);
   await assertViewportVisualRegression(

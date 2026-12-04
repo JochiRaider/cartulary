@@ -72,7 +72,7 @@ func (p *preparedNetworkFlow) actor(id uuid.UUID) bool {
 }
 
 func prepareNetworkFlow(ctx context.Context, invocation incidentbundles.ImportInvocation, limits EffectiveLimits) (*preparedNetworkFlow, error) {
-	if invocation.ProfileID != ProfileID || invocation.ContractMajor != 10 || invocation.StateVersion != 7 || invocation.ContentSchemaID != portabilityContentSchema || invocation.ClaimState != incidentbundles.ClaimStateClaimed || invocation.IncidentID == uuid.Nil || invocation.ActorUserID == uuid.Nil || invocation.OperationID == "" {
+	if invocation.ProfileID != ProfileID || invocation.ContractMajor != contractMajor || invocation.StateVersion != 7 || invocation.ContentSchemaID != portabilityContentSchema || invocation.ClaimState != incidentbundles.ClaimStateClaimed || invocation.IncidentID == uuid.Nil || invocation.ActorUserID == uuid.Nil || invocation.OperationID == "" {
 		return nil, errPortableNetworkFlow
 	}
 	dependencies, ok := invocation.Dependencies.(interface {

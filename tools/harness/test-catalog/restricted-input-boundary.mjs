@@ -147,10 +147,26 @@ function lineForIndex(source, index) {
   return source.slice(0, index).split("\n").length;
 }
 
+// A literal repository-relative path whose first segment is another top-level
+// directory names a descendant of that directory: tools/<root>/ is not <root>/.
+// The token must start at a delimiter, so "$tools/<root>/" and
+// "${base}/<root>/" still count, and it may not contain "." or ".." segments.
+const repositoryPathToken = /(?:^|[\s"'\x60(=,:[])([A-Za-z0-9_@+-][A-Za-z0-9_.@+-]*(?:\/[A-Za-z0-9_.@+-]+)*)$/u;
+
+function namesOtherTopLevelDirectory(source, slashIndex, restrictedRoots, isTopLevelDirectory) {
+  const line = source.slice(source.lastIndexOf("\n", slashIndex - 1) + 1, slashIndex);
+  const token = repositoryPathToken.exec(line)?.[1];
+  if (token === undefined) return false;
+  const segments = token.split("/");
+  if (segments.some((segment) => segment === "." || segment === "..")) return false;
+  return !restrictedRoots.includes(segments[0]) && isTopLevelDirectory(segments[0]);
+}
+
 function scanRestrictedReadSource(
   consumerPath,
   source,
   restrictedRoots,
+  isTopLevelDirectory,
 ) {
   const findings = [];
   for (const root of restrictedRoots) {
@@ -164,6 +180,10 @@ function scanRestrictedReadSource(
     ];
     for (const pattern of patterns) {
       for (const match of source.matchAll(pattern)) {
+        if (pattern === patterns[0] && match[0].startsWith("/") &&
+            namesOtherTopLevelDirectory(source, match.index, restrictedRoots, isTopLevelDirectory)) {
+          continue;
+        }
         findings.push({
           consumer_path: normalize(consumerPath),
           restricted_root: root,
@@ -192,6 +212,13 @@ function walkJSONFiles(root, relativeRoot) {
 export function validateExecutableInputPolicy(root) {
   const policy = readPolicy(root);
   const documentationOnly = new Set(policy.documentation_only_sources);
+  const topLevelDirectories = new Map();
+  const isTopLevelDirectory = (segment) => {
+    if (!topLevelDirectories.has(segment)) {
+      topLevelDirectories.set(segment, inspectExecutableRepositoryPath(root, segment)?.stat.isDirectory() === true);
+    }
+    return topLevelDirectories.get(segment);
+  };
   const findings = [];
   for (const file of trackedExecutableSources(root, policy.restricted_roots)) {
     if (documentationOnly.has(file)) {
@@ -200,7 +227,7 @@ export function validateExecutableInputPolicy(root) {
     const source = readExecutableSource(root, file);
     if (source === null) continue;
     findings.push(
-      ...scanRestrictedReadSource(file, source, policy.restricted_roots).map(
+      ...scanRestrictedReadSource(file, source, policy.restricted_roots, isTopLevelDirectory).map(
         (finding) =>
           `${finding.consumer_path}:${finding.line} references restricted root ${finding.restricted_root}`,
       ),

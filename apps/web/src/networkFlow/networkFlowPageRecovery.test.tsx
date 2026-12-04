@@ -183,7 +183,7 @@ describe("Network Flow page recovery boundaries", () => {
       expect(request.mock.calls.at(-1)?.[0].request).toEqual({
         schema_id: rejected
           ? "cartulary.network_flow.rejected_rows_query_request.v2"
-          : "cartulary.network_flow.table_query_request.v2",
+          : "cartulary.network_flow.table_query_request.v3",
       });
       hook.unmount();
       vi.restoreAllMocks();
@@ -301,7 +301,7 @@ describe("Network Flow page recovery boundaries", () => {
       availability,
       incidentId: tableIncidentId,
       tableId,
-      request: { schema_id: "cartulary.network_flow.table_query_request.v2" },
+      request: { schema_id: "cartulary.network_flow.table_query_request.v3" },
       authorizeDispatch: () => {
         if (!allowed) throw new Error("obsolete");
       },
@@ -544,7 +544,7 @@ describe("Network Flow page recovery boundaries", () => {
         availability: readyExtensionAvailability(tableIncidentId),
         incidentId: tableIncidentId,
         tableId,
-        request: { schema_id: "cartulary.network_flow.table_query_request.v2" },
+        request: { schema_id: "cartulary.network_flow.table_query_request.v3" },
       });
       if (status === 400)
         await expect(read).rejects.toBeInstanceOf(SyntaxError);
@@ -557,7 +557,7 @@ describe("Network Flow page recovery boundaries", () => {
     }
     const row = pageRow();
     const accepted = {
-      schema_id: "cartulary.network_flow.table_query_result.v3",
+      schema_id: "cartulary.network_flow.table_query_result.v4",
       network_flow_table_id: tableId,
       rows: [row],
       meta: { query: acceptedMeta, paging: paging(null) },

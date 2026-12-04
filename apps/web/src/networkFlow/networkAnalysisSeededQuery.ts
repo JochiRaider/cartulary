@@ -115,9 +115,12 @@ export function seededScopeLabel(
     : `tables ${scope.first}–${scope.last} of ${tableCount}`;
 }
 
-/** The caller sort that keeps each table's rows together (NF-REQ-054g). */
+/**
+ * The caller sort that keeps each table's rows together, with tables in
+ * workspace order (NF-REQ-054g).
+ */
 const seededRowsSort: readonly NetworkFlowSort[] = [
-  { field_key: "network_flow_table_id", direction: "asc" },
+  { field_key: "network_flow_table_order", direction: "asc" },
 ];
 
 export function seededRowsInitialRequest(
@@ -125,7 +128,7 @@ export function seededRowsInitialRequest(
   scope: NetworkAnalysisSeededScope,
 ): NetworkFlowRowsQueryRequest {
   return {
-    schema_id: "cartulary.network_flow.rows_query_request.v2",
+    schema_id: "cartulary.network_flow.rows_query_request.v3",
     table_scope: scope.tableScope,
     filters: [seed.filter],
     sort: [...seededRowsSort],
@@ -136,7 +139,7 @@ export function seededRowsContinuationRequest(
   cursorToken: string,
 ): NetworkFlowRowsQueryContinuation {
   return {
-    schema_id: "cartulary.network_flow.rows_query_continuation.v2",
+    schema_id: "cartulary.network_flow.rows_query_continuation.v3",
     cursor_token: cursorToken,
   };
 }

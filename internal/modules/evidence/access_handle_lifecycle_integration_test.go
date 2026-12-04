@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -146,8 +147,15 @@ func TestInconsistentEvidenceAccessIsRestoredByALifecycleEdit_Integration(t *tes
 	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
 	attached := attachUploadedBlobWithMetadata(t, harness, login, incidentID, recordID, []byte("corrective body"), "corrective.txt", "text/plain", "txn-evidence_lifecycle-corrective-blob", "txn-evidence_lifecycle-corrective-attach")
 	// Persisted quarantined over an available Blob: a state no legal mutation
-	// produces, written below the route.
-	updateEvidenceLifecycle(t, harness, recordID, "quarantined")
+	// produces, written by the harness custody fault fixture (Testing Harness
+	// §12.2.10).
+	fault, err := harnesscontrol.SetCustodyFault(context.Background(), harness.Pool, harness.Projections.EvidenceMutationRows(), incidentID, recordID, "quarantined")
+	if err != nil {
+		t.Fatalf("set custody fault: %v", err)
+	}
+	if fault.BlobUploadState == nil || *fault.BlobUploadState != "available" || fault.LifecycleState != "quarantined" {
+		t.Fatalf("custody fault result = %+v", fault)
+	}
 
 	before := countAccessHandles(t, harness, incidentID)
 	for _, endpoint := range []string{"preview-handle", "download-handle"} {
@@ -158,8 +166,8 @@ func TestInconsistentEvidenceAccessIsRestoredByALifecycleEdit_Integration(t *tes
 		t.Fatalf("inconsistent Evidence issued a handle: got %d want %d", got, before)
 	}
 
-	// The direct write leaves the row version, so the attach result's version
-	// is current.
+	// The fixture leaves the row version, so the attach result's version is
+	// current.
 	requireHTTPWorkbookPatch(t, harness, login, recordID, map[string]any{
 		"view_schema_id":   "cartulary.view.evidence.v1",
 		"base_row_version": int(attached["row"].(map[string]any)["row_version"].(float64)),

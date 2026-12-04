@@ -227,7 +227,7 @@ func (s *routeService) handleTableRowsQuery(w http.ResponseWriter, r *http.Reque
 		writeAPIError(w, r, httpapi.InternalAPIError(err))
 		return
 	}
-	result["schema_id"] = "cartulary.network_flow.table_query_result.v3"
+	result["schema_id"] = "cartulary.network_flow.table_query_result.v4"
 	result["network_flow_table_id"] = tableID
 	delete(result, "table_scope")
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, result)
@@ -256,7 +256,7 @@ func (s *routeService) handleRowsQuery(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, httpapi.InternalAPIError(err))
 		return
 	}
-	result["schema_id"] = "cartulary.network_flow.rows_query_result.v3"
+	result["schema_id"] = "cartulary.network_flow.rows_query_result.v4"
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, result)
 }
 

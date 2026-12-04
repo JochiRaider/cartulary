@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -69,7 +70,7 @@ func rowsPageStatement(incidentID uuid.UUID, tableIDs []string, filters []queryF
 	}
 	effective := effectiveSort(sortSpecs)
 	if position != nil {
-		clause, err := appendRowKeysetSQL(effective, *position, &args)
+		clause, err := appendRowKeysetSQL(effective, *position, tableIDs, &args)
 		if err != nil {
 			return sqlshape.Fragment{}, nil, err
 		}
@@ -89,11 +90,20 @@ func rowsPageStatement(incidentID uuid.UUID, tableIDs []string, filters []queryF
 	}
 	order = append(order, sqlshape.Literal(`network_flow_table_id COLLATE "C" ASC`), sqlshape.Literal(`network_flow_row_id COLLATE "C" ASC`))
 	args = append(args, limit+1)
-	query := sqlshape.Format(`SELECT %s FROM network_flow_rows WHERE %s ORDER BY %s LIMIT %s`, sqlshape.Literal(flowRowColumnList()), sqlshape.Join(where, sqlshape.Literal("AND")), sqlshape.Join(order, sqlshape.Literal(",")), sqlshape.Parameter(len(args)))
-	return query, args, nil
+	columns, conditions, ordering, limitParameter := sqlshape.Literal(flowRowColumnList()), sqlshape.Join(where, sqlshape.Literal("AND")), sqlshape.Join(order, sqlshape.Literal(",")), sqlshape.Parameter(len(args))
+	// A table-order sort ranks each row by its table's ordinality in $2. The
+	// table bound in WHERE stays, so the plan keeps the table index access
+	// the unranked statement has.
+	if slices.ContainsFunc(effective, func(spec sortSpec) bool { return spec.FieldKey == fieldTableOrder }) {
+		return sqlshape.Format(`SELECT %s FROM unnest($2::text[]) WITH ORDINALITY AS selected(selected_table_id, table_rank) JOIN network_flow_rows ON network_flow_table_id = selected.selected_table_id WHERE %s ORDER BY %s LIMIT %s`, columns, conditions, ordering, limitParameter), args, nil
+	}
+	return sqlshape.Format(`SELECT %s FROM network_flow_rows WHERE %s ORDER BY %s LIMIT %s`, columns, conditions, ordering, limitParameter), args, nil
 }
 
-func appendRowKeysetSQL(effective []sortSpec, position rowCursorPosition, args *[]any) (sqlshape.Fragment, error) {
+// appendRowKeysetSQL compares rows after the position under the effective
+// sort. A table-order item takes its rank from the position's table in the
+// cursor's bound tableIDs; the position stores no value for it (NF-REQ-126b).
+func appendRowKeysetSQL(effective []sortSpec, position rowCursorPosition, tableIDs []string, args *[]any) (sqlshape.Fragment, error) {
 	if !sameSortSpecs(effective, position.EffectiveSort) || len(position.Values) != len(effective) {
 		return sqlshape.Fragment{}, fmt.Errorf("network flow cursor sort tuple mismatch")
 	}
@@ -103,9 +113,18 @@ func appendRowKeysetSQL(effective []sortSpec, position rowCursorPosition, args *
 		if !ok {
 			return sqlshape.Fragment{}, fmt.Errorf("unsupported Network Flow cursor field %q", spec.FieldKey)
 		}
-		value, _, err := rowSQLCursorValue(spec.FieldKey, position.Values[index])
-		if err != nil {
-			return sqlshape.Fragment{}, err
+		var value any
+		if spec.FieldKey == fieldTableOrder {
+			rank := slices.Index(tableIDs, position.NetworkFlowTableID)
+			if position.Values[index] != nil || rank < 0 {
+				return sqlshape.Fragment{}, fmt.Errorf("network flow cursor table outside its scope")
+			}
+			value = int64(rank + 1)
+		} else {
+			var err error
+			if value, _, err = rowSQLCursorValue(spec.FieldKey, position.Values[index]); err != nil {
+				return sqlshape.Fragment{}, err
+			}
 		}
 		components = append(components, sqlValueExpression{expression: expression, cast: sqlshape.Literal(rowSQLCast(spec.FieldKey)), value: value, nullable: rowSQLFieldNullable(spec.FieldKey), direction: spec.Direction})
 	}
@@ -259,6 +278,8 @@ func rowSQLExpression(field string) (sqlshape.Fragment, bool) {
 		return sqlshape.Literal(`network_flow_row_id COLLATE "C"`), true
 	case "network_flow_table_id":
 		return sqlshape.Literal(`network_flow_table_id COLLATE "C"`), true
+	case fieldTableOrder:
+		return sqlshape.Literal("selected.table_rank"), true
 	default:
 		return sqlshape.Fragment{}, false
 	}
@@ -274,7 +295,7 @@ func rowSQLCast(field string) string {
 		return "timestamptz"
 	case fieldBytesCount, fieldPacketsCount:
 		return "numeric"
-	case "source_row_number":
+	case "source_row_number", fieldTableOrder:
 		return "bigint"
 	default:
 		return "text"

@@ -11,7 +11,7 @@ function deepFreeze<Value>(value: Value): Value {
 }
 
 const value = {
-  "contract_major": 10,
+  "contract_major": 11,
   "errors": [
     {
       "code": "network_flow_invalid_request",

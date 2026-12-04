@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
+	"github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -182,8 +183,26 @@ INSERT INTO object_blobs (
 		t.Fatalf("seed object blob: %v", err)
 	}
 	updateEvidenceBlobLink(t, harness, recordID, &objectBlobID)
+	// Testing Harness §12.2.10: a lifecycle that violates REQ-02-190 over this
+	// Blob is persisted only by the custody fault function, from the seeded
+	// record's consistent `received` state.
+	if harnesscontrol.IsCustodyFault(evidenceLifecycle, &uploadState) {
+		setCustodyFault(t, harness, incidentID, recordID, evidenceLifecycle)
+		return objectBlobID
+	}
 	updateEvidenceLifecycle(t, harness, recordID, evidenceLifecycle)
 	return objectBlobID
+}
+
+// setCustodyFault persists one REQ-02-190 violation through the Evidence
+// harness control function, which also refreshes the grid projection row.
+func setCustodyFault(t *testing.T, harness *appsupport.ServerHarness, incidentID uuid.UUID, recordID uuid.UUID, lifecycleState string) harnesscontrol.CustodyFaultResult {
+	t.Helper()
+	result, err := harnesscontrol.SetCustodyFault(context.Background(), harness.Pool, harness.Projections.EvidenceMutationRows(), incidentID, recordID, lifecycleState)
+	if err != nil {
+		t.Fatalf("set custody fault %s: %v", lifecycleState, err)
+	}
+	return result
 }
 
 func deleteBlobObject(t *testing.T, harness *appsupport.ServerHarness, storageKey string) {

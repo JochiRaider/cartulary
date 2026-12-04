@@ -23,7 +23,7 @@ import (
 // to keep the reviewed expectation compact. Full durable bytes and transport
 // are retained by the publication adapter.
 func TestCiscoSNAFlowSearchExampleFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-029-cisco-sna-flow-search", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-029-cisco-sna-flow-search", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		data, err := bundle.Read("source/cases.json")
 		if err != nil {
 			return nil, err
@@ -45,7 +45,7 @@ func TestCiscoSNAFlowSearchExampleFixtureComparison(t *testing.T) {
 				return fmt.Errorf("example must exercise row continuation")
 			}
 			result["rows"], result["row_cursor"] = first, payload
-			second, next, nextPayload := r.normalizedPage(r.request(http.MethodPost, root+"/tables/"+tableID+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": token}, http.StatusOK), "second")
+			second, next, nextPayload := r.normalizedPage(r.request(http.MethodPost, root+"/tables/"+tableID+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": token}, http.StatusOK), "second")
 			if next == "" {
 				return fmt.Errorf("second example page must have a continuation")
 			}

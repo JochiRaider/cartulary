@@ -4,7 +4,7 @@ status: adopted/current
 document_class: nlspec
 profile: base
 schema_id: cartulary.extensions_subsystem_nlspec.v1
-document_version: 0.14.10
+document_version: 0.14.11
 contract_major: 2
 ---
 
@@ -12,7 +12,9 @@ contract_major: 2
 
 The 2026-11-08 coordinated amendment adopts Reference Pack 0.5.0 / profile major 4. Configuration shape/namespace and lifecycle Jobs remain v2; pack contract v3, generic dataset v1, sets/catalogs v3 and consumer bindings are owned by Reference Pack. No predecessor reader or conversion is admitted.
 
-Version `0.14.10` is adopted/current. It is an editorial patch made on 2026-12-03 at the maintainer's instruction "Adopt K": EXT-REQ-170 names Network Flow document version `10.1.0`, which adds the Network Analysis entry seed without changing a contribution, owner fragment, descriptor, or binding. No contract major, schema, algorithm, behavior, or generated artifact changes.
+Version `0.14.11` is adopted/current. It is a coordinated patch made on 2026-12-04 at the maintainer's instruction "Yes, adopt C3 to C7": Table 6-A, the discovery baseline, EXT-REQ-170, EXT-AC-110, EXT-GATE-001, EXT-GATE-007 and Appendix B.1 name Network Flow contract major `11` and document version `11.0.0`, and EXT-REQ-142 and the §31 portability note no longer name a Network Flow major. Five trailers gain Core 04 criteria that verified them through Core 04 `Verifies:` lines before those lines were removed. Extensions contract major 2 and every Extensions schema and algorithm are unchanged. The generated registry, owner-fragment and integrity artifacts change because the Network Flow descriptor's major changes. The maintainer's same-day answer "All four" completes this patch without a further version: EXT-AC-064 no longer names a Network Flow major (companion C-4a), and EXT-REQ-170 names Network Flow document version `11.0.1`, the editorial patch of companion C-6a.
+
+Version `0.14.10` was adopted. It is an editorial patch made on 2026-12-03 at the maintainer's instruction "Adopt K": EXT-REQ-170 names Network Flow document version `10.1.0`, which adds the Network Analysis entry seed without changing a contribution, owner fragment, descriptor, or binding. No contract major, schema, algorithm, behavior, or generated artifact changes.
 
 Version `0.14.9` was an editorial patch made on 2026-12-02 at the maintainer's instruction: Table 6-A was corrected to match the adopted owner contracts and typed owner fragments, and EXT-REQ-170 named Network Flow document version `10.0.1`. No contract major, schema, algorithm, behavior, or generated artifact changed.
 
@@ -620,7 +622,7 @@ Verified by: EXT-AC-003, EXT-AC-004, EXT-AC-011, EXT-AC-016, EXT-AC-024, EXT-AC-
 | `enterprise_authentication` | `true` | `1` | `enterprise_authentication.claimed` | `/api/v1/auth/oidc`; `/api/v1/auth/providers`; `/api/v1/auth/saml`; `/api/v1/users/{user_id}/auth-bindings` | `[]` | none |
 | `import` | `true` | `1` | `import.claimed` | `/api/v1/import-sessions`; `/api/v1/incidents/{incident_id}/committed-sources` | `[]` | none |
 | `incident_portability` | `true` | `1` | `incident_portability.claimed` | `/api/v1/incident-bundles` | `[]` | none |
-| `network_flow_activity` | `true` | `10` | `network_flow_activity.claimed` | `/api/v1/incidents/{incident_id}/network-flow` | `["network_analysis"]` | `import`, major `1` |
+| `network_flow_activity` | `true` | `11` | `network_flow_activity.claimed` | `/api/v1/incidents/{incident_id}/network-flow` | `["network_analysis"]` | `import`, major `1` |
 | `reference_pack` | `true` | `4` | `reference_pack.claimed` | `/api/v1/reference-packs` | `[]` | none |
 | `snapshot_reporting` | `true` | `1` | `snapshot_reporting.claimed` | `/api/v1/incidents/{incident_id}/report-compositions`; `/api/v1/incidents/{incident_id}/retained-report-artifacts`; `/api/v1/releases`; `/api/v1/snapshots` | `[]` | none |
 
@@ -1191,7 +1193,7 @@ or worker and exits `2`; it does not run profile initialization to repair
 incomplete Recovery state.
 
 Profiles: base
-Verified by: EXT-AC-104, EXT-AC-151
+Verified by: EXT-AC-104, EXT-AC-151, AC-404
 
 **EXT-REQ-214**
 Stage 6 MUST use this closed publication lifecycle:
@@ -1944,7 +1946,7 @@ Profiles: base
 Verified by: EXT-AC-023, EXT-AC-039, EXT-AC-091
 
 **EXT-REQ-086**
-For the coordinated adoption baseline, the `network_flow_activity` discovery item MUST report `claimable=true`, `contract_major=10`, the reserved Network Flow route family, `workspace_keys=["network_analysis"]`, and `capabilities=[]` whether claimed or unclaimed; only `claimed` changes with the resolved claim set.
+For the coordinated adoption baseline, the `network_flow_activity` discovery item MUST report `claimable=true`, `contract_major=11`, the reserved Network Flow route family, `workspace_keys=["network_analysis"]`, and `capabilities=[]` whether claimed or unclaimed; only `claimed` changes with the resolved claim set.
 
 Profiles: base, network_flow_activity
 Verified by: EXT-AC-003, EXT-AC-016, EXT-AC-027, EXT-AC-028, EXT-AC-029
@@ -3042,7 +3044,7 @@ owner that actually declares such history; it does not retain compatibility for
 retired Network Flow states.
 
 Profiles: base, network_flow_activity
-Verified by: EXT-AC-045, EXT-AC-086, EXT-AC-160
+Verified by: EXT-AC-045, EXT-AC-086, EXT-AC-160, AC-568
 
 A deployment-global exclusive migration lock for the profile MUST be acquired before evaluating Table 21-A, initializing metadata, or applying a migration. Profiles MUST be processed in dependency order. No migration-lock mechanism is required by name. The selected mechanism MUST provide the same deployment-global exclusion and crash-release behavior. It MUST wait no longer than `timeouts.extensions.migration_lock_seconds`; timeout fails before mutation with `extension_migration_lock_timeout`. After acquiring the lock, the runtime MUST re-read state presence, metadata, ledger, packaged executable migration definitions, and the immutable ledger-definition registry.
 
@@ -3735,7 +3737,7 @@ For `incident_portability_mode='blocked_when_present'`, Incident Portability MUS
 The authoritative evaluation MUST run inside the final export publication transaction after acquiring the shared per-incident serialization boundary used by authoritative state-changing paths. Every current or future owner of a `blocked_when_present` family MUST acquire that same boundary before committing state for the incident. An earlier read MAY avoid bundle construction but is not authoritative. The successful descriptor and terminal result MUST commit only after the final evaluation passes. A final blocking result MUST roll back publication and remove any physical object written before the decision, leaving no durable or public reference. The evaluator remains declarative: it MUST NOT invoke profile code, accept a profile callback, or learn profile-owned physical storage identities.
 
 Profiles: base
-Verified by: EXT-AC-034, EXT-AC-064
+Verified by: EXT-AC-034, EXT-AC-064, AC-544
 
 **EXT-REQ-222**
 `cartulary.extension_state_blocking_predicate.v1` is closed in contract major `1` to exactly:
@@ -3755,10 +3757,10 @@ Present state includes active state, soft-deleted retained state, failed-but-ret
 The evaluator MUST use shared state-presence bindings and MUST NOT invoke inactive or retired profile code, migrations, workers, dependency probes, external egress, or arbitrary callbacks. A new predicate kind requires a new schema or contract major.
 
 Profiles: base
-Verified by: EXT-AC-118
+Verified by: EXT-AC-118, AC-544
 
 **EXT-REQ-142**
-Network Flow major 10 MUST use `incident_portability_mode='participant'` under section 31. Its contribution includes all five retained families, selected-source bindings and Imports-owned committed-source dependencies. Unsupported or disabled destinations reject before incident publication.
+Network Flow MUST use `incident_portability_mode='participant'` under section 31. Its contribution includes all five retained families, selected-source bindings and Imports-owned committed-source dependencies. Unsupported or disabled destinations reject before incident publication.
 
 Profiles: network_flow_activity
 Verified by: EXT-AC-064, EXT-AC-072
@@ -3779,7 +3781,7 @@ Verified by: EXT-AC-035, EXT-AC-065, EXT-AC-094
 Incident Portability MUST apply Tables 23-A and 23-B. The shared declarative state-presence evaluator MUST run whenever the selected matrix row depends on whether authoritative state is present. For publication-blocking decisions its reads MUST use the final publication transaction and shared incident serialization boundary required by EXT-REQ-141. Omission behavior: it is not invoked for a row whose result is independent of state presence. Arbitrary profile code, profile migration, profile workers, external probes, and third-party egress MUST NOT run for an inactive profile during portability admission.
 
 Profiles: base
-Verified by: EXT-AC-094
+Verified by: EXT-AC-094, AC-544
 
 **Table 23-A. Incident portability export matrix**
 
@@ -4306,7 +4308,7 @@ The implementation and coordinated specification set are conformant only when ev
 | `EXT-AC-061` | Physical backup preserves claimed and unclaimed authoritative extension state and state-version metadata. |
 | `EXT-AC-062` | Restore preserves unclaimed state without interpreting or migrating it. |
 | `EXT-AC-063` | A claimed profile becomes available after restore only after compatibility, migration, and post-restore validation. |
-| `EXT-AC-064` | Incident-bundle export evaluates recognized blocking profiles in UTF-8 order at the transaction-bound publication guard; a recognized blocking profile with retained authoritative state returns only `incident_bundle_export_rejected`, `extension_state_not_portable`, and the safe profile ID, and leaves no descriptor or object. Network Flow major 10/state 7 instead participates completely, including soft-deleted tables and retired graph declarations; incompatible destinations reject without publication. |
+| `EXT-AC-064` | Incident-bundle export evaluates recognized blocking profiles in UTF-8 order at the transaction-bound publication guard; a recognized blocking profile with retained authoritative state returns only `incident_bundle_export_rejected`, `extension_state_not_portable`, and the safe profile ID, and leaves no descriptor or object. Network Flow state 7 instead participates completely, including soft-deleted tables and retired graph declarations; incompatible destinations reject without publication. |
 | `EXT-AC-065` | A profile with no Snapshot and Reporting participant contributes no snapshot, report, diagram, or release content implicitly. |
 | `EXT-AC-066` | Unknown extension payloads and uploaded content remain inert and are not executed or interpreted as extension code. |
 | `EXT-AC-067` | A profile with `egress_mode='none'` performs no third-party request from routes, workers, migrations, validation, or browser code. |
@@ -4352,7 +4354,7 @@ The implementation and coordinated specification set are conformant only when ev
 | `EXT-AC-107` | Every Base public path namespace appears exactly once in the canonical Base route-reservation registry, and exact/descendant overlap with every extension route family is deterministic. |
 | `EXT-AC-108` | The packaged client support registry advertises only digest-bound current profile majors, workspace keys, capabilities, and public schemas present in the canonical extension registry. |
 | `EXT-AC-109` | The no-store workbook-startup member and local epoch/generation tuple gate the exact discovery/support/authorization intersection; stale or defective extension responses cannot render or alter Base behavior. |
-| `EXT-AC-110` | Network Flow discovery uses only the generic seven-member discovery item under explicitly adopted contract major 10; an unsupported client omits the workspace and no dual profile decoder is current. |
+| `EXT-AC-110` | Network Flow discovery uses only the generic seven-member discovery item under explicitly adopted contract major 11; an unsupported client omits the workspace and no dual profile decoder is current. |
 | `EXT-AC-111` | Cross-owner participants satisfy exact input, result, key, finding, deadline, ordering, cancellation, conflict, timeout, replay, and final-commit outcomes with no automatic retry or partial result. |
 | `EXT-AC-112` | At expiry, unpublished staged bytes fail before storage access independently of cleanup; cutoff batches and every physical-deletion outcome follow the closed table, and integrity contradictions are fatal. |
 | `EXT-AC-113` | Every migration receives only its closed scoped context and returns only the closed apply and validation result variants; undeclared state and cross-owner access are impossible through the interface. |
@@ -4416,13 +4418,13 @@ Verified by: EXT-AC-001, EXT-AC-072, EXT-AC-075, EXT-AC-128
 
 | Gate ID | Required closure |
 | --- | --- |
-| `EXT-GATE-001` | Core 00 adopts this NLSpec for shared extension mechanics, separates human owner adoption from typed operational dependencies under §1.1, sets every current profile major, sets `network_flow_activity@10`, and records `network_flow_activity -> import@1`. |
+| `EXT-GATE-001` | Core 00 adopts this NLSpec for shared extension mechanics, separates human owner adoption from typed operational dependencies under §1.1, sets every current profile major, sets `network_flow_activity@11`, and records `network_flow_activity -> import@1`. |
 | `EXT-GATE-002` | Core 01 adopts the strict seven-member discovery producer, tolerant decoder, Base route reservations, exact workbook-startup availability member and no-store behavior, reserved inactive routes, route overlap, and public dispatch precedence. |
 | `EXT-GATE-003` | Core 01 adopts the bounded transaction protocol and errors, staged-object access/cleanup and errors, backup codec selection/error, job proof/reconciliation, typed portability/reporting/backup participation, final-commit boundary, and recovery. |
 | `EXT-GATE-004` | Core 02 adopts or confirms the generic extension-resource boundary, authoritative/derived logical state-family ownership boundary, state-presence exclusion rules, and cross-owner authoritative-write prohibition. |
 | `EXT-GATE-005` | Core 03 adopts availability epoch/generation, stable `client_instance_id` and WebSocket identity, exact discovery/support/authorization intersection, lazy loading, unsupported-major behavior, Base fallback, authorization-loss disposal, and Base cache/request/queue/draft preservation. |
 | `EXT-GATE-006` | Core 04 adopts forbidden/syntax-only inactive processing, every timeout, process lease, single-active-process rule, Stage 6 publication, readiness including cleanup dependency degradation, the REQ-04-146 and REQ-04-146a lifecycles, and exit codes `2` and `70`. |
-| `EXT-GATE-007` | Network Flow Activity publishes its typed owner fragments through generic discovery, adopts current major 10/state 7/minimum 7/configuration major 2, and declares Import dependency, empty initialization, no executable prior-state migration, inert historical ledger facts, state-7 final claim validation including diagnostics, shared structural restore validation, state presence/bindings/logical codecs, saved-graph job/worker/resource, generated graph-worker capacity `1`, Reporting participant, current-only Graph rebuild v5 after claim, and member-stream incident portability participation. |
+| `EXT-GATE-007` | Network Flow Activity publishes its typed owner fragments through generic discovery, adopts current major 11/state 7/minimum 7/configuration major 2, and declares Import dependency, empty initialization, no executable prior-state migration, inert historical ledger facts, state-7 final claim validation including diagnostics, shared structural restore validation, state presence/bindings/logical codecs, saved-graph job/worker/resource, generated graph-worker capacity `1`, Reporting participant, current-only Graph rebuild v5 after claim, and member-stream incident portability participation. |
 | `EXT-GATE-008` | Reporting and Report Composition import descriptors, claims, compatibility, typed source contracts and lifecycle rules without transferring model admission, reporting or composition ownership. |
 | `EXT-GATE-009` | The Testing Harness remains adopted/current; every Extensions verification routes to a real test or public target; runner and execution profiles validate; and no compatibility reader or historical run can close adoption. |
 | `EXT-GATE-010` | OpenTelemetry derives `cartulary.profile.claims` only from the canonical resolved claim set and its published digest and records no profile-local secret or incident content. |
@@ -4454,8 +4456,8 @@ Verified by: EXT-AC-003, EXT-AC-072
 **EXT-REQ-170**
 Core 00, Core 01, Core 03, Core 04, and the Network Flow Activity NLSpec MUST be amended together so that discovery has one generic seven-member shape, inactive dispatch has one precedence, client support uses one major, and the current Network Flow contract-major action is explicit.
 
-The current coordinated action is Network Flow `contract_major=10`, document
-version `10.1.0`, state version `7`, minimum migratable state `7`, configuration
+The current coordinated action is Network Flow `contract_major=11`, document
+version `11.0.1`, state version `7`, minimum migratable state `7`, configuration
 contract major `2`, and the exact owner-declared semantic-query-v3-only,
 ledger-verification, saved-graph, worker-runtime, cleanup, current Recovery, and
 Reporting contributions. A partial major, state, job,
@@ -4543,7 +4545,7 @@ The following object is an illustrative field fragment, not a conforming complet
 {
   "profile_id": "network_flow_activity",
   "claimable": true,
-  "contract_major": 10,
+  "contract_major": 11,
   "owner_id": "network_flow_activity",
   "claim_config_key": "network_flow_activity.claimed",
   "route_families": [
@@ -4696,7 +4698,7 @@ The 2026-11-05 coordinated incident-portability amendment replaces section 23's
 inline-only portability specialization, context and export-result representation
 with version-2 member-stream contracts. Reporting specializations are unchanged.
 The generic `blocked_when_present` policy remains valid for other profiles;
-Network Flow major 10/state 7 declares `participant` for all five families.
+Network Flow state 7 declares `participant` for all five families.
 
 The shared context carries only bounded metadata and scoped capabilities:
 restricted snapshot reads, declared member emission on export, admitted member

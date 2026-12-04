@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.network_flow_frontend_entrypoints.v10",
+  "$id": "cartulary.network_flow_frontend_entrypoints.v11",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,13 +15,13 @@
       "const": "https://json-schema.org/draft/2020-12/schema"
     },
     "schema_id": {
-      "const": "cartulary.network_flow_frontend_entrypoints.v10"
+      "const": "cartulary.network_flow_frontend_entrypoints.v11"
     },
     "profile_id": {
       "const": "network_flow_activity"
     },
     "contract_major": {
-      "const": 10
+      "const": 11
     },
     "network_flow": {
       "type": "object",

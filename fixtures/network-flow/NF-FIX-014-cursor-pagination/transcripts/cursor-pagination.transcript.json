@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-014-cursor-pagination",
-  "freeze_revision": 8,
+  "freeze_revision": 9,
   "outcomes": [
     {
       "case": "keyset-actor-rename",
@@ -1857,7 +1857,7 @@
         }
       },
       "rows": {
-        "schema_id": "cartulary.network_flow.table_query_result.v3",
+        "schema_id": "cartulary.network_flow.table_query_result.v4",
         "network_flow_table_id": "nft_00000000000040008000000000000005",
         "rows": [
           {
@@ -2165,7 +2165,7 @@
       "replay_unchanged": true,
       "paging": {
         "initial_request": {
-          "schema_id": "cartulary.network_flow.table_query_request.v2",
+          "schema_id": "cartulary.network_flow.table_query_request.v3",
           "limit": 1,
           "sort": [
             {
@@ -2175,7 +2175,7 @@
           ]
         },
         "first": {
-          "schema_id": "cartulary.network_flow.table_query_result.v3",
+          "schema_id": "cartulary.network_flow.table_query_result.v4",
           "network_flow_table_id": "nft_00000000000040008000000000000005",
           "rows": [
             {
@@ -2420,7 +2420,7 @@
           }
         },
         "second": {
-          "schema_id": "cartulary.network_flow.table_query_result.v3",
+          "schema_id": "cartulary.network_flow.table_query_result.v4",
           "network_flow_table_id": "nft_00000000000040008000000000000005",
           "rows": [
             {
@@ -2625,7 +2625,7 @@
           "expires_at": "2026-07-10T12:15:00Z"
         },
         "third": {
-          "schema_id": "cartulary.network_flow.table_query_result.v3",
+          "schema_id": "cartulary.network_flow.table_query_result.v4",
           "network_flow_table_id": "nft_00000000000040008000000000000005",
           "rows": [
             {

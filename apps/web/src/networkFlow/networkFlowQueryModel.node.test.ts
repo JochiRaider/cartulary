@@ -37,7 +37,7 @@ describe("Network Flow query model", () => {
     };
 
     expect(acceptedInitialRequest(query)).toEqual({
-      schema_id: "cartulary.network_flow.table_query_request.v2",
+      schema_id: "cartulary.network_flow.table_query_request.v3",
       filters: [
         {
           field_key: "network_flow.endpoint_ip",
@@ -66,7 +66,7 @@ describe("Network Flow query model", () => {
 
   it("emits exact continuation bodies without initial query members", () => {
     expect(acceptedContinuationRequest("accepted-cursor")).toEqual({
-      schema_id: "cartulary.network_flow.table_query_continuation.v2",
+      schema_id: "cartulary.network_flow.table_query_continuation.v3",
       cursor_token: "accepted-cursor",
     });
     expect(rejectedContinuationRequest("rejected-cursor")).toEqual({

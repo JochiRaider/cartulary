@@ -1721,6 +1721,7 @@
       "match_kind": "subtree",
       "imports": [
         "github.com/JochiRaider/cartulary/internal/platform/harnessruntime",
+        "github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol",
         "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
       ],
       "scan_paths": [
@@ -2799,6 +2800,7 @@
         "internal/modules/entities/mentions/reportingprovider/*.go",
         "internal/modules/entities/mentions/rollbackprovider/*.go",
         "internal/modules/evidence/*.go",
+        "internal/modules/evidence/harnesscontrol/*.go",
         "internal/modules/evidence/internal/providers/deleterestore/*.go",
         "internal/modules/evidence/internal/providers/projection/*.go",
         "internal/modules/evidence/internal/providers/reporting/*.go",
@@ -2835,6 +2837,7 @@
       ],
       "lock_allowed_paths": [
         "internal/modules/evidence/*.go",
+        "internal/modules/evidence/harnesscontrol/*.go",
         "internal/modules/evidence/internal/providers/deleterestore/*.go",
         "internal/modules/indicators/*.go",
         "internal/modules/parties/internal/source/*.go",

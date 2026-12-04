@@ -39,7 +39,7 @@ type LimitState =
 const minimumSelectedTableLimit = 1;
 
 const unusedRequest: NetworkFlowRowsQueryRequest = {
-  schema_id: "cartulary.network_flow.rows_query_request.v2",
+  schema_id: "cartulary.network_flow.rows_query_request.v3",
   table_scope: { mode: "all_active_tables" },
 };
 

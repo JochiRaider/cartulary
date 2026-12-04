@@ -19,13 +19,14 @@ import (
 
 // TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess compares two plans for
 // the rows page a Network Analysis entry seed requests, over the widest
-// default scope (16 tables) in an incident that holds four more: the
-// statement sent today, which sorts by table identifier, and a candidate that
-// orders rows by each table's position in the selected scope through unnest
-// WITH ORDINALITY. Both must return the same rows. With sequential scans withheld, as a large row table would be
-// planned, the candidate must not scan network_flow_rows, must reach it
-// through an index bounded by the table identifier as the current plan
-// does, and must read at most twice the current plan's shared buffers.
+// default scope (16 tables) in an incident that holds four more: a baseline
+// sorted by table identifier, and the seeded request, sorted by
+// network_flow_table_order, which ranks rows by each table's position in the
+// selected scope through unnest WITH ORDINALITY. Both must match the same
+// rows. With sequential scans withheld, as a large row table would be
+// planned, the seeded plan must not scan network_flow_rows, must reach it
+// through an index bounded by the table identifier as the baseline does, and
+// must read at most twice the baseline's shared buffers.
 func TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess(t *testing.T) {
 	ctx := context.Background()
 	harness, actor, incidentID := startNetworkFlowStoreTest(t, "network-flow-seeded-plan")
@@ -62,7 +63,7 @@ func TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess(t *testing.T) {
 		}
 	}
 	const limit = 100
-	current, candidate, args, err := SeededRowsPageStatementsForTest(incidentID, tableIDs, seed, limit)
+	baseline, seeded, args, err := SeededRowsPageStatementsForTest(incidentID, tableIDs, seed, limit)
 	if err != nil {
 		t.Fatalf("build seeded statements: %v", err)
 	}
@@ -78,9 +79,9 @@ func TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess(t *testing.T) {
 
 	// Both statements list the same matches: every selected table holds
 	// eight, so the page is full and continues.
-	currentRows, candidateRows := seededRowIDs(t, ctx, tx, current, args), seededRowIDs(t, ctx, tx, candidate, args)
-	if len(currentRows) != limit+1 || len(candidateRows) != limit+1 {
-		t.Fatalf("page rows: current %d, candidate %d; want %d each", len(currentRows), len(candidateRows), limit+1)
+	baselineRows, seededRows := seededRowIDs(t, ctx, tx, baseline, args), seededRowIDs(t, ctx, tx, seeded, args)
+	if len(baselineRows) != limit+1 || len(seededRows) != limit+1 {
+		t.Fatalf("page rows: baseline %d, seeded %d; want %d each", len(baselineRows), len(seededRows), limit+1)
 	}
 	all := func(statement string) []string {
 		unlimited := append(append([]any(nil), args[:len(args)-1]...), (tables+unselected)*rowsPerTable)
@@ -88,21 +89,21 @@ func TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess(t *testing.T) {
 		sort.Strings(ids)
 		return ids
 	}
-	if want, got := all(current), all(candidate); !reflect.DeepEqual(got, want) || len(want) != tables*rowsPerTable/matchEvery {
-		t.Fatalf("candidate matches %d rows, current %d; want the same %d", len(got), len(want), tables*rowsPerTable/matchEvery)
+	if want, got := all(baseline), all(seeded); !reflect.DeepEqual(got, want) || len(want) != tables*rowsPerTable/matchEvery {
+		t.Fatalf("seeded matches %d rows, baseline %d; want the same %d", len(got), len(want), tables*rowsPerTable/matchEvery)
 	}
 
-	t.Logf("current plan, planner's choice:\n%s", seededPlan(t, ctx, tx, current, args))
-	t.Logf("candidate plan, planner's choice:\n%s", seededPlan(t, ctx, tx, candidate, args))
+	t.Logf("baseline plan, planner's choice:\n%s", seededPlan(t, ctx, tx, baseline, args))
+	t.Logf("seeded plan, planner's choice:\n%s", seededPlan(t, ctx, tx, seeded, args))
 	// A table this small is cheapest to scan whole. Withholding sequential
 	// scans shows the plans a large row table gets.
 	if _, err := tx.Exec(ctx, "SET LOCAL enable_seqscan = off"); err != nil {
 		t.Fatalf("withhold sequential scans: %v", err)
 	}
-	currentPlan, candidatePlan := seededPlan(t, ctx, tx, current, args), seededPlan(t, ctx, tx, candidate, args)
-	t.Logf("current plan, sequential scans withheld:\n%s", currentPlan)
-	t.Logf("candidate plan, sequential scans withheld:\n%s", candidatePlan)
-	for name, plan := range map[string]string{"current": currentPlan, "candidate": candidatePlan} {
+	baselinePlan, seededStatementPlan := seededPlan(t, ctx, tx, baseline, args), seededPlan(t, ctx, tx, seeded, args)
+	t.Logf("baseline plan, sequential scans withheld:\n%s", baselinePlan)
+	t.Logf("seeded plan, sequential scans withheld:\n%s", seededStatementPlan)
+	for name, plan := range map[string]string{"baseline": baselinePlan, "seeded": seededStatementPlan} {
 		if strings.Contains(plan, "Seq Scan on network_flow_rows") {
 			t.Fatalf("the %s plan scans network_flow_rows", name)
 		}
@@ -110,10 +111,10 @@ func TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess(t *testing.T) {
 			t.Fatalf("the %s plan reaches network_flow_rows through no index bounded by network_flow_table_id", name)
 		}
 	}
-	currentBuffers, candidateBuffers := sharedBuffers(t, currentPlan), sharedBuffers(t, candidatePlan)
-	t.Logf("shared buffers: current %d, candidate %d", currentBuffers, candidateBuffers)
-	if candidateBuffers > 2*currentBuffers {
-		t.Fatalf("candidate reads %d shared buffers, more than twice the current %d", candidateBuffers, currentBuffers)
+	baselineBuffers, seededBuffers := sharedBuffers(t, baselinePlan), sharedBuffers(t, seededStatementPlan)
+	t.Logf("shared buffers: baseline %d, seeded %d", baselineBuffers, seededBuffers)
+	if seededBuffers > 2*baselineBuffers {
+		t.Fatalf("seeded reads %d shared buffers, more than twice the baseline %d", seededBuffers, baselineBuffers)
 	}
 }
 

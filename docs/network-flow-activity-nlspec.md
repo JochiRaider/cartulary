@@ -1,15 +1,43 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 10.1.0
-contract_major: 10
+document_version: 11.0.1
+contract_major: 11
 profile_id: network_flow_activity
 document_class: nlspec
 ---
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `10.1.0` is adopted/current. The maintainer adopted it on 2026-12-03
+Version `11.0.1` is adopted/current. It is an editorial patch made on
+2026-12-04 at the maintainer's instruction "All four", adopting companion C-6a:
+`target_table_schema_id` is restated as the persisted mapping target
+identifier. The approved-mapping table and the two import-request member
+tables name `cartulary.network_flow_table.v2`, the value that NF-REQ-042
+digests into `mapping_fingerprint_v2` and that the contracts carry, and
+NF-REQ-181 names this document version. The same patch corrects
+`effective_sort_v1` in the 11.0.0 paragraph below, which the adopted text
+named and its application misspelled. Contract major 11, state 7, and every
+wire contract, identifier, and behavior are unchanged.
+
+Version `11.0.0` was adopted. The maintainer adopted it on 2026-12-04
+with the instruction "Yes, adopt C3 to C7". Contract major 11 adds the sort
+token `network_flow_table_order` (NF-REQ-123, Table 13-F), defines it in
+`effective_sort_v2`, which replaces `effective_sort_v1` (NF-REQ-124), and
+makes it the seeded sort of NF-REQ-054g, so that seeded groups appear in
+workspace order (NF-REQ-054c). The sort, query request, continuation and
+result schemas of `nf.tables.query` and `nf.rows.query` take new identifiers
+(Table 13-A1, Tables 17-B, 17-E1 and 17-E2). State 7, minimum migratable
+state 7, configuration major 2, every route path, error code and persisted
+resource are unchanged; there is no migration. Table 1-B names Extensions
+version `0.14.11`. A deployment at major 11 rejects, before publication, an
+incident bundle whose Network Flow members were exported at major 10, as
+Core 04's complete incident portability amendment requires. Clients without
+major 11 support omit the workspace. The same adoption corrects ten schema
+identifiers that lagged the contracts (Tables 14-H, 17-B, 17-B3 to 17-B5 and
+17-E3, NF-REQ-170f, NF-REQ-183 and NF-REQ-184).
+
+Version `10.1.0` was adopted. The maintainer adopted it on 2026-12-03
 with the instruction "Adopt K". NF-REQ-054g defines the Network Analysis entry
 seed that the Core record-context entry `flows_for_ip_indicator` hands to this
 workspace. Table 1-A gains the change class that makes this a minor version.
@@ -61,14 +89,14 @@ by the repository maintainer under Core 00 §1.4, independently of the earlier
 §1.3 adoption. Implementation and operational evidence remain separate.
 
 This NLSpec defines the implementation-conformance contract for the
-`network_flow_activity` extension profile. Version `10.0.0` retains neutral endpoints and explicit direction and adds committed provenance, historical graph bindings and complete incident portability. Public contract major is `10`;
+`network_flow_activity` extension profile. Version `10.0.0` retains neutral endpoints and explicit direction and adds committed provenance, historical graph bindings and complete incident portability. Public contract major is `11`;
 durable state version and minimum migratable version are both `7`. No earlier
 state migrates into this release. Existing state remains untouched and blocks
 admission; operators require original sources for re-import into fresh state.
 Server, browser assets and generated registry publication cut over together.
 Graph semantic query v3 and Network Flow projection v2 carry the new semantics;
 the generic Graph Projection v2 and Imports commit protocols remain unchanged.
-Clients without major 10 support omit this workspace and retain Base behavior.
+Clients without major 11 support omit this workspace and retain Base behavior.
 
 **NF-REQ-001**
 The `network_flow_activity` extension profile MUST own only the following behavior families:
@@ -107,7 +135,7 @@ Omission behavior: an implementation that ignores research reports, UI guides, i
 ### 1.1 Version and compatibility
 
 **NF-REQ-006a**
-Network Flow MUST NOT define or emit profile-local contract-discovery metadata. Core 01 `GET /api/v1/extensions` is the sole discovery owner and emits this profile through the generic seven-member item with `profile_id='network_flow_activity'`, `claimable=true`, `contract_major=10`, reserved route family `/api/v1/incidents/{incident_id}/network-flow`, `workspace_keys=['network_analysis']`, and `capabilities=[]`; only `claimed` varies with the published resolved claim set. `document_version`, singular `route_root`, a profile-local item, a second decoder, and a compatibility alias are forbidden. A client that does not support major `10` omits the workspace without affecting Base behavior.
+Network Flow MUST NOT define or emit profile-local contract-discovery metadata. Core 01 `GET /api/v1/extensions` is the sole discovery owner and emits this profile through the generic seven-member item with `profile_id='network_flow_activity'`, `claimable=true`, `contract_major=11`, reserved route family `/api/v1/incidents/{incident_id}/network-flow`, `workspace_keys=['network_analysis']`, and `capabilities=[]`; only `claimed` varies with the published resolved claim set. `document_version`, singular `route_root`, a profile-local item, a second decoder, and a compatibility alias are forbidden. A client that does not support major `11` omits the workspace without affecting Base behavior.
 
 **Table 1-A. Contract version-change registry**
 
@@ -116,12 +144,12 @@ Network Flow MUST NOT define or emit profile-local contract-discovery metadata. 
 | Editorial correction that changes no observable behavior | Increment patch version only. |
 | New immutable source profile advertised through discovery | Increment minor version. |
 | New workspace entry behavior that adds no route, request member, response member, error code, closed wire token, persisted resource, or state, and changes no existing default | Increment minor version. |
-| New additive capability | Requires a later adopted Extensions capability contract and the version action that contract assigns; contract major `10` advertises none. |
+| New additive capability | Requires a later adopted Extensions capability contract and the version action that contract assigns; contract major `11` advertises none. |
 | New public route, request member, response member, error code, or closed token not explicitly reserved as additive | Increment contract major and affected schema IDs. |
 | Changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior | Increment contract major and every affected schema or algorithm ID. |
 | Changed source aliases, requiredness, transform, empty-value policy, or timestamp interpretation | Introduce a new immutable `source_profile_id`; do not mutate the prior profile. |
 
-Patch-version changes MUST NOT alter canonical bytes, identifiers, persisted resources, route status codes, error selection, audit output, fixture output, or caller-visible UI semantic state. Capability facts and nonempty capability arrays are invalid in contract major `10`; attempted activation fails with `extension_capability_not_supported`.
+Patch-version changes MUST NOT alter canonical bytes, identifiers, persisted resources, route status codes, error selection, audit output, fixture output, or caller-visible UI semantic state. Capability facts and nonempty capability arrays are invalid in contract major `11`; attempted activation fails with `extension_capability_not_supported`.
 
 ### 1.2 Normative dependency registry
 
@@ -138,7 +166,7 @@ Table 1-B MUST contain an adopted document version and exact imported section or
 | Core 03 | Import workflow, unit atomicity, operator regions, extension-contributed workspace, availability generation, stable Base identity, and resource invalidation. | `cartulary.core03.current.v1`, version `extensions-adoption-1`, SHA-256 `311e30f1a8bd055ee66fd3e77654810a23e29b3c8e7db924e997519dcd744231`; `REQ-03-011A`, `REQ-03-179..204`, `REQ-03-293`, `REQ-03-303`. |
 | Core 04 | Import authorization/error/atomicity conformance, closed inactive configuration, validation precedence, lease/publication lifecycle, cursor protection, audit, secrets, and retention. | `cartulary.core04.current.v1`, version `extensions-adoption-1`, SHA-256 `68c58197f11f0d66c33fd97cf60e3545133adca954e95edb2638ff1946b46e2e`; `AC-064..067`, `AC-264..265`, `AC-463..467A`, `REQ-04-123..146`. |
 | Core record-context entry | The `{ entry_target, value }` hand-off to an extension workspace, seed handling, and the seed-operand rule. | Core 00 adoption-ledger record "Inspector connection closure, Unit K" of 2026-12-03; Core 01 `REQ-01-711`, Core 03 `REQ-03-321`, Core 04 `REQ-04-171`. |
-| Extensions Subsystem NLSpec | Typed import-target binding admission, owner fragments, generated registry, state coordination, bindings/codecs, and participants. | Adopted/current `docs/extension-subsystem-nlspec.md` version `0.14.10`. Exact imported interfaces: `cartulary.extension_admission_validation.v1`, `cartulary.extension_authored_input_catalog.v3`, `cartulary.extension_owner_fragment.v3`, `cartulary.extension_profile_descriptor.v3`, `cartulary.extension_registry_integrity.v2`, `cartulary.extension_implementation_binding.v2`, `cartulary.client_extension_support_registry.v1`, `cartulary.client_asset_set_manifest.v1`, `cartulary.extension_profile_configuration_contract.v4`, `cartulary.extension_transaction_participant_contract.v3`, `cartulary.extension_reporting_source_contract.v1`, `cartulary.extension_state_presence_manifest.v1`, `cartulary.extension_state_initialization_definition.v1`, `cartulary.extension_migration_ledger_definition.v1`, `cartulary.extension_migration_definition.v1`, `cartulary.extension_state_blocking_predicate.v1`, `cartulary.extension_backup_binding_codec.v4`, and `cartulary.recovery_state_contribution.v1`; locators `EXT-REQ-176`, `EXT-REQ-178..182`, `EXT-REQ-187..188`, `EXT-REQ-196..197`, `EXT-REQ-207`, `EXT-REQ-211`, `EXT-REQ-216`, `EXT-REQ-219..223`, and `EXT-REQ-231..236`. |
+| Extensions Subsystem NLSpec | Typed import-target binding admission, owner fragments, generated registry, state coordination, bindings/codecs, and participants. | Adopted/current `docs/extension-subsystem-nlspec.md` version `0.14.11`. Exact imported interfaces: `cartulary.extension_admission_validation.v1`, `cartulary.extension_authored_input_catalog.v3`, `cartulary.extension_owner_fragment.v3`, `cartulary.extension_profile_descriptor.v3`, `cartulary.extension_registry_integrity.v2`, `cartulary.extension_implementation_binding.v2`, `cartulary.client_extension_support_registry.v1`, `cartulary.client_asset_set_manifest.v1`, `cartulary.extension_profile_configuration_contract.v4`, `cartulary.extension_transaction_participant_contract.v3`, `cartulary.extension_reporting_source_contract.v1`, `cartulary.extension_state_presence_manifest.v1`, `cartulary.extension_state_initialization_definition.v1`, `cartulary.extension_migration_ledger_definition.v1`, `cartulary.extension_migration_definition.v1`, `cartulary.extension_state_blocking_predicate.v1`, `cartulary.extension_backup_binding_codec.v4`, and `cartulary.recovery_state_contribution.v1`; locators `EXT-REQ-176`, `EXT-REQ-178..182`, `EXT-REQ-187..188`, `EXT-REQ-196..197`, `EXT-REQ-207`, `EXT-REQ-211`, `EXT-REQ-216`, `EXT-REQ-219..223`, and `EXT-REQ-231..236`. |
 | Reporting Subsystem NLSpec | Typed graph-source labels, direction-preserving diagram topology, redaction and retained-input admission. | Adopted/current `docs/reporting-subsystem-nlspec.md` version `1.5.0`; `cartulary.network_flow.reporting_graph_source.v3`, `cartulary.reporting_graph_input.v2`, and Core 00 §1.5.1 coordinated adoption. |
 | Graph Projection NLSpec | Ephemeral projection request, property and metadata mapping, result, and error interface. | Adopted/current Graph Projection NLSpec `docs/graph_projection_nlspec.md` version `2.2.2`; locators: §3 invocation/input contract, §4 canonical admission, §5 projection semantics, §6 result/identity contract, §7 errors/limits, §8 narrow consumer ports, §9 recovery, §10 security, §11 Definition of Done, and the 2026-11-05 incident-portability reconstruction amendment. |
 | Testing Harness NLSpec | Contract artifact generation, fixture execution, and drift checks. | Adopted/current Testing Harness NLSpec `docs/testing-harness-nlspec.md`; locator: front matter `status: adopted/current`, §§8, 11, 12, 16, 17; `TH-HARNESS-REQ-657..663`, `TH-HARNESS-AC-049..055`, schemas `cartulary.network_flow_fixture_manifest.v2`, `cartulary.network_flow_fixture_scenario.v2`, and `cartulary.network_flow_timezone_ruleset_provenance.v2`. |
@@ -186,7 +214,7 @@ This NLSpec may be marked `status: adopted/current` only while every adoption ga
 | Gate ID | Owner artifact | Required adoption change | Required evidence before adoption |
 | --- | --- | --- | --- |
 | `NF-GATE-001` | Core 00 | Add `network_flow_activity` to the extension-profile model and adopted-subsystem map. | Core 00 lists this NLSpec as adopted for the extension boundary only. |
-| `NF-GATE-002` | Core 01 | Publish `network_flow_activity` through the sole generic extension discovery producer with major `10`, its reserved route family, `workspace_keys=['network_analysis']`, and `capabilities=[]`. | Both claimed and unclaimed fixtures contain the same reserved route/workspace facts; only `claimed` changes, and no profile-local producer or decoder exists. |
+| `NF-GATE-002` | Core 01 | Publish `network_flow_activity` through the sole generic extension discovery producer with major `11`, its reserved route family, `workspace_keys=['network_analysis']`, and `capabilities=[]`. | Both claimed and unclaimed fixtures contain the same reserved route/workspace facts; only `claimed` changes, and no profile-local producer or decoder exists. |
 | `NF-GATE-003` | Core 01 | Extend import apply to permit extension-owned analytical import targets that produce durable extension resources rather than Core `record_id` rows. | Import contract names `target_kind='network_flow_table'` as an extension result target. |
 | `NF-GATE-004` | Core 01 | Permit terminal import results to reference `network_flow_table` resources when `target_kind='network_flow_table'`. | Import result schema accepts extension resource references without treating them as saved views or record-envelope rows. |
 | `NF-GATE-005` | Core 03 | Admit extension-contributed top-level incident tabs without adding `Network Analysis` to the Base Profile built-in tab list. | Base built-in tabs remain Timeline, Hosts, Identities, Evidence, and Notes; `Network Analysis` appears only when the extension is claimed. |
@@ -784,7 +812,8 @@ limits, and raw provenance are inspector-only. Contributor rows reuse accepted
 row rendering, group only by `network_flow_table_id` with display name as its
 label, and preserve §14.6 server order without client aggregation or sorting.
 Seeded flow results follow the same rendering and grouping rule and preserve
-the `nf.rows.query` server order.
+the `nf.rows.query` server order, in which each table's rows are contiguous
+and tables follow workspace order.
 
 **NF-REQ-054d**
 Network Flow grid rows are immutable and read-only. Authorized users MAY select
@@ -830,8 +859,9 @@ unseeded view.
 
 The seeded result MUST cover every active table the caller may read. The
 workspace issues `nf.rows.query` with `table_scope.mode='all_active_tables'`,
-that one filter, and the caller sort `network_flow_table_id` ascending, so that
-the server order keeps each table's rows together. When the active tables
+that one filter, and the caller sort `network_flow_table_order` ascending, so
+that each table's rows are contiguous and tables appear in workspace order.
+When the active tables
 exceed `network_flow.max_selected_tables_per_query`, the workspace instead
 uses `selected_tables` with the first that many tables in workspace order,
 states the table scope the result covers, and offers the remaining tables as
@@ -1475,7 +1505,7 @@ The extension MUST register an import target with these exact values.
 | --- | --- |
 | `target_kind` | `network_flow_table` |
 | `facade_binding_id` | `network_flow_activity.import_facade.v1` |
-| `target_table_schema_id` | `cartulary.network_flow_table.v3` |
+| `target_table_schema_id` | `cartulary.network_flow_table.v2` |
 | `default_source_profile_id` | `cisco_sna_netflow_csv_v2` when launched from `Import NetFlow CSV`; otherwise no default unless a source-profile selector supplies one. |
 | `default_parser_profile_id` | `rfc4180_headered_csv_v1` |
 | `default_unknown_column_policy` | `preserve_unmapped_raw` |
@@ -1624,7 +1654,7 @@ The Network Flow import target MUST contribute this exact
 | `schema_id` | `cartulary.imports.analytical_facade_binding.v1` |
 | `target_kind` | `network_flow_table` |
 | `extension_profile_id` | `network_flow_activity` |
-| `owner_contract_ref` | `network_flow_activity@10` |
+| `owner_contract_ref` | `network_flow_activity@11` |
 | `facade_id` | `network_flow_import_facade_v1` |
 | `contract_major` | `10` |
 | `mapping_schema_id` | `cartulary.network_flow.approved_mapping.v2` |
@@ -1699,7 +1729,7 @@ An approved mapping for this extension MUST include the top-level members in Tab
 | Member | Type | Required | Nullable | Default or omission behavior |
 | --- | --- | ---: | ---: | --- |
 | `target_kind` | string | Yes | No | Exactly `network_flow_table`. |
-| `target_table_schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table.v3`. |
+| `target_table_schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table.v2`. |
 | `source_profile_id` | string | Yes | No | One claimable Table 9-A profile; UI preselection does not make this member optional. |
 | `endpoint_derivation_id` | closed token | Yes | No | Exact derivation declared by the selected immutable source profile. |
 | `parser_profile_id` | string | No | No | `rfc4180_headered_csv_v1`. |
@@ -1715,7 +1745,7 @@ Unknown members, `source_columns`, mapping fingerprints, preview samples, source
 | Member | Type | Required | Nullable | Omission behavior | Rule |
 | --- | --- | ---: | ---: | --- | --- |
 | `target_kind` | string | Yes | No | none | Exactly `network_flow_table`. |
-| `target_table_schema_id` | string | Yes | No | none | Exactly `cartulary.network_flow_table.v3`. |
+| `target_table_schema_id` | string | Yes | No | none | Exactly `cartulary.network_flow_table.v2`. |
 | `source_profile_id` | string | Yes | No | none | One conformant v1 profile ID from Table 9-A. Reserved profiles invalid. |
 | `endpoint_derivation_id` | closed token | Yes | No | none | Exact profile derivation; all required inputs bind by ordinal and participate in the fingerprint. |
 | `parser_profile_id` | string | Yes | No | none | Exactly `rfc4180_headered_csv_v1` in this revision. |
@@ -2180,8 +2210,8 @@ Every paginated query body MUST be exactly one closed variant. An initial reques
 
 | Route | Initial `schema_id` | Continuation `schema_id` |
 | --- | --- | --- |
-| `nf.tables.query` | `cartulary.network_flow.table_query_request.v2` | `cartulary.network_flow.table_query_continuation.v2` |
-| `nf.rows.query` | `cartulary.network_flow.rows_query_request.v2` | `cartulary.network_flow.rows_query_continuation.v2` |
+| `nf.tables.query` | `cartulary.network_flow.table_query_request.v3` | `cartulary.network_flow.table_query_continuation.v3` |
+| `nf.rows.query` | `cartulary.network_flow.rows_query_request.v3` | `cartulary.network_flow.rows_query_continuation.v3` |
 | `nf.rejected_rows.query` | `cartulary.network_flow.rejected_rows_query_request.v2` | `cartulary.network_flow.rejected_rows_query_continuation.v2` |
 | `nf.graphs.contributors.query` | `cartulary.network_flow.graph_contributor_query_request.v3` | `cartulary.network_flow.graph_contributor_query_continuation.v2` |
 
@@ -2275,7 +2305,7 @@ For the pseudo-field `network_flow.endpoint_ip`, `eq`, `in`, and `cidr_contains`
 A sort object MUST contain exactly `field_key` and `direction`. `direction` MUST be `asc` or `desc`. Duplicate caller-supplied sort field keys MUST fail with `network_flow_invalid_sort`.
 
 **NF-REQ-123**
-Only the fields in Table 13-D except `network_flow.endpoint_ip`, plus `network_flow_row_id`, `network_flow_table_id`, and `source_row_number`, are sortable. The implementation MUST reject visible labels, unmapped raw fields, graph IDs, pseudo-field `network_flow.endpoint_ip`, and storage field names as sort keys.
+Only the fields in Table 13-D except `network_flow.endpoint_ip`, plus `network_flow_row_id`, `network_flow_table_id`, `source_row_number`, and `network_flow_table_order`, are sortable. `network_flow_table_order` is a sort key only: it names no column, no presentation column offers it, and it is not a filter field. The implementation MUST reject visible labels, unmapped raw fields, graph IDs, pseudo-field `network_flow.endpoint_ip`, and storage field names as sort keys.
 
 **Table 13-F. Sort comparison rules**
 
@@ -2287,12 +2317,13 @@ Only the fields in Table 13-D except `network_flow.endpoint_ip`, plus `network_f
 | Decimal counters | Arbitrary-precision unsigned integer. | Nulls last. |
 | Text | Exact Unicode code point order after stored normalization. | Nulls last. |
 | IDs | ASCII byte order. | Never null. |
+| Table order (`network_flow_table_order`) | Position of the row's table in the query's resolved `table_ids[]`, which NF-REQ-119 puts in workspace order. | Never null. |
 
 **NF-REQ-124**
-Descending sort reverses value ordering but keeps nulls last. The implementation MUST compute `effective_sort_v1` for every row query.
+Descending sort reverses value ordering but keeps nulls last. The implementation MUST compute `effective_sort_v2` for every row query.
 
 ```text
-effective_sort_v1(caller_sort):
+effective_sort_v2(caller_sort):
   result = caller_sort in caller-supplied order
   for each default sort item in NF-REQ-116 order:
     if result does not already contain that field_key:
@@ -2300,7 +2331,12 @@ effective_sort_v1(caller_sort):
   return result
 ```
 
-Omission behavior: when caller `sort[]` is omitted or empty, `effective_sort_v1` is exactly the default row sort from NF-REQ-116. `network_flow.max_sorts_per_query` applies to caller-supplied sort entries before the default tail is appended. The response MUST echo both normalized caller `sort[]` and `effective_sort`.
+Omission behavior: when caller `sort[]` is omitted or empty, `effective_sort_v2` is exactly the default row sort from NF-REQ-116. `network_flow.max_sorts_per_query` applies to caller-supplied sort entries before the default tail is appended. The response MUST echo both normalized caller `sort[]` and `effective_sort`.
+
+`effective_sort_v2` replaces `effective_sort_v1` with the same algorithm and
+default tail, and admits `network_flow_table_order` as a caller item. A
+caller sort without that token yields the same order under both versions. No
+`effective_sort_v1` reader remains current.
 
 ### 13.5 Cursor lifecycle
 
@@ -2330,6 +2366,10 @@ A cursor token MUST bind actor, route, incident, table scope, filters, sort, lim
 
 **NF-REQ-126b**
 The cursor continuation position MUST be the last emitted item's full `effective_sort` tuple plus `network_flow_table_id` and `network_flow_row_id`. Continuation MUST return only rows that compare after that tuple under the same `effective_sort` comparator. The implementation MUST NOT use page offsets, visual row positions, browser grid indices, or table display names as continuation identity.
+
+A position stores no value for `network_flow_table_order`. Its rank is the
+position of the position's `network_flow_table_id` in the cursor's bound
+`table_ids[]`, so continuation compares rank without a separate member.
 
 Rejected-row diagnostic pagination MUST use its own full comparator tuple: `(source_row_number ASC, source_column_ordinal ASC NULLS LAST, field_key ASC NULLS LAST, error_code ASC, reason_code ASC, diagnostic_id ASC)`. A diagnostic cursor MUST bind that comparator and MUST NOT reuse the accepted-row tuple. Graph-contributor pagination MUST use the contributor comparator defined in §14.6.
 
@@ -2639,7 +2679,7 @@ When `include_example_row_refs=true`, example row refs MUST be ordered by:
 
 ```text
 workspace_table_order ASC,
-effective_sort_v1([]),
+effective_sort_v2([]),
 network_flow_row_id ASC
 ```
 
@@ -2665,7 +2705,7 @@ A successful graph query response `data` MUST contain Table 14-H members.
 
 | Member | Type | Required | Rule |
 | --- | --- | ---: | --- |
-| `schema_id` | string | Yes | `cartulary.network_flow_graph_query_result.v1`. |
+| `schema_id` | string | Yes | `cartulary.network_flow.graph_query_result.v3`. |
 | `graph_query_digest` | `sha256_hex_v1` | Yes | `network_flow_graph_query_digest_v3`. |
 | `semantic_query` | `cartulary.network_flow.graph_semantic_query.v3` | Yes | Exact default-materialized semantic query from Table 14-H2 used for the digest. |
 | `graph_projection_result` | Graph Projection `graph_projection_result.v2` | Yes | Exact pure projection result. The envelope has graph-level mapped metadata. Ordinary properties belong to vertices and edges. Attempt and lifecycle members are forbidden. |
@@ -2721,7 +2761,7 @@ A successful graph query response `data` MUST contain Table 14-H members.
 **NF-REQ-141c**
 The contributor-query route MUST accept an initial `network_flow_graph_contributor_query_request_v3` containing exactly `schema_id='cartulary.network_flow.graph_contributor_query_request.v3'`, `graph_query`, `graph_query_digest`, `selector`, and optional `limit`. `graph_query` MUST be the exact `network_flow_graph_semantic_query_v3` returned by Table 14-H. `selector` is exactly one closed semantic selector defined by NF-REQ-191, including source identity and complete edge semantics. Projected object IDs do not substitute for source selectors. `limit` defaults and validates under Table 13-A. A continuation uses only the §13.1 continuation variant.
 
-The server MUST recompute the semantic graph query and digest under current authorization, require the selected vertex or edge to exist, and return `data` with exactly `schema_id='cartulary.network_flow.graph_contributor_query_result.v3'`, `graph_query_digest`, `selector`, `contributors[]`, and `meta`. `meta` MUST satisfy Table 17-E4C. Each contributor contains exactly `row_ref` and `row`, where `row_ref` satisfies Table 12-B and `row` satisfies Table 12-A. Contributors are ordered by workspace table order, then `effective_sort_v1([])`, then `network_flow_row_id ASC`; that full tuple plus table and row ID is the keyset continuation comparator. A stale digest or missing selected object MUST fail with `network_flow_graph_query_stale`; contributor output MUST never include rejected rows.
+The server MUST recompute the semantic graph query and digest under current authorization, require the selected vertex or edge to exist, and return `data` with exactly `schema_id='cartulary.network_flow.graph_contributor_query_result.v3'`, `graph_query_digest`, `selector`, `contributors[]`, and `meta`. `meta` MUST satisfy Table 17-E4C. Each contributor contains exactly `row_ref` and `row`, where `row_ref` satisfies Table 12-B and `row` satisfies Table 12-A. Contributors are ordered by workspace table order, then `effective_sort_v2([])`, then `network_flow_row_id ASC`; that full tuple plus table and row ID is the keyset continuation comparator. A stale digest or missing selected object MUST fail with `network_flow_graph_query_stale`; contributor output MUST never include rejected rows.
 
 ## 15. Indicator linking and observation behavior
 
@@ -2964,12 +3004,12 @@ A route not listed in Table 17-A is unavailable in v1. The implementation MUST N
 | `nf.tables.get` | `viewer` | No body | Active table only | Read route | `table` | `network_flow_table_not_found`, `network_flow_table_not_active` | none |
 | `nf.tables.patch` | `editor` | `client_txn_id`, `base_table_version`, `display_name` | No omitted members | Required | `table` | `network_flow_table_version_conflict`, `network_flow_invalid_display_name` | `network_flow_table_renamed` |
 | `nf.tables.delete` | `reviewer` | `client_txn_id`, `base_table_version` | No omitted members | Required | `table` | `network_flow_table_version_conflict`, `network_flow_table_not_active` | `network_flow_table_soft_deleted` |
-| `nf.tables.query` | `viewer` | Query request from §13.1 | Defaults from Table 13-A | Read route | `network_flow_table_query_result.v1` | `network_flow_invalid_filter`, `network_flow_invalid_sort`, `network_flow_cursor_invalid` | none |
-| `nf.rejected_rows.query` | `viewer` | Diagnostic query from §17.7 | Default `limit=min(200, effective network_flow.max_query_limit)`, no filters | Read route | `network_flow_rejected_rows_query_result.v1` | `network_flow_invalid_filter`, `network_flow_cursor_invalid` | none |
-| `nf.rows.query` | `viewer` | `table_scope` plus §13.1 query | Defaults from Table 13-A | Read route | `network_flow_rows_query_result.v1` | `network_flow_invalid_table_scope`, query errors | none |
-| `nf.graphs.query` | `viewer` | Graph request from §14.1 | Defaults from Table 14-A | Read route | `network_flow_graph_query_result.v1` | graph/time/limit errors | `network_flow_graph_query_executed` |
-| `nf.graphs.contributors.query` | `viewer` | Contributor request from §14.6 | Default query limit from Table 13-A | Read route | `network_flow_graph_contributor_query_result.v1` | graph-stale, scope, cursor, and query errors | none |
-| `nf.indicator_links.create` | `editor` | `indicator_link_request_v1` | No omitted members | Required | `network_flow_indicator_link_result.v1` | indicator-link errors | created-or-reused event from Table 16-C |
+| `nf.tables.query` | `viewer` | Query request from §13.1 | Defaults from Table 13-A | Read route | `cartulary.network_flow.table_query_result.v4` | `network_flow_invalid_filter`, `network_flow_invalid_sort`, `network_flow_cursor_invalid` | none |
+| `nf.rejected_rows.query` | `viewer` | Diagnostic query from §17.7 | Default `limit=min(200, effective network_flow.max_query_limit)`, no filters | Read route | `cartulary.network_flow.rejected_rows_query_result.v2` | `network_flow_invalid_filter`, `network_flow_cursor_invalid` | none |
+| `nf.rows.query` | `viewer` | `table_scope` plus §13.1 query | Defaults from Table 13-A | Read route | `cartulary.network_flow.rows_query_result.v4` | `network_flow_invalid_table_scope`, query errors | none |
+| `nf.graphs.query` | `viewer` | Graph request from §14.1 | Defaults from Table 14-A | Read route | `cartulary.network_flow.graph_query_result.v3` | graph/time/limit errors | `network_flow_graph_query_executed` |
+| `nf.graphs.contributors.query` | `viewer` | Contributor request from §14.6 | Default query limit from Table 13-A | Read route | `cartulary.network_flow.graph_contributor_query_result.v3` | graph-stale, scope, cursor, and query errors | none |
+| `nf.indicator_links.create` | `editor` | `indicator_link_request_v1` | No omitted members | Required | `cartulary.network_flow_indicator_link_result.v2` | indicator-link errors | created-or-reused event from Table 16-C |
 
 All successful GET, PATCH, DELETE, and read-query routes in Table 17-A return HTTP `200`. `nf.indicator_links.create` returns `201` when it inserts a binding and `200` when it reuses an existing binding under a new idempotency key. Exact replay returns the original committed status and body. Error HTTP status is the exact Table 21-B mapping; a route MUST NOT select status by implementation exception class.
 
@@ -3027,7 +3067,7 @@ order. Both profiles MUST return
 
 | Member | Type | Required | Nullable | Rule |
 | --- | --- | ---: | ---: | --- |
-| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table_list.v2`. |
+| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table_list.v3`. |
 | `tables[]` | array of `network_flow_table` | Yes | No | Active tables ordered by `created_at ASC`, then `network_flow_table_id ASC`. |
 | `meta` | object | Yes | No | Contains exactly `count`, equal to `tables.length`; pagination members are absent. |
 
@@ -3035,14 +3075,14 @@ order. Both profiles MUST return
 
 | Member | Type | Required | Nullable | Rule |
 | --- | --- | ---: | ---: | --- |
-| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table_get.v2`. |
+| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table_get.v3`. |
 | `table` | `network_flow_table` | Yes | No | Active table resource from Table 8-B. |
 
 **Table 17-B5. Table mutation response `data`**
 
 | Member | Type | Required | Nullable | Rule |
 | --- | --- | ---: | ---: | --- |
-| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table_mutation_result.v2`. |
+| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table_mutation_result.v3`. |
 | `table` | `network_flow_table` | Yes | No | Post-mutation table resource. Delete responses return the same resource with `table_status='soft_deleted'` and non-null `deleted_at`. |
 
 ### 17.5 Rename route
@@ -3092,9 +3132,9 @@ A single-table accepted-row query response `data` MUST contain Table 17-E1 membe
 
 | Member | Type | Required | Nullable | Rule |
 | --- | --- | ---: | ---: | --- |
-| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_table_query_result.v1`. |
+| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow.table_query_result.v4`. |
 | `network_flow_table_id` | table ID | Yes | No | Queried active table. |
-| `rows[]` | array of `network_flow_row` | Yes | No | Accepted rows ordered by `effective_sort_v1`; each row includes `network_flow_table_id`. |
+| `rows[]` | array of `network_flow_row` | Yes | No | Accepted rows ordered by `effective_sort_v2`; each row includes `network_flow_table_id`. |
 | `meta` | object | Yes | No | Exact accepted-row metadata from Table 17-E4A. |
 
 **NF-REQ-163**
@@ -3104,9 +3144,9 @@ A cross-table accepted-row query response `data` MUST contain Table 17-E2 member
 
 | Member | Type | Required | Nullable | Rule |
 | --- | --- | ---: | ---: | --- |
-| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_rows_query_result.v1`. |
+| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow.rows_query_result.v4`. |
 | `table_scope` | normalized table scope object | Yes | No | Contains exactly `mode` and resolved `table_ids[]` in workspace order. |
-| `rows[]` | array of `network_flow_row` | Yes | No | Accepted rows ordered by `effective_sort_v1`; every row includes `network_flow_table_id`. |
+| `rows[]` | array of `network_flow_row` | Yes | No | Accepted rows ordered by `effective_sort_v2`; every row includes `network_flow_table_id`. |
 | `meta` | object | Yes | No | Exact accepted-row metadata from Table 17-E4A. |
 
 **NF-REQ-164**
@@ -3116,7 +3156,7 @@ A rejected-row query response `data` MUST contain Table 17-E3 members.
 
 | Member | Type | Required | Nullable | Rule |
 | --- | --- | ---: | ---: | --- |
-| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow_rejected_rows_query_result.v1`. |
+| `schema_id` | string | Yes | No | Exactly `cartulary.network_flow.rejected_rows_query_result.v2`. |
 | `network_flow_table_id` | table ID | Yes | No | Queried active table. |
 | `diagnostics[]` | array of rejected-row diagnostics | Yes | No | Ordered by §12.4, after filters and cursor continuation. |
 | `meta` | object | Yes | No | Exact diagnostic metadata from Table 17-E4B. |
@@ -3196,7 +3236,7 @@ Replay of a committed import apply action with the same route-scoped idempotency
 Selecting a graph vertex MUST call `nf.graphs.contributors.query` with the stable `vertex_id`, `graph_query_digest`, and semantic graph query. The pivot MUST NOT use graph layout coordinates, visible labels, rendered order, browser-local graph node indices, or local filtering of example refs.
 
 **NF-REQ-169**
-Selecting a graph edge MUST call `nf.graphs.contributors.query` and open the returned contributing rows drawer grouped by table. Group ordering MUST follow workspace table order. Row ordering inside a group MUST follow `effective_sort_v1([])` from §13.4. A user-supplied pivot sort is a subsequent row-query request and MUST use §13 query sorting; it is not part of graph selector identity.
+Selecting a graph edge MUST call `nf.graphs.contributors.query` and open the returned contributing rows drawer grouped by table. Group ordering MUST follow workspace table order. Row ordering inside a group MUST follow `effective_sort_v2([])` from §13.4. A user-supplied pivot sort is a subsequent row-query request and MUST use §13 query sorting; it is not part of graph selector identity.
 
 **NF-REQ-170**
 For an ephemeral graph, when any active table in the displayed graph's table scope is renamed, the graph data remains semantically valid but display metadata may be stale. The UI MUST update table display labels on the next table-metadata refresh without changing graph query digest. When any active table in graph scope is soft-deleted, the displayed graph MUST become `graph_stale` and any selector action against it MUST fail until the graph is recomputed without the deleted table.
@@ -3383,7 +3423,7 @@ The source contribution binds
 algorithm `network_flow_activity.reporting_graph_source_v2`, ordering algorithm
 `network_flow_activity.reporting_graph_order_v1`, projection schema
 `graph_projection.v2`, label schema
-`cartulary.network_flow.reporting_graph_source.v2`, and the sole state family
+`cartulary.network_flow.reporting_graph_source.v3`, and the sole state family
 `network_flow_activity.graph_views`. Maximum vertices and edges are 100,000 and
 250,000, exactly the Graph owner limits; maximum canonical label bytes are
 67,108,864. A native read takes an incident UUID and an exact validated Graph
@@ -3947,13 +3987,13 @@ require one row, selector, or fixture annotation per criterion.
 | `NF-AC-105` | Every route returns its exact success status, exact closed data schema, Table 21-A status, exhaustive reason code, safe details, and retry action. |
 | `NF-AC-106` | Every typed dependency required by execution has a resolvable versioned contract, every blocker in §24 is closed, and every Table 22-A fixture has concrete immutable bytes before adopted/current status is claimed. |
 | `NF-AC-107` | Import cancellation before commit leaves no table, while cancellation or worker failure after commit recovers and publishes the one committed success without duplicate table creation. |
-| `NF-AC-108` | The owner fragment resolves contract major `10`, Import major `1`, the reserved route/workspace, empty capabilities, and no competing discovery fact; runtime descriptors contain no source-document version. |
+| `NF-AC-108` | The owner fragment resolves contract major `11`, Import major `1`, the reserved route/workspace, empty capabilities, and no competing discovery fact; runtime descriptors contain no source-document version. |
 | `NF-AC-109` | State presence uses exactly the five authoritative logical families, including saved graph declarations, and never treats jobs, ledgers, derived Graph results, caches, or staged objects as authoritative state. |
 | `NF-AC-110` | Fresh initialization targets state 7; all older state rejects unchanged at claim; no migration into state 7 is registered; invalid retained diagnostics fail claim before readiness, including the first claim after a structurally valid restore. Structural restore enforces the contributed endpoint, direction and profile-correspondence SQL invariants inside its transaction; it does not invoke the live extension claim validator. |
 | `NF-AC-111` | Inactive Network Flow configuration rejects `key_ring_manifest_path` with top-level `invalid_deployment_config`, reason `extension_config_without_claim`, the generic Extensions message, profile ID, extension JSON path, deployment-config item path, and no `profile_incompatible_binding` alias; rejection occurs without defaulting, retaining, resolving, reading, invoking profile code, or performing DNS, connection, or other egress. |
 | `NF-AC-112` | Every authoritative family has one required PostgreSQL backup binding and digest-bound codec; restore is stopped-empty, group-ordered, sequential, validated before advance, and invokes no inactive profile code. |
 | `NF-AC-113` | Import apply, indicator link, invalidation, backup/restore, saved graph materialization, Reporting participation, and Graph rebuild use only their exact typed contributions. |
-| `NF-AC-114` | A standard client renders `network_analysis` only for major `10` at the current authorized availability generation; all capability facts and nonempty capability arrays fail with `extension_capability_not_supported`. |
+| `NF-AC-114` | A standard client renders `network_analysis` only for major `11` at the current authorized availability generation; all capability facts and nonempty capability arrays fail with `extension_capability_not_supported`. |
 | `NF-AC-115` | Saved graph create, rename, refresh, retire, read, result, contributor, authorization, idempotency, optimistic concurrency, and quota behavior matches §19.1. |
 | `NF-AC-116` | Materialization retry, cancellation, crash, stale generation, concurrent rename, and lost terminal response converge without partial or duplicate publication. |
 | `NF-AC-117` | Failed refresh preserves the prior selected result, while initial failure produces `network_flow_graph_view_not_materialized`. |
@@ -3968,6 +4008,7 @@ require one row, selector, or fixture annotation per criterion.
 | `NF-AC-126` | Historical observations, approvals, plans, receipts, jobs, tombstones, proofs and frozen Reporting inputs reject before migration/modification through their owning ports. Current backup/restore, restart, replay and frozen rendering preserve identities and authorization. Shared independently authored vectors establish Go/SQL canonical endpoint parity. Malformed current endpoints reject on insert/update and restore without publication; valid inactive-profile structural restore preserves exact identities and later passes claim admission. |
 | `NF-AC-127` | The independently calculated Cisco corpus preserves all 4,500 observations, 3,903,637,992 bytes and 4,412,353 packets across overlapping imports. The original 1,200-row source keeps exact bytes and has a successor expectation revision with 875 semantic edges. |
 | `NF-AC-128` | A seeded entry with a valid IPv4 or IPv6 value applies exactly one removable `network_flow.endpoint_ip` `eq` filter and lists the matching rows of every active table in scope, grouped by table, with no other rows. It states the covered scope when the active tables exceed the selected-table limit, and it starts no graph query, indicator link, or row selection. An unknown target, an invalid value, or a workspace with no active table gives an unseeded load and no request that carries the value. The value appears in no URL, stored state, or server resource. |
+| `NF-AC-129` | A row query sorted by `network_flow_table_order` returns each table's rows contiguously, with tables in workspace order, on a fixture whose table identifier order differs from its creation order. A continuation that crosses a table boundary returns no duplicate and no gap, and a seeded result groups its matches in that order. |
 
 
 ## 24. Core amendments and adoption blocker checklist
@@ -3980,7 +4021,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 | Blocker ID | Required closure |
 | --- | --- |
 | `NF-BLOCK-001` | Core 00 recognizes `network_flow_activity` as an adopted extension profile. |
-| `NF-BLOCK-002` | Core 01 generic discovery always reserves the route family and `network_analysis` workspace for this recognized profile, emits major `10` and `capabilities=[]`, and varies only `claimed`; no profile-local discovery item or compatibility reader exists. |
+| `NF-BLOCK-002` | Core 01 generic discovery always reserves the route family and `network_analysis` workspace for this recognized profile, emits major `11` and `capabilities=[]`, and varies only `claimed`; no profile-local discovery item or compatibility reader exists. |
 | `NF-BLOCK-003` | Core 01 import terminal result references admit `kind='network_flow_table'`. |
 | `NF-BLOCK-004` | Core 03 admits extension-contributed top-level incident tabs without expanding base built-in tabs. |
 | `NF-BLOCK-005` | Core 04 adds Network Flow route-family authorization/conformance hooks. |
@@ -4002,11 +4043,11 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v10`, version `10.1.0`. Its runtime
+`cartulary.network_flow_activity.current.v11`, version `11.0.1`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract
-major `10`; it declares exactly route family
+major `11`; it declares exactly route family
 `/api/v1/incidents/{incident_id}/network-flow`, workspace key
 `network_analysis`, and no capability. The claim key is
 `network_flow_activity.claimed`. Those facts come only from the Core 00 owner
@@ -4059,7 +4100,7 @@ The path row has `inactive_policy='forbidden'` and
 `inactive_value_schema_ref=null`; `syntax_only` is not selected and there is no
 inactive-value schema for this profile. Its active `value_schema_ref` is the
 owner schema `cartulary.network_flow_key_ring_manifest_path.v1`, the namespace
-schema is `cartulary.network_flow_activity.configuration_namespace.v1`, omission
+schema is `cartulary.network_flow_activity.configuration_namespace.v2`, omission
 is `required`, resolution is `regular_file_ref`, and diagnostics are
 `name_only`. While unclaimed, presence of the path fails structural admission
 with top-level `invalid_deployment_config`,
@@ -4080,7 +4121,7 @@ file resolution.
 The `cartulary.extension_physical_state_binding.v1` declaration contains exactly
 five authoritative PostgreSQL bindings, one for each NF-REQ-182 family. Every
 binding uses `backup_inclusion='required'`, a digest-bound
-`cartulary.network_flow_activity.postgres_rows.v2` codec, the shared PostgreSQL
+`cartulary.network_flow_activity.postgres_rows.v3` codec, the shared PostgreSQL
 post-restore structural validator, and `rebuild_algorithm_id=null`. Restore
 order groups are `100` for `tables`, `200` for `rows`, `300` for
 `rejected_row_diagnostics`, `400` for `indicator_bindings`, and `500` for
@@ -4093,7 +4134,7 @@ inactive, and never serves a failed target. The Graph v5 derived binding is
 excluded/rebuildable and executes only after a later successful claim, never as
 inactive-profile restore code.
 
-The logical contract `cartulary.network_flow_activity.postgres_rows.v2` MUST be
+The logical contract `cartulary.network_flow_activity.postgres_rows.v3` MUST be
 an authored, packaged, registry-integrity-bound closed JSON object with exactly
 `schema_id` (that identifier), `profile_id='network_flow_activity'`, and
 `families[]`. The array contains exactly the five rows in Table 25-A, sorted by
@@ -4240,7 +4281,7 @@ violation.
 
 **NF-REQ-187**
 The only supported browser build class is `standard`. Its generated support row
-must name profile `network_flow_activity`, contract major `10`, workspace
+must name profile `network_flow_activity`, contract major `11`, workspace
 `network_analysis`, and an empty capability set. Browser eligibility is the
 intersection of generic discovery, that exact packaged support row, current
 authorization/availability, and the current local epoch/generation. A stale,
@@ -4276,7 +4317,7 @@ exporter, backup path, rebuild path, or browser model is current.
 Current graph request and resource schemas use the closed versions declared
 in §§17 and 19.1. Rename, refresh and retire retain their declared request IDs
 where their wire shape is unchanged. The route root and saved-graph paths do
-not change. The generated standard browser client supports public major 10;
+not change. The generated standard browser client supports public major 11;
 no earlier public-major or retired Graph response parser is current.
 
 **NF-REQ-189**
@@ -4550,9 +4591,9 @@ requires a successful claim.
 
 **NF-REQ-202**
 
-Public contract major is 10. The graph resource family that directly or
+Public contract major is 11. The graph resource family that directly or
 transitively embeds the saved graph view uses v6 resource schemas. The generated
-standard browser entrypoint is major 10 and no prior-major entrypoint remains active.
+standard browser entrypoint is major 11 and no prior-major entrypoint remains active.
 Route paths remain under `/api/v1/incidents/{incident_id}/network-flow`.
 Unchanged request identifiers and schemas that do not reference the changed
 resource retain their existing IDs and bytes. Direction-aware queries, rows, mappings, selectors, saved results and identities
@@ -4843,12 +4884,12 @@ Major 10 retains bounded diagnostic privacy, preview admission, retention
 accounting and orientation semantics while adding the section 30 provenance,
 selected-source and portability contracts. Physical diagnostic uniqueness is `(network_flow_table_id,
 diagnostic_id)` because the same source/mapping may be imported into different
-tables. The Imports owner reference is `network_flow_activity@10`. Server,
+tables. The Imports owner reference is `network_flow_activity@11`. Server,
 browser assets and registry publish together after quiescing the preceding
 release. No dual-major dispatch, historical deletion or state conversion is
 introduced.
 
-For major 10 request admission (NFREQ-176), when several undeclared object
+For request admission (NF-REQ-176), when several undeclared object
 members compete within the same object, the lexicographically smallest member
 name determines the error. Array validation proceeds in index order. Framing and declared schema selection precede undeclared-member rejection;
 then field validation stops at the first failure in the following order.

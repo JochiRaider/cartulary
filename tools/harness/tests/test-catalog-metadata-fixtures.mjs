@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { goRunnerBuildContext, loadTestCatalog, playwrightSelection, restrictedExecutableInputRoots } from "../test-catalog/index.mjs";
+import { goRunnerBuildContext, loadTestCatalog, playwrightSelection, restrictedExecutableInputRoots, validateExecutableInputPolicy } from "../test-catalog/index.mjs";
 import { createContractTestContext } from "./contract-test-context.mjs";
 import { readCatalogRoutes, validateCatalogRoutes } from "../test-catalog/catalog-routes.mjs";
 import { loadCatalogMetadata, sourceExclusionPolicy } from "../test-support/owner-fixtures.mjs";
 import { createScratch } from "../test-support/scratch.mjs";
+import validateInputPolicy from "../contract/generated/schema-validators/validateCartularyExecutableInputPolicy.cjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -165,6 +167,44 @@ test("support metadata uses the same strict admission as catalog owner inputs", 
   assert.throws(() => goRunnerBuildContext(fixture), /ancestor is not a directory/u);
   assert.throws(() => sourceExclusionPolicy(fixture), /ancestor is not a directory/u);
   assert.throws(() => restrictedExecutableInputRoots(fixture), /ancestor is not a directory/u);
+});
+
+test("restricted-root scan admits only literal paths under another top-level directory", (t) => {
+  const fixture = createScratch(t, "restricted-input-scan-");
+  const write = (relative, text) => {
+    fs.mkdirSync(path.dirname(path.join(fixture, relative)), { recursive: true });
+    fs.writeFileSync(path.join(fixture, relative), text);
+  };
+  write("tools/executable_input_policy.json", `${JSON.stringify({
+    schema_id: validateInputPolicy.schemaID,
+    restricted_roots: ["manuals"],
+    documentation_only_sources: ["tools/notes/reader.mjs"],
+    machine_evidence_roots: ["contracts"],
+  }, null, 2)}\n`);
+  fs.mkdirSync(path.join(fixture, "contracts"));
+  write("manuals/guide.txt", "prose\n");
+  write("tools/notes/reader.mjs", "read(\"manuals/guide.txt\");\n");
+  write("tools/admitted.sh", [
+    "node tools/manuals/check.mjs",
+    "cat \"tools/manuals/a b\"",
+    "run(['tools/manuals/x'])",
+  ].join("\n") + "\n");
+  write("tools/refused.sh", [
+    "cat absent/manuals/x",
+    "cat $tools/manuals/x",
+    "cat \"${root}/manuals/x\"",
+    "cat tools/../manuals/x",
+    "cat ./manuals/x",
+    "cat \"manuals/x\"",
+  ].join("\n") + "\n");
+  assert.equal(spawnSync("git", ["init", "--quiet", fixture]).status, 0);
+  assert.throws(() => validateExecutableInputPolicy(fixture), (error) => {
+    assert.equal(error.message, `unauthorized executable inputs: ${[1, 2, 3, 4, 5, 6]
+      .map((line) => `tools/refused.sh:${line} references restricted root manuals`).join("; ")}`);
+    return true;
+  });
+  fs.rmSync(path.join(fixture, "tools/refused.sh"));
+  assert.deepEqual(validateExecutableInputPolicy(fixture), []);
 });
 
 test("renderer context rejects missing browser capacity and unrelated service fixtures before selection", () => {

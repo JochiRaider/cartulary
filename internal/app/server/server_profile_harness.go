@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/server/holdjob"
 	"github.com/JochiRaider/cartulary/internal/modules/auth"
+	evidenceharnesscontrol "github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
 	networkflowharnesscontrol "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/modules/savedviews"
 	"github.com/JochiRaider/cartulary/internal/platform/harnessruntime"
@@ -39,11 +41,17 @@ func (harnessServerProfile) runtimeOptions(lookup func(string) (string, bool)) O
 	networkFlowControls := networkflowharnesscontrol.NewControls()
 	networkFlowControls.Crash = func() { os.Exit(86) }
 	holdJobs := holdjob.NewControl()
+	// The Evidence custody fault refreshes the grid projection with the
+	// refresher Evidence product writes use (Testing Harness §12.2.10).
+	evidenceControls := evidenceharnesscontrol.NewControls()
 	guardLog := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	return Options{
 		NetworkFlowComposition: networkFlowControls,
 		Now:                    testClock.Now,
 		HarnessJobs:            []jobs.Contribution{holdJobs.Contribution()},
+		ObserveProjections: func(runtime *projectionassembly.Runtime) {
+			evidenceControls.ObserveProjections(runtime.EvidenceMutationRows())
+		},
 		HTTP: httpapi.Options{
 			// TH-HARNESS-REQ-858: an undeclared error code (Core 01
 			// REQ-01-702) becomes 500 internal_error. Each violation is logged
@@ -73,6 +81,7 @@ func (harnessServerProfile) runtimeOptions(lookup func(string) (string, bool)) O
 			AdditionalRoutes: append(
 				harnessruntime.RegisterRoutes(testClock, networkFlowControls.Contribution(), harnessruntime.ControlContribution{Routes: []httpapi.RouteRegistrar{holdJobs.Routes()}}),
 				auth.RegisterTestRoutes(),
+				evidenceControls.RegisterTestRoutes(),
 				savedviews.RegisterTestRoutes(),
 			),
 		},

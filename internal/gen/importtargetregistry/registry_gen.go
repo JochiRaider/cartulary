@@ -63,8 +63,8 @@ type VerificationTarget struct {
 	AvailabilityKind string
 }
 
-const SourceSHA256 = "bad9c3e31ade5f30df963aea53e61eef9205bf60d288caaa7b3534e28931fb51"
-const RegistrySHA256 = "fc3e211fa34d0d2b12b7c7bdf7666a9e7cdd99481928f3424bbeae8650dce4d1"
+const SourceSHA256 = "0d8df73a8f6e6b2fb468e17d5c4bfbf30d580c7057adb3881bfa504249ef5d96"
+const RegistrySHA256 = "87a34312826e065c2ddcd8133e9c42e96d2b678e236635654961ee07966e83fb"
 
 func stringPointer(value string) *string { return &value }
 func intPointer(value int) *int          { return &value }
@@ -443,12 +443,12 @@ var Targets = []Target{
 		TargetID:                        "network_flow_table:network_flow_activity",
 		TargetKind:                      "network_flow_table",
 		ExtensionProfileID:              stringPointer("network_flow_activity"),
-		OwnerContractRef:                "network_flow_activity@10",
+		OwnerContractRef:                "network_flow_activity@11",
 		SourceResourceFamily:            "network_flow_table",
 		FacadeKind:                      "owner_preview_apply",
 		FacadeBindingID:                 stringPointer("network_flow_activity.import_facade.v1"),
 		BindingSchemaID:                 stringPointer("cartulary.imports.analytical_facade_binding.v1"),
-		ContractMajor:                   intPointer(10),
+		ContractMajor:                   intPointer(11),
 		FacadeID:                        stringPointer("network_flow_import_facade_v1"),
 		AvailabilityKind:                "claim_gated",
 		ActivationPolicy:                "extension_claim_required",
@@ -465,7 +465,7 @@ var Targets = []Target{
 		DefaultUnknownColumnPolicy:      "target_owned",
 		EntityBearingDefault:            "target_owned_explicit_binding_only",
 		PublicProjectionDisposition:     "extension_claim_gated",
-		RowSHA256:                       "2b6ae29cfee47e86cd2db5290da110478b1fb096740954cbfdaa5534ac127f08",
+		RowSHA256:                       "fa1ff2e412e3ba1efcc26dc4694c52c90e9a3db962766b20b69690b18da2dd4c",
 	},
 }
 
@@ -656,9 +656,9 @@ var AdapterDescriptors = []AdapterDescriptor{
 		FacadeKind:                      "owner_preview_apply",
 		FacadeBindingID:                 stringPointer("network_flow_activity.import_facade.v1"),
 		BindingSchemaID:                 stringPointer("cartulary.imports.analytical_facade_binding.v1"),
-		ContractMajor:                   intPointer(10),
+		ContractMajor:                   intPointer(11),
 		FacadeID:                        stringPointer("network_flow_import_facade_v1"),
-		OwnerContractRef:                "network_flow_activity@10",
+		OwnerContractRef:                "network_flow_activity@11",
 		PreviewRequestSchemaID:          stringPointer("cartulary.network_flow.import_preview_request.v2"),
 		SourceInspectionRequestSchemaID: stringPointer("cartulary.network_flow.import_source_inspection_request.v1"),
 		PreviewResultSchemaID:           stringPointer("cartulary.network_flow.import_preview_result.v2"),

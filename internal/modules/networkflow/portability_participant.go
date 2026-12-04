@@ -40,7 +40,7 @@ func (*portabilityParticipant) Export(ctx context.Context, invocation incidentbu
 	if err := access.ExportRetained(ctx, invocation.Members, invocation.Actors); err != nil {
 		return incidentbundles.ExportResult{}, err
 	}
-	return incidentbundles.ExportResult{SchemaID: incidentbundles.ExtensionExportResultSchema, Kind: "members", ContentSchemaID: portabilityContentSchema, ContractMajor: 10, StateVersion: 7}, nil
+	return incidentbundles.ExportResult{SchemaID: incidentbundles.ExtensionExportResultSchema, Kind: "members", ContentSchemaID: portabilityContentSchema, ContractMajor: contractMajor, StateVersion: 7}, nil
 }
 func (p *portabilityParticipant) PrepareImport(ctx context.Context, invocation incidentbundles.ImportInvocation, scope *incidentbundles.PortabilityStagedOutputScope) (incidentbundles.ImportPreparation, error) {
 	prepared, err := prepareNetworkFlow(ctx, invocation, p.limits)

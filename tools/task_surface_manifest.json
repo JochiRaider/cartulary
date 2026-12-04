@@ -1592,10 +1592,19 @@
       "mode": "command",
       "command": [
         "\"$(NODE_BIN)\"",
-        "tools/docs/lint-markdown.mjs"
+        "node_modules/@biomejs/biome/bin/biome",
+        "lint",
+        "--config-path=biome.markdown.json",
+        "--write",
+        "--error-on-warnings",
+        "."
+      ],
+      "script": "tools/docs/spec-trace.mjs",
+      "args": [
+        "--mode",
+        "fix"
       ],
       "backing_scripts": [
-        "tools/docs/lint-markdown.mjs",
         "tools/docs/spec-trace.mjs"
       ],
       "operation_id": "harness.lint_markdown"
@@ -5630,7 +5639,6 @@
     {
       "name": "lint-markdown",
       "backing_scripts": [
-        "tools/docs/lint-markdown.mjs",
         "tools/docs/spec-trace.mjs"
       ],
       "output_policy": {

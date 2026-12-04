@@ -11,7 +11,7 @@ function deepFreeze<Value>(value: Value): Value {
 }
 
 const value = {
-  "asset_set_sha256": "dcc4d5ea18e06e64906b03b82c6e4372895f67176cafd8804521a3ed8ed34f6f",
+  "asset_set_sha256": "c35a2c0bbed5f22fd33f8a792a3566c6210e4f0ce4788193a285df47ad48c9a2",
   "client_build_class": "standard",
   "client_build_id": "cartulary.web.standard.source.v1",
   "profiles": [
@@ -29,7 +29,7 @@ const value = {
       "profile_id": "network_flow_activity",
       "public_schema_ids": [],
       "supported_contract_majors": [
-        10
+        11
       ],
       "workspace_keys": [
         "network_analysis"

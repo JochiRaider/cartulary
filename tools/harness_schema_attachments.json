@@ -1185,8 +1185,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.network_flow_frontend_entrypoints.v10",
-      "path": "tools/schemas/cartulary.network_flow_frontend_entrypoints.v10.schema.json",
+      "schema_id": "cartulary.network_flow_frontend_entrypoints.v11",
+      "path": "tools/schemas/cartulary.network_flow_frontend_entrypoints.v11.schema.json",
       "classification": "owner_input",
       "producer": "Network Flow frontend contract owner",
       "validation": "harness.json_shape_check"
@@ -1620,6 +1620,20 @@
       "path": "tools/schemas/cartulary.test.database_reset_diagnostic.v2.schema.json",
       "classification": "public_contract",
       "producer": "browser database reset controller",
+      "validation": "harness.json_shape_check"
+    },
+    {
+      "schema_id": "cartulary.test.evidence_custody_fault.v1",
+      "path": "tools/schemas/cartulary.test.evidence_custody_fault.v1.schema.json",
+      "classification": "public_contract",
+      "producer": "Evidence test route",
+      "validation": "harness.json_shape_check"
+    },
+    {
+      "schema_id": "cartulary.test.evidence_custody_fault_result.v1",
+      "path": "tools/schemas/cartulary.test.evidence_custody_fault_result.v1.schema.json",
+      "classification": "public_contract",
+      "producer": "Evidence test route",
       "validation": "harness.json_shape_check"
     },
     {

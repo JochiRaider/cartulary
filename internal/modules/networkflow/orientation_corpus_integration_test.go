@@ -143,7 +143,7 @@ func TestOrientationIncidentCorpusService(t *testing.T) {
 				if cursor == "" {
 					break
 				}
-				page = r.request(http.MethodPost, "/api/v1/incidents/"+input.IncidentID+"/network-flow/tables/nft_"+strings.ReplaceAll(input.TableUUID, "-", "")+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v2", "cursor_token": cursor}, http.StatusOK)
+				page = r.request(http.MethodPost, "/api/v1/incidents/"+input.IncidentID+"/network-flow/tables/nft_"+strings.ReplaceAll(input.TableUUID, "-", "")+"/query", map[string]any{"schema_id": "cartulary.network_flow.table_query_continuation.v3", "cursor_token": cursor}, http.StatusOK)
 			}
 			if count != len(expected.Rows) {
 				return fmt.Errorf("%s lost observations: %d", dataset.Name, count)

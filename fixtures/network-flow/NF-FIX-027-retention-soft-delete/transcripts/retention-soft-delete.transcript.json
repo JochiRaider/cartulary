@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-027-retention-soft-delete",
-  "freeze_revision": 7,
+  "freeze_revision": 8,
   "outcomes": [
     {
       "case": "soft-delete",
@@ -1863,7 +1863,7 @@
         }
       },
       "rows": {
-        "schema_id": "cartulary.network_flow.table_query_result.v3",
+        "schema_id": "cartulary.network_flow.table_query_result.v4",
         "network_flow_table_id": "nft_00000000000040008000000000000005",
         "rows": [
           {
@@ -2160,7 +2160,7 @@
           "duplicate": false
         },
         "row_page": {
-          "schema_id": "cartulary.network_flow.table_query_result.v3",
+          "schema_id": "cartulary.network_flow.table_query_result.v4",
           "network_flow_table_id": "nft_00000000000040008000000000000005",
           "rows": [
             {
@@ -5214,7 +5214,7 @@
         }
       },
       "rows": {
-        "schema_id": "cartulary.network_flow.table_query_result.v3",
+        "schema_id": "cartulary.network_flow.table_query_result.v4",
         "network_flow_table_id": "nft_00000000000040008000000000000005",
         "rows": [
           {
@@ -5511,7 +5511,7 @@
           "duplicate": false
         },
         "row_page": {
-          "schema_id": "cartulary.network_flow.table_query_result.v3",
+          "schema_id": "cartulary.network_flow.table_query_result.v4",
           "network_flow_table_id": "nft_00000000000040008000000000000005",
           "rows": [
             {

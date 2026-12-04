@@ -1046,7 +1046,7 @@ describe("@cartulary/protocol-ts family conformance", () => {
   it("decodes exact Network Flow contracts without exposing payload data on failure", () => {
     expect(networkFlowContractDescriptor).toEqual({
       profile_id: "network_flow_activity",
-      contract_major: 10,
+      contract_major: 11,
     });
 
     const valid = networkFlowDecoders.tableList.decode({

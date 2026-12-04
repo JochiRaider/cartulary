@@ -92,7 +92,7 @@ describe("Network Flow client transport boundary", () => {
       {
         profile_id: "network_flow_activity",
         claimed: false,
-        contract_major: 10,
+        contract_major: 11,
         route_families: ["/api/v1/incidents/{incident_id}/network-flow"],
         workspace_keys: ["network_analysis"],
         capabilities: [],

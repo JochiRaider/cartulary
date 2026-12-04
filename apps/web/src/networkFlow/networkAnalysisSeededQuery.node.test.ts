@@ -121,13 +121,13 @@ describe("Network Analysis entry seed", () => {
     const [scope] = seededTableScopes(tables("a", "b", "c"), 2);
     if (seed === null || scope === undefined) throw new Error("no seed");
     expect(seededRowsInitialRequest(seed, scope)).toEqual({
-      schema_id: "cartulary.network_flow.rows_query_request.v2",
+      schema_id: "cartulary.network_flow.rows_query_request.v3",
       table_scope: { mode: "selected_tables", selected_table_ids: ["a", "b"] },
       filters: [seed.filter],
-      sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
+      sort: [{ field_key: "network_flow_table_order", direction: "asc" }],
     });
     expect(seededRowsContinuationRequest("cursor-1")).toEqual({
-      schema_id: "cartulary.network_flow.rows_query_continuation.v2",
+      schema_id: "cartulary.network_flow.rows_query_continuation.v3",
       cursor_token: "cursor-1",
     });
   });

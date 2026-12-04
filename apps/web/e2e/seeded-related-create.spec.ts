@@ -26,15 +26,22 @@ import {
 } from "@cartulary/view-contracts";
 import type { Page, Response } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createUploadedEvidenceFixture } from "./support/evidence/fixtures";
+import { csrfHeaders } from "./support/auth/browserSession";
+import {
+  createUploadedEvidenceFixture,
+  setEvidenceCustodyFault,
+} from "./support/evidence/fixtures";
 import { createIncident } from "./support/incidents/fixtures";
+import { apiBase } from "./support/runtime/configuration";
 import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-import { installOwnedRoute } from "./support/transport/requestInterception";
+import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
+import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import {
+  editGenericCell,
   openGenericInspectorForRecord,
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
@@ -231,22 +238,16 @@ test("Inconsistent Evidence names the Lifecycle edit that corrects it and offers
     title: "Inconsistent evidence",
     txnPrefix: "inconsistent-evidence",
   });
-  // No route can persist quarantined Evidence over an available file, so the
-  // read the Evidence section renders from carries that state.
-  await installOwnedRoute(
+  // No product write can persist quarantined Evidence over an available
+  // file; the harness custody fault route does, so the server and the
+  // Evidence section read the same state.
+  const fault = await setEvidenceCustodyFault(
     page,
-    new RegExp(
-      `/views/${evidenceViewSchemaId.replaceAll(".", "\\.")}/query(\\?|$)`,
-    ),
-    async (route) => {
-      const response = await route.fetch();
-      const json = await response.json();
-      for (const row of json.data.rows)
-        if (row.record_id === evidence.record_id)
-          row.cells["evidence.lifecycle_state"].value = "quarantined";
-      await route.fulfill({ response, json });
-    },
+    incident,
+    evidence.record_id,
+    "quarantined",
   );
+  expect(fault.blob_upload_state).toBe("available");
   await openInspector(page, incident, evidenceViewSchemaId, evidence.record_id);
   const message = page.getByTestId(
     evidenceAccessMessageTestId(evidence.record_id, "inspector"),
@@ -259,20 +260,73 @@ test("Inconsistent Evidence names the Lifecycle edit that corrects it and offers
   await expect(message).toContainText(
     `To correct it, edit ${lifecycle} to Available.`,
   );
-  for (const control of [
+  const preview = page.getByTestId(
     evidencePreviewButtonTestId(evidence.record_id, "inspector"),
+  );
+  const download = page.getByTestId(
     evidenceDownloadButtonTestId(evidence.record_id, "inspector"),
-  ])
-    await expect(page.getByTestId(control)).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+  );
+  for (const control of [preview, download])
+    await expect(control).toHaveAttribute("aria-disabled", "true");
   await expect(
     page
       .locator("[data-inspector-feature], [data-feature-group-key]")
       .filter({ hasText: /repair/iu }),
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: /repair/iu })).toHaveCount(0);
+  // The server fails closed on the same state.
+  for (const operationID of [
+    "issueEvidencePreviewHandle",
+    "issueEvidenceDownloadHandle",
+  ] as const) {
+    const refused = await publicHttpOperation({
+      body: {},
+      headers: await csrfHeaders(page),
+      operationID,
+      pathParameters: { record_id: evidence.record_id },
+      request: atJsonOrigin(page.request, apiBase),
+    });
+    expect(refused.ok).toBe(false);
+    expect(refused.status).toBe(409);
+    expect(refused.payload).toMatchObject({
+      error: {
+        code: "evidence_access_unavailable",
+        details: { reason_code: "evidence_quarantined" },
+      },
+    });
+  }
+
+  // The ordinary Lifecycle edit the message names restores preview and
+  // download.
+  await editGenericCell(
+    page,
+    evidenceViewSchemaId,
+    evidence.record_id,
+    "evidence.lifecycle_state",
+    "available",
+  );
+  for (const control of [preview, download])
+    await expect(control).not.toHaveAttribute("aria-disabled", "true");
+  const previewHandle = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname ===
+        `/api/v1/evidence-records/${evidence.record_id}/preview-handle`,
+  );
+  await preview.click();
+  expect((await previewHandle).ok()).toBe(true);
+  const downloadHandle = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname ===
+        `/api/v1/evidence-records/${evidence.record_id}/download-handle`,
+  );
+  const downloaded = page.waitForEvent("download");
+  await download.click();
+  expect((await downloadHandle).ok()).toBe(true);
+  expect((await downloaded).suggestedFilename()).toBe(
+    "inconsistent-evidence.txt",
+  );
 });
 
 type SeededCreate = {

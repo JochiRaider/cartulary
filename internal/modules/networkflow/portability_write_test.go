@@ -221,7 +221,7 @@ func portableSharedNameFixture(t *testing.T, incidentID, localActor uuid.UUID) i
 	if err != nil {
 		t.Fatal(err)
 	}
-	return incidentbundles.ImportInvocation{PortabilityImportContext: incidentbundles.PortabilityImportContext{OperationID: uuid.NewString(), IncidentID: incidentID, ActorUserID: localActor, Actors: catalog}, ProfileID: ProfileID, ContractMajor: 10, ClaimState: incidentbundles.ClaimStateClaimed, StateVersion: 7, ContentSchemaID: portabilityContentSchema, CatalogSHA256: strings.Repeat("b", 64), Members: members, Dependencies: dependencies, PreparationMembers: portableFixtureMembers{MapBundle: portabilitysupport.MapBundle{}}}
+	return incidentbundles.ImportInvocation{PortabilityImportContext: incidentbundles.PortabilityImportContext{OperationID: uuid.NewString(), IncidentID: incidentID, ActorUserID: localActor, Actors: catalog}, ProfileID: ProfileID, ContractMajor: contractMajor, ClaimState: incidentbundles.ClaimStateClaimed, StateVersion: 7, ContentSchemaID: portabilityContentSchema, CatalogSHA256: strings.Repeat("b", 64), Members: members, Dependencies: dependencies, PreparationMembers: portableFixtureMembers{MapBundle: portabilitysupport.MapBundle{}}}
 }
 
 // AssertPortableImportWritesFinalTableStatus is the D8 regression: an active

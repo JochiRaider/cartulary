@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-024-query-normalization-cursors",
-  "freeze_revision": 8,
+  "freeze_revision": 9,
   "outcomes": [
     {
       "case": "query-boundaries",
@@ -2295,7 +2295,7 @@
         }
       },
       "rows": {
-        "schema_id": "cartulary.network_flow.table_query_result.v3",
+        "schema_id": "cartulary.network_flow.table_query_result.v4",
         "network_flow_table_id": "nft_00000000000040008000000000000005",
         "rows": [
           {
@@ -2675,7 +2675,7 @@
           {
             "name": "scope-active_table",
             "response": {
-              "schema_id": "cartulary.network_flow.rows_query_result.v3",
+              "schema_id": "cartulary.network_flow.rows_query_result.v4",
               "rows": [
                 {
                   "network_flow_row_id": "nfr_c39ee677127925480529b6381cd27453cceaed4dd39dae5a712cced2cb1946ed",
@@ -2965,7 +2965,7 @@
           {
             "name": "scope-selected_tables",
             "response": {
-              "schema_id": "cartulary.network_flow.rows_query_result.v3",
+              "schema_id": "cartulary.network_flow.rows_query_result.v4",
               "rows": [
                 {
                   "network_flow_row_id": "nfr_c39ee677127925480529b6381cd27453cceaed4dd39dae5a712cced2cb1946ed",
@@ -3255,7 +3255,7 @@
           {
             "name": "scope-all_active_tables",
             "response": {
-              "schema_id": "cartulary.network_flow.rows_query_result.v3",
+              "schema_id": "cartulary.network_flow.rows_query_result.v4",
               "rows": [
                 {
                   "network_flow_row_id": "nfr_c39ee677127925480529b6381cd27453cceaed4dd39dae5a712cced2cb1946ed",
@@ -3963,7 +3963,7 @@
           }
         ],
         "row_page": {
-          "schema_id": "cartulary.network_flow.table_query_result.v3",
+          "schema_id": "cartulary.network_flow.table_query_result.v4",
           "network_flow_table_id": "nft_00000000000040008000000000000005",
           "rows": [
             {
@@ -4583,7 +4583,7 @@
           }
         },
         "before_expiry": {
-          "schema_id": "cartulary.network_flow.table_query_result.v3",
+          "schema_id": "cartulary.network_flow.table_query_result.v4",
           "network_flow_table_id": "nft_00000000000040008000000000000005",
           "rows": [
             {

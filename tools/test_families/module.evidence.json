@@ -2567,6 +2567,34 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.evidence.integration.harness_custody_fault_route_guards_first_refuses_23bb274059",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/evidence",
+        "tests": [
+          "TestEvidenceCustodyFaultRoute_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.evidence.integration.inconsistent_evidence_fails_closed_on_preview_an_964316504c",
       "owner_id": "module.evidence",
       "family_id": "module.evidence.integration",
@@ -3311,6 +3339,31 @@
         "package": "./internal/modules/evidence",
         "tests": [
           "TestEvidenceCreateValidation_AdoptedSignalAndLifecycleMatrix"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.evidence.unit.custody_fault_admits_exactly_req_02_190_violations",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/evidence/harnesscontrol",
+        "tests": [
+          "TestIsCustodyFaultAdmitsExactlyTheREQ02190Violations"
         ]
       },
       "evidence_class": "unit",

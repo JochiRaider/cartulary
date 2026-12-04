@@ -638,7 +638,8 @@ export type SortFieldKey =
   | "network_flow.from_port"
   | "network_flow.to_port"
   | "network_flow.direction_kind"
-  | "network_flow.direction_reason";
+  | "network_flow.direction_reason"
+  | "network_flow_table_order";
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedNetworkFlowPublicV1`'s JSON-Schema
  * via the `definition` "CursorToken".
@@ -1618,7 +1619,7 @@ export interface Sort {
  * via the `definition` "TableQueryRequest".
  */
 export interface TableQueryRequest {
-  schema_id: "cartulary.network_flow.table_query_request.v2";
+  schema_id: "cartulary.network_flow.table_query_request.v3";
   filters?: Filter[];
   sort?: Sort[];
   limit?: PositiveInt;
@@ -1628,7 +1629,7 @@ export interface TableQueryRequest {
  * via the `definition` "TableQueryContinuation".
  */
 export interface TableQueryContinuation {
-  schema_id: "cartulary.network_flow.table_query_continuation.v2";
+  schema_id: "cartulary.network_flow.table_query_continuation.v3";
   cursor_token: CursorToken;
 }
 /**
@@ -1636,7 +1637,7 @@ export interface TableQueryContinuation {
  * via the `definition` "TableQueryResult".
  */
 export interface TableQueryResult {
-  schema_id: "cartulary.network_flow.table_query_result.v3";
+  schema_id: "cartulary.network_flow.table_query_result.v4";
   network_flow_table_id: TableID;
   rows: NetworkFlowRow[];
   meta: AcceptedRowQueryMeta;
@@ -1673,7 +1674,7 @@ export interface PagingMeta {
  * via the `definition` "RowsQueryRequest".
  */
 export interface RowsQueryRequest {
-  schema_id: "cartulary.network_flow.rows_query_request.v2";
+  schema_id: "cartulary.network_flow.rows_query_request.v3";
   table_scope: TableScope;
   filters?: Filter[];
   sort?: Sort[];
@@ -1684,7 +1685,7 @@ export interface RowsQueryRequest {
  * via the `definition` "RowsQueryContinuation".
  */
 export interface RowsQueryContinuation {
-  schema_id: "cartulary.network_flow.rows_query_continuation.v2";
+  schema_id: "cartulary.network_flow.rows_query_continuation.v3";
   cursor_token: CursorToken;
 }
 /**
@@ -1692,7 +1693,7 @@ export interface RowsQueryContinuation {
  * via the `definition` "RowsQueryResult".
  */
 export interface RowsQueryResult {
-  schema_id: "cartulary.network_flow.rows_query_result.v3";
+  schema_id: "cartulary.network_flow.rows_query_result.v4";
   table_scope: NormalizedTableScope;
   rows: NetworkFlowRow[];
   meta: AcceptedRowQueryMeta;

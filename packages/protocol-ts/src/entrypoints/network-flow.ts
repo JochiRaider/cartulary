@@ -49,11 +49,11 @@ import {
   validateCartularyNetworkFlowIndicatorLinkResultV2,
   validateCartularyNetworkFlowMappingCandidateV2,
   validateCartularyNetworkFlowRejectedRowsQueryResultV2,
-  validateCartularyNetworkFlowRowsQueryResultV3,
+  validateCartularyNetworkFlowRowsQueryResultV4,
   validateCartularyNetworkFlowSourceProfileListV3,
   validateCartularyNetworkFlowTableListV3,
   validateCartularyNetworkFlowTableMutationResultV3,
-  validateCartularyNetworkFlowTableQueryResultV3,
+  validateCartularyNetworkFlowTableQueryResultV4,
 } from "../generated/network-flow-validators.js";
 import { createDecoder } from "../internal/decoder.js";
 
@@ -98,12 +98,12 @@ export const networkFlowDecoders = Object.freeze({
     validateCartularyNetworkFlowTableMutationResultV3,
   ),
   tableQueryResult: createDecoder<TableQueryResult>(
-    "cartulary.network_flow.table_query_result.v3",
-    validateCartularyNetworkFlowTableQueryResultV3,
+    "cartulary.network_flow.table_query_result.v4",
+    validateCartularyNetworkFlowTableQueryResultV4,
   ),
   rowsQueryResult: createDecoder<RowsQueryResult>(
-    "cartulary.network_flow.rows_query_result.v3",
-    validateCartularyNetworkFlowRowsQueryResultV3,
+    "cartulary.network_flow.rows_query_result.v4",
+    validateCartularyNetworkFlowRowsQueryResultV4,
   ),
   rejectedRowsQueryResult: createDecoder<RejectedRowsQueryResult>(
     "cartulary.network_flow.rejected_rows_query_result.v2",

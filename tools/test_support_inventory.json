@@ -38,6 +38,15 @@
       "rationale": "Entity record, alias, mention, stable-ID, and assertion helpers without service-starting entrypoints."
     },
     {
+      "path": "internal/modules/evidence/harnesscontrol",
+      "owner": "evidence",
+      "posture": "owner_local",
+      "runtime_scan": "included",
+      "support_scan": "included",
+      "service_starting": true,
+      "rationale": "Evidence custody fault control function and guarded test-route contribution (Testing Harness 12.2.10)."
+    },
+    {
       "path": "internal/modules/evidence/testsupport",
       "owner": "evidence",
       "posture": "owner_local",

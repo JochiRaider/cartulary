@@ -3,7 +3,7 @@
   "$id": "cartulary.network_flow_public_schemas.v5",
   "schema_id": "cartulary.network_flow_public_schemas.v5",
   "profile_id": "network_flow_activity",
-  "contract_major": 10,
+  "contract_major": 11,
   "$defs": {
     "TimestampProfile": {
       "x_schema_id": "cartulary.network_flow.timestamp_profile.v1",
@@ -2032,7 +2032,7 @@
       "maxLength": 256
     },
     "Sort": {
-      "x_schema_id": "cartulary.network_flow.sort.v2",
+      "x_schema_id": "cartulary.network_flow.sort.v3",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2052,7 +2052,7 @@
       }
     },
     "TableQueryRequest": {
-      "x_schema_id": "cartulary.network_flow.table_query_request.v2",
+      "x_schema_id": "cartulary.network_flow.table_query_request.v3",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2060,7 +2060,7 @@
       ],
       "properties": {
         "schema_id": {
-          "const": "cartulary.network_flow.table_query_request.v2"
+          "const": "cartulary.network_flow.table_query_request.v3"
         },
         "filters": {
           "type": "array",
@@ -2080,7 +2080,7 @@
       }
     },
     "TableQueryContinuation": {
-      "x_schema_id": "cartulary.network_flow.table_query_continuation.v2",
+      "x_schema_id": "cartulary.network_flow.table_query_continuation.v3",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2089,7 +2089,7 @@
       ],
       "properties": {
         "schema_id": {
-          "const": "cartulary.network_flow.table_query_continuation.v2"
+          "const": "cartulary.network_flow.table_query_continuation.v3"
         },
         "cursor_token": {
           "$ref": "#/$defs/CursorToken"
@@ -2097,7 +2097,7 @@
       }
     },
     "TableQueryResult": {
-      "x_schema_id": "cartulary.network_flow.table_query_result.v3",
+      "x_schema_id": "cartulary.network_flow.table_query_result.v4",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2108,7 +2108,7 @@
       ],
       "properties": {
         "schema_id": {
-          "const": "cartulary.network_flow.table_query_result.v3"
+          "const": "cartulary.network_flow.table_query_result.v4"
         },
         "network_flow_table_id": {
           "$ref": "#/$defs/TableID"
@@ -2125,7 +2125,7 @@
       }
     },
     "RowsQueryRequest": {
-      "x_schema_id": "cartulary.network_flow.rows_query_request.v2",
+      "x_schema_id": "cartulary.network_flow.rows_query_request.v3",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2134,7 +2134,7 @@
       ],
       "properties": {
         "schema_id": {
-          "const": "cartulary.network_flow.rows_query_request.v2"
+          "const": "cartulary.network_flow.rows_query_request.v3"
         },
         "table_scope": {
           "$ref": "#/$defs/TableScope"
@@ -2157,7 +2157,7 @@
       }
     },
     "RowsQueryContinuation": {
-      "x_schema_id": "cartulary.network_flow.rows_query_continuation.v2",
+      "x_schema_id": "cartulary.network_flow.rows_query_continuation.v3",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2166,7 +2166,7 @@
       ],
       "properties": {
         "schema_id": {
-          "const": "cartulary.network_flow.rows_query_continuation.v2"
+          "const": "cartulary.network_flow.rows_query_continuation.v3"
         },
         "cursor_token": {
           "$ref": "#/$defs/CursorToken"
@@ -2174,7 +2174,7 @@
       }
     },
     "RowsQueryResult": {
-      "x_schema_id": "cartulary.network_flow.rows_query_result.v3",
+      "x_schema_id": "cartulary.network_flow.rows_query_result.v4",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2185,7 +2185,7 @@
       ],
       "properties": {
         "schema_id": {
-          "const": "cartulary.network_flow.rows_query_result.v3"
+          "const": "cartulary.network_flow.rows_query_result.v4"
         },
         "table_scope": {
           "$ref": "#/$defs/NormalizedTableScope"
@@ -4393,7 +4393,8 @@
         "network_flow.from_port",
         "network_flow.to_port",
         "network_flow.direction_kind",
-        "network_flow.direction_reason"
+        "network_flow.direction_reason",
+        "network_flow_table_order"
       ]
     },
     "GraphQueryRequestV3": {

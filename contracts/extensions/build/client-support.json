@@ -12,7 +12,7 @@
     },
     {
       "profile_id": "network_flow_activity",
-      "contract_major": 10,
+      "contract_major": 11,
       "workspace_keys": [
         "network_analysis"
       ],

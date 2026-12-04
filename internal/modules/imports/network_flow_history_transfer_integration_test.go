@@ -26,7 +26,7 @@ func TestNetworkFlowHistoricalTransferPreservesDiagnosticsAndOtherIncidents_Inte
 		t.Fatal(err)
 	}
 	root := checkout.Path(t, "fixtures/network-flow")
-	summary, err := networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: root, EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-004-rejected-rows", Revision: 9}, func(fixture *networkflowfixtures.Bundle) error {
+	summary, err := networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: root, EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-004-rejected-rows", Revision: 10}, func(fixture *networkflowfixtures.Bundle) error {
 		source, err := fixture.Read("source/partial-rejection.csv")
 		if err != nil {
 			return err
