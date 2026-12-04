@@ -3,23 +3,22 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useRef,
   useSyncExternalStore,
 } from "react";
-import { relatedCreationFlow } from "../../inspector/inspectorCapabilityResolver";
+import { isAnchoredEvidenceCreateFeature } from "../../inspector/inspectorCapabilityResolver";
 import type { InspectorRelatedRecordWorkflowState } from "../../inspector/inspectorRelatedRecordModel";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
-import { TimelineRelatedEvidenceContext } from "./TimelineRelatedEvidenceContext";
+import { AnchoredEvidenceContext } from "./AnchoredEvidenceContext";
 
 const noSubscribe = () => () => {},
   noSnapshot = () => null;
-export function useTimelineRelatedEvidenceAttachment(
+export function useAnchoredEvidenceAttachment(
   subject: WorkbookInspectorLiveRowBinding | null,
-  isOpen = true,
+  open = true,
 ) {
-  const context = useContext(TimelineRelatedEvidenceContext),
-    token = useRef(Symbol("related-evidence-inspector")).current;
+  const context = useContext(AnchoredEvidenceContext),
+    token = useRef(Symbol("anchored-evidence-inspector")).current;
   const current = useRef({ context, subject });
   current.current = { context, subject };
   const state = useSyncExternalStore(
@@ -27,47 +26,43 @@ export function useTimelineRelatedEvidenceAttachment(
     context?.owner.getSnapshot ?? noSnapshot,
   );
   const sourceId = subject?.subject.recordId,
-    version = subject?.subject.rowVersion,
+    sourceVersion = subject?.subject.rowVersion,
+    sourceView = subject?.subject.viewSchemaId,
     sheet = JSON.stringify(context?.sheetRef);
-  const attachedOrigin = useRef<{ id: string; sheet: string } | null>(null);
-  useLayoutEffect(() => {
-    const origin = attachedOrigin.current;
-    if (origin && (!isOpen || sourceId !== origin.id || sheet !== origin.sheet))
-      context?.owner.detach(token);
-    if (sourceId && version) context?.owner.observe(sourceId, version);
-  }, [context?.owner, sourceId, version, sheet, token, isOpen]);
+  useEffect(() => {
+    if (!context) return;
+    const origin = context.owner.getSnapshot().draft?.origin;
+    if (
+      !open ||
+      (origin &&
+        (origin.subject.recordId !== sourceId ||
+          origin.subject.viewSchemaId !== sourceView ||
+          JSON.stringify(origin.sheetRef) !== sheet))
+    )
+      context.owner.detach(token);
+    if (sourceId && sourceVersion)
+      context.owner.observe(sourceId, sourceVersion);
+  }, [context, open, sourceId, sourceVersion, sourceView, sheet, token]);
   useEffect(() => () => context?.owner.detach(token), [context?.owner, token]);
   const draft = state?.draft;
   const workflow: InspectorRelatedRecordWorkflowState | null =
-    draft && state.attachment === token
+    draft && state?.attachment === token
       ? {
           workflowId: token,
-          subject: {
-            kind: "live",
-            ...draft.source,
-            label: draft.presentation.label,
-            surfaceLabel: draft.presentation.surfaceLabel,
-          },
+          subject: draft.origin.subject,
           draft: { ...draft.values },
           targetContract: draft.target,
-          featureGroup: draft.feature,
+          featureGroup: draft.origin.feature,
           error: null,
           phase: "editing",
         }
       : null;
   const begin = useCallback(
     (feature: InspectorFeatureGroup) => {
-      if (relatedCreationFlow(feature) !== "timeline_evidence") return false;
+      if (!isAnchoredEvidenceCreateFeature(feature)) return false;
       const { context, subject } = current.current;
-      if (
-        context &&
-        subject &&
-        context.owner.begin(subject, feature, context.sheetRef, token)
-      )
-        attachedOrigin.current = {
-          id: subject.subject.recordId,
-          sheet: JSON.stringify(context.sheetRef),
-        };
+      if (context && subject)
+        context.owner.begin(subject, feature, context.sheetRef, token);
       return true;
     },
     [token],

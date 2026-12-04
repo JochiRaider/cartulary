@@ -38,6 +38,36 @@
       "kind": "rich",
       "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
     },
+    "anchored-evidence-authoring": {
+      "capture_id": "visual.capture.a66ee7eea4ed9af16f93",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-authoring-linux.png",
+      "kind": "rich",
+      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
+    },
+    "anchored-evidence-authoring-narrow": {
+      "capture_id": "visual.capture.dec707b41a9a05c801b1",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-authoring-narrow-linux.png",
+      "kind": "rich",
+      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
+    },
+    "anchored-evidence-party-narrow": {
+      "capture_id": "visual.capture.f4b69186fda060cfdec6",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-party-narrow-linux.png",
+      "kind": "rich",
+      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
+    },
+    "anchored-evidence-uncertain": {
+      "capture_id": "visual.capture.52e1a0b48d1a679f48a9",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-uncertain-linux.png",
+      "kind": "rich",
+      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
+    },
+    "anchored-evidence-uncertain-narrow": {
+      "capture_id": "visual.capture.504a15ef3ca873ff99f3",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-uncertain-narrow-linux.png",
+      "kind": "rich",
+      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
+    },
     "collaboration-conflict-resolver": {
       "capture_id": "visual.capture.743fc343f59365ffe4e9",
       "golden_path": "apps/web/e2e/visual-goldens/collaboration-conflict-resolver-linux.png",
@@ -611,36 +641,6 @@
     "timeline-mutation-transaction-recovery-panel-narrow": {
       "capture_id": "visual.capture.8316eedf41627d000dc2",
       "golden_path": "apps/web/e2e/visual-goldens/timeline-mutation-transaction-recovery-panel-narrow-linux.png",
-      "kind": "rich",
-      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
-    },
-    "timeline-related-evidence-authoring": {
-      "capture_id": "visual.capture.616d3f80ef01a7189fc2",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-authoring-linux.png",
-      "kind": "rich",
-      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
-    },
-    "timeline-related-evidence-authoring-narrow": {
-      "capture_id": "visual.capture.9dbc3d9f582a977f17ca",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-authoring-narrow-linux.png",
-      "kind": "rich",
-      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
-    },
-    "timeline-related-evidence-partial": {
-      "capture_id": "visual.capture.1c145bbec2ca611c2f8b",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-partial-linux.png",
-      "kind": "rich",
-      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
-    },
-    "timeline-related-evidence-partial-narrow": {
-      "capture_id": "visual.capture.a5571758483c47c08d47",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-partial-narrow-linux.png",
-      "kind": "rich",
-      "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
-    },
-    "timeline-related-evidence-party-narrow": {
-      "capture_id": "visual.capture.6bb8ee00996d4c9b2a0e",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-party-narrow-linux.png",
       "kind": "rich",
       "reason": "Shared investigation core with separately authored scenario targets; preserve the declared query, interaction, and presentation state."
     },

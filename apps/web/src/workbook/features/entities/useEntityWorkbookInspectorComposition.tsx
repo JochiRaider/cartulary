@@ -41,7 +41,7 @@ import { useEntityTimelinePreview } from "../../hooks/useEntityTimelinePreview";
 import {
   inspectorDetailsUpdateFeature,
   inspectorRecordHistoryActions,
-  inspectorRelatedCreationOwner,
+  relatedCreationFlow,
 } from "../../inspector/inspectorCapabilityResolver";
 import { inspectorRelatedRecordSeeds } from "../../inspector/inspectorRelatedRecordModel";
 import { prepareWorkbookInspectorChange } from "../../inspector/prepareWorkbookInspectorChange";
@@ -564,10 +564,7 @@ export function useEntityWorkbookInspectorComposition({
             if (
               subject?.kind !== "live" ||
               selectedEntity === null ||
-              inspectorRelatedCreationOwner(
-                contract.viewSchemaId,
-                featureGroup,
-              ) !== "assessment"
+              relatedCreationFlow(featureGroup) !== "assessment"
             )
               return;
             const seeds = inspectorRelatedRecordSeeds(featureGroup, {

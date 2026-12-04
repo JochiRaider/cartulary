@@ -56,15 +56,15 @@ import {
   waitForVisualLayoutFrame,
 } from "./support/visual/workbookGeometry";
 import {
+  openAnchoredEvidenceFixture,
+  retainAnchoredEvidenceUncertainResult,
+} from "./support/workbook/anchoredEvidence";
+import {
   mountedGridCell,
   mountedGridTarget,
 } from "./support/workbook/keyboardGrid";
 import { createViewRow, patchRecord } from "./support/workbook/query";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
-import {
-  openTimelineEvidenceFixture,
-  retainTimelineEvidencePartialResult,
-} from "./support/workbook/timelineRelatedEvidence";
 
 type VisualEvidenceRowStateKey =
   | "available"
@@ -743,7 +743,7 @@ test("Capture evidence count, affordance, available, requested, pending, blocked
   );
 });
 
-test("Capture Timeline Evidence metadata Party selection and retained partial success", async ({
+test("Capture anchored Evidence metadata Party selection and retained unconfirmed outcome", async ({
   page,
 }) => {
   const capture = async (
@@ -763,11 +763,11 @@ test("Capture Timeline Evidence metadata Party selection and retained partial su
     "timeline.activity_synopsis_text": "Preserved investigation source",
     "timeline.raw_activity_text": "Original source text remains unchanged.",
   });
-  const { form } = await openTimelineEvidenceFixture(
-    page,
-    (url) => navigateVisualApplication(page, url),
+  const fixture = await openAnchoredEvidenceFixture(page, {
+    navigate: (url) => navigateVisualApplication(page, url),
     supplied,
-  );
+  });
+  const { form } = fixture;
   // This capture frames the beginning of the form; give that frame an explicit
   // visible focus target instead of retaining focus in a later seeded field.
   await form.getByTestId(genericCreateFieldTestId("evidence.title")).focus();
@@ -776,9 +776,9 @@ test("Capture Timeline Evidence metadata Party selection and retained partial su
     align: "start",
     scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
   };
-  await capture(page, "timeline-related-evidence-authoring", { anchor });
+  await capture(page, "anchored-evidence-authoring", { anchor });
   await page.setViewportSize({ width: 768, height: 640 });
-  await capture(page, "timeline-related-evidence-authoring-narrow", { anchor });
+  await capture(page, "anchored-evidence-authoring-narrow", { anchor });
   await form
     .getByRole("button", { name: "Choose Collector Party", exact: true })
     .click();
@@ -789,17 +789,20 @@ test("Capture Timeline Evidence metadata Party selection and retained partial su
   await expect(
     picker.getByRole("button", { name: "Apply Party", exact: true }),
   ).toBeEnabled();
-  await capture(page, "timeline-related-evidence-party-narrow", {
+  await capture(page, "anchored-evidence-party-narrow", {
     anchor: { ...anchor, locator: picker },
   });
   await picker
     .getByRole("button", { name: "Cancel Party selection", exact: true })
     .click();
-  const { recovery } = await retainTimelineEvidencePartialResult(page);
-  await capture(page, "timeline-related-evidence-partial-narrow");
+  const { recovery } = await retainAnchoredEvidenceUncertainResult(
+    page,
+    fixture,
+  );
+  await capture(page, "anchored-evidence-uncertain-narrow");
   await page.setViewportSize({ width: 1280, height: 720 });
-  await capture(page, "timeline-related-evidence-partial");
-  await test.info().attach("timeline-related-evidence-recovery-tree", {
+  await capture(page, "anchored-evidence-uncertain");
+  await test.info().attach("anchored-evidence-recovery-tree", {
     body: await recovery.ariaSnapshot(),
     contentType: "text/plain",
   });

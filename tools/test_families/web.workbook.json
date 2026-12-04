@@ -232,6 +232,84 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.anchored_evidence_authoring_offers_one_command_p_96d2015558",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "module.evidence",
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/features/evidence/anchoredEvidenceAuthoring.test.tsx",
+        "titles": [
+          "Anchored Evidence authoring accepts only receipts whose anchor members match the request",
+          "Anchored Evidence authoring discovers Parties with staged paging cancellation off-page selection and independent text",
+          "Anchored Evidence authoring exposes loading empty and failed discovery and rejects unavailable references on renewed review",
+          "Anchored Evidence authoring offers one anchored command on exactly the anchor surfaces the registry binds",
+          "Anchored Evidence authoring rejects blank default-only and Party-only input while accepting every non-title minimum with exact omission",
+          "Anchored Evidence authoring retains original identity and exact input until explicit discard across presentation and authority changes",
+          "Anchored Evidence authoring shows the anchor by label and surface, clears it on request and labels the commit by its presence",
+          "Anchored Evidence authoring validates initial lifecycle timestamps strings and exact Party IDs without erasing invalid input"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.workbook.regression.anchored_evidence_recovery_sends_one_write_verif_e4eb4d5d4f",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "module.evidence",
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/features/evidence/anchoredEvidenceRecovery.test.tsx",
+        "titles": [
+          "Anchored Evidence recovery accepts a late receipt monotonically after a timeout",
+          "Anchored Evidence recovery calls the Timeline source coordinator only for Timeline anchors",
+          "Anchored Evidence recovery correlates socket evidence by transaction and refreshes again after completion",
+          "Anchored Evidence recovery creates unanchored Evidence with an explicit null after Clear and needs no anchor coordination",
+          "Anchored Evidence recovery detaches presentation on record or sheet changes without rebinding the draft",
+          "Anchored Evidence recovery keeps an accepted receipt through refresh failure and retries with reads only",
+          "Anchored Evidence recovery marks a rejected anchor on its input and keeps the draft for Clear",
+          "Anchored Evidence recovery reports a removed anchor on review without discarding input",
+          "Anchored Evidence recovery requires review after an anchor version change and writes nothing until then",
+          "Anchored Evidence recovery reserves duplicate activation and sends exactly one write carrying the anchor",
+          "Anchored Evidence recovery retires protected state on account replacement",
+          "Anchored Evidence recovery treats a receipt with other anchor members as unconfirmed and replays the exact request",
+          "Anchored Evidence recovery validates lost malformed and uncorrelated responses for the exact transport",
+          "Anchored Evidence recovery writes nothing while earlier anchor saves are unsettled"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.assessment_admission",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -1048,7 +1126,7 @@
           "contextual Task and Decision authoring hides protected state on suspension and retires it on account replacement",
           "contextual Task and Decision authoring ignores obsolete successful and failed source reviews after newer authoring or incident retirement",
           "contextual Task and Decision authoring keeps equal-label requester choice separate from raw fields until Apply",
-          "contextual Task and Decision authoring maps all 23 declared entry points across 15 public surfaces and excludes absent features",
+          "contextual Task and Decision authoring maps every declared entry point on every public surface and excludes absent features",
           "contextual Task and Decision authoring reconciles the default Owner only in staging until Apply and retains its readable label on resume",
           "contextual Task and Decision authoring recovers original source presentation only through current source review independently of target labels and minima",
           "contextual Task and Decision authoring recovers refreshed reference labels without restoring source readiness or replacing authored values",
@@ -3804,12 +3882,14 @@
         "titles": [
           "Declared inspector panels conceals inaccessible content and limits a deleted subject to history",
           "Declared inspector panels contributes one Commands descriptor for every admitted feature group and sends an in-panel group to its home section",
+          "Declared inspector panels names the coordination run of a long create related group as one nested group without moving a row",
           "Declared inspector panels offers an eligible record-context entry last, reads nothing to render it, and hands the record off once activated",
           "Declared inspector panels presents Workflow in the declared groups, with a heading only when two groups hold a row",
           "Declared inspector panels preserves declared order and forwards semantic focus and refs without owning data reads",
           "Declared inspector panels requires explicit owner models and a matching creation attachment",
           "Declared inspector panels sends a surface pivot to the workbench with its seeded filter and disables it without a destination",
-          "Declared inspector panels shows the owner's state editor first and only on a surface that declares the state patch"
+          "Declared inspector panels shows the owner's state editor first and only on a surface that declares the state patch",
+          "Declared inspector panels splits create related rows around one contiguous coordination run only past six rows"
         ],
         "project_id": "browser-unit"
       },
@@ -5896,6 +5976,7 @@
           "Referenced by region follows the next page only on Show more and keeps at most one hundred items",
           "Referenced by region is declared on every workbook surface and reads nothing while collapsed across twenty selections",
           "Referenced by region is unavailable without reading while authorization is lost, and expansion outlives the subject",
+          "Referenced by region marks the anchor of an anchored Evidence receipt stale without reading",
           "Referenced by region names the Show related commands that reach what the list omits",
           "Referenced by region offers Retry and Refresh without running them, and focus stays on the disclosure row",
           "Referenced by region opens an item through the related-record control and marks an item without a surface unavailable",
@@ -6192,7 +6273,7 @@
       "selector": {
         "file": "apps/web/src/workbook/timeline/useTimelineCreateRelatedWorkflow.test.tsx",
         "titles": [
-          "useTimelineCreateRelatedWorkflow retains accepted Evidence after navigation and refuses to replace its original unsent draft"
+          "useTimelineCreateRelatedWorkflow retains accepted anchored Evidence after navigation and refuses to replace its original unsent draft"
         ],
         "project_id": "browser-unit"
       },
@@ -6936,82 +7017,6 @@
         "file": "apps/web/src/workbook/WorkbookShell.collaboration.test.tsx",
         "titles": [
           "workbook collaboration coverage refreshes once for a first out-of-window Timeline sighting and not for later placement-neutral patches"
-        ],
-        "project_id": "browser-unit"
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "web.workbook.regression.timeline_related_evidence_authoring",
-      "owner_id": "web.workbook",
-      "family_id": "web.workbook.regression",
-      "collaborator_ids": [
-        "module.evidence",
-        "module.timeline"
-      ],
-      "verification_ids": [
-        "web.workbook.verification.frontend_regression"
-      ],
-      "runner": "vitest",
-      "selector": {
-        "file": "apps/web/src/workbook/features/evidence/timelineRelatedEvidenceAuthoring.test.tsx",
-        "titles": [
-          "Timeline related Evidence authoring discovers Parties with staged paging cancellation off-page selection and independent text",
-          "Timeline related Evidence authoring exposes loading empty and failed discovery and rejects unavailable references on renewed review",
-          "Timeline related Evidence authoring rejects blank default-only and Party-only input while accepting every non-title minimum with exact omission",
-          "Timeline related Evidence authoring retains original identity and exact input until explicit discard across presentation and authority changes",
-          "Timeline related Evidence authoring validates initial lifecycle timestamps strings and exact Party IDs without erasing invalid input"
-        ],
-        "project_id": "browser-unit"
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "web.workbook.regression.timeline_related_evidence_recovery",
-      "owner_id": "web.workbook",
-      "family_id": "web.workbook.regression",
-      "collaborator_ids": [
-        "module.evidence",
-        "module.timeline"
-      ],
-      "verification_ids": [
-        "web.workbook.verification.frontend_regression"
-      ],
-      "runner": "vitest",
-      "selector": {
-        "file": "apps/web/src/workbook/features/evidence/timelineRelatedEvidenceRecovery.test.tsx",
-        "titles": [
-          "Timeline related Evidence recovery accepts late creation during suspension and retires protected state on account replacement",
-          "Timeline related Evidence recovery correlates socket and HTTP ordering and rereads newer source and equal-version derived Evidence counts",
-          "Timeline related Evidence recovery detaches presentation on row sheet and inspector changes without rebinding the draft",
-          "Timeline related Evidence recovery distinguishes definitive field rejection and explicit new-ID recovery from uncertainty",
-          "Timeline related Evidence recovery keeps accepted receipts through projection failure and recovers with reads only",
-          "Timeline related Evidence recovery pauses after navigation or remote changes between stages and cancels only undispatched preparation",
-          "Timeline related Evidence recovery reads the original source through authorized pages and never treats failed paging as absence",
-          "Timeline related Evidence recovery recovers uncertain creation with the original key and body then requires review of the original source",
-          "Timeline related Evidence recovery replays uncertain linking unchanged after source version changes without repeating Evidence creation",
-          "Timeline related Evidence recovery reserves duplicate activation and captures two immutable exact requests with independent full receipts",
-          "Timeline related Evidence recovery retains committed creation after link rejection and retries only a newly reviewed link",
-          "Timeline related Evidence recovery retains timeout uncertainty across replay rejection and accepts a late receipt monotonically",
-          "Timeline related Evidence recovery routes collection conflicts and preserves the created checkpoint when the saved collection is kept",
-          "Timeline related Evidence recovery serializes projection refresh after link admission and acknowledgement",
-          "Timeline related Evidence recovery validates lost malformed and uncorrelated responses for each exact stage transport"
         ],
         "project_id": "browser-unit"
       },

@@ -36,7 +36,9 @@ func TestEvidenceMutationCoordinatorEffectOrderAndFaultBoundary(t *testing.T) {
 	if _, err := coordinator.createTx(context.Background(), nil, command, createParams{Values: command.Values}); !errors.Is(err, expectedFailure) {
 		t.Fatalf("createTx() error = %v, want injected source-row failure", err)
 	}
-	if want := []string{"incident", "record", "source-row"}; !reflect.DeepEqual(events, want) {
+	// The change set precedes the record so an anchored create can attach its
+	// anchor in it before the created row is captured.
+	if want := []string{"incident", "change-set", "record", "source-row"}; !reflect.DeepEqual(events, want) {
 		t.Fatalf("fault events = %#v, want %#v", events, want)
 	}
 
@@ -48,12 +50,12 @@ func TestEvidenceMutationCoordinatorEffectOrderAndFaultBoundary(t *testing.T) {
 	}
 	wantEvents := []string{
 		"incident",
+		"change-set",
 		"record",
 		"source-row",
 		"projection-refresh",
 		"projection-load",
 		"snapshot-capture",
-		"change-set",
 		"mutation",
 		"record-revision",
 		"collaboration-intent",
@@ -61,8 +63,52 @@ func TestEvidenceMutationCoordinatorEffectOrderAndFaultBoundary(t *testing.T) {
 	if !reflect.DeepEqual(events, wantEvents) {
 		t.Fatalf("success events = %#v, want %#v", events, wantEvents)
 	}
-	if result.recordID != recordID || result.changeSetID != changeSetID {
-		t.Fatalf("result identities = (%s, %s), want (%s, %s)", result.recordID, result.changeSetID, recordID, changeSetID)
+	if result.recordID != recordID || result.changeSetID != changeSetID || result.anchor != nil {
+		t.Fatalf("result = %#v, want record %s in change set %s without an anchor", result, recordID, changeSetID)
+	}
+
+	// An anchored create attaches the anchor after the record exists and
+	// before its row is refreshed, so the row counts the relationship. The
+	// attachment continues the change set after the record's own entry and
+	// publishes after the record's own record_changed.
+	events = events[:0]
+	anchorID := uuid.MustParse("5b0f3c2e-8d1a-4c6e-9f2b-7a3d1e4c5b60")
+	fieldKey := "timeline.attached_evidence_ids"
+	var attached AnchorAttachment
+	anchored := coordinatorCreateCommand()
+	anchored.Anchor = &createAnchor{RecordID: anchorID, RecordType: "timeline_event", attach: func(_ context.Context, _ pgx.Tx, attachment AnchorAttachment) (AnchorAttachmentResult, error) {
+		events = append(events, "anchor")
+		attached = attachment
+		return AnchorAttachmentResult{FieldKey: &fieldKey, NextSequenceNo: attachment.SequenceNo + 2}, nil
+	}}
+	result, err = coordinator.createTx(context.Background(), nil, anchored, createParams{Values: anchored.Values})
+	if err != nil {
+		t.Fatalf("anchored createTx() error = %v", err)
+	}
+	wantAnchored := append(append(append([]string(nil), wantEvents[:4]...), "anchor"), wantEvents[4:]...)
+	if !reflect.DeepEqual(events, wantAnchored) {
+		t.Fatalf("anchored events = %#v, want %#v", events, wantAnchored)
+	}
+	if attached.EvidenceRecordID != recordID || attached.ChangeSetID != changeSetID || attached.AnchorRecordID != anchorID ||
+		attached.AnchorRecordType != "timeline_event" || attached.SequenceNo != 2 || attached.MutationOrdinal != 1 {
+		t.Fatalf("anchor attachment = %#v", attached)
+	}
+	if result.anchor == nil || result.anchor.AnchorRecordID != anchorID || result.anchor.FieldKey == nil || *result.anchor.FieldKey != fieldKey {
+		t.Fatalf("anchored result receipt = %#v", result.anchor)
+	}
+
+	// A refused attachment fails the create before its row is captured.
+	events = events[:0]
+	refused := errors.New("injected anchor refusal")
+	anchored.Anchor.attach = func(context.Context, pgx.Tx, AnchorAttachment) (AnchorAttachmentResult, error) {
+		events = append(events, "anchor")
+		return AnchorAttachmentResult{}, refused
+	}
+	if _, err := coordinator.createTx(context.Background(), nil, anchored, createParams{Values: anchored.Values}); !errors.Is(err, refused) {
+		t.Fatalf("refused anchor error = %v", err)
+	}
+	if want := wantAnchored[:5]; !reflect.DeepEqual(events, want) {
+		t.Fatalf("refused anchor events = %#v, want %#v", events, want)
 	}
 }
 

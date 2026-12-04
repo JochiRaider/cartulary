@@ -83,6 +83,12 @@
       "value_contract_id": "object_blob_id_v1",
       "required": false,
       "nullable": false
+    },
+    {
+      "input_key": "evidence.anchor_record_id",
+      "value_contract_id": "same_incident_record_ref_v1",
+      "required": false,
+      "nullable": true
     }
   ],
   "inline_create": {

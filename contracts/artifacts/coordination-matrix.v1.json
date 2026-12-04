@@ -32,19 +32,22 @@
     {
       "source_view_schema_id": "cartulary.view.comm_log.v1",
       "target_view_schema_ids": [
+        "cartulary.view.handoff.v1",
         "cartulary.view.status_review.v1"
       ]
     },
     {
       "source_view_schema_id": "cartulary.view.handoff.v1",
       "target_view_schema_ids": [
-        "cartulary.view.status_review.v1"
+        "cartulary.view.status_review.v1",
+        "cartulary.view.lesson.v1"
       ]
     },
     {
       "source_view_schema_id": "cartulary.view.status_review.v1",
       "target_view_schema_ids": [
-        "cartulary.view.comm_log.v1"
+        "cartulary.view.comm_log.v1",
+        "cartulary.view.lesson.v1"
       ]
     }
   ]

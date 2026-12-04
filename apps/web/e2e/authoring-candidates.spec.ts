@@ -32,6 +32,7 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { openAnchoredEvidenceFixture } from "./support/workbook/anchoredEvidence";
 import { openContextualCreationFixture } from "./support/workbook/contextualCreate";
 import {
   authorLiteralMembers,
@@ -53,7 +54,6 @@ import {
   openGenericInspectorForRecord,
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
-import { openTimelineEvidenceFixture } from "./support/workbook/timelineRelatedEvidence";
 
 test("Literal candidate filters stage exact members and retain contextual selected identities", async ({
   page,
@@ -285,7 +285,7 @@ function button(scope: Locator | Page, name: string) {
 test("Party timestamp candidate filters stage explicitly and preserve selected identities", async ({
   page,
 }) => {
-  const f = await openTimelineEvidenceFixture(page);
+  const f = await openAnchoredEvidenceFixture(page);
   const party = await createViewRow(page, f.incident, partiesViewSchemaId, {
     client_txn_id: uniqueTxn("timestamp-party"),
     "party.display_name": "Timestamp Party",
@@ -800,7 +800,7 @@ test("Timeline retained Owner reconciles accepted membership labels only on Appl
     { width: 1024, height: 720 },
   ]) {
     await page.setViewportSize(viewport);
-    const f = await openTimelineEvidenceFixture(page);
+    const f = await openAnchoredEvidenceFixture(page);
     await button(f.form, "Keep draft and close").click();
     await page
       .getByTestId(
@@ -891,7 +891,7 @@ test("Timeline retained Owner reconciles accepted membership labels only on Appl
 test("Timeline retained Requester Party updates accepted presentation through refresh and page replacement", async ({
   page,
 }) => {
-  const f = await openTimelineEvidenceFixture(page);
+  const f = await openAnchoredEvidenceFixture(page);
   await seed(page, f.incident, partiesViewSchemaId, "party.display_name");
   await button(f.form, "Keep draft and close").click();
   await page
@@ -973,7 +973,7 @@ test("Timeline retained Requester Party updates accepted presentation through re
 test("Authoring Party pages retain ordinary contextual and related Evidence selections through failed continuation", async ({
   page,
 }, info) => {
-  const f = await openTimelineEvidenceFixture(page);
+  const f = await openAnchoredEvidenceFixture(page);
   const parties = await seed(
     page,
     f.incident,
@@ -1147,7 +1147,7 @@ test("Authoring Party pages retain ordinary contextual and related Evidence sele
 test("Timeline contextual Party candidate reads keep keyboard focus through pending retry and exhaustion", async ({
   page,
 }) => {
-  const f = await openTimelineEvidenceFixture(page);
+  const f = await openAnchoredEvidenceFixture(page);
   await seed(page, f.incident, partiesViewSchemaId, "party.display_name");
   await button(f.form, "Keep draft and close").click();
   await page
@@ -1305,7 +1305,7 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
 test("Timeline contextual reference removal keeps keyboard focus in the reference field", async ({
   page,
 }, info) => {
-  const f = await openTimelineEvidenceFixture(page);
+  const f = await openAnchoredEvidenceFixture(page);
   await seed(page, f.incident, partiesViewSchemaId, "party.display_name");
   await button(f.form, "Keep draft and close").click();
   await page

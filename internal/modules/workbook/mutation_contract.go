@@ -628,6 +628,9 @@ const (
 	mutationResultBatch           mutationResultKind = "batch"
 	mutationResultLinkedNote      mutationResultKind = "linked_note"
 	mutationResultSupersede       mutationResultKind = "supersede"
+	// mutationResultAnchoredEvidence is the anchored Evidence create receipt
+	// of Core 01 REQ-01-713.
+	mutationResultAnchoredEvidence mutationResultKind = "anchored_evidence"
 )
 
 func SuccessfulRowMutation(result MutationResult) MutationOutcome {
@@ -638,6 +641,12 @@ func SuccessfulRowMutation(result MutationResult) MutationOutcome {
 // receipt from an atomic contextual create on an ordinary view-row route.
 func SuccessfulSourceLinkedRowMutation(result MutationResult) MutationOutcome {
 	return successfulMutation(result, mutationResultSourceLinkedRow)
+}
+
+// SuccessfulAnchoredEvidenceMutation preserves the committed anchor of an
+// anchored Evidence create: anchor_record_id, link_type and field_key.
+func SuccessfulAnchoredEvidenceMutation(result MutationResult) MutationOutcome {
+	return successfulMutation(result, mutationResultAnchoredEvidence)
 }
 
 func SuccessfulBatchMutation(result MutationResult) MutationOutcome {
@@ -692,6 +701,9 @@ func validateMutationResultShape(kind mutationResultKind, payload map[string]any
 	case mutationResultSourceLinkedRow:
 		allowed = resultKeys("view_schema_id", "change_set_id", "row", "source_record_id", "link_type")
 		requiredAlternatives = [][]string{{"view_schema_id", "change_set_id", "row", "source_record_id", "link_type"}}
+	case mutationResultAnchoredEvidence:
+		allowed = resultKeys("view_schema_id", "change_set_id", "row", "anchor_record_id", "link_type", "field_key")
+		requiredAlternatives = [][]string{{"view_schema_id", "change_set_id", "row", "anchor_record_id", "link_type", "field_key"}}
 	case mutationResultBatch:
 		allowed = resultKeys("view_schema_id", "change_set_id", "rows", "conflicts")
 		requiredAlternatives = [][]string{{"view_schema_id", "rows"}}

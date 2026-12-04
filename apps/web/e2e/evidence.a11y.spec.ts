@@ -64,14 +64,14 @@ import {
   installPublicErrorResponse,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import {
+  openAnchoredEvidenceFixture,
+  retainAnchoredEvidenceUncertainResult,
+} from "./support/workbook/anchoredEvidence";
 import { expectDecisionControlReachable } from "./support/workbook/decisionSupersession";
 import { mountedGridTarget } from "./support/workbook/keyboardGrid";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
-import {
-  openTimelineEvidenceFixture,
-  retainTimelineEvidencePartialResult,
-} from "./support/workbook/timelineRelatedEvidence";
 
 function evidenceAccessStateContainer(page: Page, recordId: string): Locator {
   return page.getByTestId(evidenceAccessStateTestId(recordId));
@@ -729,11 +729,16 @@ test("a11y.closed incidents retain readable preview and download controls", asyn
   );
 });
 
-test("a11y.timeline-related-evidence metadata references and retained partial success remain keyboard accessible", async ({
+test("a11y.anchored-evidence anchor metadata references and retained unconfirmed outcome remain keyboard accessible", async ({
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { form, party } = await openTimelineEvidenceFixture(page);
+  const fixture = await openAnchoredEvidenceFixture(page);
+  const { form, party } = fixture;
+  const clear = fixture.anchorRow.getByRole("button", {
+    name: "Clear",
+    exact: true,
+  });
   const collector = form.getByTestId(
     genericCreateFieldTestId("evidence.collector_party_text"),
   );
@@ -790,11 +795,18 @@ test("a11y.timeline-related-evidence metadata references and retained partial su
     { width: 390, height: 480 },
   ]) {
     await page.setViewportSize(viewport);
-    for (const control of [collector, timestamp, lifecycle, choose, submit]) {
+    for (const control of [
+      clear,
+      collector,
+      timestamp,
+      lifecycle,
+      choose,
+      submit,
+    ]) {
       await expectDecisionControlReachable(page, control);
       await expectVisibleFocus(control);
     }
-    await testInfo.attach(`timeline-evidence-${viewport.width}`, {
+    await testInfo.attach(`anchored-evidence-${viewport.width}`, {
       body: await page.screenshot({ animations: "disabled", caret: "hide" }),
       contentType: "image/png",
     });
@@ -813,9 +825,12 @@ test("a11y.timeline-related-evidence metadata references and retained partial su
       await expectDecisionControlReachable(page, choose);
     },
   );
-  const { recovery, summary } = await retainTimelineEvidencePartialResult(page);
-  const review = recovery.getByRole("button", {
-    name: "Review original Timeline link",
+  const { recovery, summary } = await retainAnchoredEvidenceUncertainResult(
+    page,
+    fixture,
+  );
+  const recover = recovery.getByRole("button", {
+    name: "Recover Evidence creation",
     exact: true,
   });
   for (const viewport of [
@@ -823,22 +838,15 @@ test("a11y.timeline-related-evidence metadata references and retained partial su
     { width: 390, height: 480 },
   ]) {
     await page.setViewportSize(viewport);
-    await expectDecisionControlReachable(page, review);
-    await expectVisibleFocus(review);
+    await expectDecisionControlReachable(page, recover);
+    await expectVisibleFocus(recover);
   }
-  await review.press("Enter");
-  await expect(review).toBeFocused();
-  const link = recovery.getByRole("button", {
-    name: "Link created Evidence",
-    exact: true,
-  });
-  await expectDecisionControlReachable(page, link);
   await expectAllInteractiveControlsNamed(page);
-  await testInfo.attach("timeline-evidence-recovery-tree", {
+  await testInfo.attach("anchored-evidence-recovery-tree", {
     body: await recovery.ariaSnapshot(),
     contentType: "text/plain",
   });
-  await link.press("Escape");
+  await recover.press("Escape");
   await expect(summary).toBeFocused();
   await expect(recovery).not.toBeVisible();
   await expect(

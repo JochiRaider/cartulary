@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_id": "cartulary.evidence.anchor_matrix.v1",
+  "owner_id": "module.evidence",
+  "note": "The Core 01 REQ-01-713 anchor matrix for the create-only Evidence input evidence.anchor_record_id. The server admits anchors of exactly these surfaces' record types.",
+  "input_key": "evidence.anchor_record_id",
+  "sources": [
+    {
+      "source_view_schema_id": "cartulary.view.timeline.v2",
+      "target_view_schema_ids": [
+        "cartulary.view.evidence.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.hosts.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.evidence.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.identities.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.evidence.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.task_requests.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.evidence.v1"
+      ]
+    }
+  ]
+}

@@ -320,7 +320,7 @@ export function useTimelineWorkbookComposition({
   });
   useTimelineSourceWriteCoordination({
     committedRow: foundation.ports.committedRows.currentCommittedTimelineRow,
-    owner: runtime.mutationRuntime.timelineRelatedEvidence,
+    owner: runtime.mutationRuntime.anchoredEvidence,
     rows: foundation.refs.rows,
     drafts: foundation.refs.editorDraftRegistry,
     available: !foundation.snapshot.lifecycle.loadAccessLost,

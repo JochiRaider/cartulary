@@ -16,7 +16,7 @@ Base surface registry.
 | [assessments/](assessments/README.md) | Assessment subject/support discovery, append authoring, inspector composition, and recovery. |
 | [coordination/](coordination/README.md) | Task lifecycle, Decision supersession, and contextual or coordination record-creation workflows. |
 | [entities/](entities/README.md) | Hosts and Identities inspector composition, Entity merge ownership, and clipboard paste. |
-| [evidence/](evidence/README.md) | Evidence access and attachment workflows, including staged Timeline-related Evidence creation and linking. |
+| [evidence/](evidence/README.md) | Evidence access and attachment workflows, including anchored Evidence creation. |
 | [generic/](generic/README.md) | Contract-backed generic surface creation commands and inspector composition. |
 | [indicators/](indicators/README.md) | Indicator creation and lifecycle, Observation capture/resolution, and operation reconciliation. |
 | [notes/](notes/README.md) | Source-bound and Notes-sheet authoring with retained atomic Note creation and recovery. |

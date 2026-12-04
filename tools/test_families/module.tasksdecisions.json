@@ -70,6 +70,45 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.tasksdecisions.browser.seeded_task_and_decision_creates_store_their_sou_3fe829b845",
+      "owner_id": "module.tasksdecisions",
+      "family_id": "module.tasksdecisions.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.artifacts",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.tasksdecisions.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/seeded-related-create.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_seeded_task_and_decision_sources"
+        ],
+        "titles": [
+          "Seeded Task and Decision creates store their source in the seeded field and leave it unchanged"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.tasksdecisions.browser.task_lifecycle_patch_recovery",
       "owner_id": "module.tasksdecisions",
       "family_id": "module.tasksdecisions.browser",

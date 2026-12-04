@@ -70,12 +70,12 @@ import { CoordinationCreateRecovery } from "./features/coordination/Coordination
 import { DecisionSupersessionContext } from "./features/coordination/DecisionSupersessionContext";
 import { WorkbookDecisionSupersessionRecovery } from "./features/coordination/WorkbookDecisionSupersessionRecovery";
 import { WorkbookEntityMergeRecovery } from "./features/entities/WorkbookEntityMergeRecovery";
+import { AnchoredEvidenceContext } from "./features/evidence/AnchoredEvidenceContext";
+import { AnchoredEvidenceRecovery } from "./features/evidence/AnchoredEvidenceRecovery";
 import {
   EvidenceAttachmentContext,
   TimelineFileContext,
 } from "./features/evidence/EvidenceAttachmentContext";
-import { TimelineRelatedEvidenceContext } from "./features/evidence/TimelineRelatedEvidenceContext";
-import { TimelineRelatedEvidenceRecovery } from "./features/evidence/TimelineRelatedEvidenceRecovery";
 import { IndicatorCreateContext } from "./features/indicators/IndicatorCreateContext";
 import { IndicatorLifecycleContext } from "./features/indicators/IndicatorLifecycleContext";
 import { ObservationContext } from "./features/indicators/ObservationContext";
@@ -914,11 +914,11 @@ function WorkbookShellContent({
                                       .decisionSupersession
                                   }
                                 >
-                                  <TimelineRelatedEvidenceContext.Provider
+                                  <AnchoredEvidenceContext.Provider
                                     value={{
                                       owner:
                                         infrastructure.mutationRuntime
-                                          .timelineRelatedEvidence,
+                                          .anchoredEvidence,
                                       sheetRef: snapshot.startupSheetRef,
                                     }}
                                   >
@@ -1054,10 +1054,10 @@ function WorkbookShellContent({
                                               }
                                             />
                                             <WorkbookHistoryRecovery />
-                                            <TimelineRelatedEvidenceRecovery
+                                            <AnchoredEvidenceRecovery
                                               owner={
                                                 infrastructure.mutationRuntime
-                                                  .timelineRelatedEvidence
+                                                  .anchoredEvidence
                                               }
                                             />
                                             <NoteAssociationRecovery
@@ -1338,7 +1338,7 @@ function WorkbookShellContent({
                                         </ContextualCreateContext.Provider>
                                       </NoteCreateContext.Provider>
                                     </CoordinationCreateContext.Provider>
-                                  </TimelineRelatedEvidenceContext.Provider>
+                                  </AnchoredEvidenceContext.Provider>
                                 </DecisionSupersessionContext.Provider>
                               </IndicatorLifecycleContext.Provider>
                             </WorkbookHistoryContext.Provider>

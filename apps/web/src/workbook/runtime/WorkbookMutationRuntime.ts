@@ -15,9 +15,9 @@ import type { WorkbookCoordinationCreateOwner } from "../features/coordination/W
 import type { WorkbookDecisionSupersessionOwner } from "../features/coordination/WorkbookDecisionSupersessionOwner";
 import type { EntityMergeReview } from "../features/entities/entityMergeReview";
 import type { WorkbookEntityMergeOwner } from "../features/entities/WorkbookEntityMergeOwner";
+import type { WorkbookAnchoredEvidenceOwner } from "../features/evidence/WorkbookAnchoredEvidenceOwner";
 import type { WorkbookEvidenceAttachmentOwner } from "../features/evidence/WorkbookEvidenceAttachmentOwner";
 import type { WorkbookTimelineFileOwner } from "../features/evidence/WorkbookTimelineFileOwner";
-import type { WorkbookTimelineRelatedEvidenceOwner } from "../features/evidence/WorkbookTimelineRelatedEvidenceOwner";
 import { createIndicatorCommittedRecords } from "../features/indicators/createIndicatorCommittedRecords";
 import type { LifecycleDraft } from "../features/indicators/indicatorLifecycleModel";
 import type { WorkbookIndicatorCreateOwner } from "../features/indicators/WorkbookIndicatorCreateOwner";
@@ -316,7 +316,7 @@ export class WorkbookMutationRuntime {
   readonly contextualCreate: WorkbookContextualTaskDecisionCreateOwner;
   readonly evidenceAttachments: WorkbookEvidenceAttachmentOwner;
   readonly timelineFiles: WorkbookTimelineFileOwner;
-  readonly timelineRelatedEvidence: WorkbookTimelineRelatedEvidenceOwner;
+  readonly anchoredEvidence: WorkbookAnchoredEvidenceOwner;
   readonly assessmentAuthoring: WorkbookAssessmentAuthoringOwner;
   readonly partyLinks: WorkbookPartyLinkOperationOwner;
   readonly explicitPatches: WorkbookExplicitPatchOwner;
@@ -445,7 +445,7 @@ export class WorkbookMutationRuntime {
     });
     this.evidenceAttachments = features.evidenceAttachments;
     this.timelineFiles = features.timelineFiles;
-    this.timelineRelatedEvidence = features.timelineRelatedEvidence;
+    this.anchoredEvidence = features.anchoredEvidence;
     this.ordinaryCreate = features.ordinaryCreate;
     this.noteAssociations = features.noteAssociations;
     this.noteCreate = features.noteCreate;
@@ -596,7 +596,6 @@ export class WorkbookMutationRuntime {
   timelineActionBlocksRecord(recordId: string, excludeFile = false): boolean {
     return (
       (!excludeFile && this.timelineFiles.blocksRecord(recordId)) ||
-      this.timelineRelatedEvidence.blocksRecord(recordId) ||
       (this.timelineActions?.blocksRecord(recordId) ?? false) ||
       (this.timelineMentionOperations?.blocksRecord(recordId) ?? false)
     );
@@ -1093,7 +1092,6 @@ export class WorkbookMutationRuntime {
     if (
       this.explicitPatches.blocksRecord(request.recordId) ||
       this.partyLinks.blocksRecord(request.recordId) ||
-      this.timelineRelatedEvidence.blocksRecord(request.recordId) ||
       this.timelineFiles.blocksRecord(request.recordId) ||
       this.evidenceAttachments.blocksRecord(request.recordId)
     )
@@ -1331,10 +1329,6 @@ export class WorkbookMutationRuntime {
         return { kind: "superseded" };
       if (outcome.kind === "rejected") {
         if (outcome.failure.kind === "same_field_conflict") {
-          this.timelineRelatedEvidence.conflictChanged(
-            entry.conflict.conflict_token,
-            outcome.failure.conflict,
-          );
           const refreshedEntry = workbookConflictEntry({
             conflict: outcome.failure.conflict,
             focusKey: entry.focusKey,
@@ -1391,15 +1385,6 @@ export class WorkbookMutationRuntime {
             accepted.row_version,
           );
       }
-      if (
-        entry.conflict.field_key === "timeline.attached_evidence_ids" &&
-        outcome.value.receipt
-      )
-        this.timelineRelatedEvidence.conflictResolved(
-          entry.conflict.conflict_token,
-          resolutionKind,
-          outcome.value.receipt,
-        );
       if (
         entityViewSchemas.has(outcome.value.viewSchemaId) &&
         resolvedRow !== null &&

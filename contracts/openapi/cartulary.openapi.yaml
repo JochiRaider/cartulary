@@ -8233,7 +8233,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CoordinationCreateMutationEnvelope"
+                  "$ref": "#/components/schemas/ViewRowCreateMutationEnvelope"
                 }
               }
             },
@@ -8243,7 +8243,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CoordinationCreateMutationEnvelope"
+                  "$ref": "#/components/schemas/ViewRowCreateMutationEnvelope"
                 }
               }
             },
@@ -17522,29 +17522,6 @@
         "pattern": "^v[1-9][0-9]*$",
         "type": "string"
       },
-      "CoordinationCreateMutationEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ViewMutationData"
-              },
-              {
-                "$ref": "#/components/schemas/CoordinationLinkedMutationData"
-              }
-            ]
-          },
-          "meta": {
-            "$ref": "#/components/schemas/EnvelopeMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ],
-        "type": "object"
-      },
       "CoordinationLinkedMutationData": {
         "allOf": [
           {
@@ -18471,6 +18448,44 @@
         ],
         "type": "object"
       },
+      "EvidenceAnchoredMutationData": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ViewMutationDataFields"
+          }
+        ],
+        "properties": {
+          "anchor_record_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "field_key": {
+            "enum": [
+              "timeline.attached_evidence_ids",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link_type": {
+            "const": "attached_evidence",
+            "type": "string"
+          },
+          "view_schema_id": {
+            "const": "cartulary.view.evidence.v1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "anchor_record_id",
+          "link_type",
+          "field_key"
+        ],
+        "type": "object",
+        "unevaluatedProperties": false
+      },
       "EvidenceAttachBlobData": {
         "allOf": [
           {
@@ -18535,6 +18550,13 @@
         "properties": {
           "client_txn_id": {
             "type": "string"
+          },
+          "evidence.anchor_record_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "evidence.collector_party_id": {
             "format": "uuid",
@@ -27473,6 +27495,32 @@
           "record_id",
           "row_version",
           "cells"
+        ],
+        "type": "object"
+      },
+      "ViewRowCreateMutationEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ViewMutationData"
+              },
+              {
+                "$ref": "#/components/schemas/CoordinationLinkedMutationData"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceAnchoredMutationData"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/EnvelopeMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ],
         "type": "object"
       },

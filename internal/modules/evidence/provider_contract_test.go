@@ -267,6 +267,7 @@ func TestEvidenceOwnerRuntimeRejectsIncompleteDependencies(t *testing.T) {
 			ProjectionRows: constructionProjectionRows{}, AssociationEffects: constructionSupportEffects{},
 			ConflictFields: constructionConflictFields{}, KeepSavedIdempotency: constructionConflictIdempotency{},
 			Collaboration: collaborationsupport.NewRecordChangedAppender(),
+			AnchorFacts:   constructionAnchorFacts{}, Anchors: constructionAnchors{},
 		},
 	}
 	tests := []struct {
@@ -324,6 +325,7 @@ func TestEvidenceMutationDependenciesRejectIncompleteAndTypedNilCapabilities(t *
 		ProjectionRows: constructionProjectionRows{}, AssociationEffects: constructionSupportEffects{},
 		ConflictFields: constructionConflictFields{}, KeepSavedIdempotency: constructionConflictIdempotency{},
 		Collaboration: collaborationsupport.NewRecordChangedAppender(),
+		AnchorFacts:   constructionAnchorFacts{}, Anchors: constructionAnchors{},
 	}
 	tests := []struct {
 		name   string
@@ -339,6 +341,8 @@ func TestEvidenceMutationDependenciesRejectIncompleteAndTypedNilCapabilities(t *
 		{name: "conflict fields", mutate: func(value *MutationDependencies) { value.ConflictFields = nil }},
 		{name: "keep saved", mutate: func(value *MutationDependencies) { value.KeepSavedIdempotency = nil }},
 		{name: "collaboration", mutate: func(value *MutationDependencies) { value.Collaboration = nil }},
+		{name: "anchor facts", mutate: func(value *MutationDependencies) { value.AnchorFacts = nil }},
+		{name: "anchors", mutate: func(value *MutationDependencies) { value.Anchors = nil }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -355,6 +359,18 @@ func TestEvidenceMutationDependenciesRejectIncompleteAndTypedNilCapabilities(t *
 	if err := dependencies.validate(); err == nil {
 		t.Fatal("mutation dependencies accepted typed-nil projection rows")
 	}
+}
+
+type constructionAnchorFacts struct{}
+
+func (constructionAnchorFacts) MergedRecordIDsTx(context.Context, pgx.Tx, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return nil, nil
+}
+
+type constructionAnchors struct{}
+
+func (constructionAnchors) AttachAnchorTx(context.Context, pgx.Tx, AnchorAttachment) (AnchorAttachmentResult, error) {
+	return AnchorAttachmentResult{}, nil
 }
 
 type constructionDB struct{}

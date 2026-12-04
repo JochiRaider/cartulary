@@ -15,17 +15,20 @@ import {
 } from "../../components/workbookFormStyles";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
+import {
+  evidenceAnchorInput,
+  metadataEvidenceStates,
+} from "./anchoredEvidenceModel";
 import { RelatedEvidencePartyControl } from "./RelatedEvidencePartyControl";
-import { metadataEvidenceStates } from "./timelineRelatedEvidenceModel";
-import type { WorkbookTimelineRelatedEvidenceOwner } from "./WorkbookTimelineRelatedEvidenceOwner";
+import type { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";
 
-export function TimelineRelatedEvidenceForm({
+export function AnchoredEvidenceForm({
   owner,
   attachment,
   onSubmit,
   onReview,
 }: {
-  readonly owner: WorkbookTimelineRelatedEvidenceOwner;
+  readonly owner: WorkbookAnchoredEvidenceOwner;
   readonly attachment: symbol;
   readonly onSubmit: () => void;
   readonly onReview: () => void;
@@ -54,21 +57,49 @@ export function TimelineRelatedEvidenceForm({
   const draft = state.draft,
     reader = owner.getReader();
   if (!draft || state.attachment !== attachment || !reader) return null;
+  const anchor = draft.anchor,
+    anchorError = state.errors[evidenceAnchorInput],
+    commit = workbookInspectorCreateCommitLabel(draft.origin.feature.label);
   return (
     <section
       ref={form}
-      aria-label={draft.feature.label}
+      aria-label={draft.origin.feature.label}
       style={workbookFormFieldsStyle}
     >
-      <p>
-        Create Evidence metadata, then link the new record to the original
-        Timeline row. Each step saves separately.
-      </p>
-      <details>
-        <summary>Original Timeline record</summary>
-        <p>{draft.presentation.label}</p>
-        <p>{draft.source.recordId}</p>
-      </details>
+      {anchor ? (
+        <fieldset
+          aria-describedby={
+            anchorError ? "anchored-evidence-anchor-error" : undefined
+          }
+          style={workbookFormGroupStyle}
+        >
+          <legend style={workbookFormHeadingStyle}>Anchor</legend>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              gap: "var(--ct-spacing-sm)",
+            }}
+          >
+            <span style={{ overflowWrap: "anywhere" }}>{anchor.label}</span>
+            <span>{anchor.surfaceLabel}</span>
+            <Button
+              type="button"
+              tone="secondary"
+              disabled={owner.busy || !owner.canSubmit()}
+              onClick={() => owner.clearAnchor()}
+            >
+              Clear
+            </Button>
+          </div>
+        </fieldset>
+      ) : null}
+      {anchorError ? (
+        <p id="anchored-evidence-anchor-error" role="alert">
+          {anchorError}
+        </p>
+      ) : null}
       <p style={workbookFormMessageStyle}>
         Closing keeps unfinished work in this session. Only the explicit create
         action saves it.
@@ -81,7 +112,7 @@ export function TimelineRelatedEvidenceForm({
         {draft.target.fields
           .filter((field) => field.createWritable)
           .map((field) => {
-            const id = `related-evidence-${field.fieldKey}`,
+            const id = `anchored-evidence-${field.fieldKey}`,
               error = state.errors[field.fieldKey],
               value = draft.values[field.fieldKey] ?? "";
             return (
@@ -90,7 +121,7 @@ export function TimelineRelatedEvidenceForm({
                 "same_incident_party_ref_v1" ? (
                   <RelatedEvidencePartyControl
                     disabled={owner.busy || !owner.canSubmit()}
-                    targetKey={`related-evidence:${draft.id}`}
+                    targetKey={`anchored-evidence:${draft.id}`}
                     field={field}
                     value={value}
                     labels={draft.labels}
@@ -160,8 +191,8 @@ export function TimelineRelatedEvidenceForm({
       {state.message ? <p role="status">{state.message}</p> : null}
       {state.needsReview ? (
         <p role="status">
-          Context changed. Review the original source and retained metadata
-          before creating.
+          Context changed. Review the anchor and retained metadata before
+          creating.
         </p>
       ) : null}
       <div style={workbookFormActionsStyle}>
@@ -184,7 +215,7 @@ export function TimelineRelatedEvidenceForm({
           aria-disabled={owner.busy || !owner.canSubmit() || state.needsReview}
           onClick={onSubmit}
         >
-          {workbookInspectorCreateCommitLabel(draft.feature.label)} and link
+          {anchor ? `${commit} and link` : commit}
         </Button>
         <Button
           type="button"

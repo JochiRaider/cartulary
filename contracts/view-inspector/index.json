@@ -1364,7 +1364,6 @@
             "cartulary.view.notes.v1",
             "cartulary.view.indicators.v1",
             "cartulary.view.assessments.v1",
-            "cartulary.view.decisions.v1",
             "cartulary.view.comm_log.v1",
             "cartulary.view.handoff.v1",
             "cartulary.view.status_review.v1",
@@ -1382,6 +1381,25 @@
           "seed_bindings": [
             {
               "target_field_key": "task.linked_record_ids",
+              "source": {
+                "kind": "selected_record_id"
+              }
+            }
+          ]
+        },
+        {
+          "view_schema_ids": [
+            "cartulary.view.decisions.v1"
+          ],
+          "route_binding": {
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.task_requests.v1",
+            "action_key": "create_related.task_request"
+          },
+          "seed_bindings": [
+            {
+              "target_field_key": "task.decision_record_id",
               "source": {
                 "kind": "selected_record_id"
               }
@@ -1408,8 +1426,6 @@
         {
           "view_schema_ids": [
             "cartulary.view.timeline.v2",
-            "cartulary.view.hosts.v1",
-            "cartulary.view.identities.v1",
             "cartulary.view.evidence.v1",
             "cartulary.view.notes.v1",
             "cartulary.view.indicators.v1",
@@ -1430,6 +1446,27 @@
               }
             }
           ]
+        },
+        {
+          "view_schema_ids": [
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.task_requests.v1"
+          ],
+          "route_binding": {
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.decisions.v1",
+            "action_key": "create_related.decision"
+          },
+          "seed_bindings": [
+            {
+              "target_field_key": "decision.affected_record_ids",
+              "source": {
+                "kind": "selected_record_id"
+              }
+            }
+          ]
         }
       ]
     },
@@ -1443,14 +1480,19 @@
       "disabled_when": [
         "no_row_selected",
         "incident_closed",
-        "authorization_lost"
+        "authorization_lost",
+        "row_version_changed",
+        "record_deleted"
       ],
       "success_result_behavior": "preserve_selected_row",
       "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
       "bindings": [
         {
           "view_schema_ids": [
-            "cartulary.view.timeline.v2"
+            "cartulary.view.timeline.v2",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.task_requests.v1"
           ],
           "route_binding": {
             "kind": "view_row_create",
@@ -1458,7 +1500,14 @@
             "target_view_schema_id": "cartulary.view.evidence.v1",
             "action_key": "create_related.evidence"
           },
-          "seed_bindings": []
+          "seed_bindings": [
+            {
+              "target_input_key": "evidence.anchor_record_id",
+              "source": {
+                "kind": "selected_record_id"
+              }
+            }
+          ]
         }
       ]
     },
@@ -1522,7 +1571,8 @@
       "bindings": [
         {
           "view_schema_ids": [
-            "cartulary.view.timeline.v2"
+            "cartulary.view.timeline.v2",
+            "cartulary.view.comm_log.v1"
           ],
           "route_binding": {
             "kind": "view_row_create",
@@ -1603,7 +1653,9 @@
         {
           "view_schema_ids": [
             "cartulary.view.timeline.v2",
-            "cartulary.view.task_requests.v1"
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.status_review.v1"
           ],
           "route_binding": {
             "kind": "view_row_create",
@@ -1719,6 +1771,46 @@
       ]
     },
     {
+      "feature_group_key": "create_related.finding",
+      "label": "New finding",
+      "panel_id": "workflow",
+      "minimum_incident_role": "editor",
+      "mutates": true,
+      "requires_confirmation": false,
+      "disabled_when": [
+        "no_row_selected",
+        "incident_closed",
+        "authorization_lost"
+      ],
+      "success_result_behavior": "preserve_selected_row",
+      "failure_result_behavior": "show_same_shell_error_invalidate_pending_action",
+      "bindings": [
+        {
+          "view_schema_ids": [
+            "cartulary.view.timeline.v2",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.assessments.v1",
+            "cartulary.view.investigative_queries.v1"
+          ],
+          "route_binding": {
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "target_view_schema_id": "cartulary.view.findings.v1",
+            "action_key": "create_related.finding"
+          },
+          "seed_bindings": [
+            {
+              "target_field_key": "finding.supporting_refs",
+              "source": {
+                "kind": "selected_record_id"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "feature_group_key": "surface_pivot.timeline",
       "label": "Show related Timeline rows",
       "panel_id": "workflow",
@@ -1775,6 +1867,7 @@
           "view_schema_ids": [
             "cartulary.view.hosts.v1",
             "cartulary.view.identities.v1",
+            "cartulary.view.task_requests.v1",
             "cartulary.view.parties.v1"
           ],
           "route_binding": {
@@ -1848,6 +1941,7 @@
       "bindings": [
         {
           "view_schema_ids": [
+            "cartulary.view.decisions.v1",
             "cartulary.view.parties.v1"
           ],
           "route_binding": {

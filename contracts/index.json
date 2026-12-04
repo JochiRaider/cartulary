@@ -439,6 +439,20 @@
       "typescript_projections": [],
       "activation_dependency_ids": [],
       "description": "Indicators-owned closed vocabularies and create constraints, with the generated Indicator type set."
+    },
+    {
+      "family_id": "evidence",
+      "contract_root": "contracts/evidence",
+      "generation_status": "active",
+      "go_name": "EvidenceArtifacts",
+      "output_order": 27,
+      "generated_outputs": [
+        "internal/gen/contractevidence/anchor_matrix_gen.go",
+        "internal/gen/contractevidence/artifacts_gen.go"
+      ],
+      "typescript_projections": [],
+      "activation_dependency_ids": [],
+      "description": "Evidence-owned anchor matrix for the create-only anchor input, with the generated anchor source set."
     }
   ]
 }

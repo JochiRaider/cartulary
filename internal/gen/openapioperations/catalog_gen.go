@@ -2,7 +2,7 @@
 
 package openapioperations
 
-const CanonicalSHA256 = "bbdcf83055604d026d1a72c31dd22623698d58707291ffb4658641132dc3a637"
+const CanonicalSHA256 = "d378eecf69504727c760124965c1e560a784b9eab721b2dcb861149182803c3a"
 const DocumentVersion = "2.0.0"
 
 type Operation struct {

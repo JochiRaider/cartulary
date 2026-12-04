@@ -1,4 +1,8 @@
 import { cartularyErrorPresentation } from "@cartulary/ui-contracts";
+import {
+  evidenceViewSchemaId,
+  requireViewContract,
+} from "@cartulary/view-contracts";
 import type { EvidenceAccessReasonCode } from "../../services/publicErrorIdentity";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 import type {
@@ -52,6 +56,28 @@ const lifecycleLabels = {
   quarantined: "Quarantined",
   released: "Released",
 } satisfies Record<EvidenceRecordLifecycleState, string>;
+
+/** The Evidence field an inconsistent row's corrective edit changes. */
+export const evidenceLifecycleFieldLabel = (() => {
+  const field =
+    requireViewContract(evidenceViewSchemaId).fieldMap[
+      "evidence.lifecycle_state"
+    ];
+  if (!field) throw new Error("The Evidence contract has no lifecycle field");
+  return field.label;
+})();
+
+// REQ-03-327: an inconsistent row is corrected by an ordinary Lifecycle edit
+// whose result matches the linked file, or by attaching the file again. The
+// current profile has no repair command, so the message names the edit and
+// offers nothing else. Where the file's own state settles the result, the
+// message names it; the server still decides the transition.
+function inconsistentCorrection(lifecycle: EvidenceLifecycleViewModel) {
+  return lifecycle.blobState === "available" ||
+    lifecycle.blobState === "quarantined"
+    ? `To correct it, edit ${evidenceLifecycleFieldLabel} to ${lifecycleLabels[lifecycle.blobState]}.`
+    : `To correct it, edit ${evidenceLifecycleFieldLabel} to a state that does not need an available file, or attach the file again.`;
+}
 
 const accessBlockers = {
   no_visible_blob: {
@@ -362,7 +388,7 @@ export function buildEvidenceAccessPresentation(
   if (lifecycle.consistency === "inconsistent") {
     stateKey = "inconsistent";
     label = "Inconsistent";
-    message = accessBlockers.evidence_inconsistent.message;
+    message = `${accessBlockers.evidence_inconsistent.message} ${inconsistentCorrection(lifecycle)}`;
     tone = "danger";
   } else if (
     lifecycle.recordState === "quarantined" ||

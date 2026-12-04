@@ -1,34 +1,33 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
-import { TimelineRelatedEvidenceForm } from "./TimelineRelatedEvidenceForm";
-import { TimelineRelatedEvidenceOutcome } from "./TimelineRelatedEvidenceOutcome";
-import type { WorkbookTimelineRelatedEvidenceOwner } from "./WorkbookTimelineRelatedEvidenceOwner";
+import { AnchoredEvidenceForm } from "./AnchoredEvidenceForm";
+import { AnchoredEvidenceOutcome } from "./AnchoredEvidenceOutcome";
+import type { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";
 
 /** Local attachment to the existing owner; global recovery retains its own navigation. */
-export function TimelineRelatedEvidenceInspectorWork({
+export function AnchoredEvidenceInspectorWork({
   owner,
   recordId,
 }: {
-  readonly owner: WorkbookTimelineRelatedEvidenceOwner;
+  readonly owner: WorkbookAnchoredEvidenceOwner;
   readonly recordId: string;
 }) {
   const state = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
-  const token = useRef(Symbol("related-evidence-local-recovery")).current;
+  const token = useRef(Symbol("anchored-evidence-local-recovery")).current;
   useEffect(() => () => owner.detach(token), [owner, token]);
   if (!state.authority) return null;
-  const draft = state.draft?.source.recordId === recordId ? state.draft : null;
+  const draft =
+    state.draft?.origin.subject.recordId === recordId ? state.draft : null;
   return (
     <>
       {draft && (state.attachment === null || state.attachment === token) ? (
         <div
           tabIndex={-1}
-          data-evidence-work-id={`related-evidence-draft:${owner.incidentId}:${draft.id}`}
+          data-evidence-work-id={`anchored-evidence-draft:${owner.incidentId}:${draft.id}`}
         >
           {state.attachment === null ? (
             <>
-              <p>
-                Evidence metadata is retained for this original Timeline record.
-              </p>
+              <p>Evidence metadata started from this record is retained.</p>
               <Button onClick={() => owner.resume(token)}>
                 Resume Evidence draft
               </Button>
@@ -37,7 +36,7 @@ export function TimelineRelatedEvidenceInspectorWork({
               </Button>
             </>
           ) : (
-            <TimelineRelatedEvidenceForm
+            <AnchoredEvidenceForm
               owner={owner}
               attachment={token}
               onSubmit={() => void owner.submit(token)}
@@ -46,17 +45,17 @@ export function TimelineRelatedEvidenceInspectorWork({
           )}
         </div>
       ) : null}
-      {state.checkpoints
+      {state.entries
         .filter(
-          (checkpoint) =>
-            checkpoint.create.attempt.review.draft.source.recordId === recordId,
+          (entry) =>
+            entry.phase !== "rejected" &&
+            entry.attempt.review.draft.origin.subject.recordId === recordId,
         )
-        .map((checkpoint) => (
-          <TimelineRelatedEvidenceOutcome
-            key={checkpoint.id}
+        .map((entry) => (
+          <AnchoredEvidenceOutcome
+            key={entry.attempt.clientTxnId}
             owner={owner}
-            checkpoint={checkpoint}
-            draftId={draft?.id}
+            entry={entry}
             preparing={state.preparing}
           />
         ))}

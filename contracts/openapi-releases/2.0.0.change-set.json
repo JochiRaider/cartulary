@@ -148,10 +148,10 @@
       "rationale": "Publish the Core-owned narrow Common Job reference for adopted initiating resource receipts; existing Core initiating job responses remain unchanged. Network Flow coordinates its resource cutover under public major 6."
     },
     {
-      "fingerprint": "3a973d250aafac79742a347de205c8f3b100d781f48dadc2cba995e60da3b43f",
+      "fingerprint": "b01125a69e71b184fe7858f053e43f1974b48221c2b84deace59fe9efc590ff8",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Adopt the approved contextual coordination source input, exclusive input seed binding, complete atomic association receipt, and owner-declared nullable optional create fields while retaining existing routes and ordinary requests."
+      "rationale": "Adopt the approved contextual coordination source input, exclusive input seed binding, complete atomic association receipt, and owner-declared nullable optional create fields while retaining existing routes and ordinary requests. The create-row envelope is named ViewRowCreateMutationEnvelope because it also carries the anchored Evidence receipt of Core 01 REQ-01-713."
     },
     {
       "fingerprint": "07c5bbce699a67cde386638c6d254abd363323a34c77e202ca8538938f1a2e07",
@@ -2698,16 +2698,16 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "8257cad34f37c149a7b58dee6b2645579f9bbf08fca35eb4d92ddc81493ebd73",
+      "fingerprint": "abf2c72f3aba3584fc19ce234692321dd48c8f42a6bf000b052f11f51f3e58b7",
       "classification": "breaking",
       "owner_id": "module.workbook",
-      "rationale": "Adopt the approved contextual coordination source input, exclusive input seed binding, complete atomic association receipt, and owner-declared nullable optional create fields while retaining existing routes and ordinary requests."
+      "rationale": "Adopt the approved contextual coordination source input, exclusive input seed binding, complete atomic association receipt, and owner-declared nullable optional create fields while retaining existing routes and ordinary requests. The create-row envelope is named ViewRowCreateMutationEnvelope because it also carries the anchored Evidence receipt of Core 01 REQ-01-713."
     },
     {
-      "fingerprint": "7d05b3088efe93c14aeb6fdd040a261f6f75062905fb67fbb07da931dda4e7ee",
+      "fingerprint": "198a0cd949854927242f3cf636862c81c0a9966477394a4bbf55de55310c9f2d",
       "classification": "breaking",
       "owner_id": "module.workbook",
-      "rationale": "Adopt the approved contextual coordination source input, exclusive input seed binding, complete atomic association receipt, and owner-declared nullable optional create fields while retaining existing routes and ordinary requests."
+      "rationale": "Adopt the approved contextual coordination source input, exclusive input seed binding, complete atomic association receipt, and owner-declared nullable optional create fields while retaining existing routes and ordinary requests. The create-row envelope is named ViewRowCreateMutationEnvelope because it also carries the anchored Evidence receipt of Core 01 REQ-01-713."
     },
     {
       "fingerprint": "494c8a7f69cb42d52c74964b249261ebba87c7f92a836a84f666bd42d8153173",
@@ -7472,6 +7472,18 @@
       "classification": "security_sensitive",
       "owner_id": "module.workbook",
       "rationale": "Account explicitly for listRecordReferences (GET /api/v1/records/{record_id}/references) declaring x-cartulary-state-changing=false under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
+    },
+    {
+      "fingerprint": "0dde82da9884f0ce21527148d679c79b3834c1258bd919bec90e68fb66e144a4",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add the optional, nullable create-only Evidence input evidence.anchor_record_id of Core 01 REQ-01-713 and REQ-01-328: omission supplies no anchor, explicit null records a cleared anchor, and an exact record identifier names the anchor of one attached_evidence relationship."
+    },
+    {
+      "fingerprint": "f71f875d1a6d63f2beedb36e644ac9d1dbadc0770e0fc69cfdb5cacbc303a3bd",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Add EvidenceAnchoredMutationData, the anchored Evidence create and replay receipt of Core 01 REQ-01-713: the ordinary receipt plus anchor_record_id, link_type attached_evidence and the nullable field_key that report the committed association. Creation without an anchor keeps the ordinary receipt."
     }
   ]
 }

@@ -175,6 +175,44 @@ export function workbookInspectorWorkflowGroup(
   }
 }
 
+/**
+ * The create related group puts its coordination rows in one named sub-group
+ * once it holds more than this many rows (Design §12.7A).
+ */
+export const workbookInspectorCoordinationSubGroupThreshold = 6;
+export const workbookInspectorCoordinationSubGroupLabel = "Coordination";
+
+/** Create related rows split around their one contiguous coordination run. */
+export type WorkbookInspectorCoordinationRuns<Row> = {
+  readonly before: readonly Row[];
+  readonly coordination: readonly Row[];
+  readonly after: readonly Row[];
+};
+
+/**
+ * The create related rows in declared order, split around the coordination
+ * run, or `null` when no sub-group renders: the group holds six rows or
+ * fewer, no coordination row, or coordination rows that are not contiguous.
+ * No row moves.
+ */
+export function workbookInspectorCoordinationRuns<Row>(
+  rows: readonly Row[],
+  isCoordination: (row: Row) => boolean,
+): WorkbookInspectorCoordinationRuns<Row> | null {
+  if (rows.length <= workbookInspectorCoordinationSubGroupThreshold)
+    return null;
+  const start = rows.findIndex(isCoordination);
+  if (start < 0) return null;
+  let end = start;
+  while (end < rows.length && isCoordination(rows[end] as Row)) end++;
+  if (rows.slice(end).some(isCoordination)) return null;
+  return {
+    before: rows.slice(0, start),
+    coordination: rows.slice(start, end),
+    after: rows.slice(end),
+  };
+}
+
 export type WorkbookInspectorDisabledReason =
   | {
       readonly kind: "condition";

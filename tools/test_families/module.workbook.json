@@ -3,6 +3,46 @@
   "owner_id": "module.workbook",
   "rows": [
     {
+      "row_id": "module.workbook.accessibility.a11y_anchored_evidence_anchor_metadata_reference_70c57bd3e6",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.accessibility",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.evidence",
+        "module.timeline",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/evidence.a11y.spec.ts",
+        "project_id": "chromium",
+        "stage": "accessibility",
+        "scenario_ids": [
+          "scenario_anchored_evidence_keyboard_access"
+        ],
+        "titles": [
+          "a11y.anchored-evidence anchor metadata references and retained unconfirmed outcome remain keyboard accessible"
+        ]
+      },
+      "evidence_class": "accessibility",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.accessibility.batch_recovery",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.accessibility",
@@ -867,12 +907,11 @@
       "postgres_isolation": "exclusive"
     },
     {
-      "row_id": "module.workbook.accessibility.timeline_related_evidence",
+      "row_id": "module.workbook.accessibility.timeline_names_its_coordination_run_as_one_neste_33c65589f7",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.accessibility",
       "collaborator_ids": [
         "harness.browser",
-        "module.evidence",
         "module.timeline",
         "web.design",
         "web.workbook"
@@ -882,14 +921,14 @@
       ],
       "runner": "playwright",
       "selector": {
-        "file": "apps/web/e2e/evidence.a11y.spec.ts",
+        "file": "apps/web/e2e/workbook-inspector.a11y.spec.ts",
         "project_id": "chromium",
         "stage": "accessibility",
         "scenario_ids": [
-          "scenario_39568fe00e89"
+          "scenario_inspector_coordination_sub_group"
         ],
         "titles": [
-          "a11y.timeline-related-evidence metadata references and retained partial success remain keyboard accessible"
+          "a11y.inspector Timeline names its coordination run as one nested group in declared order at 320 pixels, with text spacing and at 200% zoom"
         ]
       },
       "evidence_class": "accessibility",
@@ -1890,7 +1929,7 @@
           "scenario_666496ace0cc"
         ],
         "titles": [
-          "All twelve contextual coordination actions create one owner-defined source link without semantic seeds"
+          "All fifteen contextual coordination actions create one owner-defined source link without semantic seeds"
         ]
       },
       "evidence_class": "browser",
@@ -4799,6 +4838,46 @@
         ],
         "titles": [
           "groups paste conflicts and preserves selection continuity"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.browser.new_finding_lists_its_evidence_or_timeline_sourc_e432f99d50",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.artifacts",
+        "module.evidence",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/seeded-related-create.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_seeded_finding_sources"
+        ],
+        "titles": [
+          "New finding lists its Evidence or Timeline source in supporting references and leaves it unchanged"
         ]
       },
       "evidence_class": "browser",
@@ -7890,6 +7969,38 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.catalog.anchored_evidence_create_attaches_its_anchor_and_dfcabae866",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.catalog",
+      "collaborator_ids": [
+        "module.evidence",
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/workbook",
+        "tests": [
+          "TestEvidenceAnchoredCreateAttachesAnchor",
+          "TestEvidenceAnchoredCreateConcurrentTimelinePatch",
+          "TestEvidenceAnchoredCreateRejectsUnavailableAnchors"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.catalog.collection_review_fields_use_collection_value_v1_4efe5fcdae",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.catalog",
@@ -8204,6 +8315,39 @@
       "aggregate_placement": "standard",
       "service_dependencies": [
         "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.workbook.catalog.seeded_related_creates_store_their_source_in_the_ad77cd47ba",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.catalog",
+      "collaborator_ids": [
+        "module.artifacts",
+        "module.entities",
+        "module.evidence",
+        "module.tasksdecisions",
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/workbook",
+        "tests": [
+          "TestSeededRelatedCreatesLeaveTheirSourceUnchanged"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
         "postgres"
       ],
       "postgres_isolation": "exclusive"
@@ -8814,7 +8958,7 @@
         "file": "apps/web/src/workbook/WorkbookShell.inspector.test.tsx",
         "titles": [
           "browser.inspector-history inspector and row-local action coverage creates a related Task Request from the Timeline inspector using emitted seed bindings",
-          "browser.inspector-history inspector and row-local action coverage creates related Evidence from the Timeline inspector and links it back through the Timeline patch route"
+          "browser.inspector-history inspector and row-local action coverage creates anchored Evidence from the Timeline inspector in one write without a Timeline patch"
         ],
         "project_id": "browser-unit"
       },
@@ -10658,6 +10802,47 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.workbook.visual.capture_anchored_evidence_metadata_party_selecti_8613833fa4",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.evidence",
+        "module.timeline",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/evidence.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_anchored_evidence_visual"
+        ],
+        "titles": [
+          "Capture anchored Evidence metadata Party selection and retained unconfirmed outcome"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.visual.capture_default_timeline_workbook_shell_with_vie_c06bbcbee0",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.visual",
@@ -11146,47 +11331,6 @@
         ],
         "titles": [
           "Capture Timeline supersession authoring review and accepted replacement"
-        ]
-      },
-      "evidence_class": "visual",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "browser_ordinary",
-      "claim_posture": "informative",
-      "status": "active",
-      "fixture_capability": "browser_stack",
-      "aggregate_placement": "explicit_only",
-      "service_dependencies": [
-        "object_store",
-        "postgres"
-      ],
-      "browser_state_scope": "test_owned",
-      "postgres_isolation": "exclusive"
-    },
-    {
-      "row_id": "module.workbook.visual.timeline_related_evidence",
-      "owner_id": "module.workbook",
-      "family_id": "module.workbook.visual",
-      "collaborator_ids": [
-        "harness.browser",
-        "harness.visual",
-        "module.evidence",
-        "module.timeline",
-        "web.design",
-        "web.workbook"
-      ],
-      "verification_ids": [
-        "module.workbook.verification.behavior_contract"
-      ],
-      "runner": "playwright",
-      "selector": {
-        "file": "apps/web/e2e/evidence.visual.spec.ts",
-        "project_id": "chromium",
-        "stage": "visual",
-        "scenario_ids": [
-          "scenario_46f536da95f0"
-        ],
-        "titles": [
-          "Capture Timeline Evidence metadata Party selection and retained partial success"
         ]
       },
       "evidence_class": "visual",

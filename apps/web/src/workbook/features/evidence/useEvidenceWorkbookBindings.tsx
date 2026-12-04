@@ -12,7 +12,10 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { buildEvidenceAccessPresentation } from "../../evidence/evidenceAccessPresentation";
+import {
+  buildEvidenceAccessPresentation,
+  evidenceLifecycleFieldLabel,
+} from "../../evidence/evidenceAccessPresentation";
 import {
   savedInspectorRegion,
   type WorkbookInspectorRegion,
@@ -232,7 +235,7 @@ export function useEvidenceWorkbookBindings(input: {
           <>
             <p style={evidenceMessageStyle}>Evidence information</p>
             <dl>
-              <dt>Lifecycle</dt>
+              <dt>{evidenceLifecycleFieldLabel}</dt>
               <dd>{presentation.lifecycleLabel}</dd>
               <dt>File</dt>
               <dd>{presentation.uploadLabel}</dd>

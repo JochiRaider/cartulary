@@ -44,6 +44,16 @@ func (f *mutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	if err := f.incidentAccess.RequireOpenTx(ctx, tx, command.IncidentID); err != nil {
 		return MutationResult{}, err
 	}
+	// The anchor is validated before any write, so a rejected anchor leaves
+	// no Evidence, relationship, custody event or blob association.
+	var anchor *createAnchor
+	if request.AnchorRecordID != nil {
+		recordType, err := f.validateAnchorTx(ctx, tx, command.IncidentID, *request.AnchorRecordID)
+		if err != nil {
+			return MutationResult{}, err
+		}
+		anchor = &createAnchor{RecordID: *request.AnchorRecordID, RecordType: recordType, attach: f.attachAnchorTx}
+	}
 	if request.InitialObjectBlobID != nil {
 		initialBlob, commitRejection, finalizeErr := f.finalizeInitialBlobTx(
 			ctx,
@@ -85,6 +95,7 @@ func (f *mutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		MutationOrder: 1,
 		Values:        request.Values,
 		Now:           command.Now,
+		Anchor:        anchor,
 	}, createParams)
 	if err != nil {
 		if request.InitialObjectBlobID != nil && isEvidenceBlobUniqueViolation(err) {
@@ -95,6 +106,7 @@ func (f *mutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	stored := NewStoredCreateResult(StoredMutationPayload{
 		ViewSchemaID: request.ViewSchemaID, IncidentID: command.IncidentID,
 		RecordID: result.recordID, RowVersion: 1, ChangeSetID: uuidPointer(result.changeSetID), Row: result.row,
+		Anchor: result.anchor,
 	})
 	if err := f.idempotency.PutTx(ctx, tx, idempotencyKey, requestHash, stored); err != nil {
 		return MutationResult{}, err
@@ -112,6 +124,7 @@ func (f *mutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		RowVersion:       1,
 		ViewSchemaID:     request.ViewSchemaID,
 		ChangedFieldKeys: result.changedFieldKeys,
+		Anchor:           cloneAnchorReceipt(result.anchor),
 	}, nil
 }
 
@@ -139,6 +152,7 @@ func mutationResultFromStored(stored StoredMutationPayload, clientTxnID string) 
 		Row: cloneStringAnyMap(stored.Row), Outcome: MutationOutcomeReplayed,
 		IncidentID: stored.IncidentID, RecordID: stored.RecordID, ChangeSetID: cloneUUIDPointer(stored.ChangeSetID),
 		ClientTxnID: clientTxnID, RowVersion: stored.RowVersion, ViewSchemaID: stored.ViewSchemaID,
+		Anchor: cloneAnchorReceipt(stored.Anchor),
 	}
 }
 

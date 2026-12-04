@@ -260,7 +260,7 @@
         "expected_count": 1
       }
     ],
-    "timeline-related-evidence-authoring-narrow": [
+    "anchored-evidence-authoring-narrow": [
       {
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
@@ -1412,7 +1412,7 @@
         "expected_count": 1
       }
     ],
-    "timeline-related-evidence-authoring": [
+    "anchored-evidence-authoring": [
       {
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
@@ -1735,7 +1735,7 @@
         "expected_count": 1
       }
     ],
-    "timeline-related-evidence-party-narrow": [
+    "anchored-evidence-party-narrow": [
       {
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
@@ -1774,7 +1774,7 @@
       }
     ],
     "incident-import-canceled": [],
-    "timeline-related-evidence-partial": [
+    "anchored-evidence-uncertain": [
       {
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
@@ -2053,7 +2053,7 @@
         "expected_count": 1
       }
     ],
-    "timeline-related-evidence-partial-narrow": [
+    "anchored-evidence-uncertain-narrow": [
       {
         "id": "account-actor",
         "target": "[data-generated-metadata=\"account-actor\"]",
@@ -4102,9 +4102,9 @@
       "capture_id": "visual.capture.74aa5d8a58ebde6f8d43",
       "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-destructive-confirmation-linux.png"
     },
-    "timeline-related-evidence-authoring-narrow": {
-      "capture_id": "visual.capture.9dbc3d9f582a977f17ca",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-authoring-narrow-linux.png"
+    "anchored-evidence-authoring-narrow": {
+      "capture_id": "visual.capture.dec707b41a9a05c801b1",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-authoring-narrow-linux.png"
     },
     "contextual-task_request-references-narrow": {
       "capture_id": "visual.capture.a9a0ed21e9c7a7e5d145",
@@ -4350,9 +4350,9 @@
       "capture_id": "visual.capture.e84f3d3ecc5b9c8280d6",
       "golden_path": "apps/web/e2e/visual-goldens/contextual-task-request-recovery-narrow-linux.png"
     },
-    "timeline-related-evidence-authoring": {
-      "capture_id": "visual.capture.616d3f80ef01a7189fc2",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-authoring-linux.png"
+    "anchored-evidence-authoring": {
+      "capture_id": "visual.capture.a66ee7eea4ed9af16f93",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-authoring-linux.png"
     },
     "design-delayed-initial-loading": {
       "capture_id": "visual.capture.086b3601114a2af57c34",
@@ -4442,17 +4442,17 @@
       "capture_id": "visual.capture.288ad549b62e315c24ce",
       "golden_path": "apps/web/e2e/visual-goldens/membership-audit-inspected-spacing-linux.png"
     },
-    "timeline-related-evidence-party-narrow": {
-      "capture_id": "visual.capture.6bb8ee00996d4c9b2a0e",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-party-narrow-linux.png"
+    "anchored-evidence-party-narrow": {
+      "capture_id": "visual.capture.f4b69186fda060cfdec6",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-party-narrow-linux.png"
     },
     "incident-import-canceled": {
       "capture_id": "visual.capture.c74902137d806354adf7",
       "golden_path": "apps/web/e2e/visual-goldens/incident-import-canceled-linux.png"
     },
-    "timeline-related-evidence-partial": {
-      "capture_id": "visual.capture.1c145bbec2ca611c2f8b",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-partial-linux.png"
+    "anchored-evidence-uncertain": {
+      "capture_id": "visual.capture.52e1a0b48d1a679f48a9",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-uncertain-linux.png"
     },
     "incident-directory-compact-desktop-workbook-shell": {
       "capture_id": "visual.capture.ffbd230a4838332ba9a0",
@@ -4506,9 +4506,9 @@
       "capture_id": "visual.capture.032659e7884a417e123e",
       "golden_path": "apps/web/e2e/visual-goldens/workbook-query-empty-density-compact-linux.png"
     },
-    "timeline-related-evidence-partial-narrow": {
-      "capture_id": "visual.capture.a5571758483c47c08d47",
-      "golden_path": "apps/web/e2e/visual-goldens/timeline-related-evidence-partial-narrow-linux.png"
+    "anchored-evidence-uncertain-narrow": {
+      "capture_id": "visual.capture.504a15ef3ca873ff99f3",
+      "golden_path": "apps/web/e2e/visual-goldens/anchored-evidence-uncertain-narrow-linux.png"
     },
     "collaboration-grid-recovered-saved-strip": {
       "capture_id": "visual.capture.8b1fe928abb89dbe389b",

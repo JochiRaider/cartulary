@@ -2,19 +2,19 @@
 
 [Parent](../README.md) · [Source overview](../../../README.md)
 
-Evidence access and attachment workflows, including staged Timeline-related Evidence creation and linking.
+Evidence access and attachment workflows, including anchored Evidence creation
+from Timeline, Host, Identity and Task Request inspectors.
 
 Object-blob slot creation/upload, Evidence attachment, and source linking keep
-their own operation identities. Timeline-related Evidence retains creation and
-linking receipts separately. Shared message severity belongs to
+their own operation identities. Shared message severity belongs to
 [workbook Evidence presentation](../../evidence/README.md).
 
-The Timeline related-creation owner sequences admission, creation acknowledgement,
-link admission and link acknowledgement before projection refresh. Socket or user
-refresh requests arriving during preparation/submission are retained until that
-work settles, so a refresh cannot supersede the link's authorization read.
-Refresh recovery sends reads only; accepted writes and their receipts are never
-recreated. Session-observation supersession remains with the session owner.
+An anchored Evidence create is one write: the create request names the anchor
+record, and the server creates the Evidence and attaches it to that anchor in
+one change set. The draft shows the anchor by label and surface; `Clear` sends
+an explicit null and creates unanchored Evidence. A receipt is accepted only
+when its anchor members match the request. Refresh recovery sends reads only;
+accepted writes and their receipts are never recreated.
 
 
 ## Files
@@ -34,20 +34,20 @@ recreated. Session-observation supersession remains with the session owner.
 | [resolveSolePreviewableEvidence.ts](resolveSolePreviewableEvidence.ts) | One bounded sequential Space discovery, returning an exact sole item only after complete observations. |
 | [useEvidenceHandleAccess.tsx](useEvidenceHandleAccess.tsx) | Shared bounded handle issuance, current-identity admission, preview/download effects, and focus-safe recovery. |
 | [EvidenceAttachmentEntry.tsx](EvidenceAttachmentEntry.tsx) | Shared chooser captures its invoking callback until completion/cancellation, including presentation detachment. Named drop/paste regions delegate once to their source owner; external actions borrow editor focus. |
-| [RelatedEvidencePartyControl.tsx](RelatedEvidencePartyControl.tsx) | Party selection and linking controls for Timeline-related Evidence authoring. |
-| [TimelineRelatedEvidenceContext.ts](TimelineRelatedEvidenceContext.ts) | React context exposing Timeline-related Evidence operation ownership. |
-| [TimelineRelatedEvidenceForm.tsx](TimelineRelatedEvidenceForm.tsx) | Timeline-related Evidence metadata authoring and reviewed create/link controls. |
-| [timelineRelatedEvidenceModel.ts](timelineRelatedEvidenceModel.ts) | Timeline-related Evidence draft, lifecycle-state choices, validation, and request preparation. |
-| [timelineRelatedEvidenceOperation.ts](timelineRelatedEvidenceOperation.ts) | Staged related-Evidence reviews, immutable attempts, receipts, and transport outcomes. |
-| [TimelineRelatedEvidenceRecovery.tsx](TimelineRelatedEvidenceRecovery.tsx) | Separate creation and linking recovery for retained Timeline-related Evidence work. |
+| [RelatedEvidencePartyControl.tsx](RelatedEvidencePartyControl.tsx) | Party selection controls for anchored Evidence authoring. |
+| [AnchoredEvidenceContext.ts](AnchoredEvidenceContext.ts) | React context exposing the anchored Evidence owner. |
+| [AnchoredEvidenceForm.tsx](AnchoredEvidenceForm.tsx) | Anchor row with `Clear`, Evidence metadata authoring, review and the commit labelled by anchor presence. |
+| [anchoredEvidenceModel.ts](anchoredEvidenceModel.ts) | Anchored draft, lifecycle-state choices, validation, the one create request and receipt anchor matching. |
+| [anchoredEvidenceOperation.ts](anchoredEvidenceOperation.ts) | Reviews, immutable attempts, receipts, transport outcomes and retained entries. |
+| [AnchoredEvidenceRecovery.tsx](AnchoredEvidenceRecovery.tsx) | Recovery items, retained draft and submission recovery for anchored Evidence work. |
 | [useEvidenceWorkbookBindings.tsx](useEvidenceWorkbookBindings.tsx) | Evidence-owned access, preview, download, and semantic attachment binding for the contract surface. |
-| [useTimelineRelatedEvidenceAttachment.ts](useTimelineRelatedEvidenceAttachment.ts) | Attaches Timeline-related Evidence presentation to retained source-bound operation state. |
-| [WorkbookTimelineRelatedEvidenceOwner.ts](WorkbookTimelineRelatedEvidenceOwner.ts) | Owns staged Evidence creation and Timeline linking with independent captured attempts and receipts. |
+| [useAnchoredEvidenceAttachment.ts](useAnchoredEvidenceAttachment.ts) | Attaches inspector presentation to the retained anchored Evidence draft. |
+| [WorkbookAnchoredEvidenceOwner.ts](WorkbookAnchoredEvidenceOwner.ts) | Owns the retained anchored Evidence draft, its one write, exact replay and read-only refresh. |
 
 | [evidenceWorkAttention.ts](evidenceWorkAttention.ts) | Narrow source-owned work/category/outcome attention contract. |
 | [useEvidenceInspectorAttention.ts](useEvidenceInspectorAttention.ts) | Subscribes existing owners and admits current-record navigation without requests. |
-| [TimelineRelatedEvidenceInspectorWork.tsx](TimelineRelatedEvidenceInspectorWork.tsx) | Original-command local retained form and stage outcomes using the existing attachment owner. |
-| [TimelineRelatedEvidenceOutcome.tsx](TimelineRelatedEvidenceOutcome.tsx) | Shared local/Recovery stage feedback and source-admitted recovery commands. |
+| [AnchoredEvidenceInspectorWork.tsx](AnchoredEvidenceInspectorWork.tsx) | Original-command local retained form and submission outcomes using the existing owner. |
+| [AnchoredEvidenceOutcome.tsx](AnchoredEvidenceOutcome.tsx) | Shared local/Recovery submission feedback, exact replay and read-only refresh commands. |
 
 ## Tests
 
@@ -55,8 +55,8 @@ recreated. Session-observation supersession remains with the session owner.
 | --- | --- |
 | [EvidenceAttachmentEntry.test.tsx](EvidenceAttachmentEntry.test.tsx) | Chooser invocation lifetime, draft replacement, cancellation, native text paste, and external-action focus borrowing. |
 | [evidenceFileRecovery.test.ts](evidenceFileRecovery.test.ts) | Stage uncertainty, complete receipts, source identity, retirement and current-authority recovery. |
-| [timelineRelatedEvidenceAuthoring.test.tsx](timelineRelatedEvidenceAuthoring.test.tsx) | Tests source-bound Evidence drafts, authoring minima, exact omission, and presentation detachment. |
-| [timelineRelatedEvidenceRecovery.test.tsx](timelineRelatedEvidenceRecovery.test.tsx) | Tests duplicate reservation, independent creation/link receipts, and link-only recovery. |
+| [anchoredEvidenceAuthoring.test.tsx](anchoredEvidenceAuthoring.test.tsx) | Tests anchor surfaces, the anchor row and `Clear`, commit labels, authoring minima and exact omission. |
+| [anchoredEvidenceRecovery.test.tsx](anchoredEvidenceRecovery.test.tsx) | Tests duplicate reservation, the one write, receipt anchor matching, exact replay and read-only refresh. |
 | [resolveSolePreviewableEvidence.test.ts](resolveSolePreviewableEvidence.test.ts) | Tests exact Space discovery, deadline indeterminacy, fresh display issuance, and stale-result fences. |
 | [useEvidenceWorkbookBindings.test.tsx](useEvidenceWorkbookBindings.test.tsx) | Tests bounded Preview/Download, explicit transient recovery, current identity, and stale-result fences. |
 

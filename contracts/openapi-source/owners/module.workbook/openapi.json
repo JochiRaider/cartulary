@@ -761,7 +761,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CoordinationCreateMutationEnvelope"
+                  "$ref": "#/components/schemas/ViewRowCreateMutationEnvelope"
                 }
               }
             }
@@ -771,7 +771,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CoordinationCreateMutationEnvelope"
+                  "$ref": "#/components/schemas/ViewRowCreateMutationEnvelope"
                 }
               }
             }
@@ -2906,6 +2906,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "evidence.anchor_record_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "evidence.owner_user_id": {
             "type": [
               "string",
@@ -4291,7 +4298,45 @@
         ],
         "unevaluatedProperties": false
       },
-      "CoordinationCreateMutationEnvelope": {
+      "EvidenceAnchoredMutationData": {
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ViewMutationDataFields"
+          }
+        ],
+        "properties": {
+          "view_schema_id": {
+            "type": "string",
+            "const": "cartulary.view.evidence.v1"
+          },
+          "anchor_record_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "link_type": {
+            "type": "string",
+            "const": "attached_evidence"
+          },
+          "field_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "timeline.attached_evidence_ids",
+              null
+            ]
+          }
+        },
+        "required": [
+          "anchor_record_id",
+          "link_type",
+          "field_key"
+        ],
+        "unevaluatedProperties": false
+      },
+      "ViewRowCreateMutationEnvelope": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -4302,6 +4347,9 @@
               },
               {
                 "$ref": "#/components/schemas/CoordinationLinkedMutationData"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceAnchoredMutationData"
               }
             ]
           },

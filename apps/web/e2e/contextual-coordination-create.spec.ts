@@ -27,7 +27,7 @@ import {
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { collectionItems } from "./support/entities/mentions";
 import { createIncident } from "./support/incidents/fixtures";
@@ -56,16 +56,17 @@ import { fetchFullRecordHistory } from "./support/workbook/history";
 import {
   createViewRow,
   queryViewRows,
-  readWorkbookMutation,
   waitForViewRowByCell,
 } from "./support/workbook/query";
 import { openRecoveryItem } from "./support/workbook/recovery";
 import { activateCandidateIdentities } from "./support/workbook/references";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 
-test("All twelve contextual coordination actions create one owner-defined source link without semantic seeds", async ({
+test("All fifteen contextual coordination actions create one owner-defined source link without semantic seeds", async ({
   page,
 }) => {
+  // Core 01 REQ-01-674 states fifteen pairs; the Inspector offers each once.
+  expect(Object.values(coordinationMatrix).flat()).toHaveLength(15);
   for (const [view, variants] of Object.entries(coordinationMatrix))
     for (const variant of variants) {
       const f = await openCoordinationFixture(page, variant, view);
@@ -584,23 +585,26 @@ test("Verify Timeline inspector Workflow create-related actions stay in the work
     source.record_id as string,
   );
 
-  const evidenceLinkResponse = page.waitForResponse((response) => {
-    const request = response.request();
+  // One anchored create writes the Evidence and the Timeline addition together;
+  // the client sends no follow-up Timeline patch.
+  const evidenceCreate = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith(`/views/${evidenceViewSchemaId}/rows`),
+  );
+  const versionBefore = (
+    await queryViewRows(page, incidentId, timelineViewSchemaId)
+  ).find((row) => row.record_id === source.record_id)?.row_version;
+  if (versionBefore === undefined) throw new Error("Missing Timeline source");
+  const sourcePatches: string[] = [];
+  const observeSourcePatch = (request: Request) => {
     if (
-      request.method() !== "PATCH" ||
-      !request.url().endsWith(`/api/v1/records/${source.record_id}`)
-    ) {
-      return false;
-    }
-    const body = request.postDataJSON() as {
-      changes?: Array<{ field_key?: string }>;
-    };
-    return (
-      body.changes?.some(
-        (change) => change.field_key === "timeline.attached_evidence_ids",
-      ) ?? false
-    );
-  });
+      request.method() === "PATCH" &&
+      request.url().endsWith(`/api/v1/records/${source.record_id}`)
+    )
+      sourcePatches.push(request.url());
+  };
+  page.on("request", observeSourcePatch);
   const evidence = await createFromTimelineWorkflow(page, incidentId, {
     actionKey: "create_related.evidence",
     targetViewSchemaId: evidenceViewSchemaId,
@@ -613,41 +617,39 @@ test("Verify Timeline inspector Workflow create-related actions stay in the work
     waitFieldKey: "evidence.title",
     waitValue: "end-to-end.inspector-history.row-03 workflow evidence",
   });
-  const evidenceLink = await evidenceLinkResponse;
-  expect(evidenceLink.ok()).toBeTruthy();
-  const linkedTimeline = await readWorkbookMutation(
-    evidenceLink,
-    "patchRecord",
-  );
-  expect(evidenceLink.request().postDataJSON()).toMatchObject({
-    view_schema_id: timelineViewSchemaId,
-    changes: [
-      {
-        field_key: "timeline.attached_evidence_ids",
-        action_payload: {
-          kind: "collection_actions_v1",
-          actions: [
-            {
-              op: "add_record_ref",
-              linked_record_id: evidence.record_id,
-            },
-          ],
-        },
-      },
-    ],
+  const evidenceResponse = await evidenceCreate;
+  expect(evidenceResponse.ok()).toBeTruthy();
+  expect(evidenceResponse.request().postDataJSON()).toMatchObject({
+    "evidence.anchor_record_id": source.record_id,
   });
-  await openRecoveryItem(page, /^Timeline Evidence creation ·/);
+  expect(await evidenceResponse.json()).toMatchObject({
+    data: {
+      anchor_record_id: source.record_id,
+      link_type: "attached_evidence",
+      field_key: "timeline.attached_evidence_ids",
+    },
+  });
   await expect(
-    page.getByRole("region", {
-      name: "Retained Timeline Evidence creation",
-      exact: true,
-    }),
+    page.getByRole("region", { name: "Evidence creation result", exact: true }),
   ).toContainText(
-    "Evidence created and linked to the original Timeline record.",
+    `Evidence created and added to ${
+      requireViewContract(timelineViewSchemaId).fieldMap[
+        "timeline.attached_evidence_ids"
+      ]?.label
+    } on end-to-end.inspector-history.row-03 create-related source.`,
   );
-  await page
-    .getByRole("button", { name: "Close recovery", exact: true })
-    .click();
+  const linkedTimeline = (
+    await queryViewRows(page, incidentId, timelineViewSchemaId)
+  ).find((row) => row.record_id === source.record_id);
+  if (!linkedTimeline) throw new Error("Missing anchored Timeline source");
+  expect(linkedTimeline.row_version).toBe(versionBefore + 1);
+  expectCollectionReferencesRecord(
+    linkedTimeline,
+    "timeline.attached_evidence_ids",
+    evidence.record_id as string,
+  );
+  page.off("request", observeSourcePatch);
+  expect(sourcePatches).toHaveLength(0);
 
   // The evidence link advances the source version and invalidates old authoring.
   // Open the next workflow only after that committed version reaches the grid.
@@ -657,7 +659,7 @@ test("Verify Timeline inspector Workflow create-related actions stay in the work
     ),
   ).toHaveAttribute(
     gridRowVersionAttribute,
-    String(linkedTimeline.data.row.row_version),
+    String(linkedTimeline.row_version),
   );
   await openTimelineInspector(page, source.record_id as string);
   const comm = await createFromTimelineWorkflow(page, incidentId, {

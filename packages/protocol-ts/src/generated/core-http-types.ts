@@ -53,25 +53,6 @@ export type ApprovedImportMapping1 = {
 };
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
- * via the `definition` "ViewMutationData".
- */
-export type ViewMutationData = ViewMutationDataFields;
-/**
- * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
- * via the `definition` "CoordinationLinkedMutationData".
- */
-export type CoordinationLinkedMutationData = ViewMutationDataFields & {
-  link_type: "references_artifact";
-  source_record_id: string;
-  view_schema_id?:
-    | "cartulary.view.comm_log.v1"
-    | "cartulary.view.handoff.v1"
-    | "cartulary.view.status_review.v1"
-    | "cartulary.view.lesson.v1";
-  [k: string]: unknown;
-};
-/**
- * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "CreateViewRowRequestBody".
  */
 export type CreateViewRowRequestBody =
@@ -298,6 +279,11 @@ export type ReleaseScope = "internal_draft" | "internal_review" | "external_rele
 export type ResolveRecordSameFieldConflictResponseBody = ViewMutationEnvelope | RecordConflictClearEnvelope;
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ViewMutationData".
+ */
+export type ViewMutationData = ViewMutationDataFields;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "SavedViewCreateLayoutJSON".
  */
 export type SavedViewCreateLayoutJSON = {} | SavedViewLayoutJSON;
@@ -311,6 +297,31 @@ export type SavedViewScope = "private" | "shared" | "system";
  * via the `definition` "SupersedeRecordResponseBody".
  */
 export type SupersedeRecordResponseBody = TimelineActionEnvelope | DecisionSupersedeEnvelope;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CoordinationLinkedMutationData".
+ */
+export type CoordinationLinkedMutationData = ViewMutationDataFields & {
+  link_type: "references_artifact";
+  source_record_id: string;
+  view_schema_id?:
+    | "cartulary.view.comm_log.v1"
+    | "cartulary.view.handoff.v1"
+    | "cartulary.view.status_review.v1"
+    | "cartulary.view.lesson.v1";
+  [k: string]: unknown;
+};
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "EvidenceAnchoredMutationData".
+ */
+export type EvidenceAnchoredMutationData = ViewMutationDataFields & {
+  anchor_record_id: string;
+  field_key: "timeline.attached_evidence_ids" | null;
+  link_type: "attached_evidence";
+  view_schema_id?: "cartulary.view.evidence.v1";
+  [k: string]: unknown;
+};
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "InspectorSeedBindingV1".
@@ -548,72 +559,6 @@ export interface CommittedImportSourceSummary {
   original_filename: string;
   target_kind: string;
   target_view_schema_id: string;
-}
-/**
- * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
- * via the `definition` "CoordinationCreateMutationEnvelope".
- */
-export interface CoordinationCreateMutationEnvelope {
-  data: ViewMutationData | CoordinationLinkedMutationData;
-  meta: EnvelopeMeta;
-}
-/**
- * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
- * via the `definition` "ViewMutationDataFields".
- */
-export interface ViewMutationDataFields {
-  change_set_id: string;
-  row: ViewRow;
-  view_schema_id:
-    | "cartulary.view.timeline.v2"
-    | "cartulary.view.hosts.v1"
-    | "cartulary.view.identities.v1"
-    | "cartulary.view.indicators.v1"
-    | "cartulary.view.assessments.v1"
-    | "cartulary.view.evidence.v1"
-    | "cartulary.view.notes.v1"
-    | "cartulary.view.task_requests.v1"
-    | "cartulary.view.decisions.v1"
-    | "cartulary.view.parties.v1"
-    | "cartulary.view.comm_log.v1"
-    | "cartulary.view.handoff.v1"
-    | "cartulary.view.status_review.v1"
-    | "cartulary.view.lesson.v1"
-    | "cartulary.view.findings.v1"
-    | "cartulary.view.investigative_queries.v1"
-    | "cartulary.view.forensic_keywords.v1";
-  [k: string]: unknown;
-}
-/**
- * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
- * via the `definition` "ViewRow".
- */
-export interface ViewRow {
-  cells: {
-    [k: string]: ViewCell;
-  };
-  group_values?: {
-    [k: string]: unknown;
-  };
-  record_id: string;
-  row_version: number;
-  [k: string]: unknown;
-}
-/**
- * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
- * via the `definition` "ViewCell".
- */
-export interface ViewCell {
-  /**
-   * Label of the record a single record-reference field names. Present only with view_schema_id.
-   */
-  display_text?: string;
-  value: unknown;
-  /**
-   * Base surface of the record a single record-reference field names. Absent when that record is not an active record with a base surface.
-   */
-  view_schema_id?: string;
-  [k: string]: unknown;
 }
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
@@ -905,6 +850,7 @@ export interface AssessmentSupportRefAddAction {
  */
 export interface EvidenceCreateRequest {
   client_txn_id: string;
+  "evidence.anchor_record_id"?: string | null;
   "evidence.collector_party_id"?: string | null;
   "evidence.collector_party_text"?: string;
   "evidence.initial_object_blob_id"?: string;
@@ -1324,6 +1270,64 @@ export interface ErrorObject {
 export interface EvidenceAttachBlobEnvelope {
   data: EvidenceAttachBlobData;
   meta: EnvelopeMeta;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ViewMutationDataFields".
+ */
+export interface ViewMutationDataFields {
+  change_set_id: string;
+  row: ViewRow;
+  view_schema_id:
+    | "cartulary.view.timeline.v2"
+    | "cartulary.view.hosts.v1"
+    | "cartulary.view.identities.v1"
+    | "cartulary.view.indicators.v1"
+    | "cartulary.view.assessments.v1"
+    | "cartulary.view.evidence.v1"
+    | "cartulary.view.notes.v1"
+    | "cartulary.view.task_requests.v1"
+    | "cartulary.view.decisions.v1"
+    | "cartulary.view.parties.v1"
+    | "cartulary.view.comm_log.v1"
+    | "cartulary.view.handoff.v1"
+    | "cartulary.view.status_review.v1"
+    | "cartulary.view.lesson.v1"
+    | "cartulary.view.findings.v1"
+    | "cartulary.view.investigative_queries.v1"
+    | "cartulary.view.forensic_keywords.v1";
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ViewRow".
+ */
+export interface ViewRow {
+  cells: {
+    [k: string]: ViewCell;
+  };
+  group_values?: {
+    [k: string]: unknown;
+  };
+  record_id: string;
+  row_version: number;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ViewCell".
+ */
+export interface ViewCell {
+  /**
+   * Label of the record a single record-reference field names. Present only with view_schema_id.
+   */
+  display_text?: string;
+  value: unknown;
+  /**
+   * Base surface of the record a single record-reference field names. Absent when that record is not an active record with a base surface.
+   */
+  view_schema_id?: string;
+  [k: string]: unknown;
 }
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
@@ -3496,6 +3500,14 @@ export interface UserWorkbookPreferencesResource {
  */
 export interface UserWorkbookPreferencesPutRequest {
   home_sheet_ref: SheetRef | null;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "ViewRowCreateMutationEnvelope".
+ */
+export interface ViewRowCreateMutationEnvelope {
+  data: ViewMutationData | CoordinationLinkedMutationData | EvidenceAnchoredMutationData;
+  meta: EnvelopeMeta;
 }
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema

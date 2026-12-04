@@ -31,8 +31,10 @@ import {
 } from "@cartulary/ui-contracts";
 import {
   evidenceViewSchemaId,
+  requireViewContract,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import { expectVisibleSemanticGridCellFocus } from "./support/accessibility/grid";
@@ -560,4 +562,140 @@ test("a11y.inspector-history.row-01 Verify inspector tabs, relationship links, e
 
   await expectAllInteractiveControlsNamed(page);
   await expectInitialTabRoundTrip(page);
+});
+
+test("a11y.inspector Timeline names its coordination run as one nested group in declared order at 320 pixels, with text spacing and at 200% zoom", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("A11YCOORDGROUP"),
+    "Coordination sub-group",
+  );
+  const row = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("a11y-coordination-group"),
+    "timeline.raw_activity_text": "Coordination sub-group source",
+    "timeline.activity_synopsis_text": "Coordination sub-group source",
+  });
+  await page.goto(`/?incident_id=${incidentId}`);
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  await openTimelineInspector(page, row.record_id);
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  const group = inspector.locator(
+    '[data-inspector-workflow-group="create_related"]',
+  );
+  const subGroup = group.getByRole("group", {
+    name: "Coordination",
+    exact: true,
+  });
+  // Declared order, read from the contract: every create row, and the
+  // coordination rows that seed the selected record as their source.
+  const features =
+    requireViewContract(timelineViewSchemaId).inspectorConfig.featureGroups;
+  const createKeys = features
+    .map((feature) => feature.featureGroupKey)
+    .filter((key) => key.startsWith("create_related."));
+  const coordinationKeys = features
+    .filter((feature) =>
+      feature.seedBindings.some(
+        (seed) => seed.targetInputKey === "coordination.source_record_id",
+      ),
+    )
+    .map((feature) => feature.featureGroupKey);
+  expect(createKeys.length).toBeGreaterThan(6);
+  expect(coordinationKeys).toHaveLength(4);
+  const rowKeys = (scope: Locator) =>
+    scope
+      .locator("li[data-inspector-feature]")
+      .evaluateAll((rows) =>
+        rows.map((row) => row.getAttribute("data-inspector-feature")),
+      );
+  const checkStructure = async () => {
+    // No row moves; the coordination run is one contiguous named group.
+    expect(await rowKeys(group)).toEqual(createKeys);
+    await expect(subGroup).toHaveCount(1);
+    expect(await rowKeys(subGroup)).toEqual(coordinationKeys);
+    const start = createKeys.indexOf(coordinationKeys[0] ?? "");
+    expect(createKeys.slice(start, start + coordinationKeys.length)).toEqual(
+      coordinationKeys,
+    );
+    // A row after the run is announced in the create group, not in the
+    // Coordination group.
+    const after = createKeys[start + coordinationKeys.length];
+    if (after !== undefined) {
+      await expect(
+        subGroup.getByTestId(
+          workbookInspectorFeatureActionTestId(timelineViewSchemaId, after),
+        ),
+      ).toHaveCount(0);
+      await expect(
+        group.getByTestId(
+          workbookInspectorFeatureActionTestId(timelineViewSchemaId, after),
+        ),
+      ).toHaveCount(1);
+    }
+    for (const key of coordinationKeys)
+      await expect(
+        subGroup.getByTestId(
+          workbookInspectorFeatureActionTestId(timelineViewSchemaId, key),
+        ),
+      ).toHaveAccessibleName(/.+/);
+  };
+  const expectReachable = async (width: number) => {
+    const buttons = group.getByRole("button");
+    const count = await buttons.count();
+    expect(count).toBe(createKeys.length);
+    for (let index = 0; index < count; index++) {
+      const button = buttons.nth(index);
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      if (!box) throw new Error("Create row has no layout box");
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+    }
+    const geometry = await inspector.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
+  };
+  await checkStructure();
+  await expect(
+    subGroup.getByRole("heading", { name: "Coordination", exact: true }),
+  ).toBeVisible();
+
+  const narrow = { width: 320, height: 720 };
+  await page.setViewportSize(narrow);
+  await expect(inspector).toBeVisible();
+  await checkStructure();
+  await expectReachable(narrow.width);
+  await withPresentation(
+    page,
+    {
+      textSpacing: `
+        ${dataTestIdSelector(timelineInspectorTestId())} * {
+          letter-spacing: 0.12em !important;
+          line-height: 1.5 !important;
+          word-spacing: 0.16em !important;
+        }
+        ${dataTestIdSelector(timelineInspectorTestId())} p {
+          margin-block-end: 2em !important;
+        }
+      `,
+    },
+    async () => {
+      await checkStructure();
+      await expectReachable(narrow.width);
+    },
+  );
+
+  // Enlarged text: the whole page at 200% inside a 1280 pixel viewport.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await withPresentation(page, { zoom: "200%" }, async () => {
+    await checkStructure();
+    await expectReachable(1280);
+  });
+  await expectAllInteractiveControlsNamed(page);
 });

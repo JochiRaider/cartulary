@@ -45,6 +45,9 @@ type StoredMutationPayload struct {
 	RowVersion   int64
 	ChangeSetID  *uuid.UUID
 	Row          map[string]any
+	// Anchor is the committed association of an anchored create, replayed
+	// with the original receipt (Core 01 REQ-01-713).
+	Anchor *AnchorReceipt
 }
 
 // StoredMutationResult is a closed operation-tagged union carrying source
@@ -109,6 +112,7 @@ func cloneStoredMutationPayload(stored StoredMutationPayload) StoredMutationPayl
 		stored.ChangeSetID = &value
 	}
 	stored.Row = cloneStringAnyMap(stored.Row)
+	stored.Anchor = cloneAnchorReceipt(stored.Anchor)
 	return stored
 }
 

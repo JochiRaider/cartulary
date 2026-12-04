@@ -6,6 +6,7 @@ import {
   workbookInspectorFeatureActionTestId,
 } from "@cartulary/ui-contracts";
 import {
+  listViewContracts,
   requireViewContract,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
@@ -27,14 +28,37 @@ import {
   openTimelineInspector,
 } from "./rowMutations";
 
-export const coordinationMatrix = {
-  [timelineViewSchemaId]: ["comm_log", "handoff", "status_review", "lesson"],
-  "cartulary.view.task_requests.v1": ["comm_log", "status_review", "lesson"],
-  "cartulary.view.decisions.v1": ["comm_log", "status_review"],
-  "cartulary.view.comm_log.v1": ["status_review"],
-  "cartulary.view.handoff.v1": ["status_review"],
-  "cartulary.view.status_review.v1": ["comm_log"],
-} as const;
+/**
+ * Each source surface and the coordination targets its Inspector offers, read
+ * from the generated contracts: a create command whose binding seeds the
+ * selected record into `coordination.source_record_id` (Core 01 REQ-01-674).
+ * A variant names the target surface and its `create_related.<variant>` key.
+ */
+export const coordinationMatrix: Readonly<Record<string, readonly string[]>> =
+  Object.fromEntries(
+    listViewContracts().flatMap((contract) => {
+      const variants = contract.inspectorConfig.featureGroups.flatMap(
+        (feature) =>
+          feature.routeBinding.kind === "view_row_create" &&
+          feature.seedBindings.some(
+            (seed) => seed.targetInputKey === "coordination.source_record_id",
+          )
+            ? [coordinationVariant(feature.routeBinding.targetViewSchemaId)]
+            : [],
+      );
+      return variants.length > 0 ? [[contract.viewSchemaId, variants]] : [];
+    }),
+  );
+
+function coordinationVariant(targetViewSchemaId: string | undefined) {
+  const variant = /^cartulary\.view\.([a-z_]+)\.v1$/.exec(
+    targetViewSchemaId ?? "",
+  )?.[1];
+  if (!variant)
+    throw new Error(`Unexpected coordination target ${targetViewSchemaId}`);
+  return variant;
+}
+
 export async function openCoordinationFixture(
   page: Page,
   variant = "lesson",

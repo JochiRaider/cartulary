@@ -1,4 +1,5 @@
 import type { AuthorizationRecoveryPort } from "../../shared/authorizationRecovery";
+import { createAnchoredEvidenceTransport } from "../adapters/createAnchoredEvidenceTransport";
 import { createContextualCreateTransport } from "../adapters/createContextualCreateTransport";
 import { createCoordinationCreateTransport } from "../adapters/createCoordinationCreateTransport";
 import { createEvidenceFileTransport } from "../adapters/createEvidenceFileTransport";
@@ -14,7 +15,6 @@ import { createOrdinaryCreateTransport } from "../adapters/createOrdinaryCreateT
 import { createPartyCreationTransport } from "../adapters/createPartyCreationTransport";
 import { createPartyLinkReader } from "../adapters/createPartyLinkReader";
 import { createTimelineFileLinkTransport } from "../adapters/createTimelineFileLinkTransport";
-import { createTimelineRelatedEvidenceTransport } from "../adapters/createTimelineRelatedEvidenceTransport";
 import { createWorkbookAuthoringReader } from "../adapters/createWorkbookAuthoringReader";
 import { createWorkbookBatchTransport } from "../adapters/createWorkbookBatchTransport";
 import { createWorkbookDecisionSupersessionAdapter } from "../adapters/createWorkbookDecisionSupersessionAdapter";
@@ -345,17 +345,17 @@ export function createWorkbookMutationInfrastructure({
       ),
     );
   }
-  mutationRuntime.timelineRelatedEvidence.configure(
+  mutationRuntime.anchoredEvidence.configure(
     createWorkbookAuthoringReader({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
       recheckAuthority: () => {
-        void mutationRuntime.timelineRelatedEvidence.recheckAuthority();
+        void mutationRuntime.anchoredEvidence.recheckAuthority();
       },
     }),
     currentAuthorityReader,
-    createTimelineRelatedEvidenceTransport(
+    createAnchoredEvidenceTransport(
       apiBase,
       () => mutationRuntime.recordReadScope,
     ),

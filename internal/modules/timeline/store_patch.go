@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/sourcerepository"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/valuecodec"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/versionid"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -319,31 +320,8 @@ func (s *store) applyPatchAttempt(ctx context.Context, actor authn.UserRecord, r
 		next.ReviewedByUserID = nil
 	}
 
-	if err := tx.QueryRow(ctx, `
-UPDATE timeline_events
-   SET date_entered_text = $2,
-       analyst_text = $3,
-       mitre_stage_text = $4,
-       device_object_text = $5,
-       ip_address_text = $6,
-       activity_utc_text = $7,
-       activity_local_text = $8,
-       raw_activity_text = $9,
-       activity_synopsis_text = $10,
-       data_source_text = $11,
-       activity_utc_generated = $12,
-       activity_local_generated = $13,
-       activity_time_pair_state = $14,
-       capture_state = $15,
-       row_version = $16,
-       edited_at = $17,
-       updated_by_user_id = $18,
-       reviewed_at = $19,
-       reviewed_by_user_id = $20
- WHERE record_id = $1
-RETURNING recorded_at
-`, recordID, next.DateEnteredText, next.AnalystText, next.MitreStageText, next.DeviceObjectText, next.IPAddressText, next.ActivityUTCText, next.ActivityLocalText, next.RawActivityText, next.ActivitySynopsisText, next.DataSourceText, next.ActivityUTCGenerated, next.ActivityLocalGenerated, next.ActivityTimePairState, next.CaptureState, next.RowVersion, next.EditedAt, actor.ID, next.ReviewedAt, next.ReviewedByUserID).Scan(&next.RecordedAt); err != nil {
-		return MutationResult{}, fmt.Errorf("update timeline record: %w", err)
+	if err := writePatchedRecordTx(ctx, tx, &next); err != nil {
+		return MutationResult{}, err
 	}
 
 	afterProjected := projectRecord(next, nil)
@@ -493,4 +471,37 @@ func ensureEmptyTimelineCollectionCells(row map[string]any) {
 			cells[fieldKey] = map[string]any{"value": valuecodec.Collection(policy.Ordered, nil)}
 		}
 	}
+}
+
+// writePatchedRecordTx stores a patched Timeline row and reads back its
+// recorded_at. Both the patch route and an anchored Evidence addition write
+// through it.
+func writePatchedRecordTx(ctx context.Context, tx pgx.Tx, next *sourcerepository.Snapshot) error {
+	if err := tx.QueryRow(ctx, `
+UPDATE timeline_events
+   SET date_entered_text = $2,
+       analyst_text = $3,
+       mitre_stage_text = $4,
+       device_object_text = $5,
+       ip_address_text = $6,
+       activity_utc_text = $7,
+       activity_local_text = $8,
+       raw_activity_text = $9,
+       activity_synopsis_text = $10,
+       data_source_text = $11,
+       activity_utc_generated = $12,
+       activity_local_generated = $13,
+       activity_time_pair_state = $14,
+       capture_state = $15,
+       row_version = $16,
+       edited_at = $17,
+       updated_by_user_id = $18,
+       reviewed_at = $19,
+       reviewed_by_user_id = $20
+ WHERE record_id = $1
+RETURNING recorded_at
+`, next.RecordID, next.DateEnteredText, next.AnalystText, next.MitreStageText, next.DeviceObjectText, next.IPAddressText, next.ActivityUTCText, next.ActivityLocalText, next.RawActivityText, next.ActivitySynopsisText, next.DataSourceText, next.ActivityUTCGenerated, next.ActivityLocalGenerated, next.ActivityTimePairState, next.CaptureState, next.RowVersion, next.EditedAt, next.UpdatedByUserID, next.ReviewedAt, next.ReviewedByUserID).Scan(&next.RecordedAt); err != nil {
+		return fmt.Errorf("update timeline record: %w", err)
+	}
+	return nil
 }

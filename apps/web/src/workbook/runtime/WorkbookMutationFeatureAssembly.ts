@@ -11,9 +11,9 @@ import { WorkbookCoordinationCreateOwner } from "../features/coordination/Workbo
 import { WorkbookDecisionSupersessionOwner } from "../features/coordination/WorkbookDecisionSupersessionOwner";
 import type { EntityMergeReview } from "../features/entities/entityMergeReview";
 import { WorkbookEntityMergeOwner } from "../features/entities/WorkbookEntityMergeOwner";
+import { WorkbookAnchoredEvidenceOwner } from "../features/evidence/WorkbookAnchoredEvidenceOwner";
 import { WorkbookEvidenceAttachmentOwner } from "../features/evidence/WorkbookEvidenceAttachmentOwner";
 import { WorkbookTimelineFileOwner } from "../features/evidence/WorkbookTimelineFileOwner";
-import { WorkbookTimelineRelatedEvidenceOwner } from "../features/evidence/WorkbookTimelineRelatedEvidenceOwner";
 import type { LifecycleDraft } from "../features/indicators/indicatorLifecycleModel";
 import { WorkbookIndicatorCreateOwner } from "../features/indicators/WorkbookIndicatorCreateOwner";
 import { WorkbookIndicatorLifecycleOwner } from "../features/indicators/WorkbookIndicatorLifecycleOwner";
@@ -47,7 +47,7 @@ import type { WorkbookPendingQueueRuntime } from "./workbookPendingReplayRuntime
 export type WorkbookMutationFeatures = {
   readonly evidenceAttachments: WorkbookEvidenceAttachmentOwner;
   readonly timelineFiles: WorkbookTimelineFileOwner;
-  readonly timelineRelatedEvidence: WorkbookTimelineRelatedEvidenceOwner;
+  readonly anchoredEvidence: WorkbookAnchoredEvidenceOwner;
   readonly ordinaryCreate: WorkbookOrdinaryCreateOwner;
   readonly noteAssociations: WorkbookNoteAssociationOwner;
   readonly noteCreate: WorkbookNoteCreateOwner;
@@ -158,48 +158,36 @@ export function assembleWorkbookMutationFeatures(
         );
       },
     });
-  const timelineRelatedEvidence: WorkbookTimelineRelatedEvidenceOwner =
-    new WorkbookTimelineRelatedEvidenceOwner(
+  const anchoredEvidence: WorkbookAnchoredEvidenceOwner =
+    new WorkbookAnchoredEvidenceOwner(
       host.scope.incidentId,
       host.transactionIds,
       {
-        coordinate: (recordId, signal) =>
+        coordinate: (anchor, signal) =>
           host.coordinateSourceWrites(
-            recordId,
+            anchor.recordId,
             signal,
-            "cartulary.view.timeline.v2",
+            anchor.viewSchemaId,
           ),
         accepted: (receipt, id) => {
           host.rememberClientTransaction(id);
+          host.recordReferences.markReceipt(receipt);
           history.acceptVersion(
             receipt.data.row.record_id,
             receipt.data.row.row_version,
           );
         },
-        refresh: async (views, recordIds) => {
+        refresh: async (views, records) => {
           await Promise.all([
             ...views.map((view) => host.surfaces.refreshIfMounted(view)),
-            ...recordIds.map(async (recordId) => {
-              const observation = await history.loadProjection(recordId);
-              if (observation.kind !== "accepted")
+            ...records.map(async (recordId) => {
+              const result = await history.loadProjection(recordId);
+              if (result.kind !== "accepted")
                 throw new Error("Record history refresh is incomplete.");
-              timelineRelatedEvidence.observe(
-                recordId,
-                observation.value.row_version,
-              );
+              anchoredEvidence.observe(recordId, result.value.row_version);
+              await history.refreshRecordPresentation(recordId);
             }),
           ]);
-        },
-        conflict: (checkpoint, conflict) => {
-          const draft = checkpoint.create.attempt.review.draft;
-          host.registerConflict({
-            conflict,
-            focusOrigin: "inspector",
-            sheetRef: draft.presentation.sheetRef,
-            rowLabel: "Original Timeline record",
-            surfaceLabel: "Timeline",
-            viewSchemaId: draft.source.viewSchemaId,
-          });
         },
       },
     );
@@ -497,7 +485,6 @@ export function assembleWorkbookMutationFeatures(
       !partyLinks.blocksRecord(recordId) &&
       !evidenceAttachments.blocksRecord(recordId) &&
       !timelineFiles.blocksRecord(recordId) &&
-      !timelineRelatedEvidence.blocksRecord(recordId) &&
       !host.timelineActions?.blocksRecord(recordId) &&
       !host.timelineMentionOperations?.blocksRecord(recordId),
   );
@@ -568,7 +555,7 @@ export function assembleWorkbookMutationFeatures(
   return {
     evidenceAttachments,
     timelineFiles,
-    timelineRelatedEvidence,
+    anchoredEvidence,
     ordinaryCreate,
     noteAssociations,
     noteCreate,

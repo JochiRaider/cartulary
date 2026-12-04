@@ -26,11 +26,17 @@ func TestViewSchemaDiscovery_Unit(t *testing.T) {
 			t.Fatalf("%s public create_inputs diverged from internal schema: public=%#v internal=%#v", resource.ViewSchemaID, resource.CreateInputs, internal.CreateInputs)
 		}
 		if resource.ViewSchemaID == "cartulary.view.evidence.v1" {
+			// Core 01 REQ-01-328: exactly two optional descriptors.
 			want := []CreateInputDescriptor{{
 				InputKey:        "evidence.initial_object_blob_id",
 				ValueContractID: "object_blob_id_v1",
 				Required:        false,
 				Nullable:        false,
+			}, {
+				InputKey:        "evidence.anchor_record_id",
+				ValueContractID: "same_incident_record_ref_v1",
+				Required:        false,
+				Nullable:        true,
 			}}
 			if !reflect.DeepEqual(resource.CreateInputs, want) {
 				t.Fatalf("Evidence create_inputs = %#v, want %#v", resource.CreateInputs, want)

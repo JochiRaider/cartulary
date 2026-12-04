@@ -302,6 +302,27 @@ describe("Referenced by region", () => {
     expect(region.calls.map((call) => call.cursor)).toEqual([null, null, null]);
   });
 
+  it("marks the anchor of an anchored Evidence receipt stale without reading", async () => {
+    const region = harness(subject(1));
+    fireEvent.click(region.disclosure());
+    await settle(region.calls[0], page([]));
+    act(() =>
+      region.changes.markReceipt({ data: { anchor_record_id: subject(9) } }),
+    );
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
+    act(() =>
+      region.changes.markReceipt({
+        data: {
+          anchor_record_id: subject(1),
+          link_type: "attached_evidence",
+          field_key: null,
+        },
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
+    expect(region.calls).toHaveLength(1);
+  });
+
   it("names the Show related commands that reach what the list omits", () => {
     let named = 0;
     for (const surface of listWorkbookSurfaceContracts()) {

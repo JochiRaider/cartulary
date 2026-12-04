@@ -1,6 +1,5 @@
 import {
   assessmentsViewSchemaId,
-  evidenceViewSchemaId,
   listViewContracts,
   requireViewContract,
 } from "@cartulary/view-contracts";
@@ -9,9 +8,10 @@ import { describe, expect, it, vi } from "vitest";
 import { isContextualCreateFeature } from "../features/coordination/contextualCreateModel";
 import {
   inspectorContextualCapabilities,
-  inspectorRelatedCreationOwner,
+  isAnchoredEvidenceCreateFeature,
   isCoordinationCreateFeature,
   isNoteCreateFeature,
+  relatedCreationFlow,
 } from "./inspectorCapabilityResolver";
 import { useInspectorCreateRelatedWorkflow } from "./useInspectorCreateRelatedWorkflow";
 import {
@@ -53,16 +53,14 @@ describe("useInspectorCreateRelatedWorkflow", () => {
           isContextualCreateFeature(feature) && "contextual",
           isCoordinationCreateFeature(feature) && "coordination",
           isNoteCreateFeature(feature) && "note",
-          target === evidenceViewSchemaId && "timeline_evidence",
+          isAnchoredEvidenceCreateFeature(feature) && "anchored_evidence",
           target === assessmentsViewSchemaId && "assessment",
         ].filter(Boolean);
         expect(
           matches,
           `${contract.viewSchemaId}:${feature.featureGroupKey}`,
         ).toHaveLength(1);
-        expect(
-          inspectorRelatedCreationOwner(contract.viewSchemaId, feature),
-        ).toBe(matches[0]);
+        expect(relatedCreationFlow(feature)).toBe(matches[0]);
         const capabilities = inspectorContextualCapabilities({
           config: contract.inspectorConfig,
           panelId: feature.panelId,
@@ -74,11 +72,11 @@ describe("useInspectorCreateRelatedWorkflow", () => {
       }
     }
     expect([...owners].sort()).toEqual([
+      "anchored_evidence",
       "assessment",
       "contextual",
       "coordination",
       "note",
-      "timeline_evidence",
     ]);
   });
 
@@ -108,9 +106,7 @@ describe("useInspectorCreateRelatedWorkflow", () => {
       result.current.commands.begin(undeclared);
       result.current.commands.cancel();
     });
-    expect(
-      inspectorRelatedCreationOwner(timeline.viewSchemaId, unbound),
-    ).toBeNull();
+    expect(relatedCreationFlow(unbound)).toBeNull();
     expect(result.current.snapshot.workflow).toBeNull();
     await act(settle);
     expect(fetch).not.toHaveBeenCalled();
@@ -138,8 +134,8 @@ describe("useInspectorCreateRelatedWorkflow", () => {
     // Every command a retained owner of this hook would own is claimed.
     const owned = timeline.inspectorConfig.featureGroups
       .filter((feature) =>
-        ["contextual", "coordination", "note"].includes(
-          inspectorRelatedCreationOwner(timeline.viewSchemaId, feature) ?? "",
+        ["contextual", "coordination", "note", "anchored_evidence"].includes(
+          relatedCreationFlow(feature) ?? "",
         ),
       )
       .map((feature) => feature.featureGroupKey);

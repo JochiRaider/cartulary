@@ -1084,6 +1084,29 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, fmt.Errorf("compose Evidence cleanup telemetry: %w", err)
 	}
+	// Timeline is composed first: the anchored Evidence create adds to
+	// Timeline's own collection (Core 01 REQ-01-713), and Timeline reads
+	// attached Evidence through a stateless Evidence contribution.
+	timelineBundle, err := timelineassembly.NewBundle(timelineassembly.Dependencies{
+		Postgres:            postgresHandle,
+		ConflictTokens:      workbookConflictTokens,
+		ConflictFields:      revisionRuntime.ConflictFieldResolver(),
+		Revisions:           revisionRuntime.Appender(),
+		Collaboration:       recordChanges,
+		EvidenceAttachments: evidence.NewTimelineAttachmentContribution(projectionRuntime.EvidenceMutationRows()),
+		TimelineProjection:  projectionRuntime.TimelinePorts().Writer,
+		EntityProjection:    projectionRuntime.EntityMutationRows(),
+		AssessmentRows:      projectionRuntime.AssessmentPorts().Rows,
+	})
+	if err != nil {
+		runtime.Close()
+		return nil, fmt.Errorf("compose timeline bundle: %w", err)
+	}
+	evidenceAnchors, err := workbookassembly.NewEvidenceAnchorAttacher(timelineBundle.Facade, projectionRuntime.LinkRows(), revisionRuntime.Appender())
+	if err != nil {
+		runtime.Close()
+		return nil, fmt.Errorf("compose Evidence anchors: %w", err)
+	}
 	evidenceMutationDependencies, err := workbookassembly.NewEvidenceMutationDependencies(
 		postgresHandle,
 		revisionRuntime.Appender(),
@@ -1092,6 +1115,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		projectionRuntime.EvidenceMutationRows(),
 		projectionRuntime.EvidenceAssociationEffects(),
 		recordChanges,
+		evidenceAnchors,
 	)
 	if err != nil {
 		runtime.Close()
@@ -1115,21 +1139,6 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	cleanupDispatcher := evidenceOwner.CleanupDispatcher()
 	runtime.evidenceCleanupDispatcher = cleanupDispatcher
 	runtime.ownBackground("evidence_cleanup_dispatcher", cleanupDispatcher.Close)
-	timelineBundle, err := timelineassembly.NewBundle(timelineassembly.Dependencies{
-		Postgres:            postgresHandle,
-		ConflictTokens:      workbookConflictTokens,
-		ConflictFields:      revisionRuntime.ConflictFieldResolver(),
-		Revisions:           revisionRuntime.Appender(),
-		Collaboration:       recordChanges,
-		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
-		TimelineProjection:  projectionRuntime.TimelinePorts().Writer,
-		EntityProjection:    projectionRuntime.EntityMutationRows(),
-		AssessmentRows:      projectionRuntime.AssessmentPorts().Rows,
-	})
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("compose timeline bundle: %w", err)
-	}
 	indicatorRecords := records.NewStore(postgresHandle)
 	indicatorAuth := authn.NewStore(postgresHandle)
 	indicatorOwner, err := indicators.NewApplication(indicators.ApplicationDependencies{

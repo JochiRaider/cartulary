@@ -79,6 +79,9 @@ func newEvidenceCreateProvider(owner evidence.MutationContribution) (workbook.Cr
 			if err != nil {
 				return workbook.MutationOutcome{}, err
 			}
+			if result.Anchor != nil {
+				return workbook.SuccessfulAnchoredEvidenceMutation(evidenceMutationResult(result)), nil
+			}
 			return workbook.SuccessfulRowMutation(evidenceMutationResult(result)), nil
 		},
 	)
@@ -110,6 +113,9 @@ func newEvidencePatchProvider(owner evidence.MutationContribution) (workbook.Pat
 			}
 			if err != nil {
 				return workbook.MutationOutcome{}, err
+			}
+			if result.Anchor != nil {
+				return workbook.SuccessfulAnchoredEvidenceMutation(evidenceMutationResult(result)), nil
 			}
 			return workbook.SuccessfulRowMutation(evidenceMutationResult(result)), nil
 		},
@@ -160,6 +166,9 @@ func newEvidenceConflictProvider(owner evidence.MutationContribution) (workbook.
 			}
 			if err != nil {
 				return workbook.MutationOutcome{}, err
+			}
+			if result.Anchor != nil {
+				return workbook.SuccessfulAnchoredEvidenceMutation(evidenceMutationResult(result)), nil
 			}
 			return workbook.SuccessfulRowMutation(evidenceMutationResult(result)), nil
 		},
@@ -260,6 +269,9 @@ func evidenceMutationResult(result evidence.MutationResult) workbook.MutationRes
 		status = http.StatusCreated
 	}
 	payload := map[string]any{"view_schema_id": result.ViewSchemaID, "row": result.Row}
+	if result.Anchor != nil {
+		addEvidenceAnchorMembers(payload, result.Anchor)
+	}
 	var changeSetID uuid.UUID
 	if result.ChangeSetID != nil {
 		changeSetID = *result.ChangeSetID

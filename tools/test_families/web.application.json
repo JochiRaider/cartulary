@@ -1563,6 +1563,35 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.application.regression.evidence_access_presentation_names_the_lifecycle_db03bd3bab",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [
+        "module.evidence",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/evidence/evidenceAccessPresentation.node.test.ts",
+        "titles": [
+          "evidenceAccessPresentation names the lifecycle edit that corrects an inconsistent row and no repair command"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.application.regression.importcoordinator_suite_fd42b7df92",
       "owner_id": "web.application",
       "family_id": "web.application.regression",

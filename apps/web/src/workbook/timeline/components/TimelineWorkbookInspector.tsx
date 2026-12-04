@@ -10,9 +10,9 @@ import type {
 } from "@cartulary/view-contracts";
 import { type ReactNode, type RefCallback, useContext } from "react";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
+import { AnchoredEvidenceContext } from "../../features/evidence/AnchoredEvidenceContext";
+import { AnchoredEvidenceInspectorWork } from "../../features/evidence/AnchoredEvidenceInspectorWork";
 import { TimelineFileContext } from "../../features/evidence/EvidenceAttachmentContext";
-import { TimelineRelatedEvidenceContext } from "../../features/evidence/TimelineRelatedEvidenceContext";
-import { TimelineRelatedEvidenceInspectorWork } from "../../features/evidence/TimelineRelatedEvidenceInspectorWork";
 import { useEvidenceInspectorAttention } from "../../features/evidence/useEvidenceInspectorAttention";
 import {
   type InspectorContextualCapability,
@@ -128,9 +128,7 @@ export function TimelineWorkbookInspector({
     inspectorConfig.viewSchemaId,
     currentIncidentRole ? (selectedRow?.recordId ?? null) : null,
   );
-  const relatedEvidenceOwner = useContext(
-    TimelineRelatedEvidenceContext,
-  )?.owner;
+  const relatedEvidenceOwner = useContext(AnchoredEvidenceContext)?.owner;
   const relatedEvidenceAttention = useEvidenceInspectorAttention(
     relatedEvidenceOwner
       ? {
@@ -221,17 +219,17 @@ export function TimelineWorkbookInspector({
             : null;
         const evidenceState = relatedEvidenceOwner?.getSnapshot();
         const hasEvidenceWork =
-          evidenceState?.draft?.source.recordId === subject.recordId ||
-          evidenceState?.checkpoints.some(
-            (checkpoint) =>
-              checkpoint.create.attempt.review.draft.source.recordId ===
+          evidenceState?.draft?.origin.subject.recordId === subject.recordId ||
+          evidenceState?.entries.some(
+            (entry) =>
+              entry.attempt.review.draft.origin.subject.recordId ===
               subject.recordId,
           );
         const evidenceWork =
-          relatedCreationFlow(feature) === "timeline_evidence" &&
+          relatedCreationFlow(feature) === "anchored_evidence" &&
           relatedEvidenceOwner &&
           hasEvidenceWork ? (
-            <TimelineRelatedEvidenceInspectorWork
+            <AnchoredEvidenceInspectorWork
               key={subject.recordId}
               owner={relatedEvidenceOwner}
               recordId={subject.recordId}

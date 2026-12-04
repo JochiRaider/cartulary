@@ -112,6 +112,11 @@ func cloneCreateRequest(request createRequest) createRequest {
 		value := *request.InitialObjectBlobID
 		cloned.InitialObjectBlobID = &value
 	}
+	cloned.AnchorPresent = request.AnchorPresent
+	if request.AnchorRecordID != nil {
+		value := *request.AnchorRecordID
+		cloned.AnchorRecordID = &value
+	}
 	return cloned
 }
 

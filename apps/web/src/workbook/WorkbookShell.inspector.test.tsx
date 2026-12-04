@@ -53,18 +53,17 @@ import {
   errorEnvelope,
   fullWorkbookViewRow,
   successEnvelope,
-  timelineMutationEnvelope,
   timelineRow,
   timelineRowsEnvelope,
 } from "../testing/workbookFixtureData";
 import { historyDiffFixture } from "../testing/workbookHistoryTestSupport";
+import { createAnchoredEvidenceTransport } from "./adapters/createAnchoredEvidenceTransport";
 import { createContextualCreateTransport } from "./adapters/createContextualCreateTransport";
-import { createTimelineRelatedEvidenceTransport } from "./adapters/createTimelineRelatedEvidenceTransport";
 import type { RecordHistoryItem } from "./adapters/workbookHistoryResponse";
 import { ContextualCreateContext } from "./features/coordination/ContextualCreateContext";
 import { WorkbookContextualTaskDecisionCreateOwner } from "./features/coordination/WorkbookContextualTaskDecisionCreateOwner";
-import { TimelineRelatedEvidenceContext } from "./features/evidence/TimelineRelatedEvidenceContext";
-import { WorkbookTimelineRelatedEvidenceOwner } from "./features/evidence/WorkbookTimelineRelatedEvidenceOwner";
+import { AnchoredEvidenceContext } from "./features/evidence/AnchoredEvidenceContext";
+import { WorkbookAnchoredEvidenceOwner } from "./features/evidence/WorkbookAnchoredEvidenceOwner";
 import { timelineViewSchemaId } from "./models/workbookSurfaceRegistry";
 import { createBrowserSecureTransactionIdPort } from "./mutations/secureTransactionId";
 import type { WorkbookMutationAuthority } from "./mutations/workbookMutationAuthority";
@@ -1014,7 +1013,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
     expect(screen.getByTestId(timelineInspectorTestId())).toBeTruthy();
   });
 
-  it("creates related Evidence from the Timeline inspector and links it back through the Timeline patch route", async () => {
+  it("creates anchored Evidence from the Timeline inspector in one write without a Timeline patch", async () => {
     const evidenceViewSchemaId = "cartulary.view.evidence.v1";
     const authority: WorkbookMutationAuthority = {
       actorId: "40000000-0000-4000-8000-000000000401",
@@ -1035,7 +1034,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
       1,
       {},
     );
-    const owner = new WorkbookTimelineRelatedEvidenceOwner(
+    const owner = new WorkbookAnchoredEvidenceOwner(
       authority.incidentId,
       createBrowserSecureTransactionIdPort(),
       {
@@ -1045,7 +1044,6 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
         }),
         accepted: () => {},
         refresh: async () => {},
-        conflict: () => {},
       },
     );
     owner.setAuthority(authority);
@@ -1077,7 +1075,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
         },
       },
       async () => authority,
-      createTimelineRelatedEvidenceTransport(undefined),
+      createAnchoredEvidenceTransport(undefined),
     );
     fetchMock
       .mockResolvedValueOnce(
@@ -1095,20 +1093,10 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
           view_schema_id: evidenceViewSchemaId,
           change_set_id: "30000000-0000-4000-8000-000000000001",
           row: targetRow,
+          anchor_record_id: "20000000-0000-4000-8000-000000000001",
+          link_type: "attached_evidence",
+          field_key: "timeline.attached_evidence_ids",
         }),
-      )
-      .mockResolvedValueOnce(
-        timelineMutationEnvelope(
-          timelineRow({
-            recordId: "20000000-0000-4000-8000-000000000001",
-            rowVersion: 6,
-            summary: "Create evidence source",
-            captureState: "rough",
-            evidenceCount: 1,
-            hasEvidence: true,
-          }),
-          "30000000-0000-4000-8000-000000000402",
-        ),
       )
       .mockResolvedValueOnce(
         timelineRowsEnvelope([
@@ -1124,7 +1112,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
       );
 
     const { container } = render(
-      <TimelineRelatedEvidenceContext.Provider
+      <AnchoredEvidenceContext.Provider
         value={{
           owner,
           sheetRef: { kind: "view_schema", id: timelineViewSchemaId },
@@ -1135,7 +1123,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
           currentUserId={authority.actorId}
           incidentId={authority.incidentId}
         />
-      </TimelineRelatedEvidenceContext.Provider>,
+      </AnchoredEvidenceContext.Provider>,
     );
     await waitForVisibleGridRowRecordIds(container, [
       "20000000-0000-4000-8000-000000000001",
@@ -1173,46 +1161,29 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
     );
 
     await waitFor(() =>
-      expect(owner.getSnapshot().checkpoints[0]?.links[0]?.phase).toBe(
-        "accepted",
-      ),
+      expect(owner.getSnapshot().entries[0]?.phase).toBe("accepted"),
     );
-    expect(
-      owner.getSnapshot().checkpoints[0]?.create.receipt?.data.row.record_id,
-    ).toBe("20000000-0000-4000-8000-000000000402");
+    expect(owner.getSnapshot().entries[0]?.receipt?.data).toMatchObject({
+      row: { record_id: "20000000-0000-4000-8000-000000000402" },
+      anchor_record_id: "20000000-0000-4000-8000-000000000001",
+    });
     expect(screen.getByTestId(timelineInspectorTestId())).toBeTruthy();
-    const createCallIndex = fetchMock.mock.calls.findIndex(([url]) =>
+    const createCalls = fetchMock.mock.calls.filter(([url]) =>
       String(url).endsWith(
         `/api/v1/incidents/10000000-0000-4000-8000-000000000001/views/${evidenceViewSchemaId}/rows`,
       ),
     );
+    expect(createCalls).toHaveLength(1);
+    const createCallIndex = fetchMock.mock.calls.indexOf(
+      createCalls[0] as (typeof fetchMock.mock.calls)[number],
+    );
     expect(extractTimelineJSONBody(fetchMock, createCallIndex)).toMatchObject({
       "evidence.title": "Source row evidence",
+      "evidence.anchor_record_id": "20000000-0000-4000-8000-000000000001",
     });
-    const patchCallIndex = fetchMock.mock.calls.findIndex(
-      ([url, init]) =>
-        String(url).endsWith(
-          "/api/v1/records/20000000-0000-4000-8000-000000000001",
-        ) && init?.method === "PATCH",
-    );
-    expect(extractTimelineJSONBody(fetchMock, patchCallIndex)).toMatchObject({
-      view_schema_id: timelineViewSchemaId,
-      base_row_version: 5,
-      changes: [
-        {
-          field_key: "timeline.attached_evidence_ids",
-          action_payload: {
-            kind: "collection_actions_v1",
-            actions: [
-              {
-                op: "add_record_ref",
-                linked_record_id: "20000000-0000-4000-8000-000000000402",
-              },
-            ],
-          },
-        },
-      ],
-    });
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH"),
+    ).toBe(false);
   });
 
   it("Verify history and rollback preview/action use public route contracts, preserve retained history, and render public error envelopes.", async () => {

@@ -1,68 +1,91 @@
 import {
-  evidenceViewSchemaId,
   getViewContract,
   type InspectorFeatureGroup,
-  timelineViewSchemaId,
   type ViewContract,
 } from "@cartulary/view-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateViewRowRequest } from "../../adapters/workbookProtocolTypes";
-import { inspectorRelatedCreationOwner } from "../../inspector/inspectorCapabilityResolver";
-import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
+import {
+  evidenceAnchorInputKey,
+  isAnchoredEvidenceCreateFeature,
+} from "../../inspector/inspectorCapabilityResolver";
+import type {
+  WorkbookInspectorLiveRowBinding,
+  WorkbookInspectorLiveSubject,
+} from "../../inspector/workbookInspectorSubject";
 import { workbookCreationAvailable } from "../../models/genericWorkbookModel";
 import { decodeCreateViewRowRequest } from "../../models/workbookRequestDecoders";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import { freezeWorkbookValue } from "../../utils/freezeWorkbookValue";
 
+export const evidenceAnchorInput = evidenceAnchorInputKey;
 export const metadataEvidenceStates = [
   "requested",
   "pending_receipt",
   "received",
   "quarantined",
 ] as const;
-export type TimelineRelatedEvidenceDraft = Readonly<{
+
+/** The record the created Evidence attaches to, shown by label and surface. */
+export type AnchoredEvidenceAnchor = Readonly<{
+  recordId: string;
+  viewSchemaId: string;
+  rowVersion: number;
+  label: string;
+  surfaceLabel: string;
+}>;
+export type AnchoredEvidenceDraft = Readonly<{
   id: number;
   revision: number;
   actorId: string;
   incidentId: string;
-  source: {
-    readonly recordId: string;
-    readonly viewSchemaId: string;
-    readonly rowVersion: number;
-  };
-  presentation: {
-    readonly sheetRef: SheetRef;
-    readonly label: string;
-    readonly surfaceLabel: string;
-  };
-  feature: InspectorFeatureGroup;
   target: ViewContract;
   values: Readonly<Record<string, string>>;
   labels: Readonly<Record<string, string>>;
+  /** Null once the analyst cleared it; a cleared anchor is never restored. */
+  anchor: AnchoredEvidenceAnchor | null;
+  origin: Readonly<{
+    sheetRef: SheetRef;
+    subject: WorkbookInspectorLiveSubject;
+    feature: InspectorFeatureGroup;
+  }>;
 }>;
 
-export function buildTimelineRelatedEvidenceDraft(
+/** The Evidence target an anchored command creates, or null for another command. */
+export function anchoredEvidenceTarget(
+  feature: InspectorFeatureGroup,
+): ViewContract | null {
+  return isAnchoredEvidenceCreateFeature(feature)
+    ? (getViewContract(feature.routeBinding.targetViewSchemaId ?? "") ?? null)
+    : null;
+}
+
+/** The anchored Evidence command a surface declares, if any. */
+export function anchoredEvidenceFeature(
+  viewSchemaId: string,
+): InspectorFeatureGroup | null {
+  return (
+    getViewContract(viewSchemaId)?.inspectorConfig.featureGroups.find(
+      (feature) => isAnchoredEvidenceCreateFeature(feature),
+    ) ?? null
+  );
+}
+
+export function buildAnchoredEvidenceDraft(
   id: number,
   authority: WorkbookMutationAuthority,
   subject: WorkbookInspectorLiveRowBinding,
   feature: InspectorFeatureGroup,
   sheetRef: SheetRef,
-): TimelineRelatedEvidenceDraft | null {
-  const source = getViewContract(timelineViewSchemaId),
-    target = getViewContract(evidenceViewSchemaId);
-  const declared = source?.inspectorConfig.featureGroups.find(
-    (item) =>
-      inspectorRelatedCreationOwner(timelineViewSchemaId, item) ===
-      "timeline_evidence",
-  );
+): AnchoredEvidenceDraft | null {
+  const declared = anchoredEvidenceFeature(subject.subject.viewSchemaId);
+  const target = declared ? anchoredEvidenceTarget(declared) : null;
   if (
-    subject.subject.viewSchemaId !== timelineViewSchemaId ||
-    !target ||
     !declared ||
+    !target ||
     JSON.stringify(feature) !== JSON.stringify(declared) ||
     !workbookCreationAvailable(target) ||
-    declared.routeBinding.targetViewSchemaId !== evidenceViewSchemaId ||
-    declared.seedBindings.length
+    subject.subject.rowVersion < 1
   )
     return null;
   return freezeWorkbookValue({
@@ -70,20 +93,21 @@ export function buildTimelineRelatedEvidenceDraft(
     revision: 0,
     actorId: authority.actorId,
     incidentId: authority.incidentId,
-    source: {
-      recordId: subject.subject.recordId,
-      viewSchemaId: timelineViewSchemaId,
-      rowVersion: subject.subject.rowVersion,
-    },
-    presentation: {
-      sheetRef: structuredClone(sheetRef),
-      label: subject.subject.label,
-      surfaceLabel: subject.subject.surfaceLabel,
-    },
-    feature: declared,
     target,
     values: {},
     labels: {},
+    anchor: {
+      recordId: subject.subject.recordId,
+      viewSchemaId: subject.subject.viewSchemaId,
+      rowVersion: subject.subject.rowVersion,
+      label: subject.subject.label,
+      surfaceLabel: subject.subject.surfaceLabel,
+    },
+    origin: {
+      sheetRef: structuredClone(sheetRef),
+      subject: structuredClone(subject.subject),
+      feature: declared,
+    },
   });
 }
 
@@ -128,9 +152,7 @@ function timestamp(raw: string): string | null {
     .replace(/\.\d{3}Z$/u, `${match[7] ?? ""}Z`);
 }
 
-export function prepareTimelineRelatedEvidence(
-  draft: TimelineRelatedEvidenceDraft,
-) {
+export function prepareAnchoredEvidence(draft: AnchoredEvidenceDraft) {
   const errors: Record<string, string> = {},
     values: Record<string, unknown> = {};
   let signal = false;
@@ -188,18 +210,67 @@ export function prepareTimelineRelatedEvidence(
   }
   if (!signal)
     errors.payload =
-      "Enter Evidence metadata or explicitly choose a lifecycle. Party references and Timeline context alone do not create Evidence.";
+      "Enter Evidence metadata or explicitly choose a lifecycle. Party references and the anchor alone do not create Evidence.";
   return { errors, values };
 }
 
-export function timelineRelatedEvidenceRequest(
-  draft: TimelineRelatedEvidenceDraft,
+/**
+ * The one create request. A cleared anchor is sent as an explicit null, so
+ * the server records that no relationship was requested (Core 01
+ * REQ-01-713).
+ */
+export function anchoredEvidenceRequest(
+  draft: AnchoredEvidenceDraft,
   clientTxnId: string,
 ): WorkbookProtocolCreateViewRowRequest | null {
-  const prepared = prepareTimelineRelatedEvidence(draft);
+  const prepared = prepareAnchoredEvidence(draft);
   if (Object.keys(prepared.errors).length) return null;
   return decodeCreateViewRowRequest(draft.target, {
     ...prepared.values,
+    [evidenceAnchorInput]: draft.anchor?.recordId ?? null,
     client_txn_id: clientTxnId,
   });
+}
+
+/**
+ * Whether a receipt carries exactly the anchor members the request asked
+ * for: none without an anchor; with one, the anchor itself, the
+ * `attached_evidence` link and either no field or a field of the anchor's
+ * own surface.
+ */
+export function anchoredEvidenceReceiptMatches(
+  anchor: AnchoredEvidenceAnchor | null,
+  data: object,
+): boolean {
+  if (!anchor)
+    return (
+      !("anchor_record_id" in data) &&
+      !("link_type" in data) &&
+      !("field_key" in data)
+    );
+  if (
+    !("anchor_record_id" in data) ||
+    data.anchor_record_id !== anchor.recordId ||
+    !("link_type" in data) ||
+    data.link_type !== "attached_evidence" ||
+    !("field_key" in data)
+  )
+    return false;
+  const field = data.field_key;
+  return (
+    field === null ||
+    (typeof field === "string" &&
+      getViewContract(anchor.viewSchemaId)?.fieldMap[field] !== undefined)
+  );
+}
+
+/** The field label a receipt's anchor field carries on the anchor's surface. */
+export function anchoredEvidenceFieldLabel(
+  anchor: AnchoredEvidenceAnchor,
+  data: object,
+): string | null {
+  const field = "field_key" in data ? data.field_key : null;
+  return typeof field === "string"
+    ? (getViewContract(anchor.viewSchemaId)?.fieldMap[field]?.label ?? null)
+    : null;
 }

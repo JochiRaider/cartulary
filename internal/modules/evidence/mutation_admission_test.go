@@ -97,6 +97,68 @@ func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 		}
 	})
 
+	t.Run("anchor input is exact and hashed by presence", func(t *testing.T) {
+		const omittedHash = "29e3f59295df8149b5ada9c51cdde43dcfb30469a7a5c546af274a1e1e9a4df4"
+		anchorID := uuid.MustParse("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d")
+		otherID := uuid.MustParse("00000000-0000-4000-8000-000000210202")
+		admit := func(anchor string) CreateAdmission {
+			t.Helper()
+			body := `{"client_txn_id":"txn-evidence-anchor","evidence.title":"Disk image"` + anchor + `}`
+			admission, failure := AdmitCreateJSON(strings.NewReader(body))
+			if failure != nil {
+				t.Fatalf("decode anchored create %s: %#v", body, failure)
+			}
+			return admission
+		}
+		omitted := admit("")
+		if request := omitted.requestValue(); request.AnchorPresent || request.AnchorRecordID != nil {
+			t.Fatalf("omitted anchor admitted as %#v", request)
+		}
+		if got := hex.EncodeToString(omitted.requestHash()); got != omittedHash {
+			t.Fatalf("omitted anchor changed the create hash: %s", got)
+		}
+		explicitNull := admit(`,"evidence.anchor_record_id":null`)
+		if request := explicitNull.requestValue(); !request.AnchorPresent || request.AnchorRecordID != nil {
+			t.Fatalf("explicit null anchor admitted as %#v", request)
+		}
+		anchored := admit(`,"evidence.anchor_record_id":"` + anchorID.String() + `"`)
+		if request := anchored.requestValue(); !request.AnchorPresent || request.AnchorRecordID == nil || *request.AnchorRecordID != anchorID {
+			t.Fatalf("anchor identifier admitted as %#v", request)
+		}
+		other := admit(`,"evidence.anchor_record_id":"` + otherID.String() + `"`)
+		hashes := map[string]string{}
+		for name, admission := range map[string]CreateAdmission{
+			"omitted": omitted, "null": explicitNull, "anchor": anchored, "other anchor": other,
+		} {
+			hash := hex.EncodeToString(admission.requestHash())
+			if previous, seen := hashes[hash]; seen {
+				t.Fatalf("%s and %s share request hash %s", previous, name, hash)
+			}
+			hashes[hash] = name
+		}
+		for name, value := range map[string]string{
+			"number":      `42`,
+			"object":      `{"record_id":"` + anchorID.String() + `"}`,
+			"empty":       `""`,
+			"uppercase":   `"` + strings.ToUpper(anchorID.String()) + `"`,
+			"braced":      `"{` + anchorID.String() + `}"`,
+			"urn":         `"urn:uuid:` + anchorID.String() + `"`,
+			"padded":      `" ` + anchorID.String() + ` "`,
+			"label":       `"HOST-0001"`,
+			"unhyphenate": `"` + strings.ReplaceAll(anchorID.String(), "-", "") + `"`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, failure := AdmitCreateJSON(strings.NewReader(`{"client_txn_id":"txn","evidence.title":"Disk image","evidence.anchor_record_id":` + value + `}`))
+				if failure == nil || failure.ReasonCode() != admissionInvalidValue {
+					t.Fatalf("anchor %s admitted or wrong failure: %v", value, failure)
+				}
+				if key, present := failure.Field(); !present || key != AnchorInputKey {
+					t.Fatalf("anchor failure names %q", key)
+				}
+			})
+		}
+	})
+
 	t.Run("initial blob input is closed and typed", func(t *testing.T) {
 		for name, body := range map[string]string{
 			"null":      `{"client_txn_id":"txn","evidence.title":"Disk image","evidence.initial_object_blob_id":null}`,

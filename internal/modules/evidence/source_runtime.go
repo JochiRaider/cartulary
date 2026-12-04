@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
+	evidenceprojection "github.com/JochiRaider/cartulary/internal/modules/evidence/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
@@ -45,7 +46,15 @@ func NewSourceRuntime(dependencies SourceRuntimeDependencies) (*SourceRuntime, e
 	if err != nil {
 		return nil, err
 	}
-	return &SourceRuntime{workbook: workbook, attachments: timelineAttachmentReader{projections: dependencies.Mutation.ProjectionRows}, importCreate: imports}, nil
+	return &SourceRuntime{workbook: workbook, attachments: NewTimelineAttachmentContribution(dependencies.Mutation.ProjectionRows), importCreate: imports}, nil
+}
+
+// NewTimelineAttachmentContribution serves Timeline's attached-Evidence
+// validation, projection refresh and labels over Evidence projection rows. It
+// holds no mutation state, so Timeline can be composed before the Evidence
+// owner whose anchored create calls back into Timeline.
+func NewTimelineAttachmentContribution(projections evidenceprojection.MutationRows) TimelineAttachmentContribution {
+	return timelineAttachmentReader{projections: projections}
 }
 
 func (runtime *SourceRuntime) MutationContribution() MutationContribution { return runtime.workbook }

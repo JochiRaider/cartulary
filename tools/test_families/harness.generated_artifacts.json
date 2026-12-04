@@ -241,6 +241,31 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "harness.generated_artifacts.unit.evidence_anchor_matrix_resolves_anchor_surfaces_fd0f46ba8c",
+      "owner_id": "harness.generated_artifacts",
+      "family_id": "harness.generated_artifacts.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.generated_artifacts.verification.source_contracts"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./tools/contractgen",
+        "tests": [
+          "TestEvidenceAnchorMatrixResolvesAnchorSurfaces"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "harness.generated_artifacts.unit.import_target_registry_derivation_is_determinist_50c76524f5",
       "owner_id": "harness.generated_artifacts",
       "family_id": "harness.generated_artifacts.unit",
@@ -309,6 +334,8 @@
         "tests": [
           "TestComposeInspectorConfigFromRegistry",
           "TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface",
+          "TestComposedConfigurationsOfferNoClosedCapability",
+          "TestComposedCreateRelatedCountsFollowTheMembershipTable",
           "TestInspectorOpenAPIVocabulariesMatchRegistry",
           "TestValidateComposedViewSchemaRejectsInvalidInspectorConfig",
           "TestValidateViewInspectorRegistryRules"

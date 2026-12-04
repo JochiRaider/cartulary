@@ -2,7 +2,7 @@
 
 package contractartifacts
 
-// CoordinationSourceInputKey is the create-only input that names a coordination source.
+// CoordinationSourceInputKey is the create-only input of the Core 01 REQ-01-674 matrix.
 const CoordinationSourceInputKey = "coordination.source_record_id"
 
 // CoordinationSource is one source surface of the Core 01 REQ-01-674 matrix.
@@ -19,7 +19,7 @@ var CoordinationSources = []CoordinationSource{
 	{ViewSchemaID: "cartulary.view.timeline.v2", RecordType: "timeline_event", ArtifactType: "", TargetViewSchemaIDs: []string{"cartulary.view.comm_log.v1", "cartulary.view.handoff.v1", "cartulary.view.status_review.v1", "cartulary.view.lesson.v1"}},
 	{ViewSchemaID: "cartulary.view.task_requests.v1", RecordType: "task_request", ArtifactType: "", TargetViewSchemaIDs: []string{"cartulary.view.comm_log.v1", "cartulary.view.status_review.v1", "cartulary.view.lesson.v1"}},
 	{ViewSchemaID: "cartulary.view.decisions.v1", RecordType: "decision", ArtifactType: "", TargetViewSchemaIDs: []string{"cartulary.view.comm_log.v1", "cartulary.view.status_review.v1"}},
-	{ViewSchemaID: "cartulary.view.comm_log.v1", RecordType: "artifact", ArtifactType: "comm_log", TargetViewSchemaIDs: []string{"cartulary.view.status_review.v1"}},
-	{ViewSchemaID: "cartulary.view.handoff.v1", RecordType: "artifact", ArtifactType: "handoff", TargetViewSchemaIDs: []string{"cartulary.view.status_review.v1"}},
-	{ViewSchemaID: "cartulary.view.status_review.v1", RecordType: "artifact", ArtifactType: "status_review", TargetViewSchemaIDs: []string{"cartulary.view.comm_log.v1"}},
+	{ViewSchemaID: "cartulary.view.comm_log.v1", RecordType: "artifact", ArtifactType: "comm_log", TargetViewSchemaIDs: []string{"cartulary.view.handoff.v1", "cartulary.view.status_review.v1"}},
+	{ViewSchemaID: "cartulary.view.handoff.v1", RecordType: "artifact", ArtifactType: "handoff", TargetViewSchemaIDs: []string{"cartulary.view.status_review.v1", "cartulary.view.lesson.v1"}},
+	{ViewSchemaID: "cartulary.view.status_review.v1", RecordType: "artifact", ArtifactType: "status_review", TargetViewSchemaIDs: []string{"cartulary.view.comm_log.v1", "cartulary.view.lesson.v1"}},
 }

@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:a007fa42978939e6cc72c08384d473227de58b1fcd7eef7713bb22f557198390",
+  "input_digest": "sha256:e9c01425efe838a13e07ec2d80dab212d604363a8834d09ccf4a9c69768000e1",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -422,7 +422,7 @@
     {
       "path": "contracts/view-schemas/cartulary.view.evidence.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:acfe7ca048c081a2d2a7c6c9530ef332f91272a4e79fd6d3f96d6ad5bc13f1db"
+      "hash": "sha256:ca3b5984674fdea29dc124702074825c2c77913add26680fbd9053762b361ec8"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.hosts.v1.json",
@@ -1037,7 +1037,7 @@
     {
       "path": "tools/harness/generated-artifacts/check-json-shapes.mjs",
       "role": "renderer_source",
-      "hash": "sha256:3762432cb2f1674d15940eb60010f2cd060f21c13c9676cd30dcf896890ae0fc"
+      "hash": "sha256:b438d2719d1b6ec2cb0e3d20d5d9baa50a12735c7a1cb878cd6236d739d521d5"
     },
     {
       "path": "tools/harness/generated-artifacts/contracts/index.mjs",
@@ -1417,7 +1417,7 @@
     {
       "path": "tools/test_families/harness.generated_artifacts.json",
       "role": "test_family_manifest",
-      "hash": "sha256:fa443dc241269ddbaece3f00c345a6d0a17a984a72435333300b9149815928b5"
+      "hash": "sha256:21a15715565d6acbf22ec096b77ad43ca2136d74381d00167506f98b66c7729d"
     },
     {
       "path": "tools/test_families/harness.release.json",
@@ -1462,12 +1462,12 @@
     {
       "path": "tools/test_families/module.entities.json",
       "role": "test_family_manifest",
-      "hash": "sha256:4ba7a4e0eb137d54aea6ea5c0ff3321cfb217626b158476b8388d6e7695f7f37"
+      "hash": "sha256:2b146c214dc5301a1c5cf126babc153dc7f4047ed020a5a9c17d42e5f86fc767"
     },
     {
       "path": "tools/test_families/module.evidence.json",
       "role": "test_family_manifest",
-      "hash": "sha256:bb033c532cb1633c17560352d956c9e133c706106a9f900a0f614a7996b7c693"
+      "hash": "sha256:27b2e516ee9f87a7152438959a570528b2a3348eca0a084e6a71115222224a88"
     },
     {
       "path": "tools/test_families/module.extensions.json",
@@ -1572,17 +1572,17 @@
     {
       "path": "tools/test_families/module.tasksdecisions.json",
       "role": "test_family_manifest",
-      "hash": "sha256:fa6de831ea90e02ba25b9e32f3dfba426af5beef7a3db38596b6825b7f52ab1f"
+      "hash": "sha256:30fdfe12cae2e2c56ababeb6e2373040c391a24ea460d5e4b9fcfaa5d230432d"
     },
     {
       "path": "tools/test_families/module.timeline.json",
       "role": "test_family_manifest",
-      "hash": "sha256:f3e73b87c57626f37a9f780d07a109241066555079dafc728d9f16705734c2c9"
+      "hash": "sha256:d3548272aed09e1fede18f18afd609acf9bf9b48b4cc32f49eb7b387bb1a7575"
     },
     {
       "path": "tools/test_families/module.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:a8b56555009f87ff0e2fc57520e3c7f9217dff2cb679508140d8713894500638"
+      "hash": "sha256:fe704b6713b87956713421d820dbbfc74b8fcd9ee529df41b1a28c6136dee34d"
     },
     {
       "path": "tools/test_families/package.grid_adapter.json",
@@ -1687,7 +1687,7 @@
     {
       "path": "tools/test_families/web.application.json",
       "role": "test_family_manifest",
-      "hash": "sha256:f2a852397b909a6b18955eb9c8f2f3c64a141a19ff6a0de2766b956c274fd514"
+      "hash": "sha256:bad951020160de5706386469b8fc5924d90a6039fd8c45de902ac220ea2dece1"
     },
     {
       "path": "tools/test_families/web.architecture.json",
@@ -1712,7 +1712,7 @@
     {
       "path": "tools/test_families/web.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:bc76bf7917e7359cb758a1374510e2d4501f0c8360e5508022828d844d80d488"
+      "hash": "sha256:a98314b8951913e5d462c9ec681b0d5ff516a05cf26c6d589249d794313342c2"
     },
     {
       "path": "tools/test_runner_registry.json",
@@ -1731,7 +1731,7 @@
     }
   ],
   "outputs": {
-    "tools/browser_e2e_batch_manifest.json": "sha256:b6dc41b2d67a4f9b7eebd97ad5cf038dd048403c1df711ab9e0f052f9557cc9e",
+    "tools/browser_e2e_batch_manifest.json": "sha256:48c75f37a13dd38c5695d77899e0fec03c5af5b8c65fc4f1f967401722c3f6ec",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
     "tools/task_surface_manifest.json": "sha256:bd60c3e02167d47a95b49213df3a6a75dd427062a8190656897bf39aec50640f",
     "tools/task_surface.generated.mk": "sha256:2b5c9f0f5d6af4f92bed29e4bec6c793ef8323a65dbfd08757a96360bc9ee356",

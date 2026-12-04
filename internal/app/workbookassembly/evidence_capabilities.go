@@ -201,6 +201,10 @@ func decodeStoredEvidenceResult(
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return evidence.StoredMutationResult{}, err
 	}
+	anchor, err := decodeStoredEvidenceAnchor(kind, payload)
+	if err != nil {
+		return evidence.StoredMutationResult{}, err
+	}
 	if len(payload) != 3 {
 		return evidence.StoredMutationResult{}, evidence.ErrStoredMutationKindMismatch
 	}
@@ -228,7 +232,7 @@ func decodeStoredEvidenceResult(
 	}
 	stored := evidence.StoredMutationPayload{
 		ViewSchemaID: viewSchemaID, IncidentID: incidentID, RecordID: recordID,
-		RowVersion: rowVersion, ChangeSetID: &changeSetID, Row: row,
+		RowVersion: rowVersion, ChangeSetID: &changeSetID, Row: row, Anchor: anchor,
 	}
 	if kind == evidence.StoredMutationCreate {
 		return evidence.NewStoredCreateResult(stored), nil
@@ -246,11 +250,63 @@ func encodeStoredEvidenceResult(result evidence.StoredMutationResult) (map[strin
 		*stored.ChangeSetID == uuid.Nil || stored.Row == nil {
 		return nil, evidence.ErrStoredMutationKindMismatch
 	}
-	return map[string]any{
+	encoded := map[string]any{
 		"view_schema_id": stored.ViewSchemaID,
 		"change_set_id":  stored.ChangeSetID.String(),
 		"row":            stored.Row,
-	}, nil
+	}
+	if stored.Anchor != nil {
+		if result.Kind() != evidence.StoredMutationCreate || stored.Anchor.AnchorRecordID == uuid.Nil {
+			return nil, evidence.ErrStoredMutationKindMismatch
+		}
+		addEvidenceAnchorMembers(encoded, stored.Anchor)
+	}
+	return encoded, nil
+}
+
+// addEvidenceAnchorMembers writes the anchored receipt members of Core 01
+// REQ-01-713: the committed anchor, attached_evidence and the nullable
+// field_key.
+func addEvidenceAnchorMembers(payload map[string]any, anchor *evidence.AnchorReceipt) {
+	payload["anchor_record_id"] = anchor.AnchorRecordID.String()
+	payload["link_type"] = evidenceAnchorLinkType
+	if anchor.FieldKey == nil {
+		payload["field_key"] = nil
+	} else {
+		payload["field_key"] = *anchor.FieldKey
+	}
+}
+
+const evidenceAnchorLinkType = "attached_evidence"
+
+// decodeStoredEvidenceAnchor removes and returns the anchored receipt
+// members of a stored create; a stored receipt holds all three or none.
+func decodeStoredEvidenceAnchor(kind evidence.StoredMutationKind, payload map[string]any) (*evidence.AnchorReceipt, error) {
+	_, hasAnchor := payload["anchor_record_id"]
+	_, hasLink := payload["link_type"]
+	_, hasField := payload["field_key"]
+	if !hasAnchor && !hasLink && !hasField {
+		return nil, nil
+	}
+	if kind != evidence.StoredMutationCreate || !hasAnchor || !hasLink || !hasField || payload["link_type"] != evidenceAnchorLinkType {
+		return nil, evidence.ErrStoredMutationKindMismatch
+	}
+	anchorID, err := evidencePayloadUUID(payload, "anchor_record_id")
+	if err != nil {
+		return nil, err
+	}
+	receipt := &evidence.AnchorReceipt{AnchorRecordID: anchorID}
+	switch fieldKey := payload["field_key"].(type) {
+	case nil:
+	case string:
+		receipt.FieldKey = &fieldKey
+	default:
+		return nil, evidence.ErrStoredMutationKindMismatch
+	}
+	delete(payload, "anchor_record_id")
+	delete(payload, "link_type")
+	delete(payload, "field_key")
+	return receipt, nil
 }
 
 func storedEvidenceRecordID(data []byte) (uuid.UUID, error) {
@@ -316,6 +372,7 @@ func NewEvidenceMutationDependencies(
 	projectionRows evidenceprojection.MutationRows,
 	associationEffects evidenceprojection.AssociationEffects,
 	publications collaboration.RecordChangedAppender,
+	anchors evidence.AnchorAttacher,
 ) (evidence.MutationDependencies, error) {
 	if appender == nil {
 		return evidence.MutationDependencies{}, fmt.Errorf("compose Evidence mutation dependencies: Revisions appender is required")
@@ -333,5 +390,7 @@ func NewEvidenceMutationDependencies(
 		ConflictFields:       conflictFields,
 		KeepSavedIdempotency: keepSaved,
 		Collaboration:        publications,
+		AnchorFacts:          NewEvidenceAnchorFacts(),
+		Anchors:              anchors,
 	}, nil
 }

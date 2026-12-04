@@ -181,7 +181,7 @@ describe("ordinary workbook authoring", () => {
       handoff: 1,
       status_review: 1,
       lesson: 1,
-      evidence: 1,
+      evidence: 2,
     });
   });
   it("covers the frozen fourteen-schema minimum matrix without manufactured defaults", () => {

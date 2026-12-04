@@ -37,7 +37,7 @@ export function createWorkbookMutationVersionComposition(
     noteCreate,
     ordinaryCreate,
     timelineFiles,
-    timelineRelatedEvidence,
+    anchoredEvidence,
   } = features;
 
   const acceptEntityVersion = (recordId: string, version: number) => {
@@ -67,7 +67,7 @@ export function createWorkbookMutationVersionComposition(
         if (receipt)
           contextualCreate.observe(receipt.recordId, receipt.rowVersion);
         if (receipt)
-          timelineRelatedEvidence.observe(receipt.recordId, receipt.rowVersion);
+          anchoredEvidence.observe(receipt.recordId, receipt.rowVersion);
         if (
           receipt &&
           entityViewSchemas.has(entry.attempt.subject.viewSchemaId)
@@ -118,7 +118,7 @@ export function createWorkbookMutationVersionComposition(
       ordinaryCreate.observe(recordId, version);
       coordinationCreate.observe(recordId, version);
       contextualCreate.observe(recordId, version);
-      timelineRelatedEvidence.observe(recordId, version);
+      anchoredEvidence.observe(recordId, version);
       timelineFiles.acceptVersion(recordId, version);
       history.acceptVersion(recordId, version);
       timeline.actions()?.acceptVersion(recordId, version);
@@ -132,7 +132,7 @@ export function createWorkbookMutationVersionComposition(
       timelineFiles.acceptVersion(row.record_id, row.row_version);
       evidenceAttachments.observe(row.record_id, row.row_version);
       batches.acceptPrerequisiteRow(unitId, row.record_id, row.row_version);
-      timelineRelatedEvidence.observe(row.record_id, row.row_version);
+      anchoredEvidence.observe(row.record_id, row.row_version);
       noteAssociations.observe(row.record_id, row.row_version);
       noteCreate.observe(row.record_id, row.row_version);
       ordinaryCreate.observe(row.record_id, row.row_version);

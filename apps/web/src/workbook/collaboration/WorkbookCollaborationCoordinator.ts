@@ -302,7 +302,7 @@ class WorkbookCollaborationCoordinatorRuntime {
         this.options.mutationRuntime.contextualCreate.observeSocket(
           event.message,
         );
-        this.options.mutationRuntime.timelineRelatedEvidence.observeSocket(
+        this.options.mutationRuntime.anchoredEvidence.observeSocket(
           event.message,
         );
       }
@@ -903,7 +903,7 @@ class WorkbookCollaborationCoordinatorRuntime {
   private handleRecordChanged(payload: RecordChangedPayload): void {
     this.options.mutationRuntime.recordReferences.mark(payload.record_id);
     this.options.mutationRuntime.explicitPatches.observeRecordChanged(payload);
-    this.options.mutationRuntime.timelineRelatedEvidence.observe(
+    this.options.mutationRuntime.anchoredEvidence.observe(
       payload.record_id,
       payload.row_version,
     );

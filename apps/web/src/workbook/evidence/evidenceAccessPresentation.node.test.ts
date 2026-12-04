@@ -5,6 +5,7 @@ import { classifyWorkbookOperationFailure } from "../adapters/workbookOperationE
 import { buildEvidenceLifecycleViewModel } from "../models/evidenceLifecycleViewModel";
 import {
   buildEvidenceAccessPresentation,
+  evidenceLifecycleFieldLabel,
   evidenceOperationFeedback,
 } from "./evidenceAccessPresentation";
 
@@ -213,6 +214,55 @@ describe("evidenceAccessPresentation", () => {
     ).toBe("Download requested.");
     expect(buildEvidenceAccessPresentation(lifecycle).announcement).toBe(
       "none",
+    );
+  });
+
+  it("names the lifecycle edit that corrects an inconsistent row and no repair command", () => {
+    const inconsistent = (evidence: string, blob: string | null) =>
+      buildEvidenceAccessPresentation(
+        buildEvidenceLifecycleViewModel({
+          uploadStateSource: "evidence_projection",
+          evidenceLifecycleState: evidence,
+          objectBlobUploadState: blob,
+        }),
+      );
+    const cases = [
+      [
+        "quarantined",
+        "available",
+        `edit ${evidenceLifecycleFieldLabel} to Available.`,
+      ],
+      [
+        "available",
+        "quarantined",
+        `edit ${evidenceLifecycleFieldLabel} to Quarantined.`,
+      ],
+      [
+        "released",
+        "quarantined",
+        `edit ${evidenceLifecycleFieldLabel} to Quarantined.`,
+      ],
+      ["available", null, "or attach the file again."],
+      ["released", "failed", "or attach the file again."],
+    ] as const;
+    for (const [evidence, blob, correction] of cases) {
+      const presentation = inconsistent(evidence, blob);
+      expect(presentation).toMatchObject({
+        stateKey: "inconsistent",
+        label: "Inconsistent",
+        tone: "danger",
+        canPreview: false,
+        canDownload: false,
+      });
+      expect(presentation.message).toMatch(
+        /^This evidence has inconsistent file information\. Preview and download are blocked\. To correct it, edit /u,
+      );
+      expect(presentation.message.endsWith(correction)).toBe(true);
+      expect(presentation.message).not.toMatch(/repair/iu);
+    }
+    // A consistent row names no correction.
+    expect(inconsistent("quarantined", "quarantined").message).not.toContain(
+      "To correct it",
     );
   });
 

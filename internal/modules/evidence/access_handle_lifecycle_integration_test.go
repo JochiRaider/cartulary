@@ -126,3 +126,47 @@ DELETE FROM incident_memberships
 		)
 	})
 }
+
+// TestInconsistentEvidenceAccessIsRestoredByALifecycleEdit_Integration proves
+// the server part of AC-639. Evidence persisted `quarantined` while its linked
+// Blob is `available` is inconsistent (Core 02 REQ-02-196), so preview and
+// download fail closed and issue no handle. The ordinary lifecycle edit whose
+// resulting state satisfies the bridge is the corrective action (REQ-02-196a,
+// Core 03 REQ-03-327) and restores both; no repair route takes part.
+func TestInconsistentEvidenceAccessIsRestoredByALifecycleEdit_Integration(t *testing.T) {
+	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "evidence_lifecycle-corrective-edit", TestRouteMode: appserver.TestRouteModeDisabled})
+	login, adminID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
+	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
+		"client_txn_id": "txn-evidence_lifecycle-corrective-incident",
+		"incident_key":  "evidence_lifecycle-corrective",
+		"title":         "Evidence corrective lifecycle edit",
+	})
+	incidentID := storesupport.MustUUID(t, incident["incident_id"].(string))
+	recordID := uuid.New()
+	seedEvidenceRecord(t, harness, incidentID, adminID, recordID)
+	attached := attachUploadedBlobWithMetadata(t, harness, login, incidentID, recordID, []byte("corrective body"), "corrective.txt", "text/plain", "txn-evidence_lifecycle-corrective-blob", "txn-evidence_lifecycle-corrective-attach")
+	// Persisted quarantined over an available Blob: a state no legal mutation
+	// produces, written below the route.
+	updateEvidenceLifecycle(t, harness, recordID, "quarantined")
+
+	before := countAccessHandles(t, harness, incidentID)
+	for _, endpoint := range []string{"preview-handle", "download-handle"} {
+		resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/evidence-records/"+recordID.String()+"/"+endpoint, map[string]any{}, authOptions(login)...)
+		requireEvidenceAccessUnavailableReason(t, resp, "evidence_quarantined")
+	}
+	if got := countAccessHandles(t, harness, incidentID); got != before {
+		t.Fatalf("inconsistent Evidence issued a handle: got %d want %d", got, before)
+	}
+
+	// The direct write leaves the row version, so the attach result's version
+	// is current.
+	requireHTTPWorkbookPatch(t, harness, login, recordID, map[string]any{
+		"view_schema_id":   "cartulary.view.evidence.v1",
+		"base_row_version": int(attached["row"].(map[string]any)["row_version"].(float64)),
+		"client_txn_id":    "txn-evidence_lifecycle-corrective-edit",
+		"changes":          []map[string]any{{"field_key": "evidence.lifecycle_state", "value": "available"}},
+	})
+	for _, endpoint := range []string{"preview-handle", "download-handle"} {
+		issueEvidenceHandle(t, harness, login, recordID, endpoint)
+	}
+}

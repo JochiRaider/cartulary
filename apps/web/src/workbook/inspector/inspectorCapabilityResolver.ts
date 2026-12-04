@@ -1,11 +1,9 @@
 import {
   assessmentsViewSchemaId,
-  evidenceViewSchemaId,
   getViewContract,
   type InspectorConfig,
   type InspectorFeatureGroup,
   type InspectorRouteBindingOwner,
-  timelineViewSchemaId,
 } from "@cartulary/view-contracts";
 import {
   admitCanonicalInspectorFeature,
@@ -18,11 +16,14 @@ export type RelatedCreationOwner =
   | "contextual"
   | "coordination"
   | "note"
-  | "timeline_evidence"
+  | "anchored_evidence"
   | "assessment";
 
 /** The create-only input that names a coordination artifact's source record. */
 export const coordinationSourceInputKey = "coordination.source_record_id";
+
+/** The create-only input that names an Evidence create's anchor record. */
+export const evidenceAnchorInputKey = "evidence.anchor_record_id";
 
 /**
  * Target surfaces whose creation has a dedicated authoring owner rather than
@@ -30,7 +31,6 @@ export const coordinationSourceInputKey = "coordination.source_record_id";
  */
 const authoringOwnerByTarget: Readonly<Record<string, RelatedCreationOwner>> = {
   [assessmentsViewSchemaId]: "assessment",
-  [evidenceViewSchemaId]: "timeline_evidence",
 };
 
 /** A record-linked Note command: the Note route owns the whole creation. */
@@ -50,26 +50,46 @@ export function isNoteCreateFeature(feature: InspectorFeatureGroup): boolean {
 export function isCoordinationCreateFeature(
   feature: InspectorFeatureGroup,
 ): boolean {
+  return seedsSelectedRecordInto(feature, coordinationSourceInputKey);
+}
+
+/**
+ * An anchored Evidence command: its target declares the anchor input, and the
+ * binding seeds it from the selected record and nothing else (Core 01
+ * REQ-01-713).
+ */
+export function isAnchoredEvidenceCreateFeature(
+  feature: InspectorFeatureGroup,
+): boolean {
+  return seedsSelectedRecordInto(feature, evidenceAnchorInputKey);
+}
+
+/** A row-create binding whose only seed puts the selected record in one target input. */
+function seedsSelectedRecordInto(
+  feature: InspectorFeatureGroup,
+  inputKey: string,
+): boolean {
   const route = feature.routeBinding;
   const seed = feature.seedBindings[0];
   return (
     route.kind === "view_row_create" &&
     route.owner === "view_row_create_route" &&
     (getViewContract(route.targetViewSchemaId ?? "")?.createInputs.some(
-      (input) => input.inputKey === coordinationSourceInputKey,
+      (input) => input.inputKey === inputKey,
     ) ??
       false) &&
     feature.seedBindings.length === 1 &&
-    seed?.targetInputKey === coordinationSourceInputKey &&
+    seed?.targetInputKey === inputKey &&
     seed.source.kind === "selected_record_id"
   );
 }
 
 /**
  * The one owner of a creation command, selected from typed facts in a fixed
- * order: the Note route, a coordination target, a target with a dedicated
- * authoring owner, then the contextual form. Which surfaces offer a command
- * is registry membership; a feature key never selects an owner.
+ * order: the Note route, a coordination target, an anchored Evidence target,
+ * a target with a dedicated authoring owner, then the contextual form. Which
+ * surfaces offer a command is registry membership; a feature key never
+ * selects an owner.
  */
 export function relatedCreationFlow(
   feature: InspectorFeatureGroup,
@@ -84,20 +104,8 @@ export function relatedCreationFlow(
   )
     return null;
   if (isCoordinationCreateFeature(feature)) return "coordination";
+  if (isAnchoredEvidenceCreateFeature(feature)) return "anchored_evidence";
   return authoringOwnerByTarget[route.targetViewSchemaId] ?? "contextual";
-}
-
-/** A route alone never grants a generic mutation lifetime. */
-export function inspectorRelatedCreationOwner(
-  viewSchemaId: string,
-  feature: InspectorFeatureGroup,
-): RelatedCreationOwner | null {
-  const flow = relatedCreationFlow(feature);
-  // The Timeline Evidence owner links the new Evidence to the selected
-  // Timeline event, so it alone is bound to its source surface.
-  return flow === "timeline_evidence" && viewSchemaId !== timelineViewSchemaId
-    ? null
-    : flow;
 }
 
 export type InspectorContextualCapability =
@@ -296,7 +304,7 @@ function contextualCapability(
   if (
     featureGroup.routeBinding.kind === "view_row_create" &&
     featureGroup.routeBinding.owner === "view_row_create_route" &&
-    inspectorRelatedCreationOwner(viewSchemaId, featureGroup) !== null
+    relatedCreationFlow(featureGroup) !== null
   ) {
     return { featureGroup, kind: "create_related", semanticKey };
   }

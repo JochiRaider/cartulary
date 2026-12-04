@@ -127,6 +127,8 @@ func validateContractInput(familyDir, relativePath string, value any) error {
 		return validateCollaborationContractInput(relativePath, value)
 	case "artifacts":
 		return validateArtifactContractInput(relativePath, value)
+	case "evidence":
+		return validateEvidenceContractInput(relativePath, value)
 	case "tasksdecisions":
 		return validateTasksDecisionsContractInput(relativePath, value)
 	case "database-migrations":
@@ -151,6 +153,9 @@ func validateContractFamily(root, familyDir string) error {
 	}
 	if familyDir == "artifacts" {
 		return validateArtifactSourceCatalogFamily(root)
+	}
+	if familyDir == "evidence" {
+		return validateEvidenceContractFamily(root)
 	}
 	if familyDir == "tasksdecisions" {
 		return validateTasksDecisionsSourceCatalogFamily(root)

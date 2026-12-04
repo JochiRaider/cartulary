@@ -3,8 +3,8 @@ import { ContextualCreateContext } from "../features/coordination/ContextualCrea
 import { ContextualCreateForm } from "../features/coordination/ContextualCreateForm";
 import { CoordinationCreateContext } from "../features/coordination/CoordinationCreateContext";
 import { CoordinationCreateForm } from "../features/coordination/CoordinationCreateForm";
-import { TimelineRelatedEvidenceContext } from "../features/evidence/TimelineRelatedEvidenceContext";
-import { TimelineRelatedEvidenceForm } from "../features/evidence/TimelineRelatedEvidenceForm";
+import { AnchoredEvidenceContext } from "../features/evidence/AnchoredEvidenceContext";
+import { AnchoredEvidenceForm } from "../features/evidence/AnchoredEvidenceForm";
 import { NoteCreateContext } from "../features/notes/NoteCreateContext";
 import { NoteCreateForm } from "../features/notes/NoteCreateForm";
 import { relatedCreationFlow } from "./inspectorCapabilityResolver";
@@ -18,7 +18,7 @@ export function InspectorCreateRelatedWorkflow({
   const note = useContext(NoteCreateContext);
   const coordination = useContext(CoordinationCreateContext);
   const context = useContext(ContextualCreateContext);
-  const evidence = useContext(TimelineRelatedEvidenceContext);
+  const evidence = useContext(AnchoredEvidenceContext);
   const flow = relatedCreationFlow(state.featureGroup);
   if (flow === "coordination")
     return coordination ? (
@@ -36,9 +36,9 @@ export function InspectorCreateRelatedWorkflow({
         onSubmit={() => void note.owner.submit(state.workflowId)}
       />
     ) : null;
-  if (flow === "timeline_evidence")
+  if (flow === "anchored_evidence")
     return evidence ? (
-      <TimelineRelatedEvidenceForm
+      <AnchoredEvidenceForm
         owner={evidence.owner}
         attachment={state.workflowId}
         onSubmit={() => void evidence.owner.submit(state.workflowId)}

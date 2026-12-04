@@ -307,6 +307,310 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.evidence.browser.anchored_evidence_accepted_creation_refreshes_fa_e38d5d2afd",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_read_only_refresh"
+        ],
+        "titles": [
+          "Anchored Evidence accepted creation refreshes failed projections through reads only"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.browser.anchored_evidence_clear_creates_unanchored_evide_8aee68c428",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_clear_unanchored"
+        ],
+        "titles": [
+          "Anchored Evidence Clear creates unanchored Evidence in one write and keeps the record selected"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.browser.anchored_evidence_from_hosts_creates_and_links_i_f82f027289",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_host_one_write"
+        ],
+        "titles": [
+          "Anchored Evidence from Hosts creates and links in one write and keeps the anchor selected"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.browser.anchored_evidence_from_identities_creates_and_li_03d2352897",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.entities",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_identity_one_write"
+        ],
+        "titles": [
+          "Anchored Evidence from Identities creates and links in one write and keeps the anchor selected"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.browser.anchored_evidence_from_task_requests_creates_and_4b6ceb43f1",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.tasksdecisions",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_task_request_one_write"
+        ],
+        "titles": [
+          "Anchored Evidence from Task Requests creates and links in one write and keeps the anchor selected"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.browser.anchored_evidence_from_timeline_creates_and_link_7425039da9",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_timeline_one_write"
+        ],
+        "titles": [
+          "Anchored Evidence from Timeline creates and links in one write and keeps the anchor selected"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.browser.anchored_evidence_lost_creation_response_replays_4ff183dbea",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_exact_replay"
+        ],
+        "titles": [
+          "Anchored Evidence lost creation response replays exactly and links once"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.browser.anchored_evidence_role_loss_at_the_write_leaves_8a5027da19",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_role_loss"
+        ],
+        "titles": [
+          "Anchored Evidence role loss at the write leaves no Evidence or link and keeps the metadata"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.evidence.browser.contextual_creation_discard",
       "owner_id": "module.evidence",
       "family_id": "module.evidence.browser",
@@ -811,6 +1115,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.evidence.browser.inconsistent_evidence_names_the_lifecycle_edit_t_3988185cd6",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/seeded-related-create.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_inconsistent_evidence_corrective_edit"
+        ],
+        "titles": [
+          "Inconsistent Evidence names the Lifecycle edit that corrects it and offers no repair command"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.evidence.browser.linked_authority_fence_1ac7e5b680",
       "owner_id": "module.evidence",
       "family_id": "module.evidence.browser",
@@ -1135,120 +1476,6 @@
         ],
         "titles": [
           "reviews linked text Evidence from Timeline with Space and fresh explicit actions"
-        ]
-      },
-      "evidence_class": "browser",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "browser_ordinary",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "browser_stack",
-      "aggregate_placement": "full",
-      "service_dependencies": [
-        "object_store",
-        "postgres"
-      ],
-      "browser_state_scope": "test_owned",
-      "postgres_isolation": "exclusive"
-    },
-    {
-      "row_id": "module.evidence.browser.timeline_related_creation_replay",
-      "owner_id": "module.evidence",
-      "family_id": "module.evidence.browser",
-      "collaborator_ids": [
-        "harness.browser",
-        "module.timeline",
-        "web.workbook"
-      ],
-      "verification_ids": [
-        "module.evidence.verification.behavior_contract"
-      ],
-      "runner": "playwright",
-      "selector": {
-        "file": "apps/web/e2e/timeline-related-evidence.spec.ts",
-        "project_id": "chromium",
-        "stage": "webserver_backed",
-        "scenario_ids": [
-          "scenario_3836486f9131"
-        ],
-        "titles": [
-          "Timeline Evidence lost creation response replays exactly and recovers the original record"
-        ]
-      },
-      "evidence_class": "browser",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "browser_ordinary",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "browser_stack",
-      "aggregate_placement": "full",
-      "service_dependencies": [
-        "object_store",
-        "postgres"
-      ],
-      "browser_state_scope": "test_owned",
-      "postgres_isolation": "exclusive"
-    },
-    {
-      "row_id": "module.evidence.browser.timeline_related_partial_creation",
-      "owner_id": "module.evidence",
-      "family_id": "module.evidence.browser",
-      "collaborator_ids": [
-        "harness.browser",
-        "module.timeline",
-        "web.workbook"
-      ],
-      "verification_ids": [
-        "module.evidence.verification.behavior_contract"
-      ],
-      "runner": "playwright",
-      "selector": {
-        "file": "apps/web/e2e/timeline-related-evidence.spec.ts",
-        "project_id": "chromium",
-        "stage": "webserver_backed",
-        "scenario_ids": [
-          "scenario_1da3e5c4805c"
-        ],
-        "titles": [
-          "Timeline Evidence creation survives a real collection conflict and links only the retained Evidence after review"
-        ]
-      },
-      "evidence_class": "browser",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "browser_ordinary",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "browser_stack",
-      "aggregate_placement": "full",
-      "service_dependencies": [
-        "object_store",
-        "postgres"
-      ],
-      "browser_state_scope": "test_owned",
-      "postgres_isolation": "exclusive"
-    },
-    {
-      "row_id": "module.evidence.browser.timeline_related_role_loss",
-      "owner_id": "module.evidence",
-      "family_id": "module.evidence.browser",
-      "collaborator_ids": [
-        "harness.browser",
-        "module.timeline",
-        "web.workbook"
-      ],
-      "verification_ids": [
-        "module.evidence.verification.behavior_contract"
-      ],
-      "runner": "playwright",
-      "selector": {
-        "file": "apps/web/e2e/timeline-related-evidence.spec.ts",
-        "project_id": "chromium",
-        "stage": "webserver_backed",
-        "scenario_ids": [
-          "scenario_9ba6d3e6be57"
-        ],
-        "titles": [
-          "Timeline Evidence rechecks a real role loss between commits and preserves the accepted record"
         ]
       },
       "evidence_class": "browser",
@@ -2324,6 +2551,34 @@
         "package": "./internal/modules/evidence",
         "tests": [
           "TestExpiredSlotReplay_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.evidence.integration.inconsistent_evidence_fails_closed_on_preview_an_964316504c",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/evidence",
+        "tests": [
+          "TestInconsistentEvidenceAccessIsRestoredByALifecycleEdit_Integration"
         ]
       },
       "evidence_class": "integration",

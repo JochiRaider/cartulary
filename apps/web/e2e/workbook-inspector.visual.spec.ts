@@ -22,7 +22,10 @@ import {
   workbookShellReadyTestId,
   workbookShellSlotTestId,
 } from "@cartulary/ui-contracts";
-import { timelineViewSchemaId } from "@cartulary/view-contracts";
+import {
+  requireViewContract,
+  timelineViewSchemaId,
+} from "@cartulary/view-contracts";
 import { expect } from "./fixtures";
 import { openIncidentAsTrackedUserReady } from "./support/collaboration/replay";
 import {
@@ -261,7 +264,14 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
   const workflowActions = workflowPanel.locator(
     'button[data-route-kind="view_row_create"], button[data-feature-group-key="create_related.note"]',
   );
-  await expect(workflowActions).toHaveCount(8);
+  // Every create row Timeline declares, read from the contract.
+  await expect(workflowActions).toHaveCount(
+    requireViewContract(
+      timelineViewSchemaId,
+    ).inspectorConfig.featureGroups.filter((feature) =>
+      feature.featureGroupKey.startsWith("create_related."),
+    ).length,
+  );
   for (const action of await workflowActions.all()) {
     await action.scrollIntoViewIfNeeded();
     await expect(action).toBeVisible();

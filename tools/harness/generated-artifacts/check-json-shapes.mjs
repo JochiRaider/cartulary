@@ -1198,6 +1198,7 @@ export function validateContractFamilyRegistryShape(file) {
     "cryptography",
     "jobs",
     "indicators",
+    "evidence",
   ];
   if (activeIDsByOrder.filter(Boolean).join("\n") !== expectedActiveIDs.join("\n")) {
     throw new Error(

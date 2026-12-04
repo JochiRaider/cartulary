@@ -30,6 +30,8 @@ type mutationFacade struct {
 	keepSaved         conflicttokens.IdempotencyPort
 	collaboration     collaboration.RecordChangedAppender
 	mutations         evidenceSourceMutationKernel
+	anchorFacts       AnchorFacts
+	anchors           AnchorAttacher
 }
 
 type createRequest struct {
@@ -37,6 +39,10 @@ type createRequest struct {
 	ClientTxnID         string
 	Values              map[string]FieldValue
 	InitialObjectBlobID *uuid.UUID
+	// AnchorPresent records that the request supplied the anchor input;
+	// AnchorRecordID is nil when it supplied explicit null.
+	AnchorPresent  bool
+	AnchorRecordID *uuid.UUID
 }
 
 type patchRequest struct {
@@ -88,6 +94,8 @@ type MutationResult struct {
 	RowVersion       int64
 	ViewSchemaID     string
 	ChangedFieldKeys []string
+	// Anchor is the committed association of an anchored create, or nil.
+	Anchor *AnchorReceipt
 }
 
 type RowVersionConflictError struct {
@@ -160,5 +168,7 @@ func newMutationFacade(
 		keepSaved:         dependencies.KeepSavedIdempotency,
 		collaboration:     dependencies.Collaboration,
 		mutations:         sourceMutations.mutations,
+		anchorFacts:       dependencies.AnchorFacts,
+		anchors:           dependencies.Anchors,
 	}, nil
 }

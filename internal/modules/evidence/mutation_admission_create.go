@@ -69,6 +69,22 @@ func AdmitCreateJSON(reader io.Reader) (CreateAdmission, *AdmissionFailure) {
 		}
 		request.InitialObjectBlobID = &blobID
 	}
+	if rawAnchor, present := raw[AnchorInputKey]; present {
+		request.AnchorPresent = true
+		if string(rawAnchor) != "null" {
+			var value string
+			if json.Unmarshal(rawAnchor, &value) != nil {
+				return CreateAdmission{}, newAdmissionFailure(AnchorInputKey, admissionInvalidValue)
+			}
+			// One exact stable record identifier: no trimming, case folding
+			// or label resolution.
+			anchorID, parseErr := uuid.Parse(value)
+			if parseErr != nil || anchorID.String() != value {
+				return CreateAdmission{}, newAdmissionFailure(AnchorInputKey, admissionInvalidValue)
+			}
+			request.AnchorRecordID = &anchorID
+		}
+	}
 	hash := createAdmissionHash(request)
 	return CreateAdmission{request: cloneCreateRequest(request), hash: hash, admitted: true}, nil
 }
@@ -86,6 +102,14 @@ func createAdmissionHash(request createRequest) [sha256.Size]byte {
 	inputs := map[string]any{}
 	if request.InitialObjectBlobID != nil {
 		inputs["evidence.initial_object_blob_id"] = request.InitialObjectBlobID.String()
+	}
+	// Omission, explicit null and an identifier hash differently; a request
+	// that omits the anchor keeps its previous hash (Core 01 REQ-01-713).
+	if request.AnchorPresent {
+		inputs[AnchorInputKey] = nil
+		if request.AnchorRecordID != nil {
+			inputs[AnchorInputKey] = request.AnchorRecordID.String()
+		}
 	}
 	return sha256.Sum256(canonicalHashBytes(map[string]any{
 		"view_schema_id": ViewSchemaID, "values": values,

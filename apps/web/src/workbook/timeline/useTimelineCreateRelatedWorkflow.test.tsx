@@ -3,13 +3,13 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../../testing/fetchMockTestSupport";
 import { fullWorkbookViewRow } from "../../testing/workbookFixtureData";
-import { createTimelineRelatedEvidenceTransport } from "../adapters/createTimelineRelatedEvidenceTransport";
-import { TimelineRelatedEvidenceContext } from "../features/evidence/TimelineRelatedEvidenceContext";
+import { createAnchoredEvidenceTransport } from "../adapters/createAnchoredEvidenceTransport";
+import { AnchoredEvidenceContext } from "../features/evidence/AnchoredEvidenceContext";
 import type {
-  RelatedEvidenceOutcome,
-  RelatedEvidenceTransport,
-} from "../features/evidence/timelineRelatedEvidenceOperation";
-import { WorkbookTimelineRelatedEvidenceOwner } from "../features/evidence/WorkbookTimelineRelatedEvidenceOwner";
+  AnchoredEvidenceOutcome,
+  AnchoredEvidenceTransport,
+} from "../features/evidence/anchoredEvidenceOperation";
+import { WorkbookAnchoredEvidenceOwner } from "../features/evidence/WorkbookAnchoredEvidenceOwner";
 import {
   evidenceViewSchemaId,
   timelineViewSchemaId,
@@ -24,11 +24,11 @@ const createEvidence = timeline.inspectorConfig.featureGroups.find(
 );
 
 describe("useTimelineCreateRelatedWorkflow", () => {
-  it("retains accepted Evidence after navigation and refuses to replace its original unsent draft", async () => {
+  it("retains accepted anchored Evidence after navigation and refuses to replace its original unsent draft", async () => {
     if (!createEvidence) throw new Error("Missing feature");
     const originalRow = committedRow("record-1", 5),
       nextRow = committedRow("record-2", 7);
-    const pending = deferred<RelatedEvidenceOutcome>();
+    const pending = deferred<AnchoredEvidenceOutcome>();
     const authority = {
       actorId: "actor",
       incidentId: "incident",
@@ -36,7 +36,7 @@ describe("useTimelineCreateRelatedWorkflow", () => {
       closed: false,
       sessionIdentity: "session",
     };
-    const owner = new WorkbookTimelineRelatedEvidenceOwner(
+    const owner = new WorkbookAnchoredEvidenceOwner(
       "incident",
       { create: () => "create-key" },
       {
@@ -46,13 +46,12 @@ describe("useTimelineCreateRelatedWorkflow", () => {
         }),
         accepted: vi.fn(),
         refresh: async () => {},
-        conflict: vi.fn(),
       },
     );
     owner.setAuthority(authority);
     const transport = {
-      ...createTimelineRelatedEvidenceTransport(undefined),
-      send: vi.fn<RelatedEvidenceTransport["send"]>(() => pending.promise),
+      ...createAnchoredEvidenceTransport(undefined),
+      send: vi.fn<AnchoredEvidenceTransport["send"]>(() => pending.promise),
     };
     owner.configure(
       {
@@ -91,14 +90,14 @@ describe("useTimelineCreateRelatedWorkflow", () => {
       {
         initialProps: { selectedRow: originalRow },
         wrapper: ({ children }) => (
-          <TimelineRelatedEvidenceContext.Provider
+          <AnchoredEvidenceContext.Provider
             value={{
               owner,
               sheetRef: { kind: "view_schema", id: timelineViewSchemaId },
             }}
           >
             {children}
-          </TimelineRelatedEvidenceContext.Provider>
+          </AnchoredEvidenceContext.Provider>
         ),
       },
     );
@@ -119,8 +118,9 @@ describe("useTimelineCreateRelatedWorkflow", () => {
     );
     act(() => owner.resume(token));
     await act(async () => {
-      expect(await owner.review()).toBe(true);
+      await owner.review();
     });
+    expect(owner.getSnapshot().needsReview).toBe(false);
     let completion: Promise<void> | undefined;
     await act(async () => {
       completion = owner.submit(token);
@@ -128,7 +128,7 @@ describe("useTimelineCreateRelatedWorkflow", () => {
     await waitFor(() => expect(transport.send).toHaveBeenCalledOnce());
     rerender({ selectedRow: nextRow });
     act(() => result.current.beginWorkflow(createEvidence));
-    expect(owner.getSnapshot().draft?.source.recordId).toBe("record-1");
+    expect(owner.getSnapshot().draft?.anchor?.recordId).toBe("record-1");
     expect(owner.getSnapshot().draft?.values["evidence.title"]).toBe(
       "Retained metadata",
     );
@@ -141,15 +141,18 @@ describe("useTimelineCreateRelatedWorkflow", () => {
             change_set_id: "change-create",
             view_schema_id: evidenceViewSchemaId,
             row: fullWorkbookViewRow(evidence, "evidence-1", 1, {}),
+            anchor_record_id: "record-1",
+            link_type: "attached_evidence",
+            field_key: "timeline.attached_evidence_ids",
           },
         },
       });
       await completion;
     });
-    expect(
-      owner.getSnapshot().checkpoints[0]?.create.receipt?.data.row.record_id,
-    ).toBe("evidence-1");
-    expect(owner.getSnapshot().checkpoints[0]?.links).toEqual([]);
+    expect(owner.getSnapshot().entries[0]?.receipt?.data.row.record_id).toBe(
+      "evidence-1",
+    );
+    expect(transport.send).toHaveBeenCalledOnce();
     expect(result.current.workflow).toBeNull();
   });
 });

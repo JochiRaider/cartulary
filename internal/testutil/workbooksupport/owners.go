@@ -47,6 +47,26 @@ func NewEvidenceSourceRuntime(
 	keepSaved conflicttokens.IdempotencyPort,
 	projectionRuntime *projectionassembly.Runtime,
 ) *evidence.SourceRuntime {
+	// The anchored create calls Timeline's collection addition; tests compose
+	// a Timeline facade of their own over the same database for it.
+	timelineBundle, err := timelineassembly.NewBundle(timelineassembly.Dependencies{
+		Postgres:            pool,
+		ConflictTokens:      conflictTokens,
+		ConflictFields:      conflictFields,
+		Revisions:           appender,
+		Collaboration:       intents,
+		EvidenceAttachments: evidence.NewTimelineAttachmentContribution(projectionRuntime.EvidenceMutationRows()),
+		TimelineProjection:  projectionRuntime.TimelinePorts().Writer,
+		EntityProjection:    projectionRuntime.EntityMutationRows(),
+		AssessmentRows:      projectionRuntime.AssessmentPorts().Rows,
+	})
+	if err != nil {
+		panic(err)
+	}
+	anchors, err := workbookassembly.NewEvidenceAnchorAttacher(timelineBundle.Facade, projectionRuntime.LinkRows(), appender)
+	if err != nil {
+		panic(err)
+	}
 	mutationDependencies, err := workbookassembly.NewEvidenceMutationDependencies(
 		pool,
 		appender,
@@ -55,6 +75,7 @@ func NewEvidenceSourceRuntime(
 		projectionRuntime.EvidenceMutationRows(),
 		projectionRuntime.EvidenceAssociationEffects(),
 		intents,
+		anchors,
 	)
 	if err != nil {
 		panic(err)

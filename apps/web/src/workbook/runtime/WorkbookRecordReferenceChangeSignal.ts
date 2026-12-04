@@ -26,10 +26,13 @@ export class WorkbookRecordReferenceChangeSignal
     for (const listener of [...(this.watchers.get(recordId) ?? [])]) listener();
   }
 
-  /** An accepted create whose receipt names a source record. */
+  /** An accepted create whose receipt names a source or anchor record. */
   markReceipt(receipt: { readonly data: object }): void {
-    const source =
-      "source_record_id" in receipt.data ? receipt.data.source_record_id : null;
-    if (typeof source === "string") this.mark(source);
+    const data = receipt.data;
+    for (const counterpart of [
+      "source_record_id" in data ? data.source_record_id : null,
+      "anchor_record_id" in data ? data.anchor_record_id : null,
+    ])
+      if (typeof counterpart === "string") this.mark(counterpart);
   }
 }

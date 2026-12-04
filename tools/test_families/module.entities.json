@@ -846,6 +846,37 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.entities.integration.stub_and_canonical_hosts_and_identities_give_ide_2fccf0099b",
+      "owner_id": "module.entities",
+      "family_id": "module.entities.integration",
+      "collaborator_ids": [
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "module.entities.verification.behavior_contract",
+        "module.entities.verification.incident_portability"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/entities",
+        "tests": [
+          "TestStubAndCanonicalEntitiesBehaveAlike_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.entities.integration.the_explicit_merge_route_repoints_live_fan_out_p_0ec76e8044",
       "owner_id": "module.entities",
       "family_id": "module.entities.integration",

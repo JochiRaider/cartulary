@@ -48,6 +48,11 @@ type MutationDependencies struct {
 	ConflictFields       conflicttokens.FieldResolver
 	KeepSavedIdempotency conflicttokens.IdempotencyPort
 	Collaboration        collaboration.RecordChangedAppender
+	// AnchorFacts and Anchors serve the create-only anchor (Core 01
+	// REQ-01-713): merged-record facts for its validation and the owner
+	// writes of its one relationship.
+	AnchorFacts AnchorFacts
+	Anchors     AnchorAttacher
 }
 
 func (dependencies MutationDependencies) validate() error {
@@ -65,6 +70,8 @@ func (dependencies MutationDependencies) validate() error {
 		{name: "Conflict fields", value: dependencies.ConflictFields},
 		{name: "Keep-saved idempotency", value: dependencies.KeepSavedIdempotency},
 		{name: "Collaboration publication", value: dependencies.Collaboration},
+		{name: "Anchor facts", value: dependencies.AnchorFacts},
+		{name: "Anchor attachments", value: dependencies.Anchors},
 	}
 	for _, dependency := range required {
 		if isNilCapability(dependency.value) {

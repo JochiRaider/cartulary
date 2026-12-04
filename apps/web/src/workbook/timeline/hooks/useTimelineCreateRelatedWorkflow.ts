@@ -2,7 +2,7 @@ import type { InspectorFeatureGroup } from "@cartulary/view-contracts";
 import { useCallback, useRef } from "react";
 import { useContextualCreateAttachment } from "../../features/coordination/useContextualCreateAttachment";
 import { useCoordinationCreateAttachment } from "../../features/coordination/useCoordinationCreateAttachment";
-import { useTimelineRelatedEvidenceAttachment } from "../../features/evidence/useTimelineRelatedEvidenceAttachment";
+import { useAnchoredEvidenceAttachment } from "../../features/evidence/useAnchoredEvidenceAttachment";
 import { useNoteCreateAttachment } from "../../features/notes/useNoteCreateAttachment";
 import {
   type WorkbookInspectorFeedback,
@@ -42,7 +42,7 @@ export function useTimelineCreateRelatedWorkflow(
       : null,
     input.isInspectorOpen ?? true,
   );
-  const evidence = useTimelineRelatedEvidenceAttachment(
+  const evidence = useAnchoredEvidenceAttachment(
     input.selectedSubject && input.selectedRow
       ? {
           subject: input.selectedSubject,

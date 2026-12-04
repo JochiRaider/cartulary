@@ -43,6 +43,7 @@ func TestWorkbookOpenAPIRecordMutationContracts(t *testing.T) {
 	assertWorkbookQueryContract(t, document, schemas)
 	assertViewRowCreateContract(t, document)
 	assertCoordinationCreateContract(t, schemas)
+	assertEvidenceAnchorContract(t, schemas)
 	assertAssessmentCreateSupportContract(t, schemas)
 
 	patch := workbookObjectAt(t, document, "paths", "/api/v1/records/{record_id}", "patch")
@@ -188,8 +189,8 @@ func assertViewRowCreateContract(t *testing.T, document map[string]any) {
 
 	for _, status := range []string{"200", "201"} {
 		responseSchema := workbookObjectAt(t, post, "responses", status, "content", "application/json", "schema")
-		if got := workbookStringAt(t, responseSchema, "$ref"); got != "#/components/schemas/CoordinationCreateMutationEnvelope" {
-			t.Fatalf("row-create response %s should admit ordinary and source-linked receipts, got %q", status, got)
+		if got := workbookStringAt(t, responseSchema, "$ref"); got != "#/components/schemas/ViewRowCreateMutationEnvelope" {
+			t.Fatalf("row-create response %s should admit ordinary, source-linked and anchored receipts, got %q", status, got)
 		}
 	}
 }
@@ -213,9 +214,9 @@ func assertCoordinationCreateContract(t *testing.T, schemas map[string]any) {
 		}
 	}
 
-	envelope := workbookSchema(t, schemas, "CoordinationCreateMutationEnvelope")
-	if got := workbookRefsFromOneOf(t, workbookObjectAt(t, envelope, "properties", "data")); !slices.Equal(got, []string{"#/components/schemas/ViewMutationData", "#/components/schemas/CoordinationLinkedMutationData"}) {
-		t.Fatalf("create receipts must retain ordinary data and the source-linked variant: %v", got)
+	envelope := workbookSchema(t, schemas, "ViewRowCreateMutationEnvelope")
+	if got := workbookRefsFromOneOf(t, workbookObjectAt(t, envelope, "properties", "data")); !slices.Equal(got, []string{"#/components/schemas/ViewMutationData", "#/components/schemas/CoordinationLinkedMutationData", "#/components/schemas/EvidenceAnchoredMutationData"}) {
+		t.Fatalf("create receipts must retain ordinary data, the source-linked and the anchored variants: %v", got)
 	}
 	if workbookStringAt(t, workbookObjectAt(t, envelope, "properties", "meta"), "$ref") != "#/components/schemas/EnvelopeMeta" || !slices.Equal(workbookStringArrayAt(t, envelope, "required"), []string{"data", "meta"}) {
 		t.Fatal("create receipts must require full data and correlated request metadata")
@@ -243,6 +244,54 @@ func assertCoordinationCreateContract(t *testing.T, schemas map[string]any) {
 	}
 	if got := workbookStringArrayAt(t, workbookObjectAt(t, linked, "properties", "view_schema_id"), "enum"); !slices.Equal(got, []string{"cartulary.view.comm_log.v1", "cartulary.view.handoff.v1", "cartulary.view.status_review.v1", "cartulary.view.lesson.v1"}) {
 		t.Fatalf("linked ordinary receipt must be restricted to the four coordination targets: %v", got)
+	}
+}
+
+// assertEvidenceAnchorContract checks the create-only Evidence anchor input
+// and its anchored receipt (Core 01 REQ-01-713).
+func assertEvidenceAnchorContract(t *testing.T, schemas map[string]any) {
+	t.Helper()
+
+	request := workbookSchema(t, schemas, "EvidenceCreateRequest")
+	anchor := workbookObjectAt(t, request, "properties", "evidence.anchor_record_id")
+	if got := workbookStringArrayAt(t, anchor, "type"); !slices.Equal(got, []string{"string", "null"}) || workbookStringAt(t, anchor, "format") != "uuid" {
+		t.Fatalf("Evidence anchor must be an exact record identifier or explicit null: %v", anchor)
+	}
+	if slices.Contains(workbookStringArrayAt(t, request, "required"), "evidence.anchor_record_id") {
+		t.Fatal("Evidence anchor must stay optional")
+	}
+	for _, name := range []string{"TimelineCreateRequest", "HostCreateRequest", "TaskRequestCreateRequest", "NoteCreateRequest"} {
+		if _, exists := workbookObjectAt(t, workbookSchema(t, schemas, name), "properties")["evidence.anchor_record_id"]; exists {
+			t.Fatalf("Evidence anchor leaked into %s", name)
+		}
+	}
+
+	anchored := workbookSchema(t, schemas, "EvidenceAnchoredMutationData")
+	bases, ok := anchored["allOf"].([]any)
+	if !ok || len(bases) != 1 {
+		t.Fatal("anchored receipt must extend the complete ordinary mutation data")
+	}
+	if base, ok := bases[0].(map[string]any); !ok || workbookStringAt(t, base, "$ref") != "#/components/schemas/ViewMutationDataFields" {
+		t.Fatal("anchored receipt lost ordinary mutation fields")
+	}
+	if got := workbookStringArrayAt(t, anchored, "required"); !slices.Equal(got, []string{"anchor_record_id", "link_type", "field_key"}) {
+		t.Fatalf("anchored receipt must require the committed association facts: %v", got)
+	}
+	if closed, ok := anchored["unevaluatedProperties"].(bool); !ok || closed {
+		t.Fatal("anchored receipt must reject unknown association properties")
+	}
+	properties := workbookObjectAt(t, anchored, "properties")
+	if workbookStringAt(t, workbookObjectAt(t, properties, "view_schema_id"), "const") != "cartulary.view.evidence.v1" ||
+		workbookStringAt(t, workbookObjectAt(t, properties, "anchor_record_id"), "format") != "uuid" ||
+		workbookStringAt(t, workbookObjectAt(t, properties, "link_type"), "const") != "attached_evidence" {
+		t.Fatal("anchored receipt must name the Evidence surface, the exact anchor and attached_evidence")
+	}
+	fieldKey := workbookObjectAt(t, properties, "field_key")
+	if got := workbookStringArrayAt(t, fieldKey, "type"); !slices.Equal(got, []string{"string", "null"}) {
+		t.Fatalf("anchored receipt field_key must be nullable: %v", got)
+	}
+	if got, ok := fieldKey["enum"].([]any); !ok || !slices.Equal(got, []any{"timeline.attached_evidence_ids", nil}) {
+		t.Fatalf("anchored receipt field_key must be the Timeline collection or null: %v", fieldKey["enum"])
 	}
 }
 

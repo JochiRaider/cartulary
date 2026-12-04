@@ -158,7 +158,7 @@ only from a matching admitted base version and scope; receipt retention itself
 remains independent of whether protected content may currently be shown.
 
 Related creation requires an explicit retained owner in the capability resolver.
-Contextual Task/Decision, coordination, Note and Timeline Evidence forms submit
+Contextual Task/Decision, coordination, Note and anchored Evidence forms submit
 through their own attachment leases; Assessment follow-on authoring uses its
 Assessment owner. The inspector owns no fallback draft reducer, generic form or
 direct create transport. Unknown additive actions are omitted. New features must

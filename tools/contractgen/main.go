@@ -97,7 +97,7 @@ func main() {
 	if err := writeArtifactSourceCatalogGo(root); err != nil {
 		fatal(err)
 	}
-	if err := writeCoordinationMatrixGo(root); err != nil {
+	if err := writeSeedMatricesGo(root); err != nil {
 		fatal(err)
 	}
 	if err := writeTasksDecisionsSourceCatalogGo(root); err != nil {

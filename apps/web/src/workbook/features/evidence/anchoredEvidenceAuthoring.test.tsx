@@ -1,5 +1,7 @@
 import {
   evidenceViewSchemaId,
+  getViewContract,
+  listViewContracts,
   partiesViewSchemaId,
   requireViewContract,
   timelineViewSchemaId,
@@ -13,14 +15,18 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isAnchoredEvidenceCreateFeature } from "../../inspector/inspectorCapabilityResolver";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
-import { TimelineRelatedEvidenceForm } from "./TimelineRelatedEvidenceForm";
+import { AnchoredEvidenceForm } from "./AnchoredEvidenceForm";
 import {
-  prepareTimelineRelatedEvidence,
-  timelineRelatedEvidenceRequest,
-} from "./timelineRelatedEvidenceModel";
-import { WorkbookTimelineRelatedEvidenceOwner } from "./WorkbookTimelineRelatedEvidenceOwner";
+  anchoredEvidenceFeature,
+  anchoredEvidenceReceiptMatches,
+  anchoredEvidenceRequest,
+  evidenceAnchorInput,
+  prepareAnchoredEvidence,
+} from "./anchoredEvidenceModel";
+import { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";
 
 afterEach(cleanup);
 const authority: WorkbookMutationAuthority = {
@@ -33,23 +39,19 @@ const authority: WorkbookMutationAuthority = {
 const sourceId = "20000000-0000-4000-8000-000000000002",
   partyId = "30000000-0000-4000-8000-000000000003",
   token = Symbol("inspector");
-function fixture() {
-  const owner = new WorkbookTimelineRelatedEvidenceOwner(authority.incidentId);
+function fixture(viewSchemaId: string = timelineViewSchemaId) {
+  const owner = new WorkbookAnchoredEvidenceOwner(authority.incidentId);
   owner.setAuthority(authority);
-  const feature = requireViewContract(
-    timelineViewSchemaId,
-  ).inspectorConfig.featureGroups.find(
-    (item) => item.featureGroupKey === "create_related.evidence",
-  );
+  const feature = anchoredEvidenceFeature(viewSchemaId);
   if (!feature) throw new Error("Missing feature");
   const subject = {
     subject: {
       kind: "live" as const,
       recordId: sourceId,
       rowVersion: 1,
-      viewSchemaId: timelineViewSchemaId,
+      viewSchemaId,
       label: "Raw original text",
-      surfaceLabel: "Timeline",
+      surfaceLabel: requireViewContract(viewSchemaId).title,
     },
     cells: {},
   };
@@ -79,7 +81,7 @@ function fixture() {
   owner.begin(
     subject,
     feature,
-    { kind: "view_schema", id: timelineViewSchemaId },
+    { kind: "view_schema", id: viewSchemaId },
     token,
   );
   const draft = () => {
@@ -89,7 +91,97 @@ function fixture() {
   };
   return { owner, feature, subject, reader, draft };
 }
-describe("Timeline related Evidence authoring", () => {
+const anchor = { [evidenceAnchorInput]: sourceId };
+describe("Anchored Evidence authoring", () => {
+  it("offers one anchored command on exactly the anchor surfaces the registry binds", () => {
+    const anchoring = listViewContracts()
+      .filter((contract) =>
+        contract.inspectorConfig.featureGroups.some((feature) =>
+          isAnchoredEvidenceCreateFeature(feature),
+        ),
+      )
+      .map((contract) => contract.viewSchemaId)
+      .sort();
+    expect(anchoring.length).toBeGreaterThan(0);
+    for (const viewSchemaId of anchoring) {
+      const { owner, draft } = fixture(viewSchemaId);
+      expect(draft().anchor).toEqual({
+        recordId: sourceId,
+        viewSchemaId,
+        rowVersion: 1,
+        label: "Raw original text",
+        surfaceLabel: requireViewContract(viewSchemaId).title,
+      });
+      expect(draft().origin.feature.label).toBe("New evidence");
+      owner.discard();
+    }
+    const evidence = getViewContract(evidenceViewSchemaId);
+    expect(evidence?.createInputs).toContainEqual(
+      expect.objectContaining({
+        inputKey: evidenceAnchorInput,
+        nullable: true,
+      }),
+    );
+  });
+  it("shows the anchor by label and surface, clears it on request and labels the commit by its presence", () => {
+    const { owner, draft } = fixture();
+    owner.update("evidence.title", "Disk image");
+    render(
+      <AnchoredEvidenceForm
+        owner={owner}
+        attachment={token}
+        onSubmit={() => {}}
+        onReview={() => {}}
+      />,
+    );
+    const row = screen.getByRole("group", { name: "Anchor" });
+    expect(row.textContent).toContain("Raw original text");
+    expect(row.textContent).toContain("Timeline");
+    expect(
+      screen.getByRole("button", { name: "Create evidence and link" }),
+    ).not.toBeNull();
+    expect(anchoredEvidenceRequest(draft(), "txn")).toEqual({
+      client_txn_id: "txn",
+      "evidence.title": "Disk image",
+      ...anchor,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("group", { name: "Anchor" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Create evidence" }),
+    ).not.toBeNull();
+    expect(draft().anchor).toBeNull();
+    expect(draft().values["evidence.title"]).toBe("Disk image");
+    expect(owner.getSnapshot().needsReview).toBe(false);
+    expect(anchoredEvidenceRequest(draft(), "txn")).toEqual({
+      client_txn_id: "txn",
+      "evidence.title": "Disk image",
+      [evidenceAnchorInput]: null,
+    });
+  });
+  it("accepts only receipts whose anchor members match the request", () => {
+    const { draft } = fixture();
+    const anchored = draft().anchor;
+    const linked = {
+      anchor_record_id: sourceId,
+      link_type: "attached_evidence",
+      field_key: "timeline.attached_evidence_ids",
+    };
+    expect(anchoredEvidenceReceiptMatches(anchored, linked)).toBe(true);
+    expect(
+      anchoredEvidenceReceiptMatches(anchored, { ...linked, field_key: null }),
+    ).toBe(true);
+    for (const wrong of [
+      {},
+      { ...linked, anchor_record_id: partyId },
+      { ...linked, link_type: "references_artifact" },
+      { ...linked, field_key: "evidence.title" },
+      { anchor_record_id: sourceId, link_type: "attached_evidence" },
+    ])
+      expect(anchoredEvidenceReceiptMatches(anchored, wrong)).toBe(false);
+    expect(anchoredEvidenceReceiptMatches(null, {})).toBe(true);
+    expect(anchoredEvidenceReceiptMatches(null, linked)).toBe(false);
+  });
   it("retains original identity and exact input until explicit discard across presentation and authority changes", () => {
     const { owner, subject, feature, draft } = fixture();
     owner.update("evidence.title", "  retained title  ");
@@ -107,7 +199,7 @@ describe("Timeline related Evidence authoring", () => {
     ).toBe(false);
     owner.resume(token);
     expect(draft().values).toEqual(original.values);
-    expect(draft().source).toEqual(original.source);
+    expect(draft().anchor).toEqual(original.anchor);
     expect(owner.getSnapshot().needsReview).toBe(true);
     owner.setAuthority({ ...authority, role: "viewer" });
     expect(owner.canSubmit()).toBe(false);
@@ -131,9 +223,9 @@ describe("Timeline related Evidence authoring", () => {
   });
   it("rejects blank default-only and Party-only input while accepting every non-title minimum with exact omission", () => {
     const { owner, draft } = fixture();
-    expect(timelineRelatedEvidenceRequest(draft(), "txn")).toBeNull();
+    expect(anchoredEvidenceRequest(draft(), "txn")).toBeNull();
     owner.update("evidence.collector_party_id", partyId);
-    expect(timelineRelatedEvidenceRequest(draft(), "txn")).toBeNull();
+    expect(anchoredEvidenceRequest(draft(), "txn")).toBeNull();
     const signals = {
       "evidence.storage_ref": "external://case/file",
       "evidence.collector_party_text": "Analyst",
@@ -144,18 +236,20 @@ describe("Timeline related Evidence authoring", () => {
     };
     for (const [key, value] of Object.entries(signals)) {
       owner.update(key, value);
-      expect(timelineRelatedEvidenceRequest(draft(), "txn")).toEqual({
+      expect(anchoredEvidenceRequest(draft(), "txn")).toEqual({
         client_txn_id: "txn",
+        ...anchor,
         "evidence.collector_party_id": partyId,
         [key]: value,
       });
       owner.update(key, "");
     }
     owner.update("evidence.title", " \u0085 ");
-    expect(timelineRelatedEvidenceRequest(draft(), "txn")).toBeNull();
+    expect(anchoredEvidenceRequest(draft(), "txn")).toBeNull();
     owner.update("evidence.title", " Cafe\u0301  title ");
-    expect(timelineRelatedEvidenceRequest(draft(), "txn")).toEqual({
+    expect(anchoredEvidenceRequest(draft(), "txn")).toEqual({
       client_txn_id: "txn",
+      ...anchor,
       "evidence.collector_party_id": partyId,
       "evidence.title": "Café  title",
     });
@@ -173,11 +267,11 @@ describe("Timeline related Evidence authoring", () => {
       "quarantined",
     ]) {
       owner.update("evidence.lifecycle_state", state);
-      expect(timelineRelatedEvidenceRequest(draft(), "txn")).not.toBeNull();
+      expect(anchoredEvidenceRequest(draft(), "txn")).not.toBeNull();
     }
     for (const state of ["available", "released", "unknown"]) {
       owner.update("evidence.lifecycle_state", state);
-      expect(prepareTimelineRelatedEvidence(draft()).errors).toHaveProperty(
+      expect(prepareAnchoredEvidence(draft()).errors).toHaveProperty(
         "evidence.lifecycle_state",
       );
       expect(draft().values["evidence.lifecycle_state"]).toBe(state);
@@ -190,14 +284,15 @@ describe("Timeline related Evidence authoring", () => {
       "2026-09-12T24:00:00Z",
     ]) {
       owner.update("evidence.requested_at", stamp);
-      expect(prepareTimelineRelatedEvidence(draft()).errors).toHaveProperty(
+      expect(prepareAnchoredEvidence(draft()).errors).toHaveProperty(
         "evidence.requested_at",
       );
       expect(draft().values["evidence.requested_at"]).toBe(stamp);
     }
     owner.update("evidence.requested_at", "2026-09-12T14:30:00.123456-04:00");
-    expect(timelineRelatedEvidenceRequest(draft(), "txn")).toEqual({
+    expect(anchoredEvidenceRequest(draft(), "txn")).toEqual({
       client_txn_id: "txn",
+      ...anchor,
       "evidence.requested_at": "2026-09-12T18:30:00.123456Z",
     });
     for (const [key, value] of [
@@ -208,9 +303,7 @@ describe("Timeline related Evidence authoring", () => {
     ]) {
       if (!key || !value) throw new Error("Missing case");
       owner.update(key, value);
-      expect(prepareTimelineRelatedEvidence(draft()).errors).toHaveProperty(
-        key,
-      );
+      expect(prepareAnchoredEvidence(draft()).errors).toHaveProperty(key);
       owner.update(key, "");
     }
   });
@@ -240,7 +333,7 @@ describe("Timeline related Evidence authoring", () => {
       }),
     );
     render(
-      <TimelineRelatedEvidenceForm
+      <AnchoredEvidenceForm
         owner={owner}
         attachment={token}
         onSubmit={() => {}}
@@ -309,7 +402,7 @@ describe("Timeline related Evidence authoring", () => {
       throw new Error("Party discovery failed");
     });
     render(
-      <TimelineRelatedEvidenceForm
+      <AnchoredEvidenceForm
         owner={owner}
         attachment={token}
         onSubmit={() => {}}
@@ -355,8 +448,9 @@ describe("Timeline related Evidence authoring", () => {
       owner.update("evidence.source_party_id", partyId);
     });
     await act(async () => {
-      expect(await owner.review()).toBe(false);
+      await owner.review();
     });
+    expect(owner.getSnapshot().needsReview).toBe(true);
     await waitFor(() =>
       expect(owner.getSnapshot().errors).toHaveProperty(
         "evidence.source_party_id",

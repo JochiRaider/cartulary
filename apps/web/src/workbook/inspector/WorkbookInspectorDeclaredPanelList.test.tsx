@@ -19,6 +19,7 @@ import { admitCanonicalInspectorFeature } from "./canonicalInspectorAdmission";
 import {
   inspectorContextualCapabilities,
   inspectorHomeFeatures,
+  isCoordinationCreateFeature,
 } from "./inspectorCapabilityResolver";
 import {
   WorkbookInspectorCommandSubject,
@@ -31,6 +32,7 @@ import {
 import type { WorkbookInspectorSection } from "./presentation/WorkbookInspectorShell";
 import {
   workbookInspectorCommandFamily,
+  workbookInspectorCoordinationRuns,
   workbookInspectorWorkflowGroup,
   workbookInspectorWorkflowGroups,
 } from "./presentation/workbookInspectorPresentationModel";
@@ -81,6 +83,35 @@ function renderPanels(overrides: Partial<Props> = {}) {
   };
   const view = render(<WorkbookInspectorDeclaredPanelList {...props} />);
   return { ...view, sections, props };
+}
+
+function renderWorkflow(surface: Props["config"]) {
+  return render(
+    <WorkbookInspectorDeclaredPanelList
+      config={surface}
+      modelsByPanel={Object.fromEntries(
+        surface.panels.map(({ panelId }) => [
+          panelId,
+          inspectorPanel(
+            savedInspectorRegion(`fixture-${panelId}`, {
+              kind: "populated",
+              content: <p>{`Content ${panelId}`}</p>,
+            }),
+          ),
+        ]),
+      )}
+      currentIncidentRole="admin"
+      disabledTokens={new Set()}
+      onContextualAction={vi.fn()}
+      subject={{ ...subject, viewSchemaId: surface.viewSchemaId }}
+    >
+      {(value) =>
+        value.map((section) => (
+          <section key={section.panel.panelId}>{section.content}</section>
+        ))
+      }
+    </WorkbookInspectorDeclaredPanelList>,
+  );
 }
 
 describe("Declared inspector panels", () => {
@@ -283,32 +314,7 @@ describe("Declared inspector panels", () => {
             (capability) => workbookInspectorWorkflowGroup(capability) === key,
           ),
         );
-      const view = render(
-        <WorkbookInspectorDeclaredPanelList
-          config={surface}
-          modelsByPanel={Object.fromEntries(
-            surface.panels.map(({ panelId }) => [
-              panelId,
-              inspectorPanel(
-                savedInspectorRegion(`fixture-${panelId}`, {
-                  kind: "populated",
-                  content: <p>{`Content ${panelId}`}</p>,
-                }),
-              ),
-            ]),
-          )}
-          currentIncidentRole="admin"
-          disabledTokens={new Set()}
-          onContextualAction={vi.fn()}
-          subject={{ ...subject, viewSchemaId: surface.viewSchemaId }}
-        >
-          {(value) =>
-            value.map((section) => (
-              <section key={section.panel.panelId}>{section.content}</section>
-            ))
-          }
-        </WorkbookInspectorDeclaredPanelList>,
-      );
+      const view = renderWorkflow(surface);
       const groups = [
         ...view.container.querySelectorAll<HTMLElement>(
           "[data-inspector-workflow-group]",
@@ -320,9 +326,15 @@ describe("Declared inspector panels", () => {
       ).toEqual(expected);
       for (const group of groups) {
         expect(group.querySelectorAll("button").length).toBeGreaterThan(0);
-        expect(within(group).queryAllByRole("heading")).toHaveLength(
-          expected.length > 1 ? 1 : 0,
-        );
+        // The group's own heading; a Coordination sub-group adds its own.
+        expect(
+          within(group)
+            .queryAllByRole("heading")
+            .filter(
+              (heading) =>
+                !heading.closest("[data-inspector-workflow-subgroup]"),
+            ),
+        ).toHaveLength(expected.length > 1 ? 1 : 0);
       }
       // Without an eligible entry nothing names a profile destination.
       expect(
@@ -330,6 +342,97 @@ describe("Declared inspector panels", () => {
       ).toBeNull();
       view.unmount();
     }
+  });
+
+  it("names the coordination run of a long create related group as one nested group without moving a row", () => {
+    let named = 0;
+    for (const contract of listViewContracts()) {
+      const surface = contract.inspectorConfig;
+      const create = inspectorContextualCapabilities({
+        config: surface,
+        panelId: "workflow",
+      }).filter(
+        (capability) =>
+          workbookInspectorWorkflowGroup(capability) === "create_related",
+      );
+      const runs = workbookInspectorCoordinationRuns(create, (capability) =>
+        isCoordinationCreateFeature(capability.featureGroup),
+      );
+      const view = renderWorkflow(surface);
+      const group = view.container.querySelector<HTMLElement>(
+        '[data-inspector-workflow-group="create_related"]',
+      );
+      if (create.length === 0) {
+        expect(group, surface.viewSchemaId).toBeNull();
+        view.unmount();
+        continue;
+      }
+      if (!group) throw new Error(`${surface.viewSchemaId}: no create group`);
+      const keys = (scope: HTMLElement) =>
+        [
+          ...scope.querySelectorAll<HTMLElement>("li[data-inspector-feature]"),
+        ].map((row) => row.dataset.inspectorFeature);
+      // Declared order holds across the whole group: no row moves.
+      expect(keys(group), surface.viewSchemaId).toEqual(
+        create.map((capability) => capability.featureGroup.featureGroupKey),
+      );
+      const subGroup = within(group).queryByRole("group", {
+        name: "Coordination",
+      });
+      if (runs === null) {
+        expect(subGroup, surface.viewSchemaId).toBeNull();
+      } else {
+        named++;
+        if (!subGroup) throw new Error(`${surface.viewSchemaId}: no sub-group`);
+        // The sub-group sits directly in the create related group and holds
+        // exactly the coordination run; the rows around it stay outside.
+        expect(subGroup.parentElement).toBe(group);
+        expect(keys(subGroup)).toEqual(
+          runs.coordination.map(
+            (capability) => capability.featureGroup.featureGroupKey,
+          ),
+        );
+        expect(
+          group.querySelectorAll("[data-inspector-workflow-subgroup]"),
+        ).toHaveLength(1);
+      }
+      view.unmount();
+    }
+    // At least one surface in the profile holds more than six create rows.
+    expect(named).toBeGreaterThan(0);
+  });
+
+  it("splits create related rows around one contiguous coordination run only past six rows", () => {
+    const coordination = (row: string) => row.startsWith("c");
+    expect(
+      workbookInspectorCoordinationRuns(
+        ["a", "b", "c1", "c2", "d", "e"],
+        coordination,
+      ),
+    ).toBeNull();
+    expect(
+      workbookInspectorCoordinationRuns(
+        ["a", "b", "c1", "c2", "d", "e", "f"],
+        coordination,
+      ),
+    ).toEqual({
+      before: ["a", "b"],
+      coordination: ["c1", "c2"],
+      after: ["d", "e", "f"],
+    });
+    // Coordination rows that are not contiguous render no sub-group.
+    expect(
+      workbookInspectorCoordinationRuns(
+        ["a", "c1", "b", "c2", "d", "e", "f"],
+        coordination,
+      ),
+    ).toBeNull();
+    expect(
+      workbookInspectorCoordinationRuns(
+        ["a", "b", "d", "e", "f", "g", "h"],
+        coordination,
+      ),
+    ).toBeNull();
   });
 
   it("shows the owner's state editor first and only on a surface that declares the state patch", () => {

@@ -6,7 +6,10 @@ import type {
 import { type CSSProperties, type ReactNode, useId, useMemo } from "react";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import { workbookFormMessageStyle } from "../components/workbookFormStyles";
-import type { InspectorContextualCapability } from "./inspectorCapabilityResolver";
+import {
+  type InspectorContextualCapability,
+  isCoordinationCreateFeature,
+} from "./inspectorCapabilityResolver";
 import {
   WorkbookInspectorActionGroup,
   WorkbookInspectorContextualAction,
@@ -18,6 +21,8 @@ import {
   type WorkbookInspectorActionBinding,
   type WorkbookInspectorDisabledReason,
   type WorkbookInspectorWorkflowGroupKey,
+  workbookInspectorCoordinationRuns,
+  workbookInspectorCoordinationSubGroupLabel,
   workbookInspectorDisabledReason,
   workbookInspectorDisabledReasonKey,
   workbookInspectorDisabledReasonText,
@@ -155,14 +160,22 @@ export function WorkbookInspectorContextualActions({
   // or more groups hold a row, and an empty group reserves no space.
   const groups = workflow
     ? workbookInspectorWorkflowGroups.flatMap(({ key, label }) => {
-        const rows = bindings
-          .filter(
+        const group: WorkflowGroup = {
+          key,
+          label,
+          members: bindings.filter(
             (binding) =>
               workbookInspectorWorkflowGroup(binding.capability) === key,
-          )
-          .map(row);
-        const content = groupContent(key, rows, workflow);
-        return content === null ? [] : [{ key, label, content }];
+          ),
+          entries: key === "open_in" ? workflow.entries : [],
+          changeState: key === "change_state" ? workflow.changeState : null,
+          onOpenEntry: workflow.onOpenEntry,
+        };
+        return group.members.length > 0 ||
+          group.entries.length > 0 ||
+          group.changeState !== null
+          ? [group]
+          : [];
       })
     : null;
   return (
@@ -183,7 +196,12 @@ export function WorkbookInspectorContextualActions({
       {groups === null ? (
         <ol style={listStyle}>{bindings.map(row)}</ol>
       ) : (
-        groups.map(({ key, label, content }) => {
+        groups.map((group) => {
+          const { key, label } = group;
+          const content = groupContent(group, row, {
+            id: `${groupId}-coordination`,
+            Heading: groups.length === 1 ? "h4" : "h5",
+          });
           // A lone group is the section's own content: it takes no heading
           // and no name. Several groups are each named by their heading, as
           // plain groups and never as page landmarks.
@@ -222,21 +240,57 @@ export function WorkbookInspectorContextualActions({
   );
 }
 
+type WorkflowGroup = {
+  readonly key: WorkbookInspectorWorkflowGroupKey;
+  readonly label: string;
+  readonly members: readonly WorkbookInspectorActionBinding[];
+  readonly entries: readonly WorkbookRecordContextEntry[];
+  readonly changeState: ReactNode | null;
+  readonly onOpenEntry: WorkbookInspectorWorkflowContent["onOpenEntry"];
+};
+
 function groupContent(
-  key: WorkbookInspectorWorkflowGroupKey,
-  rows: readonly ReactNode[],
-  workflow: WorkbookInspectorWorkflowContent,
-): ReactNode | null {
-  const entries = key === "open_in" ? workflow.entries : [];
-  const changeState = key === "change_state" ? workflow.changeState : null;
-  if (rows.length === 0 && entries.length === 0 && changeState === null)
-    return null;
+  { key, members, entries, changeState, onOpenEntry }: WorkflowGroup,
+  row: (binding: WorkbookInspectorActionBinding) => ReactNode,
+  subGroup: { readonly id: string; readonly Heading: "h4" | "h5" },
+): ReactNode {
+  // A long create related group names its one contiguous coordination run
+  // in place, as a group nested in this one (Design §12.7A). No row moves.
+  const runs =
+    key === "create_related"
+      ? workbookInspectorCoordinationRuns(members, (binding) =>
+          isCoordinationCreateFeature(binding.featureGroup),
+        )
+      : null;
+  if (runs) {
+    const { Heading } = subGroup;
+    return (
+      <>
+        {runs.before.length > 0 ? (
+          <ol style={listStyle}>{runs.before.map(row)}</ol>
+        ) : null}
+        <fieldset
+          data-inspector-workflow-subgroup="coordination"
+          aria-labelledby={subGroup.id}
+          style={subGroupStyle}
+        >
+          <Heading id={subGroup.id} style={workbookFormMessageStyle}>
+            {workbookInspectorCoordinationSubGroupLabel}
+          </Heading>
+          <ol style={listStyle}>{runs.coordination.map(row)}</ol>
+        </fieldset>
+        {runs.after.length > 0 ? (
+          <ol style={listStyle}>{runs.after.map(row)}</ol>
+        ) : null}
+      </>
+    );
+  }
   return (
     <>
       {changeState}
-      {rows.length === 0 && entries.length === 0 ? null : (
+      {members.length === 0 && entries.length === 0 ? null : (
         <ol style={listStyle}>
-          {rows}
+          {members.map(row)}
           {entries.map((entry) => {
             const identity = recordContextEntryIdentity(entry.entry);
             return (
@@ -245,7 +299,7 @@ function groupContent(
                   identity={identity}
                   label={entry.entry.label}
                   destinationLabel={entry.destinationLabel}
-                  onInvoke={(trigger) => workflow.onOpenEntry(entry, trigger)}
+                  onInvoke={(trigger) => onOpenEntry(entry, trigger)}
                 />
               </li>
             );
@@ -266,4 +320,13 @@ const groupStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
   minInlineSize: 0,
+} satisfies CSSProperties;
+// The sub-group ends with the same separation that begins it.
+const subGroupStyle = {
+  ...groupStyle,
+  margin: 0,
+  borderInline: 0,
+  borderBlock: "var(--ct-border-hairline)",
+  paddingBlock: "var(--ct-spacing-xs)",
+  paddingInline: 0,
 } satisfies CSSProperties;

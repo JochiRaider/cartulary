@@ -132,7 +132,7 @@ Workflow or the source-local form. Assessment uses the shared read-only Details
 facade because its source is append-only. Its explicit append, close and discard
 commands remain on the Assessment owner.
 
-Specialized Note, coordination, contextual Task/Decision, related-Evidence,
+Specialized Note, coordination, contextual Task/Decision, anchored Evidence,
 Assessment and Indicator forms consume shared field, group, heading, action and
 text roles. The retired Observation/lifecycle style modules have no remaining
 consumers. These are presentation primitives: each source still owns field

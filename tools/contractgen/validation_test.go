@@ -1312,10 +1312,14 @@ func TestComposeInspectorConfigFromRegistry(t *testing.T) {
 }
 
 // TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface is the generator
-// fixture of AC-638: a distribution whose index omits Findings generates, and
-// no emitted configuration targets Findings.
+// fixture of AC-638: a distribution whose index omits Findings generates, no
+// emitted configuration targets Findings or carries `create_related.finding`,
+// and with Findings implemented that command seeds `finding.supporting_refs`.
 func TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface(t *testing.T) {
-	const findings = "cartulary.view.findings.v1"
+	const (
+		findings = "cartulary.view.findings.v1"
+		finding  = "create_related.finding"
+	)
 	root, err := repoRoot()
 	if err != nil {
 		t.Fatal(err)
@@ -1324,24 +1328,6 @@ func TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface(t *testing.T) {
 	if !containsString(registry.OptionalViewSchemaIDs, findings) {
 		t.Fatalf("%s must be a standardized optional surface", findings)
 	}
-	// A create row that targets Findings, so that omission has a group to drop.
-	registry.Features = append(registry.Features, viewInspectorFeature{
-		FeatureGroupKey:       "create_related.fixture_finding",
-		Label:                 "New finding",
-		PanelID:               "workflow",
-		DisabledWhen:          []string{"no_row_selected"},
-		SuccessResultBehavior: "preserve_selected_row",
-		FailureResultBehavior: "show_same_shell_error_preserve_selection",
-		Mutates:               true,
-		Bindings: []viewInspectorBinding{{
-			ViewSchemaIDs: []string{"cartulary.view.timeline.v2"},
-			RouteBinding: map[string]any{
-				"kind": "view_row_create", "owner": "view_row_create_route",
-				"target_view_schema_id": findings, "action_key": "create_related.fixture_finding",
-			},
-			SeedBindings: []any{},
-		}},
-	})
 	_, definitions, err := readViewSchemaDefinitions(root)
 	if err != nil {
 		t.Fatal(err)
@@ -1367,7 +1353,7 @@ func TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(encoded), findings) {
+		if strings.Contains(string(encoded), findings) || strings.Contains(string(encoded), finding) {
 			t.Fatalf("%s offers a group that targets the omitted %s", path, findings)
 		}
 	}
@@ -1387,15 +1373,38 @@ func TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface(t *testing.T) {
 	}
 
 	present[findings] = struct{}{}
-	_, groups, _ := composeInspectorConfig(registry, "cartulary.view.timeline.v2", present)
-	if groups[len(groups)-1]["feature_group_key"] != "create_related.fixture_finding" {
-		t.Fatal("an implemented optional surface keeps the create groups that target it")
+	for _, viewSchemaID := range []string{
+		"cartulary.view.timeline.v2", "cartulary.view.evidence.v1", "cartulary.view.indicators.v1",
+		"cartulary.view.assessments.v1", "cartulary.view.investigative_queries.v1",
+	} {
+		_, groups, _ := composeInspectorConfig(registry, viewSchemaID, present)
+		var group map[string]any
+		for _, candidate := range groups {
+			if candidate["feature_group_key"] == finding {
+				group = candidate
+			}
+		}
+		if group == nil {
+			t.Fatalf("%s: an implemented optional surface keeps the create groups that target it", viewSchemaID)
+		}
+		encoded, err := json.Marshal(group["seed_bindings"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(encoded) != `[{"source":{"kind":"selected_record_id"},"target_field_key":"finding.supporting_refs"}]` {
+			t.Fatalf("%s: %s seeds %s, want finding.supporting_refs from the selected record", viewSchemaID, finding, encoded)
+		}
 	}
 
 	t.Run("other groups keep their target", func(t *testing.T) {
 		pivot := registry
 		pivot.Features = append([]viewInspectorFeature(nil), registry.Features...)
-		last := &pivot.Features[len(pivot.Features)-1]
+		var last *viewInspectorFeature
+		for index := range pivot.Features {
+			if pivot.Features[index].FeatureGroupKey == finding {
+				last = &pivot.Features[index]
+			}
+		}
 		last.Bindings = []viewInspectorBinding{{
 			ViewSchemaIDs: last.Bindings[0].ViewSchemaIDs,
 			RouteBinding: map[string]any{
@@ -1419,6 +1428,101 @@ func TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface(t *testing.T) {
 		err := validateRegistrySurfaces(registry, withoutTimeline)
 		requireErrorContains(t, err, "names cartulary.view.timeline.v2, which is not a discovered view schema")
 	})
+}
+
+// TestComposedCreateRelatedCountsFollowTheMembershipTable pins the number of
+// create related commands Core 01 Table 7.4.1A-M requires on each surface,
+// with every standardized optional surface implemented.
+func TestComposedCreateRelatedCountsFollowTheMembershipTable(t *testing.T) {
+	want := map[string]int{
+		"cartulary.view.timeline.v2":              9,
+		"cartulary.view.hosts.v1":                 5,
+		"cartulary.view.identities.v1":            5,
+		"cartulary.view.evidence.v1":              4,
+		"cartulary.view.notes.v1":                 2,
+		"cartulary.view.indicators.v1":            3,
+		"cartulary.view.assessments.v1":           4,
+		"cartulary.view.task_requests.v1":         5,
+		"cartulary.view.decisions.v1":             3,
+		"cartulary.view.parties.v1":               0,
+		"cartulary.view.comm_log.v1":              3,
+		"cartulary.view.handoff.v1":               3,
+		"cartulary.view.status_review.v1":         3,
+		"cartulary.view.lesson.v1":                1,
+		"cartulary.view.findings.v1":              2,
+		"cartulary.view.investigative_queries.v1": 2,
+		"cartulary.view.forensic_keywords.v1":     1,
+	}
+	registry := loadTestViewInspectorRegistry(t)
+	present := map[string]struct{}{}
+	for viewSchemaID := range want {
+		present[viewSchemaID] = struct{}{}
+	}
+	if err := validateRegistrySurfaces(registry, present); err != nil {
+		t.Fatalf("the table names every registry surface: %v", err)
+	}
+	for _, viewSchemaID := range sortedKeys(present) {
+		_, groups, _ := composeInspectorConfig(registry, viewSchemaID, present)
+		got := 0
+		for _, group := range groups {
+			if strings.HasPrefix(group["feature_group_key"].(string), "create_related.") {
+				got++
+			}
+		}
+		if got != want[viewSchemaID] {
+			t.Errorf("%s composes %d create related commands, want %d", viewSchemaID, got, want[viewSchemaID])
+		}
+	}
+}
+
+// TestComposedConfigurationsOfferNoClosedCapability proves the first half of
+// AC-640 and the repair clause of AC-639: no emitted configuration offers a
+// normalization, bulk-mention, custody, MITRE or Evidence repair command
+// (Core 03 REQ-03-323, REQ-03-327), and no registry vocabulary holds a route
+// or condition for one. A command's identity is its key, its route kind,
+// owner and action, and its disabled conditions; a field a seed reads is not
+// a command.
+func TestComposedConfigurationsOfferNoClosedCapability(t *testing.T) {
+	closed := []string{"normaliz", "canonical", "bulk", "custody", "mitre", "repair"}
+	named := func(text string) string {
+		lower := strings.ToLower(text)
+		for _, term := range closed {
+			if strings.Contains(lower, term) {
+				return term
+			}
+		}
+		return ""
+	}
+	registry := loadTestViewInspectorRegistry(t)
+	present := map[string]struct{}{}
+	for _, feature := range registry.Features {
+		for _, binding := range feature.Bindings {
+			for _, viewSchemaID := range binding.ViewSchemaIDs {
+				present[viewSchemaID] = struct{}{}
+			}
+		}
+	}
+	for _, viewSchemaID := range sortedKeys(present) {
+		_, groups, _ := composeInspectorConfig(registry, viewSchemaID, present)
+		for _, group := range groups {
+			route := group["route_binding"].(map[string]any)
+			identity, err := json.Marshal([]any{group["feature_group_key"], route["kind"], route["owner"], route["action_key"], group["disabled_when"]})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if term := named(string(identity)); term != "" {
+				t.Errorf("%s offers %s, which names the closed capability %q", viewSchemaID, group["feature_group_key"], term)
+			}
+		}
+	}
+	vocabularies := registry.Vocabularies
+	for _, values := range [][]string{vocabularies.RouteKinds, vocabularies.RouteOwners, vocabularies.DisabledConditions, vocabularies.FeatureKeyPrefixes} {
+		for _, value := range values {
+			if term := named(value); term != "" {
+				t.Errorf("the registry vocabulary holds %s, which names the closed capability %q", value, term)
+			}
+		}
+	}
 }
 
 func TestInspectorOpenAPIVocabulariesMatchRegistry(t *testing.T) {

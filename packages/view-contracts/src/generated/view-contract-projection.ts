@@ -1178,7 +1178,9 @@ const value = [
           "disabledWhen": [
             "no_row_selected",
             "incident_closed",
-            "authorization_lost"
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
           ],
           "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
           "featureGroupKey": "create_related.evidence",
@@ -1193,7 +1195,14 @@ const value = [
             "owner": "view_row_create_route",
             "targetViewSchemaId": "cartulary.view.evidence.v1"
           },
-          "seedBindings": [],
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetInputKey": "evidence.anchor_record_id"
+            }
+          ],
           "successResultBehavior": "preserve_selected_row"
         },
         {
@@ -1316,6 +1325,35 @@ const value = [
                 "kind": "selected_record_id"
               },
               "targetInputKey": "coordination.source_record_id"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.finding",
+          "label": "New finding",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.finding",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.findings.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "finding.supporting_refs"
             }
           ],
           "successResultBehavior": "preserve_selected_row"
@@ -2184,7 +2222,38 @@ const value = [
               "source": {
                 "kind": "selected_record_id"
               },
-              "targetFieldKey": "decision.support_refs"
+              "targetFieldKey": "decision.affected_record_ids"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.evidence",
+          "label": "New evidence",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.evidence",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.evidence.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetInputKey": "evidence.anchor_record_id"
             }
           ],
           "successResultBehavior": "preserve_selected_row"
@@ -3180,7 +3249,38 @@ const value = [
               "source": {
                 "kind": "selected_record_id"
               },
-              "targetFieldKey": "decision.support_refs"
+              "targetFieldKey": "decision.affected_record_ids"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.evidence",
+          "label": "New evidence",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.evidence",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.evidence.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetInputKey": "evidence.anchor_record_id"
             }
           ],
           "successResultBehavior": "preserve_selected_row"
@@ -3421,6 +3521,12 @@ const value = [
         "nullable": false,
         "required": false,
         "valueContractId": "object_blob_id_v1"
+      },
+      {
+        "inputKey": "evidence.anchor_record_id",
+        "nullable": true,
+        "required": false,
+        "valueContractId": "same_incident_record_ref_v1"
       }
     ],
     "defaultHiddenFields": [
@@ -4228,6 +4334,35 @@ const value = [
                 "kind": "selected_record_id"
               },
               "targetFieldKey": "decision.support_refs"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.finding",
+          "label": "New finding",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.finding",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.findings.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "finding.supporting_refs"
             }
           ],
           "successResultBehavior": "preserve_selected_row"
@@ -5615,6 +5750,35 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.finding",
+          "label": "New finding",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.finding",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.findings.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "finding.supporting_refs"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -6221,6 +6385,35 @@ const value = [
                 "sourceFieldKey": "assessment.subject_type"
               },
               "targetFieldKey": "assessment.subject_type"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.finding",
+          "label": "New finding",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.finding",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.findings.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "finding.supporting_refs"
             }
           ],
           "successResultBehavior": "preserve_selected_row"
@@ -7098,6 +7291,66 @@ const value = [
           "disabledWhen": [
             "no_row_selected",
             "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.decision",
+          "label": "New decision",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.decision",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.decisions.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "decision.affected_record_ids"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.evidence",
+          "label": "New evidence",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.evidence",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.evidence.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetInputKey": "evidence.anchor_record_id"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
             "authorization_lost",
             "row_version_changed",
             "record_deleted"
@@ -7186,6 +7439,35 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.evidence",
+          "label": "Show related evidence",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.evidence",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.evidence.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "evidence.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -7868,7 +8150,7 @@ const value = [
               "source": {
                 "kind": "selected_record_id"
               },
-              "targetFieldKey": "task.linked_record_ids"
+              "targetFieldKey": "task.decision_record_id"
             }
           ],
           "successResultBehavior": "preserve_selected_row"
@@ -7934,6 +8216,35 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "authorization_lost",
+            "pivot_target_unavailable"
+          ],
+          "failureResultBehavior": "show_same_shell_error_preserve_selection",
+          "featureGroupKey": "surface_pivot.task_requests",
+          "label": "Show related task requests",
+          "minimumIncidentRole": null,
+          "mutates": false,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "surface_pivot.task_requests",
+            "kind": "surface_pivot",
+            "owner": "view_query_route",
+            "targetViewSchemaId": "cartulary.view.task_requests.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "task.related_record"
+            }
+          ],
+          "successResultBehavior": "surface_pivot"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -9317,6 +9628,37 @@ const value = [
             "record_deleted"
           ],
           "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.handoff",
+          "label": "New handoff",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.handoff",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.handoff.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetInputKey": "coordination.source_record_id"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
           "featureGroupKey": "create_related.status_review",
           "label": "New status review",
           "minimumIncidentRole": "editor",
@@ -10036,6 +10378,37 @@ const value = [
             }
           ],
           "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.lesson",
+          "label": "New lesson",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.lesson",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.lesson.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetInputKey": "coordination.source_record_id"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
         }
       ],
       "inspectorConfigSchemaId": "cartulary.inspector_config.v1",
@@ -10679,6 +11052,37 @@ const value = [
             "kind": "view_row_create",
             "owner": "view_row_create_route",
             "targetViewSchemaId": "cartulary.view.comm_log.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetInputKey": "coordination.source_record_id"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost",
+            "row_version_changed",
+            "record_deleted"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.lesson",
+          "label": "New lesson",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.lesson",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.lesson.v1"
           },
           "seedBindings": [
             {
@@ -12368,6 +12772,35 @@ const value = [
                 "kind": "selected_record_id"
               },
               "targetFieldKey": "task.linked_record_ids"
+            }
+          ],
+          "successResultBehavior": "preserve_selected_row"
+        },
+        {
+          "disabledWhen": [
+            "no_row_selected",
+            "incident_closed",
+            "authorization_lost"
+          ],
+          "failureResultBehavior": "show_same_shell_error_invalidate_pending_action",
+          "featureGroupKey": "create_related.finding",
+          "label": "New finding",
+          "minimumIncidentRole": "editor",
+          "mutates": true,
+          "panelId": "workflow",
+          "requiresConfirmation": false,
+          "routeBinding": {
+            "actionKey": "create_related.finding",
+            "kind": "view_row_create",
+            "owner": "view_row_create_route",
+            "targetViewSchemaId": "cartulary.view.findings.v1"
+          },
+          "seedBindings": [
+            {
+              "source": {
+                "kind": "selected_record_id"
+              },
+              "targetFieldKey": "finding.supporting_refs"
             }
           ],
           "successResultBehavior": "preserve_selected_row"
