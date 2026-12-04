@@ -1,7 +1,7 @@
 # Inspector workflow connections: implementation tracker
 
-Status: in progress. Phase 0 under way since 2026-12-03. Written 2026-12-03.
-Non-normative.
+Status: in progress. Phase 0 done 2026-12-03; Phase 1 next. Written
+2026-12-03. Non-normative.
 
 This file plans the implementation of the specification text adopted on
 2026-12-03 for the inspector connection closure: Units D to M, the create
@@ -507,7 +507,13 @@ client, tests, documentation.
   the authored view schema stops carrying it. This opens the one registry
   major step of D-3: the panel vocabulary gains labels and the registry gains
   the fixed configuration members (section 4.4), and W-06 adds its changes to
-  the same step. The source shape becomes `cartulary.view_schema_source.v2`.
+  the same step. The emitted artifacts keep `schema_id`
+  `cartulary.view_schema_source.v1`, because that identifier names the
+  complete view schema: the runtime decodes it and the performance fixture
+  refs cite it. The authored files take a distinct identifier,
+  `cartulary.view_schema_definition.v1`, for the reduced shape without
+  `inspector_config`; it is a different document, not a successor, so no
+  second major of one family stays live.
   The generator fails when an OpenAPI vocabulary differs from the registry as
   a set; it does not write into the authored OpenAPI source. The two
   consumers that digest authored view-schema bytes digest the emitted
@@ -521,9 +527,9 @@ client, tests, documentation.
   surface declares its own order.
 - **Long-term benefit:** A later unit is one registry row. The exact-match
   validator and its failure mode disappear.
-- **Compatibility and migration:** The view-schema source shape changes, so
-  its schema identifier takes its next major and the authored files lose one
-  member. Emitted view schemas, the discovery response and the client
+- **Compatibility and migration:** The authored files lose one member and
+  take the definition identifier above. Emitted view schemas, the discovery
+  response and the client
   projection do not change by one byte. The header digest of
   `evidence-inspector-contract.ts` and the performance fixture
   `source_contract_digest` values change once, because they now digest the
@@ -1302,9 +1308,9 @@ root or summary artifact path, recorded when the item closes.
 
 | ID | Work item | Gap | Phase | Depends on | Status | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| W-01 | Land the adopted documentation set | G-S1 | 0 | D-1 | Not started | |
+| W-01 | Land the adopted documentation set | G-S1 | 0 | D-1 | Done | Commit `34812175f`; `make lint-markdown`: 127 files, pass, 2026-12-03 |
 | W-02 | Editorial patch for recorded defects | G-S2 | 0 | D-6 | Done | `make lint-markdown`: 127 files, pass, 2026-12-03 |
-| W-03 | Capture baseline artifacts | G-C1, G-C2, G-N1 | 0 | W-01 | Not started | |
+| W-03 | Capture baseline artifacts | G-C1, G-C2, G-N1 | 0 | W-01 | Done | `make generate` at `34812175f`: pass, no diff, `.cartulary/test-results/20261204T021126Z-p3021043`; hashes in section 14.2 |
 | W-04 | Derive test expectations from the registry | G-V1 | 1 | W-03 | Not started | |
 | W-05 | Generate view-schema inspector configurations from the registry; open the registry `v3` step | G-C1 | 1 | D-2, W-04 | Not started | |
 | W-06 | Complete the registry `v3` step: `record_context_entry_v2` with generator failures | G-C2 | 1 | D-3, W-05 | Not started | |
@@ -1418,7 +1424,7 @@ family; the owner cell is corrected when the row is added.
 | Coordination matrix 12 to 15 | API clients | Three pairs accepted that were rejected | None |
 | Fresh link to a merged Host or Identity | API clients | Rejected with `invalid_value` where it was accepted | None. Existing links were repointed at merge. |
 | Emitted inspector configurations | The packaged client | New keys and bindings | None. Server and browser assets ship together. |
-| Registry and view-schema source schema majors | Build only | Authored shape changes; emitted output identical in Phase 1 | Authored files rewritten once |
+| Registry schema major and view-schema definition identifier | Build only | Authored shapes change; the authored view schemas take `cartulary.view_schema_definition.v1`; emitted output, including its `schema_id`, identical in Phase 1 | Authored files rewritten once |
 | Record-context entry shape | Build and packaged client | `v2` replaces `v1`, no alias | None at run time |
 | Network Flow | Nothing on the wire | Contract major 10 and state 7 unchanged; one build-time declaration; one grid schema | None |
 | Extensions | Nothing | No descriptor, fragment, binding or generated-schema digest changes; the generator-provenance digests change with producer-source edits | None |
@@ -1521,6 +1527,9 @@ artifact or run root, and how it relates to the change.
 | 2026-12-03 | W-36, partial | Core 04 §9.0.1 list gains AC-619 to AC-623, AC-628, AC-630 to AC-642 and AC-648; Appendix F §F.6 criteria cells regenerated in six rows; Core 00 §1 paragraph and ledger row | Checks by script against a snapshot: six lines replaced, none added or deleted; every F.6 row equals the manifests. `make lint-markdown`: 127 files, pass. | None; documentation only | The owner approved all thirty. Ten were held because each needs an extension profile claimed; see G-S6. |
 | 2026-12-03 | W-36 | Core 04 §9.0.1 list gains AC-624; §9.0.2 list gains AC-625, AC-626 and AC-629; Appendix F §F.6 criteria cells regenerated in six rows; Core 00 §1 paragraph and ledger row | Checks by script against a snapshot: six lines replaced, none added or deleted; every F.6 row equals the manifests. `make lint-markdown`: 127 files, pass. | None; documentation only | Six of the thirty criteria stay unlisted, on the owner's decision. |
 | 2026-12-03 | SF-8, no work item | Core 04 AC-626 `Verifies` line gains REQ-03-324; Appendix F §F.7 row for AC-626; Core 00 ledger row | Checks by script: one Appendix F line replaced; every criterion row equals its `Verifies` line. `make lint-markdown`: 127 files, pass. | None; documentation only | None |
+| 2026-12-03 | Planning, no work item | Sections 4.4, 6, 7, 8, 9, 10.2, 11, 13 and 14.1 updated with the facts and owner decisions gathered when execution was planned: D-1, SF-1 to SF-7 and SF-9 outcomes; G-C1, G-C2, G-C3, G-C7, G-B3, G-B4, G-F1, G-F2, G-F4, G-N1, G-N2 and G-N3 revised; the Extensions criterion narrowed to the digests AC-642 names | `make lint-markdown`: 127 files, pass | None; documentation only | The view-schema source step became a distinct definition identifier, because the emitted artifacts carry the source identifier (G-C1). |
+| 2026-12-03 | W-01 | Commit `34812175f` lands the fourteen adopted documents, both inspector trackers and `biome.markdown.json` | `git status --short` afterwards shows only the unrelated staged auth-module tracker | Commit `34812175f` | The auth-module tracker stays staged and uncommitted on the owner's decision (D-1). |
+| 2026-12-03 | W-03 | Baseline copied outside the repository with a member-by-member comparison script (`compare_baseline.py`) in the session scratchpad. SHA-256 at `34812175f`: `internal/gen/contractviewschemas/artifacts_gen.go` `6c18acb93dbb7d1ded1346677655c86ea1cb6e16d08ec54bd18e57bcafc2270c`; `internal/gen/contractviewinspector/artifacts_gen.go` `8a748737f1e407378db26c0139b3bc168d3b9c832a8c1719b59829b88d7ed11d`; `internal/gen/contractextensions/artifacts_gen.go` `dfadac31a82c18a817fb4a842f3e100ec6b4853ec254b065d668cff284bdce1b` (`RegistryIntegritySHA256` `83d11d43f98cb865919777b78cd6c017dd7a568a7249d992c0941b4818c62e06`); `packages/view-contracts/src/generated/view-contract-projection.ts` `f5b03a661a4255e7b64f3d63b479aa17761b2e2187a50a7478edfb0088877a9a`; `packages/protocol-ts/src/generated/view-inspector-registry.ts` `c3b37a9a1db81da57cdd9ff954b9ed244794c873c0b52d02064167d909b88eca`; `packages/protocol-ts/src/generated/view-schema-registry.ts` `1171c949899e86b1399bbe84cfa39405a12c4473ce3e757c881197c1a86b74bb`; `packages/ui-contracts/src/generated/evidence-inspector-contract.ts` `f4fe3c65b3ca5f6008a39e27b48e3b4f2127e0f4893c8c7a045466ed56852e4c`; `internal/gen/performancefixtureprofile/catalog_gen.go` `c2f040f1ac9ee8d6ba8923e46eb7cc63fdac45f5008fbb03ba5ff68160e519f0`; `internal/gen/viewschemasource/types_gen.go` `b3f86768694195c1e916c9bdea046ec6a0515d8293e6b0be2b1afe942c7f5b33` | `make generate`: pass, 18 s, no diff. Script self-check: 18 emitted view schemas identical, all 13 integrity members identical, 7 files identical. | `.cartulary/test-results/20261204T021126Z-p3021043` | The scratchpad can be cleared; the commit and these hashes reproduce the baseline. |
 
 ### 14.3 Handoff notes
 
