@@ -15,14 +15,17 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { PartyLinkControls } from "./PartyLinkControls";
 import {
+  offeredPartyModes,
   type PartyLinkReadPort,
   partyChanges,
+  partyModes,
   partyPairs,
   partyState,
   partyViewId,
   supportedPartyPairs,
 } from "./partyLinkModel";
 import { usePartyCandidates } from "./usePartyCandidates";
+import { usePartyModeFocusHandoff } from "./usePartyModeFocus";
 
 afterEach(cleanup);
 const reader: PartyLinkReadPort = {
@@ -47,7 +50,38 @@ it("Parties emits no party-pair key, and each surface emits exactly the keys of 
   expect(supportedPartyPairs(requireViewContract(partyViewId))).toEqual([]);
 });
 
-it("Party controls preserve all pair states and submit only the selected independent clear", async () => {
+const modeNames = {
+  create_from_text: "Create party from text",
+  link_existing: "Link existing party",
+  clear_link: "Clear party link",
+  clear_text: "Clear party text",
+  clear_both: "Clear both",
+} as const;
+const renderedModeNames = () =>
+  partyModes
+    .map((mode) => modeNames[mode])
+    .filter((name) => screen.queryByRole("button", { name }) !== null);
+
+// Core 03: a mode is offered only when the pair's current values make it
+// meaningful; Design: a meaningless mode is absent, not disabled.
+it("Party controls render only the meaningful modes of each pair state and submit only the selected independent clear", async () => {
+  expect(offeredPartyModes({ text: "", reference: "" })).toEqual([
+    "link_existing",
+  ]);
+  expect(offeredPartyModes({ text: "wording", reference: "" })).toEqual([
+    "create_from_text",
+    "link_existing",
+    "clear_text",
+    "clear_both",
+  ]);
+  expect(offeredPartyModes({ text: "", reference: "party-id" })).toEqual([
+    "link_existing",
+    "clear_link",
+    "clear_both",
+  ]);
+  expect(offeredPartyModes({ text: "wording", reference: "party-id" })).toEqual(
+    partyModes,
+  );
   for (const pair of partyPairs) {
     expect(
       supportedPartyPairs(requireViewContract(pair.viewSchemaId)),
@@ -79,9 +113,18 @@ it("Party controls preserve all pair states and submit only the selected indepen
         await waitFor(() =>
           expect(screen.getByText("No eligible Parties found.")).toBeTruthy(),
         );
-        fireEvent.click(
-          screen.getByRole("button", { name: "Clear party link" }),
+        const offered = offeredPartyModes({ text, reference });
+        expect(renderedModeNames()).toEqual(
+          offered.map((mode) => modeNames[mode]),
         );
+        for (const mode of offered)
+          expect(
+            screen.getByRole("button", { name: modeNames[mode] }),
+          ).toHaveProperty("disabled", mode === "link_existing");
+        if (reference)
+          fireEvent.click(
+            screen.getByRole("button", { name: "Clear party link" }),
+          );
         expect(patch.mock.calls).toEqual(reference ? [["clear_link"]] : []);
         expect(create).not.toHaveBeenCalled();
         expect(partyChanges(pair, "clear_link")).toEqual([
@@ -98,6 +141,165 @@ it("Party controls preserve all pair states and submit only the selected indepen
         unmount();
       }
   }
+});
+function ModeFocusHarness({
+  text,
+  reference,
+  version,
+  disabled = false,
+  context = "source:Collector",
+  onPatch,
+}: {
+  text: string;
+  reference: string;
+  version: number;
+  disabled?: boolean;
+  context?: string;
+  onPatch: (action: string) => void;
+}) {
+  const pair = partyPairs[0];
+  const handoff = usePartyModeFocusHandoff(context);
+  // Like PartyLinkPanel, each row revision remounts the controls below a
+  // control that survives it.
+  return (
+    <>
+      <input aria-label="Party link field" />
+      <PartyLinkControls
+        key={version}
+        pair={pair}
+        row={{
+          record_id: "source",
+          row_version: version,
+          cells: {
+            [pair.textFieldKey]: { value: text || null },
+            [pair.refFieldKey]: { value: reference || null },
+          },
+        }}
+        reader={reader}
+        scopeKey={`source:${version}`}
+        disabled={disabled}
+        onCreate={vi.fn()}
+        onPatch={onPatch}
+        modeFocusHandoff={handoff}
+      />
+    </>
+  );
+}
+it("Party mode removed by its own clear hands focus to the nearest surviving mode, and newer interaction keeps focus", async () => {
+  const patch = vi.fn();
+  const user = userEvent.setup();
+  const filter = () =>
+    screen.getByRole("textbox", { name: "Filter loaded Parties" });
+  const view = render(
+    <ModeFocusHarness
+      text="Wording"
+      reference="party-id"
+      version={1}
+      onPatch={patch}
+    />,
+  );
+  await screen.findByText("No eligible Parties found.");
+
+  // A pending patch only disables the offered mode. The accepted revision
+  // remounts the controls without it while they are still unavailable; focus
+  // waits for them and then reaches the next mode.
+  await user.click(screen.getByRole("button", { name: "Clear party link" }));
+  expect(patch).toHaveBeenLastCalledWith("clear_link");
+  view.rerender(
+    <ModeFocusHarness
+      text="Wording"
+      reference="party-id"
+      version={1}
+      disabled
+      onPatch={patch}
+    />,
+  );
+  expect(
+    screen.getByRole("button", { name: "Clear party link" }),
+  ).toHaveProperty("disabled", true);
+  view.rerender(
+    <ModeFocusHarness
+      text="Wording"
+      reference=""
+      version={2}
+      disabled
+      onPatch={patch}
+    />,
+  );
+  expect(screen.queryByRole("button", { name: "Clear party link" })).toBeNull();
+  expect(document.activeElement).toBe(document.body);
+  view.rerender(
+    <ModeFocusHarness
+      text="Wording"
+      reference=""
+      version={2}
+      onPatch={patch}
+    />,
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Clear party text" }),
+  );
+
+  // With every value cleared and no staged Party, focus reaches the filter.
+  await user.click(screen.getByRole("button", { name: "Clear both" }));
+  expect(patch).toHaveBeenLastCalledWith("clear_both");
+  view.rerender(
+    <ModeFocusHarness text="" reference="" version={3} onPatch={patch} />,
+  );
+  expect(renderedModeNames()).toEqual(["Link existing party"]);
+  expect(document.activeElement).toBe(filter());
+
+  // A newer interaction retires the intention; removal then moves nothing.
+  view.rerender(
+    <ModeFocusHarness
+      text="Wording"
+      reference="party-id"
+      version={4}
+      onPatch={patch}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Clear party text" }));
+  expect(patch).toHaveBeenLastCalledWith("clear_text");
+  const outside = screen.getByRole("textbox", { name: "Party link field" });
+  await user.click(outside);
+  view.rerender(
+    <ModeFocusHarness
+      text=""
+      reference="party-id"
+      version={5}
+      onPatch={patch}
+    />,
+  );
+  expect(document.activeElement).toBe(outside);
+
+  // Another record, pair or authority context discards the intention.
+  await user.click(screen.getByRole("button", { name: "Clear party link" }));
+  expect(patch).toHaveBeenLastCalledWith("clear_link");
+  view.rerender(
+    <ModeFocusHarness
+      text=""
+      reference=""
+      version={6}
+      context="other:Collector"
+      onPatch={patch}
+    />,
+  );
+  expect(document.activeElement).toBe(document.body);
+
+  // A background change alone never moves focus.
+  view.rerender(
+    <ModeFocusHarness
+      text=""
+      reference="party-id"
+      version={7}
+      onPatch={patch}
+    />,
+  );
+  screen.getByRole("button", { name: "Clear party link" }).focus();
+  view.rerender(
+    <ModeFocusHarness text="" reference="" version={8} onPatch={patch} />,
+  );
+  expect(document.activeElement).toBe(document.body);
 });
 it("Party creation requires deliberate kind and opt-in editable email with optional details", async () => {
   const pair = partyPairs[0],

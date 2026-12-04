@@ -38,6 +38,29 @@ export const partyPairs = [
 ] as const;
 export type PartyPair = (typeof partyPairs)[number];
 export type PartyAction = "link" | "clear_link" | "clear_text" | "clear_both";
+/** The five named pair modes, in presentation order. */
+export const partyModes = [
+  "create_from_text",
+  "link_existing",
+  "clear_link",
+  "clear_text",
+  "clear_both",
+] as const;
+export type PartyMode = (typeof partyModes)[number];
+/** Core 03: a mode is offered only when the pair's current values make it meaningful. */
+export function offeredPartyModes({
+  text,
+  reference,
+}: Readonly<{ text: string; reference: string }>): readonly PartyMode[] {
+  const meaningful: Readonly<Record<PartyMode, boolean>> = {
+    create_from_text: text !== "",
+    link_existing: true,
+    clear_link: reference !== "",
+    clear_text: text !== "",
+    clear_both: text !== "" || reference !== "",
+  };
+  return partyModes.filter((mode) => meaningful[mode]);
+}
 export type PartyReview = Readonly<{
   authority: WorkbookMutationAuthority;
   pair: PartyPair;

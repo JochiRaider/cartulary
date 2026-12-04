@@ -24,7 +24,7 @@ function sameIds(left: readonly string[], right: readonly string[]) {
 }
 
 /** Reveal inside nested owned scrollports; never scroll the page or grid. */
-function revealLocalFocus(target: HTMLElement) {
+export function revealLocalFocus(target: HTMLElement) {
   for (
     let parent = target.parentElement;
     parent && parent !== document.body && parent !== document.documentElement;

@@ -4939,8 +4939,9 @@
         "titles": [
           "Parties emits no party-pair key, and each surface emits exactly the keys of its own pairs",
           "Party candidate paging retains earlier rows after failure and retries the same missing page",
-          "Party controls preserve all pair states and submit only the selected independent clear",
+          "Party controls render only the meaningful modes of each pair state and submit only the selected independent clear",
           "Party creation requires deliberate kind and opt-in editable email with optional details",
+          "Party mode removed by its own clear hands focus to the nearest surviving mode, and newer interaction keeps focus",
           "Party review Escape restores its trigger and cyclic paging remains stale until reload",
           "Party socket invalidation retains loaded candidates as stale until an authorized reload",
           "equal-label Party target selection waits for explicit Link and preserves source wording"

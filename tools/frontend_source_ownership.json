@@ -814,6 +814,7 @@
         "apps/web/src/workbook/features/parties/partyOrdinaryCreate.ts",
         "apps/web/src/workbook/features/parties/useGenericPartyLinkWorkflow.ts",
         "apps/web/src/workbook/features/parties/usePartyCandidates.ts",
+        "apps/web/src/workbook/features/parties/usePartyModeFocus.ts",
         "apps/web/src/workbook/find/WorkbookFindControl.test.tsx",
         "apps/web/src/workbook/find/WorkbookFindControl.tsx",
         "apps/web/src/workbook/find/WorkbookFindController.node.test.ts",

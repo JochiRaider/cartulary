@@ -14,8 +14,10 @@ import { extractEmailFromPartyText } from "../../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { buildGenericCreateRequest } from "../generic/genericCreateRequestBuilder";
 import {
+  offeredPartyModes,
   type PartyAction,
   type PartyLinkReadPort,
+  type PartyMode,
   type PartyPair,
   partyCreateDraft,
   partyState,
@@ -27,6 +29,23 @@ import {
   partyStackStyle as stackStyle,
 } from "./partyLinkStyles";
 import { usePartyCandidates } from "./usePartyCandidates";
+import {
+  type PartyModeFocusHandoff,
+  usePartyModeFocus,
+} from "./usePartyModeFocus";
+
+const modeControls: Readonly<
+  Record<
+    PartyMode,
+    readonly [Parameters<typeof coordinationWorkflowTestId>[0], string]
+  >
+> = {
+  create_from_text: ["party-create-from-text", "Create party from text"],
+  link_existing: ["party-link-existing", "Link existing party"],
+  clear_link: ["party-clear-link", "Clear party link"],
+  clear_text: ["party-clear-text", "Clear party text"],
+  clear_both: ["party-clear-both", "Clear both"],
+};
 
 export function PartyLinkControls({
   pair,
@@ -37,6 +56,7 @@ export function PartyLinkControls({
   disabled,
   onCreate,
   onPatch,
+  modeFocusHandoff,
 }: {
   pair: PartyPair;
   row: WorkbookQueryRow;
@@ -46,12 +66,11 @@ export function PartyLinkControls({
   disabled: boolean;
   onCreate: (draft: Readonly<Record<string, string>>) => void;
   onPatch: (action: PartyAction, target?: string) => void;
+  modeFocusHandoff?: PartyModeFocusHandoff | undefined;
 }) {
   const formId = useId();
   const candidates = usePartyCandidates(reader, scopeKey, candidateRevision);
-  const createTrigger = useRef<HTMLButtonElement>(null),
-    form = useRef<HTMLFormElement>(null),
-    restoreCreateFocus = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   const [selection, setSelection] = useState({
     recordId: "",
     revision: candidateRevision,
@@ -71,6 +90,16 @@ export function PartyLinkControls({
     fallback: () => candidateFocus.current ?? filterFocus.current,
     groupRef: group,
   });
+  const { text, reference } = partyValues(row, pair);
+  const offered = offeredPartyModes({ text, reference });
+  const modeFocus = usePartyModeFocus({
+    offered,
+    unavailable: disabled,
+    concealed: !authority.canRead,
+    fallback: () => candidateFocus.current ?? filterFocus.current,
+    groupRef: group,
+    handoff: modeFocusHandoff,
+  });
   const [filter, setFilter] = useState("");
   const [creating, setCreating] = useState(false);
   useLayoutEffect(() => {
@@ -78,16 +107,11 @@ export function PartyLinkControls({
       form.current
         ?.querySelector<HTMLElement>("input, select")
         ?.focus({ preventScroll: true });
-    else if (restoreCreateFocus.current) {
-      restoreCreateFocus.current = false;
-      createTrigger.current?.focus({ preventScroll: true });
-    }
   }, [creating]);
   const cancel = () => {
-    restoreCreateFocus.current = true;
+    modeFocus.restore("create_from_text");
     setCreating(false);
   };
-  const { text, reference } = partyValues(row, pair);
   const [draft, setDraft] = useState(() => partyCreateDraft(text));
   const [includeEmail, setIncludeEmail] = useState(false);
   const proposal = extractEmailFromPartyText(text);
@@ -98,22 +122,31 @@ export function PartyLinkControls({
       ? (draft["party.primary_email"] ?? "")
       : "",
   };
+  // An offered mode is disabled only while transiently unavailable.
   const button = (
-    id: Parameters<typeof coordinationWorkflowTestId>[0],
-    label: string,
+    mode: PartyMode,
     unavailable: boolean,
-    action: () => void,
-  ) => (
-    <WorkbookInspectorActionButton
-      tone="secondary"
-      ref={id === "party-create-from-text" ? createTrigger : undefined}
-      data-testid={coordinationWorkflowTestId(id)}
-      disabled={disabled || unavailable}
-      onClick={action}
-    >
-      {label}
-    </WorkbookInspectorActionButton>
-  );
+    action: (source: HTMLButtonElement) => void,
+  ) => {
+    if (!offered.includes(mode)) return null;
+    const [id, label] = modeControls[mode];
+    return (
+      <WorkbookInspectorActionButton
+        tone="secondary"
+        ref={modeFocus.buttonRef(mode)}
+        data-testid={coordinationWorkflowTestId(id)}
+        disabled={disabled || unavailable}
+        onClick={(event) => action(event.currentTarget)}
+      >
+        {label}
+      </WorkbookInspectorActionButton>
+    );
+  };
+  const clear = (mode: PartyMode, action: PartyAction) =>
+    button(mode, false, (source) => {
+      modeFocus.activate(mode, source);
+      onPatch(action);
+    });
   const field = (key: string) => {
     const entry = contract.fieldMap[key];
     if (!entry?.createWritable) return null;
@@ -166,16 +199,11 @@ export function PartyLinkControls({
           <span style={workbookReferenceIdentityStyle}>{reference}</span>
         ) : null}
       </p>
-      {button(
-        "party-create-from-text",
-        "Create party from text",
-        !text || creating,
-        () => {
-          setDraft(partyCreateDraft(text));
-          setIncludeEmail(false);
-          setCreating(true);
-        },
-      )}
+      {button("create_from_text", creating, () => {
+        setDraft(partyCreateDraft(text));
+        setIncludeEmail(false);
+        setCreating(true);
+      })}
       {creating ? (
         <form
           ref={form}
@@ -354,23 +382,16 @@ export function PartyLinkControls({
         Reload Parties
       </WorkbookInspectorActionButton>
       {button(
-        "party-link-existing",
-        "Link existing party",
+        "link_existing",
         !target ||
           candidates.phase !== "ready" ||
           !candidates.rows.some((row) => row.record_id === target) ||
           target === reference,
         () => onPatch("link", target),
       )}
-      {button("party-clear-link", "Clear party link", !reference, () =>
-        onPatch("clear_link"),
-      )}
-      {button("party-clear-text", "Clear party text", !text, () =>
-        onPatch("clear_text"),
-      )}
-      {button("party-clear-both", "Clear both", !text && !reference, () =>
-        onPatch("clear_both"),
-      )}
+      {clear("clear_link", "clear_link")}
+      {clear("clear_text", "clear_text")}
+      {clear("clear_both", "clear_both")}
     </section>
   );
 }

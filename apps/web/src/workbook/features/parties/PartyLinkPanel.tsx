@@ -7,6 +7,7 @@ import { PartyLinkControls } from "./PartyLinkControls";
 import { PartyPatchFeedback } from "./PartyLinkRecovery";
 import { partyInputStyle, partyStackStyle } from "./partyLinkStyles";
 import type { useGenericPartyLinkWorkflow } from "./useGenericPartyLinkWorkflow";
+import { usePartyModeFocusHandoff } from "./usePartyModeFocus";
 
 export function PartyLinkPanel({
   workflow,
@@ -18,6 +19,7 @@ export function PartyLinkPanel({
   const root = useRef<HTMLDivElement>(null),
     selector = useRef<HTMLSelectElement>(null);
   const focusClaim = useRef<{ context: string; scope: string } | null>(null);
+  const modeFocusHandoff = usePartyModeFocusHandoff(workflow.focusContext);
   useLayoutEffect(() => {
     if (
       focusClaim.current?.context === workflow.focusContext &&
@@ -78,6 +80,7 @@ export function PartyLinkPanel({
         }
         onCreate={(draft) => void owner.create(review, draft)}
         onPatch={(action, target) => void owner.patch(review, action, target)}
+        modeFocusHandoff={modeFocusHandoff}
       />
       {snapshot.preparationFailure?.presentation === review.presentation ? (
         <p role="status">{snapshot.preparationFailure.message}</p>

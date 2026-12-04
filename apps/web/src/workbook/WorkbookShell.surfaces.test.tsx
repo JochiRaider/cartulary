@@ -57,6 +57,7 @@ import {
   workbookActiveSurfaceFocusTargetTestId,
   workbookAddRowButtonTestId,
   workbookFilterPopoverTriggerTestId,
+  workbookGridEditorTestId,
   workbookImportAssistantTestId,
   workbookIncidentIdentityTestId,
   workbookInspectorToggleTestId,
@@ -4644,7 +4645,19 @@ describe("WorkbookShell surface selection", () => {
     const clearButton = await screen.findByTestId(
       coordinationWorkflowTestId("party-clear-link"),
     );
-    fireEvent.click(clearButton);
+    // Close the cell editor the selecting click opened, so moving focus to
+    // the party action commits nothing; a real click then focuses it.
+    fireEvent.keyDown(
+      screen.getByTestId(
+        workbookGridEditorTestId(
+          "00000000-0000-4000-8000-000000000901",
+          "task.title",
+        ),
+      ),
+      { key: "Escape" },
+    );
+    await userEvent.setup().click(clearButton);
+    expect(document.activeElement).toBe(clearButton);
 
     await waitFor(() => {
       expect(clearPatchBody).toMatchObject({
@@ -4685,20 +4698,17 @@ describe("WorkbookShell surface selection", () => {
     await waitFor(() => {
       expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Saved");
     });
-    expect(
-      (
-        screen.getByTestId(
-          coordinationWorkflowTestId("party-clear-link"),
-        ) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-    expect(
-      (
-        screen.getByTestId(
-          coordinationWorkflowTestId("party-clear-text"),
-        ) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false);
+    // Without a link the mode is absent, and its focus reaches the next mode.
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId(coordinationWorkflowTestId("party-clear-link")),
+      ).toBeNull();
+    });
+    const clearText = screen.getByTestId(
+      coordinationWorkflowTestId("party-clear-text"),
+    ) as HTMLButtonElement;
+    expect(clearText.disabled).toBe(false);
+    expect(document.activeElement).toBe(clearText);
     expect(currentRecordIds(taskRequestsViewSchemaId)).toEqual([
       "00000000-0000-4000-8000-000000000901",
     ]);
