@@ -67,7 +67,7 @@ export function useContextualCreateAttachment(
       : null;
   const begin = useCallback(
     (feature: InspectorFeatureGroup) => {
-      if (!isContextualCreateFeature(feature.featureGroupKey)) return false;
+      if (!isContextualCreateFeature(feature)) return false;
       const { context, subject } = current.current;
       if (context && subject)
         context.owner.begin(subject, feature, context.sheetRef, token);

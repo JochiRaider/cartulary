@@ -3,22 +3,40 @@ package artifacts
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/contractartifacts"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 )
 
-const coordinationSourceInput = "coordination.source_record_id"
+const coordinationSourceInput = contractartifacts.CoordinationSourceInputKey
 
+// isCoordinationView reports whether a view is a target of the generated
+// Core 01 REQ-01-674 matrix, and so admits the create-only source input.
 func isCoordinationView(view string) bool {
-	switch view {
-	case CommLogViewSchemaID, HandoffViewSchemaID, StatusReviewViewSchemaID, LessonViewSchemaID:
-		return true
-	default:
-		return false
-	}
+	return slices.ContainsFunc(contractartifacts.CoordinationSources, func(source contractartifacts.CoordinationSource) bool {
+		return slices.Contains(source.TargetViewSchemaIDs, view)
+	})
+}
+
+// coordinationSourceAdmits reports whether the matrix admits a source record
+// of this type and artifact subtype for the target view.
+func coordinationSourceAdmits(recordType, artifactType, targetView string) bool {
+	return slices.ContainsFunc(contractartifacts.CoordinationSources, func(source contractartifacts.CoordinationSource) bool {
+		return source.RecordType == recordType && source.ArtifactType == artifactType &&
+			slices.Contains(source.TargetViewSchemaIDs, targetView)
+	})
+}
+
+// coordinationSourceHasSubtype reports whether the matrix identifies sources
+// of this record type by artifact subtype.
+func coordinationSourceHasSubtype(recordType string) bool {
+	return slices.ContainsFunc(contractartifacts.CoordinationSources, func(source contractartifacts.CoordinationSource) bool {
+		return source.RecordType == recordType && source.ArtifactType != ""
+	})
 }
 
 // Source context is an association, never a semantic target field. The incident
@@ -35,28 +53,17 @@ func (f *MutationFacade) validateCoordinationSourceTx(ctx context.Context, tx pg
 	if envelope.IncidentID != incidentID || envelope.DeletedAt != nil || !isCoordinationView(targetView) {
 		return invalid()
 	}
-	switch envelope.RecordType {
-	case "timeline_event":
-		return nil
-	case "task_request":
-		if targetView != HandoffViewSchemaID {
-			return nil
-		}
-	case "decision":
-		if targetView == CommLogViewSchemaID || targetView == StatusReviewViewSchemaID {
-			return nil
-		}
-	case "artifact":
-		var subtype string
+	var subtype string
+	if coordinationSourceHasSubtype(envelope.RecordType) {
 		if err := tx.QueryRow(ctx, `SELECT artifact_type FROM artifacts WHERE record_id=$1 AND incident_id=$2`, sourceID, incidentID).Scan(&subtype); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return invalid()
 			}
 			return err
 		}
-		if (targetView == StatusReviewViewSchemaID && (subtype == "comm_log" || subtype == "handoff")) || (targetView == CommLogViewSchemaID && subtype == "status_review") {
-			return nil
-		}
 	}
-	return invalid()
+	if !coordinationSourceAdmits(envelope.RecordType, subtype, targetView) {
+		return invalid()
+	}
+	return nil
 }

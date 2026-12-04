@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/app/workbookassembly"
+	"github.com/JochiRaider/cartulary/internal/gen/contractartifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -55,22 +57,46 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		}
 		return result.RecordID
 	}
-	sources := map[string]uuid.UUID{"timeline": seedLinkedNoteSource(t, h, incident.ID, actor.ID, "timeline_event", now), "task": seedLinkedNoteSource(t, h, incident.ID, actor.ID, "task_request", now), "decision": seedLinkedNoteSource(t, h, incident.ID, actor.ID, "decision", now), "comm_log": sourceArtifact(artifacts.CommLogViewSchemaID), "handoff": sourceArtifact(artifacts.HandoffViewSchemaID), "status_review": sourceArtifact(artifacts.StatusReviewViewSchemaID)}
-	matrix := map[string][]string{"timeline": {artifacts.CommLogViewSchemaID, artifacts.HandoffViewSchemaID, artifacts.StatusReviewViewSchemaID, artifacts.LessonViewSchemaID}, "task": {artifacts.CommLogViewSchemaID, artifacts.StatusReviewViewSchemaID, artifacts.LessonViewSchemaID}, "decision": {artifacts.CommLogViewSchemaID, artifacts.StatusReviewViewSchemaID}, "comm_log": {artifacts.StatusReviewViewSchemaID}, "handoff": {artifacts.StatusReviewViewSchemaID}, "status_review": {artifacts.CommLogViewSchemaID}}
-	count := 0
-	for surface, views := range matrix {
-		for _, view := range views {
-			count++
-			t.Run(surface+"_"+view, func(t *testing.T) {
-				cmd := command(view, "matrix-"+surface+view, sources[surface].String(), true)
+	// The generated Core 01 REQ-01-674 matrix is the one statement of which
+	// pairs exist; each source surface is seeded by its record identity.
+	sources := map[string]uuid.UUID{}
+	var targetViews []string
+	for _, source := range contractartifacts.CoordinationSources {
+		if source.ArtifactType != "" {
+			sources[source.ViewSchemaID] = sourceArtifact(source.ViewSchemaID)
+		} else {
+			sources[source.ViewSchemaID] = seedLinkedNoteSource(t, h, incident.ID, actor.ID, source.RecordType, now)
+		}
+		for _, target := range source.TargetViewSchemaIDs {
+			if !slices.Contains(targetViews, target) {
+				targetViews = append(targetViews, target)
+			}
+		}
+	}
+	slices.Sort(targetViews)
+	sourceOfType := func(recordType string) uuid.UUID {
+		for _, source := range contractartifacts.CoordinationSources {
+			if source.RecordType == recordType && source.ArtifactType == "" {
+				return sources[source.ViewSchemaID]
+			}
+		}
+		t.Fatalf("the coordination matrix has no %s source", recordType)
+		return uuid.Nil
+	}
+	timelineSource, taskSource := sourceOfType("timeline_event"), sourceOfType("task_request")
+	for sourceIndex, source := range contractartifacts.CoordinationSources {
+		sourceID := sources[source.ViewSchemaID]
+		for targetIndex, view := range source.TargetViewSchemaIDs {
+			t.Run(source.ViewSchemaID+"_"+view, func(t *testing.T) {
+				cmd := command(view, fmt.Sprintf("matrix-%d-%d", sourceIndex, targetIndex), sourceID.String(), true)
 				result, err := facade.Create(ctx, cmd)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if result.ContextualLink == nil || result.ContextualLink.SourceRecordID != sources[surface] || result.ContextualLink.LinkType != "references_artifact" || result.Row == nil || result.ChangeSetID == nil {
+				if result.ContextualLink == nil || result.ContextualLink.SourceRecordID != sourceID || result.ContextualLink.LinkType != "references_artifact" || result.Row == nil || result.ChangeSetID == nil {
 					t.Fatalf("incomplete acceptance: %#v", result)
 				}
-				requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE incident_id=$1 AND src_record_id=$2 AND dst_record_id=$3 AND field_key IS NULL AND link_type='references_artifact' AND provenance='manual' AND confidence IS NULL AND deleted_at IS NULL`, incident.ID, sources[surface], result.RecordID, 1)
+				requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE incident_id=$1 AND src_record_id=$2 AND dst_record_id=$3 AND field_key IS NULL AND link_type='references_artifact' AND provenance='manual' AND confidence IS NULL AND deleted_at IS NULL`, incident.ID, sourceID, result.RecordID, 1)
 				requireLinkedNoteCount(t, h, `SELECT count(*) FROM change_set_mutations WHERE change_set_id=$1 AND target_kind='record_link'`, result.ChangeSetID, 1)
 				requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_revisions WHERE record_id=$1 AND row_version=1`, result.RecordID, 1)
 				requireLinkedNoteCount(t, h, `SELECT count(*) FROM artifact_grid_projection WHERE record_id=$1`, result.RecordID, 1)
@@ -85,9 +111,6 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 				}
 			})
 		}
-	}
-	if count != 12 {
-		t.Fatalf("matrix size %d", count)
 	}
 	t.Run("cleared and omitted context remain unlinked", func(t *testing.T) {
 		for _, supplied := range []bool{false, true} {
@@ -105,10 +128,27 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, deleted, now, actor.ID); err != nil {
 			t.Fatal(err)
 		}
-		invalid := []struct {
+		type attempt struct {
 			source uuid.UUID
 			target string
-		}{{uuid.New(), artifacts.LessonViewSchemaID}, {foreignSource, artifacts.LessonViewSchemaID}, {deleted, artifacts.LessonViewSchemaID}, {sources["task"], artifacts.HandoffViewSchemaID}, {sources["decision"], artifacts.LessonViewSchemaID}, {sources["comm_log"], artifacts.CommLogViewSchemaID}, {seedLinkedNoteSource(t, h, incident.ID, actor.ID, "host", now), artifacts.CommLogViewSchemaID}}
+		}
+		invalid := []attempt{
+			{uuid.New(), artifacts.LessonViewSchemaID},
+			{foreignSource, artifacts.LessonViewSchemaID},
+			{deleted, artifacts.LessonViewSchemaID},
+			{seedLinkedNoteSource(t, h, incident.ID, actor.ID, "host", now), artifacts.CommLogViewSchemaID},
+			// An artifact subtype outside the matrix is not a source.
+			{sourceArtifact(artifacts.LessonViewSchemaID), artifacts.CommLogViewSchemaID},
+		}
+		// One coordination target each source does not admit.
+		for _, source := range contractartifacts.CoordinationSources {
+			for _, target := range targetViews {
+				if !slices.Contains(source.TargetViewSchemaIDs, target) {
+					invalid = append(invalid, attempt{sources[source.ViewSchemaID], target})
+					break
+				}
+			}
+		}
 		before := linkedNoteCount(t, h, `SELECT count(*) FROM artifacts WHERE incident_id=$1`, incident.ID)
 		for i, item := range invalid {
 			cmd := command(item.target, fmt.Sprintf("invalid-%d", i), item.source.String(), true)
@@ -123,13 +163,13 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 	})
 	t.Run("source association and analyst references share one transaction", func(t *testing.T) {
 		for _, valid := range []bool{true, false} {
-			targetID := sources["task"]
+			targetID := taskSource
 			if !valid {
 				targetID = uuid.New()
 			}
 			fields := coordinationMinimum(artifacts.LessonViewSchemaID, actor.ID)
 			fields["client_txn_id"] = fmt.Sprintf("combined-references-%v", valid)
-			fields["coordination.source_record_id"] = sources["timeline"].String()
+			fields["coordination.source_record_id"] = timelineSource.String()
 			fields["lesson.follow_up_task_ids"] = map[string]any{"kind": "collection_actions_v1", "actions": []any{
 				map[string]any{"op": "add_record_ref", "linked_record_id": targetID.String()},
 			}}
@@ -156,12 +196,12 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 				t.Fatal(err)
 			}
 			requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE src_record_id=$1 AND dst_record_id=$2 AND field_key='lesson.follow_up_task_ids' AND deleted_at IS NULL`, result.RecordID, targetID, 1)
-			requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE src_record_id=$1 AND dst_record_id=$2 AND field_key IS NULL AND deleted_at IS NULL`, sources["timeline"], result.RecordID, 1)
+			requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE src_record_id=$1 AND dst_record_id=$2 AND field_key IS NULL AND deleted_at IS NULL`, timelineSource, result.RecordID, 1)
 			requireLinkedNoteCount(t, h, `SELECT count(*) FROM change_set_mutations WHERE change_set_id=$1 AND target_kind='record_link'`, result.ChangeSetID, 2)
 		}
 	})
 	t.Run("concurrent exact requests converge on one receipt", func(t *testing.T) {
-		cmd := command(artifacts.LessonViewSchemaID, "concurrent", sources["timeline"].String(), true)
+		cmd := command(artifacts.LessonViewSchemaID, "concurrent", timelineSource.String(), true)
 		var wg sync.WaitGroup
 		results := make([]artifacts.MutationResult, 4)
 		errs := make([]error, 4)
@@ -175,14 +215,14 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 				t.Fatalf("concurrent result %d: %#v %v", i, result, errs[i])
 			}
 		}
-		requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE src_record_id=$1 AND dst_record_id=$2`, sources["timeline"], results[0].RecordID, 1)
+		requireLinkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE src_record_id=$1 AND dst_record_id=$2`, timelineSource, results[0].RecordID, 1)
 	})
 	for _, table := range []string{"record_links", "artifact_grid_projection", "change_sets", "record_revisions", "route_idempotency"} {
 		t.Run("rollback_"+table, func(t *testing.T) {
 			before := linkedNoteCount(t, h, `SELECT count(*) FROM records WHERE incident_id=$1`, incident.ID)
 			links := linkedNoteCount(t, h, `SELECT count(*) FROM record_links WHERE incident_id=$1`, incident.ID)
 			installLinkedNoteFailureTrigger(t, h, table, "coordination_"+table)
-			cmd := command(artifacts.LessonViewSchemaID, "fault-"+table, sources["timeline"].String(), true)
+			cmd := command(artifacts.LessonViewSchemaID, "fault-"+table, timelineSource.String(), true)
 			if _, err := facade.Create(ctx, cmd); err == nil {
 				t.Fatal("fault committed")
 			}
@@ -192,12 +232,12 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		})
 	}
 	t.Run("committed replay precedes closure and deleted source validation", func(t *testing.T) {
-		cmd := command(artifacts.LessonViewSchemaID, "late-replay", sources["timeline"].String(), true)
+		cmd := command(artifacts.LessonViewSchemaID, "late-replay", timelineSource.String(), true)
 		result, err := facade.Create(ctx, cmd)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, sources["timeline"], now, actor.ID); err != nil {
+		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, timelineSource, now, actor.ID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := h.DB.Exec(ctx, `UPDATE incidents SET status='closed',closed_at=now() WHERE id=$1`, incident.ID); err != nil {
@@ -207,7 +247,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		if err != nil || replay.RecordID != result.RecordID || replay.ContextualLink == nil {
 			t.Fatalf("late replay %#v %v", replay, err)
 		}
-		if _, err := facade.Create(ctx, command(artifacts.LessonViewSchemaID, "fresh-after-close", sources["timeline"].String(), true)); err == nil {
+		if _, err := facade.Create(ctx, command(artifacts.LessonViewSchemaID, "fresh-after-close", timelineSource.String(), true)); err == nil {
 			t.Fatal("fresh closed create admitted")
 		}
 	})

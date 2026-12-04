@@ -20,6 +20,9 @@ import type {
 import { noteRecoveryItems } from "./noteRecoveryItems";
 import { WorkbookNoteCreateOwner } from "./WorkbookNoteCreateOwner";
 
+// The registry declares the record-linked Note command on several surfaces.
+const firstNoteSource = required(noteSourceViews[0]);
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -34,7 +37,7 @@ const authority: WorkbookMutationAuthority = {
 const sourceId = "20000000-0000-4000-8000-000000000002",
   noteId = "30000000-0000-4000-8000-000000000003";
 const token = Symbol("test");
-function fixture(view = noteSourceViews[0]) {
+function fixture(view = firstNoteSource) {
   let sequence = 0;
   const ids = { create: vi.fn(() => `note-create-${++sequence}`) };
   const effects = {
@@ -196,7 +199,7 @@ describe("Note atomic recovery", () => {
         row_version: 4,
         client_txn_id: "other-write",
         affected_views: [
-          { view_schema_id: noteSourceViews[0], change_kind: "remove" },
+          { view_schema_id: firstNoteSource, change_kind: "remove" },
         ],
       },
     };
@@ -208,7 +211,7 @@ describe("Note atomic recovery", () => {
         ...removed.payload,
         row_version: 2,
         affected_views: [
-          { view_schema_id: noteSourceViews[0], change_kind: "invalidate" },
+          { view_schema_id: firstNoteSource, change_kind: "invalidate" },
         ],
       },
     });
@@ -216,7 +219,7 @@ describe("Note atomic recovery", () => {
     owner.update("note.body", "New draft");
     owner.changeSource({
       recordId: sourceId,
-      viewSchemaId: noteSourceViews[0],
+      viewSchemaId: firstNoteSource,
       rowVersion: 1,
       label: "Stale page",
     });
@@ -400,7 +403,7 @@ describe("Note atomic recovery", () => {
           {
             recordId: sourceId,
             displayText: "Source",
-            viewSchemaId: noteSourceViews[0],
+            viewSchemaId: firstNoteSource,
             row: { record_id: sourceId, row_version: 2, cells: {} },
           },
         ],

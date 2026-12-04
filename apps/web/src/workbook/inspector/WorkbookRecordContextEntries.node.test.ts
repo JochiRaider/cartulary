@@ -33,10 +33,11 @@ function fixture(overrides: {
     destinations: overrides.withoutDestination
       ? {}
       : Object.fromEntries(
-          (overrides.entries ?? registered).map((entry) => [
-            entry.destination.controlKey,
-            { label: "Destination", open },
-          ]),
+          (overrides.entries ?? registered).flatMap((entry) =>
+            entry.destination.kind === "incident_control"
+              ? [[entry.destination.controlKey, { label: "Destination", open }]]
+              : [],
+          ),
         ),
   });
   return { entries, isRouteAvailable, open, state };

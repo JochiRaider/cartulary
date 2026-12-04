@@ -1,18 +1,11 @@
 package vocabulary
 
+import "github.com/JochiRaider/cartulary/internal/gen/contractindicators"
+
 var (
-	indicatorTypes = [...]string{
-		"ipv4_addr",
-		"ipv6_addr",
-		"domain_name",
-		"url",
-		"sha256",
-		"email_addr",
-		"registry_key",
-		"process_name",
-		"text",
-	}
-	valueKinds = [...]string{
+	// indicatorTypes is generated from the Indicators-owned type vocabulary.
+	indicatorTypes = contractindicators.IndicatorTypes
+	valueKinds     = [...]string{
 		"atomic",
 		"pattern",
 		"reference",

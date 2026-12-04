@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_id": "cartulary.artifacts.coordination_matrix.v1",
+  "owner_id": "module.artifacts",
+  "note": "The Core 01 REQ-01-674 source/target action matrix for the create-only input coordination.source_record_id. The server admits exactly these pairs, and generation fails when the Inspector registry's coordination bindings differ.",
+  "input_key": "coordination.source_record_id",
+  "sources": [
+    {
+      "source_view_schema_id": "cartulary.view.timeline.v2",
+      "target_view_schema_ids": [
+        "cartulary.view.comm_log.v1",
+        "cartulary.view.handoff.v1",
+        "cartulary.view.status_review.v1",
+        "cartulary.view.lesson.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.task_requests.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.comm_log.v1",
+        "cartulary.view.status_review.v1",
+        "cartulary.view.lesson.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.decisions.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.comm_log.v1",
+        "cartulary.view.status_review.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.comm_log.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.status_review.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.handoff.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.status_review.v1"
+      ]
+    },
+    {
+      "source_view_schema_id": "cartulary.view.status_review.v1",
+      "target_view_schema_ids": [
+        "cartulary.view.comm_log.v1"
+      ]
+    }
+  ]
+}

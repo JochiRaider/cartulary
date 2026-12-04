@@ -24,7 +24,7 @@ import validatePerformancePresenceContract from "../../contract/generated/schema
 import validatePerformanceReferencePackProgressContract from "../../contract/generated/schema-validators/validateCartularyPerformanceReferencePackProgressContract.cjs";
 import validatePerformanceReportingProgressContract from "../../contract/generated/schema-validators/validateCartularyPerformanceReportingProgressContract.cjs";
 import validatePerformanceViewChangeContract from "../../contract/generated/schema-validators/validateCartularyPerformanceViewChangeContract.cjs";
-import validateViewSchemaSource from "../../contract/generated/schema-validators/validateCartularyViewSchemaSource.cjs";
+import validateViewSchemaDefinition from "../../contract/generated/schema-validators/validateCartularyViewSchemaDefinition.cjs";
 
 const generatorID = "cartulary.performance_contract_generation.v1";
 
@@ -77,7 +77,7 @@ export function loadPerformanceContracts({ performancePath, recordOpenPath, poli
   const anchor = loadJSON(anchorPath, validatePerformanceAnchorTraceContract);
   const history = loadJSON(historyPath, validatePerformanceHistoryContract);
   const paste = loadJSON(pastePath, validatePerformancePasteContract);
-  const viewSchema = loadJSON(viewSchemaPath, validateViewSchemaSource);
+  const viewSchema = loadJSON(viewSchemaPath, validateViewSchemaDefinition);
   const viewChange = loadJSON(viewChangePath, validatePerformanceViewChangeContract);
   validateViewChangeCapabilities(viewChange.value, viewSchema.value);
   const fixture = loadJSON(fixturePath, validatePerformanceLargeGridContract);

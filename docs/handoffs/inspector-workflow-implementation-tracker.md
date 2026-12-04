@@ -1,7 +1,7 @@
 # Inspector workflow connections: implementation tracker
 
-Status: in progress. Phase 0 done 2026-12-03; Phase 1 next. Written
-2026-12-03. Non-normative.
+Status: in progress. Phase 0 and Phase 1 done 2026-12-03; Phase 2 next.
+Written 2026-12-03. Non-normative.
 
 This file plans the implementation of the specification text adopted on
 2026-12-03 for the inspector connection closure: Units D to M, the create
@@ -225,11 +225,14 @@ extend sections 4.1 to 4.3, and the gaps of section 6 cite them.
   `families.go`. Any edit to one of them changes the artifact, so the whole
   file cannot stay byte-identical through Phase 1. Descriptor, owner-fragment,
   implementation-binding and generated-schema digests can.
-- Two consumers digest the raw bytes of authored view-schema files:
-  `tools/harness/generated-artifacts/performance/evidence-inspector-contract.mjs:33`
-  (the header of `packages/ui-contracts/src/generated/evidence-inspector-contract.ts`)
-  and the `source_contract_digest` values of
-  `internal/gen/performancefixtureprofile/catalog_gen.go`.
+- Harness tools read authored view-schema files directly and validate them
+  against the source schema: `evidence-inspector-contract.mjs:33` digests the
+  Timeline file's raw bytes into the header of
+  `packages/ui-contracts/src/generated/evidence-inspector-contract.ts`,
+  `performance-contracts.mjs` loads a view schema, and the performance fixture
+  refs in `tools/performance_fixture_snapshot_owner.json` name the source
+  schema identifier, which `source_contract_digest` covers. None of them reads
+  `inspector_config`.
 - The authored view-schema source shape is `cartulary.view_schema_source.v1`
   and requires `inspector_config`. Emitted view schemas are canonical JSON in
   `internal/gen/contractviewschemas/artifacts_gen.go`; the configuration is
@@ -515,9 +518,10 @@ client, tests, documentation.
   `inspector_config`; it is a different document, not a successor, so no
   second major of one family stays live.
   The generator fails when an OpenAPI vocabulary differs from the registry as
-  a set; it does not write into the authored OpenAPI source. The two
-  consumers that digest authored view-schema bytes digest the emitted
-  artifact instead, so a registry edit re-keys them. Do this before adding
+  a set; it does not write into the authored OpenAPI source. The harness
+  tools that read authored view-schema files read only fields and identifiers,
+  not inspector membership, so they keep reading the authored files and
+  validate them against the definition schema. Do this before adding
   any row, and prove that every emitted view schema and the client projection
   are byte-identical.
 - **Areas:** contracts, tests.
@@ -529,15 +533,13 @@ client, tests, documentation.
   validator and its failure mode disappear.
 - **Compatibility and migration:** The authored files lose one member and
   take the definition identifier above. Emitted view schemas, the discovery
-  response and the client
-  projection do not change by one byte. The header digest of
-  `evidence-inspector-contract.ts` and the performance fixture
-  `source_contract_digest` values change once, because they now digest the
-  emitted artifact. No runtime migration.
+  response and the client projection do not change by one byte. The header
+  digest of `evidence-inspector-contract.ts` changes once because the
+  authored Timeline bytes change, and the performance fixture
+  `source_contract_digest` values change once because their source refs name
+  the definition identifier. No runtime migration.
 - **Risk if left:** Every later unit pays the double edit. Drift is caught
   only at generation, and a reviewer must compare two files to see a change.
-  If the digests stayed on authored bytes, a registry edit would leave their
-  keys stale.
 - **Done when:** No authored view schema contains `inspector_config`;
   `make generate` succeeds; `make source-check CHECK=generated` and
   `CHECK=schema` pass; a byte comparison of the emitted view schemas and the
@@ -1311,13 +1313,13 @@ root or summary artifact path, recorded when the item closes.
 | W-01 | Land the adopted documentation set | G-S1 | 0 | D-1 | Done | Commit `34812175f`; `make lint-markdown`: 127 files, pass, 2026-12-03 |
 | W-02 | Editorial patch for recorded defects | G-S2 | 0 | D-6 | Done | `make lint-markdown`: 127 files, pass, 2026-12-03 |
 | W-03 | Capture baseline artifacts | G-C1, G-C2, G-N1 | 0 | W-01 | Done | `make generate` at `34812175f`: pass, no diff, `.cartulary/test-results/20261204T021126Z-p3021043`; hashes in section 14.2 |
-| W-04 | Derive test expectations from the registry | G-V1 | 1 | W-03 | Not started | |
-| W-05 | Generate view-schema inspector configurations from the registry; open the registry `v3` step | G-C1 | 1 | D-2, W-04 | Not started | |
-| W-06 | Complete the registry `v3` step: `record_context_entry_v2` with generator failures | G-C2 | 1 | D-3, W-05 | Not started | |
-| W-07 | Typed indicator-type, seed-field and control-key vocabularies | G-C3 | 1 | D-5, W-06 | Not started | |
-| W-08 | Optional-surface omission rule and fixture | G-C6 | 1 | W-05 | Not started | |
-| W-09 | Typed coordination matrix at 12 pairs; delete the Go table | G-C7 | 1 | W-05 | Not started | |
-| W-10 | Remove client key tables; flows from typed facts; architecture rule | G-F1 | 1 | W-05 | Not started | |
+| W-04 | Derive test expectations from the registry | G-V1 | 1 | W-03 | Done | `web.workbook` slice: 343 of 344 rows pass at `.cartulary/test-results/20261204T025528Z-p3083121`, the failing row repaired and passed at `.cartulary/test-results/20261204T025640Z-p3089038`; `package.view_contracts` slice `.cartulary/test-results/20261204T025652Z-p3089632`; Artifacts rows `.cartulary/test-results/20261204T024427Z-p3067113` |
+| W-05 | Generate view-schema inspector configurations from the registry; open the registry `v3` step | G-C1 | 1 | D-2, W-04 | Done | Generator rows `.cartulary/test-results/20261204T024504Z-p3069419`; `harness.generated_artifacts` slice `.cartulary/test-results/20261204T030148Z-p3135109`; `platform.viewschema` slice `.cartulary/test-results/20261204T030147Z-p3134835`; baseline comparison in section 14.2 |
+| W-06 | Complete the registry `v3` step: `record_context_entry_v2` with generator failures | G-C2 | 1 | D-3, W-05 | Done | Generator rows `.cartulary/test-results/20261204T024504Z-p3069419`; record-context row in the `web.workbook` slice `.cartulary/test-results/20261204T025528Z-p3083121` |
+| W-07 | Typed indicator-type, seed-field and control-key vocabularies | G-C3 | 1 | D-5, W-06 | Done | Generator rows `.cartulary/test-results/20261204T024504Z-p3069419`; Indicators rows `.cartulary/test-results/20261204T030024Z-p3129738` |
+| W-08 | Optional-surface omission rule and fixture | G-C6 | 1 | W-05 | Done | Generator rows `.cartulary/test-results/20261204T024504Z-p3069419` |
+| W-09 | Typed coordination matrix at 12 pairs; delete the Go table | G-C7 | 1 | W-05 | Done | Generator rows `.cartulary/test-results/20261204T024504Z-p3069419`; Artifacts rows `.cartulary/test-results/20261204T024427Z-p3067113` |
+| W-10 | Remove client key tables; flows from typed facts; architecture rule | G-F1 | 1 | W-05 | Done | `web.workbook` slice `.cartulary/test-results/20261204T025528Z-p3083121` and `.cartulary/test-results/20261204T025640Z-p3089038`; module rows `.cartulary/test-results/20261204T025653Z-p3090062`, `.cartulary/test-results/20261204T025657Z-p3090751`, `.cartulary/test-results/20261204T025701Z-p3091121` |
 | W-11 | Merge candidates from the entity-candidates read; re-run AC-628 | G-F4, G-S3 | 2 | SF-3 | Not started | |
 | W-12 | Reference read contract | G-C8 | 2 | W-06 | Not started | |
 | W-13 | Reference read handler, cursor, concealment, authorization | G-B1 | 2 | W-12 | Not started | |
@@ -1396,12 +1398,12 @@ family; the owner cell is corrected when the row is added.
 | AC-634 | Integration: rejection leaves nothing; replay | `module.evidence` | | No |
 | AC-635 | Browser: filtered-out duplicate listed and merged | `web.workbook` | | No |
 | AC-636 | Integration and browser: seeded fields, unchanged sources | `module.tasksdecisions`, `web.workbook` | | No |
-| AC-637 | Integration: 15 pairs, rejected pairs | `module.artifacts` | | No |
-| AC-638 | Generator fixture and browser: seed, omission without Findings | `harness.generated_artifacts`, `web.workbook` | | No |
+| AC-637 | Integration: 15 pairs, rejected pairs | `module.artifacts` | `module.artifacts.source_mutations.coordination_source_atomic_creation`; `harness.generated_artifacts.unit.coordination_matrix_matches_the_inspector_regist_9d1dae06ef` | Partly: the 12 pairs and one rejected pair per source, derived from the generated matrix; the 15 pairs follow W-21 |
+| AC-638 | Generator fixture and browser: seed, omission without Findings | `harness.generated_artifacts`, `web.workbook` | `harness.generated_artifacts.unit.inspector_registry_composes_every_inspector_conf_21cf5f2fec` | Partly: the omission rule on a synthetic group; the `create_related.finding` assertion and the browser part follow W-22 and W-24 |
 | AC-639 | Integration and browser: fail closed, corrective edit, no repair key | `module.evidence`, `web.workbook` | | No |
 | AC-640 | Generator and integration: no closed key emitted; `stub` and `canonical` identical | `platform.viewschema`, `module.entities` | | No |
-| AC-641 | Generator: one failure per invalid row class | `harness.generated_artifacts` | | No |
-| AC-642 | Byte comparison against the Phase 0 baseline | `harness.generated_artifacts`, `module.extensions` | | No |
+| AC-641 | Generator: one failure per invalid row class | `harness.generated_artifacts` | `harness.generated_artifacts.unit.inspector_registry_composes_every_inspector_conf_21cf5f2fec` | Yes |
+| AC-642 | Byte comparison against the Phase 0 baseline | `harness.generated_artifacts`, `module.extensions` | `harness.generated_artifacts.unit.inspector_registry_composes_every_inspector_conf_21cf5f2fec`; member comparison recorded in section 14.2 (W-05) | Yes |
 | AC-643 | Unit and browser: eligibility by type and profile state | `web.workbook` | | No |
 | AC-644 | Browser: zero requests on render; value absent from URL, history, storage | `web.workbook` | | No |
 | AC-645 | Browser: one filter, every matching table, filter removal | `web.networkflow` | | No |
@@ -1530,6 +1532,13 @@ artifact or run root, and how it relates to the change.
 | 2026-12-03 | Planning, no work item | Sections 4.4, 6, 7, 8, 9, 10.2, 11, 13 and 14.1 updated with the facts and owner decisions gathered when execution was planned: D-1, SF-1 to SF-7 and SF-9 outcomes; G-C1, G-C2, G-C3, G-C7, G-B3, G-B4, G-F1, G-F2, G-F4, G-N1, G-N2 and G-N3 revised; the Extensions criterion narrowed to the digests AC-642 names | `make lint-markdown`: 127 files, pass | None; documentation only | The view-schema source step became a distinct definition identifier, because the emitted artifacts carry the source identifier (G-C1). |
 | 2026-12-03 | W-01 | Commit `34812175f` lands the fourteen adopted documents, both inspector trackers and `biome.markdown.json` | `git status --short` afterwards shows only the unrelated staged auth-module tracker | Commit `34812175f` | The auth-module tracker stays staged and uncommitted on the owner's decision (D-1). |
 | 2026-12-03 | W-03 | Baseline copied outside the repository with a member-by-member comparison script (`compare_baseline.py`) in the session scratchpad. SHA-256 at `34812175f`: `internal/gen/contractviewschemas/artifacts_gen.go` `6c18acb93dbb7d1ded1346677655c86ea1cb6e16d08ec54bd18e57bcafc2270c`; `internal/gen/contractviewinspector/artifacts_gen.go` `8a748737f1e407378db26c0139b3bc168d3b9c832a8c1719b59829b88d7ed11d`; `internal/gen/contractextensions/artifacts_gen.go` `dfadac31a82c18a817fb4a842f3e100ec6b4853ec254b065d668cff284bdce1b` (`RegistryIntegritySHA256` `83d11d43f98cb865919777b78cd6c017dd7a568a7249d992c0941b4818c62e06`); `packages/view-contracts/src/generated/view-contract-projection.ts` `f5b03a661a4255e7b64f3d63b479aa17761b2e2187a50a7478edfb0088877a9a`; `packages/protocol-ts/src/generated/view-inspector-registry.ts` `c3b37a9a1db81da57cdd9ff954b9ed244794c873c0b52d02064167d909b88eca`; `packages/protocol-ts/src/generated/view-schema-registry.ts` `1171c949899e86b1399bbe84cfa39405a12c4473ce3e757c881197c1a86b74bb`; `packages/ui-contracts/src/generated/evidence-inspector-contract.ts` `f4fe3c65b3ca5f6008a39e27b48e3b4f2127e0f4893c8c7a045466ed56852e4c`; `internal/gen/performancefixtureprofile/catalog_gen.go` `c2f040f1ac9ee8d6ba8923e46eb7cc63fdac45f5008fbb03ba5ff68160e519f0`; `internal/gen/viewschemasource/types_gen.go` `b3f86768694195c1e916c9bdea046ec6a0515d8293e6b0be2b1afe942c7f5b33` | `make generate`: pass, 18 s, no diff. Script self-check: 18 emitted view schemas identical, all 13 integrity members identical, 7 files identical. | `.cartulary/test-results/20261204T021126Z-p3021043` | The scratchpad can be cleared; the commit and these hashes reproduce the baseline. |
+| 2026-12-03 | W-04 | Pinned lists and counts replaced by expectations derived from typed facts: the view-contract test, the create-related workflow test, the draft-store test, both coordination tests and the Artifacts coordination integration test. Counts stay only where the adopted text states them (17 surfaces). | `make test-slice OWNER=web.workbook`: 343 of 344 rows pass; `coordination_create_authoring` failed because four calls still passed the old short target names, repaired and passed on a fresh run. `make test-slice OWNER=package.view_contracts`: pass. | `.cartulary/test-results/20261204T025528Z-p3083121`, `.cartulary/test-results/20261204T025640Z-p3089038`, `.cartulary/test-results/20261204T025652Z-p3089632` | Two catalog titles changed with their tests ("covers every declared coordination action", "freezes every declared coordination route"). `WorkbookInspectorPresentation.test.tsx` keeps 17, which the adopted text states. |
+| 2026-12-03 | W-05 | Each emitted `inspector_config` is composed from registry `v3` (`cartulary.view.inspector.base.v3`): groups from the bindings, panels in vocabulary order with registry labels, fixed members from `inspector_config_defaults`. The 17 authored view schemas carry no `inspector_config` and use `cartulary.view_schema_definition.v1`; the emitted artifacts keep `cartulary.view_schema_source.v1`. The generator fails on a set difference between the registry vocabularies and the `platform.viewschema` OpenAPI enums. | `make generate` twice: pass, second run without diff. Member comparison against the W-03 baseline: 18 emitted view schemas identical; Extensions integrity members identical except `generator_sources` (`contracts/index.json`, `tools/contractgen/main.go`, `tools/contractgen/validation.go`); client projection differs only by the Import entry's `eligibility` member. `make source-check CHECK=generated`, `CHECK=schema`, `CHECK=catalog`: pass. `make openapi-compatibility-check`: pass. `make lint CHECK=go`, `CHECK=types`, `CHECK=frontend`, `CHECK=protocol`, `CHECK=scripts`: pass. `make lint CHECK=backend-boundary` failed first (`.cartulary/test-results/20261204T025835Z-p3113870`): the reference-pack application copy lacked the two OpenAPI owner sources the generator now reads; passed after the fix. `make test-slice OWNER=platform.viewschema` and `OWNER=harness.generated_artifacts` failed first (`.cartulary/test-results/20261204T030027Z-p3130058`, `.cartulary/test-results/20261204T030037Z-p3130498`): a test decoder still read `v2` panels as strings, and the generated-contract boundary had no entry for the new Indicators family; both passed after the fixes. | `.cartulary/test-results/20261204T025710Z-p3091667`, `.cartulary/test-results/20261204T030148Z-p3135109`, `.cartulary/test-results/20261204T030147Z-p3134835`, `.cartulary/test-results/20261204T025934Z-p3118107` | Besides the expected registry and digest outputs, `packages/ui-contracts/src/generated/performance-contracts.ts` and `tools/execution_topology_render_index.json` changed their input digests. `tools/reference-pack-modules/product-generation.json` gains the two OpenAPI owner sources as generation inputs. `internal/platform/viewschema/registry_test.go` now also checks each panel label against the registry. |
+| 2026-12-03 | W-06 | Registry `v3` record-context entries carry `seed`, `eligibility` and `destination` as closed member tables, with typed Go structs, closed seed-field and workspace-target vocabularies, and a closure check against the composed views, profile fragments, Import targets and the Indicator type set. The client types and projection follow; the Workbook renders only incident-control entries that are always eligible and omits the rest. | One generator case per AC-641 failure class at the registry and closure levels. Covered by the W-05 commands. | `.cartulary/test-results/20261204T024504Z-p3069419` | The typed entry-target declarations are empty until W-26. The closure skips entries whose source is an absent optional surface. |
+| 2026-12-03 | W-07 | `contracts/indicators/indicator-types.v1.json` is the one Indicator type set. The new Indicators contract family generates `internal/gen/contractindicators`; `vocabulary.go` and `generate-protocol-types.mjs` read it. Generation fails when the bundle row schema, the observations bundle schema, the dedupe-key pattern, either OpenAPI enum, the hash-forbidden list or a reference-pack policy differs. | `make test-slice OWNER=module.indicators` (vocabulary and identity rows): pass. Generator row with one case per copy: pass. | `.cartulary/test-results/20261204T030024Z-p3129738`, `.cartulary/test-results/20261204T024504Z-p3069419` | Seven copies, not five: the observations bundle schema and the dedupe-key pattern were added. No co-located JSON schema: the closed Go parse is the contract. Indicators became a contract family because every generated Go file belongs to one; the generated-contract boundary names `internal/modules/indicators/internal/vocabulary` as its consumer. |
+| 2026-12-03 | W-08 | A `view_row_create` group whose target is a standardized optional surface absent from the view-schema index is omitted from composition; any other absent target still fails generation. | Generator fixture with a synthetic optional target, plus "other groups keep their target" and "a required surface cannot be omitted": pass. | `.cartulary/test-results/20261204T024504Z-p3069419` | The fixture uses a synthetic group, because the Findings rows land in W-22. |
+| 2026-12-03 | W-09 | `contracts/artifacts/coordination-matrix.v1.json` generates `internal/gen/contractartifacts/coordination_matrix_gen.go`. `validateCoordinationSourceTx` validates against it and the record-type switch is deleted. Generation fails when the registry bindings that seed `coordination.source_record_id` differ from the matrix or a target lacks the input. | Generator row with deliberate mismatches in both directions: pass. `make test-slice OWNER=module.artifacts` (coordination and admission rows): pass, run fresh. | `.cartulary/test-results/20261204T024504Z-p3069419`, `.cartulary/test-results/20261204T024427Z-p3067113` | No co-located JSON schema: the closed Go parse is the contract. The integration test adds one case, a Lesson artifact as source, for an artifact subtype outside the matrix. |
+| 2026-12-03 | W-10 | One flow classifier over typed facts: the Note route owner, a target that declares the coordination input, a target with a dedicated authoring owner (Assessments; Evidence bound to Timeline until W-20), then the contextual form. Note sources and coordination sources come from registry membership; the coordination variant is removed; contextual reference kinds come from the reference registry. A static row bans string and template literals starting `create_related.` or `surface_pivot.` in production web sources. | `make lint CHECK=types`, `CHECK=frontend`: pass after `make format`. `make test-slice OWNER=web.workbook`: as for W-04. Module rows for the inspector, Assessments and coordination workflow: pass. | `.cartulary/test-results/20261204T025357Z-p3078191`, `.cartulary/test-results/20261204T025451Z-p3079926`, `.cartulary/test-results/20261204T025653Z-p3090062`, `.cartulary/test-results/20261204T025657Z-p3090751`, `.cartulary/test-results/20261204T025701Z-p3091121` | An undeclared copy of a known command is now classified by its facts; the owner still refuses it because the source surface does not declare it, so no workflow or request starts. Field-key tables that restate the reference registry remain in the coordination reference map and the ordinary-create contributions; they are not feature-key literals and are left for a later change (section 14.3). |
 
 ### 14.3 Handoff notes
 
@@ -1540,6 +1549,14 @@ artifact or run root, and how it relates to the change.
   14.1; D-4 is answered after the W-14 measurement. Sections 4.4 and 14.1 hold
   what was added when execution was planned on 2026-12-03.
 - `make lint-markdown` covers this file since D-7 was settled on 2026-12-03.
+- Phase 1 left two field-key tables that restate the reference registry: the
+  coordination reference map in `coordinationCreateModel.ts` and the
+  `referenceViews` of the ordinary-create contributions. They select pickers,
+  not owners, so the W-10 rule does not cover them. Deriving them from the
+  reference registry is a separate change.
+- The W-03 baseline and `compare_baseline.py` live in the session scratchpad.
+  If it is cleared, rebuild the baseline from commit `34812175f` and the
+  hashes in section 14.2.
 - Appendix F was filled and refreshed on 2026-12-03 with one-off scripts that
   are not in the repository. G-S5 states the rules a later refresh follows.
 - When all criteria of section 13 hold, record the final state here and in

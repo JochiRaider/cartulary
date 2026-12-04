@@ -1,4 +1,5 @@
 import type { GridHandle } from "@cartulary/grid-adapter";
+import { lessonViewSchemaId } from "@cartulary/view-contracts";
 import {
   act,
   cleanup,
@@ -278,7 +279,7 @@ function fixture() {
     token,
   );
   runtime.noteCreate.update("note.title", "Retained note text");
-  const feature = coordinationFeature(sheet.id, "lesson");
+  const feature = coordinationFeature(sheet.id, lessonViewSchemaId);
   if (!feature) throw new Error("Missing lesson feature");
   runtime.coordinationCreate.begin(
     {

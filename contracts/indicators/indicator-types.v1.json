@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_id": "cartulary.indicators.indicator_types.v1",
+  "owner_id": "module.indicators",
+  "note": "The closed Core 02 Indicator type token set, in registry order. The generator emits the Go set from it, derives the TypeScript list from it, and fails when another copy differs.",
+  "field_key": "indicator.indicator_type",
+  "indicator_types": [
+    "ipv4_addr",
+    "ipv6_addr",
+    "domain_name",
+    "url",
+    "sha256",
+    "email_addr",
+    "registry_key",
+    "process_name",
+    "text"
+  ]
+}

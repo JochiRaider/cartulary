@@ -17,6 +17,7 @@ import { useEvidenceInspectorAttention } from "../../features/evidence/useEviden
 import {
   type InspectorContextualCapability,
   inspectorContextualCapabilities,
+  relatedCreationFlow,
 } from "../../inspector/inspectorCapabilityResolver";
 import { WorkbookInspectorFeedbackView } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import {
@@ -227,7 +228,7 @@ export function TimelineWorkbookInspector({
               subject.recordId,
           );
         const evidenceWork =
-          feature.featureGroupKey === "create_related.evidence" &&
+          relatedCreationFlow(feature) === "timeline_evidence" &&
           relatedEvidenceOwner &&
           hasEvidenceWork ? (
             <TimelineRelatedEvidenceInspectorWork

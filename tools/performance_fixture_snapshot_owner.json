@@ -71,12 +71,12 @@
         },
         {
           "path": "contracts/view-schemas/cartulary.view.evidence.v1.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.evidence.v1"
         },
         {
           "path": "contracts/view-schemas/cartulary.view.timeline.v2.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.timeline.v2"
         }
       ],
@@ -367,17 +367,17 @@
         },
         {
           "path": "contracts/view-schemas/cartulary.view.hosts.v1.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.hosts.v1"
         },
         {
           "path": "contracts/view-schemas/cartulary.view.identities.v1.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.identities.v1"
         },
         {
           "path": "contracts/view-schemas/cartulary.view.timeline.v2.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.timeline.v2"
         }
       ],
@@ -656,17 +656,17 @@
         },
         {
           "path": "contracts/view-schemas/cartulary.view.hosts.v1.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.hosts.v1"
         },
         {
           "path": "contracts/view-schemas/cartulary.view.identities.v1.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.identities.v1"
         },
         {
           "path": "contracts/view-schemas/cartulary.view.timeline.v2.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.timeline.v2"
         }
       ],
@@ -1051,17 +1051,17 @@
         },
         {
           "path": "contracts/view-schemas/cartulary.view.hosts.v1.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.hosts.v1"
         },
         {
           "path": "contracts/view-schemas/cartulary.view.identities.v1.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.identities.v1"
         },
         {
           "path": "contracts/view-schemas/cartulary.view.timeline.v2.json",
-          "schema_id": "cartulary.view_schema_source.v1",
+          "schema_id": "cartulary.view_schema_definition.v1",
           "contract_id": "cartulary.view.timeline.v2"
         }
       ],

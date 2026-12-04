@@ -2,12 +2,15 @@ import {
   getViewContract,
   type InspectorFeatureGroup,
   listViewContracts,
-  requireViewContract,
   type ViewContract,
   type ViewFieldContract,
 } from "@cartulary/view-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateViewRowRequest } from "../../adapters/workbookProtocolTypes";
+import {
+  coordinationSourceInputKey,
+  isCoordinationCreateFeature,
+} from "../../inspector/inspectorCapabilityResolver";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import {
   normalizeWorkbookAuthoringText as normalizeCoordinationText,
@@ -16,14 +19,7 @@ import {
 import { decodeCreateViewRowRequest } from "../../models/workbookRequestDecoders";
 import { freezeWorkbookValue } from "../../utils/freezeWorkbookValue";
 
-export const coordinationSourceInput = "coordination.source_record_id";
-export const coordinationVariants = [
-  "comm_log",
-  "handoff",
-  "status_review",
-  "lesson",
-] as const;
-export type CoordinationVariant = (typeof coordinationVariants)[number];
+export const coordinationSourceInput = coordinationSourceInputKey;
 export type CoordinationSource = Readonly<{
   recordId: string;
   viewSchemaId: string;
@@ -35,7 +31,6 @@ export type CoordinationDraft = Readonly<{
   revision: number;
   actorId: string;
   incidentId: string;
-  variant: CoordinationVariant;
   target: ViewContract;
   values: Readonly<Record<string, string | null>>;
   labels: Readonly<Record<string, string>>;
@@ -46,37 +41,33 @@ export type CoordinationDraft = Readonly<{
     feature: InspectorFeatureGroup;
   }>;
 }>;
-export function coordinationVariant(
-  feature: string,
-): CoordinationVariant | null {
+/** The coordination target a command creates, or null for another command. */
+export function coordinationTarget(
+  feature: InspectorFeatureGroup,
+): ViewContract | null {
+  return isCoordinationCreateFeature(feature)
+    ? (getViewContract(feature.routeBinding.targetViewSchemaId ?? "") ?? null)
+    : null;
+}
+/** The command a source surface declares for one coordination target. */
+export function coordinationFeature(
+  view: string,
+  targetViewSchemaId: string,
+): InspectorFeatureGroup | null {
   return (
-    coordinationVariants.find(
-      (variant) => feature === `create_related.${variant}`,
+    getViewContract(view)?.inspectorConfig.featureGroups.find(
+      (feature) =>
+        coordinationTarget(feature)?.viewSchemaId === targetViewSchemaId,
     ) ?? null
   );
 }
-export function coordinationFeature(
-  view: string,
-  variant: CoordinationVariant,
-) {
-  const feature = getViewContract(view)?.inspectorConfig.featureGroups.find(
-    (f) => f.featureGroupKey === `create_related.${variant}`,
-  );
-  return feature?.routeBinding.kind === "view_row_create" &&
-    feature.routeBinding.owner === "view_row_create_route" &&
-    feature.routeBinding.targetViewSchemaId ===
-      `cartulary.view.${variant}.v1` &&
-    feature.seedBindings.length === 1 &&
-    feature.seedBindings[0]?.targetInputKey === coordinationSourceInput &&
-    feature.seedBindings[0]?.source.kind === "selected_record_id"
-    ? feature
-    : null;
-}
 export function coordinationSourceViews(
-  variant: CoordinationVariant,
+  targetViewSchemaId: string,
 ): readonly string[] {
   return listViewContracts()
-    .filter((view) => coordinationFeature(view.viewSchemaId, variant))
+    .filter((view) =>
+      coordinationFeature(view.viewSchemaId, targetViewSchemaId),
+    )
     .map((view) => view.viewSchemaId);
 }
 export function coordinationSource(
@@ -89,8 +80,6 @@ export function coordinationSource(
     label: subject.subject.label,
   });
 }
-export const coordinationTarget = (variant: CoordinationVariant) =>
-  requireViewContract(`cartulary.view.${variant}.v1`);
 const referenceViews: Readonly<Record<string, string>> = {
   "comm_log.decision_ids": "decisions",
   "comm_log.action_task_ids": "task_requests",
@@ -209,7 +198,10 @@ export function prepareCoordination(
   if (
     draft.source &&
     (!exactRecordId(draft.source.recordId) ||
-      !coordinationFeature(draft.source.viewSchemaId, draft.variant))
+      !coordinationFeature(
+        draft.source.viewSchemaId,
+        draft.target.viewSchemaId,
+      ))
   )
     errors[coordinationSourceInput] =
       "Choose an available source for this artifact.";

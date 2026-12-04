@@ -3,7 +3,7 @@ import { viewSchemaRegistry as generatedViewSchemaRegistry } from "../generated/
 
 type ViewInspectorRegistry = typeof generatedViewInspectorRegistry;
 export type ViewInspectorPanelID =
-  ViewInspectorRegistry["vocabularies"]["panels"][number];
+  ViewInspectorRegistry["vocabularies"]["panels"][number]["panel_id"];
 export type ViewInspectorRouteKind =
   ViewInspectorRegistry["vocabularies"]["route_kinds"][number];
 export type ViewInspectorRouteOwner =

@@ -6,7 +6,7 @@ import { assertSchema } from "../../contract/schema-validation.mjs";
 import { parseStrictJSON } from "../../contract/strict-json.mjs";
 import validateMeasurementPolicy from "../../contract/generated/schema-validators/validateCartularyMeasurementPolicy.cjs";
 import validatePerformanceEvidenceInspectorContract from "../../contract/generated/schema-validators/validateCartularyPerformanceEvidenceInspectorContract.cjs";
-import validateViewSchemaSource from "../../contract/generated/schema-validators/validateCartularyViewSchemaSource.cjs";
+import validateViewSchemaDefinition from "../../contract/generated/schema-validators/validateCartularyViewSchemaDefinition.cjs";
 
 export function validateEvidenceInspectorCapabilities(contract, viewSchema, policy) {
   const filter = viewSchema.fields.find((field) => field.field_key === contract.workload.filter_field_key);
@@ -30,7 +30,7 @@ export function validateEvidenceInspectorCapabilities(contract, viewSchema, poli
 export function renderEvidenceInspectorContract(root) {
   const inputs = [
     ["contracts/performance/ac045.v3.json", validatePerformanceEvidenceInspectorContract],
-    ["contracts/view-schemas/cartulary.view.timeline.v2.json", validateViewSchemaSource],
+    ["contracts/view-schemas/cartulary.view.timeline.v2.json", validateViewSchemaDefinition],
     ["tools/measurement_policy_owner.json", validateMeasurementPolicy],
   ].map(([relative, validate]) => {
     const bytes = readFileSync(path.join(root, relative));

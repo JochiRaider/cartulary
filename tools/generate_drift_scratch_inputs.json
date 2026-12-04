@@ -76,6 +76,7 @@
     "internal/gen/contractextensions",
     "internal/gen/contractgraphprojection",
     "internal/gen/contractimports",
+    "internal/gen/contractindicators",
     "internal/gen/contractjobs",
     "internal/gen/contractnetworkflow",
     "internal/gen/contractopenapi",

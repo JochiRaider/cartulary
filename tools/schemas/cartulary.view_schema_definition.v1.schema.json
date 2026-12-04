@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.view_schema_definition.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema_id",
+    "view_schema_id",
+    "title",
+    "surface_kind",
+    "source_record_types",
+    "technical_fields",
+    "required_reference_pack_keys",
+    "default_visible_fields",
+    "default_hidden_fields",
+    "default_sort",
+    "sort_fields",
+    "sort_null_order",
+    "filter_fields",
+    "synthetic_filter_predicates",
+    "grouping_fields",
+    "create_capable",
+    "create_inputs",
+    "inline_create",
+    "fields"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "schema_id": {
+      "const": "cartulary.view_schema_definition.v1"
+    },
+    "view_schema_id": { "$ref": "#/$defs/stableKey" },
+    "title": { "$ref": "#/$defs/nonEmptyString" },
+    "surface_kind": {
+      "enum": ["built_in_sheet", "system_view"]
+    },
+    "source_record_types": { "$ref": "#/$defs/stringArray" },
+    "base_projection": { "$ref": "#/$defs/nonEmptyString" },
+    "canonical_source_filter": {
+      "$ref": "#/$defs/canonicalSourceFilter"
+    },
+    "technical_fields": { "$ref": "#/$defs/stringArray" },
+    "required_reference_pack_keys": { "$ref": "#/$defs/stringArray" },
+    "default_visible_fields": { "$ref": "#/$defs/stringArray" },
+    "default_hidden_fields": { "$ref": "#/$defs/stringArray" },
+    "default_sort": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/sortEntry" }
+    },
+    "sort_fields": { "$ref": "#/$defs/stringArray" },
+    "sort_null_order": { "const": "last" },
+    "filter_fields": { "$ref": "#/$defs/stringArray" },
+    "synthetic_filter_predicates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/syntheticFilterPredicate" }
+    },
+    "grouping_fields": { "$ref": "#/$defs/stringArray" },
+    "create_capable": { "type": "boolean" },
+    "create_inputs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/createInput" }
+    },
+    "inline_create": { "$ref": "#/$defs/inlineCreate" },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/field" }
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stableKey": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "nullableStableKey": {
+      "oneOf": [
+        { "$ref": "#/$defs/stableKey" },
+        { "type": "null" }
+      ]
+    },
+    "stringArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/nonEmptyString" }
+    },
+    "sortEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field_key", "direction"],
+      "properties": {
+        "field_key": { "$ref": "#/$defs/stableKey" },
+        "direction": { "enum": ["asc", "desc"] }
+      }
+    },
+    "canonicalSourceFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "field", "value"],
+      "properties": {
+        "kind": { "const": "artifact_type" },
+        "field": { "const": "artifact_type" },
+        "value": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "inlineCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minimum_create_field_sets", "permits_zero_field_create"],
+      "properties": {
+        "minimum_create_field_sets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stringArray" }
+        },
+        "permits_zero_field_create": { "type": "boolean" }
+      }
+    },
+    "createInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_key", "value_contract_id", "required", "nullable"],
+      "properties": {
+        "input_key": { "$ref": "#/$defs/stableKey" },
+        "value_contract_id": { "$ref": "#/$defs/stableKey" },
+        "required": { "type": "boolean" },
+        "nullable": { "type": "boolean" }
+      }
+    },
+    "syntheticFilterPredicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field_key", "label", "filter_ops"],
+      "properties": {
+        "field_key": { "$ref": "#/$defs/stableKey" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "filter_ops": { "$ref": "#/$defs/stringArray" }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field_key",
+        "label",
+        "default_hidden",
+        "sortable",
+        "header_sort_field_key",
+        "filter_ops",
+        "groupable",
+        "read_kind",
+        "write_kind",
+        "grid_editable",
+        "conflict_resolution_class",
+        "entity_binding_mode",
+        "string_contract_id",
+        "direct_scalar_contract_id",
+        "direct_reference_contract_id",
+        "clearable",
+        "enum_values",
+        "writable",
+        "read_model"
+      ],
+      "properties": {
+        "field_key": { "$ref": "#/$defs/stableKey" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "default_hidden": { "type": "boolean" },
+        "sortable": { "type": "boolean" },
+        "header_sort_field_key": { "$ref": "#/$defs/nullableStableKey" },
+        "filter_ops": { "$ref": "#/$defs/stringArray" },
+        "groupable": { "type": "boolean" },
+        "read_kind": { "$ref": "#/$defs/stableKey" },
+        "write_kind": {
+          "enum": ["read_only", "direct_value", "action_payload"]
+        },
+        "grid_editable": { "type": "boolean" },
+        "conflict_resolution_class": {
+          "oneOf": [
+            { "$ref": "#/$defs/nonEmptyString" },
+            { "type": "null" }
+          ]
+        },
+        "entity_binding_mode": { "$ref": "#/$defs/nullableStableKey" },
+        "string_contract_id": { "$ref": "#/$defs/nullableStableKey" },
+        "direct_scalar_contract_id": { "$ref": "#/$defs/nullableStableKey" },
+        "direct_reference_contract_id": { "$ref": "#/$defs/nullableStableKey" },
+        "clearable": { "type": "boolean" },
+        "enum_values": {
+          "oneOf": [
+            { "$ref": "#/$defs/stringArray" },
+            { "type": "null" }
+          ]
+        },
+        "writable": { "type": "boolean" },
+        "read_model": { "$ref": "#/$defs/nonEmptyString" },
+        "write_target": { "$ref": "#/$defs/nonEmptyString" },
+        "write_action": { "$ref": "#/$defs/nonEmptyString" },
+        "create_writable": { "type": "boolean" }
+      }
+    }
+  }
+}

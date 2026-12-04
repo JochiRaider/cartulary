@@ -5,7 +5,26 @@ import {
 import { createContext, useContext } from "react";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 
-type ControlKey = RecordContextEntry["destination"]["controlKey"];
+type ControlDestination = Extract<
+  RecordContextEntry["destination"],
+  { readonly kind: "incident_control" }
+>;
+type ControlKey = ControlDestination["controlKey"];
+
+/**
+ * The entries this client renders: an incident-control destination seeded
+ * with the record identifier and always eligible. Any other kind is omitted,
+ * as REQ-01-711 requires for an entry the client cannot evaluate.
+ */
+function controlEntryKey(entry: RecordContextEntry): ControlKey | null {
+  if (
+    entry.destination.kind !== "incident_control" ||
+    entry.seed.kind !== "selected_record_id" ||
+    entry.eligibility.kind !== "always"
+  )
+    return null;
+  return entry.destination.controlKey;
+}
 
 /** The destination owner's side of one hand-off; it owns every later request. */
 export type WorkbookRecordContextDestination = {
@@ -51,7 +70,8 @@ export function eligibleRecordContextEntries(input: {
     );
   };
   return (input.entries ?? listRecordContextEntries()).flatMap((entry) => {
-    const destination = input.destinations[entry.destination.controlKey];
+    const controlKey = controlEntryKey(entry);
+    const destination = controlKey ? input.destinations[controlKey] : null;
     if (!destination || !eligible(entry)) return [];
     return [
       {

@@ -9,10 +9,11 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { isNoteCreateFeature } from "../../inspector/inspectorCapabilityResolver";
 import type { InspectorRelatedRecordWorkflowState } from "../../inspector/inspectorRelatedRecordModel";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import { NoteCreateContext } from "./NoteCreateContext";
-import { noteCreateFeature, noteCreateView } from "./noteCreateModel";
+import { noteCreateView } from "./noteCreateModel";
 
 const noSubscribe = () => () => {};
 const noSnapshot = () => null;
@@ -62,7 +63,7 @@ export function useNoteCreateAttachment(
       : null;
   const begin = useCallback(
     (feature: InspectorFeatureGroup) => {
-      if (feature.featureGroupKey !== noteCreateFeature) return false;
+      if (!isNoteCreateFeature(feature)) return false;
       const { context, subject } = current.current;
       if (context && subject)
         context.owner.begin(subject, feature, context.sheetRef, token);

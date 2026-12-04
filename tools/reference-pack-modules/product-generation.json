@@ -7,6 +7,8 @@
     "contracts/index.json",
     "contracts/indicators",
     "contracts/incident-bundles",
+    "contracts/openapi-source/owners/module.indicators/openapi.json",
+    "contracts/openapi-source/owners/platform.viewschema/openapi.json",
     "contracts/protocol-ts",
     "db/migrations",
     "package.json",

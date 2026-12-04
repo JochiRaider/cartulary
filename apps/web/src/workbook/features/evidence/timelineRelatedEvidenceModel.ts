@@ -7,13 +7,13 @@ import {
 } from "@cartulary/view-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateViewRowRequest } from "../../adapters/workbookProtocolTypes";
+import { inspectorRelatedCreationOwner } from "../../inspector/inspectorCapabilityResolver";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import { workbookCreationAvailable } from "../../models/genericWorkbookModel";
 import { decodeCreateViewRowRequest } from "../../models/workbookRequestDecoders";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import { freezeWorkbookValue } from "../../utils/freezeWorkbookValue";
 
-export const relatedEvidenceFeature = "create_related.evidence";
 export const metadataEvidenceStates = [
   "requested",
   "pending_receipt",
@@ -51,7 +51,9 @@ export function buildTimelineRelatedEvidenceDraft(
   const source = getViewContract(timelineViewSchemaId),
     target = getViewContract(evidenceViewSchemaId);
   const declared = source?.inspectorConfig.featureGroups.find(
-    (item) => item.featureGroupKey === relatedEvidenceFeature,
+    (item) =>
+      inspectorRelatedCreationOwner(timelineViewSchemaId, item) ===
+      "timeline_evidence",
   );
   if (
     subject.subject.viewSchemaId !== timelineViewSchemaId ||

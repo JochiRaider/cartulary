@@ -12591,6 +12591,9 @@ const recordContextEntries = [
       "controlKey": "committed_sources",
       "kind": "incident_control"
     },
+    "eligibility": {
+      "kind": "always"
+    },
     "entryKey": "committed_sources_for_record",
     "label": "Open import source",
     "minimumIncidentRole": "editor",

@@ -13,7 +13,10 @@ import {
   workbookFormHeadingStyle,
 } from "../../components/workbookFormStyles";
 import { InspectorCreateRelatedWorkflow } from "../../inspector/InspectorCreateRelatedWorkflow";
-import type { InspectorContextualCapability } from "../../inspector/inspectorCapabilityResolver";
+import {
+  type InspectorContextualCapability,
+  relatedCreationFlow,
+} from "../../inspector/inspectorCapabilityResolver";
 import type { InspectorRelatedRecordWorkflowState } from "../../inspector/inspectorRelatedRecordModel";
 import { WorkbookInspectorFeedbackView } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import {
@@ -84,7 +87,7 @@ export function AssessmentWorkbookInspector({
   ): void => {
     if (capability.kind !== "create_related") return;
     const { featureGroup } = capability;
-    if (featureGroup.featureGroupKey !== "create_related.assessment") {
+    if (relatedCreationFlow(featureGroup) !== "assessment") {
       related.begin(featureGroup);
       return;
     }
@@ -131,7 +134,7 @@ export function AssessmentWorkbookInspector({
         if (feature.panelId !== panelId || subject?.kind !== "live") return [];
         const followOnActive =
           draftMode === "follow_on" &&
-          feature.featureGroupKey === "create_related.assessment";
+          relatedCreationFlow(feature) === "assessment";
         const active =
           related.state?.featureGroup.featureGroupKey ===
             feature.featureGroupKey &&

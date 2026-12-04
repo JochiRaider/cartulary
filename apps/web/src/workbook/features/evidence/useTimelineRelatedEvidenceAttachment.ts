@@ -7,10 +7,10 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { relatedCreationFlow } from "../../inspector/inspectorCapabilityResolver";
 import type { InspectorRelatedRecordWorkflowState } from "../../inspector/inspectorRelatedRecordModel";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import { TimelineRelatedEvidenceContext } from "./TimelineRelatedEvidenceContext";
-import { relatedEvidenceFeature } from "./timelineRelatedEvidenceModel";
 
 const noSubscribe = () => () => {},
   noSnapshot = () => null;
@@ -57,7 +57,7 @@ export function useTimelineRelatedEvidenceAttachment(
       : null;
   const begin = useCallback(
     (feature: InspectorFeatureGroup) => {
-      if (feature.featureGroupKey !== relatedEvidenceFeature) return false;
+      if (relatedCreationFlow(feature) !== "timeline_evidence") return false;
       const { context, subject } = current.current;
       if (
         context &&

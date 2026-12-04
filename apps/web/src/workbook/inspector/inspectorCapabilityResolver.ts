@@ -1,7 +1,11 @@
-import type {
-  InspectorConfig,
-  InspectorFeatureGroup,
-  InspectorRouteBindingOwner,
+import {
+  assessmentsViewSchemaId,
+  evidenceViewSchemaId,
+  getViewContract,
+  type InspectorConfig,
+  type InspectorFeatureGroup,
+  type InspectorRouteBindingOwner,
+  timelineViewSchemaId,
 } from "@cartulary/view-contracts";
 import {
   admitCanonicalInspectorFeature,
@@ -10,73 +14,90 @@ import {
 
 export type InspectorRecordHistoryAction = "delete" | "restore" | "rollback";
 
-type RelatedCreationOwner =
+export type RelatedCreationOwner =
   | "contextual"
   | "coordination"
   | "note"
   | "timeline_evidence"
   | "assessment";
 
+/** The create-only input that names a coordination artifact's source record. */
+export const coordinationSourceInputKey = "coordination.source_record_id";
+
+/**
+ * Target surfaces whose creation has a dedicated authoring owner rather than
+ * the contextual form.
+ */
+const authoringOwnerByTarget: Readonly<Record<string, RelatedCreationOwner>> = {
+  [assessmentsViewSchemaId]: "assessment",
+  [evidenceViewSchemaId]: "timeline_evidence",
+};
+
+/** A record-linked Note command: the Note route owns the whole creation. */
+export function isNoteCreateFeature(feature: InspectorFeatureGroup): boolean {
+  const route = feature.routeBinding;
+  return (
+    route.kind === "record_action" &&
+    route.owner === "record_linked_note_create_route" &&
+    route.actionKey === feature.featureGroupKey
+  );
+}
+
+/**
+ * A coordination command: its target declares the source input, and the
+ * binding seeds it from the selected record and nothing else.
+ */
+export function isCoordinationCreateFeature(
+  feature: InspectorFeatureGroup,
+): boolean {
+  const route = feature.routeBinding;
+  const seed = feature.seedBindings[0];
+  return (
+    route.kind === "view_row_create" &&
+    route.owner === "view_row_create_route" &&
+    (getViewContract(route.targetViewSchemaId ?? "")?.createInputs.some(
+      (input) => input.inputKey === coordinationSourceInputKey,
+    ) ??
+      false) &&
+    feature.seedBindings.length === 1 &&
+    seed?.targetInputKey === coordinationSourceInputKey &&
+    seed.source.kind === "selected_record_id"
+  );
+}
+
+/**
+ * The one owner of a creation command, selected from typed facts in a fixed
+ * order: the Note route, a coordination target, a target with a dedicated
+ * authoring owner, then the contextual form. Which surfaces offer a command
+ * is registry membership; a feature key never selects an owner.
+ */
+export function relatedCreationFlow(
+  feature: InspectorFeatureGroup,
+): RelatedCreationOwner | null {
+  if (isNoteCreateFeature(feature)) return "note";
+  const route = feature.routeBinding;
+  if (
+    route.kind !== "view_row_create" ||
+    route.owner !== "view_row_create_route" ||
+    route.targetViewSchemaId === undefined ||
+    !getViewContract(route.targetViewSchemaId)
+  )
+    return null;
+  if (isCoordinationCreateFeature(feature)) return "coordination";
+  return authoringOwnerByTarget[route.targetViewSchemaId] ?? "contextual";
+}
+
 /** A route alone never grants a generic mutation lifetime. */
 export function inspectorRelatedCreationOwner(
   viewSchemaId: string,
   feature: InspectorFeatureGroup,
 ): RelatedCreationOwner | null {
-  const route = feature.routeBinding;
-  if (feature.featureGroupKey === "create_related.note")
-    return route.kind === "record_action" &&
-      route.owner === "record_linked_note_create_route" &&
-      route.actionKey === feature.featureGroupKey
-      ? "note"
-      : null;
-  if (
-    route.kind !== "view_row_create" ||
-    route.owner !== "view_row_create_route"
-  )
-    return null;
-  const targets = {
-    "create_related.task_request": [
-      "cartulary.view.task_requests.v1",
-      "contextual",
-    ],
-    "create_related.decision": ["cartulary.view.decisions.v1", "contextual"],
-    "create_related.comm_log": ["cartulary.view.comm_log.v1", "coordination"],
-    "create_related.handoff": ["cartulary.view.handoff.v1", "coordination"],
-    "create_related.status_review": [
-      "cartulary.view.status_review.v1",
-      "coordination",
-    ],
-    "create_related.lesson": ["cartulary.view.lesson.v1", "coordination"],
-    "create_related.evidence": [
-      "cartulary.view.evidence.v1",
-      "timeline_evidence",
-    ],
-    "create_related.assessment": [
-      "cartulary.view.assessments.v1",
-      "assessment",
-    ],
-  } as const satisfies Readonly<
-    Record<string, readonly [string, RelatedCreationOwner]>
-  >;
-  const binding = Object.entries(targets).find(
-    ([key]) => key === feature.featureGroupKey,
-  )?.[1];
-  if (!binding || binding[0] !== route.targetViewSchemaId) return null;
-  if (
-    binding[1] === "timeline_evidence" &&
-    viewSchemaId !== "cartulary.view.timeline.v2"
-  )
-    return null;
-  // An assessment is authored from an assessment (a follow-on) or from the
-  // host or identity it will assess (Core 03 REQ-03-320).
-  if (
-    binding[1] === "assessment" &&
-    viewSchemaId !== "cartulary.view.assessments.v1" &&
-    viewSchemaId !== "cartulary.view.hosts.v1" &&
-    viewSchemaId !== "cartulary.view.identities.v1"
-  )
-    return null;
-  return binding[1];
+  const flow = relatedCreationFlow(feature);
+  // The Timeline Evidence owner links the new Evidence to the selected
+  // Timeline event, so it alone is bound to its source surface.
+  return flow === "timeline_evidence" && viewSchemaId !== timelineViewSchemaId
+    ? null
+    : flow;
 }
 
 export type InspectorContextualCapability =
@@ -270,12 +291,7 @@ function contextualCapability(
       targetFieldKey: seed.targetFieldKey,
       source: seed.source,
     };
-  if (
-    featureGroup.featureGroupKey === "create_related.note" &&
-    featureGroup.routeBinding.kind === "record_action" &&
-    featureGroup.routeBinding.owner === "record_linked_note_create_route" &&
-    featureGroup.routeBinding.actionKey === "create_related.note"
-  )
+  if (isNoteCreateFeature(featureGroup))
     return { featureGroup, kind: "note_create", semanticKey };
   if (
     featureGroup.routeBinding.kind === "view_row_create" &&

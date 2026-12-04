@@ -79,6 +79,9 @@ func validateArtifactContractInput(relativePath string, value any) error {
 		return err
 	case "source-catalog.v1.schema.json":
 		return validateArtifactSourceCatalogSchema(value)
+	case coordinationMatrixFile:
+		_, err := parseCoordinationMatrix(value)
+		return err
 	default:
 		return fmt.Errorf("unexpected Artifacts contract artifact %s", relativePath)
 	}
@@ -315,7 +318,7 @@ func validateArtifactSourceCatalogFamily(root string) error {
 	if err != nil {
 		return fmt.Errorf("read Artifacts contract family: %w", err)
 	}
-	expected := stringSet("source-catalog.v1.json", "source-catalog.v1.schema.json")
+	expected := stringSet("source-catalog.v1.json", "source-catalog.v1.schema.json", coordinationMatrixFile)
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
@@ -328,7 +331,10 @@ func validateArtifactSourceCatalogFamily(root string) error {
 	if len(expected) != 0 {
 		return fmt.Errorf("artifacts contract family is incomplete")
 	}
-	_, err = loadArtifactSourceCatalog(root)
+	if _, err := loadArtifactSourceCatalog(root); err != nil {
+		return err
+	}
+	_, err = loadCoordinationMatrix(root)
 	return err
 }
 

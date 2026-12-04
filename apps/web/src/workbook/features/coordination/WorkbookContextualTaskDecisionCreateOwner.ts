@@ -282,13 +282,14 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     )
       return;
     const values = { ...this.draft.values, [fieldKey]: value };
+    const { target } = this.draft;
     this.draft = freezeContextualCreate({
       ...this.draft,
       revision: this.draft.revision + 1,
       values,
       labels: retainWorkbookReferenceLabels(
-        this.draft.target.fields
-          .filter((field) => contextualReferenceKind(field))
+        target.fields
+          .filter((field) => contextualReferenceKind(target, field))
           .flatMap((field) =>
             contextualReferenceIds(values[field.fieldKey] ?? ""),
           ),

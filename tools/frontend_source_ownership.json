@@ -883,6 +883,7 @@
         "apps/web/src/workbook/inspector/canonicalInspectorAdmission.ts",
         "apps/web/src/workbook/inspector/inspectorCapabilityResolver.node.test.ts",
         "apps/web/src/workbook/inspector/inspectorCapabilityResolver.ts",
+        "apps/web/src/workbook/inspector/inspectorFeatureKeyBoundary.node.test.ts",
         "apps/web/src/workbook/inspector/inspectorRelatedRecordModel.node.test.ts",
         "apps/web/src/workbook/inspector/inspectorRelatedRecordModel.ts",
         "apps/web/src/workbook/inspector/prepareWorkbookInspectorChange.ts",

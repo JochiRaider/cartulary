@@ -34,6 +34,7 @@ var generatedContractConsumers = map[string][]string{
 	"entities":        {"internal/platform/fieldnorm"},
 	"reference-packs": {"internal/modules/reference_data", "internal/modules/reference_data/internal/packformat"},
 	"jobs":            {"internal/app/jobassembly"},
+	"indicators":      {"internal/modules/indicators/internal/vocabulary"},
 }
 
 type contractFamily struct {

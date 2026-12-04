@@ -1,7 +1,6 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import {
   type NoteCreateReader,
-  noteCreateFeature,
   noteCreateView,
   noteFeature,
 } from "../features/notes/noteCreateModel";
@@ -69,14 +68,14 @@ export function createNoteCreateReader(
       )
         throw new Error("Note source capability could not be verified.");
       const feature = source.value.data.inspector_config.feature_groups.find(
-        (item) => item.feature_group_key === noteCreateFeature,
+        (item) => item.feature_group_key === expected.featureGroupKey,
       );
       const route = feature?.route_binding;
       if (
         !feature ||
         route?.kind !== "record_action" ||
         route.owner !== "record_linked_note_create_route" ||
-        route.action_key !== noteCreateFeature ||
+        route.action_key !== expected.featureGroupKey ||
         route.target_view_schema_id !== undefined ||
         feature.panel_id !== "workflow" ||
         feature.minimum_incident_role !== expected.minimumIncidentRole ||

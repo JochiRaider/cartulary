@@ -5,6 +5,7 @@ import {
   workbookFormFieldStackStyle as labelStyle,
   workbookFormActionsStyle,
 } from "../../components/workbookFormStyles";
+import { relatedCreationFlow } from "../../inspector/inspectorCapabilityResolver";
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import { isAssessmentConfidenceBand } from "../../models/assessmentWorkbookModel";
@@ -39,7 +40,7 @@ export function AssessmentAuthoringContent({
   const { draft, isSubmitting } = creation.snapshot;
   // The commit names what the declared command opens: one authored label.
   const command = contract.inspectorConfig.featureGroups.find(
-    (feature) => feature.featureGroupKey === "create_related.assessment",
+    (feature) => relatedCreationFlow(feature) === "assessment",
   );
   if (!command) throw new Error("Assessments declares no create command");
   const commit = workbookInspectorCreateCommitLabel(command.label);

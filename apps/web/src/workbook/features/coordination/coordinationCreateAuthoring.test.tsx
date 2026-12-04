@@ -1,4 +1,11 @@
-import { requireViewContract } from "@cartulary/view-contracts";
+import {
+  commLogViewSchemaId,
+  handoffViewSchemaId,
+  lessonViewSchemaId,
+  listViewContracts,
+  requireViewContract,
+  statusReviewViewSchemaId,
+} from "@cartulary/view-contracts";
 import {
   act,
   cleanup,
@@ -13,17 +20,24 @@ import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringRea
 import { CoordinationCreateContext } from "./CoordinationCreateContext";
 import { CoordinationCreateForm } from "./CoordinationCreateForm";
 import {
-  type CoordinationVariant,
   coordinationFeature,
   coordinationReferenceView,
+  coordinationSourceInput,
   coordinationSourceViews,
-  coordinationVariants,
   prepareCoordination,
 } from "./coordinationCreateModel";
 import { useCoordinationCreateAttachment } from "./useCoordinationCreateAttachment";
 import { WorkbookCoordinationCreateOwner } from "./WorkbookCoordinationCreateOwner";
 
 afterEach(cleanup);
+/** Every coordination target the contracts declare, by view schema id. */
+const coordinationTargetViews = listViewContracts()
+  .filter((contract) =>
+    contract.createInputs.some(
+      (input) => input.inputKey === coordinationSourceInput,
+    ),
+  )
+  .map((contract) => contract.viewSchemaId);
 const sourceId = "00000000-0000-4000-8000-000000000001",
   memberId = "00000000-0000-4000-8000-000000000002";
 const authority = {
@@ -35,7 +49,7 @@ const authority = {
 };
 const token = Symbol("test");
 function fixture(
-  variant: CoordinationVariant = "comm_log",
+  variant: string = commLogViewSchemaId,
   view = coordinationSourceViews(variant)[0] as string,
 ) {
   const owner = new WorkbookCoordinationCreateOwner("incident");
@@ -80,31 +94,31 @@ function fixture(
   expect(owner.begin(subject, feature, sheet, token)).toBe(true);
   return { owner, reader, subject, feature, sheet };
 }
-const minima: Record<CoordinationVariant, Record<string, string>> = {
-  comm_log: {
+const minima: Readonly<Record<string, Record<string, string>>> = {
+  [commLogViewSchemaId]: {
     "comm_log.comm_type": "briefing",
     "comm_log.audience": "Team",
     "comm_log.channel_or_meeting": "Call",
     "comm_log.summary": "Summary",
   },
-  handoff: {
+  [handoffViewSchemaId]: {
     "handoff.incoming_owner_user_id": memberId,
     "handoff.current_state_summary": "Current state",
   },
-  status_review: { "status_review.current_state_summary": "Current state" },
-  lesson: { "lesson.summary": "Lesson" },
+  [statusReviewViewSchemaId]: {
+    "status_review.current_state_summary": "Current state",
+  },
+  [lessonViewSchemaId]: { "lesson.summary": "Lesson" },
 };
-function fill(
-  owner: WorkbookCoordinationCreateOwner,
-  variant: CoordinationVariant,
-) {
-  for (const [key, value] of Object.entries(minima[variant]))
+const minimaFor = (target: string) => required(minima[target]);
+function fill(owner: WorkbookCoordinationCreateOwner, variant: string) {
+  for (const [key, value] of Object.entries(minimaFor(variant)))
     owner.update(key, value);
 }
 describe("Coordination authoring", () => {
-  it("covers all twelve actions with independent source context and target minima", () => {
+  it("covers every declared coordination action with independent source context and target minima", () => {
     let count = 0;
-    for (const variant of coordinationVariants)
+    for (const variant of coordinationTargetViews)
       for (const view of coordinationSourceViews(variant)) {
         count++;
         const { owner } = fixture(variant, view);
@@ -119,15 +133,15 @@ describe("Coordination authoring", () => {
         expect(result.request).toEqual({
           client_txn_id: "txn",
           "coordination.source_record_id": sourceId,
-          ...minima[variant],
+          ...minimaFor(variant),
         });
-        for (const key of Object.keys(minima[variant])) {
+        for (const key of Object.keys(minimaFor(variant))) {
           owner.update(key, " \u2003");
           expect(owner.validate()).toBe(false);
-          owner.update(key, minima[variant][key] as string);
+          owner.update(key, minimaFor(variant)[key] as string);
         }
       }
-    expect(count).toBe(12);
+    expect(count).toBeGreaterThan(0);
   });
   it("retains raw authoring through versions navigation detach replacement and clearing", () => {
     const { owner, subject, feature, sheet } = fixture();
@@ -169,7 +183,7 @@ describe("Coordination authoring", () => {
       owner.resume(token);
       owner.changeSource({
         recordId: memberId,
-        viewSchemaId: coordinationSourceViews("comm_log")[1] as string,
+        viewSchemaId: coordinationSourceViews(commLogViewSchemaId)[1] as string,
         rowVersion: 3,
         label: "Replacement",
       });
@@ -184,12 +198,13 @@ describe("Coordination authoring", () => {
     expect(owner.begin(subject, feature, sheet, token)).toBe(true);
   });
   it("prepares every optional field and keeps defaults nulls risks and record references distinct", () => {
-    for (const variant of coordinationVariants) {
+    for (const variant of coordinationTargetViews) {
       const { owner } = fixture(variant);
       fill(owner, variant);
       const target = required(owner.getSnapshot().draft).target;
       for (const field of target.fields.filter(
-        (f) => f.createWritable && !Object.hasOwn(minima[variant], f.fieldKey),
+        (f) =>
+          f.createWritable && !Object.hasOwn(minimaFor(variant), f.fieldKey),
       )) {
         const ref = coordinationReferenceView(field);
         owner.update(
@@ -211,7 +226,7 @@ describe("Coordination authoring", () => {
       );
       for (const field of target.fields.filter((f) => f.createWritable))
         expect(request).toHaveProperty(field.fieldKey);
-      if (variant === "handoff")
+      if (variant === handoffViewSchemaId)
         expect(request).toHaveProperty("handoff.open_risk_refs", {
           kind: "collection_actions_v1",
           actions: [
@@ -240,7 +255,7 @@ describe("Coordination authoring", () => {
     }
   });
   it("normalizes only prepared values and rejects controls overflow invalid references and timestamps", () => {
-    const { owner } = fixture("status_review");
+    const { owner } = fixture(statusReviewViewSchemaId);
     owner.update(
       "status_review.current_state_summary",
       " \r\nCafe\u0301\rbody\t\u2003",
@@ -260,7 +275,7 @@ describe("Coordination authoring", () => {
         ],
       ).toBe(raw);
     }
-    fill(owner, "status_review");
+    fill(owner, statusReviewViewSchemaId);
     owner.update("status_review.blocked_task_ids", ` ${sourceId}`);
     expect(owner.validate()).toBe(false);
     owner.update("status_review.blocked_task_ids", `${sourceId}\n${sourceId}`);
@@ -275,14 +290,14 @@ describe("Coordination authoring", () => {
       expect(owner.validate()).toBe(false);
     }
     const comm = fixture().owner;
-    fill(comm, "comm_log");
+    fill(comm, commLogViewSchemaId);
     comm.update("comm_log.audience", "");
     comm.update("comm_log.audience_party_ids", memberId);
     expect(comm.validate()).toBe(false);
   });
   it("reviews source changes and off-page references without treating page absence as deletion", async () => {
-    const { owner, reader } = fixture("lesson", "cartulary.view.timeline.v2");
-    fill(owner, "lesson");
+    const { owner, reader } = fixture(lessonViewSchemaId, "cartulary.view.timeline.v2");
+    fill(owner, lessonViewSchemaId);
     owner.update("lesson.follow_up_task_ids", memberId);
     owner.observe(sourceId, 2);
     vi.mocked(reader.page).mockImplementation(async (input) => ({
@@ -341,7 +356,7 @@ describe("Coordination authoring", () => {
     expect(owner.getSnapshot().draft).toBeNull();
   });
   it("fences obsolete presentation callbacks through attachment replacement and authority recovery", () => {
-    const { owner, subject, feature, sheet } = fixture("lesson");
+    const { owner, subject, feature, sheet } = fixture(lessonViewSchemaId);
     const old = owner.captureDraftActions(token);
     old.update("lesson.summary", "Original");
     const recovery = Symbol("recovery");
@@ -379,7 +394,7 @@ describe("Coordination authoring", () => {
     expect(owner.getSnapshot().needsReview).toBe(true);
   });
   it("shows field-local errors and restores focus while retaining a closed draft", () => {
-    const { owner } = fixture("lesson");
+    const { owner } = fixture(lessonViewSchemaId);
     render(
       <>
         <button type="button">Trigger</button>

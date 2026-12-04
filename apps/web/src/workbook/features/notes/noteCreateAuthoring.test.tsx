@@ -23,6 +23,10 @@ import {
 import { useNoteCreateAttachment } from "./useNoteCreateAttachment";
 import { WorkbookNoteCreateOwner } from "./WorkbookNoteCreateOwner";
 
+// The registry declares the record-linked Note command on several surfaces.
+const firstNoteSource = required(noteSourceViews[0]);
+const secondNoteSource = required(noteSourceViews[1]);
+
 afterEach(cleanup);
 const authority: WorkbookMutationAuthority = {
   actorId: "actor",
@@ -32,7 +36,7 @@ const authority: WorkbookMutationAuthority = {
   closed: false,
 };
 const token = Symbol("test");
-function fixture(view = noteSourceViews[0]) {
+function fixture(view = firstNoteSource) {
   const owner = new WorkbookNoteCreateOwner("incident", {
     create: () => "txn",
   });
@@ -73,7 +77,7 @@ describe("Note authoring", () => {
     owner.discard();
     let sheet = {
       kind: "view_schema" as const,
-      id: noteSourceViews[0] as string,
+      id: firstNoteSource,
     };
     const hook = renderHook(
       ({ source, open }) => ({
@@ -155,14 +159,14 @@ describe("Note authoring", () => {
       owner.begin(
         { ...subject, subject: { ...subject.subject, recordId: "other" } },
         feature,
-        { kind: "view_schema", id: noteSourceViews[0] },
+        { kind: "view_schema", id: firstNoteSource },
         Symbol(),
       ),
     ).toBe(false);
     owner.resume(token);
     owner.changeSource({
       recordId: "replacement",
-      viewSchemaId: noteSourceViews[1],
+      viewSchemaId: secondNoteSource,
       rowVersion: 4,
       label: "Replacement",
     });
@@ -316,7 +320,7 @@ describe("Note authoring", () => {
     await screen.findByRole("radio", { name: "Second (second)" });
     fireEvent.click(screen.getByRole("radio", { name: /\(second\)$/ }));
     fireEvent.change(screen.getByLabelText("Source sheet"), {
-      target: { value: noteSourceViews[1] },
+      target: { value: secondNoteSource },
     });
     picker.rerender(
       <NoteSourceControl
@@ -333,7 +337,7 @@ describe("Note authoring", () => {
     });
     expect(
       (screen.getByLabelText("Source sheet") as HTMLSelectElement).value,
-    ).toBe(noteSourceViews[1]);
+    ).toBe(secondNoteSource);
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByLabelText("Note source"), { key: "Escape" });
     expect(onChange).not.toHaveBeenCalled();
@@ -348,7 +352,7 @@ describe("Note authoring", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply source" }));
     expect(onChange).toHaveBeenCalledWith({
       recordId: "first",
-      viewSchemaId: noteSourceViews[0],
+      viewSchemaId: firstNoteSource,
       rowVersion: 3,
       label:
         "First long source label with complete retained investigation context and an unbroken_identifier_that_must_wrap_in_the_inspector",

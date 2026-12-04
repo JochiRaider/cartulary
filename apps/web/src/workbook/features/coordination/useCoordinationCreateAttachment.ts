@@ -6,10 +6,10 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { isCoordinationCreateFeature } from "../../inspector/inspectorCapabilityResolver";
 import type { InspectorRelatedRecordWorkflowState } from "../../inspector/inspectorRelatedRecordModel";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import { CoordinationCreateContext } from "./CoordinationCreateContext";
-import { coordinationVariant } from "./coordinationCreateModel";
 
 const noSubscribe = () => () => {};
 const noSnapshot = () => null;
@@ -64,7 +64,7 @@ export function useCoordinationCreateAttachment(
       : null;
   const begin = useCallback(
     (feature: InspectorFeatureGroup) => {
-      if (!coordinationVariant(feature.featureGroupKey)) return false;
+      if (!isCoordinationCreateFeature(feature)) return false;
       const { context, subject } = current.current;
       if (context && subject)
         context.owner.begin(subject, feature, context.sheetRef, token);

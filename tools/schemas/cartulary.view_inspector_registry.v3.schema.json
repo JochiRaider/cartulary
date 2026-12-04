@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.view_inspector_registry.v2",
+  "$id": "cartulary.view_inspector_registry.v3",
   "title": "Cartulary view Inspector registry",
   "type": "object",
   "additionalProperties": false,
@@ -9,6 +9,8 @@
     "schema_id",
     "registry_id",
     "note",
+    "inspector_config_defaults",
+    "optional_view_schema_ids",
     "vocabularies",
     "features",
     "record_context_entries"
@@ -18,14 +20,25 @@
       "const": "https://json-schema.org/draft/2020-12/schema"
     },
     "schema_id": {
-      "const": "cartulary.view_inspector_registry.v2"
+      "const": "cartulary.view_inspector_registry.v3"
     },
     "registry_id": {
-      "const": "cartulary.view_inspector.base.v2"
+      "const": "cartulary.view_inspector.base.v3"
     },
     "note": {
       "type": "string",
       "minLength": 1
+    },
+    "inspector_config_defaults": {
+      "$ref": "#/$defs/inspectorConfigDefaults"
+    },
+    "optional_view_schema_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/viewSchemaID"
+      }
     },
     "vocabularies": {
       "$ref": "#/$defs/vocabularies"
@@ -71,6 +84,90 @@
         "$ref": "#/$defs/token"
       }
     },
+    "stableKeyArray": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/stableKey"
+      }
+    },
+    "inspectorConfigDefaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inspector_config_schema_id",
+        "default_open",
+        "subject_binding",
+        "no_row_state",
+        "unsupported_feature_behavior"
+      ],
+      "properties": {
+        "inspector_config_schema_id": {
+          "const": "cartulary.inspector_config.v1"
+        },
+        "default_open": {
+          "const": false
+        },
+        "subject_binding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "selected_record"
+            }
+          }
+        },
+        "no_row_state": {
+          "const": "no_row_selected"
+        },
+        "unsupported_feature_behavior": {
+          "const": "omit_feature"
+        }
+      }
+    },
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "panel_id",
+        "label"
+      ],
+      "properties": {
+        "panel_id": {
+          "$ref": "#/$defs/token"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^\\S(.*\\S)?$"
+        }
+      }
+    },
+    "workspaceTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "workspace_key",
+        "entry_target"
+      ],
+      "properties": {
+        "profile_id": {
+          "$ref": "#/$defs/token"
+        },
+        "workspace_key": {
+          "$ref": "#/$defs/token"
+        },
+        "entry_target": {
+          "$ref": "#/$defs/stableKey"
+        }
+      }
+    },
     "vocabularies": {
       "type": "object",
       "additionalProperties": false,
@@ -84,11 +181,18 @@
         "failure_result_behaviors",
         "seed_source_kinds",
         "feature_key_prefixes",
-        "record_context_control_keys"
+        "record_context_control_keys",
+        "record_context_seed_field_keys",
+        "record_context_workspace_targets"
       ],
       "properties": {
         "panels": {
-          "$ref": "#/$defs/tokenArray"
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/panel"
+          }
         },
         "route_kinds": {
           "$ref": "#/$defs/tokenArray"
@@ -116,6 +220,17 @@
         },
         "record_context_control_keys": {
           "$ref": "#/$defs/tokenArray"
+        },
+        "record_context_seed_field_keys": {
+          "$ref": "#/$defs/stableKeyArray"
+        },
+        "record_context_workspace_targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/workspaceTarget"
+          }
         }
       }
     },
@@ -288,6 +403,7 @@
         "source_view_schema_ids",
         "label",
         "seed",
+        "eligibility",
         "destination",
         "minimum_incident_role",
         "closed_incident"
@@ -316,32 +432,118 @@
           "minLength": 1
         },
         "seed": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "kind"
-          ],
-          "properties": {
-            "kind": {
-              "const": "selected_record_id"
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "selected_record_id"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "field_key"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "selected_field_value"
+                },
+                "field_key": {
+                  "$ref": "#/$defs/stableKey"
+                }
+              }
             }
-          }
+          ]
+        },
+        "eligibility": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "always"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "field_key",
+                "values"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "field_in"
+                },
+                "field_key": {
+                  "$ref": "#/$defs/stableKey"
+                },
+                "values": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/token"
+                  }
+                }
+              }
+            }
+          ]
         },
         "destination": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "kind",
-            "control_key"
-          ],
-          "properties": {
-            "kind": {
-              "const": "incident_control"
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "control_key"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "incident_control"
+                },
+                "control_key": {
+                  "$ref": "#/$defs/token"
+                }
+              }
             },
-            "control_key": {
-              "$ref": "#/$defs/token"
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "workspace_key",
+                "entry_target"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "extension_workspace"
+                },
+                "workspace_key": {
+                  "$ref": "#/$defs/token"
+                },
+                "entry_target": {
+                  "$ref": "#/$defs/stableKey"
+                }
+              }
             }
-          }
+          ]
         },
         "minimum_incident_role": {
           "$ref": "#/$defs/token"

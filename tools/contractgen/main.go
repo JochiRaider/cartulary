@@ -91,7 +91,13 @@ func main() {
 	if err := writeViewSchemaSourceTypesGo(root); err != nil {
 		fatal(err)
 	}
+	if err := writeIndicatorTypesGo(root); err != nil {
+		fatal(err)
+	}
 	if err := writeArtifactSourceCatalogGo(root); err != nil {
+		fatal(err)
+	}
+	if err := writeCoordinationMatrixGo(root); err != nil {
 		fatal(err)
 	}
 	if err := writeTasksDecisionsSourceCatalogGo(root); err != nil {
@@ -218,6 +224,17 @@ func collectArtifacts(root, familyDir string) ([]artifact, error) {
 		}
 	}
 
+	// An emitted view schema is composed from its authored definition and the
+	// Inspector registry; the composition validates the whole family first.
+	var composedViewSchemas composedViewSchemaFamily
+	if familyDir == "view-schemas" {
+		family, err := loadComposedViewSchemaFamily(root)
+		if err != nil {
+			return nil, err
+		}
+		composedViewSchemas = family
+	}
+
 	//cartulary:reads contracts
 	baseDir := filepath.Join(root, "contracts", familyDir)
 	contractRoot, err := os.OpenRoot(baseDir)
@@ -276,6 +293,17 @@ func collectArtifacts(root, familyDir string) ([]artifact, error) {
 		if err := validateContractInput(familyDir, filepath.ToSlash(relativeInputPath), decoded); err != nil {
 			return fmt.Errorf("validate %s: %w", path, err)
 		}
+		relativePath, err := filepath.Rel(root, path)
+		if err != nil {
+			return fmt.Errorf("relativize %s: %w", path, err)
+		}
+		if familyDir == "view-schemas" && name != "index.json" {
+			composed, ok := composedViewSchemas.byPath[filepath.ToSlash(relativePath)]
+			if !ok {
+				return fmt.Errorf("view schema %s has no composed form", filepath.ToSlash(relativePath))
+			}
+			decoded = composed
+		}
 		var canonicalJSON string
 		if familyDir == "extensions" {
 			canonicalJSON, err = canonicalizeExtension(decoded)
@@ -284,11 +312,6 @@ func collectArtifacts(root, familyDir string) ([]artifact, error) {
 		}
 		if err != nil {
 			return fmt.Errorf("canonicalize %s: %w", path, err)
-		}
-
-		relativePath, err := filepath.Rel(root, path)
-		if err != nil {
-			return fmt.Errorf("relativize %s: %w", path, err)
 		}
 
 		hash := sha256.Sum256([]byte(canonicalJSON))
@@ -302,7 +325,7 @@ func collectArtifacts(root, familyDir string) ([]artifact, error) {
 		return nil, err
 	}
 
-	if familyDir != "extensions" {
+	if familyDir != "extensions" && familyDir != "view-schemas" {
 		if err := validateContractFamily(root, familyDir); err != nil {
 			return nil, err
 		}

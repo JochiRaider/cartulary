@@ -229,11 +229,12 @@
       "output_order": 13,
       "generated_outputs": [
         "internal/gen/contractartifacts/artifacts_gen.go",
+        "internal/gen/contractartifacts/coordination_matrix_gen.go",
         "internal/gen/contractartifacts/source_catalog_gen.go"
       ],
       "typescript_projections": [],
       "activation_dependency_ids": [],
-      "description": "Backend-only Artifacts source catalog and generated source policy bindings."
+      "description": "Backend-only Artifacts source catalog, coordination source matrix, and generated source policy bindings."
     },
     {
       "family_id": "tasksdecisions",
@@ -424,6 +425,20 @@
       "typescript_projections": [],
       "activation_dependency_ids": [],
       "description": "Core-owned Base Profile durable job definitions and worker capacity contracts."
+    },
+    {
+      "family_id": "indicators",
+      "contract_root": "contracts/indicators",
+      "generation_status": "active",
+      "go_name": "IndicatorArtifacts",
+      "output_order": 26,
+      "generated_outputs": [
+        "internal/gen/contractindicators/artifacts_gen.go",
+        "internal/gen/contractindicators/indicator_types_gen.go"
+      ],
+      "typescript_projections": [],
+      "activation_dependency_ids": [],
+      "description": "Indicators-owned closed vocabularies and create constraints, with the generated Indicator type set."
     }
   ]
 }

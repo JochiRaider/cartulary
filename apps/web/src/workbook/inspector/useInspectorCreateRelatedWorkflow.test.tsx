@@ -1,16 +1,17 @@
 import {
+  assessmentsViewSchemaId,
+  evidenceViewSchemaId,
   listViewContracts,
   requireViewContract,
 } from "@cartulary/view-contracts";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { isContextualCreateFeature } from "../features/coordination/contextualCreateModel";
-import { coordinationVariant } from "../features/coordination/coordinationCreateModel";
-import { relatedEvidenceFeature } from "../features/evidence/timelineRelatedEvidenceModel";
-import { noteCreateFeature } from "../features/notes/noteCreateModel";
 import {
   inspectorContextualCapabilities,
   inspectorRelatedCreationOwner,
+  isCoordinationCreateFeature,
+  isNoteCreateFeature,
 } from "./inspectorCapabilityResolver";
 import { useInspectorCreateRelatedWorkflow } from "./useInspectorCreateRelatedWorkflow";
 import {
@@ -42,26 +43,18 @@ describe("useInspectorCreateRelatedWorkflow", () => {
       const declared = contract.inspectorConfig.featureGroups.filter(
         (feature) =>
           feature.routeBinding.kind === "view_row_create" ||
-          feature.featureGroupKey === noteCreateFeature,
+          isNoteCreateFeature(feature),
       );
       for (const feature of declared) {
-        // Independent feature-owner predicates must partition the authored projection.
+        // Independent feature-owner predicates over typed facts must
+        // partition the authored projection.
+        const target = feature.routeBinding.targetViewSchemaId;
         const matches = [
-          isContextualCreateFeature(feature.featureGroupKey) && "contextual",
-          coordinationVariant(feature.featureGroupKey) && "coordination",
-          feature.featureGroupKey === noteCreateFeature && "note",
-          contract.viewSchemaId === timeline.viewSchemaId &&
-            feature.featureGroupKey === relatedEvidenceFeature &&
-            "timeline_evidence",
-          // An assessment is authored from an assessment, or from the host
-          // or identity it will assess.
-          [
-            "cartulary.view.assessments.v1",
-            "cartulary.view.hosts.v1",
-            "cartulary.view.identities.v1",
-          ].includes(contract.viewSchemaId) &&
-            feature.featureGroupKey === "create_related.assessment" &&
-            "assessment",
+          isContextualCreateFeature(feature) && "contextual",
+          isCoordinationCreateFeature(feature) && "coordination",
+          isNoteCreateFeature(feature) && "note",
+          target === evidenceViewSchemaId && "timeline_evidence",
+          target === assessmentsViewSchemaId && "assessment",
         ].filter(Boolean);
         expect(
           matches,
@@ -94,18 +87,29 @@ describe("useInspectorCreateRelatedWorkflow", () => {
       (f) => f.featureGroupKey === "create_related.task_request",
     );
     if (!feature) throw new Error("Missing authored feature");
-    const unknown = { ...feature, featureGroupKey: "create_related.future" };
+    // Typed facts that select no owner: an unknown target surface.
+    const unbound = {
+      ...feature,
+      featureGroupKey: "create_related.future",
+      routeBinding: {
+        ...feature.routeBinding,
+        targetViewSchemaId: "cartulary.view.future.v1",
+      },
+    };
+    // A command the surface does not declare, whatever owner its facts select.
+    const undeclared = { ...feature, featureGroupKey: "create_related.future" };
     const fetch = vi.spyOn(globalThis, "fetch");
     const selectedSubject = liveTimelineSubject();
     const { result, unmount } = renderHook(() =>
       useInspectorCreateRelatedWorkflow({ selectedSubject }),
     );
     act(() => {
-      expect(result.current.commands.begin(unknown)).toBe(false);
+      expect(result.current.commands.begin(unbound)).toBe(false);
+      result.current.commands.begin(undeclared);
       result.current.commands.cancel();
     });
     expect(
-      inspectorRelatedCreationOwner(timeline.viewSchemaId, unknown),
+      inspectorRelatedCreationOwner(timeline.viewSchemaId, unbound),
     ).toBeNull();
     expect(result.current.snapshot.workflow).toBeNull();
     await act(settle);
@@ -131,15 +135,16 @@ describe("useInspectorCreateRelatedWorkflow", () => {
         feature.featureGroupKey,
       ).toBeNull();
     }
-    expect(claimed.sort()).toEqual([
-      "create_related.comm_log",
-      "create_related.decision",
-      "create_related.handoff",
-      "create_related.lesson",
-      "create_related.note",
-      "create_related.status_review",
-      "create_related.task_request",
-    ]);
+    // Every command a retained owner of this hook would own is claimed.
+    const owned = timeline.inspectorConfig.featureGroups
+      .filter((feature) =>
+        ["contextual", "coordination", "note"].includes(
+          inspectorRelatedCreationOwner(timeline.viewSchemaId, feature) ?? "",
+        ),
+      )
+      .map((feature) => feature.featureGroupKey);
+    expect(owned.length).toBeGreaterThan(0);
+    expect(claimed.sort()).toEqual(owned.sort());
     await act(settle);
     expect(result.current.snapshot.workflow).toBeNull();
     expect(fetch).not.toHaveBeenCalled();

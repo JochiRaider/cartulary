@@ -7,7 +7,10 @@ import type {
 import type { CSSProperties, ReactNode } from "react";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { InspectorCreateRelatedWorkflow } from "../../inspector/InspectorCreateRelatedWorkflow";
-import type { InspectorContextualCapability } from "../../inspector/inspectorCapabilityResolver";
+import {
+  type InspectorContextualCapability,
+  relatedCreationFlow,
+} from "../../inspector/inspectorCapabilityResolver";
 import type { InspectorRelatedRecordWorkflowState } from "../../inspector/inspectorRelatedRecordModel";
 import { WorkbookInspectorFeedbackView } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import {
@@ -84,7 +87,7 @@ export function EntityWorkbookInspector({
   ) => {
     if (
       capability.kind === "create_related" &&
-      capability.featureGroup.featureGroupKey === "create_related.assessment"
+      relatedCreationFlow(capability.featureGroup) === "assessment"
     ) {
       assessment.begin(capability.featureGroup);
       return;
@@ -123,7 +126,7 @@ export function EntityWorkbookInspector({
             ? actionFeedback
             : null;
         const authoring =
-          feature.featureGroupKey === "create_related.assessment"
+          relatedCreationFlow(feature) === "assessment"
             ? assessment.content
             : null;
         if (!active && !notice && authoring === null) return [];

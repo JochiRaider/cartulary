@@ -509,7 +509,12 @@ func requireInspectorConfigShape(t testing.TB, resource ViewSchemaResource) {
 		t.Fatalf("%s inspector_config unsupported behavior: got %q", resource.ViewSchemaID, config.UnsupportedFeatureBehavior)
 	}
 	registry := loadInspectorRegistry(t)
-	allowedPanels := tokenSet(registry.Vocabularies.Panels)
+	// The registry declares each panel's one label; every configuration
+	// presents that label.
+	allowedPanels := map[string]string{}
+	for _, panel := range registry.Vocabularies.Panels {
+		allowedPanels[panel.PanelID] = panel.Label
+	}
 	if len(config.Panels) == 0 || len(config.Panels) > 5 {
 		t.Fatalf("%s inspector panels bound: got %d", resource.ViewSchemaID, len(config.Panels))
 	}
@@ -518,8 +523,12 @@ func requireInspectorConfigShape(t testing.TB, resource ViewSchemaResource) {
 		if panel.PanelID == "" || panel.Label == "" {
 			t.Fatalf("%s inspector panel incomplete: %#v", resource.ViewSchemaID, panel)
 		}
-		if _, ok := allowedPanels[panel.PanelID]; !ok {
+		label, ok := allowedPanels[panel.PanelID]
+		if !ok {
 			t.Fatalf("%s inspector panel id not closed vocabulary: %#v", resource.ViewSchemaID, panel)
+		}
+		if panel.Label != label {
+			t.Fatalf("%s inspector panel %s label %q differs from the registry label %q", resource.ViewSchemaID, panel.PanelID, panel.Label, label)
 		}
 		if _, exists := declaredPanels[panel.PanelID]; exists {
 			t.Fatalf("%s duplicate inspector panel_id %s", resource.ViewSchemaID, panel.PanelID)
@@ -671,7 +680,10 @@ func requireAssessmentCreateRelatedFeature(t testing.TB, config InspectorConfig)
 // inspectorRegistryDocument is the Inspector key table as tests read it.
 type inspectorRegistryDocument struct {
 	Vocabularies struct {
-		Panels                 []string `json:"panels"`
+		Panels []struct {
+			PanelID string `json:"panel_id"`
+			Label   string `json:"label"`
+		} `json:"panels"`
 		RouteKinds             []string `json:"route_kinds"`
 		RouteOwners            []string `json:"route_owners"`
 		IncidentRoles          []string `json:"incident_roles"`

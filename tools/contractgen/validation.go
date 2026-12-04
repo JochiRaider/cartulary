@@ -12,7 +12,7 @@ import (
 const contractDraft202012Schema = "https://json-schema.org/draft/2020-12/schema"
 
 var (
-	viewSchemaTopLevelKeys = stringSet(
+	viewSchemaDefinitionKeys = stringSet(
 		"$schema",
 		"schema_id",
 		"view_schema_id",
@@ -34,10 +34,12 @@ var (
 		"create_capable",
 		"create_inputs",
 		"inline_create",
-		"inspector_config",
 		"fields",
 	)
-	viewSchemaFieldKeys = stringSet(
+	// A composed view schema is its definition plus the inspector_config the
+	// Inspector registry projects for it.
+	composedViewSchemaTopLevelKeys = withKeys(viewSchemaDefinitionKeys, "inspector_config")
+	viewSchemaFieldKeys            = stringSet(
 		"field_key",
 		"label",
 		"default_hidden",
@@ -89,7 +91,9 @@ func validateContractInput(familyDir, relativePath string, value any) error {
 		if relativePath == "index.json" {
 			return validateViewSchemaIndexShape(value, relativePath)
 		}
-		return validateViewSchemaShape(value, relativePath)
+		return validateViewSchemaDefinitionShape(value, relativePath)
+	case "indicators":
+		return validateIndicatorsContractInput(relativePath, value)
 	case "view-inspector":
 		if relativePath != "index.json" {
 			return fmt.Errorf("unexpected view Inspector artifact %s", relativePath)
@@ -154,201 +158,91 @@ func validateContractFamily(root, familyDir string) error {
 	if familyDir == "database-migrations" {
 		return validateDatabaseMigrationsContractFamily(root)
 	}
+	if familyDir == "indicators" {
+		return validateIndicatorsContractFamily(root)
+	}
+	if familyDir == "view-inspector" {
+		registry, err := loadViewInspectorRegistry(root)
+		if err != nil {
+			return err
+		}
+		return validateInspectorOpenAPIVocabularies(root, registry)
+	}
 	if familyDir != "view-schemas" {
 		return nil
 	}
-	inspectorRegistry, err := loadViewInspectorRegistry(root)
-	if err != nil {
-		return err
-	}
-	baseDir := filepath.Join(root, "contracts", "view-schemas")
-	contractRoot, err := os.OpenRoot(baseDir)
-	if err != nil {
-		return fmt.Errorf("open view schema root: %w", err)
-	}
-	defer contractRoot.Close()
-
-	rawIndex, err := contractRoot.ReadFile("index.json")
-	if err != nil {
-		return fmt.Errorf("read view schema index: %w", err)
-	}
-	indexValue, err := decodeContract(rawIndex)
-	if err != nil {
-		return fmt.Errorf("decode view schema index: %w", err)
-	}
-	index, err := asObject(indexValue, "contracts/view-schemas/index.json")
-	if err != nil {
-		return err
-	}
-	entries, err := objectArray(index["view_schemas"], "view_schemas")
-	if err != nil {
-		return err
-	}
-
-	discovered := map[string]map[string]any{}
-	if err := filepath.WalkDir(baseDir, func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() || entry.Name() == "index.json" || !strings.HasSuffix(entry.Name(), ".json") {
-			return nil
-		}
-		relToBase, err := filepath.Rel(baseDir, path)
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		raw, err := contractRoot.ReadFile(relToBase)
-		if err != nil {
-			return err
-		}
-		decoded, err := decodeContract(raw)
-		if err != nil {
-			return err
-		}
-		object, err := asObject(decoded, filepath.ToSlash(rel))
-		if err != nil {
-			return err
-		}
-		discovered[filepath.ToSlash(rel)] = object
-		return nil
-	}); err != nil {
-		return fmt.Errorf("collect view schemas: %w", err)
-	}
-
-	indexed := map[string]string{}
-	for entryIndex, entry := range entries {
-		label := fmt.Sprintf("view_schemas[%d]", entryIndex+1)
-		artifactPath, err := requiredString(entry, "artifact_path", label)
-		if err != nil {
-			return err
-		}
-		schema, ok := discovered[artifactPath]
-		if !ok {
-			return fmt.Errorf("%s.artifact_path references missing artifact %s", label, artifactPath)
-		}
-		viewSchemaID, err := requiredString(entry, "view_schema_id", label)
-		if err != nil {
-			return err
-		}
-		if previous, exists := indexed[viewSchemaID]; exists {
-			return fmt.Errorf("duplicate view schema index id %s in %s and %s", viewSchemaID, previous, artifactPath)
-		}
-		indexed[viewSchemaID] = artifactPath
-		if schemaID, err := requiredString(schema, "view_schema_id", artifactPath); err != nil {
-			return err
-		} else if schemaID != viewSchemaID {
-			return fmt.Errorf("%s.view_schema_id must match %s", label, artifactPath)
-		}
-		for _, key := range []string{"title", "surface_kind"} {
-			indexValue, err := requiredString(entry, key, label)
-			if err != nil {
-				return err
-			}
-			schemaValue, err := requiredString(schema, key, artifactPath)
-			if err != nil {
-				return err
-			}
-			if indexValue != schemaValue {
-				return fmt.Errorf("%s.%s must match %s.%s", label, key, artifactPath, key)
-			}
-		}
-		indexTypes, err := stringArray(entry["source_record_types"], label+".source_record_types", true)
-		if err != nil {
-			return err
-		}
-		schemaTypes, err := stringArray(schema["source_record_types"], artifactPath+".source_record_types", true)
-		if err != nil {
-			return err
-		}
-		if strings.Join(indexTypes, "\x00") != strings.Join(schemaTypes, "\x00") {
-			return fmt.Errorf("%s.source_record_types must match %s.source_record_types", label, artifactPath)
-		}
-		indexPackKeys, err := stringArray(entry["required_reference_pack_keys"], label+".required_reference_pack_keys", false)
-		if err != nil {
-			return err
-		}
-		schemaPackKeys, err := stringArray(schema["required_reference_pack_keys"], artifactPath+".required_reference_pack_keys", false)
-		if err != nil {
-			return err
-		}
-		if strings.Join(indexPackKeys, "\x00") != strings.Join(schemaPackKeys, "\x00") {
-			return fmt.Errorf("%s.required_reference_pack_keys must match %s.required_reference_pack_keys", label, artifactPath)
-		}
-	}
-	if len(indexed) != len(discovered) {
-		missing := make([]string, 0, len(discovered))
-		for path, schema := range discovered {
-			id, _ := requiredString(schema, "view_schema_id", path)
-			if _, ok := indexed[id]; !ok {
-				missing = append(missing, path)
-			}
-		}
-		sort.Strings(missing)
-		return fmt.Errorf("view schema index missing artifacts: %s", strings.Join(missing, ", "))
-	}
-	if err := validateViewSchemasAgainstInspectorRegistry(discovered, inspectorRegistry); err != nil {
-		return err
-	}
-	discoveredIDs := map[string]struct{}{}
-	for path, schema := range discovered {
-		id, _ := requiredString(schema, "view_schema_id", path)
-		discoveredIDs[id] = struct{}{}
-	}
-	routeFamilies, err := loadProfileRouteFamilies(root)
-	if err != nil {
-		return err
-	}
-	importTargets, err := loadImportViewTargets(root)
-	if err != nil {
-		return err
-	}
-	return validateRecordContextEntryClosure(inspectorRegistry, discoveredIDs, routeFamilies, importTargets)
+	_, err := loadComposedViewSchemaFamily(root)
+	return err
 }
 
-// loadProfileRouteFamilies reads the route families each profile declares in
-// the authored Extensions owner fragments.
-func loadProfileRouteFamilies(root string) (map[string]map[string]struct{}, error) {
+// profileFragmentFacts are the facts of the authored Extensions owner
+// fragments that the record-context registry is checked against.
+type profileFragmentFacts struct {
+	// routeFamilies holds each profile's declared route families.
+	routeFamilies map[string]map[string]struct{}
+	// workspaces holds each profile's incident_workspace contribution keys.
+	workspaces map[string]map[string]struct{}
+}
+
+// loadProfileFragmentFacts reads the route families and incident workspaces
+// each profile declares in the authored Extensions owner fragments.
+func loadProfileFragmentFacts(root string) (profileFragmentFacts, error) {
 	paths, err := filepath.Glob(filepath.Join(root, "contracts", "extensions", "fragments", "*.json"))
 	if err != nil {
-		return nil, fmt.Errorf("list extension owner fragments: %w", err)
+		return profileFragmentFacts{}, fmt.Errorf("list extension owner fragments: %w", err)
 	}
 	sort.Strings(paths)
-	families := map[string]map[string]struct{}{}
+	facts := profileFragmentFacts{
+		routeFamilies: map[string]map[string]struct{}{},
+		workspaces:    map[string]map[string]struct{}{},
+	}
+	add := func(into map[string]map[string]struct{}, profileID, value string) {
+		if into[profileID] == nil {
+			into[profileID] = map[string]struct{}{}
+		}
+		into[profileID][value] = struct{}{}
+	}
 	for _, path := range paths {
 		raw, err := os.ReadFile(path)
 		if err != nil {
-			return nil, fmt.Errorf("read extension owner fragment: %w", err)
+			return profileFragmentFacts{}, fmt.Errorf("read extension owner fragment: %w", err)
 		}
 		value, err := decodeContract(raw)
 		if err != nil {
-			return nil, fmt.Errorf("decode %s: %w", filepath.Base(path), err)
+			return profileFragmentFacts{}, fmt.Errorf("decode %s: %w", filepath.Base(path), err)
 		}
 		fragment, err := asObject(value, filepath.Base(path))
 		if err != nil {
-			return nil, err
+			return profileFragmentFacts{}, err
 		}
-		facts, _ := fragment["facts"].([]any)
-		for _, rawFact := range facts {
+		rows, _ := fragment["facts"].([]any)
+		for _, rawFact := range rows {
 			fact, ok := rawFact.(map[string]any)
-			if !ok || fact["fact_kind"] != "route_family" {
+			if !ok {
 				continue
 			}
 			profileID, _ := fact["profile_id"].(string)
-			family, _ := fact["route_family"].(string)
-			if profileID == "" || family == "" {
-				return nil, fmt.Errorf("%s declares an incomplete route_family fact", filepath.Base(path))
+			switch fact["fact_kind"] {
+			case "route_family":
+				family, _ := fact["route_family"].(string)
+				if profileID == "" || family == "" {
+					return profileFragmentFacts{}, fmt.Errorf("%s declares an incomplete route_family fact", filepath.Base(path))
+				}
+				add(facts.routeFamilies, profileID, family)
+			case "contribution":
+				contribution, _ := fact["contribution"].(map[string]any)
+				if contribution["kind"] != "incident_workspace" {
+					continue
+				}
+				workspaceKey, _ := contribution["workspace_key"].(string)
+				if profileID == "" || workspaceKey == "" {
+					return profileFragmentFacts{}, fmt.Errorf("%s declares an incomplete incident_workspace contribution", filepath.Base(path))
+				}
+				add(facts.workspaces, profileID, workspaceKey)
 			}
-			if families[profileID] == nil {
-				families[profileID] = map[string]struct{}{}
-			}
-			families[profileID][family] = struct{}{}
 		}
 	}
-	return families, nil
+	return facts, nil
 }
 
 // loadImportViewTargets reads the view schemas the Import profile targets.
@@ -457,12 +351,30 @@ func validateViewSchemaIndexShape(value any, relativePath string) error {
 	return nil
 }
 
-func validateViewSchemaShape(value any, relativePath string) error {
+// validateViewSchemaDefinitionShape checks one authored view-schema
+// definition. A definition carries no inspector_config: the generator projects
+// it from the Inspector registry.
+func validateViewSchemaDefinitionShape(value any, relativePath string) error {
+	return validateViewSchemaMembers(value, relativePath, viewSchemaDefinitionSchemaID, viewSchemaDefinitionKeys)
+}
+
+// validateComposedViewSchemaShape checks one emitted view schema: the
+// definition members and the projected inspector_config.
+func validateComposedViewSchemaShape(value any, relativePath string) error {
+	if err := validateViewSchemaMembers(value, relativePath, composedViewSchemaSchemaID, composedViewSchemaTopLevelKeys); err != nil {
+		return err
+	}
+	object := value.(map[string]any)
+	viewSchemaID, _ := requiredString(object, "view_schema_id", relativePath)
+	return validateInspectorConfig(object["inspector_config"], viewSchemaID, relativePath+".inspector_config")
+}
+
+func validateViewSchemaMembers(value any, relativePath, wantSchemaID string, allowedKeys map[string]struct{}) error {
 	object, err := asObject(value, relativePath)
 	if err != nil {
 		return err
 	}
-	if err := requireAllowedKeys(object, viewSchemaTopLevelKeys, relativePath); err != nil {
+	if err := requireAllowedKeys(object, allowedKeys, relativePath); err != nil {
 		return err
 	}
 	if err := requireDraftSchema(object, relativePath); err != nil {
@@ -472,8 +384,8 @@ func validateViewSchemaShape(value any, relativePath string) error {
 	if err != nil {
 		return err
 	}
-	if schemaID != "cartulary.view_schema_source.v1" {
-		return fmt.Errorf("%s.schema_id must be cartulary.view_schema_source.v1", relativePath)
+	if schemaID != wantSchemaID {
+		return fmt.Errorf("%s.schema_id must be %s", relativePath, wantSchemaID)
 	}
 	viewSchemaID, err := requiredString(object, "view_schema_id", relativePath)
 	if err != nil {
@@ -560,9 +472,6 @@ func validateViewSchemaShape(value any, relativePath string) error {
 		if _, err := stringMatrix(inlineCreate["minimum_create_field_sets"], relativePath+".inline_create.minimum_create_field_sets"); err != nil {
 			return err
 		}
-	}
-	if err := validateInspectorConfig(object["inspector_config"], viewSchemaID, relativePath+".inspector_config"); err != nil {
-		return err
 	}
 	defaultSort, err := objectArray(object["default_sort"], relativePath+".default_sort")
 	if err != nil {
@@ -1631,6 +1540,18 @@ func requireKnownStrings(values []string, known map[string]struct{}, label strin
 func stringSet(values ...string) map[string]struct{} {
 	set := make(map[string]struct{}, len(values))
 	for _, value := range values {
+		set[value] = struct{}{}
+	}
+	return set
+}
+
+// withKeys returns a new set holding base and extra.
+func withKeys(base map[string]struct{}, extra ...string) map[string]struct{} {
+	set := make(map[string]struct{}, len(base)+len(extra))
+	for value := range base {
+		set[value] = struct{}{}
+	}
+	for _, value := range extra {
 		set[value] = struct{}{}
 	}
 	return set

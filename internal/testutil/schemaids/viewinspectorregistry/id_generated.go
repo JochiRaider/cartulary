@@ -4,4 +4,4 @@
 package viewinspectorregistry
 
 // ID is the schema's current ID.
-const ID = "cartulary.view_inspector_registry.v2"
+const ID = "cartulary.view_inspector_registry.v3"

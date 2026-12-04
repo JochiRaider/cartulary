@@ -29,7 +29,6 @@ import {
   coordinationSource,
   coordinationSourceInput,
   coordinationTarget,
-  coordinationVariant,
   prepareCoordination,
 } from "./coordinationCreateModel";
 import type {
@@ -246,10 +245,11 @@ export class WorkbookCoordinationCreateOwner {
       this.publish();
       return false;
     }
-    const variant = coordinationVariant(feature.featureGroupKey);
+    const target = coordinationTarget(feature);
     if (
-      !variant ||
-      coordinationFeature(subject.subject.viewSchemaId, variant) !== feature ||
+      !target ||
+      coordinationFeature(subject.subject.viewSchemaId, target.viewSchemaId) !==
+        feature ||
       subject.subject.rowVersion < 1
     )
       return false;
@@ -258,8 +258,7 @@ export class WorkbookCoordinationCreateOwner {
       revision: 0,
       actorId: this.authority.actorId,
       incidentId: this.incidentId,
-      variant,
-      target: coordinationTarget(variant),
+      target,
       values: {},
       labels: {},
       source: coordinationSource(subject),
@@ -376,7 +375,10 @@ export class WorkbookCoordinationCreateOwner {
       this.busy ||
       !this.canSubmit() ||
       (source &&
-        (!coordinationFeature(source.viewSchemaId, this.draft.variant) ||
+        (!coordinationFeature(
+          source.viewSchemaId,
+          this.draft.target.viewSchemaId,
+        ) ||
           source.rowVersion < 1))
     )
       return;
@@ -507,7 +509,7 @@ export class WorkbookCoordinationCreateOwner {
       revision = this.reviewRevision;
     const view =
       draft.source?.viewSchemaId ?? draft.origin.subject.viewSchemaId;
-    const feature = coordinationFeature(view, draft.variant);
+    const feature = coordinationFeature(view, draft.target.viewSchemaId);
     if (!feature) throw new Error("Source capability is unavailable.");
     await boundedRead(
       (observed) =>

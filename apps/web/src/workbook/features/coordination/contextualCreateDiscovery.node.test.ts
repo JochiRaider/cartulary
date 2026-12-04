@@ -43,7 +43,7 @@ describe("contextual target reference discovery", () => {
     let checked = 0;
     for (const source of listViewContracts()) {
       for (const feature of source.inspectorConfig.featureGroups.filter(
-        (group) => isContextualCreateFeature(group.featureGroupKey),
+        (group) => isContextualCreateFeature(group),
       )) {
         const draft = contextualCreateDraft(
           1,

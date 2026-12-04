@@ -77,7 +77,7 @@ export function ContextualReferenceControl({
               {!authority.canRead
                 ? "Selected reference"
                 : (draft.labels[id] ??
-                  (contextualReferenceKind(field) === "members" &&
+                  (contextualReferenceKind(draft.target, field) === "members" &&
                   id === draft.actorId
                     ? "Current actor"
                     : id))}
@@ -118,7 +118,7 @@ export function ContextualReferenceControl({
         </ul>
       ) : (
         <span>
-          {contextualReferenceKind(field) === "members"
+          {contextualReferenceKind(draft.target, field) === "members"
             ? "Uses the current actor as owner when unset."
             : "No references selected."}
         </span>
@@ -167,7 +167,7 @@ function ReferencePicker({
   ) => void;
   readonly onCancel: () => void;
 }) {
-  const kind = contextualReferenceKind(field);
+  const kind = contextualReferenceKind(draft.target, field);
   const initial =
     kind === "members"
       ? "incident_members"

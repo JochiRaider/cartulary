@@ -1197,6 +1197,7 @@ export function validateContractFamilyRegistryShape(file) {
     "reference-pack-fixtures",
     "cryptography",
     "jobs",
+    "indicators",
   ];
   if (activeIDsByOrder.filter(Boolean).join("\n") !== expectedActiveIDs.join("\n")) {
     throw new Error(

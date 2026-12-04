@@ -107,14 +107,37 @@ export type RecordContextEntry = {
   readonly routeFamily: string;
   readonly sourceViewSchemaIds: readonly string[];
   readonly label: string;
-  readonly seed: { readonly kind: "selected_record_id" };
-  readonly destination: {
-    readonly kind: "incident_control";
-    readonly controlKey: "committed_sources";
-  };
+  readonly seed: RecordContextSeed;
+  readonly eligibility: RecordContextEligibility;
+  readonly destination: RecordContextDestination;
   readonly minimumIncidentRole: ViewInspectorIncidentRole;
   readonly closedIncident: "available" | "unavailable";
 };
+
+/** What the destination receives: the record identifier or one field value. */
+export type RecordContextSeed =
+  | { readonly kind: "selected_record_id" }
+  | { readonly kind: "selected_field_value"; readonly fieldKey: string };
+
+/** The predicate on the selected record's current view row. */
+export type RecordContextEligibility =
+  | { readonly kind: "always" }
+  | {
+      readonly kind: "field_in";
+      readonly fieldKey: string;
+      readonly values: readonly string[];
+    };
+
+export type RecordContextDestination =
+  | {
+      readonly kind: "incident_control";
+      readonly controlKey: "committed_sources";
+    }
+  | {
+      readonly kind: "extension_workspace";
+      readonly workspaceKey: string;
+      readonly entryTarget: string;
+    };
 
 export type ViewCreateInputContract = {
   readonly inputKey: string;

@@ -600,14 +600,14 @@ describe("contextual Task and Decision authoring", () => {
   it("maps all 23 declared entry points across 15 public surfaces and excludes absent features", () => {
     const surfaces = listViewContracts().filter((contract) =>
       contract.inspectorConfig.featureGroups.some((feature) =>
-        isContextualCreateFeature(feature.featureGroupKey),
+        isContextualCreateFeature(feature),
       ),
     );
     expect(surfaces).toHaveLength(15);
     let count = 0;
     for (const contract of surfaces)
       for (const feature of contract.inspectorConfig.featureGroups.filter(
-        (feature) => isContextualCreateFeature(feature.featureGroupKey),
+        (feature) => isContextualCreateFeature(feature),
       )) {
         const { owner } = fixture(
           contract.viewSchemaId,
@@ -632,7 +632,7 @@ describe("contextual Task and Decision authoring", () => {
     ])
       expect(
         requireViewContract(id).inspectorConfig.featureGroups.some((feature) =>
-          isContextualCreateFeature(feature.featureGroupKey),
+          isContextualCreateFeature(feature),
         ),
       ).toBe(false);
   });

@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:b7a58e48bd4eb3735b6013df22bffd57fb62f3cfb8da768263f249c9ec0b8d01",
+  "input_digest": "sha256:998e71fc33b5e858aa7d7a27e83f79f6c4c95bcfc0c83c1927f793752abc112b",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -422,22 +422,22 @@
     {
       "path": "contracts/view-schemas/cartulary.view.evidence.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:1e6d3393b875c66925e5eca5acc866a2045168963b012f94c57838c0ddcd7cdf"
+      "hash": "sha256:acfe7ca048c081a2d2a7c6c9530ef332f91272a4e79fd6d3f96d6ad5bc13f1db"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.hosts.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:7ac3edd0e2b513dda74592134bfae7eddc41d2031b79e4fcee0a919718125beb"
+      "hash": "sha256:4576de069d1f9027f890066587756f1069f4e7aace9e7cc39f689b81c01f1538"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.identities.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:99377410293b0c94ce320161ea8f36b5ff37f5e45b3bfc67e7820d49e0363c13"
+      "hash": "sha256:41186e1c12ff8e9a4052c2d5e6bff5b1d65df658036f1f600212c463cb2e67bd"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.timeline.v2.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:632574ac3c2b19e3d5dfc1134802f64a582bcbef30518579c34be163ccb1b8c3"
+      "hash": "sha256:9463be09a1683979ff44f0a1d65e529cbfec0a8c764b8c60c8bd0358d5bf1212"
     },
     {
       "path": "tools/execution_topology_manifest.json",
@@ -1037,7 +1037,7 @@
     {
       "path": "tools/harness/generated-artifacts/check-json-shapes.mjs",
       "role": "renderer_source",
-      "hash": "sha256:02142b1233bcbfe192b6f079c6a3215278ee83898faa9597ed8e23a91b34b818"
+      "hash": "sha256:3762432cb2f1674d15940eb60010f2cd060f21c13c9676cd30dcf896890ae0fc"
     },
     {
       "path": "tools/harness/generated-artifacts/contracts/index.mjs",
@@ -1162,7 +1162,7 @@
     {
       "path": "tools/harness/generated-artifacts/performance/evidence-inspector-contract.mjs",
       "role": "renderer_source",
-      "hash": "sha256:1e0df62fa7301311573fc70b7fa063d431bfdc32acc1dd0f940b4aa882df9e01"
+      "hash": "sha256:2b04f3fda43f1253f6cdf02a11882b81c59e34a61481ba4c369b884e14b12746"
     },
     {
       "path": "tools/harness/generated-artifacts/performance/performance-contracts-cli.mjs",
@@ -1172,7 +1172,7 @@
     {
       "path": "tools/harness/generated-artifacts/performance/performance-contracts.mjs",
       "role": "renderer_source",
-      "hash": "sha256:8462e1395460af3dc71b0fbd24b4cb859dffb68d58ea121bf3f371c720e4ca69"
+      "hash": "sha256:0220580efda69b749d9ca0f96b52cfb668378fb4b09667cecfaa812ccbaf7b1c"
     },
     {
       "path": "tools/harness/generated-artifacts/redaction-policy.mjs",
@@ -1362,7 +1362,7 @@
     {
       "path": "tools/performance_fixture_snapshot_owner.json",
       "role": "performance_fixture_snapshot_owner",
-      "hash": "sha256:2f1d4631d83d9e54ccf0c15825d5353ec4881d8185436c2f8648fcbced7d9395"
+      "hash": "sha256:a6a8375296fe92d34a5a01a4309a7eb702829ebf9fc52239bd7c10f1d597b127"
     },
     {
       "path": "tools/postgres_fixture_policy_registry.json",
@@ -1417,7 +1417,7 @@
     {
       "path": "tools/test_families/harness.generated_artifacts.json",
       "role": "test_family_manifest",
-      "hash": "sha256:0d6008e13aebe26c4d3a6185bdbd4d4944882505d48106a162440b1763f3cf8c"
+      "hash": "sha256:fa443dc241269ddbaece3f00c345a6d0a17a984a72435333300b9149815928b5"
     },
     {
       "path": "tools/test_families/harness.release.json",
@@ -1712,7 +1712,7 @@
     {
       "path": "tools/test_families/web.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:af3b0e5fea633561ea8fa61cab41e6af23aa204ce6bf52e6bfa8b73fd39d9f60"
+      "hash": "sha256:748f4da188624069cf76d585b8ecfa8786f95be965cd95dc94bfca3a3bdda605"
     },
     {
       "path": "tools/test_runner_registry.json",

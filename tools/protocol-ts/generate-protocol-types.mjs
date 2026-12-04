@@ -1277,6 +1277,11 @@ if (indicatorCreateConstraints.schema_id !== "cartulary.indicators.create_constr
 for (const field of ["requiredFields", "valueKinds", "hashFields", "hashForbiddenTypes", "presentationFields"]) {
   requireStringArray(indicatorCreateConstraints[field], `Indicator create ${field}`);
 }
+const indicatorTypeVocabulary = readJSON("contracts/indicators/indicator-types.v1.json");
+if (indicatorTypeVocabulary.schema_id !== "cartulary.indicators.indicator_types.v1" ||
+    indicatorTypeVocabulary.owner_id !== "module.indicators") {
+  throw new Error("Indicator type vocabulary has an invalid owner or schema");
+}
 const indicatorAlgorithms = readJSON("contracts/reference-packs/indicator_algorithms.v1.json");
 indicatorCreateConstraints.valueKindsByType = Object.fromEntries(
   indicatorAlgorithms.policies.map((policy) => [policy.indicator_type_id, policy.allowed_value_kinds]),
@@ -1293,10 +1298,7 @@ writeFilesAtomically([
     path: path.join(generatedRoot, "core-indicator-registry.ts"),
     content: generatedConstSource(
       "coreIndicatorTypes",
-      requireStringArray(
-        openAPI.components.schemas.IndicatorObservationCreateRequest.properties.parsed_indicator_type.enum,
-        "Core Indicator type registry",
-      ),
+      requireStringArray(indicatorTypeVocabulary.indicator_types, "Core Indicator type registry"),
     ) + generatedConstSource("coreIndicatorCreateConstraints", indicatorCreateConstraints) + generatedConstSource(
       "coreIndicatorLifecycleConstraints",
       {

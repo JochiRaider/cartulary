@@ -4,26 +4,21 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 )
 
 const viewContractProjectionOutput = "packages/view-contracts/src/generated/view-contract-projection.ts"
 
 // writeViewContractProjectionTypeScript emits the browser-facing normalized
-// projection only after the authored view-schema family has passed its shape,
+// projection of the composed view schemas: the same documents the generator
+// embeds and the runtime serves, after the family has passed its shape,
 // cross-document, field-reference, and Inspector-registry validation.
 func writeViewContractProjectionTypeScript(root string) error {
-	indexPath := filepath.Join(root, "contracts", "view-schemas", "index.json")
-	rawIndex, err := os.ReadFile(indexPath)
+	family, err := loadComposedViewSchemaFamily(root)
 	if err != nil {
-		return fmt.Errorf("read view schema index for browser projection: %w", err)
+		return err
 	}
-	indexValue, err := decodeContract(rawIndex)
-	if err != nil {
-		return fmt.Errorf("decode view schema index for browser projection: %w", err)
-	}
-	index, err := asObject(indexValue, "contracts/view-schemas/index.json")
+	index, _, err := readViewSchemaDefinitions(root)
 	if err != nil {
 		return err
 	}
@@ -39,17 +34,9 @@ func writeViewContractProjectionTypeScript(root string) error {
 		if err != nil {
 			return err
 		}
-		rawSchema, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(artifactPath)))
-		if err != nil {
-			return fmt.Errorf("read %s for browser projection: %w", artifactPath, err)
-		}
-		schemaValue, err := decodeContract(rawSchema)
-		if err != nil {
-			return fmt.Errorf("decode %s for browser projection: %w", artifactPath, err)
-		}
-		schema, err := asObject(schemaValue, artifactPath)
-		if err != nil {
-			return err
+		schema, ok := family.byPath[artifactPath]
+		if !ok {
+			return fmt.Errorf("%s.artifact_path %s has no composed view schema", label, artifactPath)
 		}
 		entry, err := normalizeViewContractProjectionEntry(schema, registryEntry, artifactPath)
 		if err != nil {
@@ -97,18 +84,33 @@ func writeViewContractProjectionTypeScript(root string) error {
 func projectRecordContextEntries(registry viewInspectorRegistry) []any {
 	entries := make([]any, 0, len(registry.RecordContextEntries))
 	for _, entry := range registry.RecordContextEntries {
+		seed := map[string]any{"kind": entry.Seed.Kind}
+		if entry.Seed.Kind == recordContextSeedFieldValue {
+			seed["fieldKey"] = entry.Seed.FieldKey
+		}
+		eligibility := map[string]any{"kind": entry.Eligibility.Kind}
+		if entry.Eligibility.Kind == recordContextEligibilityFieldIn {
+			eligibility["fieldKey"] = entry.Eligibility.FieldKey
+			eligibility["values"] = entry.Eligibility.Values
+		}
+		destination := map[string]any{"kind": entry.Destination.Kind}
+		switch entry.Destination.Kind {
+		case recordContextDestinationControl:
+			destination["controlKey"] = entry.Destination.ControlKey
+		case recordContextDestinationWorkspace:
+			destination["workspaceKey"] = entry.Destination.WorkspaceKey
+			destination["entryTarget"] = entry.Destination.EntryTarget
+		}
 		entries = append(entries, map[string]any{
-			"closedIncident": entry.ClosedIncident,
-			"destination": map[string]any{
-				"controlKey": entry.Destination["control_key"],
-				"kind":       entry.Destination["kind"],
-			},
+			"closedIncident":      entry.ClosedIncident,
+			"destination":         destination,
+			"eligibility":         eligibility,
 			"entryKey":            entry.EntryKey,
 			"label":               entry.Label,
 			"minimumIncidentRole": entry.MinimumIncidentRole,
 			"profileId":           entry.ProfileID,
 			"routeFamily":         entry.RouteFamily,
-			"seed":                map[string]any{"kind": entry.Seed["kind"]},
+			"seed":                seed,
 			"sourceViewSchemaIds": entry.SourceViewSchemaIDs,
 		})
 	}

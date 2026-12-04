@@ -26,22 +26,28 @@ describe("view contracts", () => {
       expect(requireViewContract(contract.viewSchemaId)).toBe(contract);
       expect(contract.inspectorConfig.viewSchemaId).toBe(contract.viewSchemaId);
     }
-    const noteActions = listViewContracts().flatMap((contract) =>
-      contract.inspectorConfig.featureGroups
-        .filter((feature) => feature.featureGroupKey === "create_related.note")
-        .map((feature) => ({ view: contract.viewSchemaId, feature })),
+    // Which surfaces offer each action is registry data, proven against the
+    // registry and the Artifacts matrix at generation; these assertions hold
+    // for whatever members the registry declares.
+    const groups = listViewContracts().flatMap((contract) =>
+      contract.inspectorConfig.featureGroups.map((feature) => ({
+        source: contract.viewSchemaId,
+        feature,
+      })),
     );
-    expect(noteActions.map(({ view }) => view).sort()).toEqual([
-      "cartulary.view.evidence.v1",
-      "cartulary.view.hosts.v1",
-      "cartulary.view.identities.v1",
-      "cartulary.view.timeline.v2",
-    ]);
+    const noteActions = groups.filter(
+      ({ feature }) =>
+        feature.routeBinding.owner === "record_linked_note_create_route",
+    );
+    expect(noteActions.length).toBeGreaterThan(0);
+    expect(
+      new Set(noteActions.map(({ feature }) => feature.featureGroupKey)).size,
+    ).toBe(1);
     for (const { feature } of noteActions) {
       expect(feature.routeBinding).toEqual({
         kind: "record_action",
         owner: "record_linked_note_create_route",
-        actionKey: "create_related.note",
+        actionKey: feature.featureGroupKey,
       });
       expect(feature.seedBindings).toEqual([]);
       expect(feature.disabledWhen).toEqual([
@@ -52,59 +58,43 @@ describe("view contracts", () => {
         "record_deleted",
       ]);
     }
-    const coordination = listViewContracts().flatMap((contract) =>
-      contract.inspectorConfig.featureGroups
-        .filter((f) =>
-          ["comm_log", "handoff", "status_review", "lesson"].some(
-            (t) => f.featureGroupKey === `create_related.${t}`,
-          ),
-        )
-        .map((feature) => ({ source: contract.viewSchemaId, feature })),
+    const coordinationInput = "coordination.source_record_id";
+    const declaresCoordinationInput = (viewSchemaId: string | undefined) =>
+      getViewContract(viewSchemaId ?? "")?.createInputs.some(
+        (input) => input.inputKey === coordinationInput,
+      ) ?? false;
+    const coordination = groups.filter(
+      ({ feature }) =>
+        feature.routeBinding.kind === "view_row_create" &&
+        declaresCoordinationInput(feature.routeBinding.targetViewSchemaId),
     );
+    expect(coordination.length).toBeGreaterThan(0);
+    // Only a coordination target receives the source input.
     expect(
-      coordination
-        .map(({ source, feature }) => `${source}:${feature.featureGroupKey}`)
-        .sort(),
-    ).toEqual(
-      [
-        "comm_log.v1:status_review",
-        "decisions.v1:comm_log",
-        "decisions.v1:status_review",
-        "handoff.v1:status_review",
-        "status_review.v1:comm_log",
-        "task_requests.v1:comm_log",
-        "task_requests.v1:lesson",
-        "task_requests.v1:status_review",
-        "timeline.v2:comm_log",
-        "timeline.v2:handoff",
-        "timeline.v2:lesson",
-        "timeline.v2:status_review",
-      ]
-        .map((entry) => {
-          const [source, target] = entry.split(":");
-          return `cartulary.view.${source}:create_related.${target}`;
-        })
-        .sort(),
-    );
-    for (const { feature } of coordination) {
+      groups.filter(({ feature }) =>
+        feature.seedBindings.some(
+          (seed) => seed.targetInputKey === coordinationInput,
+        ),
+      ),
+    ).toEqual(coordination);
+    for (const { source, feature } of coordination) {
       expect(feature.seedBindings).toEqual([
         {
-          targetInputKey: "coordination.source_record_id",
+          targetInputKey: coordinationInput,
           source: { kind: "selected_record_id" },
         },
       ]);
       const target = requireViewContract(
         feature.routeBinding.targetViewSchemaId ?? "",
       );
-      expect(target.fieldMap["coordination.source_record_id"]).toBeUndefined();
-      expect(target.createInputs).toEqual([
-        {
-          inputKey: "coordination.source_record_id",
-          valueContractId: "same_incident_record_ref_v1",
-          required: false,
-          nullable: true,
-        },
-      ]);
+      expect(target.viewSchemaId).not.toBe(source);
+      expect(target.fieldMap[coordinationInput]).toBeUndefined();
+      expect(target.createInputs).toContainEqual({
+        inputKey: coordinationInput,
+        valueContractId: "same_incident_record_ref_v1",
+        required: false,
+        nullable: true,
+      });
       expect(feature.disabledWhen).toContain("record_deleted");
       expect(feature.disabledWhen).toContain("row_version_changed");
     }
@@ -291,8 +281,17 @@ describe("view contracts", () => {
     expect(new Set(identities).size).toBe(identities.length);
     for (const entry of entries) {
       expect(Object.isFrozen(entry)).toBe(true);
-      expect(entry.seed).toEqual({ kind: "selected_record_id" });
-      expect(entry.destination.kind).toBe("incident_control");
+      // REQ-01-711: an incident control receives the record identifier; an
+      // extension workspace receives one field value.
+      expect(entry.seed.kind).toBe(
+        entry.destination.kind === "incident_control"
+          ? "selected_record_id"
+          : "selected_field_value",
+      );
+      if (entry.eligibility.kind === "field_in") {
+        expect(entry.eligibility.values.length).toBeGreaterThan(0);
+        expect(entry.eligibility.values.length).toBeLessThanOrEqual(16);
+      }
       expect(entry.sourceViewSchemaIds.length).toBeGreaterThan(0);
       for (const viewSchemaId of entry.sourceViewSchemaIds)
         expect(getViewContract(viewSchemaId)).toBeDefined();

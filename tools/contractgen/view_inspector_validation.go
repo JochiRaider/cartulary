@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 )
 
@@ -14,49 +13,128 @@ import (
 const relatedRecordPredicateSuffix = ".related_record"
 
 const (
-	viewInspectorRegistrySchemaID = "cartulary.view_inspector_registry.v2"
-	viewInspectorRegistryID       = "cartulary.view_inspector.base.v2"
+	viewInspectorRegistrySchemaID = "cartulary.view_inspector_registry.v3"
+	viewInspectorRegistryID       = "cartulary.view_inspector.base.v3"
 )
 
 // viewInspectorRegistry is the typed projection of the Core 01 feature-group
-// key table: one complete row per key, with the surfaces that carry it.
+// key table: one complete row per key, with the surfaces that carry it. It is
+// the only authored source of every emitted inspector_config_v1.
 type viewInspectorRegistry struct {
-	Schema       string                    `json:"$schema"`
-	SchemaID     string                    `json:"schema_id"`
-	RegistryID   string                    `json:"registry_id"`
-	Note         string                    `json:"note"`
-	Vocabularies viewInspectorVocabularies `json:"vocabularies"`
-	Features     []viewInspectorFeature    `json:"features"`
+	Schema     string `json:"$schema"`
+	SchemaID   string `json:"schema_id"`
+	RegistryID string `json:"registry_id"`
+	Note       string `json:"note"`
+	// InspectorConfigDefaults holds the members every inspector_config_v1
+	// carries unchanged.
+	InspectorConfigDefaults inspectorConfigDefaults `json:"inspector_config_defaults"`
+	// OptionalViewSchemaIDs are the standardized optional workbook surfaces of
+	// Core 01 REQ-01-579. A distribution implements one exactly when its view
+	// schema index lists it.
+	OptionalViewSchemaIDs []string                  `json:"optional_view_schema_ids"`
+	Vocabularies          viewInspectorVocabularies `json:"vocabularies"`
+	Features              []viewInspectorFeature    `json:"features"`
 	// RecordContextEntries is the Core-owned hand-off registry of Core 01
 	// REQ-01-711.
 	RecordContextEntries []viewInspectorRecordContextEntry `json:"record_context_entries"`
 }
 
-// viewInspectorRecordContextEntry hands one selected record to a route family
-// that a claimed profile already owns.
+type inspectorConfigDefaults struct {
+	InspectorConfigSchemaID    string                  `json:"inspector_config_schema_id"`
+	DefaultOpen                bool                    `json:"default_open"`
+	SubjectBinding             inspectorSubjectBinding `json:"subject_binding"`
+	NoRowState                 string                  `json:"no_row_state"`
+	UnsupportedFeatureBehavior string                  `json:"unsupported_feature_behavior"`
+}
+
+type inspectorSubjectBinding struct {
+	Kind string `json:"kind"`
+}
+
+// viewInspectorRecordContextEntry is one record_context_entry_v2: a hand-off
+// from one selected record to an entry that a claimed profile owns.
 type viewInspectorRecordContextEntry struct {
-	ProfileID           string            `json:"profile_id"`
-	EntryKey            string            `json:"entry_key"`
-	RouteFamily         string            `json:"route_family"`
-	SourceViewSchemaIDs []string          `json:"source_view_schema_ids"`
-	Label               string            `json:"label"`
-	Seed                map[string]string `json:"seed"`
-	Destination         map[string]string `json:"destination"`
-	MinimumIncidentRole string            `json:"minimum_incident_role"`
-	ClosedIncident      string            `json:"closed_incident"`
+	ProfileID           string                   `json:"profile_id"`
+	EntryKey            string                   `json:"entry_key"`
+	RouteFamily         string                   `json:"route_family"`
+	SourceViewSchemaIDs []string                 `json:"source_view_schema_ids"`
+	Label               string                   `json:"label"`
+	Seed                recordContextSeed        `json:"seed"`
+	Eligibility         recordContextEligibility `json:"eligibility"`
+	Destination         recordContextDestination `json:"destination"`
+	MinimumIncidentRole string                   `json:"minimum_incident_role"`
+	ClosedIncident      string                   `json:"closed_incident"`
+}
+
+// The kinds of the REQ-01-711 member table. Each kind admits exactly the
+// members its struct field comments name.
+const (
+	recordContextSeedRecordID         = "selected_record_id"
+	recordContextSeedFieldValue       = "selected_field_value"
+	recordContextEligibilityAlways    = "always"
+	recordContextEligibilityFieldIn   = "field_in"
+	recordContextDestinationControl   = "incident_control"
+	recordContextDestinationWorkspace = "extension_workspace"
+	recordContextMaxEligibilityValues = 16
+)
+
+type recordContextSeed struct {
+	Kind string `json:"kind"`
+	// FieldKey is present exactly for selected_field_value.
+	FieldKey string `json:"field_key,omitempty"`
+}
+
+type recordContextEligibility struct {
+	Kind string `json:"kind"`
+	// FieldKey and Values are present exactly for field_in.
+	FieldKey string   `json:"field_key,omitempty"`
+	Values   []string `json:"values,omitempty"`
+}
+
+type recordContextDestination struct {
+	Kind string `json:"kind"`
+	// ControlKey is present exactly for incident_control.
+	ControlKey string `json:"control_key,omitempty"`
+	// WorkspaceKey and EntryTarget are present exactly for extension_workspace.
+	WorkspaceKey string `json:"workspace_key,omitempty"`
+	EntryTarget  string `json:"entry_target,omitempty"`
 }
 
 type viewInspectorVocabularies struct {
-	Panels                 []string `json:"panels"`
-	RouteKinds             []string `json:"route_kinds"`
-	RouteOwners            []string `json:"route_owners"`
-	IncidentRoles          []string `json:"incident_roles"`
-	DisabledConditions     []string `json:"disabled_conditions"`
-	SuccessResultBehaviors []string `json:"success_result_behaviors"`
-	FailureResultBehaviors []string `json:"failure_result_behaviors"`
-	SeedSourceKinds        []string `json:"seed_source_kinds"`
-	FeatureKeyPrefixes     []string `json:"feature_key_prefixes"`
-	RecordContextControls  []string `json:"record_context_control_keys"`
+	Panels                        []viewInspectorPanel           `json:"panels"`
+	RouteKinds                    []string                       `json:"route_kinds"`
+	RouteOwners                   []string                       `json:"route_owners"`
+	IncidentRoles                 []string                       `json:"incident_roles"`
+	DisabledConditions            []string                       `json:"disabled_conditions"`
+	SuccessResultBehaviors        []string                       `json:"success_result_behaviors"`
+	FailureResultBehaviors        []string                       `json:"failure_result_behaviors"`
+	SeedSourceKinds               []string                       `json:"seed_source_kinds"`
+	FeatureKeyPrefixes            []string                       `json:"feature_key_prefixes"`
+	RecordContextControls         []string                       `json:"record_context_control_keys"`
+	RecordContextSeedFields       []string                       `json:"record_context_seed_field_keys"`
+	RecordContextWorkspaceTargets []viewInspectorWorkspaceTarget `json:"record_context_workspace_targets"`
+}
+
+// viewInspectorPanel is one panel in Core 01 panel order with its label.
+type viewInspectorPanel struct {
+	PanelID string `json:"panel_id"`
+	Label   string `json:"label"`
+}
+
+// viewInspectorWorkspaceTarget is one member of the Core-owned closed
+// (profile_id, workspace_key, entry_target) vocabulary of REQ-01-711.
+type viewInspectorWorkspaceTarget struct {
+	ProfileID    string `json:"profile_id"`
+	WorkspaceKey string `json:"workspace_key"`
+	EntryTarget  string `json:"entry_target"`
+}
+
+func (vocabularies viewInspectorVocabularies) panelIDs() []string {
+	ids := make([]string, 0, len(vocabularies.Panels))
+	for _, panel := range vocabularies.Panels {
+		ids = append(ids, panel.PanelID)
+	}
+	return ids
 }
 
 type viewInspectorFeature struct {
@@ -87,18 +165,30 @@ const (
 )
 
 var (
-	viewInspectorRegistryKeys   = stringSet("$schema", "schema_id", "registry_id", "note", "vocabularies", "features", "record_context_entries")
-	viewInspectorEntryKeys      = stringSet("profile_id", "entry_key", "route_family", "source_view_schema_ids", "label", "seed", "destination", "minimum_incident_role", "closed_incident")
+	viewInspectorRegistryKeys = stringSet(
+		"$schema", "schema_id", "registry_id", "note", "inspector_config_defaults", "optional_view_schema_ids",
+		"vocabularies", "features", "record_context_entries",
+	)
+	viewInspectorEntryKeys      = stringSet("profile_id", "entry_key", "route_family", "source_view_schema_ids", "label", "seed", "eligibility", "destination", "minimum_incident_role", "closed_incident")
 	viewInspectorVocabularyKeys = stringSet(
 		"panels", "route_kinds", "route_owners", "incident_roles", "disabled_conditions",
 		"success_result_behaviors", "failure_result_behaviors", "seed_source_kinds", "feature_key_prefixes",
-		"record_context_control_keys",
+		"record_context_control_keys", "record_context_seed_field_keys", "record_context_workspace_targets",
 	)
 	viewInspectorFeatureKeys = stringSet(
 		"feature_group_key", "label", "panel_id", "minimum_incident_role", "mutates", "requires_confirmation",
 		"disabled_when", "success_result_behavior", "failure_result_behavior", "bindings",
 	)
-	viewInspectorBindingKeys = stringSet("view_schema_ids", "route_binding", "seed_bindings")
+	viewInspectorBindingKeys         = stringSet("view_schema_ids", "route_binding", "seed_bindings")
+	viewInspectorDefaultsKeys        = stringSet("inspector_config_schema_id", "default_open", "subject_binding", "no_row_state", "unsupported_feature_behavior")
+	viewInspectorWorkspaceTargetKeys = stringSet("profile_id", "workspace_key", "entry_target")
+	// The union of the members any kind admits; validateRecordContextEntries
+	// then holds each kind to its own members.
+	recordContextEntryMemberKeys = map[string]map[string]struct{}{
+		"seed":        stringSet("kind", "field_key"),
+		"eligibility": stringSet("kind", "field_key", "values"),
+		"destination": stringSet("kind", "control_key", "workspace_key", "entry_target"),
+	}
 )
 
 func validateViewInspectorRegistryShape(value any, relativePath string) error {
@@ -114,6 +204,37 @@ func validateViewInspectorRegistryShape(value any, relativePath string) error {
 		return err
 	}
 	if err := requireAllowedKeys(vocabularies, viewInspectorVocabularyKeys, relativePath+".vocabularies"); err != nil {
+		return err
+	}
+	for _, member := range []struct {
+		name string
+		keys map[string]struct{}
+	}{{"panels", inspectorPanelKeys}, {"record_context_workspace_targets", viewInspectorWorkspaceTargetKeys}} {
+		rows, err := objectArray(vocabularies[member.name], relativePath+".vocabularies."+member.name)
+		if err != nil {
+			return err
+		}
+		for index, row := range rows {
+			if err := requireAllowedKeys(row, member.keys, fmt.Sprintf("%s.vocabularies.%s[%d]", relativePath, member.name, index+1)); err != nil {
+				return err
+			}
+		}
+	}
+	defaults, err := asObject(object["inspector_config_defaults"], relativePath+".inspector_config_defaults")
+	if err != nil {
+		return err
+	}
+	if err := requireAllowedKeys(defaults, viewInspectorDefaultsKeys, relativePath+".inspector_config_defaults"); err != nil {
+		return err
+	}
+	subject, err := asObject(defaults["subject_binding"], relativePath+".inspector_config_defaults.subject_binding")
+	if err != nil {
+		return err
+	}
+	if err := requireAllowedKeys(subject, inspectorSubjectKeys, relativePath+".inspector_config_defaults.subject_binding"); err != nil {
+		return err
+	}
+	if _, err := stringArray(object["optional_view_schema_ids"], relativePath+".optional_view_schema_ids", false); err != nil {
 		return err
 	}
 	features, err := objectArray(object["features"], relativePath+".features")
@@ -165,15 +286,12 @@ func validateViewInspectorRegistryShape(value any, relativePath string) error {
 				return fmt.Errorf("%s.%s is required", entryLabel, key)
 			}
 		}
-		for _, member := range []struct {
-			name string
-			keys map[string]struct{}
-		}{{"seed", stringSet("kind")}, {"destination", stringSet("kind", "control_key")}} {
-			nested, err := asObject(entry[member.name], entryLabel+"."+member.name)
+		for _, name := range []string{"seed", "eligibility", "destination"} {
+			nested, err := asObject(entry[name], entryLabel+"."+name)
 			if err != nil {
 				return err
 			}
-			if err := requireAllowedKeys(nested, member.keys, entryLabel+"."+member.name); err != nil {
+			if err := requireAllowedKeys(nested, recordContextEntryMemberKeys[name], entryLabel+"."+name); err != nil {
 				return err
 			}
 		}
@@ -226,11 +344,19 @@ func validateViewInspectorRegistry(registry viewInspectorRegistry, label string)
 	if strings.TrimSpace(registry.Note) == "" {
 		return fmt.Errorf("%s.note is required", label)
 	}
+	if err := validateInspectorConfigDefaults(registry.InspectorConfigDefaults, label+".inspector_config_defaults"); err != nil {
+		return err
+	}
+	for index, panel := range registry.Vocabularies.Panels {
+		if panel.Label == "" || strings.TrimSpace(panel.Label) != panel.Label {
+			return fmt.Errorf("%s.vocabularies.panels[%d].label is required and carries no surrounding space", label, index+1)
+		}
+	}
 	vocabularies := []struct {
 		name   string
 		values []string
 	}{
-		{"panels", registry.Vocabularies.Panels},
+		{"panels", registry.Vocabularies.panelIDs()},
 		{"route_kinds", registry.Vocabularies.RouteKinds},
 		{"route_owners", registry.Vocabularies.RouteOwners},
 		{"incident_roles", registry.Vocabularies.IncidentRoles},
@@ -246,10 +372,24 @@ func validateViewInspectorRegistry(registry viewInspectorRegistry, label string)
 			return err
 		}
 	}
+	if err := validateInspectorTokenList(registry.Vocabularies.RecordContextSeedFields, label+".vocabularies.record_context_seed_field_keys", true); err != nil {
+		return err
+	}
+	if err := validateWorkspaceTargetVocabulary(registry.Vocabularies.RecordContextWorkspaceTargets, label+".vocabularies.record_context_workspace_targets"); err != nil {
+		return err
+	}
+	if duplicate := firstDuplicate(registry.OptionalViewSchemaIDs); duplicate != "" {
+		return fmt.Errorf("%s.optional_view_schema_ids names %s twice", label, duplicate)
+	}
+	for _, viewSchemaID := range registry.OptionalViewSchemaIDs {
+		if !isViewSchemaID(viewSchemaID) {
+			return fmt.Errorf("%s.optional_view_schema_ids contains invalid view_schema_id %s", label, viewSchemaID)
+		}
+	}
 	if len(registry.Features) == 0 {
 		return fmt.Errorf("%s.features must not be empty", label)
 	}
-	panels := stringSet(registry.Vocabularies.Panels...)
+	panels := stringSet(registry.Vocabularies.panelIDs()...)
 	roles := stringSet(registry.Vocabularies.IncidentRoles...)
 	disabled := stringSet(registry.Vocabularies.DisabledConditions...)
 	success := stringSet(registry.Vocabularies.SuccessResultBehaviors...)
@@ -307,7 +447,7 @@ func validateViewInspectorRegistry(registry viewInspectorRegistry, label string)
 				return fmt.Errorf("%s.view_schema_ids must not be empty", bindingLabel)
 			}
 			for _, viewSchemaID := range binding.ViewSchemaIDs {
-				if !strings.HasPrefix(viewSchemaID, "cartulary.view.") || !isInspectorFeatureKey(viewSchemaID) {
+				if !isViewSchemaID(viewSchemaID) {
 					return fmt.Errorf("%s.view_schema_ids contains invalid view_schema_id %s", bindingLabel, viewSchemaID)
 				}
 				if _, duplicate := seenViews[viewSchemaID]; duplicate {
@@ -323,12 +463,57 @@ func validateViewInspectorRegistry(registry viewInspectorRegistry, label string)
 	return validateRecordContextEntries(registry, label)
 }
 
-// validateRecordContextEntries applies the Core 01 REQ-01-711 shape rules that
-// the registry can answer alone. The cross-checks against profile route
-// families and view schemas run with the contract family.
+func isViewSchemaID(value string) bool {
+	return strings.HasPrefix(value, "cartulary.view.") && isInspectorFeatureKey(value)
+}
+
+// validateInspectorConfigDefaults holds the registry's fixed members to the
+// values inspector_config_v1 admits.
+func validateInspectorConfigDefaults(defaults inspectorConfigDefaults, label string) error {
+	switch {
+	case defaults.InspectorConfigSchemaID != "cartulary.inspector_config.v1":
+		return fmt.Errorf("%s.inspector_config_schema_id must be cartulary.inspector_config.v1", label)
+	case defaults.DefaultOpen:
+		return fmt.Errorf("%s.default_open must be false", label)
+	case defaults.SubjectBinding.Kind != "selected_record":
+		return fmt.Errorf("%s.subject_binding.kind must be selected_record", label)
+	case defaults.NoRowState != "no_row_selected":
+		return fmt.Errorf("%s.no_row_state must be no_row_selected", label)
+	case defaults.UnsupportedFeatureBehavior != "omit_feature":
+		return fmt.Errorf("%s.unsupported_feature_behavior must be omit_feature", label)
+	}
+	return nil
+}
+
+func validateWorkspaceTargetVocabulary(targets []viewInspectorWorkspaceTarget, label string) error {
+	if len(targets) == 0 {
+		return fmt.Errorf("%s must not be empty", label)
+	}
+	seen := map[viewInspectorWorkspaceTarget]struct{}{}
+	for index, target := range targets {
+		rowLabel := fmt.Sprintf("%s[%d]", label, index+1)
+		for _, token := range []string{target.ProfileID, target.WorkspaceKey} {
+			if !isInspectorFeatureKey(token) || strings.Contains(token, ".") {
+				return fmt.Errorf("%s contains invalid token %q", rowLabel, token)
+			}
+		}
+		if !isInspectorFeatureKey(target.EntryTarget) {
+			return fmt.Errorf("%s.entry_target must be a stable key, got %q", rowLabel, target.EntryTarget)
+		}
+		if _, duplicate := seen[target]; duplicate {
+			return fmt.Errorf("%s repeats a workspace target", rowLabel)
+		}
+		seen[target] = struct{}{}
+	}
+	return nil
+}
+
+// validateRecordContextEntries applies the Core 01 REQ-01-711 rules that the
+// registry can answer alone. The rules that need view schemas, profile route
+// families, workspace contributions and owner declarations run in
+// validateRecordContextEntryClosure.
 func validateRecordContextEntries(registry viewInspectorRegistry, label string) error {
 	roles := stringSet(registry.Vocabularies.IncidentRoles...)
-	controls := stringSet(registry.Vocabularies.RecordContextControls...)
 	seen := map[string]struct{}{}
 	for index, entry := range registry.RecordContextEntries {
 		entryLabel := fmt.Sprintf("%s.record_context_entries[%d]", label, index+1)
@@ -355,14 +540,14 @@ func validateRecordContextEntries(registry viewInspectorRegistry, label string) 
 		if strings.TrimSpace(entry.Label) == "" {
 			return fmt.Errorf("%s.label is required", entryLabel)
 		}
-		if len(entry.Seed) != 1 || entry.Seed["kind"] != "selected_record_id" {
-			return fmt.Errorf("%s.seed must be exactly the selected record id", entryLabel)
+		if err := validateRecordContextSeed(entry.Seed, registry.Vocabularies, entryLabel+".seed"); err != nil {
+			return err
 		}
-		if len(entry.Destination) != 2 || entry.Destination["kind"] != "incident_control" {
-			return fmt.Errorf("%s.destination must be an incident control", entryLabel)
+		if err := validateRecordContextEligibility(entry.Eligibility, entryLabel+".eligibility"); err != nil {
+			return err
 		}
-		if _, ok := controls[entry.Destination["control_key"]]; !ok {
-			return fmt.Errorf("%s.destination.control_key %q is not a declared control", entryLabel, entry.Destination["control_key"])
+		if err := validateRecordContextDestination(entry, registry.Vocabularies, entryLabel+".destination"); err != nil {
+			return err
 		}
 		if _, ok := roles[entry.MinimumIncidentRole]; !ok {
 			return fmt.Errorf("%s.minimum_incident_role references unknown role %s", entryLabel, entry.MinimumIncidentRole)
@@ -374,35 +559,188 @@ func validateRecordContextEntries(registry viewInspectorRegistry, label string) 
 	return nil
 }
 
+func validateRecordContextSeed(seed recordContextSeed, vocabularies viewInspectorVocabularies, label string) error {
+	switch seed.Kind {
+	case recordContextSeedRecordID:
+		if seed.FieldKey != "" {
+			return fmt.Errorf("%s.field_key must be omitted for %s", label, seed.Kind)
+		}
+	case recordContextSeedFieldValue:
+		if !containsString(vocabularies.RecordContextSeedFields, seed.FieldKey) {
+			return fmt.Errorf("%s.field_key %q is outside the seed field keys", label, seed.FieldKey)
+		}
+	default:
+		return fmt.Errorf("%s.kind %q is outside the member table", label, seed.Kind)
+	}
+	return nil
+}
+
+func validateRecordContextEligibility(eligibility recordContextEligibility, label string) error {
+	switch eligibility.Kind {
+	case recordContextEligibilityAlways:
+		if eligibility.FieldKey != "" || eligibility.Values != nil {
+			return fmt.Errorf("%s admits only kind for %s", label, eligibility.Kind)
+		}
+	case recordContextEligibilityFieldIn:
+		if !isInspectorFeatureKey(eligibility.FieldKey) {
+			return fmt.Errorf("%s.field_key must be a field key, got %q", label, eligibility.FieldKey)
+		}
+		if len(eligibility.Values) == 0 || len(eligibility.Values) > recordContextMaxEligibilityValues {
+			return fmt.Errorf("%s.values must hold 1 to %d tokens", label, recordContextMaxEligibilityValues)
+		}
+		if err := validateInspectorTokenList(eligibility.Values, label+".values", false); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("%s.kind %q is outside the member table", label, eligibility.Kind)
+	}
+	return nil
+}
+
+// validateRecordContextDestination checks the destination members and the
+// seed it receives: an incident control receives { record_id }, an extension
+// workspace receives { entry_target, value }.
+func validateRecordContextDestination(entry viewInspectorRecordContextEntry, vocabularies viewInspectorVocabularies, label string) error {
+	destination := entry.Destination
+	switch destination.Kind {
+	case recordContextDestinationControl:
+		if destination.WorkspaceKey != "" || destination.EntryTarget != "" {
+			return fmt.Errorf("%s admits only kind and control_key for %s", label, destination.Kind)
+		}
+		if !containsString(vocabularies.RecordContextControls, destination.ControlKey) {
+			return fmt.Errorf("%s.control_key %q is not a declared control", label, destination.ControlKey)
+		}
+		if entry.Seed.Kind != recordContextSeedRecordID {
+			return fmt.Errorf("%s: an incident control receives a record identifier, so the seed must be %s", label, recordContextSeedRecordID)
+		}
+	case recordContextDestinationWorkspace:
+		if destination.ControlKey != "" {
+			return fmt.Errorf("%s admits only kind, workspace_key and entry_target for %s", label, destination.Kind)
+		}
+		target := viewInspectorWorkspaceTarget{ProfileID: entry.ProfileID, WorkspaceKey: destination.WorkspaceKey, EntryTarget: destination.EntryTarget}
+		known := false
+		for _, declared := range vocabularies.RecordContextWorkspaceTargets {
+			known = known || declared == target
+		}
+		if !known {
+			return fmt.Errorf("%s (%s, %s, %s) is outside the workspace target vocabulary", label, target.ProfileID, target.WorkspaceKey, target.EntryTarget)
+		}
+		if entry.Seed.Kind == recordContextSeedRecordID {
+			return fmt.Errorf("%s: a %s seed names a destination whose owner contract admits no Core record identifier", label, recordContextSeedRecordID)
+		}
+	default:
+		return fmt.Errorf("%s.kind %q is outside the member table", label, destination.Kind)
+	}
+	return nil
+}
+
+// recordContextClosure holds the facts outside the registry that Core 01
+// REQ-01-711 checks an entry against.
+type recordContextClosure struct {
+	// views holds the facts of every present view schema.
+	views map[string]inspectorViewFacts
+	// routeFamilies and workspaces hold what each profile's owner fragment
+	// declares.
+	routeFamilies map[string]map[string]struct{}
+	workspaces    map[string]map[string]struct{}
+	// entryTargets holds each profile owner's typed entry-target declaration
+	// by workspace key. A profile absent here publishes none.
+	entryTargets map[string]map[string]map[string]struct{}
+	// importTargets holds the view schemas the Import profile targets.
+	importTargets map[string]struct{}
+	// closedTokenSets holds, by field key, the closed token sets that an owner
+	// declares as a typed vocabulary rather than as view-field enum values.
+	closedTokenSets map[string][]string
+}
+
 // validateRecordContextEntryClosure ties each entry to a route family its
-// profile declares and to view schemas that exist. An Import entry applies to
-// exactly the Import view targets.
-func validateRecordContextEntryClosure(
-	registry viewInspectorRegistry,
-	discovered map[string]struct{},
-	routeFamilies map[string]map[string]struct{},
-	importTargets map[string]struct{},
-) error {
+// profile declares, to present view schemas, to the fields its seed and
+// eligibility read, and to the owner declarations its destination names. An
+// Import entry applies to exactly the present Import view targets.
+func validateRecordContextEntryClosure(registry viewInspectorRegistry, closure recordContextClosure) error {
+	optional := stringSet(registry.OptionalViewSchemaIDs...)
 	for _, entry := range registry.RecordContextEntries {
 		label := fmt.Sprintf("record-context entry %s/%s", entry.ProfileID, entry.EntryKey)
-		if _, ok := routeFamilies[entry.ProfileID][entry.RouteFamily]; !ok {
+		if _, ok := closure.routeFamilies[entry.ProfileID][entry.RouteFamily]; !ok {
 			return fmt.Errorf("%s names route family %s, which profile %s does not declare", label, entry.RouteFamily, entry.ProfileID)
 		}
+		sources := make([]string, 0, len(entry.SourceViewSchemaIDs))
 		for _, viewSchemaID := range entry.SourceViewSchemaIDs {
-			if _, ok := discovered[viewSchemaID]; !ok {
+			if _, ok := closure.views[viewSchemaID]; ok {
+				sources = append(sources, viewSchemaID)
+				continue
+			}
+			if _, ok := optional[viewSchemaID]; !ok {
 				return fmt.Errorf("%s names %s, which is not a discovered view schema", label, viewSchemaID)
 			}
 		}
 		if entry.ProfileID == "import" {
-			if len(entry.SourceViewSchemaIDs) != len(importTargets) {
-				return fmt.Errorf("%s must apply to exactly the %d Import view targets, got %d", label, len(importTargets), len(entry.SourceViewSchemaIDs))
+			presentTargets := map[string]struct{}{}
+			for viewSchemaID := range closure.importTargets {
+				if _, ok := closure.views[viewSchemaID]; ok {
+					presentTargets[viewSchemaID] = struct{}{}
+				}
 			}
-			for _, viewSchemaID := range entry.SourceViewSchemaIDs {
-				if _, ok := importTargets[viewSchemaID]; !ok {
+			if len(sources) != len(presentTargets) {
+				return fmt.Errorf("%s must apply to exactly the %d Import view targets, got %d", label, len(presentTargets), len(sources))
+			}
+			for _, viewSchemaID := range sources {
+				if _, ok := presentTargets[viewSchemaID]; !ok {
 					return fmt.Errorf("%s names %s, which is not an Import view target", label, viewSchemaID)
 				}
 			}
 		}
+		if entry.Seed.Kind == recordContextSeedFieldValue {
+			for _, viewSchemaID := range sources {
+				if closure.views[viewSchemaID].readKinds[entry.Seed.FieldKey] != "text" {
+					return fmt.Errorf("%s.seed.field_key %s is not a scalar string field of %s", label, entry.Seed.FieldKey, viewSchemaID)
+				}
+			}
+		}
+		if entry.Eligibility.Kind == recordContextEligibilityFieldIn {
+			fieldKey := entry.Eligibility.FieldKey
+			for _, viewSchemaID := range sources {
+				tokens := closure.closedTokenSet(viewSchemaID, fieldKey)
+				if tokens == nil {
+					return fmt.Errorf("%s.eligibility.field_key %s is not a field of %s whose values Core limits to a closed token set", label, fieldKey, viewSchemaID)
+				}
+				for _, value := range entry.Eligibility.Values {
+					if _, ok := tokens[value]; !ok {
+						return fmt.Errorf("%s.eligibility.values names %s, which is outside the closed token set of %s on %s", label, value, fieldKey, viewSchemaID)
+					}
+				}
+			}
+		}
+		if entry.Destination.Kind == recordContextDestinationWorkspace {
+			destination := entry.Destination
+			if _, ok := closure.workspaces[entry.ProfileID][destination.WorkspaceKey]; !ok {
+				return fmt.Errorf("%s.destination.workspace_key %s is not declared by an incident_workspace contribution of profile %s", label, destination.WorkspaceKey, entry.ProfileID)
+			}
+			declared, publishes := closure.entryTargets[entry.ProfileID]
+			if !publishes {
+				return fmt.Errorf("%s.destination.entry_target %s has no typed entry-target declaration: profile %s publishes none", label, destination.EntryTarget, entry.ProfileID)
+			}
+			if _, ok := declared[destination.WorkspaceKey][destination.EntryTarget]; !ok {
+				return fmt.Errorf("%s.destination.entry_target %s is absent from the typed entry-target declaration of profile %s", label, destination.EntryTarget, entry.ProfileID)
+			}
+		}
+	}
+	return nil
+}
+
+// closedTokenSet returns the closed token set of one field of one present
+// view schema: its enum values, or the typed owner vocabulary for the field.
+// It returns nil when the field has no closed token set.
+func (closure recordContextClosure) closedTokenSet(viewSchemaID, fieldKey string) map[string]struct{} {
+	facts := closure.views[viewSchemaID]
+	if _, declared := facts.readKinds[fieldKey]; !declared {
+		return nil
+	}
+	if values := facts.enumValues[fieldKey]; len(values) > 0 {
+		return stringSet(values...)
+	}
+	if values := closure.closedTokenSets[fieldKey]; len(values) > 0 {
+		return stringSet(values...)
 	}
 	return nil
 }
@@ -509,6 +847,10 @@ type inspectorViewFacts struct {
 	technical   map[string]struct{}
 	inputs      map[string]struct{}
 	hasWritable bool
+	// readKinds and enumValues hold each field's read kind and declared enum
+	// values, for the record-context field rules.
+	readKinds  map[string]string
+	enumValues map[string][]string
 }
 
 func collectInspectorViewFacts(schema map[string]any) inspectorViewFacts {
@@ -517,11 +859,17 @@ func collectInspectorViewFacts(schema map[string]any) inspectorViewFacts {
 		filterable: map[string]struct{}{},
 		technical:  map[string]struct{}{},
 		inputs:     map[string]struct{}{},
+		readKinds:  map[string]string{},
+		enumValues: map[string][]string{},
 	}
 	fields, _ := objectArrayAllowEmpty(schema["fields"], "fields")
 	for _, field := range fields {
 		if key, ok := field["field_key"].(string); ok {
 			facts.fields[key] = struct{}{}
+			facts.readKinds[key], _ = field["read_kind"].(string)
+			if values, err := stringArray(field["enum_values"], key+".enum_values", false); err == nil {
+				facts.enumValues[key] = values
+			}
 		}
 		if writable, _ := field["writable"].(bool); writable {
 			facts.hasWritable = true
@@ -550,52 +898,6 @@ func collectInspectorViewFacts(schema map[string]any) inspectorViewFacts {
 		}
 	}
 	return facts
-}
-
-func validateViewSchemasAgainstInspectorRegistry(
-	discovered map[string]map[string]any,
-	registry viewInspectorRegistry,
-) error {
-	byID := map[string]map[string]any{}
-	facts := map[string]inspectorViewFacts{}
-	for path, schema := range discovered {
-		viewSchemaID, _ := requiredString(schema, "view_schema_id", path)
-		byID[viewSchemaID] = schema
-		facts[viewSchemaID] = collectInspectorViewFacts(schema)
-	}
-	registered := map[string]struct{}{}
-	for _, feature := range registry.Features {
-		for _, binding := range feature.Bindings {
-			for _, viewSchemaID := range binding.ViewSchemaIDs {
-				registered[viewSchemaID] = struct{}{}
-			}
-		}
-	}
-	registeredIDs := make([]string, 0, len(registered))
-	for viewSchemaID := range registered {
-		registeredIDs = append(registeredIDs, viewSchemaID)
-	}
-	sort.Strings(registeredIDs)
-	for _, viewSchemaID := range registeredIDs {
-		if _, ok := byID[viewSchemaID]; !ok {
-			return fmt.Errorf("view Inspector registry names %s, which is not a discovered view schema", viewSchemaID)
-		}
-	}
-	viewIDs := make([]string, 0, len(byID))
-	for viewSchemaID := range byID {
-		viewIDs = append(viewIDs, viewSchemaID)
-	}
-	sort.Strings(viewIDs)
-	for _, viewSchemaID := range viewIDs {
-		if _, ok := registered[viewSchemaID]; !ok {
-			return fmt.Errorf("view Inspector registry missing %s", viewSchemaID)
-		}
-		config, _ := asObject(byID[viewSchemaID]["inspector_config"], viewSchemaID+".inspector_config")
-		if err := validateInspectorConfigAgainstRegistry(config, viewSchemaID, registry, facts); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // expectedInspectorGroups materializes, in key-table order, the complete
@@ -636,72 +938,6 @@ func expectedInspectorGroups(registry viewInspectorRegistry, viewSchemaID string
 		}
 	}
 	return groups
-}
-
-var inspectorGroupComparedMembers = []string{
-	"label", "panel_id", "minimum_incident_role", "mutates", "requires_confirmation", "route_binding",
-	"seed_bindings", "disabled_when", "success_result_behavior", "failure_result_behavior",
-}
-
-func validateInspectorConfigAgainstRegistry(
-	config map[string]any,
-	viewSchemaID string,
-	registry viewInspectorRegistry,
-	facts map[string]inspectorViewFacts,
-) error {
-	label := viewSchemaID + ".inspector_config"
-	panels := stringSet(registry.Vocabularies.Panels...)
-	panelRows, _ := objectArray(config["panels"], label+".panels")
-	declaredPanels := make([]string, 0, len(panelRows))
-	for index, panel := range panelRows {
-		panelID, _ := requiredString(panel, "panel_id", fmt.Sprintf("%s.panels[%d]", label, index+1))
-		if _, ok := panels[panelID]; !ok {
-			return fmt.Errorf("%s.panels[%d].panel_id references unknown panel %s", label, index+1, panelID)
-		}
-		declaredPanels = append(declaredPanels, panelID)
-	}
-	groups, _ := objectArrayAllowEmpty(config["feature_groups"], label+".feature_groups")
-	for index, group := range groups {
-		if err := validateInspectorGroupVocabulary(group, fmt.Sprintf("%s.feature_groups[%d]", label, index+1), registry); err != nil {
-			return err
-		}
-	}
-	expected := expectedInspectorGroups(registry, viewSchemaID)
-	registryKeys := map[string]struct{}{}
-	for _, feature := range registry.Features {
-		registryKeys[feature.FeatureGroupKey] = struct{}{}
-	}
-	expectedKeys := map[string]struct{}{}
-	for _, group := range expected {
-		expectedKeys[group["feature_group_key"].(string)] = struct{}{}
-	}
-	for index, group := range groups {
-		groupLabel := fmt.Sprintf("%s.feature_groups[%d]", label, index+1)
-		featureKey, _ := requiredString(group, "feature_group_key", groupLabel)
-		if _, ok := registryKeys[featureKey]; !ok {
-			return fmt.Errorf("%s.feature_group_key %s has no row in the Inspector registry", groupLabel, featureKey)
-		}
-		if _, ok := expectedKeys[featureKey]; !ok {
-			return fmt.Errorf("%s.feature_group_key %s is not declared for %s by the Inspector registry", groupLabel, featureKey, viewSchemaID)
-		}
-	}
-	if len(groups) != len(expected) {
-		return fmt.Errorf("%s.feature_groups must contain exactly %d ordered feature groups, got %d", label, len(expected), len(groups))
-	}
-	for index, group := range groups {
-		groupLabel := fmt.Sprintf("%s.feature_groups[%d]", label, index+1)
-		featureKey, _ := requiredString(group, "feature_group_key", groupLabel)
-		want := expected[index]
-		if featureKey != want["feature_group_key"] {
-			return fmt.Errorf("%s.feature_group_key must be %s, got %s; groups follow key-table order", groupLabel, want["feature_group_key"], featureKey)
-		}
-		for _, member := range inspectorGroupComparedMembers {
-			if !sameCanonicalJSON(group[member], want[member]) {
-				return fmt.Errorf("%s.%s does not match the Inspector registry row for %s", groupLabel, member, featureKey)
-			}
-		}
-	}
-	return validateInspectorConfigStructure(groups, declaredPanels, viewSchemaID, facts)
 }
 
 // validateInspectorConfigStructure applies the Core 01 REQ-01-615 and
@@ -779,55 +1015,6 @@ func validateInspectorConfigStructure(
 	return nil
 }
 
-func validateInspectorGroupVocabulary(group map[string]any, label string, registry viewInspectorRegistry) error {
-	panelID, _ := requiredString(group, "panel_id", label)
-	if _, ok := stringSet(registry.Vocabularies.Panels...)[panelID]; !ok {
-		return fmt.Errorf("%s.panel_id references unknown panel %s", label, panelID)
-	}
-	if role := group["minimum_incident_role"]; role != nil {
-		roleText, _ := role.(string)
-		if _, ok := stringSet(registry.Vocabularies.IncidentRoles...)[roleText]; !ok {
-			return fmt.Errorf("%s.minimum_incident_role references unknown role %s", label, roleText)
-		}
-	}
-	route, _ := asObject(group["route_binding"], label+".route_binding")
-	kind, _ := requiredString(route, "kind", label+".route_binding")
-	if _, ok := stringSet(registry.Vocabularies.RouteKinds...)[kind]; !ok {
-		return fmt.Errorf("%s.route_binding.kind references unknown kind %s", label, kind)
-	}
-	owner, _ := requiredString(route, "owner", label+".route_binding")
-	if _, ok := stringSet(registry.Vocabularies.RouteOwners...)[owner]; !ok {
-		return fmt.Errorf("%s.route_binding.owner references unknown owner %s", label, owner)
-	}
-	conditions, _ := stringArray(group["disabled_when"], label+".disabled_when", false)
-	if err := requireKnownStrings(conditions, stringSet(registry.Vocabularies.DisabledConditions...), label+".disabled_when"); err != nil {
-		return err
-	}
-	success, _ := requiredString(group, "success_result_behavior", label)
-	if _, ok := stringSet(registry.Vocabularies.SuccessResultBehaviors...)[success]; !ok {
-		return fmt.Errorf("%s.success_result_behavior references unknown behavior %s", label, success)
-	}
-	failure, _ := requiredString(group, "failure_result_behavior", label)
-	if _, ok := stringSet(registry.Vocabularies.FailureResultBehaviors...)[failure]; !ok {
-		return fmt.Errorf("%s.failure_result_behavior references unknown behavior %s", label, failure)
-	}
-	bindings, _ := objectArrayAllowEmpty(group["seed_bindings"], label+".seed_bindings")
-	for index, binding := range bindings {
-		source, _ := asObject(binding["source"], fmt.Sprintf("%s.seed_bindings[%d].source", label, index+1))
-		kind, _ := requiredString(source, "kind", label)
-		if _, ok := stringSet(registry.Vocabularies.SeedSourceKinds...)[kind]; !ok {
-			return fmt.Errorf("%s.seed_bindings[%d].source.kind references unknown kind %s", label, index+1, kind)
-		}
-	}
-	return nil
-}
-
-func sameCanonicalJSON(left, right any) bool {
-	leftBytes, leftErr := json.Marshal(left)
-	rightBytes, rightErr := json.Marshal(right)
-	return leftErr == nil && rightErr == nil && string(leftBytes) == string(rightBytes)
-}
-
 func firstDuplicate(values []string) string {
 	seen := map[string]struct{}{}
 	for _, value := range values {
@@ -846,4 +1033,109 @@ func containsString(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// inspectorOpenAPISource is the OpenAPI owner source that publishes the
+// inspector_config_v1 wire schema.
+const inspectorOpenAPISource = "contracts/openapi-source/owners/platform.viewschema/openapi.json"
+
+// validateInspectorOpenAPIVocabularies fails when an enum or constant of the
+// published inspector_config_v1 wire schema differs from the registry. Enums
+// compare as sets: the wire order carries no meaning.
+func validateInspectorOpenAPIVocabularies(root string, registry viewInspectorRegistry) error {
+	//cartulary:reads contracts/openapi-source/owners/platform.viewschema/openapi.json
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(inspectorOpenAPISource)))
+	if err != nil {
+		return fmt.Errorf("read inspector OpenAPI source: %w", err)
+	}
+	value, err := decodeContract(raw)
+	if err != nil {
+		return fmt.Errorf("decode %s: %w", inspectorOpenAPISource, err)
+	}
+	document, _ := value.(map[string]any)
+	components, _ := document["components"].(map[string]any)
+	schemas, _ := components["schemas"].(map[string]any)
+	member := func(schemaName string, path ...string) (map[string]any, string, error) {
+		label := inspectorOpenAPISource + "#/components/schemas/" + schemaName
+		node, _ := schemas[schemaName].(map[string]any)
+		for _, step := range path {
+			properties, _ := node["properties"].(map[string]any)
+			if step == "items" {
+				node, _ = node["items"].(map[string]any)
+			} else {
+				node, _ = properties[step].(map[string]any)
+			}
+			label += "/" + step
+		}
+		if node == nil {
+			return nil, label, fmt.Errorf("%s is missing", label)
+		}
+		return node, label, nil
+	}
+	vocabularies := registry.Vocabularies
+	for _, check := range []struct {
+		vocabulary string
+		values     []string
+		schema     string
+		path       []string
+	}{
+		{"panels", vocabularies.panelIDs(), "InspectorPanelV1", []string{"panel_id"}},
+		{"panels", vocabularies.panelIDs(), "InspectorFeatureGroupV1", []string{"panel_id"}},
+		{"route_kinds", vocabularies.RouteKinds, "InspectorRouteBindingV1", []string{"kind"}},
+		{"route_owners", vocabularies.RouteOwners, "InspectorRouteBindingV1", []string{"owner"}},
+		{"incident_roles", vocabularies.IncidentRoles, "InspectorFeatureGroupV1", []string{"minimum_incident_role"}},
+		{"disabled_conditions", vocabularies.DisabledConditions, "InspectorFeatureGroupV1", []string{"disabled_when", "items"}},
+		{"success_result_behaviors", vocabularies.SuccessResultBehaviors, "InspectorFeatureGroupV1", []string{"success_result_behavior"}},
+		{"failure_result_behaviors", vocabularies.FailureResultBehaviors, "InspectorFeatureGroupV1", []string{"failure_result_behavior"}},
+		{"seed_source_kinds", vocabularies.SeedSourceKinds, "InspectorSeedSourceV1", []string{"kind"}},
+	} {
+		node, label, err := member(check.schema, check.path...)
+		if err != nil {
+			return err
+		}
+		rawEnum, _ := node["enum"].([]any)
+		published := map[string]struct{}{}
+		for _, item := range rawEnum {
+			if text, ok := item.(string); ok {
+				published[text] = struct{}{}
+			}
+		}
+		declared := stringSet(check.values...)
+		var missing, extra []string
+		for _, value := range check.values {
+			if _, ok := published[value]; !ok {
+				missing = append(missing, value)
+			}
+		}
+		for _, value := range sortedKeys(published) {
+			if _, ok := declared[value]; !ok {
+				extra = append(extra, value)
+			}
+		}
+		if len(missing) > 0 || len(extra) > 0 {
+			return fmt.Errorf("%s/enum differs from the Inspector registry vocabulary %s: missing [%s], not in the registry [%s]",
+				label, check.vocabulary, strings.Join(missing, ", "), strings.Join(extra, ", "))
+		}
+	}
+	defaults := registry.InspectorConfigDefaults
+	for _, check := range []struct {
+		schema string
+		path   []string
+		want   any
+	}{
+		{"InspectorConfigV1", []string{"inspector_config_schema_id"}, defaults.InspectorConfigSchemaID},
+		{"InspectorConfigV1", []string{"default_open"}, defaults.DefaultOpen},
+		{"InspectorConfigV1", []string{"no_row_state"}, defaults.NoRowState},
+		{"InspectorConfigV1", []string{"unsupported_feature_behavior"}, defaults.UnsupportedFeatureBehavior},
+		{"InspectorSubjectBindingV1", []string{"kind"}, defaults.SubjectBinding.Kind},
+	} {
+		node, label, err := member(check.schema, check.path...)
+		if err != nil {
+			return err
+		}
+		if got, ok := node["const"]; !ok || got != check.want {
+			return fmt.Errorf("%s/const must be %v, the Inspector registry's inspector_config_defaults value", label, check.want)
+		}
+	}
+	return nil
 }

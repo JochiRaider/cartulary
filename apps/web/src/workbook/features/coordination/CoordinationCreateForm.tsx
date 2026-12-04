@@ -282,7 +282,7 @@ export function CoordinationCreateForm({
                 : undefined
             }
             testId="coordination-source-record"
-            views={coordinationSourceViews(draft.variant)}
+            views={coordinationSourceViews(draft.target.viewSchemaId)}
             multiple={false}
             selected={
               draft.source

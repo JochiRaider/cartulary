@@ -1,4 +1,8 @@
-import { requireViewContract } from "@cartulary/view-contracts";
+import {
+  lessonViewSchemaId,
+  listViewContracts,
+  requireViewContract,
+} from "@cartulary/view-contracts";
 import {
   act,
   cleanup,
@@ -18,11 +22,9 @@ import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringRea
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
 import { CoordinationCreateRecovery } from "./CoordinationCreateRecovery";
 import {
-  type CoordinationVariant,
   coordinationFeature,
+  coordinationSourceInput,
   coordinationSourceViews,
-  coordinationTarget,
-  coordinationVariants,
 } from "./coordinationCreateModel";
 import type {
   CoordinationOutcome,
@@ -47,7 +49,7 @@ const sourceId = "20000000-0000-4000-8000-000000000002",
   artifactId = "30000000-0000-4000-8000-000000000003";
 const token = Symbol("test");
 function fixture(
-  variant: CoordinationVariant = "lesson",
+  variant: string = lessonViewSchemaId,
   view = "cartulary.view.timeline.v2",
 ) {
   let sequence = 0;
@@ -122,7 +124,7 @@ function fixture(
   const feature = required(coordinationFeature(view, variant));
   const sheet = { kind: "view_schema" as const, id: view };
   owner.begin(subject, feature, sheet, token);
-  const target = coordinationTarget(variant);
+  const target = requireViewContract(variant);
   const fields: Record<string, string> = {};
   for (const key of target.minimumCreateFieldSets[0] ?? []) {
     const field = target.fieldMap[key];
@@ -154,10 +156,18 @@ function fixture(
     sheet,
   };
 }
+/** Every coordination target the contracts declare, by view schema id. */
+const coordinationTargetViews = listViewContracts()
+  .filter((contract) =>
+    contract.createInputs.some(
+      (input) => input.inputKey === coordinationSourceInput,
+    ),
+  )
+  .map((contract) => contract.viewSchemaId);
 describe("Coordination atomic recovery", () => {
-  it("freezes all twelve routes and guards same-frame activation before preparation", async () => {
+  it("freezes every declared coordination route and guards same-frame activation before preparation", async () => {
     let count = 0;
-    for (const variant of coordinationVariants)
+    for (const variant of coordinationTargetViews)
       for (const view of coordinationSourceViews(variant)) {
         count++;
         const { owner, effects, transport, ids } = fixture(variant, view);
@@ -175,7 +185,7 @@ describe("Coordination atomic recovery", () => {
         expect(attempt.operationID).toBe("createViewRow");
         expect(attempt.pathParameters).toEqual({
           incident_id: authority.incidentId,
-          view_schema_id: coordinationTarget(variant).viewSchemaId,
+          view_schema_id: variant,
         });
         expect(attempt.request).toHaveProperty(
           "coordination.source_record_id",
@@ -185,7 +195,7 @@ describe("Coordination atomic recovery", () => {
         expect(Object.isFrozen(attempt.review.draft.values)).toBe(true);
         expect(attempt.apiBase).toBe("/original-api");
       }
-    expect(count).toBe(12);
+    expect(count).toBeGreaterThan(0);
   });
   it("replays the unchanged attempt after response loss despite closure deletion and transport reconfiguration", async () => {
     const { owner, transport, receipt, reader, authorityReader, ids } =

@@ -1836,13 +1836,30 @@ const value = {
       "success_result_behavior": "surface_pivot"
     }
   ],
+  "inspector_config_defaults": {
+    "default_open": false,
+    "inspector_config_schema_id": "cartulary.inspector_config.v1",
+    "no_row_state": "no_row_selected",
+    "subject_binding": {
+      "kind": "selected_record"
+    },
+    "unsupported_feature_behavior": "omit_feature"
+  },
   "note": "Typed projection of the Core 01 Inspector vocabularies and feature-group key table: one complete binding per key, named binding variants, and surface membership.",
+  "optional_view_schema_ids": [
+    "cartulary.view.findings.v1",
+    "cartulary.view.investigative_queries.v1",
+    "cartulary.view.forensic_keywords.v1"
+  ],
   "record_context_entries": [
     {
       "closed_incident": "available",
       "destination": {
         "control_key": "committed_sources",
         "kind": "incident_control"
+      },
+      "eligibility": {
+        "kind": "always"
       },
       "entry_key": "committed_sources_for_record",
       "label": "Open import source",
@@ -1873,8 +1890,8 @@ const value = {
       ]
     }
   ],
-  "registry_id": "cartulary.view_inspector.base.v2",
-  "schema_id": "cartulary.view_inspector_registry.v2",
+  "registry_id": "cartulary.view_inspector.base.v3",
+  "schema_id": "cartulary.view_inspector_registry.v3",
   "vocabularies": {
     "disabled_conditions": [
       "no_row_selected",
@@ -1919,14 +1936,39 @@ const value = {
       "admin"
     ],
     "panels": [
-      "details",
-      "relationships",
-      "evidence",
-      "history",
-      "workflow"
+      {
+        "label": "Details",
+        "panel_id": "details"
+      },
+      {
+        "label": "Relationships",
+        "panel_id": "relationships"
+      },
+      {
+        "label": "Evidence",
+        "panel_id": "evidence"
+      },
+      {
+        "label": "History",
+        "panel_id": "history"
+      },
+      {
+        "label": "Workflow",
+        "panel_id": "workflow"
+      }
     ],
     "record_context_control_keys": [
       "committed_sources"
+    ],
+    "record_context_seed_field_keys": [
+      "indicator.normalized_value"
+    ],
+    "record_context_workspace_targets": [
+      {
+        "entry_target": "network_flow.endpoint_ip",
+        "profile_id": "network_flow_activity",
+        "workspace_key": "network_analysis"
+      }
     ],
     "route_kinds": [
       "panel_read",

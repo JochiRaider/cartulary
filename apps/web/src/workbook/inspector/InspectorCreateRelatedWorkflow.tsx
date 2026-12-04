@@ -3,14 +3,11 @@ import { ContextualCreateContext } from "../features/coordination/ContextualCrea
 import { ContextualCreateForm } from "../features/coordination/ContextualCreateForm";
 import { CoordinationCreateContext } from "../features/coordination/CoordinationCreateContext";
 import { CoordinationCreateForm } from "../features/coordination/CoordinationCreateForm";
-import { isContextualCreateFeature } from "../features/coordination/contextualCreateModel";
-import { coordinationVariant } from "../features/coordination/coordinationCreateModel";
 import { TimelineRelatedEvidenceContext } from "../features/evidence/TimelineRelatedEvidenceContext";
 import { TimelineRelatedEvidenceForm } from "../features/evidence/TimelineRelatedEvidenceForm";
-import { relatedEvidenceFeature } from "../features/evidence/timelineRelatedEvidenceModel";
 import { NoteCreateContext } from "../features/notes/NoteCreateContext";
 import { NoteCreateForm } from "../features/notes/NoteCreateForm";
-import { noteCreateFeature } from "../features/notes/noteCreateModel";
+import { relatedCreationFlow } from "./inspectorCapabilityResolver";
 import type { InspectorRelatedRecordWorkflowState } from "./inspectorRelatedRecordModel";
 
 export function InspectorCreateRelatedWorkflow({
@@ -22,7 +19,8 @@ export function InspectorCreateRelatedWorkflow({
   const coordination = useContext(CoordinationCreateContext);
   const context = useContext(ContextualCreateContext);
   const evidence = useContext(TimelineRelatedEvidenceContext);
-  if (coordinationVariant(state.featureGroup.featureGroupKey))
+  const flow = relatedCreationFlow(state.featureGroup);
+  if (flow === "coordination")
     return coordination ? (
       <CoordinationCreateForm
         owner={coordination.owner}
@@ -30,7 +28,7 @@ export function InspectorCreateRelatedWorkflow({
         onSubmit={() => void coordination.owner.submit(state.workflowId)}
       />
     ) : null;
-  if (state.featureGroup.featureGroupKey === noteCreateFeature)
+  if (flow === "note")
     return note ? (
       <NoteCreateForm
         owner={note.owner}
@@ -38,7 +36,7 @@ export function InspectorCreateRelatedWorkflow({
         onSubmit={() => void note.owner.submit(state.workflowId)}
       />
     ) : null;
-  if (state.featureGroup.featureGroupKey === relatedEvidenceFeature)
+  if (flow === "timeline_evidence")
     return evidence ? (
       <TimelineRelatedEvidenceForm
         owner={evidence.owner}
@@ -47,7 +45,7 @@ export function InspectorCreateRelatedWorkflow({
         onReview={() => void evidence.owner.review()}
       />
     ) : null;
-  if (isContextualCreateFeature(state.featureGroup.featureGroupKey))
+  if (flow === "contextual")
     return context ? (
       <RetainedContextualForm
         owner={context.owner}

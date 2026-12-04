@@ -1,5 +1,6 @@
 import {
   decisionsViewSchemaId,
+  getReferenceFieldContract,
   getViewContract,
   type InspectorFeatureGroup,
   taskRequestsViewSchemaId,
@@ -8,6 +9,7 @@ import {
 } from "@cartulary/view-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateViewRowRequest } from "../../adapters/workbookProtocolTypes";
+import { relatedCreationFlow } from "../../inspector/inspectorCapabilityResolver";
 import { buildInspectorRelatedRecordDraft } from "../../inspector/inspectorRelatedRecordModel";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import {
@@ -22,25 +24,26 @@ import { initialCoordinationCreateErrors } from "./initialCoordinationCreateRule
 
 export { freezeWorkbookValue as freezeContextualCreate } from "../../utils/freezeWorkbookValue";
 
-export type ContextualCreateFeature =
-  | "create_related.task_request"
-  | "create_related.decision";
+/** A creation command the contextual form owns (see `relatedCreationFlow`). */
 export function isContextualCreateFeature(
-  key: string,
-): key is ContextualCreateFeature {
-  return (
-    key === "create_related.task_request" || key === "create_related.decision"
-  );
+  feature: InspectorFeatureGroup,
+): boolean {
+  return relatedCreationFlow(feature) === "contextual";
 }
 /** Protected source text must come from the owner's current observation. */
 export function contextualCreateSourceLabel(label: string | null): string {
   return label ?? "Original source needs review";
 }
-function contextualTarget(key: ContextualCreateFeature) {
-  return key === "create_related.task_request"
-    ? taskRequestsViewSchemaId
-    : decisionsViewSchemaId;
-}
+/** Values a fresh draft starts with, by target surface. */
+const initialContextualValues: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  [taskRequestsViewSchemaId]: {
+    "task.status": "open",
+    "task.priority": "normal",
+  },
+  [decisionsViewSchemaId]: { "decision.status": "proposed" },
+};
 export type ContextualCreateDraft = Readonly<{
   id: number;
   revision: number;
@@ -70,12 +73,12 @@ export function contextualCreateDraft(
   feature: InspectorFeatureGroup,
   sheetRef: SheetRef,
 ): ContextualCreateDraft | null {
-  if (!isContextualCreateFeature(feature.featureGroupKey)) return null;
+  if (!isContextualCreateFeature(feature)) return null;
   const source = getViewContract(subject.subject.viewSchemaId);
   const declared = source?.inspectorConfig.featureGroups.find(
     (group) => group.featureGroupKey === feature.featureGroupKey,
   );
-  const target = getViewContract(contextualTarget(feature.featureGroupKey));
+  const target = getViewContract(feature.routeBinding.targetViewSchemaId ?? "");
   if (
     !declared ||
     !target ||
@@ -96,10 +99,10 @@ export function contextualCreateDraft(
   });
   if (result.kind !== "ready") return null;
   const values = { ...result.draft };
-  if (target.viewSchemaId === taskRequestsViewSchemaId) {
-    values["task.status"] ||= "open";
-    values["task.priority"] ||= "normal";
-  } else values["decision.status"] ||= "proposed";
+  for (const [key, value] of Object.entries(
+    initialContextualValues[target.viewSchemaId] ?? {},
+  ))
+    values[key] ||= value;
   return freezeContextualCreate({
     id,
     revision: 0,
@@ -134,24 +137,25 @@ export function contextualCreateDraft(
   });
 }
 
+/**
+ * The picker a reference field uses, from the field's reference contract:
+ * members, parties, Decisions alone, or any record.
+ */
 export function contextualReferenceKind(
+  target: ViewContract,
   field: ViewFieldContract,
 ): "members" | "parties" | "decisions" | "records" | null {
-  if (field.directReferenceContractId === "incident_member_user_ref_v1")
-    return "members";
-  if (field.directReferenceContractId === "same_incident_party_ref_v1")
-    return "parties";
-  if (field.directReferenceContractId === "same_incident_decision_ref_v1")
-    return "decisions";
-  if (
-    [
-      "task.linked_record_ids",
-      "decision.support_refs",
-      "decision.affected_record_ids",
-    ].includes(field.fieldKey)
-  )
-    return "records";
-  return null;
+  const contract = getReferenceFieldContract(
+    target.viewSchemaId,
+    field.fieldKey,
+  );
+  if (!contract) return null;
+  if (contract.identityKind === "incident_member") return "members";
+  if (contract.identityKind === "party") return "parties";
+  return contract.targetViewSchemaIds.length === 1 &&
+    contract.targetViewSchemaIds[0] === decisionsViewSchemaId
+    ? "decisions"
+    : "records";
 }
 export function contextualReferenceIds(value: string): string[] {
   return value === "" ? [] : value.split("\n");
@@ -160,8 +164,8 @@ export function contextualSelectedIds(
   draft: ContextualCreateDraft,
 ): readonly string[] {
   return draft.target.fields.flatMap((field) =>
-    contextualReferenceKind(field) &&
-    contextualReferenceKind(field) !== "members"
+    contextualReferenceKind(draft.target, field) &&
+    contextualReferenceKind(draft.target, field) !== "members"
       ? contextualReferenceIds(draft.values[field.fieldKey] ?? "")
       : [],
   );
@@ -181,7 +185,7 @@ export function contextualCreateErrors(
   for (const field of target.fields.filter((field) => field.createWritable)) {
     const raw = values[field.fieldKey] ?? "";
     if (!raw) continue;
-    const kind = contextualReferenceKind(field);
+    const kind = contextualReferenceKind(target, field);
     if (kind) {
       const ids = contextualReferenceIds(raw);
       if (

@@ -92,7 +92,7 @@ export function ContextualCreateForm({
               error = snapshot.errors[field.fieldKey];
             return (
               <div key={field.fieldKey} style={{ minWidth: 0 }}>
-                {contextualReferenceKind(field) ? (
+                {contextualReferenceKind(draft.target, field) ? (
                   <ContextualReferenceControl
                     disabled={disabled || !owner.canSubmit()}
                     draft={draft}

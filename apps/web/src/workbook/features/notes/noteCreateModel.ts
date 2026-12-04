@@ -1,23 +1,26 @@
 import {
   getViewContract,
   type InspectorFeatureGroup,
+  listViewContracts,
   notesViewSchemaId,
   requireViewContract,
 } from "@cartulary/view-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateLinkedNoteRequest } from "../../adapters/workbookProtocolTypes";
+import { isNoteCreateFeature } from "../../inspector/inspectorCapabilityResolver";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import { freezeWorkbookValue } from "../../utils/freezeWorkbookValue";
 
-export const noteCreateFeature = "create_related.note";
 export const noteCreateView = notesViewSchemaId;
-export const noteSourceViews: readonly [string, string, string, string] = [
-  "cartulary.view.timeline.v2",
-  "cartulary.view.hosts.v1",
-  "cartulary.view.identities.v1",
-  "cartulary.view.evidence.v1",
-];
+/** The surfaces whose Inspector declares the record-linked Note command. */
+export const noteSourceViews: readonly string[] = Object.freeze(
+  listViewContracts()
+    .filter((contract) =>
+      contract.inspectorConfig.featureGroups.some(isNoteCreateFeature),
+    )
+    .map((contract) => contract.viewSchemaId),
+);
 export type NoteSource = Readonly<{
   recordId: string;
   viewSchemaId: string;
@@ -44,15 +47,11 @@ export type NoteCreateReader = Pick<
   verifyNote(draft: NoteDraft, signal: AbortSignal): Promise<void>;
 };
 export function noteFeature(view: string): InspectorFeatureGroup | null {
-  if (!noteSourceViews.includes(view)) return null;
-  const feature = getViewContract(view)?.inspectorConfig.featureGroups.find(
-    (f) => f.featureGroupKey === noteCreateFeature,
+  return (
+    getViewContract(view)?.inspectorConfig.featureGroups.find(
+      isNoteCreateFeature,
+    ) ?? null
   );
-  return feature?.routeBinding.kind === "record_action" &&
-    feature.routeBinding.owner === "record_linked_note_create_route" &&
-    feature.routeBinding.actionKey === noteCreateFeature
-    ? feature
-    : null;
 }
 export function noteSourceFromSubject(
   subject: WorkbookInspectorLiveRowBinding,
