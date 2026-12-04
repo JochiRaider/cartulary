@@ -26,7 +26,7 @@ import {
   supportedPartyPairs,
 } from "./partyLinkModel";
 import { usePartyCandidates } from "./usePartyCandidates";
-import { usePartyModeFocusHandoff } from "./usePartyModeFocus";
+import { usePartyControlFocusHandoff } from "./usePartyControlFocus";
 
 afterEach(cleanup);
 const reader: PartyLinkReadPort = {
@@ -143,12 +143,14 @@ it("Party controls render only the meaningful modes of each pair state and submi
       }
   }
 });
-function ModeFocusHarness({
+function RemountHarness({
   text,
   reference,
   version,
   disabled = false,
   context = "source:Collector",
+  parties = reader,
+  onCreate = vi.fn(),
   onPatch,
 }: {
   text: string;
@@ -156,10 +158,12 @@ function ModeFocusHarness({
   version: number;
   disabled?: boolean;
   context?: string;
-  onPatch: (action: string) => void;
+  parties?: PartyLinkReadPort;
+  onCreate?: (draft: Readonly<Record<string, string>>) => void;
+  onPatch: (action: string, target?: string) => void;
 }) {
   const pair = partyPairs[0];
-  const handoff = usePartyModeFocusHandoff(context);
+  const handoff = usePartyControlFocusHandoff(context);
   // Like PartyLinkPanel, each row revision remounts the controls below a
   // control that survives it.
   return (
@@ -176,12 +180,12 @@ function ModeFocusHarness({
             [pair.refFieldKey]: { value: reference || null },
           },
         }}
-        reader={reader}
+        reader={parties}
         scopeKey={`source:${version}`}
         disabled={disabled}
-        onCreate={vi.fn()}
+        onCreate={onCreate}
         onPatch={onPatch}
-        modeFocusHandoff={handoff}
+        focusHandoff={handoff}
       />
     </>
   );
@@ -192,7 +196,7 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
   const filter = () =>
     screen.getByRole("textbox", { name: "Filter loaded Parties" });
   const view = render(
-    <ModeFocusHarness
+    <RemountHarness
       text="Wording"
       reference="party-id"
       version={1}
@@ -207,7 +211,7 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
   await user.click(screen.getByRole("button", { name: "Clear party link" }));
   expect(patch).toHaveBeenLastCalledWith("clear_link");
   view.rerender(
-    <ModeFocusHarness
+    <RemountHarness
       text="Wording"
       reference="party-id"
       version={1}
@@ -219,7 +223,7 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
     screen.getByRole("button", { name: "Clear party link" }),
   ).toHaveProperty("disabled", true);
   view.rerender(
-    <ModeFocusHarness
+    <RemountHarness
       text="Wording"
       reference=""
       version={2}
@@ -230,12 +234,7 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
   expect(screen.queryByRole("button", { name: "Clear party link" })).toBeNull();
   expect(document.activeElement).toBe(document.body);
   view.rerender(
-    <ModeFocusHarness
-      text="Wording"
-      reference=""
-      version={2}
-      onPatch={patch}
-    />,
+    <RemountHarness text="Wording" reference="" version={2} onPatch={patch} />,
   );
   expect(document.activeElement).toBe(
     screen.getByRole("button", { name: "Clear party text" }),
@@ -251,14 +250,14 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
     screen.getByRole("button", { name: "Clear both" }),
   );
   view.rerender(
-    <ModeFocusHarness text="" reference="" version={3} onPatch={patch} />,
+    <RemountHarness text="" reference="" version={3} onPatch={patch} />,
   );
   expect(renderedModeNames()).toEqual(["Link existing party"]);
   expect(document.activeElement).toBe(filter());
 
   // A newer interaction retires the intention; removal then moves nothing.
   view.rerender(
-    <ModeFocusHarness
+    <RemountHarness
       text="Wording"
       reference="party-id"
       version={4}
@@ -270,12 +269,7 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
   const outside = screen.getByRole("textbox", { name: "Party link field" });
   await user.click(outside);
   view.rerender(
-    <ModeFocusHarness
-      text=""
-      reference="party-id"
-      version={5}
-      onPatch={patch}
-    />,
+    <RemountHarness text="" reference="party-id" version={5} onPatch={patch} />,
   );
   expect(document.activeElement).toBe(outside);
 
@@ -283,7 +277,7 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
   await user.click(screen.getByRole("button", { name: "Clear party link" }));
   expect(patch).toHaveBeenLastCalledWith("clear_link");
   view.rerender(
-    <ModeFocusHarness
+    <RemountHarness
       text=""
       reference=""
       version={6}
@@ -295,18 +289,212 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
 
   // A background change alone never moves focus.
   view.rerender(
-    <ModeFocusHarness
-      text=""
-      reference="party-id"
-      version={7}
-      onPatch={patch}
-    />,
+    <RemountHarness text="" reference="party-id" version={7} onPatch={patch} />,
   );
   screen.getByRole("button", { name: "Clear party link" }).focus();
   view.rerender(
-    <ModeFocusHarness text="" reference="" version={8} onPatch={patch} />,
+    <RemountHarness text="" reference="" version={8} onPatch={patch} />,
   );
   expect(document.activeElement).toBe(document.body);
+});
+const twoParties: PartyLinkReadPort = {
+  ...reader,
+  page: async () => ({
+    rows: [
+      ["party-1", "Requester Party"],
+      ["party-2", "Response team"],
+    ].map(([record_id, name]) => ({
+      record_id: record_id as string,
+      row_version: 1,
+      cells: { "party.display_name": { value: name } },
+    })),
+    hasMore: false,
+    nextCursor: null,
+  }),
+};
+const loadedParties = () => screen.findByText("2 Parties loaded.");
+const partyRadio = (name: string) =>
+  screen.getByRole("radio", { name }) as HTMLInputElement;
+// Design: passive row updates keep focus on its control and never move it
+// away from newer work; the keyed remount is presentation, not a transition.
+it("Party controls keep focus on the equivalent control across each row-revision remount and never take it from elsewhere", async () => {
+  const patch = vi.fn();
+  const user = userEvent.setup();
+  const filter = () =>
+    screen.getByRole("textbox", { name: "Filter loaded Parties" });
+  const revision = (version: number, disabled = false) => (
+    <RemountHarness
+      text="Wording"
+      reference="party-1"
+      version={version}
+      disabled={disabled}
+      parties={twoParties}
+      onPatch={patch}
+    />
+  );
+  const view = render(revision(1));
+  await loadedParties();
+
+  // The filter keeps focus across a background revision.
+  const firstFilter = filter();
+  await user.click(firstFilter);
+  await user.keyboard("Resp");
+  view.rerender(revision(2));
+  expect(filter()).not.toBe(firstFilter);
+  expect(document.activeElement).toBe(filter());
+  await loadedParties();
+
+  // A staged candidate waits for the reloaded list; the remount resets only
+  // the staged selection.
+  await user.click(partyRadio("Response team (party-2)"));
+  view.rerender(revision(3));
+  expect(document.activeElement).toBe(document.body);
+  await waitFor(() =>
+    expect(document.activeElement).toBe(partyRadio("Response team (party-2)")),
+  );
+  expect(partyRadio("Response team (party-2)").checked).toBe(false);
+
+  // The staged target's own control returns to the first enabled candidate.
+  await user.click(partyRadio("Response team (party-2)"));
+  screen.getByRole("button", { name: "Clear selected party" }).focus();
+  view.rerender(revision(4));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      partyRadio("Requester Party (party-1)"),
+    ),
+  );
+
+  // A mode waits while the remounted controls are transiently unavailable.
+  screen.getByRole("button", { name: "Clear party text" }).focus();
+  view.rerender(revision(5, true));
+  expect(document.activeElement).toBe(document.body);
+  view.rerender(revision(5));
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Clear party text" }),
+  );
+  await loadedParties();
+
+  // Reload Parties waits for the candidate read it is disabled during.
+  screen.getByRole("button", { name: "Reload Parties" }).focus();
+  view.rerender(revision(6));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Reload Parties" }),
+    ),
+  );
+
+  // A dropped review or confirmation returns focus to the mode that opened it.
+  await user.click(
+    screen.getByRole("button", { name: "Create party from text" }),
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole("textbox", { name: "Display Name value" }),
+  );
+  view.rerender(revision(7));
+  expect(
+    screen.queryByRole("form", { name: "Review Party creation" }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Create party from text" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Clear both" }));
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Cancel" }),
+  );
+  view.rerender(revision(8));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Clear both" }),
+  );
+  await loadedParties();
+
+  // Focus elsewhere at the revision stays there.
+  const outside = screen.getByRole("textbox", { name: "Party link field" });
+  await user.click(filter());
+  await user.click(outside);
+  view.rerender(revision(9));
+  expect(document.activeElement).toBe(outside);
+  await loadedParties();
+
+  // Newer interaction while a claim waits retires it.
+  await user.click(partyRadio("Requester Party (party-1)"));
+  view.rerender(revision(10));
+  await user.click(outside);
+  await loadedParties();
+  expect(document.activeElement).toBe(outside);
+  expect(patch).not.toHaveBeenCalled();
+});
+it("Party Link existing and Save Party and link return focus after their accepted revision", async () => {
+  const patch = vi.fn(),
+    create = vi.fn();
+  const user = userEvent.setup();
+  const revision = (version: number, reference: string, disabled = false) => (
+    <RemountHarness
+      text="Wording"
+      reference={reference}
+      version={version}
+      disabled={disabled}
+      parties={twoParties}
+      onCreate={create}
+      onPatch={patch}
+    />
+  );
+  const view = render(revision(1, ""));
+  await loadedParties();
+
+  // Link existing stays offered but has no staged target after the link, so
+  // focus waits for the reloaded candidates and reaches the first of them.
+  // jsdom keeps focus on a control the pending patch disables, but a browser
+  // may drop it to the document; only the submission then carries focus.
+  const dropDisabledFocus = (control: HTMLButtonElement) => {
+    expect(document.activeElement).toBe(control);
+    expect(control.disabled).toBe(true);
+    control.disabled = false;
+    control.blur();
+    control.disabled = true;
+    expect(document.activeElement).toBe(document.body);
+  };
+  await user.click(partyRadio("Response team (party-2)"));
+  const link = screen.getByRole("button", {
+    name: "Link existing party",
+  }) as HTMLButtonElement;
+  await user.click(link);
+  expect(patch).toHaveBeenLastCalledWith("link", "party-2");
+  view.rerender(revision(1, "", true));
+  dropDisabledFocus(link);
+  view.rerender(revision(2, "party-2", true));
+  expect(document.activeElement).toBe(document.body);
+  view.rerender(revision(2, "party-2"));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      partyRadio("Requester Party (party-1)"),
+    ),
+  );
+  expect(
+    screen.getByRole("button", { name: "Link existing party" }),
+  ).toHaveProperty("disabled", true);
+
+  // The accepted creation and link drop the review; focus returns to the
+  // mode that opened it, which the preserved wording still offers.
+  await user.click(
+    screen.getByRole("button", { name: "Create party from text" }),
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Kind value" }), {
+    target: { value: "team" },
+  });
+  const save = screen.getByRole("button", {
+    name: "Save Party and link",
+  }) as HTMLButtonElement;
+  await user.click(save);
+  expect(create).toHaveBeenCalledTimes(1);
+  view.rerender(revision(2, "party-2", true));
+  dropDisabledFocus(save);
+  view.rerender(revision(3, "party-3", true));
+  expect(document.activeElement).toBe(document.body);
+  view.rerender(revision(3, "party-3"));
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Create party from text" }),
+  );
 });
 // Core 04 AC-623: `Clear both` requires explicit confirmation; the other
 // modes stay one-step.

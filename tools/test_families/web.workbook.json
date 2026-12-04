@@ -4939,7 +4939,9 @@
         "titles": [
           "Parties emits no party-pair key, and each surface emits exactly the keys of its own pairs",
           "Party Clear both asks for confirmation, Cancel restores its trigger, and Confirm sends one clear of both fields",
+          "Party Link existing and Save Party and link return focus after their accepted revision",
           "Party candidate paging retains earlier rows after failure and retries the same missing page",
+          "Party controls keep focus on the equivalent control across each row-revision remount and never take it from elsewhere",
           "Party controls render only the meaningful modes of each pair state and submit only the selected independent clear",
           "Party creation requires deliberate kind and opt-in editable email with optional details",
           "Party mode removed by its own clear hands focus to the nearest surviving mode, and newer interaction keeps focus",
@@ -9888,6 +9890,7 @@
           "WorkbookShell surface selection retains accepted generic rows and marks them stale when refresh fails",
           "WorkbookShell surface selection retains exact bulk-tag authoring across shell surface navigation without restoring targets",
           "WorkbookShell surface selection retains the accepted incident heading during a permitted identity refresh and failure",
+          "WorkbookShell surface selection returns focus to the first Party candidate after Link existing party saves through the row revision",
           "WorkbookShell surface selection selects required built-in and system view surfaces by view_schema_id",
           "WorkbookShell surface selection separates acknowledged party-link save state from workbook and reference refresh",
           "WorkbookShell surface selection submits physical alias add/remove actions and restores inspector focus after authoritative refresh",

@@ -31,9 +31,9 @@ import {
 } from "./partyLinkStyles";
 import { usePartyCandidates } from "./usePartyCandidates";
 import {
-  type PartyModeFocusHandoff,
-  usePartyModeFocus,
-} from "./usePartyModeFocus";
+  type PartyControlFocusHandoff,
+  usePartyControlFocus,
+} from "./usePartyControlFocus";
 
 const modeControls: Readonly<
   Record<
@@ -57,7 +57,7 @@ export function PartyLinkControls({
   disabled,
   onCreate,
   onPatch,
-  modeFocusHandoff,
+  focusHandoff,
 }: {
   pair: PartyPair;
   row: WorkbookQueryRow;
@@ -67,11 +67,10 @@ export function PartyLinkControls({
   disabled: boolean;
   onCreate: (draft: Readonly<Record<string, string>>) => void;
   onPatch: (action: PartyAction, target?: string) => void;
-  modeFocusHandoff?: PartyModeFocusHandoff | undefined;
+  focusHandoff?: PartyControlFocusHandoff | undefined;
 }) {
   const formId = useId();
   const candidates = usePartyCandidates(reader, scopeKey, candidateRevision);
-  const form = useRef<HTMLFormElement>(null);
   const [confirmingClearBoth, setConfirmingClearBoth] = useState(false);
   const [selection, setSelection] = useState({
     recordId: "",
@@ -83,41 +82,41 @@ export function PartyLinkControls({
     setSelection({ recordId, revision: candidateRevision });
   const authority = useContext(WorkbookCandidateAuthorityContext);
   const candidateFocus = useRef<HTMLInputElement>(null);
-  const filterFocus = useRef<HTMLInputElement>(null);
   const group = useRef<HTMLElement>(null);
+  const { text, reference } = partyValues(row, pair);
+  const offered = offeredPartyModes({ text, reference });
+  const controlFocus = usePartyControlFocus({
+    unavailable: disabled,
+    candidatesLoading: candidates.phase === "loading",
+    concealed: !authority.canRead,
+    candidateRef: candidateFocus,
+    groupRef: group,
+    handoff: focusHandoff,
+  });
   const removalFocus = useSelectedReferenceRemovalFocus({
     ids: target ? [target] : [],
     scopeKey: `${scopeKey}:${candidateRevision}:${authority.identity}`,
     disabled: disabled || !authority.canRead || candidates.phase !== "ready",
-    fallback: () => candidateFocus.current ?? filterFocus.current,
+    fallback: controlFocus.fallback,
     groupRef: group,
-  });
-  const { text, reference } = partyValues(row, pair);
-  const offered = offeredPartyModes({ text, reference });
-  const modeFocus = usePartyModeFocus({
-    offered,
-    unavailable: disabled,
-    concealed: !authority.canRead,
-    fallback: () => candidateFocus.current ?? filterFocus.current,
-    groupRef: group,
-    handoff: modeFocusHandoff,
   });
   const [filter, setFilter] = useState("");
   const [creating, setCreating] = useState(false);
   useLayoutEffect(() => {
     if (creating)
-      form.current
+      controlFocus
+        .element("review")
         ?.querySelector<HTMLElement>("input, select")
         ?.focus({ preventScroll: true });
-  }, [creating]);
+  }, [creating, controlFocus.element]);
   const cancel = () => {
-    modeFocus.restore("create_from_text");
+    controlFocus.restore("create_from_text");
     setCreating(false);
   };
   // The trigger stays mounted beside its confirmation, so focus returns to
   // it before the confirmation closes.
   const closeClearBoth = () => {
-    modeFocus.focus("clear_both");
+    controlFocus.focus("clear_both");
     setConfirmingClearBoth(false);
   };
   const [draft, setDraft] = useState(() => partyCreateDraft(text));
@@ -141,7 +140,7 @@ export function PartyLinkControls({
     return (
       <WorkbookInspectorActionButton
         tone="secondary"
-        ref={modeFocus.buttonRef(mode)}
+        ref={controlFocus.ref(mode)}
         data-testid={coordinationWorkflowTestId(id)}
         disabled={disabled || unavailable}
         onClick={action}
@@ -151,8 +150,12 @@ export function PartyLinkControls({
     );
   };
   const clear = (mode: PartyMode, action: PartyAction) => {
-    modeFocus.activate(mode);
+    controlFocus.activate(mode);
     onPatch(action);
+  };
+  const save = () => {
+    controlFocus.activate("review");
+    onCreate(reviewed);
   };
   const field = (key: string) => {
     const entry = contract.fieldMap[key];
@@ -213,7 +216,7 @@ export function PartyLinkControls({
       })}
       {creating ? (
         <form
-          ref={form}
+          ref={controlFocus.ref("review")}
           aria-label="Review Party creation"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -229,7 +232,7 @@ export function PartyLinkControls({
               !disabled &&
               buildGenericCreateRequest(contract, reviewed, "review")
             )
-              onCreate(reviewed);
+              save();
           }}
         >
           <p style={{ margin: 0 }}>
@@ -282,7 +285,7 @@ export function PartyLinkControls({
               disabled ||
               !buildGenericCreateRequest(contract, reviewed, "review")
             }
-            onClick={() => onCreate(reviewed)}
+            onClick={save}
           >
             Save Party and link
           </WorkbookInspectorActionButton>
@@ -294,7 +297,7 @@ export function PartyLinkControls({
       <label style={stackStyle}>
         Filter loaded Parties
         <input
-          ref={filterFocus}
+          ref={controlFocus.ref("filter")}
           style={partyInputStyle}
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
@@ -324,7 +327,10 @@ export function PartyLinkControls({
         onSelect={setTarget}
       />
       {target ? (
-        <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+        <div
+          ref={controlFocus.ref("selection")}
+          style={{ minWidth: 0, overflowWrap: "anywhere" }}
+        >
           <span>
             Selected party:{" "}
             {String(
@@ -360,6 +366,7 @@ export function PartyLinkControls({
       </p>
       {candidates.phase === "failed" ? (
         <WorkbookInspectorActionButton
+          ref={controlFocus.ref("retry")}
           tone="secondary"
           onClick={() => {
             setTarget("");
@@ -371,6 +378,7 @@ export function PartyLinkControls({
       ) : null}
       {candidates.hasMore ? (
         <WorkbookInspectorActionButton
+          ref={controlFocus.ref("load_more")}
           tone="secondary"
           disabled={candidates.phase !== "ready"}
           onClick={() => void candidates.loadMore()}
@@ -379,6 +387,7 @@ export function PartyLinkControls({
         </WorkbookInspectorActionButton>
       ) : null}
       <WorkbookInspectorActionButton
+        ref={controlFocus.ref("reload")}
         tone="secondary"
         disabled={candidates.phase === "loading"}
         onClick={() => {
@@ -394,7 +403,10 @@ export function PartyLinkControls({
           candidates.phase !== "ready" ||
           !candidates.rows.some((row) => row.record_id === target) ||
           target === reference,
-        () => onPatch("link", target),
+        () => {
+          controlFocus.activate("link_existing");
+          onPatch("link", target);
+        },
       )}
       {button("clear_link", false, () => clear("clear_link", "clear_link"))}
       {button("clear_text", false, () => clear("clear_text", "clear_text"))}
@@ -403,20 +415,28 @@ export function PartyLinkControls({
         // Core 04 AC-623: only this mode asks first; the other four stay
         // one-step. A saved row version remounts these controls and drops
         // an open confirmation, so it never confirms values it did not show.
-        <WorkbookInspectorConfirmation
-          operation="Clear both"
-          subject={`${pair.label} Party source wording and link`}
-          destructive
-          confirmLabel="Confirm clear both"
-          confirmDisabled={disabled}
-          cancelTestId={coordinationWorkflowTestId("party-clear-both-cancel")}
-          confirmTestId={coordinationWorkflowTestId("party-clear-both-confirm")}
-          onCancel={closeClearBoth}
-          onConfirm={() => {
-            closeClearBoth();
-            clear("clear_both", "clear_both");
-          }}
-        />
+        // The holder adds no box; it names the confirmation's focus role.
+        <div
+          ref={controlFocus.ref("confirmation")}
+          style={{ display: "contents" }}
+        >
+          <WorkbookInspectorConfirmation
+            operation="Clear both"
+            subject={`${pair.label} Party source wording and link`}
+            destructive
+            confirmLabel="Confirm clear both"
+            confirmDisabled={disabled}
+            cancelTestId={coordinationWorkflowTestId("party-clear-both-cancel")}
+            confirmTestId={coordinationWorkflowTestId(
+              "party-clear-both-confirm",
+            )}
+            onCancel={closeClearBoth}
+            onConfirm={() => {
+              closeClearBoth();
+              clear("clear_both", "clear_both");
+            }}
+          />
+        </div>
       ) : null}
     </section>
   );

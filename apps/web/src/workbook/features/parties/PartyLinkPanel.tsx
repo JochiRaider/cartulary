@@ -1,5 +1,4 @@
 import { coordinationWorkflowTestId } from "@cartulary/ui-contracts";
-import { useLayoutEffect, useRef } from "react";
 import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { workbookInspectorErrorPresentation } from "../../inspector/workbookInspectorErrorModel";
@@ -7,7 +6,7 @@ import { PartyLinkControls } from "./PartyLinkControls";
 import { PartyPatchFeedback } from "./PartyLinkRecovery";
 import { partyInputStyle, partyStackStyle } from "./partyLinkStyles";
 import type { useGenericPartyLinkWorkflow } from "./useGenericPartyLinkWorkflow";
-import { usePartyModeFocusHandoff } from "./usePartyModeFocus";
+import { usePartyControlFocusHandoff } from "./usePartyControlFocus";
 
 export function PartyLinkPanel({
   workflow,
@@ -16,26 +15,9 @@ export function PartyLinkPanel({
 }) {
   const { owner, review, snapshot, pair, pairs, scopeKey } = workflow;
   const reader = owner.getReader();
-  const root = useRef<HTMLDivElement>(null),
-    selector = useRef<HTMLSelectElement>(null);
-  const focusClaim = useRef<{ context: string; scope: string } | null>(null);
-  const modeFocusHandoff = usePartyModeFocusHandoff(workflow.focusContext);
-  useLayoutEffect(() => {
-    if (
-      focusClaim.current?.context === workflow.focusContext &&
-      focusClaim.current.scope !== scopeKey &&
-      document.activeElement === document.body
-    )
-      selector.current?.focus({ preventScroll: true });
-    focusClaim.current = null;
-    return () => {
-      if (root.current?.contains(document.activeElement))
-        focusClaim.current = {
-          context: workflow.focusContext,
-          scope: scopeKey,
-        };
-    };
-  }, [scopeKey, workflow.focusContext]);
+  // Each row revision remounts the controls below; the panel carries their
+  // focus claim across it.
+  const focusHandoff = usePartyControlFocusHandoff(workflow.focusContext);
   if (!review || !pair || !reader) return null;
   const creations = snapshot.creations.filter(
     (entry) =>
@@ -48,11 +30,10 @@ export function PartyLinkPanel({
       entry.intent.review?.pair.key === pair.key,
   );
   return (
-    <div ref={root} style={partyStackStyle}>
+    <div style={partyStackStyle}>
       <label style={partyStackStyle}>
         Party link field
         <select
-          ref={selector}
           style={partyInputStyle}
           aria-label="Party link field"
           data-testid={coordinationWorkflowTestId("party-pair")}
@@ -80,7 +61,7 @@ export function PartyLinkPanel({
         }
         onCreate={(draft) => void owner.create(review, draft)}
         onPatch={(action, target) => void owner.patch(review, action, target)}
-        modeFocusHandoff={modeFocusHandoff}
+        focusHandoff={focusHandoff}
       />
       {snapshot.preparationFailure?.presentation === review.presentation ? (
         <p role="status">{snapshot.preparationFailure.message}</p>

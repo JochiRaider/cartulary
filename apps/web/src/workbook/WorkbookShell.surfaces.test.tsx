@@ -4714,6 +4714,135 @@ describe("WorkbookShell surface selection", () => {
     ]);
   });
 
+  it("returns focus to the first Party candidate after Link existing party saves through the row revision", async () => {
+    const recordId = "00000000-0000-4000-8000-000000000901";
+    const unlinkedTask = taskRequestRow(
+      recordId,
+      4,
+      "Task requester link",
+      "Requester raw",
+      null,
+    );
+    const linkedTask = taskRequestRow(
+      recordId,
+      5,
+      "Task requester link",
+      "Requester raw",
+      "00000000-0000-4000-8000-000000000912",
+    );
+    scenario.startupSelection = {
+      selected_sheet_ref: { kind: "view_schema", id: taskRequestsViewSchemaId },
+      selected_view_schema_id: taskRequestsViewSchemaId,
+      selected_saved_view: null,
+      source: "explicit",
+    };
+    scenario.genericRowsByView[taskRequestsViewSchemaId] = [unlinkedTask];
+    scenario.genericRowsByView[partiesViewSchemaId] = [
+      partyRow("00000000-0000-4000-8000-000000000911", "Requester Party"),
+      partyRow("00000000-0000-4000-8000-000000000912", "Response team"),
+    ];
+    const patchResponse = deferred<Response>();
+    const refreshResponse = deferred<Response>();
+    let patchAccepted = false;
+    let refreshStarted = false;
+    let linkPatchBody: Record<string, unknown> | null = null;
+    scenario.recordPatchResponseOverride = (patchedId, init) => {
+      if (patchedId !== recordId) return null;
+      linkPatchBody = JSON.parse(String(init?.body ?? "{}")) as Record<
+        string,
+        unknown
+      >;
+      return patchResponse.promise;
+    };
+    scenario.queryResponseOverride = (viewSchemaId) => {
+      if (
+        viewSchemaId === taskRequestsViewSchemaId &&
+        patchAccepted &&
+        !refreshStarted
+      ) {
+        refreshStarted = true;
+        return refreshResponse.promise;
+      }
+      return null;
+    };
+
+    render(<WorkbookShell incidentId="10000000-0000-4000-8000-000000000001" />);
+
+    await expectRecordIds(taskRequestsViewSchemaId, [recordId]);
+    fireEvent.click(screen.getByTestId(rowCellTestId(recordId, "task.title")));
+    fireEvent.click(
+      await screen.findByTestId(
+        workbookInspectorToggleTestId(taskRequestsViewSchemaId),
+      ),
+    );
+    const responseTeam = await screen.findByRole("radio", {
+      name: "Response team (00000000-0000-4000-8000-000000000912)",
+    });
+    // Close the cell editor the selecting click opened, so moving focus to
+    // the party controls commits nothing; real clicks then focus them.
+    fireEvent.keyDown(
+      screen.getByTestId(workbookGridEditorTestId(recordId, "task.title")),
+      { key: "Escape" },
+    );
+    const user = userEvent.setup();
+    await user.click(responseTeam);
+    const link = screen.getByTestId(
+      coordinationWorkflowTestId("party-link-existing"),
+    ) as HTMLButtonElement;
+    await user.click(link);
+    expect(document.activeElement).toBe(link);
+
+    await waitFor(() => {
+      expect(linkPatchBody).toMatchObject({
+        view_schema_id: taskRequestsViewSchemaId,
+        base_row_version: 4,
+        changes: [
+          {
+            field_key: "task.requester_party_id",
+            value: "00000000-0000-4000-8000-000000000912",
+          },
+        ],
+      });
+    });
+    expect(link.disabled).toBe(true);
+
+    patchAccepted = true;
+    scenario.genericRowsByView[taskRequestsViewSchemaId] = [linkedTask];
+    patchResponse.resolve(
+      successEnvelope({
+        view_schema_id: taskRequestsViewSchemaId,
+        change_set_id: "30000000-0000-4000-8000-000000000002",
+        row: linkedTask,
+      }),
+    );
+    await waitFor(() => {
+      expect(refreshStarted).toBe(true);
+    });
+    refreshResponse.resolve(
+      successEnvelope({
+        incident_id: "10000000-0000-4000-8000-000000000001",
+        view_schema_id: taskRequestsViewSchemaId,
+        rows: [linkedTask],
+      }),
+    );
+
+    // The row revision remounts the controls and resets the staged target,
+    // so Link existing party cannot keep focus; the reloaded candidates can.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("radio", {
+          name: "Requester Party (00000000-0000-4000-8000-000000000911)",
+        }),
+      );
+    });
+    const remounted = screen.getByTestId(
+      coordinationWorkflowTestId("party-link-existing"),
+    ) as HTMLButtonElement;
+    expect(remounted).not.toBe(link);
+    expect(remounted.disabled).toBe(true);
+    expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Saved");
+  });
+
   it("keeps rejected generic party-link feedback local", async () => {
     scenario.startupSelection = {
       selected_sheet_ref: { kind: "view_schema", id: taskRequestsViewSchemaId },

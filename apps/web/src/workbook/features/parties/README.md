@@ -19,14 +19,14 @@ paging; recovery can finish linking without repeating accepted creation.
 | [partyLinkStyles.ts](partyLinkStyles.ts) | Shared Party linking input and layout styles. |
 | [useGenericPartyLinkWorkflow.ts](useGenericPartyLinkWorkflow.ts) | Binds generic workbook inspectors to Party linking ownership and commands. |
 | [usePartyCandidates.ts](usePartyCandidates.ts) | Paged Party candidate discovery with retained results and explicit retry. |
-| [usePartyModeFocus.ts](usePartyModeFocus.ts) | Moves focus to the nearest surviving pair mode when an activated mode stops being offered. |
+| [usePartyControlFocus.ts](usePartyControlFocus.ts) | Carries a focus claim across the controls' remount on each row revision and after the user's own submission. |
 | [WorkbookPartyLinkOperationOwner.ts](WorkbookPartyLinkOperationOwner.ts) | Coordinates Party creation and source linking as separately captured and recoverable operations. |
 
 ## Tests
 
 | File | Responsibility |
 | --- | --- |
-| [partyLinkControls.test.tsx](partyLinkControls.test.tsx) | Tests independent pair edits, deliberate Party authoring, and candidate-page retry. |
+| [partyLinkControls.test.tsx](partyLinkControls.test.tsx) | Tests independent pair edits, deliberate Party authoring, candidate-page retry, and focus across row-revision remounts. |
 | [WorkbookPartyLinkOperationOwner.test.ts](WorkbookPartyLinkOperationOwner.test.ts) | Tests Party/source receipt retention, coordinated admission, and link-only recovery after creation. |
 
 ## Ordinary creation seam
@@ -45,16 +45,29 @@ Authority concealment applies to both labels and IDs.
 
 The five pair modes follow the pair values: a mode the current values make
 meaningless is not rendered, and an offered mode is disabled only while it is
-transiently unavailable, such as during a pending patch. When a focused mode's
-own submission removes it, focus moves to the nearest surviving mode, then the
-first enabled candidate or loaded-Party filter. The panel holds that intention
-across the remount each row revision causes, and it waits while the controls
-are transiently unavailable; newer interaction or a different record, pair or
-authority context discards it.
+transiently unavailable, such as during a pending patch.
+
+Each row revision remounts the controls, which resets the staged target, the
+filter, the Party review and an open confirmation and reloads the candidates.
+The panel carries a focus claim across that remount, so focus inside the
+controls stays on the equivalent control: the same mode, filter, candidate or
+candidate-list action, or for a dropped review or confirmation the mode that
+opened it. The user's own submission (a clear, `Link existing party` or `Save
+Party and link`) claims focus the same way, even when a browser drops it from
+the disabled control. When a focused mode's own submission removes it, focus
+moves to the nearest surviving mode (next, then previous). Where the remount
+reset what a control needs, as for `Link existing party` without a staged
+target, focus moves to the first enabled candidate or the loaded-Party filter.
+A mode that a background change removes is not replaced. The claim acts only
+when focus would otherwise be lost, waits while the controls are unavailable
+or the candidates it needs are loading, and is discarded by newer interaction,
+by a different record, pair or authority context, or when the controls do not
+remount, as when the panel hides.
 
 `Clear both` is the one mode that asks first: it opens the shared inline
 confirmation below its trigger with focus on Cancel. Cancel or Escape sends
 nothing and returns focus to `Clear both`; Confirm returns focus there, sends
 one patch clearing the pair's two fields and is disabled while the controls
 are. A saved row version remounts the controls and drops an open
-confirmation. The other four modes stay one-step.
+confirmation, returning its focus to `Clear both` while that mode is offered.
+The other four modes stay one-step.
