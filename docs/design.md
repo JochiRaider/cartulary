@@ -3101,8 +3101,9 @@ Rationale. This section holds no candidate. Every presentation companion of
 the inspector connection closure was adopted into §12.7A on 2026-12-03: the
 companions for Units D, E, F and K with their units, and the create related
 sub-group in version 0.7.4, after it was redrawn to keep declared order.
-Units G, H, J and M needed no presentation text. The tracker is
-`docs/handoffs/inspector-workflow-connections-refactor-tracker.md`.
+Units G, H, J and M needed no presentation text. The tracker,
+`inspector-workflow-connections-refactor-tracker.md`, is archived in
+`docs/archive/archive-3.tar`.
 
 ### Orientation-aware Network Analysis
 

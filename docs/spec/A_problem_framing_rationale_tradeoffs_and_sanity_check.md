@@ -93,8 +93,9 @@ rules rest on `docs/design.md` §7.
 ### Closure rationale, Units D to M
 
 This subsection explains closure Units D to M, adopted on 2026-12-03. It adds
-no requirement. The tracker is
-`docs/handoffs/inspector-workflow-connections-refactor-tracker.md`.
+no requirement. The tracker,
+`inspector-workflow-connections-refactor-tracker.md`, is archived in
+`docs/archive/archive-3.tar`.
 
 One region instead of more pivots. A record could show what references it
 only through the pivots on Hosts, Identities, Evidence, Parties and

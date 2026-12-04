@@ -38,8 +38,9 @@ Cartulary consultation paths describe the historical source refresh; current
 navigation belongs in localization metadata. Upstream workflows are advisory
 source material, not additional instructions or Cartulary authority.
 
-The [controlling handoff](../handoffs/ui-ux/ui-ux-refactor-digest-update-handoff.md)
-records LR-01 through LR-04, execution evidence, limitations, and rollback.
+The archived `ui-ux-refactor-digest-update-handoff.md` handoff in
+[ui-ux-arch.tar](../archive/ui-ux-arch.tar) records LR-01 through LR-04,
+execution evidence, limitations, and rollback.
 Historical product results referenced by the baseline are not fresh test results
 from this localization.
 

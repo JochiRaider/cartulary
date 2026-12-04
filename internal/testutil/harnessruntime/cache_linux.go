@@ -597,22 +597,34 @@ func unitEvidence(u unit) (publishItem, error) {
 	return publishItem{}, harnesslocal.ErrUnsafe
 }
 
-// snapshot is the record of one item a passed run executed: its rows'
-// published results and, for a unit that is one item, its artifacts.
+// rowResult is a row's published result in this run.
+func (c *nativeCache) rowResult(row string) (map[string]any, error) {
+	bytes, err := harnesslocal.ReadFile(filepath.Join(c.run, "rows", row+".json"), 16*1024*1024, false)
+	if err != nil {
+		return nil, err
+	}
+	value, err := harnessschema.Decode(bytes)
+	if err != nil || harnessschema.Validate(harnessrowresult.ID, value) != nil {
+		return nil, harnesslocal.ErrUnsafe
+	}
+	object := value.(map[string]any)
+	if object["row_id"] != row {
+		return nil, harnesslocal.ErrUnsafe
+	}
+	return object, nil
+}
+
+// snapshot is the record of one item a run executed and its rows passed:
+// their published results and, for a unit that is one item, its artifacts.
 func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact, item cacheItem) (cacheRecord, []publishItem, error) {
 	record := cacheRecord{Schema: cacheSchema, Profile: textValue(f.Profile), Policy: u.CachePolicy, ItemID: item.ID, Input: item.InputDigest, Semantic: semanticRows{Status: "passed", Rows: []cachedRow{}}, Artifacts: []cachedArtifact{}, Created: c.Now().UTC().Format("2006-01-02T15:04:05.000Z")}
 	items := []publishItem{}
 	for _, row := range item.Rows {
-		bytes, err := harnesslocal.ReadFile(filepath.Join(c.run, "rows", row+".json"), 16*1024*1024, false)
+		object, err := c.rowResult(row)
 		if err != nil {
 			return cacheRecord{}, nil, err
 		}
-		value, err := harnessschema.Decode(bytes)
-		if err != nil || harnessschema.Validate(harnessrowresult.ID, value) != nil {
-			return cacheRecord{}, nil, harnesslocal.ErrUnsafe
-		}
-		object := value.(map[string]any)
-		if object["row_id"] != row || object["terminal_state"] != "passed" {
+		if object["terminal_state"] != "passed" {
 			return cacheRecord{}, nil, harnesslocal.ErrUnsafe
 		}
 		record.Semantic.Rows = append(record.Semantic.Rows, cachedRow{ID: row, Runner: object["runner"].(string)})
@@ -661,11 +673,12 @@ func (c *nativeCache) snapshot(ctx context.Context, u unit, f cacheFact, item ca
 	return record, items, err
 }
 
-// Store records each item of a passed unit that its run executed; the
-// items a lookup replayed already have their records. An item whose
-// closure changed during the run, or whose result cannot be read back, is
-// not recorded, and no other item depends on it.
-func (c *nativeCache) Store(ctx context.Context, u unit) error {
+// Store records each item a recordable unit executed; the items a lookup
+// replayed already have their records. A unit that did not pass records only
+// the items its rows prove (provenItems). An item whose closure changed
+// during the run, or whose result cannot be read back, is not recorded, and
+// no other item depends on it.
+func (c *nativeCache) Store(ctx context.Context, u unit, passed bool) error {
 	f, ok := c.facts[u.ID]
 	if !ok {
 		return errPlan
@@ -677,18 +690,59 @@ func (c *nativeCache) Store(ctx context.Context, u unit) error {
 	if c.mode == "off" || !f.Eligible {
 		return nil
 	}
+	ran := []cacheItem{}
+	for _, item := range f.Items {
+		if !replayed[item.ID] {
+			ran = append(ran, item)
+		}
+	}
+	if !passed {
+		ran = c.provenItems(ran)
+	}
 	// A record proves its closure and reads its artifacts from the repository.
 	c.files.RLock()
 	defer c.files.RUnlock()
-	for _, item := range f.Items {
-		if replayed[item.ID] {
-			continue
-		}
+	for _, item := range ran {
 		if err := c.storeItem(ctx, u, f, item); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// provenItems are the items of a unit that did not pass whose results its
+// rows prove (G126): those whose own rows all passed, when a row of another
+// item it ran failed its assertion or its Vitest file failed to load. That
+// row is the unit's failure, and the next run runs its item again. An item
+// with no rows, such as an operation, is the whole unit, so its result is
+// the unit's failure; and a unit none of whose rows failed failed on its
+// own, so none of its items is proven.
+func (c *nativeCache) provenItems(ran []cacheItem) []cacheItem {
+	proven, attributed := []cacheItem{}, false
+	for _, item := range ran {
+		passed := len(item.Rows) > 0
+		for _, row := range item.Rows {
+			object, err := c.rowResult(row)
+			if err != nil {
+				passed = false
+				continue
+			}
+			switch object["terminal_state"] {
+			case "passed":
+			case "failed", "infrastructure_failed":
+				passed, attributed = false, true
+			default:
+				passed = false
+			}
+		}
+		if passed {
+			proven = append(proven, item)
+		}
+	}
+	if !attributed {
+		return nil
+	}
+	return proven
 }
 
 func (c *nativeCache) storeItem(ctx context.Context, u unit, f cacheFact, item cacheItem) error {

@@ -130,9 +130,10 @@ export function usePartyModeFocus({
       else buttons.current.delete(mode);
     };
   /** Record that a focused mode was activated, before its submission. */
-  const activate = (mode: PartyMode, source: HTMLButtonElement) => {
+  const activate = (mode: PartyMode) => {
     cancel();
-    if (concealed || document.activeElement !== source) return;
+    const source = buttons.current.get(mode);
+    if (!source || concealed || document.activeElement !== source) return;
     const listeners = new AbortController();
     const options = { capture: true, signal: listeners.signal };
     document.addEventListener(
@@ -146,9 +147,12 @@ export function usePartyModeFocus({
     document.addEventListener("keydown", cancel, options);
     pending.current = { mode, source, context, listeners };
   };
+  /** Focus the mode's mounted button now, as before closing its own child. */
+  const focus = (mode: PartyMode) =>
+    buttons.current.get(mode)?.focus({ preventScroll: true });
   /** Focus the mode, or its nearest surviving neighbour, after the next commit. */
   const restore = (mode: PartyMode) => {
     restoring.current = mode;
   };
-  return { buttonRef, activate, restore };
+  return { buttonRef, activate, focus, restore };
 }

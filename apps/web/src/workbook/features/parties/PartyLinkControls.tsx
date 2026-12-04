@@ -10,6 +10,7 @@ import { WorkbookRecordCandidatePicker } from "../../components/WorkbookRecordCa
 import { workbookReferenceIdentityStyle } from "../../components/workbookFormStyles";
 import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
 import { WorkbookInspectorActionButton } from "../../inspector/presentation/WorkbookInspectorActions";
+import { WorkbookInspectorConfirmation } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { extractEmailFromPartyText } from "../../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { buildGenericCreateRequest } from "../generic/genericCreateRequestBuilder";
@@ -71,6 +72,7 @@ export function PartyLinkControls({
   const formId = useId();
   const candidates = usePartyCandidates(reader, scopeKey, candidateRevision);
   const form = useRef<HTMLFormElement>(null);
+  const [confirmingClearBoth, setConfirmingClearBoth] = useState(false);
   const [selection, setSelection] = useState({
     recordId: "",
     revision: candidateRevision,
@@ -112,6 +114,12 @@ export function PartyLinkControls({
     modeFocus.restore("create_from_text");
     setCreating(false);
   };
+  // The trigger stays mounted beside its confirmation, so focus returns to
+  // it before the confirmation closes.
+  const closeClearBoth = () => {
+    modeFocus.focus("clear_both");
+    setConfirmingClearBoth(false);
+  };
   const [draft, setDraft] = useState(() => partyCreateDraft(text));
   const [includeEmail, setIncludeEmail] = useState(false);
   const proposal = extractEmailFromPartyText(text);
@@ -126,7 +134,7 @@ export function PartyLinkControls({
   const button = (
     mode: PartyMode,
     unavailable: boolean,
-    action: (source: HTMLButtonElement) => void,
+    action: () => void,
   ) => {
     if (!offered.includes(mode)) return null;
     const [id, label] = modeControls[mode];
@@ -136,17 +144,16 @@ export function PartyLinkControls({
         ref={modeFocus.buttonRef(mode)}
         data-testid={coordinationWorkflowTestId(id)}
         disabled={disabled || unavailable}
-        onClick={(event) => action(event.currentTarget)}
+        onClick={action}
       >
         {label}
       </WorkbookInspectorActionButton>
     );
   };
-  const clear = (mode: PartyMode, action: PartyAction) =>
-    button(mode, false, (source) => {
-      modeFocus.activate(mode, source);
-      onPatch(action);
-    });
+  const clear = (mode: PartyMode, action: PartyAction) => {
+    modeFocus.activate(mode);
+    onPatch(action);
+  };
   const field = (key: string) => {
     const entry = contract.fieldMap[key];
     if (!entry?.createWritable) return null;
@@ -389,9 +396,28 @@ export function PartyLinkControls({
           target === reference,
         () => onPatch("link", target),
       )}
-      {clear("clear_link", "clear_link")}
-      {clear("clear_text", "clear_text")}
-      {clear("clear_both", "clear_both")}
+      {button("clear_link", false, () => clear("clear_link", "clear_link"))}
+      {button("clear_text", false, () => clear("clear_text", "clear_text"))}
+      {button("clear_both", false, () => setConfirmingClearBoth(true))}
+      {confirmingClearBoth && offered.includes("clear_both") ? (
+        // Core 04 AC-623: only this mode asks first; the other four stay
+        // one-step. A saved row version remounts these controls and drops
+        // an open confirmation, so it never confirms values it did not show.
+        <WorkbookInspectorConfirmation
+          operation="Clear both"
+          subject={`${pair.label} Party source wording and link`}
+          destructive
+          confirmLabel="Confirm clear both"
+          confirmDisabled={disabled}
+          cancelTestId={coordinationWorkflowTestId("party-clear-both-cancel")}
+          confirmTestId={coordinationWorkflowTestId("party-clear-both-confirm")}
+          onCancel={closeClearBoth}
+          onConfirm={() => {
+            closeClearBoth();
+            clear("clear_both", "clear_both");
+          }}
+        />
+      ) : null}
     </section>
   );
 }

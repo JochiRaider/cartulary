@@ -1,6 +1,7 @@
 package harnessplan
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -169,6 +170,47 @@ func TestPlannerCompilation(t *testing.T) {
 		for _, kind := range []string{"go", "operation", "vitest"} {
 			if kinds[kind] == 0 {
 				t.Errorf("no %s unit runs a command, so the case proves nothing about them", kind)
+			}
+		}
+	})
+
+	t.Run("a race operation runs with cgo and every other pinned variable", func(t *testing.T) {
+		// An operation whose command is a Go race build runs under the race
+		// environment, as a race Go unit does; any other operation keeps cgo
+		// off (Section 3.3).
+		var race []string
+		for id, operation := range inputs.Owner.Operations {
+			var execution struct {
+				Command []string `json:"command"`
+			}
+			if err := json.Unmarshal(operation.Execution, &execution); err != nil {
+				t.Fatal(id, err)
+			}
+			if len(execution.Command) > 1 && execution.Command[0] == "$(GO)" && slices.Contains(execution.Command, "-race") {
+				race = append(race, id)
+			}
+		}
+		if len(race) == 0 {
+			t.Fatal("no operation runs a Go race build, so the case proves nothing")
+		}
+		slices.Sort(race)
+		ordinary := "harness.go_vulncheck"
+		graph, err := Compile(inputs, Selection{Targets: append(slices.Clone(race), ordinary)}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range append(slices.Clone(race), ordinary) {
+			unit, ok := graph.Units["operation:"+id]
+			if !ok {
+				t.Fatalf("operation %s was not compiled", id)
+			}
+			for name, want := range options.GoEnvironment {
+				if name == "CGO_ENABLED" && id != ordinary {
+					want = "1"
+				}
+				if got, set := unit.Command.Environment[name]; !set || got != want {
+					t.Errorf("%s starts with %s=%q (set: %v), want %q", unit.ID, name, got, set, want)
+				}
 			}
 		}
 	})

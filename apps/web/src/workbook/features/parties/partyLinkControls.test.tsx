@@ -10,6 +10,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -240,9 +241,15 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
     screen.getByRole("button", { name: "Clear party text" }),
   );
 
-  // With every value cleared and no staged Party, focus reaches the filter.
+  // Confirm returns focus to Clear both before it clears; with every value
+  // cleared and no staged Party, focus then reaches the filter.
   await user.click(screen.getByRole("button", { name: "Clear both" }));
+  expect(patch).toHaveBeenLastCalledWith("clear_link");
+  await user.click(screen.getByRole("button", { name: "Confirm clear both" }));
   expect(patch).toHaveBeenLastCalledWith("clear_both");
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Clear both" }),
+  );
   view.rerender(
     <ModeFocusHarness text="" reference="" version={3} onPatch={patch} />,
   );
@@ -300,6 +307,91 @@ it("Party mode removed by its own clear hands focus to the nearest surviving mod
     <ModeFocusHarness text="" reference="" version={8} onPatch={patch} />,
   );
   expect(document.activeElement).toBe(document.body);
+});
+// Core 04 AC-623: `Clear both` requires explicit confirmation; the other
+// modes stay one-step.
+it("Party Clear both asks for confirmation, Cancel restores its trigger, and Confirm sends one clear of both fields", async () => {
+  const user = userEvent.setup();
+  for (const pair of partyPairs) {
+    const patch = vi.fn();
+    const row = {
+      record_id: "source",
+      row_version: 1,
+      cells: {
+        [pair.textFieldKey]: { value: "Original source wording" },
+        [pair.refFieldKey]: { value: "party-id" },
+      },
+    };
+    const controls = (disabled: boolean) => (
+      <PartyLinkControls
+        pair={pair}
+        row={row}
+        reader={reader}
+        scopeKey="source"
+        disabled={disabled}
+        onCreate={vi.fn()}
+        onPatch={patch}
+      />
+    );
+    const view = render(controls(false));
+    await waitFor(() =>
+      expect(screen.getByText("No eligible Parties found.")).toBeTruthy(),
+    );
+    const trigger = screen.getByRole("button", { name: "Clear both" });
+    const confirmation = () =>
+      screen.getByRole("alertdialog", { name: "Clear both confirmation" });
+
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(patch).not.toHaveBeenCalled();
+    expect(confirmation().querySelector("p")?.textContent).toBe(
+      `Clear both ${pair.label} Party source wording and link?`,
+    );
+    const cancel = within(confirmation()).getByRole("button", {
+      name: "Cancel",
+    });
+    expect(document.activeElement).toBe(cancel);
+    await user.click(cancel);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(patch).not.toHaveBeenCalled();
+
+    await user.click(trigger);
+    view.rerender(controls(true));
+    expect(
+      within(confirmation()).getByRole("button", {
+        name: "Confirm clear both",
+      }),
+    ).toHaveProperty("disabled", true);
+    expect(
+      within(confirmation()).getByRole("button", { name: "Cancel" }),
+    ).toHaveProperty("disabled", false);
+    view.rerender(controls(false));
+    const confirm = within(confirmation()).getByRole("button", {
+      name: "Confirm clear both",
+    });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(patch.mock.calls).toEqual([["clear_both"]]);
+    expect(partyChanges(pair, "clear_both")).toEqual([
+      { field_key: pair.textFieldKey, value: null },
+      { field_key: pair.refFieldKey, value: null },
+    ]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    patch.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Clear party link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear party text" }));
+    expect(patch.mock.calls).toEqual([["clear_link"], ["clear_text"]]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    view.unmount();
+  }
 });
 it("Party creation requires deliberate kind and opt-in editable email with optional details", async () => {
   const pair = partyPairs[0],

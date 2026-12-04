@@ -2,6 +2,7 @@ package harnessplan
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -464,6 +465,13 @@ func (c *compiler) operation(id string, stack []string) (string, error) {
 	if cluster != "" {
 		unit.Command.Environment[clusterKeyEnvironment] = cluster
 	}
+	race, err := raceBuild(operation.Execution)
+	if err != nil {
+		return "", fmt.Errorf("%w: operation %s execution: %v", ErrInput, id, err)
+	}
+	if race {
+		maps.Copy(unit.Command.Environment, c.goEnvironment(true))
+	}
 	if c.selected[id] {
 		for name, value := range c.forwarded {
 			unit.Command.Environment[name] = value
@@ -863,6 +871,18 @@ func (c *compiler) runnerUnit(id string, stack []string) (string, error) {
 	c.lock(unit, contract.ResourceProfileID)
 	c.units[id] = unit
 	return id, nil
+}
+
+// raceBuild reports whether an operation's command is a Go race build. Its
+// unit runs under the race environment, as a race Go unit does: the race
+// detector needs cgo, and the unit's pinned environment would turn it off.
+func raceBuild(raw json.RawMessage) (bool, error) {
+	var execution operationExecution
+	if err := json.Unmarshal(raw, &execution); err != nil {
+		return false, err
+	}
+	command := execution.Command
+	return len(command) > 1 && command[0] == "$(GO)" && slices.Contains(command[1:], "-race"), nil
 }
 
 // goEnvironment is the pinned Go environment every Go unit runs under, the

@@ -35,5 +35,6 @@ drafts, receipts and session metadata survive.
 
 Use `make task-guide OWNER=web.workbook` for current unit
 routing and the `module.workbook` guide for responsive keyboard/accessibility
-coverage. The [controlling handoff](../../../../../docs/handoffs/ui-ux/workbook-workbench-visual-refresh.md)
-records scoped execution evidence; it is not an executable input.
+coverage. The archived `workbook-workbench-visual-refresh.md` handoff in
+[ui-ux-arch.tar](../../../../../docs/archive/ui-ux-arch.tar) records scoped
+execution evidence; it is not an executable input.

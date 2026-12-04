@@ -214,7 +214,7 @@ func (e *graphEngine) work(u unit, c cacheResult, granted *hostLease) {
 		}
 	}
 	if recordable(r) && !r.RetainedFixture && e.ports.Cache != nil {
-		err = e.workerPhase(u, "cache_publish", func() error { return e.ports.Cache.Store(e.ctx, u) })
+		err = e.workerPhase(u, "cache_publish", func() error { return e.ports.Cache.Store(e.ctx, u, r.Status == "passed") })
 		if err != nil {
 			setFailure(failed("artifact", "artifact_error"))
 		}
@@ -237,6 +237,12 @@ func fixtureFailureLine(u unit, err error) []byte {
 // item's key asserts that its result does not depend on the unit's other
 // items, so a sibling row's failure leaves it standing; the cache records
 // only the items whose rows all passed, and proves each item's closure first.
+//
+// A failure's class does not show that rows caused it: any process exit the
+// harness cannot otherwise classify is an assertion failure. So the cache,
+// told the unit did not pass, checks its rows itself (nativeCache.Store): a
+// row-less item, such as an operation, is the unit, and records only when
+// the unit passed.
 func recordable(r unitResult) bool {
 	if r.Status == "passed" {
 		return true

@@ -172,6 +172,7 @@ export function WorkbookInspectorNoticeView({
 export function WorkbookInspectorConfirmation({
   cancelLabel = "Cancel",
   cancelTestId,
+  confirmDisabled = false,
   confirmLabel,
   confirmTestId,
   destructive = false,
@@ -184,6 +185,9 @@ export function WorkbookInspectorConfirmation({
 }: {
   readonly cancelLabel?: string | undefined;
   readonly cancelTestId?: string | undefined;
+  // Disables only the confirming action; Cancel stays available so focus
+  // never leaves an open confirmation.
+  readonly confirmDisabled?: boolean | undefined;
   readonly confirmLabel: string;
   readonly confirmTestId?: string | undefined;
   readonly destructive?: boolean | undefined;
@@ -228,6 +232,7 @@ export function WorkbookInspectorConfirmation({
         </WorkbookInspectorActionButton>
         <WorkbookInspectorActionButton
           data-testid={confirmTestId}
+          disabled={confirmDisabled}
           tone={destructive ? "destructive" : "primary"}
           onClick={onConfirm}
         >

@@ -497,6 +497,7 @@ type testCache struct {
 	replay   func(unit) error
 	mu       sync.Mutex
 	stored   []string
+	passed   map[string]bool
 	replayed []string
 	hits     map[string]bool
 }
@@ -519,10 +520,14 @@ func (c *testCache) Replay(_ context.Context, u unit) error {
 	}
 	return nil
 }
-func (c *testCache) Store(_ context.Context, u unit) error {
+func (c *testCache) Store(_ context.Context, u unit, passed bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stored = append(c.stored, u.ID)
+	if c.passed == nil {
+		c.passed = map[string]bool{}
+	}
+	c.passed[u.ID] = passed
 	return nil
 }
 
@@ -1060,7 +1065,8 @@ func testConsumerTerminalTransitions(t *testing.T) {
 // through its own rows' results is recorded, so its passed items replay in
 // the next run; a unit whose failure is its own, or that was cancelled or
 // timed out, records nothing, on the direct path and on the path that waits
-// for a retained fixture's cleanup.
+// for a retained fixture's cleanup. Both paths tell the cache whether the
+// unit passed, since a failed unit records only what its rows prove.
 func TestRuntimeFailedUnitRecording(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -1097,6 +1103,9 @@ func TestRuntimeFailedUnitRecording(t *testing.T) {
 				boundedGraph(t, enginePlan(u), ports)
 				if stored := slices.Equal(cache.stored, []string{"a"}); stored != c.records {
 					t.Fatalf("stored %v, want recorded %v", cache.stored, c.records)
+				}
+				if passed := c.result.Status == "passed"; c.records && cache.passed["a"] != passed {
+					t.Fatalf("the cache was told passed=%v, want %v", cache.passed["a"], passed)
 				}
 			})
 		}

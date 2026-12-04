@@ -86,7 +86,17 @@ type graphCache interface {
 	Lookup(context.Context, unit) (cacheResult, error)
 	// Replay publishes the valid items of a unit that runs the rest.
 	Replay(context.Context, unit) error
-	Store(context.Context, unit) error
+	// Store records the items a recordable unit ran (G126). passed says
+	// whether the unit passed: one that did not records only the items its
+	// own rows prove passed.
+	Store(ctx context.Context, u unit, passed bool) error
+}
+
+// deferredRecord is a recordable unit that kept its fixture, with whether
+// it passed, until the run's cleanup lets it record.
+type deferredRecord struct {
+	unit   unit
+	passed bool
 }
 type fixtureRequest struct {
 	PostgresIsolation                   string
@@ -327,7 +337,9 @@ type graphEngine struct {
 	phase             string
 	err               error
 	stopAdmission     bool
-	deferredCache     []unit
+	// deferredCache holds the units whose records wait for the run's
+	// cleanup because they kept a fixture for diagnosis.
+	deferredCache []deferredRecord
 	// leases are host leases granted at admission; denied holds each ready
 	// unit's deficits at its last evaluation against the host ledger.
 	leases map[string]*hostLease
@@ -1348,7 +1360,7 @@ func (e *graphEngine) complete(m engineMessage) {
 	e.result.Units[m.ID] = r
 	e.consumerTerminal(m.ID, r.Status)
 	if r.RetainedFixture && recordable(r) {
-		e.deferredCache = append(e.deferredCache, u)
+		e.deferredCache = append(e.deferredCache, deferredRecord{unit: u, passed: r.Status == "passed"})
 	}
 	event := "completed"
 	if r.Status != "passed" {
@@ -1449,8 +1461,8 @@ func (e *graphEngine) finish() {
 		cleanupFailed = cleanupFailed || r.Outcome != "completed"
 	}
 	if !cleanupFailed && e.err == nil && e.ports.Cache != nil {
-		for _, u := range e.deferredCache {
-			if err := e.ports.Cache.Store(ctx, u); err != nil {
+		for _, d := range e.deferredCache {
+			if err := e.ports.Cache.Store(ctx, d.unit, d.passed); err != nil {
 				f := failed("artifact", "artifact_error")
 				f.Lifecycle = "cleanup_finalizers"
 				finalizationFailures = append(finalizationFailures, f)

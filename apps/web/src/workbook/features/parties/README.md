@@ -51,3 +51,10 @@ first enabled candidate or loaded-Party filter. The panel holds that intention
 across the remount each row revision causes, and it waits while the controls
 are transiently unavailable; newer interaction or a different record, pair or
 authority context discards it.
+
+`Clear both` is the one mode that asks first: it opens the shared inline
+confirmation below its trigger with focus on Cancel. Cancel or Escape sends
+nothing and returns focus to `Clear both`; Confirm returns focus there, sends
+one patch clearing the pair's two fields and is disabled while the controls
+are. A saved row version remounts the controls and drops an open
+confirmation. The other four modes stay one-step.
