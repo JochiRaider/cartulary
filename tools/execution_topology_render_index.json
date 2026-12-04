@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:4d6ee9cfdbcc052808fe146335555f53984f73596d35e23cee239bfcfdcc42e5",
+  "input_digest": "sha256:907d56d3553705c4ab4cabb81d26972fa1fb48911e4688b97e688c5c51d1481f",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1367,7 +1367,7 @@
     {
       "path": "tools/postgres_fixture_policy_registry.json",
       "role": "postgres_fixture_policy_registry",
-      "hash": "sha256:792f37b3db408a442c887ba004e926ab1103249e797b90dc0727405d77bcd762"
+      "hash": "sha256:ce38e3e54485d0bf2fa8d451b9c75e5a7a130bb2afa69e1bcf5bca251f0369fb"
     },
     {
       "path": "tools/scheduler_resource_registry.json",
@@ -1377,7 +1377,7 @@
     {
       "path": "tools/task_surface_owner.json",
       "role": "task_surface_owner",
-      "hash": "sha256:5345875790de4990c1064084c0f2228d715ff70288abcc234c79cdd4a56760e6"
+      "hash": "sha256:cfd5807be61faa91d41c6b5911e94f75437f791a98f934993199552c586ef14f"
     },
     {
       "path": "tools/test_catalog_owner.json",
@@ -1407,7 +1407,7 @@
     {
       "path": "tools/test_families/harness.command_surface.json",
       "role": "test_family_manifest",
-      "hash": "sha256:417e6e632487f606a4a6fcbd3c455f6be2e11e105f2e54cc39f307aff4a9adca"
+      "hash": "sha256:0f81a57dbff4d4c888e64a05b267a232cdf22ccc3e0c74258808869280d813ae"
     },
     {
       "path": "tools/test_families/harness.evidence_accounting.json",
@@ -1512,7 +1512,7 @@
     {
       "path": "tools/test_families/module.networkflow.json",
       "role": "test_family_manifest",
-      "hash": "sha256:b0f5fe9a5155122fcc4021306fed963429f2373e5bd5562f147d5ced60441470"
+      "hash": "sha256:ae8b4db891fea334ac867e30fa40d6319108202f37476e7fb2297f3fa8f4f059"
     },
     {
       "path": "tools/test_families/module.parties.json",
@@ -1733,9 +1733,9 @@
   "outputs": {
     "tools/browser_e2e_batch_manifest.json": "sha256:e4ab85ceb19952c4ac354c4c1efa028753ab6b84aa53d68de41fc1b2bcbb98c6",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
-    "tools/task_surface_manifest.json": "sha256:bd60c3e02167d47a95b49213df3a6a75dd427062a8190656897bf39aec50640f",
-    "tools/task_surface.generated.mk": "sha256:2b5c9f0f5d6af4f92bed29e4bec6c793ef8323a65dbfd08757a96360bc9ee356",
-    "tools/task_surface.help-all.generated.json": "sha256:819e7c0516d4adf8ccc3b3d4d5a1dadae01fc072d32bfd191deb05f944d189b0",
+    "tools/task_surface_manifest.json": "sha256:d381e33dbd4b73aeb618b15695bc96045f6dd323a77abf9bed14625036e9cf9d",
+    "tools/task_surface.generated.mk": "sha256:4fe07ea1438e4a3b3e2fcdbefd01c8f3f1f9922e855f57978cd98d8c22a225c0",
+    "tools/task_surface.help-all.generated.json": "sha256:262767378b9349f33ec8c09e16d72b252c830f189bd4cc85947464be81f7f4ac",
     "tools/task_surface.help.generated.json": "sha256:7b68e805ca40f6b84cb0841d0b5f7a172e421b6c2fb37fae33f9a1b0b15c69b2",
     "tools/task_surface.runtime.generated.mk": "sha256:7050b46a740f4cbada8baf1d17808edda974bcc29b6ac21ea8b3d6f806b0876c"
   }

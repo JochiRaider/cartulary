@@ -23,38 +23,10 @@ func (s *store) QueryRowsPage(ctx context.Context, incidentID uuid.UUID, tableID
 	if len(tableIDs) == 0 || limit < 1 {
 		return []flowRow{}, false, nil
 	}
-	args := []any{incidentID, tableIDs}
-	where := []sqlshape.Fragment{sqlshape.Literal("incident_id = $1"), sqlshape.Literal("network_flow_table_id = ANY($2::text[])")}
-	for _, filter := range filters {
-		clause, err := appendRowFilterSQL(filter, &args)
-		if err != nil {
-			return nil, false, err
-		}
-		where = append(where, clause)
+	query, args, err := rowsPageStatement(incidentID, tableIDs, filters, sortSpecs, position, limit)
+	if err != nil {
+		return nil, false, err
 	}
-	effective := effectiveSort(sortSpecs)
-	if position != nil {
-		clause, err := appendRowKeysetSQL(effective, *position, &args)
-		if err != nil {
-			return nil, false, err
-		}
-		where = append(where, clause)
-	}
-	order := make([]sqlshape.Fragment, 0, len(effective)+2)
-	for _, spec := range effective {
-		expression, ok := rowSQLExpression(spec.FieldKey)
-		if !ok {
-			return nil, false, fmt.Errorf("unsupported Network Flow sort field %q", spec.FieldKey)
-		}
-		direction := sqlshape.Literal("ASC")
-		if spec.Direction == "desc" {
-			direction = sqlshape.Literal("DESC")
-		}
-		order = append(order, sqlshape.Format("%s %s NULLS LAST", expression, direction))
-	}
-	order = append(order, sqlshape.Literal(`network_flow_table_id COLLATE "C" ASC`), sqlshape.Literal(`network_flow_row_id COLLATE "C" ASC`))
-	args = append(args, limit+1)
-	query := sqlshape.Format(`SELECT %s FROM network_flow_rows WHERE %s ORDER BY %s LIMIT %s`, sqlshape.Literal(flowRowColumnList()), sqlshape.Join(where, sqlshape.Literal("AND")), sqlshape.Join(order, sqlshape.Literal(",")), sqlshape.Parameter(len(args)))
 	rows, err := s.pool.Query(ctx, sqlshape.Text(query), args...)
 	if err != nil {
 		return nil, false, fmt.Errorf("query Network Flow row page: %w", err)
@@ -80,6 +52,45 @@ func (s *store) QueryRowsPage(ctx context.Context, incidentID uuid.UUID, tableID
 		return nil, false, err
 	}
 	return result, hasMore, nil
+}
+
+// rowsPageStatement builds the rows-page statement and its arguments: the
+// selected tables, the filters, the effective sort with its keyset position,
+// and one row beyond the limit to detect a further page.
+func rowsPageStatement(incidentID uuid.UUID, tableIDs []string, filters []queryFilter, sortSpecs []sortSpec, position *rowCursorPosition, limit int) (sqlshape.Fragment, []any, error) {
+	args := []any{incidentID, tableIDs}
+	where := []sqlshape.Fragment{sqlshape.Literal("incident_id = $1"), sqlshape.Literal("network_flow_table_id = ANY($2::text[])")}
+	for _, filter := range filters {
+		clause, err := appendRowFilterSQL(filter, &args)
+		if err != nil {
+			return sqlshape.Fragment{}, nil, err
+		}
+		where = append(where, clause)
+	}
+	effective := effectiveSort(sortSpecs)
+	if position != nil {
+		clause, err := appendRowKeysetSQL(effective, *position, &args)
+		if err != nil {
+			return sqlshape.Fragment{}, nil, err
+		}
+		where = append(where, clause)
+	}
+	order := make([]sqlshape.Fragment, 0, len(effective)+2)
+	for _, spec := range effective {
+		expression, ok := rowSQLExpression(spec.FieldKey)
+		if !ok {
+			return sqlshape.Fragment{}, nil, fmt.Errorf("unsupported Network Flow sort field %q", spec.FieldKey)
+		}
+		direction := sqlshape.Literal("ASC")
+		if spec.Direction == "desc" {
+			direction = sqlshape.Literal("DESC")
+		}
+		order = append(order, sqlshape.Format("%s %s NULLS LAST", expression, direction))
+	}
+	order = append(order, sqlshape.Literal(`network_flow_table_id COLLATE "C" ASC`), sqlshape.Literal(`network_flow_row_id COLLATE "C" ASC`))
+	args = append(args, limit+1)
+	query := sqlshape.Format(`SELECT %s FROM network_flow_rows WHERE %s ORDER BY %s LIMIT %s`, sqlshape.Literal(flowRowColumnList()), sqlshape.Join(where, sqlshape.Literal("AND")), sqlshape.Join(order, sqlshape.Literal(",")), sqlshape.Parameter(len(args)))
+	return query, args, nil
 }
 
 func appendRowKeysetSQL(effective []sortSpec, position rowCursorPosition, args *[]any) (sqlshape.Fragment, error) {

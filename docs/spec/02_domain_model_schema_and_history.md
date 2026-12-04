@@ -9,12 +9,12 @@ Cartulary MUST separate:
 - incident data from optional reference packs and derived overlays,
 - authoritative source state from denormalized workbook projections.
 Profiles: base, reference_pack
-Verified by: AC-231, AC-234
+Verified by: profile gate
 
 **REQ-02-002**
 The domain model MUST preserve low-friction rough capture while enabling progressive normalization, typed relationships, revision history, rollback, and export derivation.
 Profiles: base
-Verified by: AC-231
+Verified by: profile gate
 
 ## 2. Core record types
 
@@ -45,7 +45,7 @@ The base profile MUST support the following core objects:
 - **User workbook preferences**: incident-scoped per-user startup surface preference.
 - **Incident workbook preferences**: incident-wide fallback startup surface preference.
 Profiles: base, reference_pack
-Verified by: AC-231, AC-234, AC-277
+Verified by: AC-277
 
 **REQ-02-258**
 Inspector configuration is view-schema metadata. It is not incident source state, not a first-class incident record, not an artifact subtype, not a saved view, not a workflow record, and not an inspector-state record family. Inspector actions MUST read, create, update, delete, restore, roll back, merge, supersede, resolve, dismiss, attach, detach, link, or pivot only through existing Core-owned record families, typed links, evidence records, entity mentions, indicator observations, task requests, decisions, parties, artifacts, history, and route contracts. The base profile MUST NOT introduce a generalized workflow engine, hidden sub-workspace, record-specific ACL system, or mandatory forms-first capture path to support inspector behavior. Core 01 §7.4 owns emitted feature-group registry content; this section owns only the source-state boundary and no-new-record-family rule.
@@ -67,7 +67,7 @@ Verified by: AC-624
 **REQ-02-004**
 Every user-visible first-class record MUST own one record-envelope row.
 Profiles: base
-Verified by: AC-231
+Verified by: profile gate
 
 **REQ-02-005**
 The record envelope MUST include, at minimum:
@@ -80,7 +80,7 @@ The record envelope MUST include, at minimum:
 - current `row_version`,
 - soft-delete state.
 Profiles: base
-Verified by: AC-231
+Verified by: profile gate
 
 **REQ-02-006**
 The base record types MUST include, at minimum:
@@ -96,7 +96,7 @@ The base record types MUST include, at minimum:
 - `evidence`,
 - `assessment`.
 Profiles: base
-Verified by: AC-231, AC-277
+Verified by: AC-277
 
 **REQ-02-262**
 The current-profile first-class record-type registry is closed to exactly
@@ -110,17 +110,17 @@ subtype-presence contribution, and conformance evidence in the same adoption.
 Implementation packaging, a database row, a projection, or an unadopted
 provider MUST NOT widen the registry.
 Profiles: base, incident_portability
-Verified by: AC-509, AC-513, AC-514
+Verified by: AC-509..AC-510, AC-513..AC-514
 
 **REQ-02-007**
 Internal users, auth-provider identities, sessions, incident memberships, local-account credential lifecycle state, and first-deployment-admin bootstrap-completion state are authoritative normalized administrative state but are not user-visible first-class incident records. They MUST NOT consume `record_id` values, MUST NOT be modeled as generic record-envelope rows, MUST NOT be the target of workbook row-mutation routes.
 Profiles: base
-Verified by: AC-231
+Verified by: AC-343, AC-346
 
 **REQ-02-008**
 User-account, incident-membership, and successful first-deployment-admin bootstrap mutations MUST remain auditable, but they MUST use a dedicated deployment-local administrative audit substrate rather than incident `change_set` or `record_revisions` rows.
 Profiles: base
-Verified by: AC-231
+Verified by: AC-343, AC-346
 
 ## 4. Normalized versus flexible data
 
@@ -143,7 +143,7 @@ The following data classes MUST remain normalized structured state:
 - promoted operational fields on incident, host, identity, party, task-request, indicator, and evidence surfaces as defined in §4.4, §4.5, and §19,
 - snapshot descriptors, canonical export-model metadata, versioned template-contract metadata, versioned redaction-profile metadata, redaction manifests, and artifact release records when the Snapshot and Reporting Extension Profile is implemented.
 Profiles: base, snapshot_reporting, reference_pack
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-231, AC-233, AC-234, AC-277
+Verified by: AC-097..AC-101, AC-277
 
 ### 4.2 Flexible data
 
@@ -174,14 +174,14 @@ JSONB MUST NOT be the authoritative storage for:
 - saved-view identity, scope, ownership, or startup/default surface selection,
 - any field that requires reliable filtering or indexing at operational scale.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-231
+Verified by: AC-097..AC-101, AC-360
 
 Saved-view `query_json` MAY remain in JSONB only when it stores the canonical persisted user query state defined by Core 01 §3.3.5.2 rather than the route's applied effective sort. Persisted `query_json` MUST use only top-level members `sort`, `filters`, and optional `group_by`; `sort` and `filters` MUST always be arrays and MUST use `[]` as the only canonical stored representation of no user override or no filters; inactive grouping omits `group_by`; `group_by` MUST NOT be stored as JSON `null`; and `record_id` and `row_version` MUST NOT appear anywhere in `query_json`. Persisted `query_json.sort` stores only the normalized user sort override list; comparator policy, sortable-field eligibility, applied default-tail expansion, and response-side `meta.query` semantics remain owned by Core 01. Saved-view `layout_json` MAY remain in JSONB only when it stores the canonical `cartulary.layout.v2` object defined by Core 01 §3.3.5.2. Persisted `layout_json` MUST NOT remain `{}` after a conformant write. Breaking changes to shared-layout semantics require a new `layout_schema_id` rather than silent reinterpretation of persisted v1 keys. Neither `query_json` nor `layout_json` MAY be the authoritative source for saved-view identity, scope, ownership, authorization, or startup/default surface selection.
 
 **REQ-02-011**
 Multi-valued relationships MUST NOT remain only in `custom_attrs` or other JSONB fields. They MUST use typed link rows or dedicated child tables. Scalar convenience projections MAY exist, but they MUST NOT be the authoritative relationship store.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-231
+Verified by: AC-097..AC-101
 
 ### 4.4 Promotion rule for recurrent incident-specific fields
 
@@ -191,21 +191,21 @@ A field MUST be promoted from `custom_attrs` or other JSONB storage to first-cla
 - the field recurs across independent SoD-style incident workbooks or equivalent real-world incident trackers,
 - analysts need the field for deterministic sort, filter, join, lifecycle tracking, dedupe, queueing, or reporting.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-231
+Verified by: AC-097..AC-101
 
 A field SHOULD remain flexible when it is low-frequency, framework-specific, integration-specific, presentation-only, or better modeled as a typed link or child record.
 
 **REQ-02-013**
 A promoted field MUST be available as named structured state on the authoritative record model or on a deterministic projection derived from authoritative structured inputs. It MUST NOT require JSON parsing of `custom_attrs`, scans of raw note text, or scans of raw evidence text on the hot path.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-231
+Verified by: AC-097..AC-101
 
 ### 4.5 Current-profile promoted field sets
 
 **REQ-02-014**
 The current profile closes the incident-specific custom-metadata question with the following minimum promoted field sets. An implementation MAY add more structured fields. It MUST NOT demote these fields into JSONB-only storage.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231
+Verified by: AC-097..AC-101, AC-211..AC-214
 
 **REQ-02-015**
 The incident record MUST expose, as structured state:
@@ -216,12 +216,12 @@ The incident record MUST expose, as structured state:
 - `current_phase`,
 - `primary_external_case_ref`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231
+Verified by: AC-097..AC-101, AC-211..AC-214
 
 **REQ-02-016**
 An incident MUST also persist a first-class `incident_key`. The deployment MUST enforce deployment-wide uniqueness on the canonical `incident_key` form produced by trimming leading and trailing Unicode whitespace and applying Unicode NFC normalization. The implementation MAY store that canonical form explicitly or derive it through an equivalent deterministic uniqueness mechanism.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231
+Verified by: AC-097..AC-101, AC-211..AC-214
 
 Core 01 §3.3.5.3 owns the public incident resource, create contract, metadata patch contract, writable-string bindings, and omitted-versus-`null` behavior. That contract also fixes `title`, `status`, attribution fields, timestamps, `incident_version`, and `closed_at` as first-class incident state. This section owns only the persistence minimum that these incident metadata fields remain structured state rather than JSON-only payload.
 
@@ -238,7 +238,7 @@ The `task_request` model MUST expose, as structured state:
 - optional `completed_at`,
 - optional `external_ticket_ref`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231, AC-278, AC-318
+Verified by: AC-097..AC-101, AC-211..AC-214, AC-278, AC-318
 
 **REQ-02-018**
 The current `host` record type is the structured home for recurrent asset-scoping fields. A host record MUST expose, as structured state:
@@ -249,7 +249,7 @@ The current `host` record type is the structured home for recurrent asset-scopin
 - `criticality`,
 - `containment_status`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231
+Verified by: AC-097..AC-101, AC-211..AC-214
 
 **REQ-02-019**
 An `identity` record MUST expose, as structured state:
@@ -258,7 +258,7 @@ An `identity` record MUST expose, as structured state:
 - `mfa_state`,
 - `reset_status`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231
+Verified by: AC-097..AC-101, AC-211..AC-214
 
 **REQ-02-020**
 The canonical indicator model and indicator system-view contract MUST expose, as structured state:
@@ -269,7 +269,7 @@ The canonical indicator model and indicator system-view contract MUST expose, as
 - optional `hash_algorithm`,
 - optional `hash_value`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231
+Verified by: AC-097..AC-101, AC-211..AC-214
 
 **REQ-02-021**
 An evidence record or its deterministic joined projection from authoritative object metadata MUST expose, as structured state:
@@ -283,12 +283,12 @@ An evidence record or its deterministic joined projection from authoritative obj
 - optional `source_party_id`,
 - `source_party_text`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231, AC-278, AC-280, AC-318
+Verified by: AC-097..AC-101, AC-211..AC-214, AC-278, AC-280, AC-318
 
 **REQ-02-022**
 The current profile standardizes a standalone incident-scoped `party` record as the stable coordination-identity substrate for requester, collector, source, audience, attendee, and similar party-like references. `party_id` is the only stable base-profile party-reference shape. `user_id`, auth-provider identity, email text, or other ad hoc identifiers MUST NOT be treated as equivalent stable party references. When requester, collector, or source surfaces preserve raw or source wording, that wording MUST remain in first-class structured text fields alongside any optional `*_party_id` link. These fields MUST NOT live only in `custom_attrs`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231, AC-277, AC-278, AC-279, AC-280, AC-318
+Verified by: AC-097..AC-101, AC-211..AC-214, AC-277..AC-280, AC-318
 
 **REQ-02-023**
 If the implementation exposes structured findings, communications logs, investigative queries, or forensic keywords as dedicated surfaces or typed artifact subtypes, their defining fields MUST also be structured state rather than JSON-only payload:
@@ -298,7 +298,7 @@ If the implementation exposes structured findings, communications logs, investig
 - investigative queries: `query_id`, `platform`, `purpose`, `query_text`, `created_by_user_id`,
 - forensic keywords: `keyword_id`, `pattern`, `reason`.
 Profiles: base
-Verified by: AC-097, AC-098, AC-099, AC-100, AC-101, AC-211, AC-212, AC-213, AC-214, AC-231
+Verified by: AC-097..AC-101, AC-211..AC-214
 
 The following SHOULD remain flexible or separately modeled unless a later profile standardizes them:
 
@@ -313,7 +313,7 @@ The following SHOULD remain flexible or separately modeled unless a later profil
 **REQ-02-024**
 The implementation MUST permit rough and uncertain input.
 Profiles: base
-Verified by: AC-231, AC-406
+Verified by: AC-406
 
 At minimum:
 
@@ -326,7 +326,7 @@ At minimum:
 **REQ-02-025**
 The system MUST preserve original rough capture even after later normalization or resolution.
 Profiles: base
-Verified by: AC-231, AC-406
+Verified by: AC-406
 
 **REQ-02-025A**
 A `timeline_event` MUST persist the ten Timeline v2 visible operational fields from Core 01 §7.4.1 as structured state, not only in `custom_attrs`, source-provenance rows, JSONB extension payloads, projection-only columns, or label-derived mappings. The fields are `date_entered_text`, `analyst_text`, `mitre_stage_text`, `device_object_text`, `ip_address_text`, `activity_utc_text`, `activity_local_text`, `raw_activity_text`, `activity_synopsis_text`, and `data_source_text`. Derived MITRE, entity, indicator, tag, evidence, conversion, or link records MUST NOT overwrite these source-preserved text fields.
@@ -382,12 +382,12 @@ An unresolved mention is **not** a low-quality entity.
 **REQ-02-026**
 An `entity_mention` is an observation tied to a source record and field. A stub entity is a host or identity record with its own `record_id` and lifecycle. The implementation MUST keep these object types separate.
 Profiles: base
-Verified by: AC-019, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
+Verified by: AC-019, AC-188..AC-190, AC-221..AC-223
 
 **REQ-02-027**
 The same source-observation-versus-canonical-record separation MUST apply to indicators. An `indicator_observation` is a source-bound occurrence tied to a record and field. A canonical `indicator` is a first-class record with its own identity and lifecycle.
 Profiles: base
-Verified by: AC-019, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
+Verified by: AC-019, AC-188..AC-190, AC-221..AC-223
 
 ### 6.2 Binding modes
 
@@ -397,24 +397,24 @@ Every entity-bearing field in a view contract, import mapping, or API contract M
 - **`mention_origin`**: the field captures an observed reference within another record. The write path MUST create `entity_mentions`. It MUST NOT implicitly create host or identity records.
 - **`entity_origin`**: the field creates or updates a host or identity record directly. The write path MUST create or upsert a host or identity record. It MUST NOT synthesize `entity_mentions` unless the action is explicitly anchored to an existing mention.
 Profiles: base
-Verified by: AC-118, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
+Verified by: AC-118, AC-188..AC-190, AC-221..AC-223
 
 **REQ-02-029**
 Binding behavior MUST depend on the contract, not on the visible column header.
 Profiles: base
-Verified by: AC-118, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
+Verified by: AC-118, AC-188..AC-190, AC-221..AC-223
 
 ### 6.3 Required binding behavior by context
 
 | Context | Binding mode | Required behavior | Requirement ID | Profiles | Verified by |
 | --- | --- | --- | --- | --- | --- |
-| Timeline, Notes, and other non-entity record cells that reference hosts or identities | `mention_origin` | MUST persist a raw `entity_mention`; MUST NOT auto-create a stub entity; MAY return candidate matches | REQ-02-030 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
-| Clipboard paste into non-entity sheets | `mention_origin` | MUST create one mention per observed cell value and source row; MUST NOT coalesce repeated mentions or auto-create stubs | REQ-02-031 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
-| XLSX, CSV, or API import mapped into non-entity records | `mention_origin` | MUST preserve mentions as mentions; MUST attach import provenance; MUST NOT auto-create stubs during ingest | REQ-02-032 | base, import | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-232 |
-| Inspector action `Resolve` to existing entity | `mention_origin` | MUST resolve the selected mention to an existing entity; MUST keep the raw mention unchanged | REQ-02-033 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
-| Inspector action `Create host` or `Create identity` from a mention | `mention_origin` plus explicit create | MUST create a stub if no unique exact-match entity exists; MUST keep the mention; MUST resolve the selected mention to the created stub | REQ-02-034 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
-| Direct row creation or paste on Hosts or Identities sheets | `entity_origin` | MUST create or upsert a host or identity record; a created record MUST start in `stub` state, whether or not its identifiers are complete (REQ-02-274) | REQ-02-035 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
-| Entity-primary imports such as Systems/Hosts or Accounts/Identities mappings | `entity_origin` | MUST upsert an existing entity on a unique exact match; otherwise MUST create a stub; MUST preserve source values as provenance plus server-classified identifier state; for host or identity seed values in the exact-match classes named by REQ-02-060, that preserved state MUST participate as `exact_match_reuse`; other preserved seed values MUST be `provenance_only`; MUST NOT auto-merge pre-existing entities | REQ-02-036 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
+| Timeline, Notes, and other non-entity record cells that reference hosts or identities | `mention_origin` | MUST persist a raw `entity_mention`; MUST NOT auto-create a stub entity; MAY return candidate matches | REQ-02-030 | base | AC-019..AC-020, AC-022, AC-028..AC-029, AC-188..AC-190, AC-201, AC-221..AC-225 |
+| Clipboard paste into non-entity sheets | `mention_origin` | MUST create one mention per observed cell value and source row; MUST NOT coalesce repeated mentions or auto-create stubs | REQ-02-031 | base | AC-019..AC-020, AC-022, AC-028..AC-029, AC-188..AC-190, AC-201, AC-221..AC-225 |
+| XLSX, CSV, or API import mapped into non-entity records | `mention_origin` | MUST preserve mentions as mentions; MUST attach import provenance; MUST NOT auto-create stubs during ingest | REQ-02-032 | base, import | AC-019..AC-020, AC-022, AC-028..AC-029, AC-188..AC-190, AC-201, AC-221..AC-225, AC-393 |
+| Inspector action `Resolve` to existing entity | `mention_origin` | MUST resolve the selected mention to an existing entity; MUST keep the raw mention unchanged | REQ-02-033 | base | AC-019..AC-020, AC-022, AC-028..AC-029, AC-188..AC-190, AC-201, AC-221..AC-225 |
+| Inspector action `Create host` or `Create identity` from a mention | `mention_origin` plus explicit create | MUST create a stub if no unique exact-match entity exists; MUST keep the mention; MUST resolve the selected mention to the created stub | REQ-02-034 | base | AC-019..AC-020, AC-022, AC-028..AC-029, AC-188..AC-190, AC-201, AC-221..AC-225 |
+| Direct row creation or paste on Hosts or Identities sheets | `entity_origin` | MUST create or upsert a host or identity record; a created record MUST start in `stub` state, whether or not its identifiers are complete (REQ-02-274) | REQ-02-035 | base | AC-019..AC-020, AC-022, AC-028..AC-029, AC-188..AC-190, AC-201, AC-221..AC-225 |
+| Entity-primary imports such as Systems/Hosts or Accounts/Identities mappings | `entity_origin` | MUST upsert an existing entity on a unique exact match; otherwise MUST create a stub; MUST preserve source values as provenance plus server-classified identifier state; for host or identity seed values in the exact-match classes named by REQ-02-060, that preserved state MUST participate as `exact_match_reuse`; other preserved seed values MUST be `provenance_only`; MUST NOT auto-merge pre-existing entities | REQ-02-036 | base | AC-019..AC-020, AC-022, AC-028..AC-029, AC-188..AC-190, AC-201, AC-221..AC-225 |
 
 ### 6.4 Suggestion boundary
 
@@ -424,31 +424,31 @@ Automatic background matching MAY suggest candidates or pre-fill a resolution UI
 - an explicit `entity_origin` contract, or
 - an explicit analyst action.
 Profiles: base
-Verified by: AC-020, AC-028, AC-029, AC-231
+Verified by: AC-020, AC-028..AC-029
 
 **REQ-02-038**
 Creating a stub from one mention MUST resolve only that selected mention by default. Bulk resolution of sibling mentions MUST be a separate explicit action.
 Profiles: base
-Verified by: AC-020, AC-028, AC-029, AC-231
+Verified by: AC-020, AC-028..AC-029
 
 ### 6.5 Entity-mention lifecycle
 
 **REQ-02-039**
 `entity_mentions.resolution_status` MUST use the closed vocabulary `unresolved`, `resolved`, and `dismissed`.
 Profiles: base
-Verified by: AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-188..AC-190, AC-221..AC-225
 
 **REQ-02-040**
 - **`unresolved`**: the mention remains a source-bound observation awaiting analyst action. It participates in unresolved-mention flags and resolution queues.
 - **`resolved`**: the mention remains a source-bound observation bound to an existing entity through resolution metadata such as `resolved_record_id`. The raw mention and normalized mention text remain preserved alongside the canonical link.
 - **`dismissed`**: the mention remains preserved for provenance and history, but it is excluded from active resolution work. A dismissed mention MUST retain `raw_text`, `normalized_text`, stable row identity, source locator, and other provenance, MUST clear active resolution metadata such as `resolved_record_id`, `resolved_by_user_id`, `resolved_at`, and `resolution_method`, and MUST NOT contribute to active relationship-cell values or unresolved-mention derived flags.
 Profiles: base
-Verified by: AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-188..AC-190, AC-221..AC-225
 
 **REQ-02-041**
 Ordinary user-facing restore of a dismissed mention MUST return it to `unresolved`. Recovering the exact pre-dismiss state, including any prior resolved target, MUST be handled by rollback rather than ordinary restore.
 Profiles: base
-Verified by: AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-188..AC-190, AC-221..AC-225
 
 ### 6.6 Entity normalization state
 
@@ -485,24 +485,24 @@ For every `entity_mention`, the implementation MUST persist:
 - creation timestamp,
 - when resolved: `resolved_record_id`, `resolved_by_user_id`, `resolved_at`, and `resolution_method`.
 Profiles: base
-Verified by: AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
+Verified by: AC-021, AC-188..AC-190, AC-221..AC-223
 
 **REQ-02-043**
 `origin_kind` MUST use the exact closed vocabulary defined in §18.
 Profiles: base
-Verified by: AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
+Verified by: AC-021, AC-188..AC-190, AC-221..AC-223
 
 **REQ-02-044**
 `origin_locator` MUST identify the source position deterministically, such as sheet/row/column for import or view/field for interactive entry.
 Profiles: base
-Verified by: AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
+Verified by: AC-021, AC-188..AC-190, AC-221..AC-223
 
 ### 7.2 File-based import provenance
 
 **REQ-02-045**
 When a record, mention, indicator observation, or alias is created or updated through file-based import, the implementation MUST persist provenance sufficient to identify the import source deterministically.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-046**
 At minimum, file-based import provenance MUST include:
@@ -511,19 +511,19 @@ At minimum, file-based import provenance MUST include:
 - `source_content_sha256`,
 - `parser_version`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-047**
 If the source is sheet-based or region-based, the provenance MUST also identify the selected sheet and rectangular region deterministically.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 ### 7.2.1 Import-session, unit, and mapping identity
 
 **REQ-02-048**
 When file-based import is implemented, the implementation MUST persist enough metadata to reconstruct which uploaded bytes, discovered source unit, and operator-approved mapping produced a given record, mention, indicator observation, or alias.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-049**
 At minimum, file-based import-created or file-based import-updated data MUST be attributable to:
@@ -537,27 +537,27 @@ At minimum, file-based import-created or file-based import-updated data MUST be 
 - `parser_version`,
 - `origin_locator`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-050**
 For imported rows, mentions, aliases, and indicator observations, `origin_locator` MUST be derivable from the canonical import-unit locator plus deterministic `source_row_ref` and `source_column_ordinal`, using the same 1-based unit-local coordinate systems used by preview and mapping.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-051**
 An `import_unit` MUST have a semantic identity equal to the tuple `source_content_sha256 + canonical_locator + parser_version`. If the implementation stores one derived key for that identity, it MUST compute that key as the SHA-256 of the canonical JSON serialization of `{source_content_sha256, locator, parser_version}`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-052**
 `mapping_fingerprint` MUST identify the operator-approved header-to-field mapping plan deterministically. The fingerprint input MUST be the fully closed current-profile mapping plan owned by Core 01 §17.2 and Core 03 §11.2.5. It MUST include, at minimum, mapping contract version, target view schema identifier, header-row reference, data-start-row reference, `unknown_column_policy`, and the canonical `source_columns[]` entry shape, with one exhaustive ordered entry per discovered source column containing `source_column_ordinal`, raw imported `source_header_text`, `field_key`, `entity_binding_mode`, `transform_id`, `transform_options`, and `empty_value_policy`. The implementation MUST serialize that mapping input canonically with lexicographically sorted object keys and source columns ordered by `source_column_ordinal`, then hash the result as lower-hex SHA-256.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-053**
 Preserved unknown columns from file-based import MUST NOT be keyed only by visible header text. The preserved structure MUST retain, at minimum, `import_unit_id`, `source_column_ordinal`, `source_header_text`, and raw value for each retained cell or row value. Duplicate visible headers MUST remain distinguishable by ordinal and source unit.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-067
 
 **REQ-02-259**
 Every owner create facade invoked by file-based import MUST persist the Core 02 import provenance required for every created or updated record, mention, alias, indicator observation, or relationship it creates. The facade MUST NOT treat import provenance as optional diagnostics or as import-session-only metadata.
@@ -589,12 +589,12 @@ For the current profile:
 
 This identifier-classification contract does not widen party exact-match reuse or standardize party-merge behavior in the current profile.
 Profiles: base
-Verified by: AC-186, AC-209, AC-231
+Verified by: AC-186, AC-209
 
 **REQ-02-055**
 `entity_origin` MUST use the exact closed vocabulary defined in §18.
 Profiles: base
-Verified by: AC-186, AC-209, AC-231
+Verified by: AC-186, AC-209
 
 ### 7.4 Indicator observation provenance
 
@@ -614,12 +614,12 @@ For every `indicator_observation`, the implementation MUST persist:
 - when resolved: `resolved_indicator_record_id`, `resolved_by_user_id`, `resolved_at`, and `resolution_method`,
 - when machine-assisted: extraction method or parser version and confidence.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122
 
 **REQ-02-057**
 `origin_kind` MUST use the exact closed vocabulary defined in §18.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122
 
 ## 8. Deduplication and auto-upsert rules
 
@@ -628,12 +628,12 @@ Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-
 **REQ-02-058**
 Repeated mentions with identical `normalized_text` MUST remain separate mention rows.
 Profiles: base
-Verified by: AC-021, AC-028, AC-188, AC-231
+Verified by: AC-021, AC-028, AC-188
 
 **REQ-02-059**
 The implementation MAY group such mentions for review. It MUST NOT merge or coalesce them, because each mention is a distinct observation with distinct provenance.
 Profiles: base
-Verified by: AC-021, AC-028, AC-188, AC-231
+Verified by: AC-021, AC-028, AC-188
 
 ### 8.2 Entity exact-match precedence
 
@@ -648,7 +648,7 @@ Exact-match selection MUST follow this precedence order:
   equality value produced by `email_address_v1`, then `external_ref` compared
   by the exact Unicode code-point sequence produced by `locator_text_v1`.
 Profiles: base
-Verified by: AC-022, AC-028, AC-186, AC-187, AC-231, AC-279
+Verified by: AC-022, AC-028, AC-186..AC-187, AC-279, AC-559, AC-561
 
 **REQ-02-061**
 A unique exact match on one of these keys MUST reuse the existing active entity or party row. For hosts and identities, the search domain for each exact-match class is the union of that class's canonical field plus every active preserved identifier of the same class classified as `exact_match_reuse` on that record. Comparison and normalization for this search MUST use the same deterministic substrate already used for create-or-upsert and deduplication. For parties, exact-match reuse remains limited to the canonical fields named in REQ-02-060.
@@ -663,7 +663,7 @@ non-empty matches converge on one Party may that Party be reused; precedence
 then selects only the internal match reason. Reuse MUST NOT overwrite or
 enrich the matched Party.
 Profiles: base
-Verified by: AC-022, AC-028, AC-186, AC-187, AC-231, AC-279
+Verified by: AC-022, AC-028, AC-186..AC-187, AC-279, AC-559, AC-561
 
 ### 8.3 Suggestion boundary
 
@@ -679,7 +679,7 @@ Only non-authoritative candidate mechanisms are suggestion inputs. Exact matches
 
 Values classified as `exact_match_reuse` MUST participate in REQ-02-061 instead of this suggestion-only rule.
 Profiles: base
-Verified by: AC-028, AC-029, AC-231, AC-279
+Verified by: AC-028..AC-029, AC-279, AC-559, AC-561
 
 **REQ-02-063**
 If a create or update would assign one of the exact-match keys to more than one active entity or party row, the operation MUST fail as a merge or conflict case rather than silently rekeying, linking, or merging entities or parties.
@@ -695,7 +695,7 @@ safe result. Competing source rows or claim rows cannot introduce another
 public reason: migration, Incident Bundle import, and recovery MUST fail their
 operator/readiness boundary without choosing a winner.
 Profiles: base
-Verified by: AC-028, AC-029, AC-231, AC-279, AC-280, AC-559
+Verified by: AC-028..AC-029, AC-279..AC-280, AC-559, AC-561
 
 **REQ-02-270**
 Host and Identity exact-match identity MUST be enforced through one
@@ -746,7 +746,7 @@ The claim relation is derived and rebuildable. It is not an incident source
 record, revision target, portable row, or authoritative backup member, and it
 MUST NOT become a generic cross-module identity service.
 Profiles: base, import, incident_portability
-Verified by: AC-022, AC-023, AC-028, AC-029, AC-231, AC-559
+Verified by: AC-022..AC-023, AC-028..AC-029, AC-559
 
 **REQ-02-271**
 Party exact-match identity MUST be enforced through one Parties-owned,
@@ -777,19 +777,19 @@ and closed safe reasons. No rejected Party operation may commit a source or
 Records change, claim, revision, projection refresh, Collaboration event,
 idempotent success, or Imports outcome.
 Profiles: base, import, incident_portability
-Verified by: AC-231, AC-561
+Verified by: AC-561, AC-563
 
 ## 9. Merge behavior
 
 **REQ-02-064**
 Entity merges MUST be explicit reviewer or admin actions.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-02-065**
 The implementation MUST NOT auto-merge entities based only on alias similarity, repeated mention text, or fuzzy matching.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-02-066**
 When two entities are merged:
@@ -857,7 +857,7 @@ or disclosure of a prepared semantic collision. It MUST NOT acquire additional
 claim locks while holding the protected source rows. A fresh attempt may prepare
 the new complete set; a rejected attempt MUST NOT consume its transaction identity.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231, AC-559
+Verified by: AC-023, AC-186..AC-187, AC-209, AC-559
 
 ## 10. Notes, artifacts, indicators, and assessments
 
@@ -866,34 +866,34 @@ Verified by: AC-023, AC-186, AC-187, AC-209, AC-231, AC-559
 **REQ-02-067**
 Ad hoc notes MUST be modeled as artifacts with `artifact_type='note'`.
 Profiles: base
-Verified by: AC-068, AC-070, AC-089, AC-112, AC-185, AC-231
+Verified by: AC-068, AC-070, AC-089, AC-112, AC-185
 
 **REQ-02-068**
 The base profile MUST NOT introduce a Notes-specific source table or Notes-only persistence model. Standalone note creation from the built-in Notes sheet and contextual `add linked note` actions MUST create the same underlying artifact record shape and use the same revision, tag, and link semantics.
 Profiles: base
-Verified by: AC-068, AC-070, AC-089, AC-112, AC-185, AC-231
+Verified by: AC-068, AC-070, AC-089, AC-112, AC-185
 
 **REQ-02-069**
 A note artifact MUST be able to persist, at minimum, `title`, `body`, and generic tags through `record_tags`.
 Profiles: base
-Verified by: AC-068, AC-070, AC-089, AC-112, AC-185, AC-231
+Verified by: AC-068, AC-070, AC-089, AC-112, AC-185
 
 **REQ-02-070**
 Lightweight free-text fields MAY remain on timeline events, hosts, identities, evidence, or other records. Text that requires standalone history, tags, search, or reuse across records MUST be modeled as an artifact with `artifact_type='note'`.
 Profiles: base
-Verified by: AC-068, AC-070, AC-089, AC-112, AC-185, AC-231
+Verified by: AC-068, AC-070, AC-089, AC-112, AC-185
 
 **REQ-02-071**
 Analyst-work objects other than ad hoc notes MUST use either a distinct `artifact_type`, a structured artifact discriminator on a distinct `artifact_type`, or a distinct first-class `record_type`. In the current profile, `task_request` and `decision` are first-class `record_type`s, `comm_log`, `handoff`, `status_review`, and `lesson` use distinct artifact types, and hypothesis tracking remains artifact-backed through `artifact_type='finding'` plus `finding.kind='hypothesis'`. None of these objects MAY overload `artifact_type='note'`.
 Profiles: base
-Verified by: AC-068, AC-070, AC-089, AC-112, AC-185, AC-231
+Verified by: AC-068, AC-070, AC-089, AC-112, AC-185
 
 ### 10.2 Indicator contract
 
 **REQ-02-072**
 The base profile MUST model canonical indicators as first-class `indicator` records.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
 **REQ-02-073**
 A canonical indicator record MUST be incident-scoped and MUST own, at minimum:
@@ -908,12 +908,12 @@ A canonical indicator record MUST be incident-scoped and MUST own, at minimum:
 - optional `stix_pattern`,
 - current `row_version` and revision lineage.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
 **REQ-02-074**
 Canonical indicator identity MUST be derived from the incident and the exact type-specific `dedupe_key` returned by Reference Data's `EvaluateIndicatorValue` for the effective immutable registry set. `value_kind`, optional `hash_algorithm`/`hash_value`, `defanged_value`, and `stix_pattern` do not add private identity components. Normalization, validation, default defanging, and dedupe use the Reference Pack algorithm registry; Indicators must not implement competing algorithms. An explicitly supplied defanged presentation and STIX pattern may be retained as metadata. Type and value-kind tokens are exact registry tokens; aliases are invalid. New assignments participate in Reference Data's registry-usage transaction boundary. Historical pre-cutover identities require an explicit reset and must never be silently rekeyed or merged. HTTP, import preview/apply, browser request construction, and transaction participants MUST preserve raw identity values until owner evaluation; they MUST NOT run generic line normalization first. Raw display and supplied normalized values are bounded to 8192 Unicode scalars. The text family admits the newlines and tabs defined by its Reference Pack algorithm. Every successful stored row has a non-null canonical normalized value. The versioned portability projection is `cartulary.incident_bundle.indicators.row.v2`, and browser creation constraints are `cartulary.indicators.create_constraints.v2`.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
 **REQ-02-074A**
 The current-profile indicator type registry MUST designate exact IP-literal tokens:
@@ -923,7 +923,7 @@ The current-profile indicator type registry MUST designate exact IP-literal toke
 
 No generic `ip_addr`, `ip`, mixed-family, or display-label-derived token is current-profile canonical state. IP-literal indicator rows MUST use `value_kind='atomic'`; create, import, or owner-participant requests that pair `ipv4_addr` or `ipv6_addr` with any other `value_kind` MUST fail before mutation. For IP-literal indicator rows, `normalized_value` is mandatory and MUST equal the canonical display value byte-for-byte. `hash_algorithm` and `hash_value` MUST NOT be populated for IP-literal indicator rows and MUST NOT be used to distinguish one IP-literal indicator from another. `defanged_value` and `stix_pattern` MAY be retained for presentation or export when supplied by an owning route, but they MUST NOT participate in canonical identity.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
 **REQ-02-074B**
 IP-literal canonicalization MUST be exact and family-specific:
@@ -934,7 +934,7 @@ IP-literal canonicalization MUST be exact and family-specific:
 
 Owner APIs MAY accept noncanonical but parseable source input for canonical indicator creation, provided the committed `display_value`, `normalized_value`, dedupe input, exported view value, and transaction-participant result all use the canonical value. Contracts that require exact confirmation, including extension binding confirmations, MAY require the caller's confirmation string to already equal this canonical value and reject instead of normalizing.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
 **REQ-02-074C**
 The indicator owner MUST provide an internal transaction participant for canonical indicator lookup and creation. The participant is named `indicator_find_or_create_participant_v2` and accepts, as closed input, `incident_id`, actor identity, `indicator_type`, `value_kind`, requested display value, optional requested normalized value, and an owner-supplied operation context. The caller MUST acquire the Reference Data registry mutation guards before incident and record locks. The participant MUST run inside the caller's active Core unit of work; it MUST NOT commit, publish, or audit independently.
@@ -943,29 +943,29 @@ For a non-replay invocation, the participant MUST normalize and validate through
 
 The participant does not create `indicator_observation` rows, indicator lifecycle intervals, record links, or extension-owned bindings by itself. Those effects require their own owner contracts and MUST participate in the same unit of work when an operation requires all-or-nothing behavior.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
 **REQ-02-075**
 A canonical indicator record is not the raw source occurrence. Source-bound occurrences inside timeline, artifact, note, evidence, or other record fields MUST be stored separately as `indicator_observation` rows. `indicator_observation` rows MUST remain distinct from generic `record_links`.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-530, AC-533
 
 Non-record analytical extension resources, including Network Flow analytical tables and rows, MUST NOT be used as `indicator_observation.source_record_id` in the current profile. A later profile that wants extension-sourced observations MUST first define a closed observation origin token, an extension-resource source-reference shape, rollback behavior, authorization, and portability semantics. Until then, extension integrations may create or reuse canonical indicators only through explicit owner-approved binding or link contracts and MUST return an empty observation-ref set when no Core source record observation is created.
 
 **REQ-02-076**
 Every `indicator_observation` MUST bind to a source record and field and MUST preserve the raw observed value or text span. It MUST be able to store, at minimum, the observed text, parsed indicator type guess, normalized parse output when available, deterministic source locator, resolution status, optional resolved indicator reference, and attribution timestamps. Repeated identical observed values across different source rows MUST remain distinct observations with distinct provenance.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-530, AC-533
 
 **REQ-02-077**
 A source value such as a hostname or MAC address MAY participate in both the host or identity model and the indicator model. The implementation MUST NOT force one object type to subsume the other. A single source span MAY therefore yield both an `entity_mention` and an `indicator_observation`, with separate later resolution to a host or identity record and a canonical indicator record.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-530, AC-533
 
 **REQ-02-078**
 The base profile MUST preserve raw source text when capturing or resolving indicator observations. Timeline v2 may expose operational source-text columns such as `timeline.ip_address_text`, `timeline.raw_activity_text`, and `timeline.data_source_text`, but canonical indicator objects and indicator observations remain separate derived/link records and MUST NOT replace or rewrite those visible strings.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-530, AC-533
 
 **REQ-02-079**
 Indicator lifecycle state MUST be modeled as append-only incident-scoped history attached to the canonical indicator, not as an overwrite of the indicator row and not as a rewrite of the source observation. Each lifecycle interval MUST carry, at minimum:
@@ -980,12 +980,12 @@ Indicator lifecycle state MUST be modeled as append-only incident-scoped history
 - assessor,
 - timestamp.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-530, AC-533
 
 **REQ-02-080**
 `first_observed_at` and `last_observed_at` are derived from indicator observations. They MUST remain distinct from lifecycle `valid_from` and `valid_to`.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231, AC-474
+Verified by: AC-017, AC-072..AC-079, AC-122, AC-474, AC-530, AC-533
 
 **REQ-02-260**
 `indicator_observation` and `indicator_state_interval` mutation targets MUST participate in row-centric history and rollback without becoming first-class record envelopes. An observation mutation MUST be visible from its `source_record_id` and from every canonical `indicator` record referenced by its reversible before or after value. An interval mutation MUST be visible from its `indicator_record_id`.
@@ -1070,7 +1070,7 @@ supported inverse operations or replace generic later-mutation checks.
 
 The protected set for one of these rollback targets MUST contain every first-class record whose authoritative state or derived workbook projection changes. Successful rollback MUST advance each affected record envelope, append inverse target-level history and record revisions, rebuild affected projections, and use ordinary `record_changed` publication. For observation effects, the exact source `source_field_key` and the affected Indicator derived field keys are the owner-defined changed-field effects. For interval effects, `indicator.lifecycle_summary` is the owner-defined changed-field effect.
 Profiles: base, incident_portability
-Verified by: AC-231, AC-474
+Verified by: AC-474, AC-530, AC-533
 
 **REQ-02-263**
 The current-profile Indicator lifecycle vocabulary is closed to exactly:
@@ -1144,12 +1144,12 @@ The system MUST expose a stable indicator system-view and API contract over cano
 - `lifecycle_summary`,
 - `supporting_link_count`.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122
 
 **REQ-02-082**
 This contract MUST remain stable across import, export, reporting, and future storage evolution.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-122, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-122
 
 ### 10.3 Compromise assessments
 
@@ -1176,7 +1176,7 @@ subject deletion or merge or support deletion. Failed admission consumes no
 request identity. This does not reinterpret retained Assessment history or
 change merge's required repoint behavior.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-084**
 `assessment_state` MUST use this closed vocabulary:
@@ -1187,22 +1187,22 @@ Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
 - `disproven`: the subject was investigated and compromise is not supported for the scoped incident context.
 - `cleared`: the subject was previously suspected or confirmed compromised, and is now assessed as no longer actively compromised as of this assessment.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-085**
 `assessment_state` MUST represent evidentiary judgment about compromise for the subject at the time of assessment.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-086**
 Operational-response terms such as `contained`, `isolated`, `disabled`, `reset`, or `monitored` MUST NOT be used as assessment states. Response posture belongs in linked timeline events, evidence, tasks, decisions, or a future separate response-state model.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-087**
 `disproven` and `cleared` MUST remain distinct because the former records a negative investigation result and the latter records post-remediation or post-validation state after actual or plausible compromise.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-088**
 Each assessment MUST carry:
@@ -1214,17 +1214,17 @@ Each assessment MUST carry:
 - rationale,
 - optional supporting record links.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-089**
 `confidence_score=NULL` means unspecified. `confidence_score` MUST express confidence in the correctness of the assessment entry itself. It MUST NOT be reused as severity, impact, priority, or urgency.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-090**
 Assessment history MUST be append-only. A new judgment MUST append a new assessment record for the incident-scoped subject. It MUST NOT overwrite or silently mutate prior assessments.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-091**
 The system MUST expose a deterministic derived `confidence_band` with the following mapping:
@@ -1236,7 +1236,7 @@ The system MUST expose a deterministic derived `confidence_band` with the follow
 
 The canonical ascending comparison order for any current-profile `confidence_band` derived from this mapping is `unset`, `low`, `medium`, `high`.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-092**
 The system MUST expose a stable compromise-assessment system-view and API contract over assessment history with fields named:
@@ -1251,12 +1251,12 @@ The system MUST expose a stable compromise-assessment system-view and API contra
 - `assessed_at`,
 - `supporting_link_count`.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-02-093**
 This contract MUST remain stable across filtering, reporting, and future storage evolution.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 ### 10.4 Analyst-work tracking
 
@@ -1273,14 +1273,14 @@ Analyst work MUST be promoted out of tags or notes and into a structured analyst
 - it must explain or justify an operational action later,
 - it must link multiple records as one durable unit of work.
 Profiles: base
-Verified by: AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-085..AC-090, AC-137..AC-145
 
 #### 10.4.1 `task_request` record type
 
 **REQ-02-095**
 The base profile MUST model owned work and requests as first-class `task_request` records.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-096**
 A `task_request` record MUST carry, at minimum:
@@ -1295,7 +1295,7 @@ A `task_request` record MUST carry, at minimum:
 - `created_at`,
 - `updated_at`.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-097**
 A `task_request` record MUST also be able to persist, at minimum, the following optional fields when present:
@@ -1310,27 +1310,27 @@ A `task_request` record MUST also be able to persist, at minimum, the following 
 - `decision_record_id`,
 - `closure_summary`.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-098**
 If `status='blocked'`, `blocked_reason` MUST be non-empty.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-099**
 If `status='done'`, `completed_at` MUST be present and MUST NOT be earlier than `created_at`.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-100**
 An active `task_request` with `status` not in `done` or `canceled` MUST NOT be ownerless.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-101**
 If `linked_record_ids[]` or `decision_record_id` are persisted as denormalized convenience fields, authoritative cross-record association MUST still be representable through generic `record_links`.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-233**
 When `decision_record_id` is present on a live (non-deleted) `task_request`, it MUST reference one same-incident active `decision` record. Inverse application, including whole-row restore, MUST establish this against the current Records envelope and Decision source in the applying transaction. A retained reference whose target is deleted, absent, of another type or incident, or lacks its Decision source MUST reject the inverse with `target_not_reversible` and no partial mutation; a null retained reference requires no Decision target. If `decision_record_id` is implemented as a denormalized convenience scalar, set and clear operations for that field MUST remain atomically consistent with the authoritative `record_links` representation required by REQ-02-101. Ordinary Task create and patch MUST hold transaction-scoped `FOR NO KEY UPDATE` locks on each supplied non-null Decision envelope and shared locks on its typed source through commit. Envelope admission MUST precede mirrored Link writes, serializing overlapping Decision-reference writers without a shared-lock upgrade, and MUST recheck active same-incident typed state after any wait and before writing. Invalid targets retain the field-scoped `invalid_mutation_payload/invalid_value` response with no source, history, projection, publication or receipt changes. Null clears require no target lock; exact committed replay precedes fresh reference admission.
@@ -1406,7 +1406,7 @@ The legal persisted status transitions are:
 **REQ-02-102**
 A write that leaves `status` unchanged MUST be treated as a legal idempotent in-state write if the resulting record still satisfies all guards in this subsection.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-103**
 The resulting authoritative row MUST satisfy all of the following guards:
@@ -1417,37 +1417,37 @@ The resulting authoritative row MUST satisfy all of the following guards:
 - if `status!='done'`, `completed_at` MUST be absent,
 - if `status` is `open`, `in_progress`, or `blocked`, `owner_user_id` MUST be present.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-104**
 When a successful write changes `status` away from `blocked`, the implementation MUST clear persisted `blocked_reason` before commit.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-105**
 When a successful write changes `status` away from `done`, the implementation MUST clear persisted `completed_at` before commit.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-106**
 When a successful write sets `status='done'` and the client did not supply `completed_at`, the implementation MUST set `completed_at` to the commit timestamp before commit.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-107**
 Any other attempted write set that would leave the resulting record outside these invariants MUST be rejected as an illegal transition.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-108**
 A requested transition from `done` to `canceled` or from `canceled` to `done` MUST be rejected as an illegal transition.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-109**
 A successful lifecycle transition MUST be committed through the ordinary record-mutation path, increment `row_version`, append a `change_set` and mutation entries, update derived projections, and emit the ordinary `record_changed` signal for that record. A rejected lifecycle transition MUST return the stable lifecycle-validation error defined by Core 01 §3.3.6 and MUST leave authoritative persisted state unchanged.
 Profiles: base
-Verified by: AC-085, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-137..AC-140, AC-145
 
 **REQ-02-109a — Task-request fail-closed behaviour**
 The Task-request machine condition is `status`; `blocked_reason`, `completed_at`, `owner_user_id`, and `created_at` are its guard fields under REQ-02-103. The behaviour follows the persisted state:
@@ -1459,14 +1459,14 @@ The Task-request machine condition is `status`; `blocked_reason`, `completed_at`
 - Outside that inconsistency, a write rejected by the transition matrix uses `reason_code = transition_not_allowed`, and a write whose resulting row violates a guard uses `reason_code = guards_not_satisfied`.
 
 Profiles: base
-Verified by: AC-313, AC-606
+Verified by: AC-145, AC-313, AC-606
 
 #### 10.4.2 `decision` record type
 
 **REQ-02-110**
 The base profile MUST model rationale-bearing incident coordination choices as first-class `decision` records.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 **REQ-02-111**
 A `decision` record MUST carry, at minimum:
@@ -1480,7 +1480,7 @@ A `decision` record MUST carry, at minimum:
 - `decided_at`,
 - `rationale`.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 **REQ-02-112**
 A `decision` record and its Decision view MUST also support, at minimum, the following optional authored or projected fields when present:
@@ -1489,19 +1489,19 @@ A `decision` record and its Decision view MUST also support, at minimum, the fol
 - `affected_record_ids[]`,
 - read-only projected `supersedes_record_id` derived from the authoritative supersession relation.
 Profiles: base, snapshot_reporting
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-233
+Verified by: AC-086, AC-141..AC-145
 
 **REQ-02-113**
 If `affected_record_ids[]` are persisted as denormalized convenience fields, authoritative cross-record association MUST still be representable through typed `record_links`. `supersedes_record_id` MUST NOT be persisted as authoritative Decision source state in the current profile; when exposed, it is only a read-only computed projection of the active typed `record_links` supersession relation.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 ##### 10.4.2.1 Decision lifecycle machine
 
 **REQ-02-114**
 The current profile defines `decision.status` as a normative lifecycle machine rather than only a closed vocabulary. The `approved` state is an incident-coordination state. It MUST NOT be interpreted as a generalized reviewer or administrator approval gate for ordinary row edits.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-314
+Verified by: AC-086, AC-141..AC-145, AC-314
 
 The authoritative machine condition is determined by persisted `status` together with the authoritative decision-to-decision `record_links` relation using `link_type='supersedes'`, `owner_user_id`, and `decided_at`. Any exposed `supersedes_record_id` field remains a read-only computed projection of that relation and MUST NOT be treated as Decision source state. If these persisted inputs do not resolve to exactly one legal machine condition, the decision record is inconsistent. Ordinary Decision grid mutations, including direct status writes, non-status scalar writes, relationship collection writes, and ordinary explicit supersession actions, MUST fail closed while the decision record is inconsistent. Returning the decision record to a legal machine condition MUST require rollback or another explicit corrective action that restores exactly one legal machine condition.
 
@@ -1549,7 +1549,7 @@ Allowed lifecycle triggers are record creation that sets an initial `status`, la
 **REQ-02-115**
 Initial creation MAY set `status` to `proposed`, `approved`, `rejected`, or `executed`. Initial creation MUST NOT set `status='superseded'`.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 The legal direct status transitions are:
 
@@ -1559,14 +1559,14 @@ The legal direct status transitions are:
 **REQ-02-116**
 A direct write that leaves `status` unchanged MUST be treated as a legal idempotent in-state write if the resulting record still satisfies this subsection, except that a direct write whose requested or resulting `status` is `superseded` MUST still be rejected because `superseded` is reachable only through the explicit supersession flow.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 `rejected`, `superseded`, and `executed` are terminal persisted statuses for direct status writes.
 
 **REQ-02-117**
 A direct write that would change `status` from `approved` to `rejected`, from `rejected` to `proposed`, from `executed` to any other value, or to `superseded` MUST be rejected as an illegal transition. A later contrary choice MUST be modeled as a new decision rather than as an in-place reversal of a `rejected`, `superseded`, or `executed` record.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 **REQ-02-118**
 The explicit supersession flow MUST satisfy all of the following:
@@ -1578,12 +1578,12 @@ The explicit supersession flow MUST satisfy all of the following:
 - if the target decision has `status` `proposed` or `approved`, the same committed action MUST set the target decision's persisted `status` to `superseded`,
 - if the target decision has `status` `executed`, the target decision MUST remain `executed`; the decision view MUST surface `decision.is_superseded=true` for that record, and the persisted `status` MUST NOT change away from `executed`.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 **REQ-02-119**
 A successful lifecycle transition or explicit supersession action MUST be committed through the ordinary record-mutation path, increment `row_version` on every changed record, append a `change_set` and mutation entries, update derived projections, and emit the ordinary `record_changed` signal for each changed record. A rejected lifecycle transition or supersession action MUST return the stable lifecycle-validation error defined by Core 01 §3.3.6 and MUST leave authoritative persisted state unchanged.
 Profiles: base
-Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-141..AC-145
 
 #### 10.4.3 Ownership and hot-path boundary
 
@@ -1592,17 +1592,17 @@ Verified by: AC-086, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
 **REQ-02-120**
 Ownership MUST instead be modeled as a required `owner_user_id` on coordination objects such as `task_request`, `decision`, `status_review`, `lesson`, handoff artifacts that require accountable follow-through, and evidence-request records when the evidence model is used in request mode. Supplemental party references such as requester, collector, source, audience, or attendee links MUST NOT replace this accountable internal assignee field.
 Profiles: base
-Verified by: AC-085, AC-086, AC-090, AC-231, AC-278
+Verified by: AC-085..AC-086, AC-090, AC-278
 
 **REQ-02-121**
 Routine timeline, host, identity, note, and evidence editing MUST NOT require owner, approver, challenge, or checklist fields merely to preserve the primary capture path.
 Profiles: base
-Verified by: AC-085, AC-086, AC-090, AC-231
+Verified by: AC-085..AC-086, AC-090
 
 **REQ-02-122**
 The base profile MUST NOT introduce a generalized approval workflow for ordinary row edits in order to support analyst-work coordination objects.
 Profiles: base
-Verified by: AC-085, AC-086, AC-090, AC-231
+Verified by: AC-085..AC-086, AC-090
 
 #### 10.4.4 Structured coordination artifact types
 
@@ -1617,7 +1617,7 @@ The current profile MUST keep the following coordination surfaces artifact-backe
 Workbook-native view schemas, and any non-canonical helper configuration used to realize them, do not change this artifact-backed storage decision.
 Workbook-native public surface identity does not make workbook presentation code the source-record owner for these artifact-backed coordination objects. The artifact-backed source model owns their create, patch, minimum-signal validation, defaults, and structured state; typed links own durable inter-record relationships; projections own row/query materialization; revisions own history and conflict substrate; and collaboration publication owns replayable record-change event emission after successful commits.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-281, AC-282, AC-283, AC-284
+Verified by: AC-087..AC-089, AC-281..AC-284
 
 **REQ-02-124**
 A `comm_log` artifact MUST carry, at minimum:
@@ -1631,7 +1631,7 @@ A `comm_log` artifact MUST carry, at minimum:
 
 `audience` remains required source-preserving text even when supplemental party references are also present. `comm_id` MUST be immutable after first commit.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-278, AC-281
+Verified by: AC-087..AC-089, AC-278, AC-281
 
 **REQ-02-125**
 A `comm_log` artifact MUST also be able to persist, at minimum, the following optional fields when present:
@@ -1645,7 +1645,7 @@ A `comm_log` artifact MUST also be able to persist, at minimum, the following op
 
 These supplemental party references MUST NOT replace required `audience` text. The base profile defines no separate `comm_log.attendee_text` source field; attendee participant structure is carried by `attendee_party_ids[]`.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-278, AC-281
+Verified by: AC-087..AC-089, AC-278, AC-281
 
 **REQ-02-126**
 A `handoff` artifact MUST carry, at minimum:
@@ -1658,7 +1658,7 @@ A `handoff` artifact MUST carry, at minimum:
 
 `handoff_id` MUST be immutable after first commit.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-282
+Verified by: AC-087..AC-089, AC-282
 
 **REQ-02-127**
 A `handoff` artifact MUST also be able to persist, at minimum, the following optional fields when present:
@@ -1671,7 +1671,7 @@ A `handoff` artifact MUST also be able to persist, at minimum, the following opt
 
 The system MUST also expose deterministic derived `handoff.ack_state` with exact tokens `pending` and `acknowledged`. `handoff.ack_state` MUST be `pending` when `acknowledged_at IS NULL` and `acknowledged` when `acknowledged_at IS NOT NULL`. The canonical ascending comparison order is `pending`, then `acknowledged`.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-282
+Verified by: AC-087..AC-089, AC-282
 
 **REQ-02-128**
 A `status_review` artifact MUST carry, at minimum:
@@ -1683,7 +1683,7 @@ A `status_review` artifact MUST carry, at minimum:
 
 `status_review_id` MUST be immutable after first commit.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-283
+Verified by: AC-087..AC-089, AC-282..AC-283
 
 **REQ-02-129**
 A `status_review` artifact MUST also be able to persist, at minimum, the following optional fields when present:
@@ -1694,7 +1694,7 @@ A `status_review` artifact MUST also be able to persist, at minimum, the followi
 - `active_risks_summary`,
 - `next_report_at`.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-283
+Verified by: AC-087..AC-089, AC-282..AC-283
 
 **REQ-02-130**
 A `lesson` artifact MUST carry, at minimum:
@@ -1706,7 +1706,7 @@ A `lesson` artifact MUST carry, at minimum:
 
 `lesson_id` MUST be immutable after first commit.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-284
+Verified by: AC-087..AC-089, AC-282..AC-284
 
 **REQ-02-131**
 A `lesson` artifact MUST also be able to persist, at minimum, the following optional fields when present:
@@ -1717,12 +1717,12 @@ A `lesson` artifact MUST also be able to persist, at minimum, the following opti
 
 `closure_state` MUST use the exact closed vocabulary defined in §18.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-284
+Verified by: AC-087..AC-089, AC-282..AC-284
 
 **REQ-02-132**
 These coordination artifact types MUST reuse the shared artifact model, revision history, tags, `record_links`, projections, and `view_schema_id` contracts. They MUST NOT introduce Notes-specific or artifact-type-specific standalone storage silos.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-281, AC-282, AC-283, AC-284
+Verified by: AC-087..AC-089, AC-281..AC-284
 
 **REQ-02-133**
 - The nine coordination record-reference fields `comm_log.decision_ids[]`, `comm_log.action_task_ids[]`, `handoff.open_task_ids[]`, `handoff.open_decision_ids[]`, `status_review.blocked_task_ids[]`, `status_review.pending_evidence_ids[]`, `status_review.open_decision_ids[]`, `lesson.follow_up_task_ids[]`, and `lesson.evidence_refs[]` are denormalized convenience projections that use the public `record_ref` family defined by Core 01. Their authoritative association remains representable through typed `record_links`.
@@ -1730,7 +1730,7 @@ Verified by: AC-087, AC-088, AC-089, AC-231, AC-281, AC-282, AC-283, AC-284
 - `comm_log.audience_party_ids[]` and `comm_log.attendee_party_ids[]` are public `party_ref` collections whose public target identifier remains `party_id` even when storage uses a record envelope internally.
 - `handoff.open_risk_refs[]` uses dedicated child rows with stable `risk_ref_id` and source-preserving `risk_ref_text`. Each `risk_ref_id` is scoped to exactly one parent `handoff` artifact, is not a generic `record_id`, and coalesces duplicates only within that parent `handoff` by normalized `risk_ref_text`. This model does not imply a first-class `risk` record type in the current profile.
 Profiles: base
-Verified by: AC-087, AC-088, AC-089, AC-231, AC-281, AC-282, AC-283, AC-284
+Verified by: AC-087..AC-089, AC-281..AC-284
 
 #### 10.4.4A Tagged-variant registry for artifact-backed notes, coordination artifacts, and structured findings
 
@@ -1782,7 +1782,7 @@ Verified by: AC-410
 **REQ-02-134**
 Current-profile hypotheses MUST remain artifact-backed. The canonical durable current-profile representation of a hypothesis is `artifact_type='finding'` with required `finding.kind='hypothesis'`. New current-profile writes MUST NOT use `artifact_type='hypothesis'`. An implementation MAY accept legacy `artifact_type='hypothesis'` only through migration or import pathways that normalize the row to `artifact_type='finding'` plus `finding.kind='hypothesis'` before durable commit. Hypotheses MUST NOT be promoted to a first-class `record_type` until repeated usage demonstrates a need for explicit competing-hypothesis tracking, support and contradiction sets, state transitions, or reviewer-visible hypothesis history that artifact-backed tracking cannot satisfy.
 Profiles: base
-Verified by: AC-089, AC-231, AC-410
+Verified by: AC-089, AC-101, AC-285, AC-410
 
 #### 10.4.6 Optional structured findings, investigative-query, and forensic-keyword surfaces
 
@@ -1793,7 +1793,7 @@ The current implementation exposes all three standardized optional workbook surf
 **REQ-02-135**
 If the implementation exposes findings, investigative queries, or forensic keywords as workbook surfaces in the current profile, those surfaces MUST remain artifact-backed and their defining fields MUST be persisted as structured state rather than only in `custom_attrs`.
 Profiles: base
-Verified by: AC-101, AC-231, AC-285, AC-286, AC-287
+Verified by: AC-089, AC-101, AC-285..AC-287
 
 **REQ-02-136**
 A structured finding row MUST be able to persist, at minimum:
@@ -1808,7 +1808,7 @@ A structured finding row MUST be able to persist, at minimum:
 
 `finding.kind` MUST be required structured state. It MUST be writable ordinary state with full history, and it MUST NOT be inferred from `artifact_type`, free text, or workbook-surface identity. The lightweight `finding.state` lifecycle remains the exact `open | closed` vocabulary defined in §18. `closed_at` MUST be server-managed and MUST be set only when the finding transitions to `state='closed'`. Supporting or contradictory references MUST remain structured link or child-row state rather than JSON-only blobs. The system MUST also expose read-only derived `finding.confidence_band` using the mapping and canonical ascending comparison order defined by REQ-02-091.
 Profiles: base
-Verified by: AC-101, AC-231, AC-285
+Verified by: AC-089, AC-101, AC-285
 
 **REQ-02-137**
 A structured investigative-query subtype MUST be able to persist, at minimum:
@@ -1821,7 +1821,7 @@ A structured investigative-query subtype MUST be able to persist, at minimum:
 
 `query_id` MUST be immutable after first commit.
 Profiles: base
-Verified by: AC-101, AC-231, AC-286
+Verified by: AC-101, AC-286
 
 **REQ-02-138**
 A structured forensic-keyword subtype MUST be able to persist, at minimum:
@@ -1834,7 +1834,7 @@ A structured forensic-keyword subtype MUST be able to persist, at minimum:
 
 `keyword_id` MUST be immutable after first commit.
 Profiles: base
-Verified by: AC-101, AC-231, AC-287
+Verified by: AC-101, AC-287
 
 ### 10.5 Snapshot and reporting extension objects
 
@@ -1848,7 +1848,7 @@ If the Snapshot and Reporting Extension Profile is implemented, the domain model
 - redaction manifests,
 - artifact release records.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233, AC-333
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115, AC-333
 
 **REQ-02-140**
 At minimum, an immutable snapshot descriptor MUST persist:
@@ -1865,19 +1865,19 @@ At minimum, an immutable snapshot descriptor MUST persist:
 
 These fields are snapshot-boundary state only. Template selectors, redaction-profile selectors, release-state metadata, approval metadata, and rendered-output hashes belong to release records rather than to the snapshot descriptor.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 **REQ-02-141**
 For rendered-output lifecycle, the authoritative persisted state MUST be artifact-scoped release records plus any bound approval records. Public release resources MAY surface snapshot-boundary fields by deterministic join to the bound immutable snapshot descriptor, but those fields MUST NOT require the snapshot descriptor itself to persist template, redaction-profile, output, or lifecycle state.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 For this lifecycle, the logical output slot is the bound release tuple excluding `output_sha256` and including canonical `recipient_partition_refs[]`.
 
 **REQ-02-142**
 `release_state` MUST use the exact closed vocabulary defined in §18. `approved_at`, `invalidated_at`, `published_at`, and optional `invalidation_reason` are artifact-scoped release metadata and MUST remain on the release record rather than on the snapshot descriptor.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 A rendered output enters `pending_approval` when bytes and `output_sha256` exist for one immutable release tuple but the required approvals are not yet satisfied. It enters `approved` only when the required approvals are satisfied for that exact release record. It enters `published` only through an explicit publish action after approval. It enters `invalidated` when a different artifact for the same logical output slot supersedes it, when `output_sha256` changes for that slot, or when the implementation can no longer attest that the required approval set applies to that exact artifact. It enters `render_failed` only for an admitted durable render candidate that fails closed before output bytes exist; in that state output and manifest fields are nullable and `render_failed_reason_code` is required.
 
@@ -1890,7 +1890,7 @@ Each exportable field or block in the canonical export model MUST persist:
 - a `source_family` when the field or block is derived from a workbook family,
 - when `content_class='curated_narrative'`, zero or more `support_refs[]`.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233, AC-333
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115, AC-333
 
 **REQ-02-143a**
 If the Snapshot and Reporting Extension Profile is implemented, Core source state MUST expose the Reporting-facing fields needed for deterministic recipient partitioning and timeline ordering:
@@ -1902,7 +1902,7 @@ If the Snapshot and Reporting Extension Profile is implemented, Core source stat
 
 These fields are source-state facts only. Core 02 MUST NOT define report redaction, recipient-specific rendering, token substitution, diagram labels, authored presentation text, or release approval behavior. If any required field is unavailable for an external-release render, the Snapshot and Reporting profile MUST fail closed through the Reporting owner rather than deriving an implementation-local substitute.
 Profiles: snapshot_reporting
-Verified by: AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 **REQ-02-143a.1 — Timeline ordering facts at the snapshot boundary**
 For the Snapshot and Reporting Extension Profile, the Timeline owner MUST supply one typed ordering fact per selected Timeline source record, in the same transaction as its source fields. It contains the explicit record ID, immutable `records.created_at`, `activity_sort_ts`, `activity_parse_state`, `activity_precision_rank`, `date_entered_sort_key`, and `time_bucket`. Missing, duplicate, foreign, or invalid facts fail snapshot materialization; consumers MUST NOT synthesize them from record selectors, snapshot capture time, mutable projections, or viewer settings.
@@ -1911,7 +1911,7 @@ The owner attempts the existing explicit-UTC Activity UTC forms first, then the 
 
 The date-entered key is an exact valid ISO date or the UTC date of a supported explicit UTC/offset date-time; otherwise it is null. These rules define Reporting-facing source facts only and do not change live workbook sorting or editing. Reporting owns row ordering, template selection, display formatting, and redaction of source time text; raw source text MUST NOT be duplicated into an ungoverned display channel.
 Profiles: snapshot_reporting
-Verified by: AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 **REQ-02-143a.2 — Assignment source ownership and version identity**
 Host and Identity party assignments use Links-owned `references_record`
@@ -1959,7 +1959,7 @@ eligibility. These values MUST be exposed as typed source facts and frozen with
 the snapshot; they MUST NOT be recovered from mutable current records during
 release rendering or from rendered display values.
 Profiles: snapshot_reporting
-Verified by: AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 **REQ-02-143b**
 Core 02 owns the exact current-profile source-boundary object identified by
@@ -1992,14 +1992,14 @@ omitted, nullability-invalid or noncanonical UUID/timestamp values are invalid;
 the token MUST agree with the recovered producer bytes. This is storage
 validation, not permission to repair source values or resolve a new boundary.
 Profiles: snapshot_reporting
-Verified by: AC-266
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115, AC-266
 
 The current canonical derivation id is `cartulary.reporting_derivation_profile.v2`, which materializes `cartulary.reporting_export_model.v7` under the Reporting NLSpec. It covers incident metadata plus active base-profile workbook/reporting surfaces needed for reports: record envelopes, Timeline, hosts, identities, parties, evidence metadata, task requests, decisions, notes, findings and hypotheses, coordination artifacts, active record links, tags, entity mentions, support refs, disclosure-partition refs, and the structural sections, blocks, records, relationships, timeline events, subjects, diagrams, assets, support index, and validation summary required by Reporting. The model MUST retain its exact Reference Pack set ID, digest and immutable provenance captured at snapshot admission. The coordinated pre-release cutover rejects retired derivation and export-model representations without assigning guessed historical bindings or retaining a legacy reader. The public `source_change_set_high_watermark` value is the opaque token owned by REQ-02-143b. The canonical export model MUST exclude raw blob bytes, blob hashes, storage references, mutable history, deployment auth or admin state, job records, and idempotency records.
 
 **REQ-02-144**
 When recipient-specific reporting is implemented, each exportable field or block MUST also be able to carry zero or more stable incident-local `disclosure_partition_refs[]`. Each `disclosure_partition_ref` names an export-only withholding boundary such as an affected party or other approved recipient partition. `disclosure_partition_refs[]` MUST be stored as snapshot or export metadata only. They MUST NOT change live workspace authorization.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 **REQ-02-145**
 A release record MUST bind, at minimum:
@@ -2027,14 +2027,14 @@ A release record MUST bind, at minimum:
 - `published_at`,
 - optional `invalidation_reason`.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 The release record, redaction manifest artifact, and approval records MUST all bind the same canonical `recipient_partition_refs[]`, `redaction_profile_sha256`, `output_sha256`, and `redaction_manifest_sha256` values for the artifact under review. A later render whose recipient partitions, profile bytes, manifest bytes, or output bytes differ MUST be represented as a distinct candidate and MUST NOT inherit approval state.
 
 **REQ-02-146**
 If approval state is stored, it MUST bind to the release record rather than to mutable incident rows.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-104, AC-105, AC-106, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115
 
 `redaction_manifest.v1` MUST be stored as a persisted render artifact or sibling artifact. Its canonical digest MUST be retained even when the full manifest is not included in the public release resource.
 
@@ -2043,27 +2043,27 @@ Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-059, AC-060, AC-
 **REQ-02-147**
 Type and icon choices MUST be driven by stable registry keys rather than hard-coded display text.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-02-148**
 Host types, evidence types, and indicator types MUST resolve through the immutable Reference Pack registries keyed by stable IDs, with the closed content profiles, display labels, categories, icon keys, and stable algorithm IDs defined by the Reference Pack NLSpec. Mutable deployment-local overrides are unsupported. Organization-specific replacements MUST be complete immutable operator-imported pack versions, validated and selected through Reference Data. This requirement does not introduce a registry-token assignment field into a source-owner record schema that has no such field.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-02-149**
 Indicator-type registries MUST define normalization, validation, defanging, and dedupe behavior for each indicator type. Optional STIX export or mapping data MAY be present in the registry, but it MUST NOT control canonical indicator identity.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-02-150**
 Entity-bearing columns and import mappings MUST carry stable `field_key` values and `entity_binding_mode` so that mention-versus-entity behavior never depends on a visible header such as `Host`, `User`, or `Account`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-02-151**
 View contracts and import mappings that support structured indicator capture from source text MUST declare the eligible `field_key` values. Visible labels MUST NOT determine indicator-capture behavior.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 Timeline v2 import, paste, extraction, and suggestion behavior MUST derive only from stable field keys such as `timeline.ip_address_text` and `timeline.raw_activity_text`; display labels such as `IP Address` and `RAW Activity` are not behavior owners except for the exact header-mapping contract in Core 01 §7.4.1.
 
@@ -2075,7 +2075,7 @@ registered `view_schema` admitted by the active base or claimed-extension
 profile. A portable saved view MUST bind only to such an admitted schema and
 MUST NOT define, infer, or create a custom sheet or custom `view_schema`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-02-153**
 A saved view MUST persist, at minimum:
@@ -2092,27 +2092,27 @@ A saved view MUST persist, at minimum:
 - `updated_at`,
 - monotonically increasing `saved_view_version`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-02-154**
 `owner_user_id` MUST be present for `private` and `shared` saved views. It MAY be null only for `system` saved views.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-02-155**
 `query_json` MUST preserve saved-view sort, filter, and grouping state using stable `field_key` values, stable grouping identifiers, and normalized scalar values. It MUST NOT store visible labels as the authoritative identifier for any saved sort, filter, or grouping element. Persisted `query_json.sort` MUST always be an array and MUST use `[]` as the canonical stored representation of no user sort override. Persisted `query_json.filters` MUST always be an array and MUST use `[]` as the canonical stored representation of no persisted filters. Persisted `query_json.group_by` MUST be omitted when grouping is inactive and MUST NOT be stored as JSON `null`. Persisted `query_json.sort` stores only the normalized user sort override list rather than the effective default-extended sort. `query_json.filters[]` MUST use the exact filter predicate wire shape defined by Core 01 §3.3.4.1, preserve the operator-specific `arg` object, and persist canonical `filters[]` ordering by `field_key asc`. Persisted `layout_json` MUST be the canonical `cartulary.layout.v2` object defined by Core 01 §3.3.5.2 and MUST NOT remain `{}` after a conformant write.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231, AC-360
+Verified by: AC-146..AC-149, AC-151, AC-152, AC-360
 
 **REQ-02-156**
 A saved view created by duplicating another saved view MUST persist a full normalized canonical copy of the source `view_schema_id`, `query_json`, and `layout_json`. The new saved view MUST NOT carry a runtime dependency on the source `saved_view_id`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-02-157**
 The schema MUST enforce immutability of `saved_view_id`, `incident_id`, and `view_schema_id` after creation.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 ### 11.2 Workbook startup preference objects
 
@@ -2122,7 +2122,7 @@ The schema MUST support two distinct workbook-startup preference objects:
 - `user_workbook_preferences`, keyed by `(incident_id, user_id)`,
 - `incident_workbook_preferences`, keyed by `incident_id`.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-02-159**
 `user_workbook_preferences` MUST persist, at minimum:
@@ -2133,7 +2133,7 @@ Verified by: AC-150, AC-153, AC-231
 - `created_at`,
 - `updated_at`.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-02-160**
 `incident_workbook_preferences` MUST persist, at minimum:
@@ -2144,26 +2144,26 @@ Verified by: AC-150, AC-153, AC-231
 - `updated_at`,
 - `updated_by_user_id`.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-02-161**
 Both `home_sheet_ref` and `default_sheet_ref` MUST use the `sheet_ref` union defined by Core 01 §3.3.10.1 and MUST be nullable so the implementation can clear an invalid or unwanted pointer without deleting the preference object.
 
 An automatic startup repair MUST condition its write on the persisted pointer still equaling the exact value proven invalid. An effective clear MUST advance `updated_at` exactly once and, for `incident_workbook_preferences`, set `updated_by_user_id` to the authenticated caller whose request triggered the repair. A comparison miss, an already-null pointer, or any other no-op MUST preserve timestamps and attribution.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-02-162**
 The schema MUST NOT overload saved-view rows with a generic `is_default` flag or any equivalent bit that conflates per-user startup selection, incident-wide fallback selection, or system-seeded queue surfaces.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 ## 12. Typed relationships
 
 **REQ-02-163**
 The implementation MUST provide the generic typed relationship store `record_links`.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 ### 12.1 `record_link` object contract
 
@@ -2186,24 +2186,24 @@ A `record_link` MUST include, at minimum:
 - nullable `deleted_at`,
 - nullable `deleted_by_user_id`.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 Stable `record_link_id` values are the mutation-target identity for history, rollback, and deterministic link-level reconstruction.
 
 **REQ-02-165**
 Both endpoints MUST reference first-class record-envelope rows. A `record_link` MUST NOT target `entity_mentions`, `indicator_observations`, or any other non-record mutation target.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-166**
 `src_record_id` and `dst_record_id` MUST belong to the same `incident_id` as the `record_link` row. A `record_link` MUST NOT connect a record to itself.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-167**
 A `record_link` is not a record-envelope row. It MUST NOT participate in the generic record-scoped delete or restore routes defined for first-class records, and it MUST NOT introduce a standalone `row_version` optimistic-concurrency contract in the current profile.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-168**
 There MUST be at most one non-deleted `record_link` for the same
@@ -2219,7 +2219,7 @@ superseded-destination rule is independent of field-aware tuple identity. The
 same replacement `timeline_event` MAY remain the `src_record_id` for multiple
 non-deleted `supersedes` links to different superseded Timeline rows.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231, AC-329
+Verified by: AC-205..AC-210, AC-329, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-169**
 For projection, count, ordinary export, snapshot-source derivation, and incident portability purposes, a link is active only when the `record_link` row is not soft-deleted and both endpoint records are not soft-deleted. Soft-deleted links and links whose endpoint records are soft-deleted MUST remain reconstructible through history and rollback.
@@ -2251,7 +2251,7 @@ transaction; neither owns commit or rollback. Empty additions and removal-only
 requests acquire no add-target lock. This rule does not turn retained endpoint-
 hidden relations into active ones or relax restore/inverse admission.
 Profiles: base
-Verified by: AC-196, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231, AC-332
+Verified by: AC-196, AC-205..AC-210, AC-332, AC-388..AC-392, AC-394..AC-395, AC-553
 
 **REQ-02-170**
 Merge-time repoint semantics from §9 apply to `record_links`. Incoming and
@@ -2261,12 +2261,12 @@ created by repointing MUST be deduplicated deterministically without losing
 history; otherwise-identical links with different non-null `field_key` values
 MUST remain distinct.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-171**
 All persisted `record_links` MUST be directed. The base profile MUST NOT require mirrored reverse rows, per-row symmetry flags, or inverse-type columns. Reverse traversal, reverse counts, and equivalent "linked from" UI affordances MUST be derived from the current directed links.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-273**
 The record-reference read of Core 01 REQ-01-712 is a derivation of the current
@@ -2282,14 +2282,14 @@ Verified by: AC-630, AC-631
 **REQ-02-172**
 `record_links` MUST remain distinct from `entity_mentions` and `indicator_observations`. Mention-origin references MUST use `entity_mentions`. Source-bound indicator occurrences MUST use `indicator_observation` rows. A canonical indicator association MAY also be represented by a `record_link` when the applicable `link_type` is `references_indicator`.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 ### 12.2 Relationship vocabulary and canonical direction
 
 **REQ-02-173**
 The relationship vocabulary MUST be controlled by application code or equivalent authoritative configuration. It MUST NOT be free-text user input in the UI.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-174**
 The relationship vocabulary MUST support, at minimum, the exact base-profile `link_type` tokens defined in §18:
@@ -2305,7 +2305,7 @@ The relationship vocabulary MUST support, at minimum, the exact base-profile `li
 - `references_record`,
 - `supersedes`.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-175**
 For persisted `record_links`, `src_record_id` and `dst_record_id` MUST use these canonical directions:
@@ -2323,12 +2323,12 @@ For persisted `record_links`, `src_record_id` and `dst_record_id` MUST use these
 
 In the base profile, `link_type='supersedes'` is legal only for `decision -> decision` and `timeline_event -> timeline_event` endpoint pairs.
 Profiles: base
-Verified by: AC-196, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231, AC-332
+Verified by: AC-196, AC-205..AC-210, AC-332, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-176**
 Client-visible reverse traversal or reverse counts MUST be derived from these canonical directions. They MUST NOT imply a second persisted link.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 ### 12.3 Link metadata semantics
 
@@ -2345,17 +2345,17 @@ The exact `provenance` tokens are defined in §18. The following semantics apply
 **REQ-02-177**
 `confidence` is a nullable `0..100` score about the correctness of a machine-produced link assertion. It MUST NOT be reused as evidence strength, assessment confidence, severity, impact, or priority.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-178**
 A link created by explicit analyst action in the base profile MUST use `provenance='manual'` unless the applicable write path is the Core 03 §12.3 auto-resolution flow.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-179**
 `provenance='auto_match'` is valid only for interactive host and identity auto-resolution. Such links MUST set `confidence=100`.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-248**
 For any `record_link` newly created by a current-profile write path whose resulting `provenance` is `manual`, `confidence` MUST be `null`. The current profile defines no analyst-supplied or machine-supplied scoring contract for manual link creation. A non-null `confidence` on a newly created manual link is non-conformant unless a later profile explicitly defines that write path and scoring model.
@@ -2372,7 +2372,7 @@ link-local narrative only by defining its complete value, authorization,
 conflict, revision, portability, reporting, disclosure, redaction, search, and
 migration contracts together.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392, AC-394..AC-395
 
 **REQ-02-181**
 A timeline event MUST be able to relate to:
@@ -2387,29 +2387,29 @@ A timeline event MUST be able to relate to:
 
 Any surfaced Timeline `replacement_record_id` MUST remain a read-only computed or denormalized convenience projection over the authoritative `record_links` relation. It MUST NOT be the authoritative store for Timeline supersession.
 Profiles: base
-Verified by: AC-196, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231, AC-331, AC-332
+Verified by: AC-196, AC-205..AC-210, AC-331..AC-332, AC-388..AC-392
 
 **REQ-02-182**
 Hosts, identities, and evidence records MUST also be able to relate to note artifacts and canonical indicators through the same generic typed relationship store.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392
 
 **REQ-02-183**
 When a note is created from timeline, host, identity, or evidence context, the association MUST be persisted through generic `record_links` rather than a Notes-specific foreign key on the source record.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392
 
 A single note artifact MAY relate to zero, one, or many source records through `record_links`.
 
 **REQ-02-184**
 Task requests, decisions, and coordination artifacts MUST also be able to relate to timeline events, hosts, identities, canonical indicators, evidence records, notes, and each other through the same generic typed relationship store.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392
 
 **REQ-02-185**
 The implementation MUST NOT rely on task-specific, decision-specific, or handoff-specific foreign-key columns on timeline, host, identity, or evidence rows as the only supported linkage mechanism.
 Profiles: base
-Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+Verified by: AC-205..AC-210, AC-388..AC-392
 
 ## 13. Evidence and object metadata
 
@@ -2434,12 +2434,12 @@ The implementation MUST store authoritative blob-slot create-contract fields and
 - `cleanup_due_at`,
 - `cleaned_up_at`.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155
 
 **REQ-02-187**
 The binary content MUST live in object storage. Structured storage MUST remain the authoritative pointer and metadata source. Caller-supplied `filename_hint` and `content_type_hint` are advisory accepted-contract metadata only. They MUST NOT determine storage keys, authorization, portability layout, preview allowlisting, or release posture. After upload, observed size and verified hash are authoritative object metadata, and observed media metadata drives preview policy.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155
 
 **REQ-02-188**
 The evidence model MUST support both:
@@ -2447,7 +2447,7 @@ The evidence model MUST support both:
 - requested or pending evidence with no blob yet attached,
 - received or available evidence with custody events and optional blob linkage.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155
 
 Cartulary defines two linked but separate evidence-related lifecycle machines:
 
@@ -2461,7 +2461,7 @@ The evidence-custody and availability machine uses the exact closed vocabulary d
 **REQ-02-189**
 These machines MUST remain separate. `object_blobs.upload_state` MUST NOT be treated as the user-facing evidence lifecycle, and an evidence record MUST be able to exist with no blob at all.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313
 
 ### 13.1 Evidence-custody lifecycle machine
 
@@ -2574,7 +2574,7 @@ The Blob machine condition is `upload_state` alone. The dependent fields MUST sa
 - A rejected Blob transition uses `409 illegal_transition` with `reason_code = transition_not_allowed` and empty `violated_guards[]`.
 
 Profiles: base
-Verified by: AC-313, AC-606, AC-609
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-606, AC-609
 
 **REQ-02-190**
 The evidence-custody guards and blob bridge rules are:
@@ -2618,7 +2618,7 @@ envelope, restore MUST lock its Blob non-waitingly through commit under
 REQ-02-190a. Contention returns retryable `record_locked` for the Evidence
 target without exposing the Blob identity or database text. Repairing the dependency permits retry of the same failed request.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313, AC-522, AC-523, AC-609
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-522..AC-523, AC-609
 
 **REQ-02-190a — Evidence and Blob lock order**
 Every write that locks an Evidence record and its Blob MUST lock in one order:
@@ -2641,27 +2641,27 @@ incident (shared), then the Blob.
 - Paths that touch only an unassociated Blob (upload, verification, timeout
   and cleanup) lock only the Blob.
 Profiles: base
-Verified by: AC-609
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-609
 
 **REQ-02-191**
 Abandoned pending uploads MUST fail closed. A blob slot left in `pending` without successful finalization MUST NOT create or imply an attached evidence record, MUST NOT increment visible evidence counts, and MUST remain eligible only for retry, timeout handling, or administrative cleanup.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313
 
 **REQ-02-192**
 Each pending blob slot MUST persist `target_expires_at` and `pending_expires_at`. In the base profile, `target_expires_at` MUST be 60 minutes after upload-target issuance and `pending_expires_at` MUST be 24 hours after blob-slot creation. These timers MUST remain separate, and timeout handling MUST reuse `upload_state='failed'` rather than introduce a distinct expired lifecycle state.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313
 
 **REQ-02-193**
 The base profile MUST treat each pending blob slot as a single-upload lease bound to one accepted create contract. If the upload target expires before successful upload, retry requires a fresh blob-slot creation call rather than same-slot refresh or lease renewal. The base profile MUST NOT require resumable upload semantics.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313
 
 **REQ-02-194**
 Background verification (Core 01 REQ-01-452a) MUST compare stored bytes against the accepted create contract. A size mismatch fails the Job and the blob immediately with `terminal_reason=declared_size_mismatch`; an expected SHA-256 mismatch does the same with `terminal_reason=expected_sha256_mismatch`. Record creation and attach consume only the retained successful observation bound to the completed lease. Missing verification returns `blob_pending` without changing the blob or record. Object-store unavailability, cancellation, and timeout establish no integrity verdict and leave an otherwise eligible slot pending for an explicit new verification Job. No finalization-attempt counter or retry-exhaustion transition is retained. The existing pending expiry and cleanup deadlines remain. Content-type hints and filenames remain advisory.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313
 
 **REQ-02-195**
 A pending blob slot that is not successfully finalized by `pending_expires_at` MUST transition from `pending` to `failed`, persist `terminal_reason='pending_timeout'`, and record `failed_at`. For a failed blob slot that remains unattached to evidence, `cleanup_due_at` MUST equal `failed_at + 45 minutes`, orphaned blob bytes MUST be deleted no later than 1 hour after terminal failure, and failed unattached slot metadata MUST remain queryable for at least 7 days after cleanup completion before automatic hard deletion is allowed. `cleaned_up_at` MUST record completion of object-byte cleanup when that cleanup occurs.
@@ -2694,12 +2694,12 @@ route, result, or progress resource. Object deletion MUST use the typed
 object-store purpose `evidence_cleanup`; provider-specific error strings MUST
 not determine not-found or retry behavior.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313
 
 **REQ-02-196**
 If structured state violates the legal guards and bridge outcomes in this section, the implementation MUST fail closed: preview and download MUST be blocked and the record MUST surface as inconsistent until repaired by an explicit corrective action or re-finalization path. This includes, at minimum, any evidence row persisted as `available` or `released` while its linked blob is `pending`, `failed`, missing, or `quarantined`, and any evidence row persisted as `quarantined` while its linked blob is neither `quarantined` nor absent.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313
 
 **REQ-02-196a — Evidence-custody fail-closed behaviour**
 The Evidence-custody machine condition is `lifecycle_state` together with link presence and the linked Blob's actual current `upload_state` under REQ-02-190. The retained Evidence `upload_state` scalar and custody events never decide it. The behaviour follows the persisted state:
@@ -2714,7 +2714,7 @@ The Evidence-custody machine condition is `lifecycle_state` together with link p
 - Every mutation decides the bridge against the linked Blob held under the REQ-02-190a lock through commit.
 
 Profiles: base
-Verified by: AC-313, AC-606, AC-609
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155, AC-313, AC-606, AC-609
 
 **REQ-02-197**
 An evidence record or its deterministic joined projection from authoritative object metadata MUST be able to expose, at minimum:
@@ -2733,7 +2733,7 @@ Admission MUST reject unrepresentable strings before mutation and MUST NOT
 repair them by replacement, deletion, trimming or normalization outside their
 field's explicit text contract.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-278, AC-280
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155, AC-278, AC-280
 
 **REQ-02-198**
 `requested_at` and `received_at` MUST remain first-class structured state. `storage_ref` MAY be a human-usable repository locator derived from the authoritative object-blob pointer, but it MUST be filterable and exportable without parsing `custom_attrs`. When present, `collector_party_id` and `source_party_id` MUST remain first-class structured state and MUST reference same-incident active `party` records.
@@ -2768,7 +2768,7 @@ are ordinary transaction locks, not the fail-fast destructive-operation family;
 null clears introduce no Party dependency and exact committed replay precedes
 fresh locks and reference validation.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-280
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155, AC-278, AC-280
 
 **REQ-02-199**
 When an evidence record represents requested or pending evidence rather than already received material, the model MUST be able to store `owner_user_id` so accountable follow-up does not require a separate timeline field. A linked `task_request` MAY also exist. Supplemental `collector_party_id` or `source_party_id` links MUST NOT replace this accountable assignee field.
@@ -2782,12 +2782,12 @@ historical assigned actor in attribution and binds its runtime user reference to
 the importing local actor, as with other imported user references; it MUST NOT
 create a user or incident membership for the historical actor.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-278
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155, AC-278
 
 **REQ-02-200**
 An implementation MAY persist a non-authoritative `sensitivity_class` on evidence records and MAY project that label onto exportable evidence-derived blocks. In the base profile, `sensitivity_class` is metadata for preview labeling, default export-redaction behavior, and audit or reporting only. It MUST NOT change incident authorization or hide live workspace content.
 Profiles: base, snapshot_reporting
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-233
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155
 
 **REQ-02-201**
 When custody narrative or handoff commentary is preserved as authoritative workflow state, it MUST be modeled as append-only custody events or equivalent child rows. A convenience `custody_note` or similar summary field MAY exist, but it MUST NOT be the sole authoritative custody history.
@@ -2811,7 +2811,7 @@ Evidence and its Evidence envelope. Neither retained history nor import revives
 the record or overrides current lifecycle. Portability preserves the complete
 source and historical actor attribution under Core01 REQ-01-696.
 Profiles: base
-Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-015..AC-016, AC-053, AC-100, AC-102..AC-103, AC-128, AC-154..AC-155
 
 ## 14. Schema invariants
 
@@ -2820,22 +2820,22 @@ Verified by: AC-015, AC-016, AC-053, AC-100, AC-102, AC-103, AC-128, AC-154, AC-
 **REQ-02-202**
 The current profile does **not** standardize one exact physical persistence schema, table set, column set, index set, migration topology, or storage-engine-specific realization. The schema MUST instead realize the exact persistence invariants defined in this section and in the owner requirements it references, including mention and indicator provenance, record links, assessments, reference-pack lifecycle state, incident operational fields, deployment-local user, account-preference, credential, bootstrap-completion, enterprise-auth provider-definition, auth-binding, administrative-audit, and membership state, saved views and workbook preferences, and host, identity, party, task-request, evidence, and coordination-artifact state. Appendix C is illustrative only and does not define current-profile conformance.
 Profiles: base, import, snapshot_reporting, reference_pack
-Verified by: AC-017, AC-018, AC-072, AC-073, AC-074, AC-075, AC-118, AC-128, AC-154, AC-155, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-231, AC-232, AC-233, AC-234, AC-277, AC-278, AC-280, AC-440
+Verified by: AC-017..AC-018, AC-072..AC-075, AC-118, AC-128, AC-154..AC-155, AC-188..AC-190, AC-200..AC-204, AC-277..AC-278, AC-280, AC-343, AC-346, AC-440
 
 **REQ-02-243**
 Incident persistence MUST realize the exact `incident_key` canonicalization and deployment-wide uniqueness contract in REQ-02-016 and the first-class incident persistence minima in REQ-02-203. A conformant realization MAY use a stored helper column, a generated column, or a functional unique index, but those are realization choices rather than additional normative schema shape.
 Profiles: base
-Verified by: AC-170, AC-174, AC-231
+Verified by: AC-170, AC-174
 
 **REQ-02-244**
 Deployment-local local-account persistence MUST use the authoritative user `email` as the only base-profile local login namespace. Deployment-wide uniqueness for local users MUST be enforced on the same deterministic comparison substrate used by `POST /api/v1/users`, `PATCH /api/v1/users/{user_id}`, `POST /api/v1/auth/login`, and incident-membership-by-email resolution. The current profile defines no second persisted local-login identifier distinct from the authoritative user `email`, and any display-preserving source text retained for administrative use is non-authoritative for login lookup and uniqueness.
 Profiles: base
-Verified by: AC-175, AC-176, AC-178, AC-231
+Verified by: AC-175..AC-176, AC-178
 
 **REQ-02-245**
 Deployment-local credential lifecycle state for a login-capable local user MUST persist enough authoritative structured state to realize the public credential-management and session-revocation contracts in Core 01 §3.3.2.2 and Core 04 §1.1.1, including password-hash state, `password.changed_at`, `mfa_required`, active TOTP enrollment state, at most one pending TOTP enrollment, one non-reversible bootstrap-token lookup substrate with expiry and consumption state, `is_active`, `is_deployment_admin`, timestamps, `last_login_at`, and monotonically increasing `user_version` or an equivalent deterministic concurrency token. Cleartext passwords, cleartext TOTP seeds, raw bootstrap tokens, `secret_base32`, and `otpauth_uri` MUST NOT be authoritative stored state.
 Profiles: base
-Verified by: AC-175, AC-177, AC-335, AC-336, AC-337, AC-338, AC-339, AC-340, AC-341, AC-342, AC-231
+Verified by: AC-175, AC-177, AC-335..AC-342
 
 **REQ-02-255**
 Deployment-local current-account profile and account-preference state MUST persist enough authoritative structured state to realize the public current-account contract in Core 01 §3.3.2.3. The account profile resource MAY be realized from the authoritative local user row, but it MUST preserve stable `user_id`, authoritative `email`, `display_name`, `user_version`, `created_at`, and `updated_at` values. `email` remains the deployment-local login identifier and MUST NOT become self-service writable through the current-account profile route.
@@ -2849,12 +2849,12 @@ Verified by: AC-429, AC-431, AC-432
 **REQ-02-246**
 The deployment-local bootstrap-completion marker MUST persist exactly one consumed first-deployment-admin bootstrap record per deployment with `bootstrap_schema_id`, `bootstrap_artifact_id`, `artifact_sha256` computed from the exact raw manifest bytes consumed, `created_user_id`, and `consumed_at`. This marker remains deployment-local administrative state, is not a record-envelope row, is not workbook mutation state, and is not incident-portability content.
 Profiles: base
-Verified by: AC-343, AC-344, AC-346, AC-231
+Verified by: AC-343..AC-344, AC-346
 
 **REQ-02-247**
 Reference-pack persistence MUST be sufficient to realize the public lifecycle, health, disablement, activation, and attestation contracts owned by Core 01 §17.4, Core 04 §4.1, and the Reference Pack NLSpec §24. At minimum, authoritative state MUST retain attributable candidates and execution attempts; immutable logical identities and byte digests; successful envelopes and their history; exact trust roots and rollback scopes; current health independently from administrative disablement; active selection and removal history; immutable sets with their first-success provenance; attestations, validation summaries, reproducibility pins, and frozen operation inputs. Successful envelope renewal changes the current-envelope pointer without rewriting logical content or historical set provenance. Public conditions derive from health and disablement; `active` is a separate boolean. A staged candidate has explicit nulls for success-only facts. No migration may manufacture successful trust, historical pack-set bindings, or rewritten incident identities from legacy rows.
 Profiles: reference_pack
-Verified by: AC-093, AC-094, AC-095, AC-234
+Verified by: AC-093..AC-095
 
 **REQ-02-256**
 Enterprise-auth provider-definition persistence MUST persist, at minimum, one stable provider anchor, `provider_key`, immutable `provider_type`, mutable `display_name`, mutable enabled state, and enough normalized protocol configuration to realize Core 01 §20 and Core 04 §12.3.4 behavior. Persisted provider state MUST retain a provider omitted from the current startup manifest and represent it as disabled rather than deleting the provider row or changing its stable provider anchor. Provider definitions remain deployment-local administrative state. They MUST NOT be record-envelope rows, MUST NOT be workbook-row mutation targets, MUST NOT be serialized as incident-portability content, and MUST NOT be created, edited, or deleted by browser routes.
@@ -2885,27 +2885,27 @@ The enterprise-auth binding persistence model MUST persist, at minimum:
 - optional `retire_reason`,
 - optional `replaced_by_auth_binding_id`.
 Profiles: enterprise_authentication
-Verified by: AC-348, AC-349, AC-350, AC-351
+Verified by: AC-348..AC-351, AC-435
 
 **REQ-02-235**
 The schema MUST enforce at most one active binding for each `(provider_id, provider_subject)` tuple and at most one active binding for each `(user_id, provider_id)` tuple. Rotation MUST be realizable as retire-plus-create with stable lineage from the retired binding to its replacement binding.
 Profiles: enterprise_authentication
-Verified by: AC-349, AC-350, AC-351
+Verified by: AC-349..AC-351, AC-435
 
 **REQ-02-236**
 Auth bindings remain deployment-local administrative state. They MUST NOT be record-envelope rows, MUST NOT be workbook-row mutation targets, MUST NOT be serialized as incident-portability content, and MUST NOT require incident memberships or audit lineage to depend on provider subject rather than stable `user_id`.
 Profiles: enterprise_authentication
-Verified by: AC-348, AC-351, AC-352
+Verified by: AC-348, AC-351..AC-352, AC-435..AC-436
 
 **REQ-02-237**
 The local safe-user binding summary defined by Core 01 §3.3.5.1 is a derived read-model projection from the authoritative local user row. It MUST use `provider_type='local'`, `provider_key='local'`, `username` equal to the authoritative user `email`, and `created_at` equal to the user `created_at`. It MUST NOT consume `auth_binding_id`, MUST NOT persist local `provider_subject` or local `last_auth_at` state, MUST NOT be realized as a persisted enterprise-auth binding row of its own, and MUST NOT be created, rotated, or retired by the enterprise binding-management routes in Core 01 §20 except through safe-user re-rendering.
 Profiles: enterprise_authentication
-Verified by: AC-175, AC-348, AC-351
+Verified by: AC-175, AC-348, AC-351, AC-435
 
 **REQ-02-203**
 For incidents created through the public base-profile route, the schema MUST support first-class authoritative storage of `status`, `incident_version`, `closed_at`, `created_at`, `updated_at`, `created_by_user_id`, and `updated_by_user_id` on the incident resource. Core 01 §3.3.5.3 is the sole owner of create-time values, omitted-versus-`null` behavior, and initial attribution semantics for those fields.
 Profiles: base
-Verified by: AC-170, AC-231
+Verified by: AC-017..AC-018, AC-072..AC-075, AC-118, AC-128, AC-154..AC-155, AC-170, AC-188..AC-190, AC-200..AC-204
 
 **REQ-02-204**
 Internal-user, account-profile, account-preference, session, auth-binding, bootstrap-completion, administrative-audit, and incident-membership state MUST remain deployment-local authorization, user, credential, and audit state. Whole-incident portability import MAY map historical actor descriptors to existing local users, but import MUST NOT synthesize login-capable users, account preferences, password hashes, active or pending TOTP state, bootstrap-token lookup state, deployment-admin flags, auth bindings, bootstrap-completion markers, active sessions, deployment-local administrative audit or idempotency state, or active memberships without explicit deployment-local administrative action.
@@ -2917,12 +2917,12 @@ retention, authorization, and publication remain in Authentication and
 Administration under Core 04 even when an administrative action also causes an
 incident revision.
 Profiles: base, incident_portability
-Verified by: AC-231, AC-236, AC-409, AC-432, AC-440, AC-529
+Verified by: AC-017..AC-018, AC-072..AC-075, AC-118, AC-128, AC-154..AC-155, AC-188..AC-190, AC-200..AC-204, AC-409, AC-432, AC-440, AC-525, AC-529, AC-564
 
 **REQ-02-249**
 Whole-incident portability content MUST exclude deployment-local authorization, user, credential, and audit state, including internal-user rows, account profile and account-preference state, local-account credential lifecycle state such as password-hash state, active or pending TOTP state, bootstrap-token lookup state, auth bindings, bootstrap-completion markers, active sessions, active memberships, deployment-admin flags, and deployment-local administrative audit or idempotency state.
 Profiles: incident_portability
-Verified by: AC-236, AC-409, AC-432, AC-440
+Verified by: AC-409, AC-432, AC-440
 
 ### 14.2 Rollback granularity substrate
 
@@ -2933,17 +2933,17 @@ A conformant history schema MUST include both:
   provenance defined by Core01 REQ-01-701, and
 - mutation-entry records at target granularity.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-02-206**
 `record_revisions` MAY retain row snapshots such as `before_json` and `after_json` for audit and whole-row restore. They MUST NOT be the sole rollback substrate.
 Profiles: base, snapshot_reporting
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231, AC-233
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-02-207**
 Whole-row restore driven by a `record_revisions` snapshot MUST restore only authoritative row-backed fields for the selected `record_id` and revision number. It MUST NOT, by itself, recreate or delete non-row mutation targets such as `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations.
 Profiles: base, snapshot_reporting
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231, AC-233
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 ### 14.3 Mutation targets
 
@@ -2960,19 +2960,19 @@ The mutation-entry model MUST support, at minimum:
 - evidence associations,
 - merge and repoint fan-out.
 Profiles: base
-Verified by: AC-125, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-231
+Verified by: AC-125, AC-200..AC-208, AC-388..AC-391, AC-474
 
 **REQ-02-209**
 Stable mutation targets MUST use deterministic serialization, for example `record_link:<record_link_id>`. Composite targets MUST serialize canonically, for example `record_tag:<record_id>:<tag_id>`.
 Profiles: base
-Verified by: AC-125, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-231
+Verified by: AC-125, AC-200..AC-208, AC-388..AC-391, AC-474
 
 ### 14.4 Soft delete
 
 **REQ-02-210**
 User-visible records MUST be soft-deletable. Links MUST be soft-deletable. Revisions MUST be append-only in normal operation.
 Profiles: base
-Verified by: AC-181, AC-182, AC-183, AC-231
+Verified by: AC-181..AC-183, AC-474
 
 Blobs MAY be hard-deleted only through an explicit administrative purge or retention workflow.
 
@@ -2996,7 +2996,7 @@ If the Snapshot and Reporting Extension Profile is implemented, the schema MUST 
 - nullable output/manifests fields for durable `render_failed` releases,
 - redaction-manifest entries keyed by stable export-model path and rule identifier.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-061, AC-062, AC-113, AC-114, AC-115, AC-233, AC-333
+Verified by: AC-057, AC-060..AC-062, AC-113..AC-115, AC-333, AC-474
 
 ## 15. History and rollback
 
@@ -3005,7 +3005,7 @@ Verified by: AC-057, AC-060, AC-061, AC-062, AC-113, AC-114, AC-115, AC-233, AC-
 **REQ-02-212**
 For each committed action, the implementation MUST create one immutable `change_set`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-231, AC-412
+Verified by: AC-215..AC-217, AC-412, AC-474
 
 **REQ-02-213**
 A `change_set` MUST record, at minimum:
@@ -3018,7 +3018,7 @@ A `change_set` MUST record, at minimum:
 - optional reason,
 - optional client transaction identifier.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-231, AC-412, AC-613
+Verified by: AC-215..AC-217, AC-412, AC-474, AC-613
 
 Revisions MUST assign native `history_order` values transactionally in serialized
 incident commit order, independently of timestamps and UUIDs. Values MUST be
@@ -3049,7 +3049,7 @@ timestamps or UUIDs; adoption requires empty history state.
 **REQ-02-214**
 Each committed action MUST also create one or more reversible mutation entries.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-231, AC-412
+Verified by: AC-215..AC-217, AC-412, AC-474
 
 **REQ-02-215**
 Each mutation entry MUST record:
@@ -3061,12 +3061,12 @@ Each mutation entry MUST record:
 - pre-change and post-change version identifiers,
 - reversible before/after values or an equivalent reversible patch.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-231, AC-412
+Verified by: AC-215..AC-217, AC-412, AC-474
 
 **REQ-02-216**
 The history substrate MUST also support a stable opaque public `history_entry_ref` for any row-centric logical history item that maps to exactly one mutation target eligible for `target.kind='history_entry'` addressing. The public rollback interface MUST round-trip that reference without exposing storage-primary-key mutation-entry identifiers. Once such a selector exists, later loss of current rollback eligibility for that logical history item MUST be surfaced through the current route fields and rollback failure semantics rather than by removing or reassigning `history_entry_ref` within that deployment's retained-history lifetime.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-231, AC-384, AC-412
+Verified by: AC-215..AC-217, AC-384, AC-412, AC-474, AC-529, AC-564
 
 Implementation ownership: the history substrate owns selector stability and reversible mutation accounting. It MUST NOT own the source-state field vocabulary or source-table reconstruction rules for every record family; those rules remain with the source owner that defines the authoritative state being reconstructed or reversed.
 
@@ -3078,7 +3078,7 @@ The history model MUST preserve enough information to reconstruct:
 - the full row snapshot at any revision,
 - the exact field, link, mention, tag, evidence, or merge delta introduced by a `change_set`.
 Profiles: base, snapshot_reporting
-Verified by: AC-215, AC-217, AC-231, AC-233, AC-412
+Verified by: AC-215, AC-217, AC-412, AC-474, AC-525, AC-529, AC-564
 
 **REQ-02-218**
 Projection tables MUST NOT be authoritative history.
@@ -3103,7 +3103,7 @@ Source-owned public field/relation vocabulary and explicit value selection MUST
 exclude private storage and access material. Revisions coordinates projection
 without taking ownership of that source vocabulary.
 Profiles: base
-Verified by: AC-215, AC-217, AC-231, AC-412, AC-529
+Verified by: AC-215, AC-217, AC-412, AC-474, AC-525, AC-529, AC-564
 
 **REQ-02-265**
 Every first-class row mutation and every live or historical record revision MUST
@@ -3470,7 +3470,7 @@ schema-less snapshots or mutation rows without the canonical association
 facts. A pre-production database containing such rows MUST be reset at the
 boundary migration rather than upgraded through historical-shape inference.
 Profiles: base, incident_portability
-Verified by: AC-215, AC-217, AC-231, AC-412, AC-529
+Verified by: AC-215, AC-217, AC-412, AC-529
 
 **REQ-02-266**
 The sole valid current Timeline version-identifier grammar is
@@ -3634,27 +3634,27 @@ all non-actor facts remain exact and retained actor IDs are never rewritten.
 Soft deletion retains a complete tombstoned after snapshot. The current profile
 admits no partial-prefix or null-after truncation.
 Profiles: base
-Verified by: AC-231, AC-383, AC-386
+Verified by: AC-383, AC-386, AC-474
 
 **REQ-02-239**
 The current profile MUST retain that history for the full life of the incident record within the current deployment, including after incident closure. The current profile defines no age-based purge, no closure-based purge, no per-record purge, and no operator-configurable history-retention horizon for extant incidents.
 Profiles: base
-Verified by: AC-231, AC-383, AC-385
+Verified by: AC-383, AC-385, AC-474
 
 **REQ-02-240**
 Delete, restore, rollback, supersede, and merge MUST append history but MUST NOT remove, rewrite, or narrow prior retained history for an extant incident record.
 Profiles: base
-Verified by: AC-231, AC-383
+Verified by: AC-383, AC-474
 
 **REQ-02-241**
 Current rollback eligibility MAY narrow over time, but history visibility MUST NOT. If a logical history item has a `history_entry_ref` because it is eligible for single-entry addressing, that item MUST remain visible and MUST retain that selector for the retained-history lifetime in the current deployment. Current ineligibility MUST be expressed only through `reversible`, `available_rollback_actions[]`, and the existing rollback failure codes.
 Profiles: base
-Verified by: AC-231, AC-384, AC-386
+Verified by: AC-384, AC-386, AC-474
 
 **REQ-02-242**
 Any history-purge workflow beyond the current profile MUST be defined only by a later explicit profile or NLSpec that also defines authorization, user-visible truncation semantics, selector invalidation, portability behavior, and rollback failure semantics.
 Profiles: base
-Verified by: AC-231
+Verified by: AC-474
 
 ### 15.4 Entity-merge history
 
@@ -3664,12 +3664,12 @@ When entities are merged, the merge `change_set` MUST preserve enough detail to 
 - the pre-merge graph,
 - the post-merge graph.
 Profiles: base
-Verified by: AC-023, AC-186, AC-209, AC-231, AC-412
+Verified by: AC-023, AC-186, AC-209, AC-412
 
 **REQ-02-220**
 Live mention resolutions and live links MUST NOT continue to point at a merged-away record after the merge `change_set` commits.
 Profiles: base
-Verified by: AC-023, AC-186, AC-209, AC-231, AC-412
+Verified by: AC-023, AC-186, AC-209, AC-412
 
 ## 16. Search and indexing expectations
 
@@ -3704,14 +3704,14 @@ A conformant implementation MUST preserve all of the following invariants:
 16. current-profile hypotheses remain artifact-backed until later promotion criteria are met,
 17. reference-pack manifests, activation state, and attestation metadata remain incident-external structured state, and at most one version per `pack_key` is active at a time.
 Profiles: base, reference_pack
-Verified by: AC-231, AC-234
+Verified by: profile gate
 
 ## 18. Canonical closed-vocabulary registry
 
 **REQ-02-222**
 This section owns the exact token sets for closed vocabularies that are persisted in structured state or surfaced through contract-backed views, portability bundles, or public API payloads. Earlier descriptive wording is resolved here, but conformant public-boundary sections MUST already use the exact tokens listed here rather than relying on this registry for disambiguation. A conformant implementation MUST persist and emit the exact tokens listed here.
 Profiles: base, incident_portability
-Verified by: AC-076, AC-077, AC-078, AC-079, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-122, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-236, AC-252, AC-253, AC-277, AC-284, AC-285, AC-287, AC-425, AC-532, AC-533
+Verified by: AC-076..AC-084, AC-121..AC-122, AC-137..AC-145, AC-170, AC-212, AC-214, AC-219..AC-220, AC-252..AC-253, AC-277, AC-284..AC-285, AC-287, AC-335, AC-416, AC-425, AC-532..AC-533
 
 Where an earlier section also defines lifecycle rules, semantic meanings, or guard behavior for a token family, that earlier section remains authoritative for those semantics. This registry owns the exact token spellings and membership of the token set.
 
@@ -3757,7 +3757,7 @@ A token family listed here MAY be emitted by deriving from authoritative metadat
 **REQ-02-223**
 A current-profile implementation MUST NOT persist alternate spellings, display labels, or semantically equivalent synonyms for any token listed here in authoritative structured state. Client and export presentation layers MAY map these tokens to display labels, but the canonical token value MUST remain stable in stored state and machine-readable payloads.
 Profiles: base
-Verified by: AC-076, AC-077, AC-078, AC-079, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-122, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-252, AC-253, AC-277, AC-425
+Verified by: AC-076..AC-084, AC-121..AC-122, AC-137..AC-145, AC-170, AC-212, AC-214, AC-219..AC-220, AC-252..AC-253, AC-277, AC-416, AC-425
 
 **REQ-02-254**
 For current-profile incident status, authoritative storage MUST accept only exact stored values `active` or `closed`. An incident with `status='active'` MUST have `closed_at=NULL`; an incident with `status='closed'` MUST have non-null `closed_at`. Any other status value or status/`closed_at` invariant violation MUST fail at the current schema or route boundary rather than being silently retained, rewritten, mapped to a display label, inferred from timestamps, or otherwise coerced.
@@ -3776,7 +3776,7 @@ A future incompatible TLP vocabulary MUST use a new vocabulary version or new AP
 **REQ-02-224**
 The current profile MUST standardize incident-scoped `party` as a first-class record type used for stable coordination identity without becoming a deployment-global contact directory or CRM.
 Profiles: base
-Verified by: AC-231, AC-277
+Verified by: AC-277
 
 **REQ-02-225**
 A `party` record MUST expose, as structured state:
@@ -3790,22 +3790,22 @@ A `party` record MUST expose, as structured state:
 - optional `external_ref`,
 - optional `notes`.
 Profiles: base
-Verified by: AC-231, AC-277
+Verified by: AC-277
 
 **REQ-02-226**
 `party_id` is the only stable base-profile party-reference shape. A base-profile party reference MUST target a same-incident `party` row and MUST NOT be substituted by `user_id`, auth-provider subject, email text, or any other ad hoc identifier.
 Profiles: base
-Verified by: AC-231, AC-278, AC-280
+Verified by: AC-278, AC-280
 
 **REQ-02-227**
 For paired party fields such as `requester_party_id` plus `requester_party_text`, `collector_party_id` plus `collector_party_text`, and `source_party_id` plus `source_party_text`, the implementation MUST preserve the text field independently from the ref field. Text present with ref null means free-text only or unresolved; ref present with text null means canonical link only; both present means canonical link plus preserved raw wording; both null means unknown or intentionally omitted.
 Profiles: base
-Verified by: AC-231, AC-278
+Verified by: AC-278
 
 **REQ-02-228**
 Clearing preserved party text MUST NOT clear the linked `party_id`. Clearing a linked `party_id` MUST NOT clear preserved party text. A deliberate clear-both action MUST clear both.
 Profiles: base
-Verified by: AC-231, AC-278
+Verified by: AC-278
 
 ## 20. Coordinated extension-state ownership boundary
 
@@ -3814,17 +3814,17 @@ Companion adoption is recorded by human owner review. Executable Extensions inpu
 **REQ-02-261**
 When the Extensions Subsystem is atomically adopted, an `extension_versioned` profile's state presence is derived only from members in its digest-bound authoritative database and object-reference family declarations. Generic extension metadata, state metadata, migration ledgers, jobs, caches, projections, audit rows, temporary files, staged or orphan objects, and every other coordination record are never authoritative family members and never make profile state present. `empty_state_policy='allowed'` permits committed metadata with no authoritative member while preserving `state_present=false`; `forbidden` requires at least one authoritative member before initialization metadata commits. Shared owners bind logical families to storage but cannot reclassify metadata, write another owner's authoritative family, or supply an executable presence callback. Network Flow Activity selects `allowed`.
 Profiles: base, network_flow_activity
-Verified by: AC-231, EXT-AC-142
+Verified by: EXT-AC-142
 
 **REQ-02-229**
 Ordinary text entry into requester, collector, source, audience, or attendee text surfaces MUST NOT auto-create or auto-link `party` records. Explicit create-from-text or link-existing flows MAY do so from the inspector or the Parties system view.
 Profiles: base
-Verified by: AC-231, AC-279
+Verified by: AC-279
 
 **REQ-02-230**
 For direct party creation or explicit create-from-text flows, the implementation MUST admit every supplied field and evaluate exact committed replay before reading current Party or claim state. A divergent replay MUST fail as `client_txn_conflict`. Fresh evaluation MUST resolve every supplied active same-incident `primary_email` and `external_ref` claim under REQ-02-271, fail an ambiguous or divergent result, reuse the one converged Party without enrichment, or create one Party only after acquiring every proposed claim. Display name, organization, role title, and phone-like text MAY inform suggestions but MUST NOT be auto-upsert keys.
 Profiles: base
-Verified by: AC-231, AC-279, AC-561
+Verified by: AC-279, AC-561
 
 **REQ-02-231**
 A `*_party_id` write MUST fail unless the referenced `party` row is active and belongs to the same incident as the referencing record. Task Request inverse application, including whole-row restore, MUST establish a non-null retained requester reference against the current same-incident active Party envelope and Party source in the applying transaction. An unavailable target MUST reject the inverse with `target_not_reversible` and no partial mutation. A null retained reference requires no Party target, and requester text MUST remain independently preserved. Deleting a `party` row that still has active incoming references MUST fail closed. Ordinary Task create and patch MUST hold transaction-scoped shared locks on each supplied non-null requester Party envelope and source through commit, rechecking active same-incident typed state after any wait and before writing. Invalid targets retain the field-scoped `invalid_mutation_payload/invalid_value` response with no source, history, projection, publication or receipt changes. Null clears require no target lock; exact committed replay precedes fresh reference admission.
@@ -3842,12 +3842,12 @@ check on Party deletion, a committed collection addition is observed before
 delete admission, or a completed deletion is observed before addition admission.
 A pre-lock read cannot authorize adding a reference to a deleted Party.
 Profiles: base
-Verified by: AC-231, AC-280, AC-318
+Verified by: AC-279..AC-280, AC-318
 
 **REQ-02-232**
 The current profile MUST NOT standardize party-merge behavior or phone-number normalization as part of the base party model. Implementations MAY surface duplicate suggestions, but they MUST NOT auto-merge parties or treat phone-like text as a canonical dedupe key.
 Profiles: base
-Verified by: AC-231, AC-279, AC-280
+Verified by: AC-279..AC-280
 
 
 ## Generic Reference Pack coordinated amendment — 2026-11-08

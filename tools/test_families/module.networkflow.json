@@ -298,7 +298,7 @@
           "scenario_network_analysis_entry_table_limit"
         ],
         "titles": [
-          "Above the selected-table limit the seeded results state their scope, and a match only in the second table is shown through its further scope."
+          "Above the selected-table limit the seeded results state their scope, and a match only in the last table is shown through its further scope."
         ]
       },
       "evidence_class": "browser",
@@ -2711,6 +2711,35 @@
         "postgres"
       ],
       "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.networkflow.integration.seeded_rows_plan_keeps_table_index_access_b87e583f99",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.integration",
+      "collaborator_ids": [
+        "platform.postgres"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/networkflow",
+        "tests": [
+          "TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
     },
     {
       "row_id": "module.networkflow.integration.selected_source_history",

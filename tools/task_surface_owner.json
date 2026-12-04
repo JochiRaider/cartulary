@@ -3714,7 +3714,10 @@
     },
     {
       "name": "lint-markdown",
-      "backing_scripts": [],
+      "backing_scripts": [
+        "tools/docs/lint-markdown.mjs",
+        "tools/docs/spec-trace.mjs"
+      ],
       "output_policy": {
         "output_class": "human_summary",
         "artifact_policy": "none",
@@ -3733,7 +3736,7 @@
         "raw_stream_policy": "human_visible_actions",
         "summary_schema": null
       },
-      "command_id": "cartulary.harness.command.lint_markdown.v2",
+      "command_id": "cartulary.harness.command.lint_markdown.v3",
       "semantic_behaviors": [
         {
           "behavior": "diagnostic_synthesis",
@@ -3751,7 +3754,8 @@
           "class": "authored_source_write",
           "owner_section": "Section 4",
           "paths": [
-            "authored Markdown selected by biome.markdown.json"
+            "authored Markdown selected by biome.markdown.json",
+            "Appendix F §F.4 to §F.6 between their spec-trace markers"
           ]
         }
       ],

@@ -6,7 +6,7 @@
 **REQ-01-001**
 Cartulary MUST use a **modular monolith** architecture for the base profile.
 Profiles: base
-Verified by: AC-231, AC-404
+Verified by: AC-404
 
 **REQ-01-002**
 The base deployment topology MUST consist of:
@@ -15,12 +15,12 @@ The base deployment topology MUST consist of:
 - one Postgres service as the authoritative structured data store,
 - one S3-compatible object storage service as the authoritative binary evidence store.
 Profiles: base
-Verified by: AC-231, AC-404, AC-405
+Verified by: AC-404..AC-405
 
 **REQ-01-003**
 The application deployable MUST remain a single deployable unit even when deployed behind a reverse proxy or onto managed infrastructure.
 Profiles: base
-Verified by: AC-231, AC-404
+Verified by: AC-404
 
 For packaged deployments, the browser-facing UI responsibility in REQ-01-002 MUST be satisfied by browser assets packaged with and served by the application deployable. A production or package runtime MUST NOT require a development frontend server, Vite runtime, frontend source-tree checkout, `apps/web` runtime path, `node_modules` runtime path, or a separate browser-UI deployable.
 
@@ -44,12 +44,12 @@ The implementation MUST define internal boundaries equivalent to the following c
 - reporting and snapshot generation,
 - collaboration and presence.
 Profiles: base, snapshot_reporting
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-231, AC-233
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067
 
 **REQ-01-005**
 These are logical module boundaries. They MUST be independently testable, but they MUST NOT require separate deployables.
 Profiles: base
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-231
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067
 
 For repository-level implementation and schema ownership, the logical concerns in REQ-01-004 may be refined into narrower internal owner labels when the refinement improves cohesion without creating a separate deployable. Current refinements include `records` for current record-envelope persistence and query behavior, `assessments` for compromise-assessment source-state behavior, `savedviews` for saved-view persistence and route behavior, `incidentbundles` for Incident Portability Extension Profile export/import state, `jobapi` for public job routes, `platform_jobs` for the shared background-job storage and lifecycle substrate, and `auth` for current-account preferences. These labels refine the boundaries above; they do not authorize cross-module storage writes outside the owning concern and they do not make any extension-profile schema part of the base profile unless this Core explicitly says so.
 
@@ -80,7 +80,7 @@ The physical current-envelope relation has authored relation identity
 already-authored historical migration and MUST NOT create a runtime
 compatibility alias.
 Profiles: base, incident_portability
-Verified by: AC-509, AC-510, AC-511, AC-512, AC-515
+Verified by: AC-509..AC-512, AC-515..AC-516, AC-540
 
 ### 2.1 Internal capability ownership
 
@@ -353,7 +353,7 @@ Verified by: AC-542
 **REQ-01-006**
 File-based structured import beyond clipboard paste MUST be implemented as a dedicated internal `imports` module within the modular monolith.
 Profiles: base, import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-231, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067
 
 **REQ-01-007**
 The `imports` module MUST own, at minimum:
@@ -364,19 +364,19 @@ The `imports` module MUST own, at minimum:
 - deterministic import provenance capture,
 - compatibility shims for spreadsheet-specific parser behavior and workbook-shape heuristics.
 Profiles: base, import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-231, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067
 
 **REQ-01-008**
 Clipboard interaction remains part of the base workbook surface. When clipboard paste feeds structured ingest, it MUST use the same stable tabular-ingest contract and shared mapping engine as file-based import paths.
 Profiles: base, import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-231, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067
 
 For base-profile clipboard paste, the tabular-ingest operation is ephemeral: it does not create an `import_session` or durable `import_unit`, but it MUST still derive the row plan from the active `view_schema_id`, stable `field_key` columns, source-column ordinals, and declared `entity_binding_mode`. Timeline `mention_origin` paste, Hosts `entity_origin` paste, and Identities `entity_origin` paste MUST use that same planning contract rather than surface-local parser or header heuristics. Default interactive Ctrl+V dispatch is intentionally narrower than the ingest parser: single-line comma-only `text/plain` MUST remain scalar clipboard text unless a future explicit paste-as-table command or API request declares tabular CSV intent.
 
 **REQ-01-009**
 The workbook, timeline, entities, evidence, revisions, projections, and reporting concerns MUST depend only on the stable tabular-ingest contract and shared mapping engine for structured ingest. They MUST NOT depend directly on XLSX or OpenXML parsers, workbook-specific heuristics, or Excel-specific semantics.
 Profiles: base, import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-231, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067
 
 ### 2.1 Phase 2 Workbook Import Assistant
 
@@ -385,7 +385,7 @@ The **Import Extension Profile** MAY expose a **Phase 2 Workbook Import Assistan
 **REQ-01-010**
 The Phase 2 Workbook Import Assistant MUST remain an internal concern of the dedicated `imports` module. It MUST NOT add workbook-specific runtime semantics to Timeline, Hosts, Identities, Evidence, Notes, projections, snapshot generation, or write-back.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067, AC-393
 
 **REQ-01-011**
 The assistant MUST expose file-based import work as:
@@ -395,22 +395,22 @@ The assistant MUST expose file-based import work as:
 - one `mapping_fingerprint` per selected unit for the operator-approved header-to-field plan,
 - zero or more closed-vocabulary `warning_code[]` values for downgraded workbook features.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067, AC-393
 
 **REQ-01-012**
 Whole-workbook import MUST mean an orchestrated batch of explicit `import_unit` objects selected from one `import_session`. It MUST NOT preserve workbook object identity or require runtime workbook semantics outside `imports`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067, AC-393
 
 **REQ-01-013**
 The current profile MUST limit emitted and persisted `import_unit.locator_kind` values to `csv_file`, `xlsx_used_range`, `xlsx_table`, `xlsx_named_range`, and `operator_region`. The released OpenAPI projection MAY retain `xlsx_region` as a read-compatible transport enum value, but runtime code MUST NOT emit, accept as a persisted locator, or create that superseded spelling. Workbook inspection, used-range discovery, table discovery, named-range eligibility checks, operator-selected region previewing, downgrade warnings, and spreadsheet-parser compatibility shims MUST remain inside `imports`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067, AC-393
 
 **REQ-01-014**
 The semantic identity of an `import_unit` MUST be the tuple `source_content_sha256 + canonical_locator + parser_version`. Modules outside `imports` MUST consume only the stable tabular-ingest contract, shared mapping engine, deterministic provenance, `mapping_fingerprint`, and declared `warning_code[]` values. They MUST NOT link directly against XLSX or OpenXML parsing libraries, workbook-shape heuristics, or workbook-behavior semantics.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-046, AC-063, AC-064, AC-065, AC-066, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-046, AC-063..AC-067, AC-393
 
 ## 3. Client and server responsibilities
 
@@ -428,17 +428,17 @@ The browser client MUST provide:
 - a local pending queue for transient network interruptions,
 - real-time presence and live row updates.
 Profiles: base
-Verified by: AC-001, AC-003, AC-004, AC-005, AC-043, AC-044, AC-045, AC-047, AC-231
+Verified by: AC-001, AC-003..AC-005, AC-043..AC-045, AC-047
 
 **REQ-01-016**
 The virtualized workbook grid MUST render only the visible viewport plus a bounded overscan region. It MUST NOT require full-DOM rendering of every row in a 10k+ row incident.
 Profiles: base
-Verified by: AC-001, AC-003, AC-004, AC-005, AC-043, AC-044, AC-045, AC-047, AC-231
+Verified by: AC-001, AC-003..AC-005, AC-043..AC-045, AC-047
 
 **REQ-01-017**
 Selection, focus, and pending-edit anchoring in the grid MUST remain bound to the selected `record_id` during live updates, sorting, filtering, and grouping.
 Profiles: base
-Verified by: AC-001, AC-003, AC-004, AC-005, AC-043, AC-044, AC-045, AC-047, AC-231
+Verified by: AC-001, AC-003..AC-005, AC-043..AC-045, AC-047
 
 ### 3.2 Application server
 
@@ -454,26 +454,26 @@ The application server MUST provide:
 - reference-pack activation verification,
 - snapshot and report generation when the Snapshot and Reporting Extension Profile is implemented.
 Profiles: base, snapshot_reporting, reference_pack
-Verified by: AC-046, AC-129, AC-231, AC-233, AC-234
+Verified by: AC-046, AC-129
 
 ### 3.3 Public HTTP and WebSocket interface contract
 
 **REQ-01-019**
 The base-profile client/server boundary MUST be a versioned HTTP+JSON surface plus a bounded WebSocket event stream. Internal modules MAY use any internal call form, but conformance at the browser-facing boundary MUST be evaluated against this public surface.
 Profiles: base
-Verified by: AC-124, AC-125, AC-126, AC-127, AC-128, AC-129, AC-131, AC-135, AC-231
+Verified by: AC-124..AC-129, AC-131, AC-135, AC-479, AC-483
 
 #### 3.3.1 Versioning and compatibility
 
 **REQ-01-020**
 The HTTP surface MUST be rooted at `/api/v1/`. The WebSocket surface MUST be rooted at `/ws/v1/`. Within `/ws/v1/`, public path identity is part of the v1 contract. The base profile MUST NOT substitute, alias, or otherwise treat another v1 public path as equivalent to the incident-scoped subscription route unless a later requirement explicitly enumerates that additional path.
 Profiles: base
-Verified by: AC-124, AC-125, AC-127, AC-131, AC-135, AC-231
+Verified by: AC-124..AC-125, AC-127, AC-131, AC-135
 
 **REQ-01-021**
 Breaking changes to route patterns, required request fields, required response fields, envelope shapes, or event semantics MUST use a new major version root. Additive response fields and additive route families for claimed extension profiles MAY be introduced within the same major version. Additive optional top-level request fields within the same major version are valid only when they are explicitly declared by the owning route contract. Top-level request namespaces for mutating routes are closed by default. Unknown top-level request members MUST be rejected unless the owning route contract explicitly declares an extension container or an ignore rule.
 Profiles: base
-Verified by: AC-124, AC-125, AC-127, AC-131, AC-135, AC-219, AC-220, AC-231, AC-506
+Verified by: AC-124..AC-125, AC-127, AC-131, AC-135, AC-219..AC-220, AC-506
 
 Layout/bundle coordinated-upgrade exception. REQ-01-143's closed layout.v2
 representation and REQ-01-635's bundle version 8 are the sole current accepted
@@ -506,14 +506,14 @@ created.
 **REQ-01-022**
 All public requests and responses MUST address writable surfaces by stable identifiers. The client MUST identify the incident by `incident_id`, the active view by `view_schema_id`, record-scoped target rows by `record_id`, mention-scoped targets by `entity_mention_id`, record-scoped optimistic writes by `base_row_version`, mention-scoped optimistic writes by `base_mention_row_version`, writable cells by `field_key`, and multi-change user actions by `client_txn_id`. The public surface MUST NOT require clients to address mutations by visible row order, tab label, column label, projection-table name, or storage-table name.
 Profiles: base
-Verified by: AC-124, AC-125, AC-127, AC-131, AC-135, AC-231
+Verified by: AC-124..AC-125, AC-127, AC-131, AC-135
 
 #### 3.3.2 Session and authentication routes
 
 **REQ-01-023**
 The public authentication contract MUST be session-based. The authoritative browser-session credential MUST be a server-managed opaque session token carried in an `HttpOnly` `Secure` cookie with `Path=/` and `SameSite=Lax` or a stricter same-site policy. If bearer authentication is enabled for non-browser clients or trusted automation, the implementation MAY additionally accept `Authorization: Bearer <opaque_session_token>` from the same opaque session family. The public token format MUST remain opaque to clients. Conformance MUST NOT require a browser or API client to parse JWT claims or provider-specific assertion contents to determine actor identity, incident scope, or expiry.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231
+Verified by: AC-123, AC-130, AC-156..AC-162
 
 **REQ-01-024**
 The base route family MUST include:
@@ -526,7 +526,7 @@ The base route family MUST include:
 - `POST /api/v1/auth/mfa/totp/begin`,
 - `POST /api/v1/auth/mfa/totp/complete`.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231, AC-334, AC-335, AC-336, AC-337, AC-338, AC-339
+Verified by: AC-123, AC-130, AC-156..AC-162, AC-334..AC-339
 
 Contract tables. The tables in §3.3.2 through §3.3.2.2 are the compact owner-local contract for request shape, omission and default behavior, replay, success transport, and family-specific errors. When a table cell and surrounding prose describe the same boundary fact, the table is the quick-reference statement and the surrounding prose supplies algorithmic, lifecycle, and example detail that is not reduced to cells.
 
@@ -581,6 +581,7 @@ The Auth OpenAPI owner MUST project this response and the exact `SHA256` TOTP
 algorithm constant. Historical SHA1/Argon2 records and clients are unsupported
 after the fresh-deployment cutover; no algorithm negotiation is introduced.
 Profiles: base
+Verified by: AC-650
 
 **REQ-01-025**
 `POST /api/v1/auth/login` MUST be the base-profile local-account login route. The request body MUST be a JSON object and MUST accept:
@@ -599,7 +600,7 @@ If the local account does not require MFA, omission of `second_factor` MUST be a
 
 This route MUST NOT require or interpret `client_txn_id`. On success it MUST establish the server-managed session and return the same session resource exposed by `GET /api/v1/auth/session`. On any non-success outcome, the server MUST create no session, set no session cookie, and expose no partial or pre-authenticated session state. Transport retries after an uncertain network boundary are not idempotent and MAY create a fresh session if the client repeats the request.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231, AC-244, AC-245, AC-246, AC-247, AC-248, AC-249, AC-250, AC-311, AC-334, AC-335, AC-336, AC-337, AC-338, AC-339
+Verified by: AC-123, AC-130, AC-156..AC-162, AC-244..AC-250, AC-311, AC-334..AC-339, AC-341, AC-414
 
 Example request body:
 
@@ -621,7 +622,7 @@ Example request body:
 **REQ-01-026**
 The session routes MUST expose the lifecycle boundaries defined by Core 04 §1.1.1 without requiring client-side token parsing.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231
+Verified by: AC-123, AC-130, AC-156..AC-162
 
 **Table 3.3.2.1-A. Session resource members**
 
@@ -685,27 +686,27 @@ Because this route is singleton, it MUST reject `limit`, `cursor_token`, and
 pagination aliases with `400`, `error.code=invalid_pagination_request`, and
 `error.details.reason_code=pagination_not_supported`.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231
+Verified by: AC-123, AC-130, AC-156..AC-162
 
 **REQ-01-028**
 `GET /api/v1/auth/session` is an inspection route and MUST NOT by itself extend `idle_expires_at`.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231
+Verified by: AC-123, AC-130, AC-156..AC-162
 
 **REQ-01-029**
 `POST /api/v1/auth/logout` MUST revoke the current session immediately. If that session currently owns one or more accepted WebSocket connections, the server MUST send `session_revoked` on those connections and close them.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231
+Verified by: AC-123, AC-130, AC-156..AC-162
 
 **REQ-01-030**
 When the current session has expired, the auth route family MUST fail closed and a caller can establish a new session only by completing the login flow again with any applicable MFA requirement.
 Profiles: base
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231
+Verified by: AC-123, AC-130, AC-156..AC-162
 
 **REQ-01-031**
 If the Enterprise Authentication Extension Profile is implemented, provider-backed sign-in MUST terminate into this same session contract so the remaining API routes and WebSocket stream remain provider-agnostic. The public enterprise-auth route family is owned by §20.
 Profiles: base, enterprise_authentication
-Verified by: AC-123, AC-130, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-231, AC-235, AC-250, AC-290, AC-291
+Verified by: AC-123, AC-130, AC-156..AC-162, AC-250, AC-290..AC-291
 
 ##### 3.3.2.1A Authenticated root landing contract
 
@@ -758,7 +759,7 @@ Failed provider discovery MUST be distinguishable from successful empty or
 unclaimed discovery and MUST NOT prevent local sign-in.
 
 Profiles: base
-Verified by: AC-414
+Verified by: AC-289..AC-291, AC-414
 
 ##### 3.3.2.1B Deployment administration browser context
 
@@ -1074,7 +1075,7 @@ The base-profile route set MUST include stable route families for:
 - background-job status and cancellation: `GET /api/v1/jobs/{job_id}`, `POST /api/v1/jobs/{job_id}/cancel`.
 The base profile defines no public WebAuthn or passkey routes under `/api/v1/auth/*` or `/api/v1/users/{user_id}/mfa/*`. Registration, assertion, credential enumeration, credential deletion, and reset semantics for WebAuthn or passkeys are reserved for future specification work and MUST NOT be claimed by base-profile implementations.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-186, AC-187, AC-231, AC-251, AC-252, AC-253, AC-254, AC-255, AC-340, AC-341, AC-342, AC-334, AC-335, AC-336, AC-337, AC-338, AC-339, AC-370, AC-371, AC-418, AC-429, AC-430, AC-431, AC-432, AC-437, AC-438, AC-439
+Verified by: AC-116, AC-175..AC-180, AC-186..AC-187, AC-251..AC-255, AC-334..AC-342, AC-370..AC-371, AC-418, AC-427, AC-429..AC-432, AC-437..AC-439
 
 **REQ-01-032A**
 The Base Profile Workbook HTTP operation set MUST equal the following closed
@@ -1119,12 +1120,12 @@ identities and applicable guard coverage rather than only operation counts.
 Human review establishes fidelity of typed projections to this inventory;
 runtime, tests and generators MUST NOT read this Markdown.
 Profiles: base
-Verified by: AC-552
+Verified by: AC-175..AC-180, AC-186..AC-187, AC-370, AC-427, AC-552
 
 **REQ-01-033**
 Implementations that claim an extension profile MUST add that profile's route family under the same versioned root rather than overloading base workbook routes. This includes, at minimum, `/api/v1/import-sessions/*`, `/api/v1/incidents/{incident_id}/committed-sources/*`, `/api/v1/reference-packs/*`, `/api/v1/incidents/{incident_id}/report-compositions/*`, `/api/v1/snapshots/*`, `/api/v1/releases/*`, `/api/v1/incidents/{incident_id}/retained-report-artifacts/*`, `/api/v1/incident-bundles/*`, `/api/v1/auth/providers/*`, `/api/v1/auth/oidc/*`, `/api/v1/auth/saml/*`, and `/api/v1/users/{user_id}/auth-bindings*` for the corresponding claimed extension profiles.
 Profiles: base, import, snapshot_reporting, incident_portability, reference_pack, enterprise_authentication
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-186, AC-187, AC-231, AC-232, AC-233, AC-234, AC-235, AC-236, AC-370, AC-371
+Verified by: AC-175..AC-180, AC-186..AC-187, AC-262, AC-266, AC-270, AC-273, AC-348, AC-370..AC-371, AC-427
 
 Core 01 §17 and §20 are the primary owners for the public route inventory, request and response defaults, omitted-versus-`null` behavior, route-scoped idempotency, family-specific error registries, and durable terminal-state representation for those extension families.
 
@@ -1138,7 +1139,7 @@ Verified by: AC-402
 **REQ-01-542**
 `GET /api/v1/extensions` MUST be a base-profile deployment-scoped discovery route. It MUST return the common success envelope with `data.extensions[]`. `extensions[]` MUST be ordered by `profile_id asc`. Each producer item MUST contain exactly `profile_id`, `claimable`, `claimed`, `contract_major`, `route_families[]`, `workspace_keys[]`, and `capabilities[]`. `claimable` and `contract_major` MUST equal Core 00; `claimed=true` only after atomic startup publication; route and workspace arrays MUST equal the generated descriptor; and `capabilities[]` MUST equal `[]`. This route MUST expose only those recognition, claim, reservation, and workspace identity facts. It MUST NOT expose provider secrets, provider metadata or claim maps, reference-pack version state, snapshot or release state, incident-bundle state, implementation or document versions, registry digests, or other live extension-family payload.
 Profiles: base
-Verified by: AC-370, EXT-AC-156, EXT-AC-157
+Verified by: AC-370, AC-427, EXT-AC-156..EXT-AC-157
 
 **REQ-01-543**
 `data.extensions[]` MUST enumerate all extension discovery identifiers, including unclaimed recognized ones. The discovery `profile_id` values are exactly:
@@ -1156,7 +1157,7 @@ Its discovery item MUST serialize the deployment's validated claim state; a
 claimed runtime is available only after the Network Flow Activity NLSpec and
 Core 04 startup requirements have passed.
 Profiles: base
-Verified by: AC-370, EXT-AC-156, EXT-AC-157
+Verified by: AC-370, AC-427, EXT-AC-156..EXT-AC-157
 
 **REQ-01-544**
 `route_families[]` MUST list reserved family roots rather than full per-route inventories. `route_families[]` MUST be ordered by route-family string asc. The current-profile mapping is exactly:
@@ -1185,24 +1186,24 @@ A `route_families[]` entry for an unclaimed profile reserves dispatch behavior
 only. It does not expose the profile's public routes while `claimed=false`.
 The current workspace mapping is exactly `network_flow_activity -> ["network_analysis"]`; every other current profile maps to `[]`. The current capability mapping is `[]` for every profile.
 Profiles: base
-Verified by: AC-370, AC-371, EXT-AC-156, EXT-AC-157
+Verified by: AC-370..AC-371, AC-427, EXT-AC-156..EXT-AC-157
 
 **REQ-01-545**
 `GET /api/v1/extensions` is a singleton discovery route. It MUST reject `limit`, `cursor_token`, and pagination aliases with `400`, `error.code = invalid_pagination_request`, and `error.details.reason_code = pagination_not_supported`.
 Profiles: base
-Verified by: AC-370
+Verified by: AC-370, AC-427
 
 **REQ-01-546**
 For `GET /api/v1/extensions`, `claimed=true` means the profile belongs to the one immutable resolved claim set published for the process. `claimed` MUST NOT imply that the corresponding route family currently contains resources or that the current caller is authorized for every route or workspace in that family. A claimed extension family with zero current resources or a claimed family route denied by ordinary authorization or family-specific policy MUST use the ordinary claimed-family behavior rather than `extension_profile_not_claimed`.
 Profiles: base
-Verified by: AC-370, AC-371
+Verified by: AC-370..AC-371, AC-427
 
 **REQ-01-547**
 If a request path matches one of the reserved `route_families[]` for a profile whose `claimed=false`, the server MUST return the common error envelope with `404`, `error.code = extension_profile_not_claimed`, `error.retryable = false`, and `error.details` containing at minimum `profile_id` and `route_family`. `error.details.route_family` MUST be the matched family root string from REQ-01-544 rather than the caller's requested path. A request matches a reserved family when its public path is the declared family root itself or a descendant route under that family-root template.
 
 For family admission, the server MUST evaluate both the original escaped path and its structurally cleaned form. Structural cleaning collapses repeated literal slashes and resolves literal `.` and `..` segments from the root; it preserves a trailing slash. Matching MUST split each form at literal slashes and decode each segment exactly once. Percent-encoded slashes and dot segments remain segment data, not structural separators or traversal. A match in either form is sufficient for reserved-unclaimed admission, which MUST precede router redirects. This classification MUST NOT rewrite the request URL or parameter identities. A claimed family's owner defines its subsequent canonical-path policy; Reference Pack uses §17.4. A literal Base route or a path outside both forms of every reserved family retains ordinary dispatch.
 Profiles: base
-Verified by: AC-371
+Verified by: AC-371, AC-427
 
 **REQ-01-548**
 After common process admission, reserved-extension dispatch MUST use this precedence:
@@ -1216,7 +1217,7 @@ An unclaimed match MUST win even when the other path form matches a different, c
 
 For a claimed extension family, the server MUST NOT use `extension_profile_not_claimed` solely because the family has zero current resources or the caller lacks authorization for one route.
 Profiles: base
-Verified by: AC-371
+Verified by: AC-371, AC-427
 
 #### 3.3.4 View-shaped read contract
 
@@ -1274,7 +1275,7 @@ Illustrative `view_row_patch_v1` shape:
 }
 ```
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231, AC-366, AC-367, AC-368
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-366..AC-368
 
 Contract tables. The tables in §3.3.4 through §3.3.4.2 are the compact owner-local contract for query shape, omission and canonicalization behavior, response shape, and record-history paging. Algorithmic comparison, tokenization, and ordering rules remain in the surrounding prose.
 
@@ -1356,7 +1357,7 @@ The effective applied sort tuple for this route MUST be computed by taking the n
 
 For `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query`, `limit` and `cursor_token` MUST appear only as JSON-body members, not as query parameters. `limit` counts serialized `rows[]` entries only. A malformed pagination member, unsupported pagination alias, or cursor replay against a different bound view-query contract MUST fail with `400`, `error.code=invalid_view_query`, and `error.details.reason_code` equal to `invalid_limit` or `cursor_query_mismatch` from §3.3.6.2, as applicable.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231, AC-238, AC-239, AC-240, AC-243, AC-359, AC-360, AC-361, AC-372, AC-373, AC-374, AC-375
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-238..AC-240, AC-243, AC-359..AC-361, AC-372..AC-375, AC-387
 
 **REQ-01-036**
 A successful view-query response MUST return the common success envelope with:
@@ -1373,19 +1374,19 @@ For a schema that declares one or more grouping keys, each full row MUST include
 
 For this route, `meta.query` MUST always be present. `meta.query.filters[]` MUST use the canonical normalized wire shape defined in §3.3.4.1. `meta.query.sort[]` MUST serialize the effective applied sort tuple after the default-tail expansion defined by REQ-01-035. `meta.query.group_by` MUST be omitted when grouping is inactive.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231, AC-238, AC-241, AC-243, AC-361, AC-366, AC-367, AC-372, AC-373, AC-374
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-238, AC-241, AC-243, AC-361, AC-366..AC-367, AC-372..AC-374, AC-387
 
 **REQ-01-037**
 The server MUST NOT serialize group headers or other presentation-only grouping artifacts as writable rows.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231, AC-243
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-243, AC-387
 
 **REQ-01-623**
 Public row/query behavior is owned by the route/viewquery contract in this subsection, not by any single implementation file or package. The implementation MAY centralize query orchestration in one route-facing query module or delegate to per-surface providers, provided observable request validation, authorization, normalization, filtering, sorting, grouping, pagination, saved-view query validation, error mapping, and `view_row_v1` response shape remain unchanged.
 
 A provider split MUST be preceded by store-backed characterization tests for each affected query surface and MUST preserve all characterized public behavior unless Core 00 through Core 04 or an adopted owner SPEC explicitly changes that behavior. Saved `query_json` MUST share the same route-owned validation path as direct query requests and MUST NOT persist applied runtime-only defaults unless an owner requirement explicitly allows that persistence.
 Profiles: base
-Verified by: AC-471
+Verified by: AC-471, AC-539
 
 ##### 3.3.4.1 Filter predicate wire contract
 
@@ -1418,7 +1419,7 @@ A `filters[]` entry MUST use this shape:
 
 `filters[]` MAY be omitted or empty. When present, it MUST contain at most `16` entries. The count is the raw parsed array length before duplicate-field rejection or operand normalization. If `filters[]` exceeds `16`, the server MUST fail with `400`, `error.code = invalid_view_query`, `error.details.reason_code = filter_count_exceeded`, `error.details.field = filters`, `error.details.requested_count = <raw count>`, and `error.details.max_count = 16`. The server MUST NOT truncate or partially honor an oversize `filters[]`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231, AC-360
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-360, AC-387
 
 ```json
 {
@@ -1442,7 +1443,7 @@ The closed v1 `op` vocabulary is:
 **REQ-01-039**
 `field_key` MUST be a stable filterable field key, or a stable synthetic predicate key, declared by the active `view_schema_id`. It MUST NOT be a visible column label, visible tab label, SQL expression, projection-table column name, or storage-table column name.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 **REQ-01-040**
 `arg` MUST follow the operator-specific shape:
@@ -1460,7 +1461,7 @@ Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
 - `prefix`: `{ "value": <string> }`
 - `full_text`: `{ "query": <string> }`
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 Unless a view schema explicitly overrides the rule, operator eligibility is type-driven as follows:
 
@@ -1473,7 +1474,7 @@ Unless a view schema explicitly overrides the rule, operator eligibility is type
 **REQ-01-041**
 A scalar operand MUST be one of JSON `string`, `number`, `boolean`, or `null`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 **REQ-01-042**
 Date operands MUST use canonical `YYYY-MM-DD`.
@@ -1505,22 +1506,22 @@ For `full_text`:
 - `full_text` is not phrase search, infix search inside a token, wildcard syntax, stemming, fuzzy matching, transliteration, or storage-engine query language,
 - the canonical normalized form used for `meta.query`, saved-view persistence, and cursor binding MUST store `arg.query` as the unique normalized token set sorted ascending and joined by one ASCII space.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 **REQ-01-565**
 The current profile defines no public fuzzy, trigram, phrase, wildcard, stemming, accent-insensitive, transliteration, or language-aware operator on `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query`. `full_text` remains the exact-token operator defined in this subsection.
 Profiles: base
-Verified by: AC-231, AC-387
+Verified by: AC-387
 
 **REQ-01-566**
 For the current profile, `full_text` determines row membership only. The applied sort tuple defined by REQ-01-035 continues to determine result order. The route MUST NOT inject relevance scores, implicit ranking, thresholds, or implicit sort override into the response.
 Profiles: base
-Verified by: AC-231, AC-387
+Verified by: AC-387
 
 **REQ-01-567**
 The current profile defines entity-candidate discovery only through REQ-01-676. It defines no generic mention-, similarity-, or suggestion-based lookup operator. Additional discovery surfaces require their own exact operator or route contract.
 Profiles: base
-Verified by: AC-231, AC-387
+Verified by: AC-387
 
 **REQ-01-709**
 A view schema MAY declare one synthetic filter predicate whose key is the
@@ -1597,12 +1598,12 @@ The server MUST reject, using the common error envelope:
 - unknown top-level members other than `field_key`, `op`, and `arg`,
 - unknown `arg` members for the selected `op`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 **REQ-01-044**
 For these failures, the server MUST return `400` and `error.code = invalid_view_query`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 **REQ-01-045**
 `error.details` MUST identify, at minimum:
@@ -1611,7 +1612,7 @@ Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
 - `field_key` when present,
 - `reason_code`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 For these failures, `reason_code` MUST be `empty_values_after_normalization` when a set-like operand becomes empty only after normalization or duplicate coalescing, MUST be `empty_full_text_after_tokenization` when a non-empty trimmed `full_text.query` yields zero tokens after normalization, and otherwise MUST use the most specific code from §3.3.6.2.
 
@@ -1631,12 +1632,12 @@ For saved-view persistence, cursor binding, and `meta.query`, the server MUST no
 
 For saved-view persistence, normalized `query_json.sort` stores only the normalized user sort override list and MUST use `[]` as the canonical persisted representation when no user sort override exists. Persisted `query_json.group_by` MUST be omitted when grouping is inactive. For `meta.query`, `sort[]` stores the effective applied sort tuple after the default-tail expansion defined by REQ-01-035.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231, AC-360, AC-361
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-360..AC-361, AC-387
 
 **REQ-01-047**
 A declared full-text predicate that spans multiple read fields MUST have its own stable synthetic `field_key`. Clients MUST address that predicate by its declared synthetic key rather than by sending raw field lists or storage-specific search syntax.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-387
 
 Examples:
 
@@ -1698,7 +1699,7 @@ Implementation ownership: the revisions/history concern owns change-set append, 
 **REQ-01-048**
 `GET /api/v1/records/{record_id}/history` MUST return row-centric history for the addressed record. The route is record-scoped, not view-scoped. A caller who lacks visibility to `record_id` MUST receive `404`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-049**
 The success-envelope `data` for this route MUST include at minimum:
@@ -1710,17 +1711,17 @@ The success-envelope `data` for this route MUST include at minimum:
 - `representation_generation` (a nonempty opaque presentation-generation identifier),
 - `items[]`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-050**
 For a soft-deleted record, `row_version` MUST expose the current tombstone `row_version`. That value is the required restore-concurrency token for `POST /api/v1/records/{record_id}/restore`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-051**
 `items[]` MUST be serialized in newest-first committed order. If two logical history items derive from the same committed `change_set`, their relative order MUST remain deterministic and stable for identical history state.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-052**
 Each `items[]` entry MUST include at minimum:
@@ -1734,7 +1735,7 @@ Each `items[]` entry MUST include at minimum:
 - `reversible`,
 - `available_rollback_actions[]`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-052A**
 `diff_summary` MUST be a closed object with `schema_id` equal to
@@ -1779,27 +1780,27 @@ Imported attribution retains `source_actor_id` under REQ-01-444 without creating
 account-directory access. Canonical retained-snapshot admission and the absence
 of a schema-less compatibility reader remain governed by Core 02 REQ-02-265.
 Profiles: base, incident_portability
-Verified by: AC-007, AC-215, AC-231, AC-529
+Verified by: AC-007, AC-124, AC-127, AC-184..AC-185, AC-215, AC-529
 
 **REQ-01-053**
 The client MUST treat `history_item_ref` as opaque display-item identity. For the retained-history lifetime of that record in the current deployment, the same logical history item MUST keep the same `history_item_ref` across repeated reads. `operation` is display text and MUST NOT be used as selector identity, rollback target identity, or a substitute for `history_item_ref`.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-053A**
 `available_rollback_actions[]` MUST draw only from `history_entry`, `change_set`, and `row_restore`. The server MUST serialize `available_rollback_actions[]` in that canonical order with unavailable actions omitted. If `reversible=false`, `available_rollback_actions[]` MUST be empty.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-054**
 An `items[]` entry MUST include `history_entry_ref` if and only if that logical history item maps to exactly one mutation target eligible for `target.kind='history_entry'` addressing. The client MUST treat `history_entry_ref` as opaque. For the retained-history lifetime of that record in the current deployment, the same logical history item MUST keep the same `history_entry_ref` across repeated reads.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231, AC-383, AC-384
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-383..AC-384
 
 **REQ-01-055**
 An `items[]` entry MUST include `revision_no` if and only if whole-row restore is a legal action for that displayed logical history item.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185
 
 **REQ-01-056**
 The route MUST accept `limit` and `cursor_token` under §3.3.7 whenever more than one page is possible. Pagination MUST preserve the item-ordering rules in this subsection and the cursor MUST remain bound to `record_id`.
@@ -1812,22 +1813,22 @@ unrelated retained history's snapshots or public semantic detail. Complete
 retained facts needed to project a selected item or determine its legal reversal
 actions remain required; pagination MUST NOT replace them with partial detail.
 Profiles: base
-Verified by: AC-124, AC-127, AC-184, AC-185, AC-215, AC-231
+Verified by: AC-124, AC-127, AC-184..AC-185, AC-215
 
 **REQ-01-561**
 In the current profile, `GET /api/v1/records/{record_id}/history` MUST return the full retained logical history for the addressed extant record in the current deployment. Pagination is transport-only and MUST NOT be used as retention-based truncation.
 Profiles: base
-Verified by: AC-231, AC-383
+Verified by: AC-383
 
 **REQ-01-562**
 Incident closure MUST NOT remove previously visible history items, remove previously issued `history_entry_ref` values, or otherwise narrow the `/history` surface or rollback-route contract for extant records.
 Profiles: base
-Verified by: AC-231, AC-383
+Verified by: AC-383
 
 **REQ-01-563**
 When a previously single-entry-addressable history item later becomes not currently reversible because of dependent later changes, stale target state, or other already-defined rollback-precondition reasons, that item MUST remain present in `items[]`. The route MUST express current legality through `reversible` and `available_rollback_actions[]` rather than by omitting the item or removing `history_entry_ref`.
 Profiles: base
-Verified by: AC-231, AC-384
+Verified by: AC-384
 
 ##### 3.3.4.3 Bounded record locator
 
@@ -1968,7 +1969,7 @@ Verified by: AC-444, AC-449, AC-451
 **REQ-01-613**
 The Timeline time-conversion profile is incident data configuration. Reading it requires ordinary incident membership. Mutating it requires current incident role `admin`. Holding `deployment_admin` alone MUST NOT authorize read or mutation of this resource.
 Profiles: base
-Verified by: AC-451
+Verified by: AC-449, AC-451
 
 #### 3.3.5 Mutation contract
 
@@ -2220,7 +2221,7 @@ Verified by: AC-559
 **REQ-01-057**
 New row creation MUST use `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows`. The request body MUST be a JSON object. It MUST include required `client_txn_id` and MAY include zero or more additional top-level members. Every additional top-level member name MUST be either a writable `field_key` allowed for create by the addressed `view_schema_id` or an exact create-only `input_key` declared in that view's `create_inputs[]`. The route's top-level namespace is therefore closed to `client_txn_id`, allowed create-writable field keys, and exact declared create-input keys. Field values and create inputs are separate typed collections after admission; a source owner receives only the fields and inputs declared by its addressed view. A create input is operation input and MUST NOT become a projection cell, patch field, query key, saved-layout key, clipboard field, or import field unless a later owner explicitly adopts that behavior. A request with neither field-keyed initial values nor create inputs is permitted only when the addressed view contract explicitly allows zero-field create. Row-create idempotency MUST be keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483, AC-521
 
 **REQ-01-058**
 Existing-row edits MUST use `PATCH /api/v1/records/{record_id}`. The request MUST include:
@@ -2236,17 +2237,17 @@ When present, `changes[]` MUST contain at most `32` entries. The count is the ra
 
 Patch-route idempotency MUST be keyed by `(actor_user_id, record_id, client_txn_id)`. `view_schema_id` MUST participate in normalized replay comparison for this route, but it MUST NOT widen the idempotency-key scope beyond `(actor_user_id, record_id, client_txn_id)`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-299
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-299, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-059**
 Each `changes[]` entry MUST contain `field_key` and exactly one of `value` or `action_payload`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-315, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-060**
 A field whose active `view_schema` entry declares a direct write target MUST use `value` in `PATCH /api/v1/records/{record_id} changes[]`. A field whose active `view_schema` entry declares a write action MUST use `action_payload` in `PATCH /api/v1/records/{record_id} changes[]`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-315, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-061**
 Indicator and Assessment row-create receipts written with legacy admitted-request
@@ -2269,17 +2270,17 @@ comparison version or missing required default context MUST fail closed.
 
 When `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows` supplies initial writable values keyed directly by `field_key`, a direct-write field MUST use its direct field value as the JSON value and a write-action field MUST use the same object that a patch `changes[]` entry would carry in `action_payload`. A declared create input MUST use the value shape named by its `value_contract_id` and MUST be normalized independently of field values. For row-create idempotency comparison, the normalized request MUST include only recognized create members after active-view validation and create-time normalization: normalized create-writable fields plus normalized declared create inputs. `client_txn_id` is the idempotency key and MUST NOT be part of that normalized request comparison. For direct-write fields, comparison MUST use the create-time normalized value that would be persisted. For write-action fields, comparison MUST use the semantically validated action payload after any field-specific normalization. For create inputs, comparison MUST use the value-contract-normalized input; `evidence.initial_object_blob_id` compares as one exact opaque identifier. Unknown or forbidden top-level members are never part of normalized comparison because the route rejects them. When a field contract makes omission and explicit JSON `null` equivalent for create-time authoritative state, they MUST compare equal. When a field contract declares a create-time default, omission and explicit transmission of that same default MUST compare equal.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-316, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483, AC-521
 
 **REQ-01-062**
 For any field whose active `view_schema` entry declares `conflict_resolution_class=collection_review`, `action_payload.kind` MUST be `collection_actions_v1`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-063**
 A `collection_actions_v1` payload MUST use this shape:
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-299
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-299, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 ```json
 {
@@ -2295,12 +2296,12 @@ Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-
 **REQ-01-064**
 A writable `collection_review` field returned by a view query, a successful create response, a successful patch response, or a same-field conflict payload MUST use `collection_value_v1` rather than a raw string array or plain delimited text.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-065**
 A `collection_value_v1` payload MUST use this shape:
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 ```json
 {
@@ -2315,7 +2316,7 @@ Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-
 **REQ-01-066**
 Every `collection_value_v1.items[]` entry MUST carry a stable `item_ref` suitable for later mutation targeting. The client MUST treat `item_ref` as opaque. The server MUST treat `item_ref` as opaque except when validating that it belongs to the patched `record_id`, active `field_key`, and expected collection item kind. Display-only members such as `display_text` MAY aid comparison surfaces but MUST NOT be required as mutation keys.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-067**
 When `ordered=true`, the server MUST serialize `items[]` in authoritative collection order. When `ordered=false`, the server MUST serialize `items[]` in ascending order of three keys compared in turn:
@@ -2326,12 +2327,12 @@ When `ordered=true`, the server MUST serialize `items[]` in authoritative collec
 
 Every key compares in Unicode scalar order, equivalently UTF-8 byte order, and never by locale collation. An absent `display_text` sorts as the empty string. The keys MUST use the `display_text` actually served in that payload. This rule applies to every server emission of `collection_value_v1`: query rows, mutation results, collaboration payloads, and every conflict value (`base_value`, `server_value`, `client_value`, and previews). Exact idempotent replay is the one exception; it returns the committed bytes. Item order is presentation only. It MUST NOT carry meaning for equality, idempotency, conflict detection, or history, and REQ-01-052A history ordering does not depend on it.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-603
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483, AC-603
 
 **REQ-01-068**
 The public mutation surface MUST be field-key-based and partial. The client MUST NOT be required to send full projection rows, full record snapshots, or raw storage-table mutations in order to edit one field.
 Profiles: base, snapshot_reporting
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-233
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-069**
 Within this requirement, create-route validation treats allowed create-writable
@@ -2346,7 +2347,7 @@ rules do not widen patch, query, saved-view, clipboard, or import admission.
 
 The server MUST validate each requested change against the active view contract, enforce per-field writeability and `conflict_resolution_class`, and route the write to the authoritative source field or declared write action without exposing internal table layout. For `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows`, this validation MUST also reject a body that is not a JSON object, a missing required `client_txn_id`, a supplied `null` for a required non-nullable member, any top-level member other than `client_txn_id` and recognized create-time `field_key` members allowed by the addressed view contract, a field not allowed as an initial writable value for create, a malformed direct value, a malformed action payload, an attempted direct client write to a read-only or server-managed field, or a request with no field-keyed initial values when the addressed view contract does not permit zero-field create. Public Entities JSON admission for row create, patch, clipboard paste, and same-field conflict resolution MUST decode as exactly one JSON object, MUST reject duplicate object members at any nesting level, and MUST reject any trailing non-whitespace JSON value or token. A malformed body, scalar, top-level `null`, duplicate member, or trailing value MUST fail with `400 Bad Request`, `error.code = invalid_mutation_payload`, and `error.details.reason_code = request_not_object`, with no mutation, projection, history, idempotency-success, or collaboration effect. If mutation payload validation otherwise fails, the server MUST fail with `400 Bad Request` using the common error envelope and `error.code = invalid_mutation_payload`. At minimum, this applies to an unknown payload `kind`, an unknown action `op`, an action not allowed for the active `field_key`, an invalid or foreign `item_ref`, a malformed direct value, or an action object that contains unknown members for its declared `op`. When the failure is attributable to one top-level request member, `error.details.field` MUST identify that member. For `collection_actions_v1`, the server MUST apply `actions[]` atomically and in request order within the parent field mutation. The public API surface MUST NOT require raw comma-delimited strings or blind full-collection replacement for `collection_review` fields. For `PATCH /api/v1/records/{record_id}`, normalized idempotency comparison MUST run only after request-shape validation, authorization, and target-record visibility succeed. `client_txn_id` is the idempotency lookup key and MUST NOT be part of the normalized request. The normalized request MUST include exact `view_schema_id`, exact `base_row_version`, and canonical `changes[]`. Top-level `changes[]` defines one unordered mutation set keyed by `field_key`. Top-level `changes[]` order MUST NOT be semantically significant for validation, acceptance, execution, or idempotency comparison. An empty `changes[]` array is invalid mutation payload and MUST be rejected rather than treated as a no-op. A duplicate `field_key` entry in `changes[]` is invalid mutation payload and MUST be rejected rather than normalized away. Canonicalization MUST sort outer `changes[]` by `field_key asc`; for direct-write fields comparison MUST use the authoritative normalized `value`, and for write-action fields comparison MUST use the semantically validated normalized `action_payload`. When an action payload is inherently ordered, such as `collection_actions_v1.actions[]`, that inner order MUST remain significant. If one requested patch would yield different valid outcomes depending on the client-supplied outer `changes[]` order, the request is ambiguous and MUST fail with `400 Bad Request`, the common error envelope, and `error.code = invalid_mutation_payload` rather than relying on outer-array order. Any behavior that needs ordered multi-step semantics across different writable concerns MUST be modeled either as one field-scoped `action_payload` whose own contract defines order or as a dedicated action route. For `PATCH /api/v1/records/{record_id}`, a `changes[]` array whose raw parsed length exceeds `32` MUST fail during request-shape validation with `400 Bad Request`, the common error envelope, `error.code = invalid_mutation_payload`, `error.details.reason_code = change_count_exceeded`, `error.details.field = changes`, `error.details.requested_count = <raw count>`, and `error.details.max_count = 32`. For any `collection_actions_v1` payload accepted by `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows` or `PATCH /api/v1/records/{record_id}`, an empty `actions[]` array MUST fail during request-shape validation with `400 Bad Request`, the common error envelope, `error.code = invalid_mutation_payload`, `error.details.reason_code = empty_collection_actions`, `error.details.field` identifying the containing member path, and `error.details.field_key` identifying the active collection field. For any such `collection_actions_v1` payload, an `actions[]` array whose raw parsed length exceeds `64` MUST fail during request-shape validation with `400 Bad Request`, the common error envelope, `error.code = invalid_mutation_payload`, `error.details.reason_code = collection_action_count_exceeded`, `error.details.field` identifying the containing member path, `error.details.field_key` identifying the active collection field, `error.details.requested_count = <raw count>`, and `error.details.max_count = 64`. These count failures MUST be evaluated before idempotency replay comparison or write execution, so an oversize mutation never becomes replayable committed state.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-299
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-299, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483, AC-521
 
 **REQ-01-070**
 When a declared create input causes source-owner finalization or association
@@ -2367,22 +2368,22 @@ A first-time successful `POST /api/v1/incidents/{incident_id}/views/{view_schema
 
 A first-time successful `PATCH /api/v1/records/{record_id}` MUST return `200 OK` with the originally committed patch result. If the same authenticated actor replays the same normalized patch request within the idempotency scope defined by REQ-01-058, the server MUST return `200 OK` with the originally committed patch result rather than current mutable row state. If the same authenticated actor reuses `client_txn_id` within that same scope for a different normalized patch request, the server MUST fail with `409` and `error.code = client_txn_conflict`; `error.details` MUST include at least `client_txn_id`. That divergent-key rejection MUST commit no source state, mutation, `change_set`, revision entry, idempotency success, projection update, or collaboration event. The patch replay response MUST therefore return the original `data.view_schema_id`, original `data.change_set_id`, and the original committed `data.row`, and MUST create no second mutation, no second `change_set`, no second revision entry, and no second replayable collaboration event. Only committed-success patch outcomes are replayable for this route. When a prior committed idempotency hit exists for the same `(actor_user_id, record_id, client_txn_id)`, the server MUST evaluate normalized-request replay before optimistic concurrency. An exact normalized match MUST replay the original success. A different normalized request MUST fail with `409` and `error.code = client_txn_conflict` even when the supplied `base_row_version` is stale. If no prior committed idempotency hit exists and the current `row_version` is greater than `base_row_version`, `PATCH /api/v1/records/{record_id}` MUST apply the Core 03 field-level optimistic-concurrency rules: committed writable field changes since `base_row_version` that do not overlap the requested fields MUST auto-rebase onto current row state, committed writable field changes that overlap the requested fields MUST fail with `409` and `error.code = same_field_conflict`, and missing or unusable revision history needed to evaluate the stale window MUST fail closed with `409` and `error.code = row_version_conflict`. Non-patch row-version routes and future-base patch requests continue to use `row_version_conflict` for stale or invalid row-version preconditions. The base profile MUST NOT require `Location` for row create and MUST NOT depend on a generic record-read route to make row-create or patch replay deterministic.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-299, AC-367, AC-486
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-299, AC-367, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483, AC-486, AC-521, AC-523
 
 **REQ-01-071**
 Soft-delete of a user-visible first-class record MUST use `DELETE /api/v1/records/{record_id}`. Restore of a currently soft-deleted first-class record MUST use `POST /api/v1/records/{record_id}/restore`. Both routes are record-scoped, not view-scoped. They MUST NOT require `incident_id` or `view_schema_id` in the path or request body, because authorization, history, and affected projections derive from the authoritative `record_id`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-072**
 The delete request MUST be JSON and MUST include `base_row_version` and `client_txn_id`. It MAY include optional `reason` bound to `string_contract_id=reason_note_v1`. The restore request MUST be JSON and MUST include `base_row_version` and `client_txn_id`. It MAY include optional `reason` bound to `string_contract_id=reason_note_v1`. For idempotency comparison, omission, explicit JSON `null`, and any supplied `reason` value that normalizes to empty under `reason_note_v1` MUST compare equal. Idempotency for delete and restore MUST be keyed by `(actor_user_id, record_id, client_txn_id)`. If the same authenticated actor replays the same normalized request with the same key, the server MUST return `200 OK` with the originally committed result and MUST create no second mutation. If the same actor reuses that key with a different normalized request, the server MUST fail with `409`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-073**
 Because a soft-deleted record no longer appears in ordinary workbook queries, `GET /api/v1/records/{record_id}/history` MUST expose the current tombstone `row_version` so an authorized reviewer can satisfy optimistic concurrency for `POST /api/v1/records/{record_id}/restore` without requiring a separate general record-read route.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-074**
 `DELETE /api/v1/records/{record_id}` MUST require current incident role `editor`, `reviewer`, or `admin`. `POST /api/v1/records/{record_id}/restore` MUST require current incident role `reviewer` or `admin`. A caller who lacks visibility to the target record MUST receive `404`. A caller who can see the record but lacks sufficient role MUST receive `403`.
@@ -2399,32 +2400,32 @@ body returns `authorization_denied`; and only an authorized caller may receive
 body-specific mutation details. Every rejected case commits no idempotency,
 source, history, projection, or Collaboration effect.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-528
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483, AC-528
 
 **REQ-01-075**
 If the current `row_version` differs from `base_row_version`, either route MUST fail with `409` using the common error envelope and `error.code = row_version_conflict`. `error.details` MUST include at least `record_id`, `base_row_version`, and `current_row_version`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-076**
 `PATCH /api/v1/records/{record_id}` against a currently soft-deleted record MUST fail with `409` and `error.code = record_deleted_use_restore`. `DELETE /api/v1/records/{record_id}` against an already soft-deleted record MUST fail with `409` and `error.code = record_already_deleted`, except that idempotent replay of the same normalized delete request by the same actor with the same `(record_id, client_txn_id)` MUST return the original success response. `DELETE /api/v1/records/{record_id}` against an otherwise delete-eligible record whose record-type owner defines an active incoming-reference precondition MUST fail with `409`, `error.code = record_delete_blocked`, and `error.details.reason_code` from that owner-defined precondition rather than committing a partial tombstone. `POST /api/v1/records/{record_id}/restore` against a record that is not currently soft-deleted MUST fail with `409` and `error.code = record_not_deleted`, except that idempotent replay of the same normalized restore request by the same actor with the same `(record_id, client_txn_id)` MUST return the original success response. A Host or Identity restore whose exact identifiers are claimed by another active same-incident record MUST fail atomically with `409`, `error.code = record_restore_blocked`, and `error.details.reason_code = active_entity_identifier_conflict`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-077**
 `POST /api/v1/records/{record_id}/restore` MUST participate in the base-profile destructive-operation concurrency contract defined by REQ-01-104. For restore, the protected set contains the target `record_id` and the direct projection dependents defined by REQ-01-351.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-078**
 On successful delete, the server MUST, in one transaction, set the record envelope soft-delete state, increment `row_version`, create one attributed `change_set`, append the required reversible mutation entry or entries, append a `record_revisions` entry with `operation = soft_delete`, and remove the record from ordinary workbook query surfaces on which it would otherwise materialize. On successful restore, the server MUST, in one transaction, clear the record envelope soft-delete state, increment `row_version`, create one attributed `change_set`, append the required reversible mutation entry or entries, append a `record_revisions` entry with `operation = restore`, and make the record eligible again for ordinary workbook query surfaces whose current view contract would otherwise materialize it. Delete and restore MUST preserve prior history in place. They MUST NOT hard-delete revisions, change sets, or blobs. A restore MUST clear only the current soft-delete state. It MUST NOT accept arbitrary historical row snapshots, target `change_set_id`, or become an implicit substitute for `POST /api/v1/records/{record_id}/rollback`.
 Profiles: base, snapshot_reporting
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-233
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-079**
 A successful delete or restore MUST recompute or invalidate any surviving derived rows whose chips, counts, or linked-record summaries change because of the delete or restore. Projection rows remain derived state, not authority.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-665**
 Revisions MUST ask every source owner to prepare both delete and restore before
@@ -2509,17 +2510,17 @@ Verified by: AC-181, AC-182, AC-218, AC-353, AC-559
 **REQ-01-080**
 A successful delete or restore MUST return `200 OK` using the common success envelope. `data` MUST include at least `record_id`, `incident_id`, `row_version`, `deleted`, `deleted_at`, `deleted_by_user_id`, and `change_set_id`. On successful restore, `deleted` MUST be `false` and `deleted_at` plus `deleted_by_user_id` MUST be `null`. Because these routes are record-scoped rather than view-scoped, the success response MUST NOT require view-shaped row cells.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-081**
 A successful delete MUST emit a replayable `record_changed` event for the affected record. For each affected base `view_schema_id`, the matching `affected_views[]` entry MUST use `change_kind = remove`. A successful restore MUST emit a replayable `record_changed` event for the affected record. For each affected base `view_schema_id`, the matching `affected_views[]` entry MUST use `change_kind = invalidate` rather than introducing a new insert-like change kind in `/ws/v1/`. Any surviving derived row whose chips, counts, or linked-record summaries change because of the delete or restore MUST be refreshed through the ordinary `patch` or `invalidate` mechanisms.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-082**
 These routes MUST apply only to first-class record envelopes. They MUST NOT be reused for deleting or restoring individual `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or other non-record mutation targets.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-650**
 The internal Revisions concern MUST own the consumer-facing
@@ -2554,13 +2555,13 @@ Collaboration change material are distinct inputs: a projection/view row MAY
 inform the live event consequence, but it MUST NOT be persisted as a row
 snapshot, passed to a row-restore provider, or used as a snapshot fallback.
 Profiles: base
-Verified by: AC-514
+Verified by: AC-514, AC-529
 
 
 **REQ-01-083**
 Explicit Timeline capture-state transitions to `reviewed` or `superseded` MUST use dedicated record-scoped action routes rather than a direct field patch.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-084**
 `POST /api/v1/records/{record_id}/mark-reviewed` MUST:
@@ -2571,12 +2572,12 @@ Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-
 - succeed only when the current persisted `capture_state` is `rough` or `enriched`,
 - in one transaction, increment `row_version`, create one attributed `change_set`, persist `capture_state='reviewed'`, update derived projections, and return `200 OK` with at least `record_id`, `incident_id`, `row_version`, `capture_state`, and `change_set_id`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-085**
 If the same authenticated actor replays the same normalized request with the same `(record_id, client_txn_id)`, the server MUST return `200 OK` with the originally committed result and MUST create no second lifecycle transition. A caller who lacks visibility to the target record MUST receive `404`. A caller who can see the record but lacks sufficient role MUST receive `403`. A stale `base_row_version` MUST fail with `409` and `error.code = row_version_conflict`. A request against a non-Timeline record or a Timeline record whose current `capture_state` is not eligible for review MUST fail with `409` and `error.code = illegal_transition`. A request against a currently soft-deleted record MUST fail with `409` and `error.code = record_deleted_use_restore`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-086**
 `POST /api/v1/records/{record_id}/supersede` MUST:
@@ -2589,22 +2590,22 @@ Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-
 - when `replacement_record_id` is present, persist exactly one authoritative non-deleted `record_links` row with `link_type='supersedes'`, `src_record_id=<replacement_record_id>`, and `dst_record_id=<record_id>` in the same committed action,
 - in one transaction, increment `row_version`, create one attributed `change_set`, persist `capture_state='superseded'`, update derived projections, and return `200 OK` with at least `record_id`, `incident_id`, `row_version`, `capture_state`, `change_set_id`, `reason`, and `replacement_record_id`, where `replacement_record_id` is `null` when no replacement relation was requested and committed.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-196, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-329, AC-331
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-196, AC-200..AC-218, AC-221..AC-225, AC-329, AC-331, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-087**
 If the same authenticated actor replays the same normalized request with the same `(record_id, client_txn_id)`, the server MUST return `200 OK` with the originally committed result and MUST create no second lifecycle transition. For this route, normalized request comparison MUST include exact `base_row_version`, `reason` after normalization under `reason_note_v1`, and exact `replacement_record_id` when present. Reuse of the same `(record_id, client_txn_id)` with a different normalized request MUST fail with `409` and `error.code = client_txn_conflict` before stale `base_row_version` evaluation. A caller who lacks visibility to the target record MUST receive `404`. A caller who can see the record but lacks sufficient role MUST receive `403`. A stale `base_row_version` MUST fail with `409` and `error.code = row_version_conflict`. A request against an unsupported record type, a Timeline record whose current `capture_state` is already `superseded`, or a `replacement_record_id` that fails the target constraints in REQ-01-086 MUST fail with `409` and `error.code = illegal_transition`. When failure is attributable to Timeline replacement-target validation, `error.details.reason_code` MUST be `guards_not_satisfied` and `error.details.violated_guards[]` MUST use only `replacement_must_differ_from_target`, `replacement_must_be_active_in_incident`, `replacement_must_not_be_superseded`, and `target_must_not_have_active_replacement` as applicable. A request against a currently soft-deleted record MUST fail with `409` and `error.code = record_deleted_use_restore`.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-199, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-329, AC-330
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-199..AC-218, AC-221..AC-225, AC-329..AC-330, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-087A**
 `POST /api/v1/records/{record_id}/supersede` MUST branch by authoritative `records.record_type`. For Decision targets, `{record_id}` is the superseded target Decision and `replacement_record_id` is required and is the superseding Decision. The route MUST require a different visible non-deleted Decision in the same incident, require the superseding Decision to be `approved` or `executed`, require the target Decision to be `proposed`, `approved`, or `executed`, and reject the action if either involved Decision is in an inconsistent machine state under Core 02 §10.4.2.1. The committed action MUST persist one active authoritative `record_links` row with `link_type='supersedes'`, `src_record_id=<replacement_record_id>`, and `dst_record_id=<record_id>`, MUST increment row versions and write one attributed `change_set` covering every Decision workbook row that changes, MUST refresh Decision projections, and MUST return the Decision supersession envelope containing `view_schema_id='cartulary.view.decisions.v1'`, `change_set_id`, `target_record_id`, `superseding_record_id`, both row versions, target status, and the normalized `reason`. For `proposed` or `approved` targets the persisted target status becomes `superseded`; for `executed` targets the persisted target status remains `executed` and the Decision view MUST surface `decision.is_superseded=true`. The route MUST NOT treat `reason` as a generalized approval field.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-199, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-329, AC-330
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-199..AC-218, AC-221..AC-225, AC-329..AC-330, AC-388..AC-391, AC-412, AC-479, AC-483
 
 **REQ-01-088**
 A successful Timeline action MUST emit the ordinary replayable `record_changed` event for the affected Timeline record. A successful Decision supersession action MUST emit ordinary replayable `record_changed` events for every Decision workbook row changed by the action.
 Profiles: base
-Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-200, AC-201, AC-202, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217, AC-218, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-479, AC-483
 
 #### 3.3.5.0 Destructive-operation concurrency and rollback contract
 
@@ -2640,7 +2641,7 @@ Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-
 **REQ-01-089**
 `POST /api/v1/records/{record_id}/rollback` MUST execute a reviewer-visible history reversal anchored to the row-centric history of `record_id`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-090**
 The route is record-scoped, not view-scoped. `record_id` identifies the row whose history surface the caller is acting from. The request body MUST be JSON. It MUST include:
@@ -2649,14 +2650,14 @@ The route is record-scoped, not view-scoped. `record_id` identifies the row whos
 - `client_txn_id`,
 - `target`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 It MAY include optional `reason` bound to `string_contract_id=reason_note_v1`.
 
 **REQ-01-091**
 Omission, explicit JSON `null`, and any supplied `reason` value that normalizes to empty under `reason_note_v1` MUST compare equal for idempotency.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-092**
 `target.kind` MUST use this closed vocabulary:
@@ -2665,7 +2666,7 @@ Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
 - `change_set`,
 - `row_restore`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-093**
 A request `target` MUST use one of these exact shapes:
@@ -2674,37 +2675,37 @@ A request `target` MUST use one of these exact shapes:
 - `change_set`: `{ "kind": "change_set", "change_set_id": "<stable identifier>" }`
 - `row_restore`: `{ "kind": "row_restore", "restore_to_revision_no": <integer> }`
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-094**
 Unknown top-level request members, unknown `target` members, a missing required selector for the chosen `kind`, or a selector whose JSON type does not match the declared shape MUST fail with `400` and `error.code = invalid_rollback_request`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-095**
 Successful responses MAY include additive `target` members in later compatible revisions. Clients MUST ignore additive response members they do not use.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-096**
 Single-entry rollback through `history_entry_ref` MUST be available only when the selected history item both has a valid `history_entry_ref` under REQ-01-054 and is currently reversible under the rollback-precondition rules of this subsection.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231, AC-384
+Verified by: AC-215..AC-218, AC-384, AC-412, AC-474
 
 **REQ-01-097**
 Whole-`change_set` rollback through `change_set_id` MUST reverse every reversible mutation entry in that `change_set` in reverse deterministic entry order.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-098**
 Whole-row restore through `restore_to_revision_no` MUST restore only the authoritative row-backed fields of `record_id` to the selected revision snapshot. It MUST NOT implicitly recreate or delete `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations that are not row-backed fields.
 Profiles: base, snapshot_reporting
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231, AC-233
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-099**
 `POST /api/v1/records/{record_id}/rollback` MUST require current incident role `reviewer` or `admin`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-100**
 A caller who lacks visibility to `record_id` MUST receive `404`. A caller who can see `record_id` but lacks sufficient role MUST receive `403`.
@@ -2717,17 +2718,17 @@ decoded. An unauthorized caller MUST NOT receive `invalid_rollback_request` or
 any selector-specific detail. Every rejected case commits no idempotency,
 source, history, projection, or Collaboration effect.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231, AC-528
+Verified by: AC-215..AC-218, AC-412, AC-474, AC-528
 
 **REQ-01-101**
 A caller who targets a currently soft-deleted record MUST receive `409` with `error.code = record_deleted_use_restore`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-102**
 Idempotency for rollback MUST be keyed by `(actor_user_id, record_id, client_txn_id)`. If the same authenticated actor replays the same normalized request with the same key, the server MUST return `200 OK` with the originally committed result and MUST create no second rollback `change_set`. If the same actor reuses that key with a different normalized request, the server MUST fail with `409`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-103**
 If the current `row_version` differs from the supplied `base_row_version`, the server MUST fail with `409` and `error.code = row_version_conflict`. `error.details` MUST include at least:
@@ -2736,34 +2737,34 @@ If the current `row_version` differs from the supplied `base_row_version`, the s
 - `base_row_version`,
 - `current_row_version`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-104**
 The base-profile destructive-operation family is exactly `POST /api/v1/records/{record_id}/restore`, `POST /api/v1/records/{record_id}/rollback`, and `POST /api/v1/records/{survivor_record_id}/merge`. Ordinary `PATCH`, ordinary `DELETE`, and ordinary soft-delete are outside this family, MUST remain on the ordinary optimistic-concurrency path, and MUST NOT acquire destructive-operation locks in the current profile. The server MUST use short-lived internal destructive-operation locks for every request in that family. The public contract includes no client-visible lock-acquire route, no lock-holder identity surface, no manual unlock route, and no server-side queueing of destructive requests. The server MUST attempt lock acquisition fail-fast and MUST NOT wait for a held lock to clear and then continue evaluating the same request. Lock acquisition MUST use canonical ascending `record_id` order across the full protected set. If any required lock is unavailable, the route MUST fail immediately with `409`, `error.code = record_locked`, and `error.retryable = true`. Only after the full protected set is acquired MAY the server re-read authoritative current state and evaluate `row_version_conflict`, restore eligibility such as `record_not_deleted`, `rollback_precondition_failed`, or `merge_precondition_failed`. Locks MUST be released on commit, rollback, or request termination. For restore, the protected set contains the target `record_id` and the direct projection dependents defined by REQ-01-351. For rollback, the protected set contains every first-class `record_id` whose authoritative state would be mutated if the selected rollback target were applied against current authoritative state, together with the direct projection dependents defined by REQ-01-351. For merge, the protected set is the survivor record, the loser record, every additional first-class `record_id` whose authoritative state the merge transaction mutates directly through repointing or deterministic recreation, and their direct reference/projection dependents under REQ-01-351.
 Profiles: base
-Verified by: AC-182, AC-187, AC-215, AC-216, AC-217, AC-218, AC-231, AC-353
+Verified by: AC-182, AC-187, AC-215..AC-218, AC-353, AC-412, AC-474
 
 Implementation ownership: destructive-operation locking is a record-envelope concurrency primitive shared by restore, rollback, and merge. Route families that participate in this contract MAY wrap implementation-local errors for their own API classifiers, but they MUST consume one shared fail-fast lock primitive so lock ordering, retryability, and protected-set acquisition semantics remain identical across the destructive-operation family.
 
 **REQ-01-105**
 If the supplied `target` does not resolve to a visible rollback target in `GET /api/v1/records/{record_id}/history`, the server MUST fail with `404` and `error.code = rollback_target_not_found`.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-106**
 If the target exists but cannot be safely reversed against current authoritative state, the server MUST fail with `409` and `error.code = rollback_precondition_failed`. `error.details.reason_code` MUST use the rollback-precondition registry in §3.3.6.2.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-107**
 A single-entry rollback MUST succeed when later committed changes are unrelated to the same mutation target. It MUST fail with `rollback_precondition_failed` when later committed changes touched the same mutation target or otherwise make isolated reversal ambiguous.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-108**
 Reversal of an erroneous merge MUST use `target.kind = 'change_set'` against the merge `change_set_id`. The base profile defines no separate unmerge route.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-109**
 On success, the server MUST, in one transaction:
@@ -2775,7 +2776,7 @@ On success, the server MUST, in one transaction:
 - append `record_revisions` entries with `operation = rollback` for every affected first-class record,
 - update or invalidate affected projections before commit returns.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-110**
 A successful response MUST return `200 OK` using the common success envelope. `data` MUST include at least:
@@ -2788,12 +2789,12 @@ A successful response MUST return `200 OK` using the common success envelope. `d
 - `rollback_change_set_id`,
 - `affected_record_ids[]`, serialized in canonical ascending `record_id` order.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-111**
 The initiating client and all subscribers MUST observe the rollback through the ordinary replayable `record_changed` stream for each affected record. The response itself MUST NOT require view-shaped row cells or introduce a special rollback-only event family.
 Profiles: base
-Verified by: AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-215..AC-218, AC-412, AC-474
 
 #### 3.3.5.1 Deployment-local user-account and incident-membership administration contracts
 
@@ -2803,17 +2804,17 @@ The base profile MUST expose two distinct mutable administrative route families:
 - `/api/v1/users` for deployment-local internal user accounts,
 - `/api/v1/incidents/{incident_id}/memberships` for incident-scoped membership assignments.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-113**
 The user-account route family MUST manage stable internal `user_id` resources. Incident memberships, audit attribution, saved-view ownership, workbook-preference ownership, and provider-backed identities MUST bind to `user_id`, not to email address, visible labels, or provider subject.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-114**
 The public user-account routes MUST expose only safe user-resource fields. They MUST NOT expose password hashes, TOTP secrets, WebAuthn credential material, opaque session tokens, provider assertions, or equivalent secret-bearing authentication state.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-115**
 The user resource MUST expose, at minimum:
@@ -2831,24 +2832,24 @@ The user resource MUST expose, at minimum:
 - `user_version`,
 - `auth_bindings[]`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-116**
 `auth_bindings[]` MUST be read-only, MUST always be present, MUST be non-empty in the current profile, MUST contain only active safe binding summaries, and MUST be serialized in canonical order by `provider_type asc`, then `provider_key asc`, then `created_at asc`. The current profile defines `auth_bindings[]` as a closed tagged union with exactly one local binding summary and, when the Enterprise Authentication Extension Profile is implemented, zero or more enterprise binding summaries. The local binding summary MUST contain exactly `provider_type`, `provider_key`, `username`, and `created_at`; it MUST use `provider_type='local'` and `provider_key='local'`; `username` MUST equal the same authoritative `email` exposed on the safe user resource; `created_at` MUST equal the same authoritative `created_at` exposed on the safe user resource; and it MUST NOT expose `auth_binding_id`, `provider_subject`, or `last_auth_at`. If the Enterprise Authentication Extension Profile is implemented, each active enterprise binding summary with `provider_type='oidc'` or `provider_type='saml'` MUST contain exactly `auth_binding_id`, `provider_key`, `provider_type`, `provider_subject`, `created_at`, and `last_auth_at`; `last_auth_at` MAY be `null`, but the member itself MUST be present; and enterprise binding summaries MUST NOT expose `username`. No additional members are allowed on either summary variant in the current profile. In the current profile, this canonical ordering places the single local binding summary before any enterprise binding summaries. Retired enterprise bindings MUST NOT appear in `auth_bindings[]`. The base profile MUST NOT require clients to interpret `auth_bindings[]` in order to authorize incident data access.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231, AC-348, AC-351
+Verified by: AC-175..AC-180, AC-348, AC-351
 
 **REQ-01-117**
 `GET /api/v1/users` and `GET /api/v1/users/{user_id}` MUST fail closed unless the caller has the deployment-scoped account-administration capability defined by Core 04 §2. `GET /api/v1/users` MUST return safe user resources ordered by `user_id asc`, MUST use the common success envelope with `data.users[]` plus `meta.paging`, and MUST accept only `limit`, `cursor_token`, `search`, `is_active`, and `is_deployment_admin` as query members under §3.3.7. The `search` member, when present, MUST use `list_search_v1` from REQ-01-581 with exactly these source fields: `user_id`, `email`, and `display_name`. The `is_active` and `is_deployment_admin` filters MUST accept only the exact decoded lowercase wire tokens `true` and `false`; omission of either filter means no predicate for that field, and no comma list, array encoding, repeated member, empty value, alternate boolean spelling, or implicit truthy/falsy value is valid. Omitted `search`, omitted filters, and `search` that normalizes to the empty string mean no search predicate and no filter predicates. List-query validation failures on this route MUST fail with `400`, `error.code=invalid_list_query`, and `error.details.reason_code` from the `invalid_list_query` registry in §3.3.6.2. Pagination failures on this route MUST fail with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code` from the `invalid_pagination_request` registry in §3.3.6.2. Inert imported historical actors from incident portability are not login-capable user resources and MUST NOT be returned by this route family unless they have been explicitly mapped to a local user account.
 Profiles: base
-Verified by: AC-127, AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231, AC-417
+Verified by: AC-127, AC-175..AC-180, AC-417
 
 **REQ-01-118**
 `GET /api/v1/users/{user_id}` MUST return the common success envelope with `data` equal to the requested safe user resource. Because this route is singleton, it MUST reject `limit`, `cursor_token`, and pagination aliases with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code=pagination_not_supported`.
 
 Every route under `/api/v1/users/{user_id}` whose `user_id` names no user in deployment-local identity state MUST fail with `404`, `error.code=user_not_found` and empty `error.details`. This check follows the deployment-administration authorization check and precedes any idempotency, mutation, session or audit effect. Enterprise binding rotate and retire are the exception: REQ-01-539 and REQ-01-540 give them `auth_binding_not_found`.
 Profiles: base
-Verified by: AC-127, AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-127, AC-175..AC-180
 
 **REQ-01-119**
 `POST /api/v1/users` MUST require the same deployment-scoped account-administration capability. The request body MUST be a JSON object. The route MUST accept:
@@ -2863,17 +2864,17 @@ Verified by: AC-127, AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
 
 No other top-level request members are allowed. The base profile MUST NOT accept a separate local `username` create member. `display_name` is required and is bound to `string_contract_id=display_name_line_v1`. `initial_password` is required and is bound to `string_contract_id=local_password_provision_v1`. `mfa_required` and `is_deployment_admin` MUST be boolean when supplied and MUST NOT be `null`. If `mfa_required` is omitted, the server MUST default it to `true`. If `is_deployment_admin` is omitted, the server MUST default it to `false`. For `auth_kind='local'`, the created `email` becomes the only base-profile local login identifier. A missing `initial_password`, explicit JSON `null`, non-string `initial_password`, or any `initial_password` value that fails `local_password_provision_v1` MUST fail with `400` and `error.code = invalid_mutation_payload`. When the failure is attributable to `initial_password`, `error.details.field` MUST equal `initial_password`. The create contract MUST NOT accept client-supplied `is_active`, `user_id`, `created_at`, `updated_at`, `updated_by_user_id`, `last_login_at`, `user_version`, or `auth_bindings[]`; any such member or any other unknown top-level member MUST fail with `400` and `error.code = invalid_mutation_payload`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231, AC-312
+Verified by: AC-175..AC-180, AC-312
 
 **REQ-01-120**
 In the base profile, `auth_kind` MUST be `local`. `email` is required and is bound to `string_contract_id=email_address_v1`. A supplied `email` value that normalizes to authoritative `null` under `email_address_v1`, or otherwise fails that contract, MUST fail create-time validation. Deployment uniqueness for local users MUST be enforced on the deterministic comparison form produced by `email_address_v1`. For `auth_kind='local'`, the created `email` becomes the only base-profile local login identifier. `display_name` MUST satisfy `display_name_line_v1` before create-time idempotency comparison or persistence. `initial_password` MUST satisfy `local_password_provision_v1` before create-time idempotency comparison or any password-hash derivation. For `auth_kind='local'`, the server MUST encode the validated `initial_password` as UTF-8 without BOM, derive `password_hash` with PBKDF2-HMAC-SHA-256 from those exact bytes, persist only `password_hash`, and discard the cleartext secret after request processing. On successful create, the created user resource MUST initialize `is_active=true`. The public create contract MUST NOT permit the client to choose any different initial `is_active` state. The server MUST NOT expose `initial_password` or any equivalent secret in a response or event payload.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231, AC-312
+Verified by: AC-175..AC-180, AC-244..AC-245, AC-312
 
 **REQ-01-121**
 The first deployment admin MUST be created only through the deployment-local bootstrap-admin manifest contract defined by REQ-01-530..REQ-01-536. The public API MUST NOT allow unauthenticated bootstrap of a deployment-admin user.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231, AC-343, AC-344, AC-345, AC-346, AC-347
+Verified by: AC-175..AC-180, AC-343..AC-347
 
 **REQ-01-530**
 The current profile defines exactly one conformant first-deployment-admin bootstrap mechanism: consumption of a deployment-local UTF-8 JSON manifest during startup. That manifest MUST declare `bootstrap_schema_id = "cartulary.bootstrap_admin.v1"`. Helper tooling such as an installer, CLI, Helm chart, or package script MAY materialize that manifest, but the running application MUST NOT treat those helpers as separate bootstrap mechanisms.
@@ -2905,12 +2906,12 @@ Verified by: AC-343, AC-344, AC-345, AC-346
 **REQ-01-534**
 A valid bootstrap manifest MUST create exactly one local user in one transaction with `email` and `display_name` from the manifest, `password_hash` derived from `initial_password`, `mfa_required=true`, `is_active=true`, and `is_deployment_admin=true`. The same transaction MUST create no incident membership, no incident-scoped authorization, and no provider binding, and MUST also persist one deployment-local bootstrap-completion marker plus one deployment-local administrative audit event.
 Profiles: base
-Verified by: AC-343, AC-344
+Verified by: AC-343..AC-344, AC-346
 
 **REQ-01-535**
 If the normalized manifest `email` already exists on any local user row, bootstrap MUST fail closed. It MUST NOT silently promote, mutate, or reuse an existing user. One-time semantics MUST be driven by the persisted bootstrap-completion marker, not by deleting, renaming, or mutating the manifest file on disk. A conformant deployment MAY therefore use a read-only secret mount for the manifest file.
 Profiles: base
-Verified by: AC-344, AC-345, AC-346
+Verified by: AC-343..AC-346
 
 **REQ-01-536**
 A user created by successful bootstrap enters the ordinary local credential lifecycle defined by §3.3.2.2. Because that user begins with `mfa_required=true` and no active TOTP factor, the first valid password login MUST follow the existing `mfa_setup_required` -> `bootstrap_token` -> `POST /api/v1/auth/mfa/totp/begin` -> `POST /api/v1/auth/mfa/totp/complete` flow.
@@ -2920,27 +2921,27 @@ Verified by: AC-343, AC-347
 **REQ-01-122**
 Idempotency for user create MUST be keyed by `(actor_user_id, client_txn_id)`. For normalized request comparison, `email` MUST compare after `email_address_v1` normalization, omitted `mfa_required` MUST compare equal to explicit `true`, omitted `is_deployment_admin` MUST compare equal to explicit `false`, `display_name` MUST compare after `display_name_line_v1` normalization, and `initial_password` MUST compare only after `local_password_provision_v1` validation using exact post-JSON-decoding code-point equality with no trimming, Unicode NFC normalization, case-folding, or line-ending normalization. Requests rejected under REQ-01-119 are never part of normalized comparison. If the same authenticated actor replays the same normalized request with the same `client_txn_id`, the server MUST return `200 OK` with the originally created safe user resource and MUST create no second user. If the same actor reuses `client_txn_id` with a different normalized request, including a different validated `initial_password`, the server MUST fail with `409` and `error.code = client_txn_conflict`; `error.details` MUST include at least `client_txn_id`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231, AC-312
+Verified by: AC-175..AC-180, AC-312
 
 **REQ-01-123**
 A first-time successful `POST /api/v1/users` call MUST return `201 Created` and the common success envelope with `data` equal to the created safe user resource. A create whose normalized `email` already belongs to another local user MUST fail with `409`, `error.code = user_email_conflict` and `error.details = {"field": "email"}`, and MUST create no user.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-124**
 `PATCH /api/v1/users/{user_id}` MUST require the same deployment-scoped account-administration capability. The route MUST accept `base_user_version` plus changed mutable fields only. In the base profile, mutable fields are `email`, `display_name`, `is_active`, `mfa_required`, and `is_deployment_admin`. Password reset, TOTP reset, and session revoke-all are route-owned actions and MUST NOT be expressed through this patch route. When supplied, `email` MUST satisfy `email_address_v1`, and deployment uniqueness for local users MUST continue to be enforced on the deterministic comparison form produced by that contract. When supplied, `display_name` MUST satisfy `display_name_line_v1`. The route MUST reject attempted mutation of `user_id`, `created_at`, `last_login_at`, or `auth_bindings[]`. For a local account, a successful committed change to `email` MUST change the authoritative local login identifier atomically in the same commit. After that commit, authentication MUST succeed with the new email-form `username` and MUST fail with the prior email-form `username`, unless a later profile explicitly defines login aliases. The base profile defines no such aliases and no second persisted local username namespace. If the current `user_version` differs from `base_user_version`, the server MUST fail with `409` and `error.code = user_version_conflict`. A patch whose normalized `email` already belongs to another local user MUST fail with `409`, `error.code = user_email_conflict` and `error.details = {"field": "email"}`, and MUST commit no change.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231, AC-312
+Verified by: AC-175..AC-180, AC-312
 
 **REQ-01-125**
 Changing `is_active` from `true` to `false` MUST revoke all active sessions for that user immediately and MUST NOT delete that user's incident memberships. A patch that would deactivate or demote the last active `is_deployment_admin=true` user MUST fail with `409` and `error.code = last_deployment_admin`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-126**
 A successful `PATCH /api/v1/users/{user_id}` call MUST return the common success envelope with `data` equal to the resulting safe user resource.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-527**
 `POST /api/v1/users/{user_id}/password/reset` MUST require the same deployment-scoped account-administration capability. The request body MUST be a JSON object and MUST accept required `base_user_version`, required `client_txn_id`, required `new_password`, and optional `reason` bound to `string_contract_id=reason_note_v1`. `new_password` is bound to `string_contract_id=local_password_provision_v1`. On success the server MUST update `password_hash`, stamp `password.changed_at`, invalidate any pending TOTP enrollment or bootstrap token for that user, revoke all active sessions for that user, preserve any currently active TOTP credential state, increment `user_version`, and return the common success envelope with `data` equal to the resulting safe user resource. The route MUST use `client_txn_id` as route-scoped idempotency key within `(actor_user_id, user_id, client_txn_id)`. Normalized replay comparison for this route MUST include exact `base_user_version`, exact `new_password`, and normalized `reason`, with omitted `reason`, explicit JSON `null`, and any `reason` value that normalizes to empty under `reason_note_v1` comparing equal. Exact replay of a previously committed success MUST return `200 OK` with the original committed safe user resource before fresh `user_version_conflict` or target-state evaluation runs. Reuse of the same route-scoped key with a different normalized request MUST fail with `409` and `error.code = client_txn_conflict`. Any deployment-local idempotency substrate for this route MUST NOT retain cleartext `new_password`.
@@ -2970,17 +2971,17 @@ The membership route family MUST persist and expose stable incident membership r
 - `updated_by_user_id`,
 - `membership_version`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-128**
 `display_name` on the membership resource is a read-only joined user summary. Membership state itself MUST remain keyed by `(incident_id, user_id)`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-129**
 `GET /api/v1/incidents/{incident_id}/memberships` MUST require current membership in that incident, MUST return the common success envelope with `data.memberships[]` plus `meta.paging` ordered by `joined_at asc, user_id asc`, and MUST accept only `limit` and `cursor_token` under §3.3.7. Pagination failures on this route MUST fail with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code` from the `invalid_pagination_request` registry in §3.3.6.2.
 Profiles: base
-Verified by: AC-127, AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-127, AC-175..AC-180
 
 **REQ-01-130**
 `POST /api/v1/incidents/{incident_id}/memberships` MUST require the caller's current role on that incident to be `admin`. The route MUST accept:
@@ -2989,27 +2990,27 @@ Verified by: AC-127, AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
 - exactly one of `user_id` or `email`,
 - required `role`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-131**
 `role` MUST use the closed vocabulary `viewer`, `editor`, `reviewer`, and `admin`. If `email` is supplied, the server MUST resolve it through the same `email_address_v1` normalization and comparison substrate used by local login and user create or update, and MUST bind stored membership state to the resolved `user_id`. The base profile MUST NOT auto-create or invite a user from this route. If the target user does not exist, the server MUST fail with `404` and `error.code = user_not_found`. If the target user exists but `is_active=false`, the server MUST fail with `409` and `error.code = user_inactive`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-132**
 Idempotency for membership create MUST be keyed by `(actor_user_id, incident_id, client_txn_id)`. If no current membership exists for the resolved `(incident_id, user_id)`, the server MUST create one, MUST return `201 Created`, and MUST return the common success envelope with `data` equal to the created membership resource. If a current membership already exists with the same role, the server MUST return `200 OK` with the existing membership resource and MUST create no second membership row. If a current membership already exists with a different role, the server MUST fail with `409` and `error.code = membership_exists_use_patch`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-132a**
 Membership-create comparison MUST include the role and exactly one target selector. A `user_id` selector compares by UUID; an `email` selector compares by the `email_address_v1` comparison form. The two selector forms are distinct normalized requests even if they resolve to the same account. After request-shape validation and current caller authorization, the server MUST serialize the idempotency key and compare any committed receipt before resolving fresh target state. An equal request MUST return `200 OK` and the originally committed membership resource, without recreating or loading a current membership. A changed request MUST fail with `409` and `client_txn_conflict`. Target deletion, deactivation, email change or membership change after the original success MUST NOT invalidate an otherwise authorized replay. Fresh target resolution and active-state checks MUST participate in the mutation transaction.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-132b**
 Membership versions MUST be positive integers no greater than `9007199254740991`. For each `(incident_id,user_id)`, the first membership receives version `1`; an actual role change or recreation after deletion receives the next issued version. Deletion MUST preserve the last issued version. Same-role no-ops, rejected operations, rolled-back transactions and idempotent replay MUST NOT consume a version. Allocation and membership mutation MUST commit atomically. Exhaustion MUST fail closed without a mutation. The retained high-water state is incident-owned authoritative operational-recovery state, not portable incident-bundle membership history. A newly imported incident initializes its bootstrap membership through the same allocation rule. Pre-cutover databases without complete issued-version history require reset; reconstructing history from surviving rows is forbidden.
 Profiles: base
-Verified by: AC-175, AC-178, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-133**
 `PATCH /api/v1/incidents/{incident_id}/memberships/{user_id}` MUST require the caller's current role on that incident to be `admin`. The route MUST accept:
@@ -3017,27 +3018,27 @@ Verified by: AC-175, AC-178, AC-180, AC-231
 - required `base_membership_version`,
 - required `role`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-134**
 The route MUST reject attempted mutation of `incident_id`, `user_id`, `joined_at`, or `added_by_user_id`. If the current `membership_version` differs from `base_membership_version`, the server MUST fail with `409` and `error.code = membership_version_conflict`. If the requested `role` already matches the current role, the server MUST return `200 OK` with the current membership resource and MUST NOT increment `membership_version`. A successful role change MUST take effect on the next incident-scoped authorization check for that user.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-135**
 A successful `PATCH /api/v1/incidents/{incident_id}/memberships/{user_id}` call MUST return the common success envelope with `data` equal to the resulting membership resource.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-136**
 `DELETE /api/v1/incidents/{incident_id}/memberships/{user_id}` MUST require the caller's current role on that incident to be `admin`. The request MUST include required `base_membership_version`. If no current membership exists for that `(incident_id, user_id)`, the server MUST fail with `404` and `error.code = membership_not_found`. If the current `membership_version` differs from `base_membership_version`, the server MUST fail without deleting the membership with `409` and `error.code = membership_version_conflict`. A successful delete MUST remove only that incident membership and MUST return `204 No Content`.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 **REQ-01-137**
 A membership create, role change, or delete that would leave the incident without any `admin` membership MUST fail with `409` and `error.code = last_incident_admin`. Self-demotion or self-removal by an incident admin MAY succeed only when another current `admin` membership remains.
 Profiles: base
-Verified by: AC-175, AC-176, AC-177, AC-178, AC-179, AC-180, AC-231
+Verified by: AC-175..AC-180
 
 #### 3.3.5.1A Administrative audit read projections
 
@@ -3090,7 +3091,7 @@ Administrative audit read projections MUST use these current-profile `target_kin
 
 No other current-profile `target_kind` values are emitted by these routes. Future target kinds are additive read-side values only and do not alter the current server emission set.
 Profiles: base
-Verified by: AC-437
+Verified by: AC-437, AC-440
 
 **REQ-01-606**
 Current-profile administrative audit events MUST use only the action codes listed here. Current-profile servers MUST NOT emit unregistered action codes. Clients MUST tolerate unknown additive future action codes in responses.
@@ -3166,27 +3167,27 @@ The saved-view route family MUST expose a saved-view resource containing, at min
 - `updated_at`,
 - `saved_view_version`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-139**
 `scope` MUST use the closed vocabulary `private`, `shared`, and `system`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-140**
 `owner_user_id` MUST be present for `private` and `shared` saved views. It MAY be null only for `system` saved views.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-141**
 `saved_view_version` MUST be monotonically increasing per `saved_view_id`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-142**
 `query_json` MUST store only persisted saved-view query state and MUST use the closed top-level grammar `{ "sort": [...], "filters": [...], "group_by": "..." }`, where `group_by` is optional and MUST be omitted when grouping is inactive. Persisted `sort` and `filters` MUST always be present arrays. `[]` is the only canonical persisted representation of no user sort override or no filters. Persisted `group_by` MUST be omitted when grouping is inactive and MUST NOT be serialized as JSON `null`. No other top-level members are allowed. Each `sort[]` entry MUST use the exact shape defined in §3.3.4 and preserve declared order. Each `filters[]` entry MUST use the exact filter predicate wire shape defined in §3.3.4.1, persist the canonical normalized `arg` form defined there, and persist canonical `filters[]` ordering by `field_key asc`. Duplicate normalized `field_key` entries in either `sort[]` or `filters[]` are invalid. `sort[].field_key` MUST belong to the owning schema's `sort_fields`. `filters[].field_key` MUST belong to the union of the owning schema's `filter_fields` and `synthetic_filter_predicates[].field_key`. `group_by` MUST belong to the owning schema's `grouping_fields`. `record_id` and `row_version` MUST NOT appear anywhere in `query_json`. `query_json` MUST NOT use visible tab labels, visible column labels, presentation-only group-header text, table names, or storage-specific identifiers. Persisted `query_json.sort` MUST store only the normalized user sort override list rather than the effective default-extended sort tuple.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231, AC-360
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-360, AC-478
 
 **REQ-01-143**
 `layout_json` MUST store only shared portable layout state and MUST use the closed versioned grammar:
@@ -3274,12 +3275,12 @@ New creates, material updates and imports persist complete v2.
 
 When an owner-contract revision adds a non-technical field to an existing `view_schema_id`, saved-view layout normalization MAY evolve an existing persisted or submitted `layout_json` only when every missing added key is default-hidden, read-only, and non-writable in the active schema. In that case the server MUST append the missing key to `column_order`, MUST include it in `hidden_field_keys`, and MUST preserve the canonical `hidden_field_keys` ascending order in the normalized result. Missing visible fields, missing writable fields, unknown fields, duplicate fields, technical fields, and unsorted caller-supplied `hidden_field_keys` remain invalid under this requirement; additive hidden-field evolution MUST NOT weaken the layout identity checks for other schema changes.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231, AC-480B
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478, AC-480B
 
 **REQ-01-144**
 `GET /api/v1/incidents/{incident_id}/saved-views` MUST return only the saved-view resources visible to the caller, MUST use the common success envelope with `data.saved_views[]` plus `meta.paging`, MUST order results by `updated_at desc, saved_view_id asc`, and MUST accept only `limit`, `cursor_token`, and optional `view_schema_id` under §3.3.7. This route is authoritative only for saved-view resources. Required base-profile surfaces in the authoritative `view_schema` registry are not discovered by this route unless a distinct saved-view object also exists for them. For clarity, absence of `cartulary.view.task_requests.v1` or `cartulary.view.decisions.v1` from this route MUST NOT be interpreted as absence of the required base surfaces themselves; those surfaces remain discoverable through the authoritative `view_schema` registry and directly addressable by `sheet_ref.kind='view_schema'`. Pagination failures on this route MUST fail with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code` from the `invalid_pagination_request` registry in §3.3.6.2.
 Profiles: base
-Verified by: AC-127, AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-127, AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-144A**
 Saved-view collection reads MUST apply current incident membership and saved-view visibility before schema filtering, ordering, paging, `has_more`, or cursor construction. Omitted `view_schema_id` means all visible schemas. A present `view_schema_id` MUST be the exact decoded identifier of a declared view schema; empty, unknown, whitespace-padded, alternate-spelling, comma-list and array values MUST fail with `400 invalid_list_query` and `reason_code=invalid_filter_value`. No search, scope filter, total count, or caller-supplied ordering is defined.
@@ -3288,29 +3289,29 @@ Collection validation MUST parse the raw query without losing duplicates. Invali
 
 Saved-view cursors MUST bind the actor, route, incident, effective schema filter, effective limit and server-owned keyset position. A different schema filter MUST fail with `invalid_pagination_request/cursor_query_mismatch`; invalid actor, route, incident, limit or continuation-position bindings MUST fail with `invalid_pagination_request/invalid_cursor_token`. For compatibility only, an absent schema binding in a previously issued saved-view cursor denotes the explicit unfiltered state; it MUST NOT authorize filtered continuation. The ordering remains `updated_at desc, saved_view_id asc` and continuation remains live and currently authorized, not a snapshot or total-catalog guarantee.
 Profiles: base
-Verified by: AC-151A
+Verified by: AC-146..AC-153, AC-478
 
 **REQ-01-144B**
 `GET /api/v1/incidents/{incident_id}/saved-views/{saved_view_id}` MUST independently authorize and return the addressed currently visible saved-view resource in `data` using the same success envelope and resource as saved-view create/update. It MUST use ordinary UUID path validation and the source-owned private/shared/system visibility rules. A missing or concealed resource, foreign-incident resource, or incident unavailable to the caller MUST return the same `404 saved_view_not_found` envelope without distinguishing names, ownership, existence or deletion. Ordinary authentication failures remain authentication failures.
 
 The singleton defines no query members. After malformed-query validation under REQ-01-144A, any occurrence of `limit`, `cursor_token`, `page`, `offset`, `page_size` or `block_size` MUST fail with `400 invalid_pagination_request` and `reason_code=pagination_not_supported`; any other query member MUST fail with `400 invalid_saved_view_read_request` and `reason_code=unknown_query_member`. Every response to a request that resolves to either saved-view read route MUST carry `Cache-Control: no-store`, including its authentication, path-parameter, visibility and query failures; neither route uses ETag or returns HTTP 304. Route resolution's `405` and the admission gate's `503` precede resolution and belong to no operation (REQ-01-707), so this requirement does not apply to them. They MUST NOT lock the resource for mutation, repair workbook preferences, apply working configuration or start a mutation. Normal session-read mechanics remain unchanged.
 Profiles: base
-Verified by: AC-151A
+Verified by: AC-146..AC-153, AC-478
 
 **REQ-01-145**
 `POST /api/v1/incidents/{incident_id}/saved-views` MUST accept a JSON object containing required `view_schema_id`, required `display_name`, required `query_json`, optional `layout_json`, and optional `scope`. `display_name` MUST be non-null, MUST satisfy `display_name_line_v1`, and MUST be compared after that normalization for request-time equality checks. `query_json` MUST be non-null. If `scope` is omitted, the server MUST treat it as `private`. If `layout_json` is omitted or supplied as `{}`, the server MUST normalize it to the canonical schema-derived default `cartulary.layout.v2` object for `view_schema_id`. If `layout_json` is supplied and non-empty, it MUST be non-null and MUST satisfy REQ-01-143. `query_json` MUST be validated and normalized using the same sort, filter, and grouping rules as `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query`; within `query_json`, omission of `sort` MUST normalize to `sort=[]`, omission of `filters` MUST normalize to `filters=[]`, and explicit `group_by=null` is invalid. During that validation, a raw parsed `query_json.sort` length greater than `8` or a raw parsed `query_json.filters` length greater than `16` MUST fail with `400`, `error.code = invalid_mutation_payload`, `error.details.reason_code` equal to `sort_count_exceeded` or `filter_count_exceeded`, `error.details.field` equal to `query_json.sort` or `query_json.filters`, `error.details.requested_count = <raw count>`, and `error.details.max_count` equal to `8` or `16` as applicable. The server MUST NOT truncate or partially honor an oversize saved-view query array. No other top-level request members are allowed. The ordinary public create route MUST reject `scope='system'`, any supplied `null` for `display_name`, `query_json`, `layout_json`, or `scope`, any `query_json` or `layout_json` field reference not declared by the addressed `view_schema_id`, any use of `record_id` or `row_version` inside `query_json` or `layout_json`, and any unknown top-level member with `400` and `error.code = invalid_mutation_payload`. When the failure is attributable to one member path, `error.details.field` MUST identify that path, including paths such as `query_json.sort[0].field_key`, `query_json.filters[1].field_key`, and `layout_json.column_widths[0].field_key`. The created saved-view resource MUST expose the normalized `query_json` and canonical `layout_json`; persisted `layout_json` MUST NOT remain `{}` after a conformant write.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231, AC-360
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-360, AC-478
 
 **REQ-01-146**
 `PATCH /api/v1/incidents/{incident_id}/saved-views/{saved_view_id}` MUST accept a JSON object containing required `base_saved_view_version` plus zero or more changed mutable fields only. Mutable fields are `display_name`, `query_json`, `layout_json`, and, when permitted by scope rules, `scope`. Omission of a mutable field means unchanged. `display_name`, `query_json`, and `layout_json` MUST be non-null when supplied, and `display_name` MUST satisfy `display_name_line_v1`. When `query_json` is supplied, the server MUST validate and normalize it using REQ-01-142; within `query_json`, omission of `sort` MUST normalize to `sort=[]`, omission of `filters` MUST normalize to `filters=[]`, and explicit `group_by=null` is invalid. During that validation, a raw parsed `query_json.sort` length greater than `8` or a raw parsed `query_json.filters` length greater than `16` MUST fail with `400`, `error.code = invalid_mutation_payload`, `error.details.reason_code` equal to `sort_count_exceeded` or `filter_count_exceeded`, `error.details.field` equal to `query_json.sort` or `query_json.filters`, `error.details.requested_count = <raw count>`, and `error.details.max_count` equal to `8` or `16` as applicable. The server MUST NOT truncate or partially honor an oversize saved-view query array. When `layout_json` is supplied, the server MUST treat `{}` as an explicit request for the canonical schema-derived default layout for that `view_schema_id` and otherwise MUST validate and normalize it using REQ-01-143. No top-level request members other than `base_saved_view_version` and those mutable fields are allowed. It MUST reject attempted mutation of `incident_id`, `saved_view_id`, or `view_schema_id`. Unknown or forbidden top-level members, unknown nested members in `query_json` or `layout_json`, invalid `query_json` or `layout_json` field references, any use of `record_id` or `row_version` inside `query_json` or `layout_json`, or explicit `null` for a non-null supplied mutable member MUST fail with `400` and `error.code = invalid_mutation_payload`. When the failure is attributable to one member path, `error.details.field` MUST identify that path. If the current saved-view version differs from `base_saved_view_version`, the server MUST reject the patch with an explicit conflict status rather than silently overwriting saved-view state. If the request is structurally valid but makes no material change after request-time normalization of `display_name`, `query_json`, and `layout_json`, the server MUST return `200 OK` with the current saved-view resource and MUST NOT change `saved_view_version` or `updated_at`. For saved-view no-op comparison, `query_json` and `layout_json` equality MUST be structural equality after normalization rather than textual JSON equality or JSONB byte equality. Any materially changed successful in-place mutation MUST advance `saved_view_version` and `updated_at` exactly once.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231, AC-360
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-360, AC-478
 
 **REQ-01-147**
 `DELETE /api/v1/incidents/{incident_id}/saved-views/{saved_view_id}` MUST delete only the saved-view configuration object and MUST return the common success envelope with `data.saved_view_id` and `data.deleted=true`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-148**
 The workbook-preference route family MUST expose two distinct resources:
@@ -3318,24 +3319,24 @@ The workbook-preference route family MUST expose two distinct resources:
 - `GET` and `PUT /api/v1/incidents/{incident_id}/workbook-preferences/me` for the authenticated caller's `user_workbook_preferences`,
 - `GET` and `PUT /api/v1/incidents/{incident_id}/workbook-preferences/default` for the incident-wide `incident_workbook_preferences`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-149**
 Both workbook-preference resources MUST use the stable `sheet_ref` union defined in §3.3.10.1. When the target is any pack-independent base-profile registry surface listed in REQ-01-307, the stored `sheet_ref` MUST use the `view_schema` form with the standardized `view_schema_id`; the `saved_view` form remains valid only for a distinct saved-view object over that schema.
 
 When the target is an extension workspace, the stored `sheet_ref` MUST use the `extension_workspace` form. The route MUST accept that form only when the addressed extension profile is claimed, the workspace key is declared by that profile, and the caller is currently authorized to open that workspace shell. The route MUST NOT accept visible labels, route strings, or `view_schema` stand-ins for extension workspaces.
 Profiles: base, network_flow_activity
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-150**
 `workbook-preferences/me` MUST expose, at minimum, `incident_id`, `user_id`, `home_sheet_ref`, `created_at`, and `updated_at`. `PUT /api/v1/incidents/{incident_id}/workbook-preferences/me` MUST accept only a JSON object exactly of the form `{ "home_sheet_ref": <sheet_ref|null> }`. If the preference object does not yet exist, the route MUST create it. If it already exists, the route MUST replace only `home_sheet_ref`. Unknown top-level members MUST fail with `400` and `error.code = invalid_mutation_payload`. A structurally valid no-op update MUST return `200 OK` with the current resource and MUST NOT change `updated_at`. An effective change MUST return `200 OK` with the resulting resource and MUST update `updated_at` exactly once. The route MUST allow any current incident member to set or clear only their own home-surface preference.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-151**
 `workbook-preferences/default` MUST expose, at minimum, `incident_id`, `default_sheet_ref`, `created_at`, `updated_at`, and `updated_by_user_id`. `PUT /api/v1/incidents/{incident_id}/workbook-preferences/default` MUST accept only a JSON object exactly of the form `{ "default_sheet_ref": <sheet_ref|null> }`. If the preference object does not yet exist, the route MUST create it. If it already exists, the route MUST replace only `default_sheet_ref`. Unknown top-level members MUST fail with `400` and `error.code = invalid_mutation_payload`. A structurally valid no-op update MUST return `200 OK` with the current resource and MUST NOT change `updated_at` or `updated_by_user_id`. An effective change MUST return `200 OK` with the resulting resource, MUST update `updated_at` exactly once, and MUST set `updated_by_user_id` to the current actor. The route MUST fail closed for callers whose current incident role is not `admin`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-150, AC-151, AC-152, AC-153, AC-231
+Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-151.1**
 `GET /api/v1/incidents/{incident_id}/workbook-startup` MUST expose workbook startup selection using the ordered fallback owned by Core 03 §2.4. An explicit launch pointer MUST use `sheet_ref_kind=view_schema|saved_view|extension_workspace&sheet_ref_id=<id>`; for `extension_workspace`, `sheet_ref_id` carries `workspace_key` and the query MUST also include `extension_profile_id=<extension_profile_id>`. The route MUST NOT accept `view_schema_id` as a query parameter; any occurrence, including an empty value or use alongside canonical selector members, MUST fail with `400`, `error.code = invalid_startup_request`, `error.details.field = view_schema_id`, and `error.details.reason_code = unknown_field`. A successful response MUST include `incident_id`, `selected_sheet_ref`, `selected_view_schema_id`, `selected_saved_view`, `source`, `cleared_pointers[]`, `home_sheet_ref`, `default_sheet_ref`, and `extension_workspace_availability`. `extension_workspace_availability` MUST contain exactly `schema_id='cartulary.extension_workspace_availability.v1'`, the addressed `incident_id`, and `workspaces[]`; each row contains exactly `extension_profile_id` and `workspace_key`, rows are unique and sorted by profile then workspace key, and a row is present only for a claimed profile workspace the current caller is authorized to open for that incident at response construction. Every response to a request that resolves to the route MUST use `Cache-Control: no-store`, including its authentication, path-parameter and visibility failures; ETag reuse and HTTP `304` are forbidden. Route resolution's `405` and the admission gate's `503` precede resolution and belong to no operation (REQ-01-707). Error responses omit the member. `selected_view_schema_id` is the base schema used by workbook query routes for `view_schema` and `saved_view` selections; it MUST be JSON `null` when the selected sheet is an `extension_workspace`. `selected_sheet_ref` is the selected startup identity and MAY be a distinct `saved_view` reference or a claimed extension-workspace reference. The route MUST NOT treat an empty saved-view list as absence of any pack-independent base-profile surface identified by `view_schema`.
@@ -3375,14 +3376,14 @@ For successful responses, `cleared_pointers[].reason_code` remains a string on t
 
 The base profile does not define a distinct public `saved_view_deleted` reason. Hard-deleted and never-existing saved-view references MUST use `saved_view_not_found` unless a later owner spec introduces saved-view tombstones and the required data-model migration. `required_reference_pack_unavailable` applies only to owner-adopted view schemas with non-empty `required_reference_pack_keys`; current pack-independent base-profile surfaces are not made unavailable merely because the saved-view list is empty.
 Profiles: base, network_flow_activity
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153
 
 #### 3.3.5.3 Incident resource and creation contract
 
 **REQ-01-152**
 This subsection owns the authoritative base-profile `/api/v1/incidents` route family and `GET /api/v1/incidents/{incident_id}` read contract. Later sections MAY reference this contract but MUST NOT redefine base-profile collection pagination, create-time required fields, server-managed initial values, or the boundary between create-time-only fields and later patchable fields.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-153**
 The incident resource MUST expose, at minimum:
@@ -3403,19 +3404,19 @@ The incident resource MUST expose, at minimum:
 - `incident_version`,
 - `closed_at`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 In the base profile, `description`, `severity`, `tlp`, `current_phase`, `primary_external_case_ref`, and `closed_at` are nullable incident resource fields.
 
 **REQ-01-154**
 `POST /api/v1/incidents` MUST require an authenticated session using the same session contract as the remaining API surface. Cookie-authenticated requests MUST fail closed without valid CSRF protection.
 Profiles: base
-Verified by: AC-130, AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-130, AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-155**
 The base-profile authorization gate for `POST /api/v1/incidents` MUST be an authenticated session whose internal user account is active and not disabled. This route MUST NOT require a pre-existing incident membership because the caller is creating the workspace boundary itself.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-156**
 `POST /api/v1/incidents` request bodies MUST be JSON objects and MUST accept:
@@ -3429,37 +3430,37 @@ Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-
 - optional nullable `current_phase`,
 - optional nullable `primary_external_case_ref`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-157**
 `incident_key` MUST be client-supplied. The server MUST NOT auto-generate or overwrite it. `incident_key` MUST be trimmed of leading and trailing Unicode whitespace, Unicode NFC-normalized, non-empty, at most 128 UTF-8 bytes after that normalization, and unique within the deployment after that same normalization. The incident resource returned by the public API MUST serialize `incident_key` in that trimmed Unicode-NFC-normalized form. `title` MUST normalize and validate under `string_contract_id=single_line_title_v1`, including Unicode NFC normalization, trimming, non-emptiness and the 512-scalar bound. The incident resource MUST serialize that canonical title. The server MUST reject control characters in `incident_key` and `title`. When `description` is supplied as a non-null JSON string, it MUST normalize and validate under `string_contract_id=multiline_body_v1`. When `severity`, `current_phase`, or `primary_external_case_ref` is supplied as a non-null JSON string, it MUST normalize and validate under `string_contract_id=incident_metadata_text_v1`. When `tlp` is supplied as a non-null value, it MUST be one exact JSON string token from the `incident.tlp` / `cartulary.tlp.v1` token family defined by Core 02 §18; aliases, display labels, empty strings, whitespace-only strings, non-string values, and case variants are invalid on the public create and patch routes. The incident resource returned by the public API MUST emit `tlp` only as one exact canonical token or JSON `null`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-099, AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-158**
 If `description`, `severity`, `tlp`, `current_phase`, or `primary_external_case_ref` are omitted or explicitly `null`, the initial incident resource MUST expose that field as `null`. The base profile MUST NOT synthesize an implicit non-null default for any of those optional fields. On create, `status` is server-managed and MUST default to `active`, and `closed_at` is server-managed and MUST default to JSON `null`. `status` MUST NOT be client-settable on create. In the base profile, `description` and `severity` are optional at create time and remain patchable after creation through §3.3.5.3.1. `incident_key` and `title` are create-time-only incident identity fields. `status` and `closed_at` are server-managed lifecycle fields and MUST NOT be mutated through `PATCH /api/v1/incidents/{incident_id}`. After create, later metadata mutation is limited to the fields defined in §3.3.5.3.1.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-099, AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-159**
 `POST /api/v1/incidents` uses a closed top-level request namespace. The only client-settable top-level request members are `client_txn_id`, `incident_key`, `title`, `description`, `severity`, `tlp`, `current_phase`, and `primary_external_case_ref`. The server MUST reject any other top-level member. The server MUST also reject any attempt to set server-managed fields including `incident_id`, `status`, `created_by_user_id`, `created_at`, `updated_at`, `updated_by_user_id`, `incident_version`, `closed_at`, any membership object, any saved-view object, and any workbook-preference object.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-160**
 Idempotency comparison for `POST /api/v1/incidents` MUST run only after the request passes validation and create-time normalization. The normalized request MUST include only declared request members recognized by this contract. Unknown or otherwise invalid top-level members MUST never participate in normalized-request comparison because the route rejects them before idempotency evaluation. For optional request fields declared by this contract, omission and an explicit JSON `null` MUST compare equal only when this section defines the field as optional and nullable.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-161**
 If the request is not a JSON object, omits required `client_txn_id`, `incident_key`, or `title`, supplies `null` for a non-nullable field, violates a field validation rule in this section, attempts to set a server-managed field, supplies any unknown top-level member, or supplies `initial_memberships[]`, the server MUST fail with `400` and `error.code = invalid_incident_create`. When the failure is attributable to one request member, `error.details.field` MUST identify that top-level member. `error.details.reason_code` MUST use the registry in §3.3.6.2.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-162**
 If the normalized `incident_key` conflicts with an existing incident, the server MUST fail with `409` and `error.code = incident_key_conflict`. `error.details` MUST include at least `field` with value `incident_key` and `incident_key_canonical`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-163**
 On success, the server MUST, in one transaction:
@@ -3472,37 +3473,37 @@ On success, the server MUST, in one transaction:
 
 A successful incident create is not externally observable until all initial incident, membership, workbook-preference, and audit writes have committed atomically.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-164**
 The returned incident resource for a first-time successful create and for an idempotent replay MUST therefore expose the same `incident_id`, `incident_version=1`, `status='active'`, `closed_at=null`, `created_by_user_id`, `updated_by_user_id`, and equal `created_at` and `updated_at` values.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-165**
 The base profile MUST NOT accept `initial_memberships[]` on this route. Membership management beyond creator bootstrap belongs to the separate membership-write contract defined by §3.3.5.1.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-166**
 Idempotency for create MUST be keyed by `(actor_user_id, client_txn_id)`. If the same authenticated user replays the same normalized request with the same `client_txn_id`, the server MUST return `200 OK`, MUST set `Location` to `/api/v1/incidents/{incident_id}` for the originally created incident, and MUST return the common success envelope with `data` equal to the originally created incident resource. If the same authenticated user reuses `client_txn_id` with a different normalized request, the server MUST fail with `409` and `error.code = client_txn_conflict`. `error.details` MUST include at least `client_txn_id`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-166a**
 Incident create, incident lifecycle and membership-create admission MUST serialize competing requests for the same route idempotency identity before fresh owner mutation guards. The receipt MUST be read in a transaction view that includes any preceding committed competing request. Matching simultaneous requests MUST produce one mutation and replay its result, rather than fail a uniqueness, stale-version or lifecycle guard. Incident-scoped replay MUST rederive current caller authorization before returning the receipt. Mutation, attributable audit and receipt writes MUST commit atomically. For incident create, metadata patch, lifecycle and membership create, patch or delete, a fresh mutation MUST use one UTC microsecond timestamp sampled after acquiring its mutation serialization locks and rederiving current authorization. That same timestamp MUST be used for its source changes and raw/projected audit records. A waiting request MUST NOT retain a timestamp sampled before those locks were acquired. Replay emits no second postcommit effect.
 Profiles: base
-Verified by: AC-170, AC-175, AC-178, AC-231, AC-418, AC-421
+Verified by: AC-170..AC-175, AC-178, AC-211..AC-214, AC-219..AC-220, AC-418, AC-421
 
 **REQ-01-166b**
 Incident create, metadata patch, lifecycle, and membership-write JSON bodies MUST be at most `262144` encoded bytes. The server MUST reject malformed UTF-8 and unpaired JSON surrogate escapes without replacing them. A syntactically valid literal Unicode replacement character remains valid when the field contract permits it. After the route's authentication and visibility checks, an oversized body MUST fail before mutation with `413`, `error.code=request_body_too_large`, and `error.details.limit_bytes=262144`. Other malformed JSON retains the route-owned malformed-body error. An incident-route `client_txn_id` MUST be a nonblank UTF-8 string of at most `128` bytes without C0 or C1 controls. Its identity is exact: the server MUST NOT trim, case-fold or normalize it. These are clean pre-production admission limits, without legacy request readers.
 Profiles: base
-Verified by: AC-170, AC-175, AC-178, AC-231, AC-418, AC-421
+Verified by: AC-170..AC-175, AC-178, AC-211..AC-214, AC-219..AC-220, AC-418, AC-421
 
 **REQ-01-167**
 A first-time successful create MUST return `201 Created`, MUST set `Location` to `/api/v1/incidents/{incident_id}`, and MUST return the common success envelope with `data` equal to the incident resource.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 
 ##### 3.3.5.3.1 Incident list, retrieval, and metadata patch contract
@@ -3510,54 +3511,54 @@ Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-
 **REQ-01-168**
 `GET /api/v1/incidents` MUST return only incidents for which the caller currently has membership, MUST use the common success envelope with `data.incidents[]` plus `meta.paging`, MUST order results by `updated_at desc, incident_id asc`, and MUST accept only `limit`, `cursor_token`, `search`, and `status` as query members under §3.3.7. The `search` member, when present, MUST use `list_search_v1` from REQ-01-581 with exactly these source fields: `incident_key`, `title`, `severity`, `tlp`, `current_phase`, and `primary_external_case_ref`. The `status` filter MUST accept only the exact decoded lowercase wire tokens `active` and `closed`; omission means both states are eligible, and no comma list, array encoding, repeated member, empty value, alternate status spelling, or storage-specific status token is valid. Omitted `search`, omitted `status`, and `search` that normalizes to the empty string mean no search predicate and no status predicate. List-query validation failures on this route MUST fail with `400`, `error.code=invalid_list_query`, and `error.details.reason_code` from the `invalid_list_query` registry in §3.3.6.2. Pagination failures on this route MUST fail with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code` from the `invalid_pagination_request` registry in §3.3.6.2. `GET /api/v1/incidents/{incident_id}` MUST return the common success envelope with `data` equal to the requested incident resource, any current incident member MAY call this route, and because it is singleton the route MUST reject `limit`, `cursor_token`, and pagination aliases with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code=pagination_not_supported`.
 Profiles: base
-Verified by: AC-127, AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231, AC-416, AC-424
+Verified by: AC-127, AC-170..AC-174, AC-211..AC-214, AC-219..AC-220, AC-414, AC-416, AC-424
 
 **REQ-01-169**
 `incident_version` MUST equal `1` on a first-time successful create and MUST be monotonically increasing per `incident_id`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-170**
 `PATCH /api/v1/incidents/{incident_id}` MUST be the only base-profile mutation route for incident-scoped metadata. It MUST NOT reuse `PATCH /api/v1/records/{record_id}`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-171**
 This route is incident-resource-scoped, not view-scoped. It MUST NOT require `view_schema_id`, `field_key`, a row envelope, or other workbook-surface routing parameters in the path or request body.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-172**
 The route MUST require the caller's current role on that incident to be `reviewer` or `admin`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-173**
 The request body MUST be a JSON object and MUST accept required `base_incident_version` plus changed mutable fields only. In the base profile, mutable fields are `description`, `severity`, `tlp`, `current_phase`, and `primary_external_case_ref`. This mutable-field list is exhaustive for post-create incident-metadata mutation in the base profile.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-099, AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-174**
 The server MUST apply the same normalization and validation rules defined for those fields on `POST /api/v1/incidents`. `description` MUST use `multiline_body_v1`. `severity`, `current_phase`, and `primary_external_case_ref` MUST use `incident_metadata_text_v1`. `tlp` MUST be accepted only as one exact canonical token from Core 02 §18 or JSON `null`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-099, AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 For nullable mutable fields, omission means no change and explicit JSON `null` means clear the field. For `description`, `severity`, `current_phase`, and `primary_external_case_ref`, any supplied string value that normalizes to empty under the bound string contract MUST also clear the field to authoritative `null`. For `tlp`, empty strings and whitespace-only strings are invalid rather than clear operations; explicit JSON `null` is the only public clear operation.
 
 **REQ-01-175**
 The route MUST reject attempted mutation of `incident_id`, `incident_key`, `title`, `status`, `created_by_user_id`, `created_at`, `updated_at`, `updated_by_user_id`, `incident_version`, `closed_at`, any membership object, any saved-view object, and any workbook-preference object. The route MUST reject unknown top-level request members with `400` and `error.code = invalid_incident_patch`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-099, AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-176**
 If the current `incident_version` differs from `base_incident_version`, the server MUST fail with `409` and `error.code = incident_version_conflict`. `error.details` MUST include at least `incident_id`, `base_incident_version`, and `current_incident_version`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-177**
 If the normalized request changes no effective field value, the server MUST return `200 OK` with the current incident resource and MUST NOT increment `incident_version`, change `updated_at`, or change `updated_by_user_id`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-178**
 On success, the server MUST, in one transaction:
@@ -3567,24 +3568,24 @@ On success, the server MUST, in one transaction:
 3. increment `incident_version`,
 4. persist attributed audit history sufficient to reconstruct the before and after values of each changed field.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-179**
 A successful `PATCH /api/v1/incidents/{incident_id}` call MUST return `200 OK` and the common success envelope with `data` equal to the updated incident resource.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 **REQ-01-180**
 A caller who lacks visibility to the incident MUST receive `404`. A caller who can see the incident but lacks sufficient role MUST receive `403`.
 Profiles: base
-Verified by: AC-170, AC-171, AC-172, AC-173, AC-174, AC-211, AC-212, AC-213, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-170..AC-174, AC-211..AC-214, AC-219..AC-220
 
 ##### 3.3.5.3.2 Incident lifecycle close/reopen contract
 
 **REQ-01-585**
 The base profile defines exactly two incident lifecycle states for `incident.status`: `active` and `closed`. `active` means the incident accepts authorized current-profile source-state mutations. `closed` means the incident remains visible and readable to current members but is read-only for authoritative incident source state except for the `reopen` action. The current profile defines no archive, hard deletion, soft deletion, purge, or equivalent incident-removal lifecycle action, state, route, or public token.
 Profiles: base
-Verified by: AC-418, AC-422, AC-425
+Verified by: AC-418, AC-422, AC-424..AC-425
 
 **REQ-01-586**
 The base-profile incident lifecycle action routes are exactly:
@@ -3601,7 +3602,7 @@ Verified by: AC-418, AC-421
 **REQ-01-587**
 Incident lifecycle action idempotency MUST be keyed by `(actor_user_id, incident_id, action_route, client_txn_id)`. After request-shape validation and current incident visibility plus `admin` authorization have succeeded, the server MUST check for a previously committed lifecycle-action success for that exact idempotency key before fresh `base_incident_version` or lifecycle-transition evaluation. An exact committed replay MUST return the original `200 OK` success envelope and the original resulting incident resource, even if the incident's current status or version has changed since that success. A reused key with a different normalized input MUST fail with `409` and `error.code = client_txn_conflict`; for normalized comparison, the lifecycle action request consists exactly of `action_route`, `base_incident_version`, and normalized `reason`.
 Profiles: base
-Verified by: AC-421
+Verified by: AC-419..AC-421
 
 **REQ-01-588**
 A fresh lifecycle action with no exact committed replay MUST validate `base_incident_version` against the current `incident_version` before transition evaluation. A stale `base_incident_version` MUST fail with `409` and `error.code = incident_version_conflict`. The lifecycle transition matrix is:
@@ -3640,12 +3641,12 @@ When an incident is `closed`, current-profile operation families MUST behave as 
 
 This matrix constrains authoritative incident source-state mutation only. Authorized reads and derived reporting operations continue to work according to their ordinary route and extension-profile requirements.
 Profiles: base, import, snapshot_reporting, incident_portability
-Verified by: AC-422, AC-424, AC-616
+Verified by: AC-422, AC-424, AC-426, AC-616
 
 **REQ-01-591**
 Every route, background job, or worker path that commits authoritative incident source state MUST re-read the addressed incident lifecycle state inside the same per-incident serialization boundary used for that source-state commit. After a `close` action commits, no fresh non-replay source-state mutation may commit until a successful `reopen` action commits. Therefore, for any race between closure and a source-state mutation, exactly one of these outcomes is valid: the source-state mutation commits before closure and the later close observes that committed state, or closure commits first and the source-state mutation fails with `incident_closed` or reaches a terminal failed job state whose public error summary uses `incident_closed`. A committed idempotent replay may return its original prior source-mutation success after closure, but it MUST NOT create a new mutation, change set, row revision, authoritative blob/evidence attachment, import apply result, or collaboration event.
 Profiles: base, import
-Verified by: AC-421, AC-422, AC-423, AC-616
+Verified by: AC-421..AC-423, AC-426, AC-616
 
 #### 3.3.5.4 Entity-merge contract
 
@@ -3666,12 +3667,12 @@ Verified by: AC-421, AC-422, AC-423, AC-616
 **REQ-01-181**
 `POST /api/v1/records/{survivor_record_id}/merge` MUST initiate one explicit entity merge.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-182**
 The route is record-scoped, not view-scoped. It MUST NOT require `incident_id` or `view_schema_id` in the path or request body, because authorization, history, and affected projections derive from the authoritative record identities involved.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-183**
 The request MUST decode as exactly one duplicate-free JSON object. A malformed
@@ -3686,12 +3687,12 @@ history, idempotency-success, or collaboration effect. The object MUST include:
 - `loser_base_row_version`,
 - `client_txn_id`.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-184**
 It MAY include optional `reason` bound to `string_contract_id=reason_note_v1`. For idempotency comparison, omission, explicit JSON `null`, and any supplied `reason` value that normalizes to empty under `reason_note_v1` MUST compare equal.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 The route is valid only when all of the following are true:
 
@@ -3706,19 +3707,19 @@ The route is valid only when all of the following are true:
 **REQ-01-185**
 The server MUST NOT silently choose, swap, or rewrite survivor versus loser. The client MUST choose the survivor explicitly, and the survivor `record_id` MUST remain the stable anchor of the operation.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-186**
 `POST /api/v1/records/{survivor_record_id}/merge` MUST require current incident role `reviewer` or `admin`. A caller who lacks visibility to either record MUST receive `404`. A caller who can see both records but lacks sufficient role MUST receive `403`.
 
 Authentication and state-changing cookie CSRF validation MUST precede `survivor_record_id` parsing, source-record lookup, role evaluation, and request-body decoding. A malformed, missing, or hidden survivor identifier and a malformed, missing, or hidden `loser_record_id` MUST use the common error envelope with `404` and `error.code='incident_not_found'`. For a syntactically valid survivor, survivor visibility and the `reviewer` or `admin` role gate MUST precede request-body decoding. Therefore an unauthenticated malformed-path request returns `session_required`, an authenticated CSRF-invalid malformed-path request returns `csrf_verification_failed`, a malformed or hidden survivor returns `incident_not_found`, a visible survivor with insufficient role and a malformed body returns `authorization_denied`, and only an authorized caller may receive `invalid_mutation_payload` body details. Every rejected case MUST create no source mutation, history entry, projection change, idempotency record, or collaboration event.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209, AC-479
 
 **REQ-01-187**
 Idempotency for merge MUST be keyed by `(actor_user_id, survivor_record_id, loser_record_id, client_txn_id)`. If the same authenticated actor replays the same normalized request with the same key, the server MUST return `200 OK` with the originally committed result and MUST create no second merge `change_set`. If the same actor reuses that key with a different normalized request, the server MUST fail with `409`.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-188**
 If either current row version differs from the supplied base version, the route MUST fail with `409` using the common error envelope and `error.code = row_version_conflict`. `error.details` MUST include at least:
@@ -3730,17 +3731,17 @@ If either current row version differs from the supplied base version, the route 
 - `survivor_current_row_version`,
 - `loser_current_row_version`.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-189**
 If a precondition other than row-version freshness fails, the route MUST fail with `409` and `error.code = merge_precondition_failed`. `error.details.reason_code` MUST use the canonical `merge_precondition_failed` reason-code registry defined in §3.3.6.2.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-190**
 `POST /api/v1/records/{survivor_record_id}/merge` MUST participate in the base-profile destructive-operation concurrency contract defined by REQ-01-104. The merge-specific protected set described there MUST be acquired before row-version or merge-precondition evaluation proceeds.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-191**
 On success, the server MUST commit the merge in one transaction. It MUST:
@@ -3754,12 +3755,12 @@ On success, the server MUST commit the merge in one transaction. It MUST:
 - create one attributed `change_set` plus ordered mutation entries sufficient to reconstruct the pre-merge graph, post-merge graph, and merge fan-out,
 - update or invalidate affected projections before commit returns.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-192**
 In accordance with Core 02 §9, the server MUST apply the deterministic carry-forward algorithm for loser-side host or identity preserved identifiers and aliases. It MUST NOT overwrite conflicting survivor canonical values, silently drop loser-side `exact_match_reuse` values, or downgrade them to `suggestion_only` behavior.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-193**
 A successful response MUST return `200 OK` using the common success envelope. `data` MUST include at least:
@@ -3788,17 +3789,17 @@ A successful response MUST return `200 OK` using the common success envelope. `d
 - `carried_count`,
 - `duplicate_noop_count`.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-194**
 A successful merge MUST emit replayable collaboration events through the existing stream. The loser MUST leave ordinary active entity views using `change_kind = remove`. The survivor MUST refresh through `patch` or `invalidate`. Any dependent row whose chips, counts, or linked-record summaries change because of repointing MUST refresh through the ordinary collaboration mechanisms.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 **REQ-01-195**
 The base profile defines no separate unmerge route. Reversal of an erroneous merge MUST use `POST /api/v1/records/{record_id}/rollback` with `target.kind = 'change_set'` and the merge `change_set_id`.
 Profiles: base
-Verified by: AC-023, AC-186, AC-187, AC-209, AC-231
+Verified by: AC-023, AC-186..AC-187, AC-209
 
 
 #### 3.3.5.4A Entity-candidate discovery
@@ -3864,24 +3865,24 @@ set under Core 02 REQ-02-025A. A changed Mention version during preparation requ
 rollback and preparation again before ordinary base-version admission. The source
 owner MUST NOT lock the foreign Records table through a Mention SQL join.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 The stable path segment `resolve` names the route family only. The request body's `action` member determines whether the committed action resolves, dismisses, or reverts the targeted mention.
 
 **REQ-01-197**
 The route is mention-scoped, not view-scoped. It MUST NOT require `incident_id`, `view_schema_id`, `field_key`, `link_type`, table names, or storage-routing metadata in the path or request body, because authorization, lifecycle state, and relationship routing derive from the authoritative `entity_mentions` row identified by `entity_mention_id`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-198**
 In the base profile, the route MUST support mentions whose authoritative `source_field_key` is `timeline.host_refs` or `timeline.identity_refs`. Other source fields MAY reuse this route only when their field contracts declare the same explicit mention-action vocabulary and corresponding relationship semantics. If the targeted mention's current `source_field_key` does not declare that action vocabulary, the route MUST fail with `409` and `error.code = illegal_transition`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-199**
 This route MUST be the public wire-contract owner for the inspector's explicit mention actions. The legal transition matrix in this subsection MUST also govern single-target `resolve_item`, `dismiss_item`, and `revert_to_unresolved` actions sent through `collection_actions_v1` for `timeline.host_refs` and `timeline.identity_refs`. The base profile defines no additional standalone public mention-action route family. Workbook-surface single-target mention actions for those fields use the already enumerated `PATCH /api/v1/records/{record_id}` mutation surface and MUST NOT be inventoried or described elsewhere as separate public routes.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-201, AC-221..AC-225
 
 **REQ-01-200**
 The request MUST decode as exactly one duplicate-free JSON object. A malformed
@@ -3895,7 +3896,7 @@ history, idempotency-success, or collaboration effect. The object MUST include:
 - `client_txn_id`,
 - `action`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 The request MAY include:
 
@@ -3905,37 +3906,37 @@ The request MAY include:
 **REQ-01-201**
 If present, `reason` MUST be a JSON string or JSON `null` and MUST be normalized using `string_contract_id=reason_note_v1`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-202**
 `action` MUST use one of the exact tokens `resolve_item`, `dismiss_item`, or `revert_to_unresolved`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-203**
 `resolved_record_id` is required if and only if `action='resolve_item'`. When `action` is `dismiss_item` or `revert_to_unresolved`, `resolved_record_id` MUST NOT be present, including JSON `null`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-204**
 For idempotency comparison, omission, explicit JSON `null`, and any supplied `reason` value that normalizes to empty under `reason_note_v1` MUST compare equal.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-205**
 Unknown top-level request members MUST fail with `400` and `error.code = invalid_mutation_payload`. This includes `base_row_version`, `record_id`, `incident_id`, `view_schema_id`, `field_key`, `entity_type`, `source_record_id`, `source_field_key`, `link_type`, table names, or storage-routing metadata.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-206**
 This route MUST NOT create a new host or identity record. A workflow that creates a host or identity from a selected mention MUST use the ordinary entity-create or create-or-upsert contract first and then resolve the mention to the resulting `record_id`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-207**
 A request example MUST use this shape:
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 ```json
 {
@@ -3952,22 +3953,22 @@ Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-
 
 Authentication and state-changing cookie CSRF validation MUST precede `entity_mention_id` parsing, mention lookup, role evaluation, and request-body decoding. A malformed, missing, deleted, or hidden mention identifier MUST use the common error envelope with `404` and `error.code='entity_mention_not_found'`. Mention visibility and the `editor`, `reviewer`, or `admin` role gate MUST precede request-body decoding. Therefore an unauthenticated malformed-path request returns `session_required`, an authenticated CSRF-invalid malformed-path request returns `csrf_verification_failed`, a malformed or hidden mention returns `entity_mention_not_found`, a visible mention with insufficient role and a malformed body returns `authorization_denied`, and only an authorized caller may receive `invalid_mutation_payload` body details. Every rejected case MUST create no source mutation, history entry, projection change, idempotency record, or collaboration event.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-209**
 Idempotency for this route MUST be keyed by `(actor_user_id, entity_mention_id, client_txn_id)`. If the same authenticated actor replays the same normalized request with the same key, the server MUST return `200 OK` with the originally committed result and MUST create no second `change_set`. If the same actor reuses that key with a different normalized request, the server MUST fail with `409` and `error.code = client_txn_conflict`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-210**
 If the current mention `row_version` differs from `base_mention_row_version`, the route MUST fail with `409` using the common error envelope and `error.code = row_version_conflict`. `error.details` MUST include at least `entity_mention_id`, `base_mention_row_version`, `current_mention_row_version`, and `source_record_id`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-211**
 If the source record of the targeted mention is currently soft-deleted, the route MUST fail with `409` and `error.code = record_deleted_use_restore`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225, AC-614
 
 **REQ-01-212**
 When `action='resolve_item'`, `resolved_record_id` MUST identify a visible active target record in the same incident whose `record_type` matches the targeted mention's `entity_type`. If no such visible active target record exists, the route MUST fail with `404` and `error.code = resolved_record_not_found`. If a visible target record exists but fails the same-incident or `entity_type` compatibility check, the route MUST fail with `400` and `error.code = invalid_mutation_payload`.
@@ -3984,7 +3985,7 @@ publication/receipt state unchanged and MUST NOT consume the request identity.
 Exact committed replay precedes fresh admission, including after target deletion
 or merge. Historical references and merge's repoint obligations are unchanged.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-213**
 The legal transition matrix is:
@@ -3993,12 +3994,12 @@ The legal transition matrix is:
 - `dismiss_item`: current `resolution_status` MUST be `unresolved` or `resolved`; the committed state MUST be `dismissed`.
 - `revert_to_unresolved`: current `resolution_status` MUST be `resolved` or `dismissed`; the committed state MUST be `unresolved`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-214**
 If the current `resolution_status` does not permit the requested action under this matrix, the route MUST fail with `409` and `error.code = illegal_transition`. `error.details.from_status`, `error.details.to_status`, and `error.details.violated_guards[]` MUST follow §3.3.6. `error.details.to_status` MUST be `resolved`, `dismissed`, or `unresolved` according to the requested action.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-215**
 A successful `resolve_item` MUST:
@@ -4011,12 +4012,12 @@ A successful `resolve_item` MUST:
 - set `resolution_method='explicit_resolve_route'`,
 - create or upsert the corresponding active resolved `record_link` in the same `change_set`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-216**
 If the mention was previously resolved to a different target, the old active resolved link MUST be removed or tombstoned in the same committed `change_set`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-217**
 A successful `dismiss_item` MUST:
@@ -4026,7 +4027,7 @@ A successful `dismiss_item` MUST:
 - clear `resolved_record_id`, `resolved_by_user_id`, `resolved_at`, and `resolution_method`,
 - remove or tombstone any corresponding active resolved `record_link` in the same `change_set`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-218**
 A successful `revert_to_unresolved` MUST:
@@ -4036,12 +4037,12 @@ A successful `revert_to_unresolved` MUST:
 - clear `resolved_record_id`, `resolved_by_user_id`, `resolved_at`, and `resolution_method`,
 - leave no active resolved `record_link`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-219**
 If the mention was previously dismissed, ordinary `revert_to_unresolved` MUST NOT silently relink any prior resolved target. Exact pre-dismiss state recovery MUST remain a rollback operation.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-220**
 A successful route invocation MUST, in one transaction:
@@ -4051,12 +4052,12 @@ A successful route invocation MUST, in one transaction:
 - increment the source record `row_version`,
 - update or invalidate affected projections before commit returns.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-221**
 A successful route invocation MUST emit the ordinary replayable `record_changed` event for the source record and MUST NOT introduce a mention-specific collaboration event family.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-222**
 A successful response MUST return `200 OK` using the common success envelope. `data` MUST include at least:
@@ -4066,7 +4067,7 @@ A successful response MUST return `200 OK` using the common success envelope. `d
 - `source_record`,
 - `change_set_id`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-223**
 The returned `entity_mention` resource MUST include at least:
@@ -4084,27 +4085,27 @@ The returned `entity_mention` resource MUST include at least:
 - `resolved_by_user_id`,
 - `resolution_method`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-224**
 When the committed state has no current resolved target, `resolved_record_id`, `resolved_at`, `resolved_by_user_id`, and `resolution_method` MUST be present and set to JSON `null`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-225**
 `data.source_record` MUST include at least `record_id` and current committed `row_version`.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-226**
 If the committed state leaves an active resolved link, `data.active_link` MUST be present and MUST include `link_type` and `dst_record_id`. In the base profile, `link_type` MUST be derived from the targeted mention's `source_field_key` using the mapping declared in §7.4.1. If the committed state leaves no active resolved link, `data.active_link` MUST be omitted.
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-01-227**
 A success example MUST use this shape:
 Profiles: base
-Verified by: AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 ```json
 {
@@ -4151,7 +4152,7 @@ All successful JSON responses MUST use a common envelope with:
 - optional `meta.paging` for the cursor metadata defined in §3.3.7,
 - optional `meta.query` for the applied view-query contract after server normalization.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231
+Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483
 
 **REQ-01-229**
 All non-success JSON responses MUST use a common error envelope with:
@@ -4170,46 +4171,46 @@ identifier remains available. Caller-supplied causes, messages, details and
 conflicts MUST NOT escape this boundary. Internal causes MUST NOT be copied into
 public diagnostics or newly logged as a substitute for the removed response text.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231
+Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483
 
 **REQ-01-230**
 Same-field conflicts MUST use this same error family with `error.code = same_field_conflict` and the additional conflict object defined by Core 03 §3.3.4.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231
+Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483
 
 **REQ-01-231**
 Illegal lifecycle transitions MUST use this same error family with `error.code = illegal_transition`, `error.status = 409`, `error.details.from_status`, `error.details.to_status`, `error.details.violated_guards[]`, and `error.details.reason_code`. `from_status` is the persisted machine state before the request, or JSON `null` when the request would create the record or the target record type defines no machine for the requested action. `to_status` is the state the request would produce if admitted; a request that would leave the state unchanged reports `to_status` equal to `from_status`. Neither status member may be an empty string. `error.details.violated_guards[]` MUST be present and MAY be empty when the transition is disallowed by the legal transition matrix rather than by a failed guard; every listed entry MUST be a lifecycle guard identifier registered in §3.3.6.2. `error.details.reason_code` MUST be a token of the incident lifecycle family for incident actions and of the lifecycle-transition family for every other lifecycle machine (§3.3.6.2). A persisted machine state outside its closed vocabulary is a storage invariant failure under the owning machine's fail-closed declaration and MUST NOT be reported as `illegal_transition`.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231, AC-606
+Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483, AC-606
 
 **REQ-01-232**
 Clients MUST tolerate additive response members they do not use.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231
+Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483
 
 **REQ-01-233**
 Public `error.code` tokens and public `reason_code` tokens defined by this core are canonicalized below. Other sections MAY require one of these tokens for a specific route or conformance criterion but MUST NOT redefine its primary meaning, required transport status, or retry hint.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231
+Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483
 
 ##### 3.3.6.1 Canonical public error-code registry
 
 **REQ-01-234**
 The public API surface defined by this core MUST use the following stable `error.code` tokens for the listed conditions. A route or conformance criterion covered by this registry MUST NOT assign a second stable token to the same condition.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231, AC-239, AC-240, AC-245, AC-246, AC-247, AC-249, AC-250, AC-251, AC-252, AC-253, AC-254, AC-255, AC-260, AC-261, AC-293, AC-321, AC-323, AC-324, AC-325, AC-326, AC-328, AC-340, AC-341, AC-342, AC-334, AC-335, AC-336, AC-337, AC-338, AC-339, AC-371, AC-415, AC-416, AC-417, AC-418, AC-421, AC-422, AC-423, AC-424, AC-426, AC-427, AC-429, AC-430, AC-431, AC-432
+Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-245..AC-247, AC-249..AC-255, AC-260..AC-261, AC-293, AC-321, AC-323..AC-326, AC-328, AC-334..AC-342, AC-349, AC-351, AC-371, AC-388..AC-391, AC-415..AC-418, AC-421..AC-424, AC-426..AC-427, AC-429..AC-432, AC-438, AC-478..AC-479, AC-483
 
 | `error.code` | Required `error.status` | Required `error.retryable` | Canonical meaning | Requirement ID | Profiles | Verified by |
 | --- | --- | --- | --- | --- | --- | --- |
 | `invalid_view_query` | `400` | `false` | The view-query request is malformed, uses a page-size member or page-size value not allowed by the route, replays a cursor against a different bound query contract, or uses a `field_key`, filter operator, or operand shape not allowed by the active `view_schema_id`. |  |  |  |
 | `invalid_pagination_request` | `400` | `false` | A non-view pageable or singleton route uses a page-size member or page-size value not allowed by the route, replays a cursor against a different bound route contract, or supplies pagination members to a route that does not support pagination. |  |  |  |
-| `invalid_saved_view_read_request` | `400` | `false` | A saved-view read contains malformed raw query encoding or an undeclared singleton query member. | REQ-01-144A..REQ-01-144B | base | AC-151A |
+| `invalid_saved_view_read_request` | `400` | `false` | A saved-view read contains malformed raw query encoding or an undeclared singleton query member. | REQ-01-144A..REQ-01-144B | base | AC-146..AC-153, AC-478 |
 | `invalid_list_query` | `400` | `false` | A GET collection list request uses a duplicate or unknown query member, malformed `search` value, too many normalized search tokens, or a route-owned filter value or range outside the route contract. | REQ-01-607 | base | AC-438 |
 | `invalid_mutation_payload` | `400` | `false` | A mutation request body is malformed, omits a route-required member, includes an unknown or forbidden member, uses an unknown `kind`, `op`, or `action`, targets a field/action or mention-action combination that is not allowed, or carries an invalid, foreign, or type-incompatible mutation target reference. |  |  |  |
 | `invalid_evidence_handle_request` | `400` | `false` | A preview-handle or download-handle issuance request is malformed, uses a non-object JSON body, omits the required JSON object wrapper, or includes an unknown top-level member. |  |  |  |
 | `invalid_blob_create_request` | `400` | `false` | A blob-slot create request is malformed, omits required members, violates create-time field validation, attempts to set server-managed state, or includes an unknown top-level member. |  |  |  |
 | `blob_create_rejected` | `413` | `false` | A blob-slot create request is structurally valid but exceeds the configured declared-size ceiling for `POST /api/v1/object-blobs`. `error.details.reason_code` MUST use the `blob_create_rejected` registry in §3.3.6.2. |  |  |  |
-| `request_body_too_large` | `413` | `false` | A request body exceeds its byte ceiling. For an incident mutation JSON body, the encoded-byte ceiling applies and details contain only `limit_bytes`; for an object upload, the contracted `byte_size` applies and details are those of REQ-01-246. | REQ-01-166b, REQ-01-246 | base | AC-170, AC-175, AC-178, AC-231 |
+| `request_body_too_large` | `413` | `false` | A request body exceeds its byte ceiling. For an incident mutation JSON body, the encoded-byte ceiling applies and details contain only `limit_bytes`; for an object upload, the contracted `byte_size` applies and details are those of REQ-01-246. | REQ-01-166b, REQ-01-246 | base | AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-170..AC-175, AC-178, AC-211..AC-214, AC-219..AC-220, AC-418, AC-421, AC-543, AC-610 |
 | `invalid_incident_create` | `400` | `false` | An incident-create request is malformed, omits required members, includes an unknown top-level member, violates create-time field validation, attempts to set server-managed state, or includes a rejected collaborator-seeding payload. |  |  |  |
 | `invalid_incident_patch` | `400` | `false` | An incident-metadata patch request is malformed, omits or malforms required `base_incident_version`, violates mutable-field validation, attempts to mutate an immutable or server-managed incident field, or includes unknown top-level members. |  |  |  |
 | `invalid_incident_lifecycle_request` | `400` | `false` | An incident lifecycle action request is malformed, omits a required member, supplies `null` for a required member, violates required reason validation, includes unknown top-level members, or malforms `base_incident_version` or `client_txn_id`. | REQ-01-586 | base | AC-418, AC-421 |
@@ -4217,13 +4218,13 @@ Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-
 | `invalid_auth_request` | `400` | `false` | A local-account login request is malformed, omits a required member, includes an unknown or forbidden member, supplies `null` where forbidden, uses an unsupported `second_factor.kind`, or carries an invalid TOTP assertion shape. |  |  |  |
 | `invalid_enterprise_auth_request` | `400` | `false` | An enterprise-auth discovery or initiation request is malformed, omits a required member, includes an unknown or forbidden member, supplies `null` where forbidden, or uses a `return_to` value not allowed by the current profile. |  |  |  |
 | `extension_profile_not_claimed` | `404` | `false` | The request path matches a reserved extension route family for a profile the deployment does not currently claim. `error.details` MUST include `profile_id` and `route_family`. |  |  |  |
-| `internal_error` | `500` | `false` | An internal failure could not complete the request; the shared boundary emits only the fixed safe envelope in REQ-01-229. | REQ-01-229 | base | AC-231 |
-| `service_unavailable` | `503` | `true` | The process is not admitting work: startup publication has not opened admission, lease ownership is uncertain, an operator stop request started ordinary shutdown, the process is in a fatal state, a cross-owner transaction timed out with its commit proven absent, or an Incident Portability participant exceeded its deadline. `error.details.reason_code` MUST use the `service_unavailable` registry in §3.3.6.2. Every operation declares it (REQ-01-702). | REQ-01-702 | base | AC-618 |
-| `transaction_conflict` | `409` | `true` | A cross-owner extension transaction aborted on a deadlock or serialization failure with its commit proven absent (Extensions EXT-REQ-219). `error.details.reason_code` MUST use the `transaction_conflict` registry in §3.3.6.2. A caller retries only under the operation's idempotency contract. | REQ-01-702 | network_flow_activity |  |
-| `route_not_found` | `404` | `false` | The request path, under `/api` or under `/ws/v1/` (REQ-01-708 step 1), matches no public operation or socket route. Raised before route resolution; it belongs to no operation. `error.details` is empty. | REQ-01-707, REQ-01-708 | base | AC-617, AC-131 |
-| `method_not_allowed` | `405` | `false` | The request path, under `/api` or under `/ws/v1/` (REQ-01-708 step 1), matches a public operation or socket route only under other methods, including `HEAD` on a `GET`-only path. Raised before route resolution; it belongs to no operation. `error.details.allowed_methods` lists the declared methods, matching the `Allow` header. | REQ-01-707, REQ-01-708 | base | AC-617, AC-131 |
+| `internal_error` | `500` | `false` | An internal failure could not complete the request; the shared boundary emits only the fixed safe envelope in REQ-01-229. | REQ-01-229 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
+| `service_unavailable` | `503` | `true` | The process is not admitting work: startup publication has not opened admission, lease ownership is uncertain, an operator stop request started ordinary shutdown, the process is in a fatal state, a cross-owner transaction timed out with its commit proven absent, or an Incident Portability participant exceeded its deadline. `error.details.reason_code` MUST use the `service_unavailable` registry in §3.3.6.2. Every operation declares it (REQ-01-702). | REQ-01-702 | base | AC-608, AC-611, AC-618 |
+| `transaction_conflict` | `409` | `true` | A cross-owner extension transaction aborted on a deadlock or serialization failure with its commit proven absent (Extensions EXT-REQ-219). `error.details.reason_code` MUST use the `transaction_conflict` registry in §3.3.6.2. A caller retries only under the operation's idempotency contract. | REQ-01-702 | base | AC-608, AC-611, AC-618 |
+| `route_not_found` | `404` | `false` | The request path, under `/api` or under `/ws/v1/` (REQ-01-708 step 1), matches no public operation or socket route. Raised before route resolution; it belongs to no operation. `error.details` is empty. | REQ-01-707, REQ-01-708 | base | AC-131, AC-614, AC-617 |
+| `method_not_allowed` | `405` | `false` | The request path, under `/api` or under `/ws/v1/` (REQ-01-708 step 1), matches a public operation or socket route only under other methods, including `HEAD` on a `GET`-only path. Raised before route resolution; it belongs to no operation. `error.details.allowed_methods` lists the declared methods, matching the `Allow` header. | REQ-01-707, REQ-01-708 | base | AC-131, AC-614, AC-617 |
 | `extension_capability_not_supported` | `409` | `false` | A request, bundle, descriptor, browser action, or internal activation attempts a nonempty extension capability in contract major `1`; no capability behavior executes. |  |  |  |
-| `authorization_denied` | `403` | `false` | The request is authenticated, the route or operation is currently matched, and the authenticated caller lacks the current authorization required by that route or operation. | REQ-01-234 | base | AC-427 |
+| `authorization_denied` | `403` | `false` | The request is authenticated, the route or operation is currently matched, and the authenticated caller lacks the current authorization required by that route or operation. | REQ-01-234 | base | AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-245..AC-247, AC-249..AC-255, AC-260..AC-261, AC-293, AC-321, AC-323..AC-326, AC-328, AC-334..AC-342, AC-349, AC-351, AC-371, AC-388..AC-391, AC-415..AC-418, AC-421..AC-424, AC-426..AC-427, AC-429..AC-432, AC-438, AC-478..AC-479, AC-483 |
 | `auth_provider_not_found` | `404` | `false` | The addressed enterprise-auth `provider_key` does not identify a configured enterprise-auth provider allowed by the active route. |  |  |  |
 | `auth_provider_disabled` | `409` | `false` | The addressed enterprise-auth provider exists but is not currently enabled for interactive sign-in. |  |  |  |
 | `enterprise_auth_transaction_rejected` | `409` | `false` | The current enterprise-auth callback or ACS request cannot use the bound server-side auth transaction because the transaction is missing, expired, already consumed, bound to a different provider, or no longer matches the browser binding context. `error.details.reason_code` MUST use the `enterprise_auth_transaction_rejected` registry in §3.3.6.2. |  |  |  |
@@ -4241,54 +4242,54 @@ Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-
 | `row_version_conflict` | `409` | `false` | The supplied `base_row_version` or `base_mention_row_version` is stale relative to authoritative current state on a strict row-version route, or an ordinary record patch could not evaluate its field-level stale window because required revision history was missing or unusable. For restore, this includes a stale tombstone `row_version`. |  |  |  |
 | `incident_key_conflict` | `409` | `false` | The normalized `incident_key` conflicts with an existing incident. |  |  |  |
 | `incident_version_conflict` | `409` | `false` | The supplied `base_incident_version` is stale. |  |  |  |
-| `incident_closed` | `409` | `false` | The addressed incident is currently closed and the route is not allowed to commit authoritative incident source state while closed. | REQ-01-590, REQ-01-591 | base | AC-422, AC-423, AC-424, AC-426 |
-| `same_field_conflict` | `409` | `false` | Another committed write touched the same writable `field_key`; the response MUST include the conflict object defined by Core 03 §3.3.4. | REQ-01-235 | base | AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231 |
-| `illegal_transition` | `409` | `false` | The requested lifecycle transition is not allowed for the current persisted state or guard condition. | REQ-01-588 | base | AC-421 |
+| `incident_closed` | `409` | `false` | The addressed incident is currently closed and the route is not allowed to commit authoritative incident source state while closed. | REQ-01-590, REQ-01-591 | base, import, snapshot_reporting, incident_portability | AC-421..AC-424, AC-426, AC-616 |
+| `same_field_conflict` | `409` | `false` | Another committed write touched the same writable `field_key`; the response MUST include the conflict object defined by Core 03 §3.3.4. | REQ-01-235 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
+| `illegal_transition` | `409` | `false` | The requested lifecycle transition is not allowed for the current persisted state or guard condition. | REQ-01-588 | base | AC-419..AC-421, AC-425 |
 | `record_deleted_use_restore` | `409` | `false` | The caller targeted a currently soft-deleted record with an operation that requires the record to be restored first. |  |  |  |
 | `record_already_deleted` | `409` | `false` | The caller attempted to soft-delete an already soft-deleted record outside an idempotent replay of the original delete. |  |  |  |
 | `record_delete_blocked` | `409` | `false` | The caller attempted to soft-delete a record whose type-specific owner preconditions reject deletion while active incoming references or equivalent integrity dependencies exist. `error.details.reason_code` MUST identify the blocking precondition. |  |  |  |
-| `record_restore_blocked` | `409` | `false` | The caller attempted to restore a record whose type-specific owner preconditions reject restoration. For Host and Identity active-claim collision, `error.details.reason_code` is `active_entity_identifier_conflict`. | REQ-01-665 | base | AC-559 |
+| `record_restore_blocked` | `409` | `false` | The caller attempted to restore a record whose type-specific owner preconditions reject restoration. For Host and Identity active-claim collision, `error.details.reason_code` is `active_entity_identifier_conflict`. | REQ-01-665 | base | AC-181..AC-182, AC-218, AC-353, AC-559 |
 | `record_not_deleted` | `409` | `false` | The caller attempted to restore a record that is not currently soft-deleted. |  |  |  |
 | `record_locked` | `409` | `true` | An overlapping in-flight destructive operation already holds one or more required protected-set locks for the requested restore, rollback, or merge. |  |  |  |
 | `evidence_attach_rejected` | `409` | `false` | An Evidence initial-blob create or existing-record attach cannot commit because the supplied blob is not visible or attachable, is already associated, the target Evidence row is quarantined or inconsistent, or observed upload bytes violate the accepted blob contract. `error.details.reason_code` MUST use the `evidence_attach_rejected` registry in §3.3.6.2. |  |  |  |
 | `evidence_access_unavailable` | `409` | `false` | Preview or download cannot currently proceed because the visible evidence or linked blob is unavailable, pending, failed, missing, quarantined, inconsistent, or not previewable for the requested preview contract or preview-size ceiling. |  |  |  |
-| `object_upload_not_found_or_revoked` | `404` | `false` | An object-upload capability is malformed, unknown, revoked, wrongly bound, no longer issued, or names an incident the caller cannot see; details are empty. | REQ-01-246 | base |  |
-| `object_upload_expired` | `410` | `false` | An object-upload capability's target or pending slot has expired; `error.details.reason_code` is `target_expired` or `slot_expired`. | REQ-01-246 | base |  |
-| `object_upload_rejected` | `409` | `false` | An object-upload capability's bound contract no longer matches live slot state, or the slot is no longer pending; `error.details.reason_code` is `upload_contract_mismatch` or `blob_not_pending`. | REQ-01-246 | base |  |
-| `object_upload_invalid` | `400` | `false` | An object upload declares fewer bytes than its contract or omits or changes a required upload header; `error.details.reason_code` is `byte_size_mismatch` or `upload_contract_mismatch`. | REQ-01-246 | base |  |
-| `object_upload_length_required` | `411` | `false` | An object upload carries no `Content-Length`; `error.details.reason_code` is `content_length_required`. | REQ-01-246 | base |  |
+| `object_upload_not_found_or_revoked` | `404` | `false` | An object-upload capability is malformed, unknown, revoked, wrongly bound, no longer issued, or names an incident the caller cannot see; details are empty. | REQ-01-246 | base | AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-543, AC-610 |
+| `object_upload_expired` | `410` | `false` | An object-upload capability's target or pending slot has expired; `error.details.reason_code` is `target_expired` or `slot_expired`. | REQ-01-246 | base | AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-543, AC-610 |
+| `object_upload_rejected` | `409` | `false` | An object-upload capability's bound contract no longer matches live slot state, or the slot is no longer pending; `error.details.reason_code` is `upload_contract_mismatch` or `blob_not_pending`. | REQ-01-246 | base | AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-543, AC-610 |
+| `object_upload_invalid` | `400` | `false` | An object upload declares fewer bytes than its contract or omits or changes a required upload header; `error.details.reason_code` is `byte_size_mismatch` or `upload_contract_mismatch`. | REQ-01-246 | base | AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-543, AC-610 |
+| `object_upload_length_required` | `411` | `false` | An object upload carries no `Content-Length`; `error.details.reason_code` is `content_length_required`. | REQ-01-246 | base | AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-543, AC-610 |
 | `object_store_unavailable` | `503` | `true` | An object-store-backed route reached the object-store dependency and the dependency cannot currently be reached or used, including unreachable endpoint, missing bucket, or exhausted retry budget. `error.details.reason_code` MUST use the `object_store_unavailable` registry in §3.3.6.2. |  |  |  |
 | `object_store_access_rejected` | `503` | `false` | An object-store-backed route reached the object-store dependency, but credentials, policy, required capability, or browser-upload CORS behavior rejected the required operation. `error.details.reason_code` MUST use the `object_store_access_rejected` registry in §3.3.6.2. |  |  |  |
 | `object_store_invalid_request` | `500` | `false` | A server-side object-store-backed route reached persisted object-store metadata that violates the Core-owned server-managed physical-key contract before a backend request was allowed. `error.details.reason_code` MUST use the `object_store_invalid_request` registry in §3.3.6.2. The response MUST NOT include raw endpoint hosts, bucket names, object keys, storage refs, credentials, or backend URLs. |  |  |  |
-| `incident_not_found` | `404` | `false` | An incident-scoped route addressed no incident visible to the caller, including a record-scoped route whose malformed, missing, or hidden record identity cannot expose an incident authorization context. | REQ-01-186 | base | AC-187, AC-479 |
+| `incident_not_found` | `404` | `false` | An incident-scoped route addressed no incident visible to the caller, including a record-scoped route whose malformed, missing, or hidden record identity cannot expose an incident authorization context. | REQ-01-186 | base | AC-023, AC-186..AC-187, AC-209, AC-479 |
 | `entity_mention_not_found` | `404` | `false` | An entity-mention action route targeted no visible current entity-mention row for the supplied `entity_mention_id`. |  |  |  |
 | `resolved_record_not_found` | `404` | `false` | A mention-resolve request supplied `resolved_record_id` that does not identify a visible active target record. |  |  |  |
-| `entity_match_conflict` | `409` | `false` | Submitted Host or Identity identifiers match active claims held by more than one record; nothing is mutated. | REQ-02-270 | base |  |
-| `indicator_source_record_not_found` | `404` | `false` | An Indicator observation route targeted no visible active source record for the supplied `source_record_id`. | REQ-01-652, REQ-04-150 | base | AC-532 |
-| `indicator_not_found` | `404` | `false` | An Indicator observation or lifecycle route targeted no visible active Indicator for the supplied `indicator_id`. | REQ-01-652, REQ-04-150 | base | AC-532 |
-| `indicator_observation_not_found` | `404` | `false` | An Indicator observation action targeted no visible active observation for the supplied `observation_id`. | REQ-01-652, REQ-04-150 | base | AC-532 |
-| `resolved_indicator_not_found` | `404` | `false` | An Indicator observation request supplied a target that does not identify a visible active same-incident Indicator. | REQ-01-652, REQ-04-150 | base | AC-532 |
+| `entity_match_conflict` | `409` | `false` | Submitted Host or Identity identifiers match active claims held by more than one record; nothing is mutated. | REQ-02-270 | base, import, incident_portability | AC-022..AC-023, AC-028..AC-029, AC-559 |
+| `indicator_source_record_not_found` | `404` | `false` | An Indicator observation route targeted no visible active source record for the supplied `source_record_id`. | REQ-01-652, REQ-04-150 | base | AC-532..AC-533 |
+| `indicator_not_found` | `404` | `false` | An Indicator observation or lifecycle route targeted no visible active Indicator for the supplied `indicator_id`. | REQ-01-652, REQ-04-150 | base | AC-532..AC-533 |
+| `indicator_observation_not_found` | `404` | `false` | An Indicator observation action targeted no visible active observation for the supplied `observation_id`. | REQ-01-652, REQ-04-150 | base | AC-532..AC-533 |
+| `resolved_indicator_not_found` | `404` | `false` | An Indicator observation request supplied a target that does not identify a visible active same-incident Indicator. | REQ-01-652, REQ-04-150 | base | AC-532..AC-533 |
 | `rollback_target_not_found` | `404` | `false` | A rollback request targeted no visible history item, `change_set_id`, or row revision that is legal for the addressed `record_id`. |  |  |  |
 | `evidence_record_not_found` | `404` | `false` | A preview-handle or download-handle issuance request targeted no visible current evidence record for the supplied `record_id`. |  |  |  |
 | `handle_not_found_or_revoked` | `404` | `false` | A handle-redeem request targeted no current opaque handle token because the token is unknown, revoked, or no longer available for redeem. |  |  |  |
 | `job_not_found` | `404` | `false` | No current visible job resource exists for the supplied `job_id`, including when the job has expired from retention or is outside the caller's current authorization scope. |  |  |  |
-| `view_schema_not_found` | `404` | `false` | A view-schema discovery read named no standardized current-profile `view_schema_id`; details are empty. | REQ-01-032 | base | AC-116 |
+| `view_schema_not_found` | `404` | `false` | A view-schema discovery read named no standardized current-profile `view_schema_id`; details are empty. | REQ-01-032 | base | AC-116, AC-175..AC-180, AC-186..AC-187, AC-251..AC-255, AC-334..AC-342, AC-370..AC-371, AC-418, AC-427, AC-429..AC-432, AC-437..AC-439 |
 | `handle_expired` | `410` | `false` | A previously issued handle token is well-formed but no longer redeemable because its expiry time has passed. |  |  |  |
 | `handle_consumed` | `410` | `false` | A single-use handle was already consumed by a prior successful redeem and cannot be redeemed again. |  |  |  |
-| `rollback_precondition_failed` | `409` | `false` | A rollback target exists but cannot be safely reversed against current authoritative state; `error.details.reason_code` MUST use the rollback-precondition registry in §3.3.6.2. | REQ-01-236 | base | AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231 |
+| `rollback_precondition_failed` | `409` | `false` | A rollback target exists but cannot be safely reversed against current authoritative state; `error.details.reason_code` MUST use the rollback-precondition registry in §3.3.6.2. | REQ-01-236 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | `user_version_conflict` | `409` | `false` | The supplied `base_user_version` is stale. |  |  |  |
-| `preferences_version_conflict` | `409` | `false` | The supplied `base_preferences_version` is stale. | REQ-01-601 | base | AC-431 |
+| `preferences_version_conflict` | `409` | `false` | The supplied `base_preferences_version` is stale. | REQ-01-601 | base | AC-431..AC-432 |
 | `auth_binding_conflict` | `409` | `false` | A create, rotate, or retire request against an enterprise-auth binding cannot commit because current active binding state conflicts. `error.details.reason_code` MUST use the `auth_binding_conflict` registry in §3.3.6.2. |  |  |  |
 | `auth_binding_not_found` | `404` | `false` | A binding-management route targeted no current enterprise-auth binding for the supplied `{user_id, auth_binding_id}` pair. |  |  |  |
 | `last_deployment_admin` | `409` | `false` | The requested user mutation would leave the deployment with no active `is_deployment_admin=true` user. |  |  |  |
-| `user_email_conflict` | `409` | `false` | A user create or patch supplied a normalized `email` that already belongs to another local user; details are `{"field": "email"}`. | REQ-01-123, REQ-01-124 | base |  |
-| `user_not_found` | `404` | `false` | A membership-create request, or a route under `/api/v1/users/{user_id}`, referenced a user that does not exist in deployment-local identity state. | REQ-01-118 | base |  |
+| `user_email_conflict` | `409` | `false` | A user create or patch supplied a normalized `email` that already belongs to another local user; details are `{"field": "email"}`. | REQ-01-123, REQ-01-124 | base | AC-175..AC-180, AC-312 |
+| `user_not_found` | `404` | `false` | A membership-create request, or a route under `/api/v1/users/{user_id}`, referenced a user that does not exist in deployment-local identity state. | REQ-01-118 | base | AC-127, AC-175..AC-180 |
 | `user_inactive` | `409` | `false` | A membership-create request referenced a deployment-local user whose `is_active=false`. |  |  |  |
 | `membership_exists_use_patch` | `409` | `false` | A membership-create request conflicts with an existing membership for the same `(incident_id, user_id)` and must be expressed as a patch instead. |  |  |  |
 | `membership_version_conflict` | `409` | `false` | The supplied `base_membership_version` is stale. |  |  |  |
 | `membership_not_found` | `404` | `false` | A membership route that requires an existing current membership targeted no current membership row for the identified `(incident_id, user_id)`. |  |  |  |
 | `last_incident_admin` | `409` | `false` | The requested membership create, patch, or delete would leave the incident without any current `admin` membership. |  |  |  |
-| `merge_precondition_failed` | `409` | `false` | An entity-merge precondition other than row-version freshness failed; `error.details.reason_code` MUST use the merge-precondition registry in §3.3.6.2. | REQ-01-237 | base | AC-126, AC-187, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231 |
+| `merge_precondition_failed` | `409` | `false` | An entity-merge precondition other than row-version freshness failed; `error.details.reason_code` MUST use the merge-precondition registry in §3.3.6.2. | REQ-01-237 | base | AC-126, AC-187, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 
 | `invalid_import_request` | `400` | `false` | An import-session create, mapping, select, skip, or apply request is malformed, omits a required member, uses `null` where forbidden, supplies an out-of-range row reference, includes an unknown top-level member, supplies invalid import target metadata, or fails the shared upload-envelope contract for `POST /api/v1/import-sessions`, including unsupported framing, missing or duplicate required parts, unexpected extra parts, invalid metadata encoding or JSON, or invalid part content type. |  |  |  |
 | `import_session_not_found` | `404` | `false` | No visible current import session exists for the supplied `import_session_id`. |  |  |  |
@@ -4325,7 +4326,7 @@ For public evidence and blob routes, `object_store_invalid_request` applies only
 **REQ-01-238**
 When the public API or collaboration stream uses a structured `reason_code` family listed below, it MUST use one of the exact tokens shown. A listed `reason_code` family MUST NOT define alternate tokens for the same meaning elsewhere in the core.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231, AC-239, AC-240, AC-252, AC-255, AC-260, AC-293, AC-321, AC-322, AC-323, AC-324, AC-325, AC-326, AC-327, AC-328, AC-341, AC-336, AC-337, AC-339, AC-375, AC-415, AC-416, AC-417, AC-418, AC-421, AC-606
+Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-252, AC-255, AC-260, AC-293, AC-321..AC-328, AC-336..AC-337, AC-339, AC-341, AC-349, AC-351, AC-375, AC-388..AC-391, AC-415..AC-418, AC-421, AC-438, AC-478..AC-479, AC-483, AC-606
 
 `invalid_incident_create` `error.details.reason_code` values:
 
@@ -4654,11 +4655,11 @@ spelling `missing_minimum_create_signal` MUST NOT be accepted or emitted.
 | `reason_code` | Canonical meaning | Requirement ID | Profiles | Verified by |
 | --- | --- | --- | --- | --- |
 | `target_not_reversible` | The selected history item exists but is not reversible through the requested rollback scope. |  |  |  |
-| `entry_requires_change_set` | The selected logical history item belongs to a multi-target or destructive change that MUST be reversed as a whole `change_set`. | REQ-01-239 | base | AC-126, AC-203, AC-204, AC-205, AC-206, AC-207, AC-208, AC-211, AC-213, AC-214, AC-218, AC-219, AC-231 |
+| `entry_requires_change_set` | The selected logical history item belongs to a multi-target or destructive change that MUST be reversed as a whole `change_set`. | REQ-01-239 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | `dependent_later_changes` | Later committed changes touched the same mutation target, or otherwise make isolated reversal ambiguous. |  |  |  |
 | `stale_target` | The selected historical target exists but is no longer a legal rollback point for current authoritative state because a later reversal or equivalent committed change already superseded it. |  |  |  |
-| `active_entity_identifier_conflict` | Restoring the selected Host or Identity source state would assign an exact-match claim already held by another active same-incident record. | REQ-01-665 | base | AC-559 |
-| `exact_match_key_claimed` | Restoring selected Party source state would assign an exact-match key already held by another active same-incident Party. | REQ-02-271 | base | AC-561 |
+| `active_entity_identifier_conflict` | Restoring the selected Host or Identity source state would assign an exact-match claim already held by another active same-incident record. | REQ-01-665 | base | AC-181..AC-182, AC-218, AC-353, AC-559 |
+| `exact_match_key_claimed` | Restoring selected Party source state would assign an exact-match key already held by another active same-incident Party. | REQ-02-271 | base, import, incident_portability | AC-561, AC-563 |
 
 `evidence_access_unavailable` `error.details.reason_code` values:
 
@@ -4888,7 +4889,7 @@ When more than one applies, the admission gate reports the first of
 **REQ-01-240**
 Any public list or query route that MAY exceed one response page MUST use opaque cursor pagination under this subsection. In `/api/v1/`, GET collection routes MUST accept `limit`, `cursor_token`, and only additional query members declared by that route's owner requirement; GET singleton routes MUST reject pagination members as stated by their owner requirement; and POST query routes MUST accept only `limit` and `cursor_token` as JSON-body members. `limit` MUST be an integer in the inclusive range `1..500`. When `cursor_token` is absent, omitted `limit` MUST mean `100`. When `cursor_token` is present, omitted `limit` MUST mean reuse the cursor-bound effective `limit` from the request that produced that cursor. The `/api/v1/` contract MUST reject `page`, `offset`, `page_size`, `block_size`, or any other pagination alias rather than silently accepting or translating it.
 Profiles: base
-Verified by: AC-116, AC-127, AC-151, AC-171, AC-175, AC-178, AC-215, AC-231, AC-238, AC-239, AC-240, AC-415, AC-416, AC-417, AC-438
+Verified by: AC-116, AC-127, AC-151, AC-171, AC-175, AC-178, AC-215, AC-238..AC-240, AC-415..AC-417, AC-438
 
 **REQ-01-241**
 Ordinary pagination cursors use `pagination.cursor.v2`: `pc2.` followed by
@@ -4902,22 +4903,22 @@ unknown payload members and trailing JSON reject. Key admission remains exactly
 
 A `cursor_token` MUST be bound to the authenticated actor, route family, every route-scoping identifier present for that route, the normalized list search and filter state when the route defines a GET collection list-query contract, the normalized effective `sort[]`, the normalized `filters[]`, the optional normalized `group_by`, and the effective `limit` when the route defines a view-query contract. This includes binding history cursors to `record_id`, membership and saved-view cursors to `incident_id`, administrative audit cursors to their route, scope, normalized filters, ordering tuple, and effective limit, incident-list and user-list cursors to their normalized list-query state, and workbook-query cursors to `incident_id`, `view_schema_id`, and the normalized applied view-query contract. The server MUST reject a cursor that is replayed against a different bound route contract, including a different effective `limit`, rather than reinterpret it.
 Profiles: base
-Verified by: AC-116, AC-127, AC-151, AC-171, AC-175, AC-178, AC-215, AC-231, AC-239, AC-416, AC-417, AC-438
+Verified by: AC-116, AC-127, AC-151, AC-171, AC-175, AC-178, AC-215, AC-239, AC-416..AC-417, AC-438
 
 **REQ-01-242**
 The envelope for paged responses MUST include `meta.paging.limit`, `meta.paging.has_more`, and `meta.paging.next_cursor`. `meta.paging.limit` MUST equal the effective page size bound to the current page. When another page is available, `meta.paging.has_more=true` and `meta.paging.next_cursor` MUST be a non-null opaque cursor. A terminal page, including a first page with zero matching rows, MUST use `meta.paging.has_more=false` and `meta.paging.next_cursor=null`. Non-view routes that are not declared pageable in their owner section MUST reject `limit`, `cursor_token`, and any pagination alias with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code=pagination_not_supported` rather than ignoring them. Clients MUST treat `meta.paging.has_more` and `meta.paging.next_cursor` as the authoritative continuation contract and MUST NOT infer terminal state from `rows.length < meta.paging.limit` alone. Hot workbook views MUST NOT require deep `OFFSET` pagination.
 Profiles: base
-Verified by: AC-116, AC-127, AC-151, AC-171, AC-175, AC-178, AC-215, AC-231, AC-238, AC-239, AC-241, AC-242, AC-438
+Verified by: AC-116, AC-127, AC-151, AC-171, AC-175, AC-178, AC-215, AC-238..AC-239, AC-241..AC-242, AC-416..AC-417, AC-438
 
 **REQ-01-554**
 The current base profile cursor-continuation mode for live operational list and query routes is `live_authorized_keyset`. Page 2 and every later page in a live cursor chain MUST re-derive the caller's current session validity, route authorization, and route-scoped visibility before returning rows. The cursor token MUST remain opaque to clients and MUST cryptographically protect the bound route contract and server-owned continuation position from client tampering. A cursor MUST NOT preserve access after session expiry, account revocation, loss of incident membership, loss of route visibility, or any other authorization change that would make the row or route unavailable on a fresh request.
 Profiles: base
-Verified by: AC-231, AC-372, AC-373, AC-374, AC-375
+Verified by: AC-372..AC-375
 
 **REQ-01-554a**
 The incident-membership collection MUST use ascending `(joined_at,user_id)` keyset ordering and bounded page retrieval. Its cursor MUST bind the actor, route, incident, effective limit, keyset mode and continuation tuple. Offset cursors are retired and MUST fail with `invalid_cursor_token`; callers restart without a cursor. The raw query accepts only singleton `limit` and `cursor_token`. Malformed encoding or invalid decoded UTF-8 fails with `invalid_list_query/malformed_query`; repeated names fail with `invalid_list_query/duplicate_query_member`; undeclared non-pagination members fail with `invalid_list_query/unknown_query_member`. Empty limit, cursor and pagination aliases use the existing pagination reason registry. Current route authorization precedes query validation and is rederived on every page.
 Profiles: base
-Verified by: AC-175, AC-178, AC-231, AC-372, AC-373, AC-374, AC-375
+Verified by: AC-175, AC-178, AC-372..AC-375
 
 **REQ-01-555**
 For one live cursor chain, the server MUST use a deterministic continuation position derived from the declared route ordering and route contract. Later inserts, deletes, restores, sort-key edits, grouping-key edits, filter-relevant edits, membership changes, or equivalent committed mutations MAY affect later pages because live routes re-evaluate current state. The current profile requires these observable outcomes:
@@ -4929,27 +4930,27 @@ For one live cursor chain, the server MUST use a deterministic continuation posi
 | Sort-, group-, or filter-relevant edit of a row that was present when the cursor was issued | MUST return only the current row payload if the row is still visible and still falls after the continuation position; otherwise it MAY move outside the remaining chain | MUST reflect current live order and grouping |
 
 Profiles: base
-Verified by: AC-231, AC-372, AC-373, AC-374
+Verified by: AC-372..AC-374
 
 **REQ-01-556**
 Across one complete live cursor chain, the server SHOULD avoid duplicate rows where the route's deterministic ordering and continuation position make that possible. The server MUST NOT return a row that no longer matches current authorization or route visibility merely to preserve an earlier cursor-chain membership. Hot workbook views MUST use stable keyset or viewport/block retrieval rather than unbounded full-result materialization or deep offset scans.
 Profiles: base
-Verified by: AC-231, AC-372, AC-373
+Verified by: AC-372..AC-373
 
 **REQ-01-557**
 When a live pageable route returns full row objects or equivalent current-row payload, the serialized row state, including `row_version` when present, MUST reflect authoritative state at fetch time after current authorization succeeds. Reading a row through a cursor does not reserve later write success; ordinary later writes still use current live optimistic-concurrency and authorization rules.
 Profiles: base
-Verified by: AC-231, AC-373, AC-374
+Verified by: AC-373..AC-374
 
 **REQ-01-558**
 Live collaboration and cursor continuation are intentionally compatible live views over current state. Replayable `record_changed` messages, `invalidate`, `remove`, presence updates, and other live collaboration events continue to report current live state. Cursor continuation MUST NOT use retained row payloads as an authorization cache, and clients MUST tolerate that later pages can reflect intervening authorized live changes.
 Profiles: base
-Verified by: AC-231, AC-374
+Verified by: AC-374..AC-375
 
 **REQ-01-559**
 The server MAY reject a cursor when its signature, version, route binding, actor binding, route-scoping identifiers, normalized query contract, effective limit, or server-owned continuation position is invalid or no longer supported. View-query routes MUST fail with `400`, `error.code='invalid_view_query'`, and the most specific pagination reason code. Other pageable public routes MUST fail with `400`, `error.code='invalid_pagination_request'`, and the most specific pagination reason code. If a future explicit snapshot-backed route family is added, unavailable snapshot runtime state MUST fail closed with `cursor_snapshot_unavailable`; live operational routes MUST NOT depend on retained in-memory row snapshots for continuation.
 Profiles: base
-Verified by: AC-231, AC-375
+Verified by: AC-375
 
 **REQ-01-559A**
 When the Network Flow Activity Extension Profile is claimed, every pageable route under `/api/v1/incidents/{incident_id}/network-flow` MUST use the common cursor request member `cursor_token` and the common response envelope members `meta.paging.limit`, `meta.paging.has_more`, and `meta.paging.next_cursor` from REQ-01-240 through REQ-01-242. The Network Flow owner MAY define route-specific initial-request schema IDs and route-specific continuation schema IDs, but a continuation request MUST contain no semantic input other than the continuation schema ID and `cursor_token`; it MUST NOT repeat or override table scope, filters, sort, limit, time range, aggregation, selector, or graph-contributor parameters. Mixed initial and continuation requests MUST fail closed with the Network Flow cursor-validation error.
@@ -4963,7 +4964,7 @@ Verified by: AC-375, AC-427
 **REQ-01-560**
 Immutable `snapshot_stable` continuation is reserved for explicit immutable snapshot/reporting artifacts or a future opt-in route family. It MUST NOT be used as the default continuation behavior for live operational list, workbook-query, membership, user, or history routes because those routes must re-derive authorization at request time.
 Profiles: base
-Verified by: AC-231, AC-372, AC-373, AC-374, AC-375
+Verified by: AC-372..AC-375
 
 ##### 3.3.7.1 GET collection list-query contract
 
@@ -4980,12 +4981,12 @@ Verified by: AC-415, AC-416, AC-417
 **REQ-01-583**
 GET collection list-query validation MUST be deterministic. The server MUST parse the query string preserving member names and duplicates before applying typed coercion. On routes that declare list-query members, any repeated raw query member name, including an otherwise unknown name, MUST fail with `400`, `error.code=invalid_list_query`, and `error.details.reason_code=duplicate_query_member` before unknown-member or value validation. Pagination aliases `page`, `offset`, `page_size`, and `block_size` remain pagination failures under REQ-01-240 and MUST fail with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code=invalid_limit`. Any non-duplicate query member outside `limit`, `cursor_token`, and the owner-declared list-query member set MUST fail with `400`, `error.code=invalid_list_query`, and `error.details.reason_code=unknown_query_member`. Malformed `search` values and search bound failures MUST use `invalid_search` or `search_token_count_exceeded` as specified by REQ-01-581. A present route-owned exact-value filter whose decoded value is outside that filter's closed wire-token set, including an empty value, explicit `null` spelling, comma list, array encoding, or alternate spelling, MUST fail with `400`, `error.code=invalid_list_query`, and `error.details.reason_code=invalid_filter_value`. A route-owned range filter that is malformed, contradictory, or outside its declared bound MUST fail with `400`, `error.code=invalid_list_query`, and `error.details.reason_code=invalid_filter_range`.
 Profiles: base
-Verified by: AC-415, AC-416, AC-417, AC-438
+Verified by: AC-415..AC-417, AC-438, AC-443
 
 **REQ-01-584**
 For GET collection routes that declare `search` or filters, the normalized list-query state is part of the cursor-bound route contract under REQ-01-241. The canonical list-query state MUST include the canonical search predicate from REQ-01-581 and the canonical owner-declared filter state, using explicit no-predicate sentinels for omitted filters. Raw query text changes that normalize to the same canonical search predicate and filter state MUST NOT be treated as cursor mismatches. Reusing a `cursor_token` with a different canonical search predicate or filter state MUST fail with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code=cursor_query_mismatch`. Authorization and route visibility MUST be applied before search matching, filter matching, result counting, `has_more` calculation, `next_cursor` creation, and cursor continuation positioning. Hidden resources MUST NOT influence matches, counts, `has_more`, `next_cursor`, or the continuation position. A first-page search request MUST evaluate the full current authorized collection before pagination; it MUST be able to return matching authorized resources that would have fallen on any later page of the corresponding unsearched cursor chain.
 Profiles: base
-Verified by: AC-416, AC-417, AC-438
+Verified by: AC-127, AC-416..AC-417, AC-438, AC-443
 
 #### 3.3.8 Evidence and blob routes
 
@@ -4999,7 +5000,7 @@ and handle redemption are owned exclusively by Core 04 §2.0A. This core remains
 the owner of route shapes, body contracts, envelopes, capability state, and
 public error vocabularies.
 Profiles: base
-Verified by: AC-015, AC-016, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-321
+Verified by: AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-321, AC-543
 
 **REQ-01-244**
 For idempotency comparison and response echo, the server MUST normalize the blob-create contract as follows:
@@ -5033,7 +5034,7 @@ reject through the existing concealed upload rejection. Public target shapes,
 expiry, single-use lease semantics and live authorization are unchanged.
 
 Profiles: base
-Verified by: AC-015, AC-016, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-321, AC-543
 
 **REQ-01-245**
 Blob-slot creation idempotency MUST be keyed by `(actor_user_id, incident_id, client_txn_id)`. Normalized request comparison for this route MUST include `byte_size`, normalized `filename_hint`, normalized `content_type_hint`, and normalized `sha256_hex`, with omission and explicit JSON `null` treated as equal for the optional members. A first-time successful create MUST return `201 Created`. If the same authenticated actor replays the same normalized request with the same key, the server MUST return `200 OK` with the original slot payload, including the original `object_blob_id`, `target_expires_at`, `pending_expires_at`, and `accepted_contract`, and MUST create no second pending slot. If the same actor reuses that key with a different normalized request, the server MUST fail with `409` and `error.code = client_txn_conflict`. `error.details` MUST include at least `client_txn_id`. A request rejected under REQ-01-243 because `byte_size` exceeds the configured ceiling MUST create no pending slot and MUST NOT replay as a successful slot response. Blob finalization MUST occur only through an explicit follow-on call. Binding an uploaded blob to incident-visible evidence MUST either:
@@ -5056,7 +5057,7 @@ Attach idempotency for this route MUST be keyed by `(actor_user_id, record_id, c
 
 Fresh attach requests with a new `client_txn_id` MUST still enforce the blob and evidence lifecycle bridge owned by Core 02 §13 and Core 03 §8. A pending, failed, missing, quarantined, cross-incident, contract-mismatched, or otherwise non-attachable blob MUST fail closed with `error.code='evidence_attach_rejected'` and a reason from §3.3.6.2 rather than partially mutating evidence state. Cross-incident or missing blob identifiers MUST use `reason_code='blob_not_visible'`. A successful attach response MUST use the common success envelope and return `data.view_schema_id='cartulary.view.evidence.v1'`, `data.change_set_id`, `data.object_blob_id`, and `data.row`, where `data.row` is exactly `view_row_v1` for the addressed evidence row. Dependent Timeline, Host, Identity, or other rows affected by that attach MUST refresh only through ordinary replayable `record_changed` `patch` or `invalidate` messages rather than extra inline row payloads on this route.
 Profiles: base
-Verified by: AC-015, AC-016, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-321
+Verified by: AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-321, AC-521, AC-523, AC-543
 
 **REQ-01-246**
 In the base profile, the upload target MUST expire 60 minutes after issuance and the pending blob slot MUST expire 24 hours after blob-slot creation. These timers MUST remain separate: target expiry governs upload-target use, while pending-slot expiry governs later finalization eligibility and cleanup. `PUT /api/v1/object-uploads/{upload_token}` is an authenticated, state-changing request: besides the capability, it MUST present the issuing session, either as the session cookie with the CSRF double-submit token or as the issuing bearer session (REQ-01-703). It MUST stream the request body through the application to object storage, enforce the upload-token expiry and pending blob-slot state, require the upload byte count to match the accepted create contract, and return `204 No Content` on success without finalizing evidence attachment. The base profile MUST treat a pending blob slot as a single-upload lease bound to one accepted create contract. If the upload target expires before successful upload, or if idempotent replay returns an already expired slot, obtaining a fresh target MUST use a fresh `POST /api/v1/object-blobs` call with a new `client_txn_id`. Idempotent replay of an expired slot MUST return that same expired slot rather than refreshing the original target. The base profile MUST NOT require same-slot upload-target refresh, same-slot lease renewal, or resumable upload semantics.
@@ -5097,7 +5098,7 @@ lifecycle checks above and immediately before it claims the upload lease and
 accesses object storage (Core 04 Table 2-B gate 11), so a malformed persisted
 key never changes which earlier rejection a request receives.
 Profiles: base
-Verified by: AC-015, AC-016, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-543, AC-610
 
 **REQ-01-247**
 Preview and download MUST be issued only through `POST /api/v1/evidence-records/{record_id}/preview-handle` and `POST /api/v1/evidence-records/{record_id}/download-handle`, and redeemed only through `GET /api/v1/evidence-handles/{handle_token}`. These routes MUST return short-lived authorization-checked handles. They MUST NOT expose long-lived object-store credentials, bypass incident membership checks, or treat a `pending` blob slot as attached evidence.
@@ -5107,7 +5108,7 @@ rechecks, failure precedence, and concealment rules for issuance and redemption
 are owned by Core 04 §2.0A. Sections 3.3.8.1 and 16 remain the owners of route,
 handle, lifetime, token-state, envelope, and public-error behavior.
 Profiles: base
-Verified by: AC-015, AC-016, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-251, AC-252, AC-253, AC-254, AC-255
+Verified by: AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-251..AC-255, AC-543
 
 ##### 3.3.8.1 Evidence-access handle owner pointer
 
@@ -5124,12 +5125,12 @@ receipt does not establish current job availability; clients MUST use a current
 job read before an explicit result action. This does not change the initiating
 route's response status or its route-owned idempotency comparison.
 Profiles: base
-Verified by: AC-046, AC-129, AC-231, AC-257
+Verified by: AC-046, AC-129, AC-257
 
 **REQ-01-249**
 `GET /api/v1/jobs/{job_id}` MUST return the canonical job resource defined in §3.3.9.1. `POST /api/v1/jobs/{job_id}/cancel` MUST accept only a JSON object with required `client_txn_id` and optional `reason`, with omitted `reason` and explicit JSON `null` for `reason` comparing equal for normalized request comparison. Cancel idempotency MUST be keyed by `(actor_user_id, job_id, client_txn_id)`. If the same authenticated actor replays the same normalized cancel request with the same key, the server MUST return `200 OK` with the current authoritative job resource and MUST create no second cancel transition. If the same actor reuses that key with a different normalized cancel request, the server MUST fail with `409` and `error.code = client_txn_conflict`. A fresh cancel request against an already-cancel-requested, terminal, or otherwise non-cancelable job MUST fail with `409` and `error.code = job_cancel_rejected` plus the exact `reason_code` defined in §3.3.9.1.
 Profiles: base
-Verified by: AC-046, AC-129, AC-231, AC-257, AC-258, AC-259, AC-260, AC-261
+Verified by: AC-046, AC-129, AC-257..AC-261
 
 ##### 3.3.9.1 Job resource contract
 
@@ -5198,7 +5199,7 @@ transaction under REQ-01-625A. A partial restore never publishes readiness.
 **REQ-01-250**
 The base-profile public incident-scoped WebSocket subscription route MUST be `GET /ws/v1/incidents/{incident_id}`.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-251**
 The live-update stream MUST use a bounded message family rather than a second mutation API. The base message set MUST include:
@@ -5211,22 +5212,22 @@ The live-update stream MUST use a bounded message family rather than a second mu
 - heartbeat messages: `ping`, `pong`,
 - terminal `error` or `session_revoked` events.
 Profiles: base, snapshot_reporting, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-233
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-252**
 A replayable `record_changed` event MUST identify the `incident_id`, affected `record_id`, resulting `row_version`, and one or more affected `view_schema_id` entries, each with either deterministic field-key-addressable patch cells, an explicit `invalidate` signal, or an explicit `remove` signal.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-252A**
 A replayable `extension_resource_changed` event MUST identify one claimed extension profile, one extension-owned incident resource, and one invalidation outcome. The event MUST NOT identify a Core `record_id`, `view_schema_id`, saved-view object, storage table, or visible label as the resource identity. It exists to invalidate extension workspace state after owner-approved changes such as rename, soft delete, and authorization loss; it MUST NOT be used as a sparse row patch or as a second read API.
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-253**
 The WebSocket stream MUST authenticate with the same server-managed session contract as the HTTP surface. It MUST NOT broadcast unresolved same-field local drafts, transient pending patches, expand or collapse state for grouped rows, or other client-local UI state as authoritative collaboration events.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-708 — WebSocket upgrade admission**
 Before the upgrade, a request to a path under `/ws/v1/` MUST be admitted in
@@ -5260,17 +5261,17 @@ Verified by: AC-131
 **REQ-01-254**
 A client MUST send exactly one session-establishment message as the first application message on a connection: `hello` for a fresh connection or `resume` for a reconnect. Until the server accepts one of these messages, it MUST NOT treat the socket as subscribed and MUST NOT emit replayable incident messages on that connection.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-255**
 A connected socket is subscribed to exactly one incident, determined by the `{incident_id}` path parameter. The protocol MUST NOT negotiate arbitrary topic subscriptions or a second mutation surface. Authoritative record creation, record mutation, rollback, conflict resolution, blob finalization, and other write actions MUST continue to use the HTTP routes defined in §3.3.3 through §3.3.9.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-256**
 Every application-level collaboration message MUST use one JSON envelope:
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 ```json
 {
@@ -5295,7 +5296,7 @@ The envelope contract is:
 **REQ-01-257**
 Within `/ws/v1/`, clients MUST ignore unknown additive members. Breaking changes to required message members, required message types, or message semantics MUST use a new major version root as defined in §3.3.1.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-258**
 The minimum client-to-server message set MUST be:
@@ -5305,12 +5306,12 @@ The minimum client-to-server message set MUST be:
 - `presence_update`, whose `payload` MUST include current `presence`,
 - `pong`, whose `payload` MAY be empty.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-259**
 `client_instance_id` MUST remain stable for the lifetime of one browser tab or other local client instance. `resume_token` MUST be opaque to the client, MUST be a replay token rather than an authentication token, and MUST be bound by the server to the authenticated session, `incident_id`, and `client_instance_id`. A `resume_token` MUST NOT authenticate HTTP routes or establish session identity independently of the underlying authenticated session. A `resume_token` MUST expire no later than the earlier of the configured replay window and the underlying session expiry. `last_seen_stream_seq` MUST be the highest replayable `stream_seq` the client has already applied.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-260**
 The `presence` object MUST be shaped as:
@@ -5320,7 +5321,7 @@ The `presence` object MUST be shaped as:
 - optional `field_key`: stable target field identifier,
 - `mode`: required one of `viewing`, `editing`, or `idle`.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-261**
 `sheet_ref` MUST address workbook surfaces by stable identifier rather than visible label and MUST be one of:
@@ -5351,12 +5352,12 @@ or, when the addressed extension profile is claimed and declares the workspace:
 }
 ```
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-262**
 When `sheet_ref.kind = view_schema`, `sheet_ref.id` MUST carry the `view_schema_id`. When `sheet_ref.kind = saved_view`, `sheet_ref.id` MUST carry the `saved_view_id`. When `sheet_ref.kind = extension_workspace`, `extension_profile_id` and `workspace_key` MUST be present, `id` MUST be absent, and both values MUST be exact owner-defined tokens from claimed extension discovery. For any pack-independent base-profile registry surface listed in REQ-01-307, `sheet_ref.kind = saved_view` always refers to a distinct saved-view object over that schema and MUST NOT be used as the canonical public identity of the required base surface itself. `field_key` MUST be present only when the client is focused on a concrete writable field and `mode = editing`; in the current Network Flow Activity revision, `field_key` MUST be absent for `sheet_ref.kind = extension_workspace`.
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-263**
 The minimum server-to-client message set MUST be:
@@ -5372,17 +5373,17 @@ The minimum server-to-client message set MUST be:
 - `error`,
 - `session_revoked`.
 Profiles: base, snapshot_reporting, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-233
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-264**
 `hello_ack.payload` MUST include `connection_id`, `resume_token`, `server_time`, `heartbeat_interval_ms`, `presence_ttl_ms`, and `resume_window_ms`. `resume_ack.payload` MUST include `status`, a fresh `resume_token`, and `server_high_water_stream_seq`. `resume_ack.payload.status` MUST be one of `replayed`, `reset_required`, or `rejected`. In the base profile, `heartbeat_interval_ms` MUST be `15000`, `presence_ttl_ms` MUST be `45000`, and `resume_window_ms` MUST be at least `300000`.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-265**
 `presence_snapshot.payload.presences[]` MUST always be present. It MAY be empty. It MUST contain zero or more current presence records for the subscribed incident after expired presence records are pruned. Each presence record MUST include `connection_id`, `user_id`, `display_name`, `sheet_ref`, `mode`, `observed_at`, and `expires_at`, and MAY include `record_id` and `field_key`. `presence_snapshot.payload.presences[]` is a canonical keyed collection keyed by exact `connection_id`; it is not a recency list and not a display-order list. Within one incident, duplicate current `connection_id` values are forbidden on the wire. The server MUST serialize `presence_snapshot.payload.presences[]` in ascending lexicographic order of the exact `connection_id` string, with no locale-sensitive collation, no case folding, and no additional normalization. Array position in `presence_snapshot.payload.presences[]` has no client meaning. The same canonicalization MUST apply to the initial snapshot after `hello`, the fresh snapshot after `resume_ack.status='replayed'`, and the fresh snapshot after `resume_ack.status='reset_required'`.
 Profiles: base, snapshot_reporting
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-233
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-266**
 Presence `observed_at` is the server UTC instant of the last accepted presence
@@ -5398,29 +5399,29 @@ heartbeat constants, public message shapes, or session-lifetime requirements.
 
 `presence_delta.payload` MUST include `delta_kind` and `presence`. `delta_kind` MUST be one of `upsert` or `remove`. On `upsert`, `presence` MUST be a full presence record. On `remove`, `presence.connection_id` MUST identify the removed record; other presence members MAY be repeated for convenience but MUST NOT be required.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-267**
 `record_changed.payload` MUST include `record_id`, `row_version`, `change_set_id`, `actor_user_id`, `changed_field_keys[]`, and `affected_views[]`. `changed_field_keys[]` MUST always be present. `changed_field_keys[]` is a canonical set of exact `field_key` identifiers. Duplicate `field_key` values are forbidden on the wire. The server MUST serialize `changed_field_keys[]` in ascending lexicographic order of the exact `field_key` string, with no locale-sensitive collation, no case folding, and no additional normalization. `changed_field_keys[]` MAY be empty only when the emitted `record_changed` reflects an effect on the addressed record for which no public `field_key` changed; in the current profile, soft-delete and restore are required examples. In every other current-profile case, `changed_field_keys[]` MUST be non-empty. `affected_views[]` MUST always be present and MUST NOT be empty. `affected_views[]` is a canonical keyed collection keyed by base `view_schema_id`. Duplicate `view_schema_id` values are forbidden on the wire. The server MUST serialize `affected_views[]` in ascending lexicographic order of the exact `view_schema_id` string, with no locale-sensitive collation, no case folding, and no additional normalization. Array position in `affected_views[]` has no client meaning; clients locate the relevant entry by `view_schema_id`. Each `affected_views[]` entry MUST include `view_schema_id` and `change_kind`. `change_kind` MUST be one of `patch`, `invalidate`, or `remove`. When `change_kind = patch`, the entry MUST include `patch_cells`, and `patch_cells` MUST be `view_row_patch_v1` for that view: top-level `record_id` and `row_version`, `cells` containing only changed fields, and optional `group_values` containing only changed grouping scalars. In `view_row_patch_v1`, omission of a cell or grouping scalar means unchanged, and an included cell with `{ "value": null }` means authoritative null when that field contract admits null. If the server cannot safely express the committed result for that view as `view_row_patch_v1`, it MUST use `change_kind = invalidate` rather than guessing a sparse patch. `affected_views[]` MUST be keyed by base `view_schema_id` values, not by visible tab labels, row order, or client-local filter state. For replayable `record_changed` messages, live emission and replay emission of semantically identical `changed_field_keys[]` and `affected_views[]` content MUST preserve identical canonical array order. A restored row that may re-enter a view MUST surface as `invalidate`; `/ws/v1/` MUST NOT introduce a distinct insert-like `change_kind` for that case within the v1 contract.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-368
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163, AC-368, AC-564
 
 **REQ-01-267A**
 `extension_resource_changed.payload` MUST include `extension_profile_id`, `resource_kind`, `resource_id`, `change_kind`, and `reason_code`. `extension_profile_id` MUST be a claimed extension-profile identifier. `resource_kind` MUST be an owner-defined extension resource kind; Network Flow Activity contract major 10 registers `network_flow_table`, `network_flow_graph_view`, and `network_flow_indicator_binding` within their adopted Network Flow scopes. `resource_id` MUST be the owner-defined stable resource identifier and MUST NOT be a `record_id`, `view_schema_id`, `saved_view_id`, import unit locator, visible label, route, or storage identifier. `change_kind` MUST be one of `invalidate` or `remove`. `reason_code` MUST be one of `renamed`, `soft_deleted`, `authorization_lost`, or an owner-declared future additive reason that clients can safely treat as `invalidate`.
 
 An `extension_resource_changed` event MAY include `workspace_refs[]`. When present, every item MUST be an `extension_workspace` `sheet_ref` for the same `extension_profile_id`, sorted by `workspace_key asc`, and duplicate workspace keys are forbidden. The event MUST NOT include raw row values, source bytes, import-source locators, cursor payloads, graph payloads, old labels, new labels, or authorization diagnostics. Rename is represented by `change_kind='invalidate'` and `reason_code='renamed'`; soft delete and authorization loss are represented by `change_kind='remove'` with their matching reason codes.
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-268**
 `job_progress.payload` MUST include `job_id`, `scope`, `status`, `progress`, and `updated_at`, and MAY include `cancelable`, `message`, `result_summary`, `error_summary`, or `retained_until`. `status`, `progress`, `cancelable`, `result_summary`, `error_summary`, and `retained_until` MUST use the exact semantics defined for the HTTP job resource in §3.3.9.1. When `scope.kind = incident`, `scope.incident_id` MUST match the envelope `incident_id`. Deployment-scoped jobs MUST NOT emit on the incident-scoped stream.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-257, AC-258, AC-259
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163, AC-257..AC-259
 
 **REQ-01-269**
 `error.payload` MUST include `code`, `message`, and `retryable`, and MAY include `details`. `session_revoked.payload` MUST include `reason_code` and MAY include `message`. `reason_code` MUST use the canonical session-revocation registry defined in §3.3.6.2.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-270**
 The protocol MUST define two delivery classes:
@@ -5428,12 +5429,12 @@ The protocol MUST define two delivery classes:
 - replayable ordered messages: `record_changed`, `job_progress`, and `extension_resource_changed` when admitted by a claimed extension profile,
 - ephemeral non-replayable messages: `hello_ack`, `resume_ack`, `presence_snapshot`, `presence_delta`, `ping`, `error`, `session_revoked`.
 Profiles: base, snapshot_reporting, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-233
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-271**
 `stream_seq` MUST be monotonically increasing per `incident_id` across replayable messages. The server MUST assign `stream_seq` only after the underlying record mutation, extension-resource state change, authorization-loss determination, or incident-scoped job-state change is committed to authoritative server state. The server MUST NOT emit `record_changed` or `extension_resource_changed` for uncommitted state.
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-271A**
 Each participating committed live record revision MUST append exactly one
@@ -5444,37 +5445,37 @@ creation for the imported historical revisions; it MUST NOT replay those
 historical revisions as current live mutations. This suppression MUST be
 transaction-local and MUST NOT affect a later unrelated transaction.
 Profiles: base
-Verified by: AC-135, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163, AC-564
 
 **REQ-01-272**
 The route path determines the incident subscription. `presence_update` determines only the sender's published presence scope. `record_changed`, `extension_resource_changed`, and incident-scoped `job_progress` MUST be broadcast only to subscribers currently authorized for the relevant incident and message family. Clients MUST determine active-view relevance locally using stable identifiers such as `view_schema_id`, `record_id`, `field_key`, `extension_profile_id`, `resource_kind`, `resource_id`, and the client's current query contract.
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-273**
 The server MUST retain replayable messages for resume for at least 5 minutes or 10,000 replayable messages per incident, whichever is larger. After a valid `resume` whose retained replay window still covers `last_seen_stream_seq`, the server MUST send `resume_ack` with `status = replayed`, replay missed replayable messages in strict ascending `stream_seq`, and then send a fresh `presence_snapshot`.
 Profiles: base, snapshot_reporting
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-233
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-274**
 If the server cannot honor incremental replay because the token is unknown, expired, malformed, or older than the retained replay window, but the caller still has valid incident authorization, the server MUST send `resume_ack` with `status = reset_required`, send a fresh `presence_snapshot`, and emit no guessed or partial replay for the missing range. The client MUST then discard incremental assumptions and re-query current workbook state through the HTTP view route before treating the socket as fully synchronized.
 Profiles: base, snapshot_reporting
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-233
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-275**
 The server MAY use `resume_ack.payload.status = rejected` only when a `resume` message is syntactically invalid or the caller fails authentication or authorization checks. A rejected resume MUST be followed by `error` or `session_revoked` and immediate close.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-276**
 The protocol MUST use application-level `ping` and `pong` messages inside this JSON envelope. The server MUST emit `ping` every 15 seconds when the connection is otherwise idle. The client MUST answer with `pong` within 10 seconds. The server MUST consider the connection dead after 45 seconds without any inbound frame. On clean close, the server MUST remove the corresponding presence immediately. On abrupt disconnect, presence expiry MUST follow this heartbeat timeout rather than a longer stale timeout.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-277**
 For cookie-authenticated browser connections, the WebSocket upgrade and any session-establishment message MUST validate `Origin` against the configured application origin. The server MUST re-derive incident authorization on initial connect and on `resume`. WebSocket `ping` or `pong`, passive server push, and automatic reconnect or replay MUST NOT extend session idle expiry. If incident membership or session validity is revoked after connection establishment, or if the underlying session expires while the socket remains connected, the server MUST send `session_revoked` and close the socket. After account-session expiry or revocation (`session_expired`, `session_revoked`, or `concurrency_limit` from §3.3.6.2), a later connection MUST establish a new authenticated session and use `hello`; `resume` alone is insufficient. `incident_access_revoked` has the distinct scope defined by that registry and REQ-04-017: the otherwise valid account session remains valid. For incident-only revocation, the client MUST discard the terminated subscription's local resume state and use a fresh `hello` for any later currently authorized subscription, without requiring a new account session solely because incident membership was removed.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-277A**
 Every client-to-server application message on `/ws/v1/` MUST be one UTF-8 JSON
@@ -5504,7 +5505,7 @@ WebSocket text message encoded by the Collaboration semantic codec. The JSON
 bytes MUST NOT contain an encoder-added trailing line feed. Field and array
 canonicalization requirements elsewhere in this section remain unchanged.
 Profiles: base
-Verified by: AC-131, AC-135, AC-231
+Verified by: AC-131, AC-135
 
 **REQ-01-592**
 When a fresh incident `close` state transition commits, and only after that commit
@@ -5546,7 +5547,7 @@ Postgres MUST store:
 - reference-pack manifests and integrity metadata,
 - snapshot metadata, canonical export-model metadata, versioned template-contract metadata, versioned redaction-profile metadata, redaction manifests, and artifact release records when the Snapshot and Reporting Extension Profile is implemented.
 Profiles: base, snapshot_reporting, reference_pack
-Verified by: AC-231, AC-233..AC-234, AC-405
+Verified by: AC-405
 
 ### 4.2 Object storage
 
@@ -5556,7 +5557,7 @@ S3-compatible object storage MUST store:
 - binary evidence payloads,
 - optionally, generated export artifacts when the Snapshot and Reporting Extension Profile is implemented.
 Profiles: base, snapshot_reporting
-Verified by: AC-231, AC-233, AC-405
+Verified by: AC-405
 
 For official local development, service-backed test, and disconnected deployment examples, the default S3-compatible object-store target is SeaweedFS S3. Deployments MAY use a legacy external S3-compatible endpoint, native S3, GCS, Azure Blob, or another operator-managed equivalent only when Cartulary does not ship, start, manage, or document that endpoint as the default object-store service and the object-store adapter, public route, backup, restore, and portability contracts remain unchanged.
 
@@ -5565,19 +5566,19 @@ For official local development, service-backed test, and disconnected deployment
 **REQ-01-280**
 Large binary evidence MUST NOT be stored inline in Postgres.
 Profiles: base
-Verified by: AC-231, AC-405
+Verified by: AC-405
 
 **REQ-01-281**
 A filesystem-backed blob adapter MAY be used for development or very small laboratories. It MUST NOT replace S3-compatible storage as the default production target.
 Profiles: base
-Verified by: AC-231
+Verified by: profile gate
 
 ## 5. Incident data versus reference packs
 
 **REQ-01-282**
 Cartulary MUST distinguish **incident data** from **reference packs**.
 Profiles: base, reference_pack
-Verified by: AC-034, AC-092, AC-096, AC-231, AC-234
+Verified by: AC-034, AC-092, AC-096
 
 The following are incident data:
 
@@ -5599,12 +5600,12 @@ The following are reference packs:
 **REQ-01-283**
 Reference packs MUST version independently of incidents.
 Profiles: base, reference_pack
-Verified by: AC-034, AC-092, AC-096, AC-231, AC-234
+Verified by: AC-034, AC-092, AC-096
 
 **REQ-01-284**
 Reference-pack manifests and integrity metadata MUST be stored in Postgres. Pack payloads MAY live on local disk or object storage behind the same abstraction, but their activation state and import or activation attestation MUST remain queryable from structured metadata.
 Profiles: base, reference_pack
-Verified by: AC-034, AC-092, AC-096, AC-231, AC-234
+Verified by: AC-034, AC-092, AC-096
 
 Reporting template packs MAY reuse the same integrity-verification and distribution machinery as reference packs. The template selected for a specific snapshot, the selected redaction profile, approval state, and rendered output hashes remain incident data.
 
@@ -5613,7 +5614,7 @@ Reporting template packs MAY reuse the same integrity-verification and distribut
 **REQ-01-285**
 Each built-in sheet or contract-backed system view MUST be declared by a **`view_schema`** contract.
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-124, AC-125, AC-231
+Verified by: AC-116..AC-120, AC-124..AC-125
 
 **REQ-01-286**
 A `view_schema` contract MUST define, at minimum:
@@ -5631,12 +5632,12 @@ A `view_schema` contract MUST define, at minimum:
 - per-field write-back semantics, including write target or write action, `conflict_resolution_class`, and `entity_binding_mode` where relevant,
 - metadata needed to render the view consistently.
 Profiles: base, reference_pack
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-124, AC-125, AC-231, AC-234, AC-362
+Verified by: AC-116..AC-120, AC-124..AC-125, AC-359, AC-362
 
 **REQ-01-287**
 Default sort tuples MUST be deterministic and MUST include `record_id` as the final tiebreaker unless a later profile explicitly overrides that rule.
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-124, AC-125, AC-231
+Verified by: AC-116..AC-120, AC-124..AC-125
 
 **REQ-01-288**
 A base-profile implementation MUST expose the structured base-profile view-schema registry for conformance inspection through stored `view_schema` rows, the public discovery routes named in REQ-01-032, or an equivalent structured export. `GET /api/v1/view-schemas` MUST return the common success envelope with `data.view_schemas[]` plus `meta.paging`, MUST order results by `view_schema_id asc`, and MUST accept only `limit` and `cursor_token` under §3.3.7. `GET /api/v1/view-schemas/{view_schema_id}` MUST return one structured `view_schema_resource_v2` and MUST reject pagination members with `400`, `error.code=invalid_pagination_request`, and `error.details.reason_code=pagination_not_supported`. A `view_schema_id` that names no standardized current-profile view schema MUST fail with `404`, `error.code=view_schema_not_found`, and empty `error.details`. Conformance MUST NOT depend on scraping visible tab labels, column labels, or interactive UI behavior alone.
@@ -5778,7 +5779,7 @@ boolean as `writable || create_writable`; authors MUST NOT repeat the override
 on ordinary writable fields or use `false` as a redundant declaration.
 
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-124, AC-125, AC-127, AC-231
+Verified by: AC-116..AC-120, AC-124..AC-125, AC-127, AC-521
 
 **REQ-01-627**
 Public view-schema discovery MUST expose `view_schema_resource_v2` with `view_field_entry_v2` fields and required `grid_editable` capability metadata. `write_kind` owns the route-level write shape and MUST NOT be used by a client as an inference that an existing row is grid-editable. A client MAY offer existing-row grid editing only when `grid_editable=true`, the current interaction mode is editable, and the server-authorized mutation route accepts the target. Every current-profile field MUST carry an explicit value. Create-only Indicator fields and append-only Assessment fields MUST use `grid_editable=false` even when their create-time `write_kind='direct_value'`. Stable `view_schema_id`, `field_key`, query, and saved-layout identities remain unchanged by the v2 resource shape.
@@ -5894,7 +5895,7 @@ An emitted current-profile `inspector_config_v1` with an unknown panel id, unkno
 
 Inspector route bindings MUST reuse existing Core-owned route and mutation contracts. The inspector MUST NOT define a generic workflow route, workflow engine, hidden sub-workspace, inspector-state record family, record-specific ACL system, or forms-first capture path.
 Profiles: base
-Verified by: AC-453, AC-455, AC-532
+Verified by: AC-453..AC-455, AC-460..AC-462, AC-532
 
 **REQ-01-615a**
 A `record_location` binding MUST carry `seed_bindings=[]`, MUST omit
@@ -5941,19 +5942,19 @@ In addition to REQ-01-615, an emitted config is invalid conformance material whe
 - `details.update` is present on a schema with no existing-row writable field,
   or absent from a schema that has one.
 Profiles: base
-Verified by: AC-619, AC-621, AC-622
+Verified by: AC-453..AC-455, AC-460..AC-462, AC-532, AC-619, AC-621..AC-622
 
 **REQ-01-289**
 View behavior MUST bind to `view_schema_id`, not to the visible tab label, column header text, or any other display label. `title` and field `label` values exposed by discovery are non-authoritative display hints only. The public discovery resource MUST describe semantic workbook behavior and MUST NOT expose `base_projection`, `canonical_source_filter`, storage-table names, internal write targets, or other storage-realization details.
 Repo-local owner contract artifacts MAY carry internal-only projection-binding metadata, including `base_projection` and `canonical_source_filter`, when needed for conformance checks and generated implementation inputs. `canonical_source_filter` MUST be an object with `kind`, `field`, and `value`; in the current profile, artifact-subtype workbook surfaces use `{ "kind": "artifact_type", "field": "artifact_type", "value": <artifact_type> }`. That metadata MUST remain outside `view_schema_resource_v2` and other runtime discovery payloads.
 For workbook-surface realization, this document distinguishes public surface ownership from source-record, projection/query, saved-view, revision/conflict, and collaboration-publisher ownership. A workbook surface may be public and workbook-native while its authoritative source mutations, projection materialization, revision conflict substrate, saved-view lifecycle, and replayable collaboration publication are owned by separate Core-defined concerns. Public discovery and query contracts MUST expose stable workbook identity and row semantics, not internal owner package names or storage realization.
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-124, AC-125, AC-231
+Verified by: AC-116..AC-120, AC-124..AC-125
 
 **REQ-01-290**
 If a visible column header, field label, or tab label changes, filter behavior, write-back behavior, and export semantics MUST remain unchanged unless the underlying `view_schema_id` changes. Changing only `title` or field `label` is non-breaking. Breaking changes to field membership, field meaning, writeability, `conflict_resolution_class`, `entity_binding_mode`, `sort_fields`, `filter_fields`, `synthetic_filter_predicates`, or `grouping_fields`, or any change that would reinterpret persisted `query_json`, MUST use a new `view_schema_id`. Breaking changes to shared-layout semantics MUST use a new `layout_schema_id`.
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-124, AC-125, AC-231
+Verified by: AC-116..AC-120, AC-124..AC-125
 
 ## 7. Built-in sheets and system views
 
@@ -5968,27 +5969,27 @@ The base profile MUST provide the following built-in workbook sheets:
 - Evidence,
 - Notes.
 Profiles: base
-Verified by: AC-015, AC-116, AC-231
+Verified by: AC-015, AC-116
 
 **REQ-01-292**
 The built-in sheets MUST be projections or saved/system views over common underlying source tables rather than separate storage silos.
 Profiles: base
-Verified by: AC-015, AC-116, AC-231
+Verified by: AC-015, AC-116
 
 **REQ-01-293**
 The Hosts sheet MUST support interactive filtering and sorting over `business_owner`, `criticality`, `location`, `os_platform`, and `containment_status` without requiring synchronous scans of raw note text or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-116, AC-231
+Verified by: AC-015, AC-116
 
 **REQ-01-294**
 The Identities sheet MUST support interactive filtering and sorting over `privilege_level`, `mfa_state`, and `reset_status` without requiring synchronous scans of raw note text or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-116, AC-231
+Verified by: AC-015, AC-116
 
 **REQ-01-295**
 The Evidence sheet MUST support interactive filtering and sorting over `requested_at`, `received_at`, `collector_party_text`, `source_party_text`, `storage_ref`, `blob_hash`, and attachment or upload state without requiring synchronous blob access.
 Profiles: base
-Verified by: AC-015, AC-116, AC-231
+Verified by: AC-015, AC-116
 
 ### 7.2 Contract-backed system views
 
@@ -6003,44 +6004,44 @@ The base profile MUST support contract-backed system views for:
 
 The Parties system view is an incident-scoped coordination-identity surface. It MUST NOT be treated as deployment-local user or account administration.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-116, AC-121, AC-122, AC-231, AC-277
+Verified by: AC-078, AC-085..AC-090, AC-116, AC-121..AC-122, AC-277, AC-279
 
 **REQ-01-297**
 System views MUST follow the same `view_schema_id` contract discipline as built-in sheets.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-01-298**
 The Indicators system view MUST project canonical indicator records. It MUST NOT use source artifacts or source-bound indicator observations as the primary row identity.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-01-299**
 The Compromise Assessments system view MUST project incident-scoped assessment records. It MUST NOT collapse assessment history into a mutable static property on a host or identity row.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-01-300**
 The Task Requests system view MUST project `task_request` records. It MUST support queue-oriented filtering and sorting over `status`, `owner_user_id`, `priority`, `task_kind`, `workstream`, `due_at`, `requester_party_text`, `blocked_reason`, `completed_at`, `external_ticket_ref`, and `updated_at` without requiring synchronous scans of raw note or artifact text.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-01-301**
 The Decisions system view MUST project `decision` records. It MUST support filtering and sorting over `status`, `owner_user_id`, `decision_type`, and `decided_at` without requiring synchronous scans of raw note or artifact text.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-01-302**
 Structured coordination artifacts `comm_log`, `handoff`, `status_review`, and `lesson` MUST be available as workbook-native base-profile surfaces. Their canonical public identity MUST be the standardized `view_schema_id` for that surface: `cartulary.view.comm_log.v1`, `cartulary.view.handoff.v1`, `cartulary.view.status_review.v1`, and `cartulary.view.lesson.v1`. An implementation MAY vary the internal realization of those surfaces, including use of implementation-owned helper state or a saved-view-shaped helper object, but any such helper is a distinct implementation detail or distinct saved-view resource and MUST NOT replace the canonical public identity of the required surface. These surfaces MUST remain artifact-backed and MUST NOT require additional built-in sheets in the base profile.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231, AC-281, AC-282, AC-283, AC-284
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122, AC-281..AC-284
 
 ### 7.3 Notes sheet contract
 
 **REQ-01-303**
 The base profile MUST expose **Notes** as a built-in workbook sheet.
 Profiles: base
-Verified by: AC-068, AC-069, AC-070, AC-112, AC-185, AC-231
+Verified by: AC-068..AC-070, AC-112, AC-185
 
 **REQ-01-304**
 The built-in Notes sheet MUST:
@@ -6050,7 +6051,7 @@ The built-in Notes sheet MUST:
 - support inline create from the sheet itself,
 - remain backed by the shared artifact model rather than a Notes-specific storage silo.
 Profiles: base
-Verified by: AC-068, AC-069, AC-070, AC-112, AC-185, AC-231
+Verified by: AC-068..AC-070, AC-112, AC-185
 
 **REQ-01-305**
 The base profile MUST also expose contextual `add linked note` actions from Timeline, Hosts, Identities, and Evidence. All Notes entry paths MUST create the same underlying artifact record shape. Contextual Note authoring MUST initially copy the selected record identity into editable source context. An explicit source replacement MUST preserve authored Note fields and associate the newly chosen source. Explicitly clearing the source MUST preserve those fields and use ordinary unlinked Notes creation on fresh submission. Selection, source-version, inspector, or sheet changes MUST NOT implicitly replace or clear the authored source context.
@@ -6067,12 +6068,12 @@ projection lock cannot substitute for this admission. Exact committed replay
 precedes fresh source admission, including after source deletion; rejection
 consumes no request identity, so a corrected source may be retried normally.
 Profiles: base
-Verified by: AC-068, AC-069, AC-070, AC-112, AC-185, AC-231
+Verified by: AC-068..AC-070, AC-112, AC-185
 
 **REQ-01-306**
 Notes behavior MUST NOT depend on the visible tab label. If the implementation allows the built-in Notes tab to be renamed or hidden per user, write-back behavior and export semantics MUST remain unchanged because they are bound to `view_schema_id`.
 Profiles: base
-Verified by: AC-068, AC-069, AC-070, AC-112, AC-185, AC-231
+Verified by: AC-068..AC-070, AC-112, AC-185
 
 ### 7.4 Authoritative base-profile view schema registry
 
@@ -6094,12 +6095,12 @@ The base profile MUST define the following fourteen pack-independent `view_schem
 - `cartulary.view.status_review.v1`,
 - `cartulary.view.lesson.v1`.
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-121, AC-122, AC-124, AC-125, AC-231, AC-281, AC-282, AC-283, AC-284
+Verified by: AC-116..AC-122, AC-124..AC-125, AC-281..AC-284, AC-444
 
 **REQ-01-308**
 These fourteen entries are the authoritative required workbook surfaces of the base profile. Each pack-independent registry entry listed in REQ-01-307 is the canonical public workbook-surface identity for that surface. A saved-view object over the same schema is additive and non-canonical. In the current profile, no reference-pack-dependent framework overlay surface is a standardized workbook surface unless this core explicitly defines its `view_schema_id` and exhaustive contract. Implementations MUST NOT expose ATT&CK, D3FEND, VERIS, or other framework-specific pack overlays as workbook-discoverable `view_schema` resources in the base profile or the current Reference Pack Extension Profile. The only additional current-profile standardized workbook `view_schema_id` values beyond the fourteen pack-independent registry entries are, when implemented, `cartulary.view.findings.v1`, `cartulary.view.investigative_queries.v1`, and `cartulary.view.forensic_keywords.v1`. Later profiles MAY define additional standardized workbook surfaces, but they MUST NOT change the membership or semantics of the base-profile registry defined in this subsection.
 Profiles: base, reference_pack
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-121, AC-122, AC-124, AC-125, AC-231, AC-234, AC-285, AC-286, AC-287
+Verified by: AC-116..AC-122, AC-124..AC-125, AC-281..AC-287
 
 **REQ-01-579**
 The base profile MUST define one authoritative cross-layer workbook-surface mapping table for every current-profile standardized workbook surface. The table is normative and identity-only. It MUST use the exact columns `surface`, `view_schema_id`, `surface_kind`, `source_record_types`, `canonical_source_discriminator_or_filter`, `surface_status`, and `required_reference_pack_keys`. `surface` is explanatory only and MUST NOT be treated as a second identifier. `surface_status` MUST use exactly `required built-in sheet`, `required system view`, and `standardized optional workbook surface`. For every row, the canonical workbook-surface identity is the `sheet_ref` object `{ "kind": "view_schema", "id": <view_schema_id> }`. The canonical row order is the REQ-01-307 registry order followed by `cartulary.view.findings.v1`, `cartulary.view.investigative_queries.v1`, and `cartulary.view.forensic_keywords.v1`. This identity table MUST NOT define or restate `inspector_config_v1`, `base_projection`, storage-table names, internal write targets, per-field defaults, or other exhaustive field-registry content, and the table itself MUST NOT add runtime discovery members beyond the members owned by REQ-01-288 and REQ-01-615.
@@ -6157,7 +6158,7 @@ Every surface additionally reads and rolls back history, deletes and restores th
 
 The exact field membership, writeability, create minima, omitted-versus-`null` behavior, write targets, and relationship storage semantics remain owned by the relevant per-field registry and route owner sections. The inspector matrix MUST NOT be used as a substitute field registry, storage registry, route inventory, or authorization matrix.
 Profiles: base
-Verified by: AC-453, AC-455, AC-519, AC-532
+Verified by: AC-453..AC-455, AC-460..AC-462, AC-519, AC-532
 
 **REQ-01-617**
 Inspector feature groups MUST use dotted lower-snake `feature_group_key` values. A feature key MUST be unique within its containing `view_schema_id`. Reuse of the same feature key across different `view_schema_id` values is governed by REQ-01-710.
@@ -6166,7 +6167,7 @@ Feature keys MUST use one of these owner prefixes: `details`, `relationships`, `
 
 A current-profile implementation MUST NOT emit a feature group whose key is not declared by the exhaustive registry in §7.4.1A, except for standardized optional surfaces when the optional surface itself is not implemented, in which case the entire surface and its inspector feature groups are omitted.
 Profiles: base
-Verified by: AC-454, AC-455, AC-519, AC-532, AC-630, AC-633, AC-636, AC-638
+Verified by: AC-453..AC-455, AC-458, AC-460..AC-462, AC-519, AC-532, AC-630, AC-633, AC-636, AC-638
 
 **REQ-01-710**
 Every feature key has exactly one row in the §7.4.1A key table, and that row
@@ -6678,7 +6679,7 @@ Verified by: AC-633, AC-634
 **REQ-01-309**
 Each schema subsection below, together with the addenda in §19, is an exhaustive per-field registry for its `view_schema_id`, not an illustrative example. In particular, §7.4.2 through §7.4.4 close the base-profile interface contract for the built-in Hosts, Identities, and Evidence sheets, and §19 closes the Parties, coordination-artifact, and standardized optional artifact-backed surface contracts. Core 02 §10.4.4A MAY inventory the closed tagged-variant family for artifact-backed notes, coordination artifacts, and structured findings, but that registry is not a second owner for exhaustive field membership, create-time behavior, omitted-versus-`null` behavior, defaults, write targets or actions, or discovery metadata. These sections are also the sole authoritative source for populating public field and query members of `view_schema_resource_v2`, `view_field_entry_v2`, and `synthetic_filter_predicates[]` discovery output; REQ-01-615 and REQ-01-616 own the `inspector_config_v1` member and per-surface inspector matrix. Implementations MUST NOT invent alternate base-profile or standardized optional writable `field_key` strings, write targets or actions, `conflict_resolution_class` assignments, `entity_binding_mode` values, inspector feature keys, route-binding kinds, or discovery metadata that conflicts with this registry. Surface `title` and field `label` values remain non-authoritative display hints only and MAY change without changing `view_schema_id` when field semantics do not change.
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-121, AC-122, AC-124, AC-125, AC-231, AC-281, AC-282, AC-283, AC-284, AC-285, AC-286, AC-287, AC-410
+Verified by: AC-116..AC-122, AC-124..AC-125, AC-281..AC-287, AC-410
 
 **REQ-01-310**
 Unless explicitly overridden below:
@@ -6717,7 +6718,7 @@ Unless explicitly overridden below:
 - when patch decoding resolves a requested `field_key` to a schema-declared but non-writable field, `400 invalid_mutation_payload` MUST report that canonical requested key in `error.details.field` with `reason_code='unsupported_field_key'`; when the requested name is not declared by the schema, the same error MUST retain the generic `error.details.field='field_key'` mapping,
 - per-user hide/show or reordering MAY change presentation but MUST NOT change field identity, filter semantics, or write-back semantics.
 Profiles: base, reference_pack
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-121, AC-122, AC-124, AC-125, AC-184, AC-185, AC-231, AC-234, AC-281, AC-282, AC-283, AC-284, AC-285, AC-286, AC-287, AC-300, AC-301, AC-302, AC-303, AC-362, AC-363, AC-365, AC-366, AC-367, AC-368, AC-518
+Verified by: AC-116..AC-122, AC-124..AC-125, AC-184..AC-185, AC-281..AC-287, AC-300..AC-303, AC-359, AC-362..AC-363, AC-365..AC-368, AC-518
 
 **REQ-01-311**
 Base-profile relationship mutations surfaced by these view contracts or their adjacent inspector or row-context actions MUST follow these routing rules:
@@ -6751,7 +6752,7 @@ Base-profile relationship mutations surfaced by these view contracts or their ad
   - explicit Timeline supersede actions that commit `replacement_record_id` -> `supersedes`, with the replacement Timeline row as `src_record_id` and the superseded Timeline row as `dst_record_id`,
   - explicit decision supersession actions -> `supersedes`, with the superseding decision as `src_record_id` and the superseded decision as `dst_record_id`.
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-119, AC-120, AC-121, AC-122, AC-124, AC-125, AC-196, AC-231, AC-281, AC-282, AC-283, AC-284, AC-331, AC-332
+Verified by: AC-116..AC-122, AC-124..AC-125, AC-196, AC-281..AC-284, AC-331..AC-332, AC-394..AC-395, AC-517, AC-569
 
 **REQ-01-569**
 The current profile defines no client-writable `confidence` member on any relationship mutation route, field action payload, or adjacent inspector or row-context relationship action. A request that supplies `confidence` for a relationship mutation MUST fail with `400` and `error.code = invalid_mutation_payload`. The server MUST NOT ignore, coerce, or persist that member.
@@ -6800,7 +6801,7 @@ Verified by: AC-396
 - `timeline.replacement_record_id` MUST be `null` when no active incoming Timeline `supersedes` link exists for the row and otherwise MUST equal the unique replacement Timeline `record_id` derived from that active incoming link. It is hidden by default, read-only, and not part of the writable Timeline field set.
 - `timeline.has_unresolved_mentions` MUST be `true` if and only if at least one non-deleted `entity_mentions` row for the source record has `resolution_status='unresolved'`; resolved or dismissed mentions MUST NOT make it `true`.
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231, AC-300, AC-301, AC-303, AC-331, AC-332
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-300..AC-301, AC-303, AC-331..AC-332, AC-362, AC-444..AC-449, AC-452, AC-594
 
 **REQ-01-313**
 Collection-review wire contract for `timeline.host_refs` and `timeline.identity_refs`:
@@ -6811,7 +6812,7 @@ Collection-review wire contract for `timeline.host_refs` and `timeline.identity_
 - The active `collection_value_v1.items[]` for these fields MUST include only non-deleted mentions whose `resolution_status` is `unresolved` or `resolved`; mentions with `resolution_status='dismissed'` MUST be omitted from `items[]` while remaining available through history and inspector affordances.
 - Each `items[]` entry MUST use one of the following shapes:
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 
 ```json
 {
@@ -6843,12 +6844,12 @@ Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-
 - Allowed actions for `timeline.host_refs` and `timeline.identity_refs` are `add_token`, `add_resolved_ref`, `resolve_item`, `revert_to_unresolved`, and `dismiss_item`.
 - The legal transition matrix, side effects, and explicit mention-route equivalence for `resolve_item`, `dismiss_item`, and `revert_to_unresolved` are defined in §3.3.5.5 and MUST apply equally when those actions target a single mention through `collection_actions_v1`.
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-394
 
 **REQ-01-315**
 `add_token` MUST use:
 Profiles: base
-Verified by: AC-118, AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231, AC-388, AC-389, AC-390, AC-391
+Verified by: AC-118..AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-205, AC-388..AC-391, AC-394
 
 ```json
 { "op": "add_token", "raw_text": "WS-023?" }
@@ -6859,7 +6860,7 @@ For both `timeline.host_refs` and `timeline.identity_refs`, `add_token.raw_text`
 **REQ-01-316**
 `add_resolved_ref` MUST use:
 Profiles: base
-Verified by: AC-118, AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231, AC-388, AC-389, AC-390, AC-391
+Verified by: AC-118..AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-205, AC-388..AC-391, AC-394
 
 ```json
 {
@@ -6874,7 +6875,7 @@ For both `timeline.host_refs` and `timeline.identity_refs`, `add_resolved_ref.ra
 **REQ-01-317**
 `resolve_item` MUST use:
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-394
 
 ```json
 {
@@ -6887,7 +6888,7 @@ Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-
 **REQ-01-318**
 `revert_to_unresolved` MUST use:
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-394
 
 ```json
 {
@@ -6899,7 +6900,7 @@ Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-
 **REQ-01-319**
 `dismiss_item` MUST use:
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-394
 
 ```json
 {
@@ -6931,7 +6932,7 @@ Exact committed replay precedes fresh admission, including after target deletion
 or merge. This rule applies to create and patch consumers of the action; it does
 not change interactive auto-resolution's separately owned eligibility policy.
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-394
 
 **REQ-01-321**
 Collection-review wire contract for `timeline.tags`:
@@ -6939,7 +6940,7 @@ Collection-review wire contract for `timeline.tags`:
 - `timeline.tags` MUST use `collection_value_v1` with `ordered=false`.
 - Each `items[]` entry MUST use this shape:
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 
 ```json
 {
@@ -6979,7 +6980,7 @@ target MUST validate the restored Timeline bindings before committing them.
 A backup containing affected labels can be restored using its original
 release and then upgraded through the protected repair.
 Profiles: base
-Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-231
+Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 
 #### 7.4.2 `cartulary.view.hosts.v1`
 
@@ -7008,7 +7009,7 @@ Verified by: AC-119, AC-124, AC-125, AC-184, AC-191, AC-192, AC-193, AC-194, AC-
 - `host.subject_party_ids`, `host.responsible_party_ids`, and `host.observer_party_ids`: default-hidden, writable party-reference collections under REQ-01-327a; `entity_binding_mode=entity_origin`; `conflict_resolution_class=collection_review`.
 - read-only computed fields: `host.host_state`, `host.linked_event_count`, `host.evidence_count`, `host.edited_at`, `host.reusable_identifiers`. `host.host_state` MUST be a projection-backed state that uses the exact tokens `stub` and `canonical`.
 Profiles: base
-Verified by: AC-097, AC-118, AC-124, AC-125, AC-231
+Verified by: AC-097, AC-118, AC-124..AC-125, AC-362
 
 **REQ-01-324**
 Collection-review wire contract for `host.aliases`:
@@ -7016,7 +7017,7 @@ Collection-review wire contract for `host.aliases`:
 - `host.aliases` MUST use `collection_value_v1` with `ordered=false`.
 - Each `items[]` entry MUST use this shape:
 Profiles: base
-Verified by: AC-097, AC-118, AC-124, AC-125, AC-231
+Verified by: AC-097, AC-118, AC-124..AC-125
 
 ```json
 {
@@ -7059,7 +7060,7 @@ Verified by: AC-097, AC-118, AC-124, AC-125, AC-231
 
 The collection MUST include only active `exact_match_reuse` identifiers for the host whose `normalized_value` is not equal to the host's current canonical value for the same `identifier_class`. It MUST NOT include `suggestion_only` aliases or `provenance_only` historical values. It is not writable through collection actions, is not sortable, filterable, or groupable, and MUST remain visually and semantically distinct from `host.aliases`.
 Profiles: base
-Verified by: AC-097, AC-118, AC-124, AC-125, AC-231
+Verified by: AC-097, AC-118, AC-124..AC-125
 
 #### 7.4.3 `cartulary.view.identities.v1`
 
@@ -7088,7 +7089,7 @@ Verified by: AC-097, AC-118, AC-124, AC-125, AC-231
 - `identity.subject_party_ids`, `identity.responsible_party_ids`, and `identity.observer_party_ids`: default-hidden, writable party-reference collections under REQ-01-327a; `entity_binding_mode=entity_origin`; `conflict_resolution_class=collection_review`.
 - read-only computed fields: `identity.identity_state`, `identity.linked_event_count`, `identity.evidence_count`, `identity.edited_at`, `identity.reusable_identifiers`. `identity.identity_state` MUST be a projection-backed state that uses the exact tokens `stub` and `canonical`.
 Profiles: base
-Verified by: AC-098, AC-118, AC-124, AC-125, AC-231
+Verified by: AC-098, AC-118, AC-124..AC-125, AC-362
 
 **REQ-01-327**
 `identity.aliases` MUST use the same `collection_value_v1` item shape, `collection_actions_v1` action vocabulary, and `suggestion_only`-only semantics as `host.aliases`, except the active `field_key` is `identity.aliases`.
@@ -7108,7 +7109,7 @@ Verified by: AC-098, AC-118, AC-124, AC-125, AC-231
 
 The collection MUST include only active `exact_match_reuse` identifiers for the identity whose `normalized_value` is not equal to the identity's current canonical value for the same `identifier_class`. It MUST NOT include `suggestion_only` aliases or `provenance_only` historical values. It is not writable through collection actions, is not sortable, filterable, or groupable, and MUST remain visually and semantically distinct from `identity.aliases`.
 Profiles: base
-Verified by: AC-098, AC-118, AC-124, AC-125, AC-231
+Verified by: AC-098, AC-118, AC-124..AC-125
 
 **REQ-01-327a — Entity party assignment writes**
 The six Host/Identity assignment fields above MUST use unordered
@@ -7133,7 +7134,7 @@ version unchanged. Membership changes advance the parent version once per
 operation and retain `record_link` mutations in the same change set. Assignment
 fields MUST NOT grant incident access or become live recipient-visibility checks.
 Profiles: base, snapshot_reporting
-Verified by: AC-097, AC-098, AC-124, AC-125, AC-233
+Verified by: AC-097..AC-098, AC-118, AC-124..AC-125
 
 #### 7.4.4 `cartulary.view.evidence.v1`
 
@@ -7170,7 +7171,7 @@ authorization, object-availability, and version checks. No handle token is
 returned by metadata reads. Consumers MUST discard responses after incident,
 session, selected-source, or window identity changes.
 Profiles: base
-Verified by: AC-045, AC-097, AC-231
+Verified by: AC-045, AC-097, AC-118, AC-124..AC-125
 
 **REQ-01-328**
 - surface: built-in `Evidence` sheet
@@ -7307,7 +7308,7 @@ every loser creates no row or association and returns concealed
 physical object key, backend endpoint, credential, provider error, foreign
 incident identifier, or foreign Evidence association.
 Profiles: base
-Verified by: AC-100, AC-118, AC-124, AC-125, AC-128, AC-231, AC-278, AC-279, AC-280, AC-300, AC-301, AC-303, AC-315, AC-316, AC-317, AC-318, AC-521, AC-522, AC-523, AC-524
+Verified by: AC-100, AC-118, AC-124..AC-125, AC-128, AC-278..AC-280, AC-300..AC-301, AC-303, AC-315..AC-318, AC-362, AC-366..AC-367, AC-521..AC-524
 
 #### 7.4.5 `cartulary.view.notes.v1`
 
@@ -7334,12 +7335,12 @@ Verified by: AC-100, AC-118, AC-124, AC-125, AC-128, AC-231, AC-278, AC-279, AC-
 - `note.title` and `note.body` are individually optional. On patch and conflict resolution, explicit null and normalized-empty input MUST compare equally and clear to authoritative null; omission remains unchanged. The minimum create signal applies only to new Notes, so a retained Note MAY have both values null after edits. Clearing MUST use ordinary version, history, projection and publication semantics.
 - read-only computed fields: `note.linked_record_count`, `note.updated_at`, `note.created_by_user_id`
 Profiles: base
-Verified by: AC-068, AC-069, AC-070, AC-112, AC-118, AC-124, AC-125, AC-185, AC-231
+Verified by: AC-068..AC-070, AC-112, AC-118, AC-124..AC-125, AC-185, AC-362
 
 **REQ-01-330**
 `note.tags` MUST use the same `collection_value_v1` item shape and `collection_actions_v1` action vocabulary as `timeline.tags`, except the active `field_key` is `note.tags`.
 Profiles: base
-Verified by: AC-068, AC-069, AC-070, AC-112, AC-118, AC-124, AC-125, AC-185, AC-231
+Verified by: AC-068..AC-070, AC-112, AC-118, AC-124..AC-125, AC-185
 
 #### 7.4.5A Notes associations
 
@@ -7440,7 +7441,7 @@ behavior; no compatibility PATCH adapter is defined for these formerly
 unimplemented capabilities.
 
 Profiles: base
-Verified by: AC-068, AC-069, AC-070, AC-112, AC-118, AC-124, AC-125, AC-185, AC-231, AC-605
+Verified by: AC-068..AC-070, AC-112, AC-118, AC-124..AC-125, AC-185, AC-605
 
 #### 7.4.5B Record references
 
@@ -7553,7 +7554,7 @@ retaining independent operation receipts and consistent history.
 - no other additional type-specific dedupe-basis field exists in `cartulary.view.indicators.v1`
 - any future additional identity-basis field requires a new explicit stable `field_key` and a new `view_schema` version
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-118, AC-122, AC-124, AC-231
+Verified by: AC-017, AC-072..AC-079, AC-118, AC-122, AC-124, AC-362
 
 #### 7.4.7 `cartulary.view.assessments.v1`
 
@@ -7584,7 +7585,7 @@ Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-
   - `assessment.support_refs`: read supporting record references; create-only write action creates field-derived supporting `record_links`; `conflict_resolution_class=collection_review`
 - read-only computed fields: `assessment.confidence_band`, `assessment.supporting_link_count`
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-118, AC-121, AC-124, AC-231, AC-300, AC-302, AC-303, AC-517, AC-520
+Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-300, AC-302..AC-303, AC-362, AC-517, AC-520
 
 **REQ-01-333**
 Collection-review wire contract for `assessment.support_refs`:
@@ -7621,7 +7622,7 @@ Collection-review wire contract for `assessment.support_refs`:
 - The server MUST normalize repeated target IDs to one logical target before
   applying link effects.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-118, AC-121, AC-124, AC-231, AC-517
+Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-517
 
 **REQ-01-333a — Linked record summary label**
 Wherever a `record_ref` item carries `display_text: "<linked record summary>"` (REQ-01-333, REQ-01-334, and every field that reuses them), and wherever a Notes association item carries its safe display label (REQ-01-675), the server MUST derive the label from the linked record's current authoritative label field:
@@ -7655,7 +7656,7 @@ The label rules are:
 - Labels are display-only under REQ-01-066 and order unordered collections under REQ-01-067.
 
 Profiles: base
-Verified by: AC-605
+Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-517, AC-605
 
 **REQ-01-334**
 - At assessment submission time, every normalized support target MUST resolve
@@ -7679,7 +7680,7 @@ Verified by: AC-605
   through `collection_actions_v1`. Both action objects omit client-supplied
   `confidence` and routing metadata.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-118, AC-121, AC-124, AC-231, AC-517
+Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-517, AC-520
 
 **REQ-01-335**
 - grid edits to an existing assessment row MUST reject writes to `assessment.subject_ref`, `assessment.subject_type`, `assessment.assessment_state`, `assessment.confidence_score`, `assessment.rationale`, `assessment.assessor`, `assessment.assessed_at`, and `assessment.support_refs`.
@@ -7687,7 +7688,7 @@ Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-118, AC-121, AC-
 - every existing-row patch, bulk, conflict-resolution, inspector, generated-client, or direct mutation path targeting `assessment.support_refs` MUST fail with `400 invalid_mutation_payload`, `error.details.field='assessment.support_refs'`, and `error.details.reason_code='unsupported_field_key'`; the rejection MUST create no source, link, row-version, change-set, revision, projection, idempotency-success, or collaboration effect.
 - delete, restore, rollback, owner-coordinated entity-merge repointing, and incident-bundle reconstruction remain governed by their owner contracts and MUST NOT be exposed or classified as ordinary assessment support-reference mutation.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-118, AC-121, AC-124, AC-231, AC-518
+Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-518
 
 #### 7.4.8 `cartulary.view.task_requests.v1`
 
@@ -7728,17 +7729,17 @@ Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-118, AC-121, AC-
 - `task.workstream`, `task.requester_party_text`, `task.blocked_reason`, `task.external_ticket_ref`, and `task.closure_summary` are optional string bindings: explicit null and normalized-empty input MUST clear to authoritative null and compare equally. Clearing `task.blocked_reason` remains subject to the resulting Core02 task lifecycle tuple; a resulting blocked task still requires a nonempty reason. `task.title` remains required.
 - read-only computed fields: `task.linked_record_count`, `task.updated_at`, `task.no_owner`
 Profiles: base
-Verified by: AC-085, AC-118, AC-124, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231, AC-278, AC-279, AC-280, AC-300, AC-301, AC-303, AC-304, AC-315, AC-316, AC-317, AC-318, AC-319
+Verified by: AC-085, AC-118, AC-124, AC-137..AC-140, AC-145, AC-278..AC-280, AC-300..AC-301, AC-303..AC-304, AC-315..AC-319, AC-362, AC-366..AC-367, AC-395, AC-565
 
 **REQ-01-337**
 `task.linked_record_ids` MUST use the `collection_value_v1` item shape in `REQ-01-333` and the existing-row record-reference patch action vocabulary in `REQ-01-334`, except the active `field_key` is `task.linked_record_ids` and the server derives the applicable `link_type` from that field key.
 Profiles: base
-Verified by: AC-085, AC-118, AC-124, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231
+Verified by: AC-085, AC-118, AC-124, AC-137..AC-140, AC-145, AC-395, AC-565
 
 **REQ-01-338**
 - task lifecycle semantics remain authoritative: any committed write set affecting `task.status`, `task.blocked_reason`, `task.completed_at`, or `task.owner_user_id` MUST produce a resulting row that satisfies Core 02 §10.4.1.1. In particular, `status='blocked'` requires `blocked_reason`, `status='done'` requires `completed_at`, active tasks MUST NOT be ownerless, a successful transition away from `blocked` or `done` MUST clear `blocked_reason` or `completed_at` respectively, and a successful write that sets `status='done'` with no explicit `completed_at` MUST fill `completed_at` from the commit timestamp.
 Profiles: base
-Verified by: AC-085, AC-118, AC-124, AC-137, AC-138, AC-139, AC-140, AC-145, AC-231, AC-304
+Verified by: AC-085, AC-118, AC-124, AC-137..AC-140, AC-145, AC-304, AC-395, AC-565
 
 #### 7.4.9 `cartulary.view.decisions.v1`
 
@@ -7767,19 +7768,19 @@ Verified by: AC-085, AC-118, AC-124, AC-137, AC-138, AC-139, AC-140, AC-145, AC-
   - `decision.affected_record_ids`: read affected record references; write action upsert or remove affected-record `record_links`; `conflict_resolution_class=collection_review`
 - read-only computed fields: `decision.affected_record_count`, `decision.supersedes_record_id`, `decision.updated_at`, `decision.is_superseded`. `decision.supersedes_record_id` MUST be a read-only computed projection of the authoritative `record_links` supersession relation with `link_type='supersedes'`
 Profiles: base
-Verified by: AC-086, AC-118, AC-124, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-300, AC-302, AC-303
+Verified by: AC-086, AC-118, AC-124, AC-141..AC-145, AC-300, AC-302..AC-303, AC-362, AC-395, AC-565
 
 **REQ-01-340**
 `decision.support_refs` and `decision.affected_record_ids` MUST use the `collection_value_v1` item shape in `REQ-01-333` and the existing-row record-reference patch action vocabulary in `REQ-01-334`, except the active `field_key` is `decision.support_refs` or `decision.affected_record_ids` and the server derives the applicable `link_type` from that field key.
 Profiles: base
-Verified by: AC-086, AC-118, AC-124, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-118, AC-124, AC-141..AC-145, AC-395, AC-565
 
 **REQ-01-341**
 - supersession remains an explicit decision-linking flow through typed `record_links` with `link_type='supersedes'`. It MUST NOT be modeled as a direct write to `decision.supersedes_record_id` or as a direct write that sets `decision.status='superseded'` in the base-profile grid.
 - initial create with `decision.status='superseded'` remains rejected under the same lifecycle rule.
 - when the explicit supersession flow succeeds, it MUST persist the authoritative `record_links` supersession relation, refresh any read-only computed `decision.supersedes_record_id` projection, and apply the status effects defined by Core 02 §10.4.2.1 atomically.
 Profiles: base
-Verified by: AC-086, AC-118, AC-124, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-086, AC-118, AC-124, AC-141..AC-145, AC-565
 
 ## 8. Projection model
 
@@ -7788,7 +7789,7 @@ Verified by: AC-086, AC-118, AC-124, AC-141, AC-142, AC-143, AC-144, AC-145, AC-
 **REQ-01-342**
 Hot workbook screens MUST use projection tables rather than Postgres materialized views.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210
 
 **REQ-01-343**
 The implementation MUST define projection tables equivalent to:
@@ -7804,32 +7805,32 @@ The implementation MUST define projection tables equivalent to:
 - `decision_grid_projection` for the decision system view,
 - `party_grid_projection` for the Parties system view.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231, AC-277
+Verified by: AC-032, AC-046, AC-210, AC-277
 
 **REQ-01-344**
 Each projection row MUST represent exactly one primary record in the base projection for that view.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210
 
 **REQ-01-345**
 For `indicator_grid_projection`, the primary record MUST be the canonical indicator record for that row.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210
 
 **REQ-01-346**
 For `assessment_grid_projection`, the primary record MUST be the assessment record for that row.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210
 
 **REQ-01-347**
 For `task_request_grid_projection`, the primary record MUST be the `task_request` record for that row.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210
 
 **REQ-01-348**
 For `decision_grid_projection`, the primary record MUST be the `decision` record for that row.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210
 
 ### 8.2 Projection-row identity
 
@@ -7839,12 +7840,12 @@ Every projection row exposed to the client MUST carry:
 - the stable `record_id` of the underlying mutation target,
 - the current `row_version` required for optimistic writes.
 Profiles: base
-Verified by: AC-124, AC-125, AC-231
+Verified by: AC-124..AC-125
 
 **REQ-01-350**
 The client MUST NOT infer mutation targets from row position, displayed values, group headers, or transient selection state.
 Profiles: base
-Verified by: AC-013, AC-125, AC-231
+Verified by: AC-013, AC-125
 
 ### 8.3 Projection maintenance
 
@@ -7878,12 +7879,12 @@ Interactive rollback, row restore, soft-delete and restore MUST refresh an expli
 The coordinator MUST derive the refresh set before mutation, protect its record envelopes in canonical order, and revalidate the set after acquiring protection. Read-model dependents are separate from the selected authoritative mutation and retained-history identities; refreshing an unchanged source record MUST NOT manufacture a source mutation, actor attribution or history entry. Owner-defined effects that do change authoritative state or require an envelope advance remain part of the ordinary mutation, revision and publication contract. Ordinary soft-delete uses ordinary transaction locks, while rollback and restore use the fail-fast destructive-operation contract in REQ-01-104. Maintenance, import and recovery retain their explicit rebuild capabilities; interactive commands MUST NOT receive an incident-rebuild capability.
 
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210, AC-539
 
 **REQ-01-352**
 Projection tables are derived state and MUST NOT be authoritative history.
 Profiles: base
-Verified by: AC-032, AC-046, AC-210, AC-231
+Verified by: AC-032, AC-046, AC-210
 
 **REQ-01-353**
 The implementation MUST provide a deterministic rebuild command or equivalent maintenance operation that can regenerate projections from source tables.
@@ -7896,14 +7897,14 @@ its scoped rebuild within its already admitted Job. Ordinary interactive source
 mutations retain the bounded transactional refresh contract in REQ-01-351;
 they MUST NOT enqueue a whole-incident rebuild to complete a row edit.
 Profiles: base
-Verified by: AC-032, AC-210, AC-231, AC-472
+Verified by: AC-032, AC-046, AC-210, AC-472
 
 **REQ-01-621**
 Projection stores are derived state. They MUST be rebuildable from authoritative source state. Projection rebuilds MUST NOT mutate authoritative rows, source records, retained history, object storage contents, or recovery metadata except through recovery-owned status/reporting channels.
 
 Projection rebuild output MUST be deterministic for the same authoritative source state, provider descriptor set, schema version set, and rebuild scope.
 Profiles: base
-Verified by: AC-470, AC-472
+Verified by: AC-470, AC-472, AC-539
 
 **REQ-01-622**
 Projection provider descriptors are a machine-checkable code-backed contract in the current profile. A canonical manifest MAY be produced for validation, review, and drift detection. That manifest MUST NOT become runtime authority unless a later adopted ADR/SPEC explicitly changes the source of authority.
@@ -7914,21 +7915,21 @@ The current descriptor schema is `projection_provider_descriptor.v3`. Descriptor
 
 Active provider descriptors MUST satisfy these invariants: each active `provider_id` is unique; each active projection table has exactly one projection storage owner and exactly one owning provider; each active view schema has a declared owning provider or a Core-approved providerless reason; unknown descriptor schema versions fail validation; missing required ownership fields fail validation; experimental providers do not participate in production query or restore behavior by default; deprecated providers remain readable only when Core defines their compatibility behavior; `restore_rebuild='required'` requires an implemented incident rebuild capability; `restore_rebuild='unsupported'` is invalid for an active production provider unless Core explicitly marks that provider nonparticipating; approved facade packages are package-level production import boundaries rather than test permissions; descriptor validation runs in CI or the equivalent local validation gate.
 Profiles: base
-Verified by: AC-470
+Verified by: AC-470, AC-539
 
 ### 8.4 Projection corruption
 
 **REQ-01-354**
 If a projection becomes corrupt or stale, the implementation MUST treat the projection as disposable cache state, rebuild it from authoritative source data, and preserve source-of-truth consistency.
 Profiles: base
-Verified by: AC-231
+Verified by: profile gate
 
 ### 8.5 Hot-path retrieval and evidence boundary
 
 **REQ-01-355**
 Hot workbook sheets MUST serve the visible viewport from projection rows and other small derived metadata. They MUST NOT synchronously scan source tables or evidence blobs to render the grid hot path.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-356**
 Interactive retrieval for hot workbook sheets MUST use a deterministic sort tuple and stable cursor, keyset, or viewport/block retrieval. It MUST NOT rely on deep `OFFSET` pagination for large incidents.
@@ -7937,57 +7938,57 @@ The current-profile workbook view-query route `POST /api/v1/incidents/{incident_
 
 Successful workbook view-query responses MUST return the common success envelope with workbook rows in `data.rows` and paging metadata in `meta.paging`. `meta.paging` MUST include the effective `limit`, a boolean `has_more`, and `next_cursor` as either an opaque string continuation token or JSON `null` on terminal pages. Invalid cursor tokens, expired cursor snapshots, unsupported pagination members, invalid limits, and cursor/query mismatches MUST use stable route-owned validation errors rather than internal errors.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-357**
 Projection tables MUST support deterministic interactive retrieval over the ordered default sort tuple and any contract-declared interactive grouping key for the view. An implementation MAY satisfy this with indexes or an equivalent mechanism that preserves the same observable latency envelope.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-358**
 Projection rows for hot workbook sheets and workbook-native contract-backed system views MUST carry the scalar fields required for interactive sort, filter, grouping, selection anchoring, and evidence badges in the visible viewport. For the Timeline sheet, this MUST include at least `activity_sort_ts`, `date_entered_sort_day`, `activity_time_pair_state`, `capture_state`, `has_evidence`, `has_unresolved_mentions`, and `evidence_count`. For the coordination-artifact and standardized optional artifact-backed surfaces defined by REQ-01-503 through REQ-01-509 when those surfaces are present, this MUST include the projection-backed scalar or derived fields needed for `comm_log.comm_type`, `comm_log.timestamp_day`, `comm_log.next_report_day`, `comm_log.audience`, `comm_log.channel_or_meeting`, `handoff.timestamp_day`, `handoff.outgoing_owner_user_id`, `handoff.incoming_owner_user_id`, `handoff.ack_state`, `status_review.timestamp_day`, `status_review.review_owner_user_id`, `status_review.next_report_day`, `lesson.closure_state`, `lesson.owner_user_id`, `lesson.timestamp_day`, `finding.kind`, `finding.state`, `finding.owner_user_id`, `finding.confidence_band`, `investigative_query.platform`, `investigative_query.created_by_user_id`, `investigative_query.created_day`, `forensic_keyword.match_mode`, `forensic_keyword.case_sensitive`, and `forensic_keyword.created_day`.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231, AC-281, AC-282, AC-283, AC-284, AC-285, AC-286, AC-287
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100..AC-101, AC-128, AC-210, AC-281..AC-287
 
 **REQ-01-359**
 For the Hosts sheet, exact lookup, sorting, filtering, and pivot counts over `business_owner`, `criticality`, `location`, `os_platform`, and `containment_status` MUST be satisfiable from `host_grid_projection` and other small derived metadata. They MUST NOT require synchronous scans of raw note text or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-360**
 For the Identities sheet, exact lookup, sorting, filtering, and pivot counts over `privilege_level`, `mfa_state`, and `reset_status` MUST be satisfiable from `identity_grid_projection` and other small derived metadata. They MUST NOT require synchronous scans of raw note text or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-361**
 For the Evidence sheet, exact lookup, sorting, filtering, and queue views over `requested_at`, `received_at`, `collector_party_text`, `source_party_text`, `storage_ref`, `blob_hash`, and upload or attachment state MUST be satisfiable from `evidence_grid_projection` and other small derived metadata. They MUST NOT require synchronous blob access.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-362**
 The grid and inspector hot path MUST synchronously read only scalar fields, flags, counts, and small preview handles needed for the visible viewport or selected row. They MUST NOT synchronously fetch full attachment lists or binary blob bytes as part of grid rendering, row selection, sheet filtering, grouping, or inspector metadata open.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-363**
 For the Indicators system view, exact lookup, sorting, filtering, and pivot counts over canonical indicators MUST be satisfiable from `indicator_grid_projection` and other small derived metadata. They MUST NOT require synchronous scans of raw timeline text, artifact text, or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-364**
 For the Compromise Assessments system view, exact lookup, sorting, filtering, and pivot counts over `assessment_state` and derived `confidence_band` MUST be satisfiable from `assessment_grid_projection` and other small derived metadata. They MUST NOT require synchronous scans of raw timeline text, artifact text, or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-365**
 For the Task Requests system view, exact lookup, sorting, filtering, queue counts, and stale-work views over `status`, `owner_user_id`, `priority`, `task_kind`, `workstream`, `due_at`, `requester_party_text`, `blocked_reason`, `completed_at`, `external_ticket_ref`, and `updated_at` MUST be satisfiable from `task_request_grid_projection` and other small derived metadata. They MUST NOT require synchronous scans of raw note text, communications logs, or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 **REQ-01-366**
 For the Decisions system view, exact lookup, sorting, filtering, and review queues over `status`, `owner_user_id`, `decision_type`, `decided_at`, and supersession state MUST be satisfiable from `decision_grid_projection` and other small derived metadata. They MUST NOT require synchronous scans of raw note text, communications logs, or evidence blobs.
 Profiles: base
-Verified by: AC-015, AC-016, AC-017, AC-045, AC-053, AC-054, AC-100, AC-128, AC-210, AC-231
+Verified by: AC-015..AC-017, AC-045, AC-053..AC-054, AC-100, AC-128, AC-210
 
 ### 8.6 Projection module boundary and import policy
 
@@ -7996,7 +7997,7 @@ Production code outside the projections subsystem MUST import projection behavio
 
 Boundary enforcement MUST be based on package import paths and approved facade contracts, not incidental file names. Test-only imports MAY have a separate allowlist and MUST NOT create production import permissions.
 Profiles: base
-Verified by: AC-473
+Verified by: AC-473, AC-539
 
 **REQ-01-658**
 Every projection refresh, typed projection deletion, row load, interactive
@@ -8153,7 +8154,7 @@ Verified by: AC-553
 **REQ-01-367**
 Cartulary MUST maintain a single canonical derivation layer for all derived surfaces.
 Profiles: base
-Verified by: AC-032, AC-231
+Verified by: AC-032
 
 **REQ-01-368**
 The following surfaces MUST read from the same derivation/query logic or from an explicitly versioned snapshot of that logic:
@@ -8164,7 +8165,7 @@ The following surfaces MUST read from the same derivation/query logic or from an
 - future visualizations,
 - exported artifacts.
 Profiles: base, snapshot_reporting
-Verified by: AC-032, AC-231, AC-233
+Verified by: AC-032
 
 This requirement exists to prevent drift in filtering, counts, inclusion rules, identifier stability, and ordering.
 
@@ -8175,7 +8176,7 @@ This requirement exists to prevent drift in filtering, counts, inclusion rules, 
 **REQ-01-369**
 The **Snapshot and Reporting Extension Profile** is optional for base conformance. If implemented, it MUST satisfy all requirements in this section and the corresponding criteria in Core 04.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-046, AC-233
+Verified by: AC-030, AC-046
 
 ### 10.2 Snapshot semantics
 
@@ -8183,7 +8184,7 @@ Verified by: AC-030, AC-046, AC-233
 A reporting-capable implementation MUST treat report and presentation generation as a subsystem rather than direct ad hoc reads from live workbook tables.
 Storage row shapes, persistence DTOs, and implementation-local query result types are not report-model contracts; the immutable export model is the contract boundary for reporting and rendering.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-058
 
 **REQ-01-371**
 Each rendered artifact MUST bind to one immutable release tuple equivalent to:
@@ -8202,7 +8203,7 @@ Each rendered artifact MUST bind to one immutable release tuple equivalent to:
 - `output_sha256` when render output bytes exist,
 - `redaction_manifest_sha256` when a redaction manifest exists.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-058
 
 **REQ-01-372**
 The implementation MUST:
@@ -8211,14 +8212,14 @@ The implementation MUST:
 - materialize a canonical export model such as `incident_report_model.json`,
 - render derivative outputs from that immutable snapshot rather than from mutable live tables.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-058
 
 After the canonical export model has been materialized for a given release tuple, no renderer, template, or presentation builder MAY query live workbook tables or mutable projections for additional case content.
 
 **REQ-01-373**
 Re-rendering from the same release tuple MUST reproduce the same canonical export model, deterministic ordering, and `export_model_sha256`.
 Profiles: snapshot_reporting
-Verified by: AC-030, AC-031, AC-032, AC-056, AC-057, AC-058, AC-233
+Verified by: AC-030..AC-032, AC-056..AC-058
 
 Render admission MUST resolve the exact `redaction_profile_id`, `redaction_profile_version`, authored policy bytes and independent authored-policy digest. Cancelable preparation MUST materialize and seal the snapshot-bound `redaction_profile_sha256` exactly once before redaction begins. That resolved profile digest MUST be recorded on the release record, the redaction manifest, each approval tuple, and the provenance used to compute `output_sha256`. A later change to profile bytes for the same id and version MUST NOT silently reuse an earlier approval or publication state.
 
@@ -8243,7 +8244,7 @@ For Snapshot and Reporting Extension Profile outputs, Cartulary defines an artif
 **REQ-01-374**
 The authoritative persisted representation for this lifecycle MUST be the release record plus its bound release tuple and any bound approval records. Approval state MUST NOT bind to mutable incident rows or to template metadata outside the release record.
 Profiles: snapshot_reporting
-Verified by: AC-059, AC-060, AC-104, AC-105, AC-106, AC-233
+Verified by: AC-059..AC-060, AC-104..AC-106, AC-268
 
 For this lifecycle, the logical output slot is the bound release tuple excluding `output_sha256` and including canonical `recipient_partition_refs[]`.
 
@@ -8272,12 +8273,12 @@ A rendered output enters `render_failed` only for a failed-closed render candida
 **REQ-01-375**
 Approval invalidation MUST be an explicit lifecycle transition on the artifact record. It MUST NOT be implemented only as an implicit UI rule.
 Profiles: snapshot_reporting
-Verified by: AC-059, AC-060, AC-104, AC-105, AC-106, AC-233
+Verified by: AC-059..AC-060, AC-104..AC-106, AC-268
 
 **REQ-01-376**
 A new render with a different logical output slot or different `output_sha256` MUST start as a distinct `pending_approval` candidate. It MUST NOT inherit `approved` or `published` state from an earlier candidate.
 Profiles: snapshot_reporting
-Verified by: AC-059, AC-060, AC-104, AC-105, AC-106, AC-233
+Verified by: AC-059..AC-060, AC-104..AC-106, AC-268
 
 ### 10.3 Export-model classification and release scopes
 
@@ -8289,7 +8290,7 @@ Every exportable field or block materialized from case source content in the can
 - `curated_narrative` for analyst-authored findings prose, executive summaries, recommendations, impact statements, and analyst-authored lessons-learned narrative,
 - `working_material` for scratch text, unresolved notes, internal comments, and unreviewed excerpts.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-113, AC-114, AC-115, AC-233, AC-333
+Verified by: AC-057, AC-059..AC-062, AC-071, AC-091, AC-113..AC-115, AC-333
 
 The closed vocabulary for artifact release scope is:
 
@@ -8316,12 +8317,12 @@ permission and Reporting REQ-RPT-087f admission. The existence of a generated
 category never admits raw blob bytes, working material or unsupported curated
 narrative to external output.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-113, AC-114, AC-115, AC-233, AC-333
+Verified by: AC-057, AC-059..AC-062, AC-071, AC-091, AC-113..AC-115, AC-333
 
 **REQ-01-379**
 For `external_release`, every `curated_narrative` block MUST carry `support_refs[]` containing one or more stable identifiers to supporting findings, events, evidence records, assessments, or query records. A narrative block lacking `support_refs[]` MUST be ineligible for `external_release`.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-113, AC-114, AC-115, AC-233, AC-333
+Verified by: AC-057, AC-059..AC-062, AC-071, AC-091, AC-113..AC-115, AC-333
 
 **REQ-01-380**
 Direct-source text-bearing blocks first materialized from ad hoc note artifacts, structured finding rows where `finding.kind='hypothesis'`, `task_request` records, `decision` records, `comm_log` artifacts, `handoff` artifacts, `status_review` artifacts, and `lesson` artifacts:
@@ -8342,14 +8343,14 @@ Raw `lesson` record text follows this same default. A separately materialized an
 
 Such source-derived content MUST NOT appear in `external_release` unless an analyst has explicitly curated it into a separate export-model block that independently satisfies the selected `content_class`, any required `support_refs[]`, and applicable redaction rules.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-059, AC-060, AC-061, AC-062, AC-071, AC-091, AC-113, AC-114, AC-115, AC-233, AC-333
+Verified by: AC-057, AC-059..AC-062, AC-071, AC-091, AC-113..AC-115, AC-333
 
 ### 10.4 Template packs and rendering contract
 
 **REQ-01-381**
 A reporting-capable implementation MUST treat report templates as versioned, integrity-checked local asset bundles or equivalent template packs.
 Profiles: snapshot_reporting
-Verified by: AC-058, AC-091, AC-233
+Verified by: AC-058, AC-091
 
 **REQ-01-382**
 Each template contract MUST declare, at minimum:
@@ -8365,12 +8366,12 @@ Each template contract MUST declare, at minimum:
 - deterministic ordering rules,
 - narrative slots that analysts MAY fill explicitly.
 Profiles: snapshot_reporting
-Verified by: AC-058, AC-091, AC-233
+Verified by: AC-058, AC-091
 
 **REQ-01-383**
 Template bundles SHOULD reuse the same integrity-verification and activation machinery as reference packs when that machinery is available. Template activation MUST remain independent of optional reference-pack presence.
 Profiles: snapshot_reporting
-Verified by: AC-058, AC-091, AC-233
+Verified by: AC-058, AC-091
 
 The current Snapshot and Reporting profile MUST provide the exact template contract `cartulary.report.default@4`. It MUST be resolved from a versioned local registry before release render admission, MUST declare the supported `output_kind` and `release_scope` vocabularies, MUST declare all export-model bindings and required fields consumed by the renderer, and MUST declare only local embedded assets. Selectors such as `latest` and `current` are invalid.
 
@@ -8394,14 +8395,14 @@ A template renderer MUST:
 - MUST NOT execute arbitrary user-supplied code,
 - fail closed if the template references an undeclared binding or a missing required field.
 Profiles: snapshot_reporting
-Verified by: AC-058, AC-091, AC-233
+Verified by: AC-058, AC-091
 
 ### 10.5 Redaction profiles and manifests
 
 **REQ-01-385**
 A reporting-capable implementation MUST apply redaction to the canonical export model rather than by mutating incident records.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 **REQ-01-386**
 Each versioned redaction profile MUST declare, at minimum:
@@ -8412,7 +8413,7 @@ Each versioned redaction profile MUST declare, at minimum:
 - per-`content_class` rules,
 - optional per-field overrides keyed by stable export-model path.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 For each canonical export-model field, block or section reached by redaction,
 rule selection MUST be deterministic:
@@ -8474,7 +8475,7 @@ Party source-record identities, never labels or asserted field partitions.
 **REQ-01-387**
 When recipient-specific reporting is implemented, a versioned redaction profile MUST also be able to declare zero or more allowed stable incident-local `disclosure_partition_refs[]`.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 The closed vocabulary for redaction actions is:
 
@@ -8510,34 +8511,34 @@ HTML, Vue, or executable role; renderer escaping remains mandatory.
 **REQ-01-388**
 Redaction MUST run after snapshot materialization and before template rendering.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 After redaction and before template rendering or publish eligibility, the implementation MUST run a redaction conformance pass. That pass MUST verify rule coverage, release-scope eligibility, disclosure-partition eligibility, redacted export-model validity, manifest completeness, and self-contained output packaging constraints. Any failure MUST produce `release_render_failed` with one stable reason code and MUST leave the affected release in a non-publishable state.
 
 **REQ-01-389**
 If a field or block eligible for the chosen `release_scope` appears in the canonical export model without an applicable redaction rule, rendering MUST fail closed.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 **REQ-01-390**
 When a field or block carries `disclosure_partition_refs[]` that are not allowed by the selected redaction profile, the renderer MUST apply the applicable redaction rule or fail closed. If a field or block contains mixed-partition content and no applicable rule can produce a conformant result, rendering MUST fail closed.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 **REQ-01-391**
 Disclosure partition metadata and redaction-profile selection MUST affect only snapshot-derived rendering and release. They MUST NOT affect live workbook queries, projections, or incident authorization.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 **REQ-01-392**
 Each rendered artifact MUST emit or persist a versioned redaction manifest using the current Reporting-owned byte form, keyed by stable export-model path and rule identifier. The manifest MUST include one decision for every canonical export-model field, block or section reached by redaction, including unchanged decisions. Reporting owns the versioned byte form and separates field decisions, container decisions, subtree suppression and consequential pruning. Derived views do not select another action for the same canonical content. Each decision MUST bind its stable export-model path, declared `content_class` (null for a classless section), selected action and rule, profile identity/version/digest, disclosure-partition handling and outcome. Reporting may bind common profile identity at the manifest envelope and the selected rule in its typed trace. The release record MUST bind at least the manifest digest; if the full manifest is exposed separately, that manifest MUST byte-for-byte match the digest-bound artifact used for output generation.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 **REQ-01-393**
 A render that changes `template_id`, `template_version`, `redaction_profile_id`, or `redaction_profile_version` relative to an earlier artifact candidate MUST create a distinct `pending_approval` candidate. It MUST NOT inherit approval or publication state from the earlier artifact.
 Profiles: snapshot_reporting
-Verified by: AC-057, AC-060, AC-113, AC-114, AC-115, AC-233
+Verified by: AC-057, AC-060, AC-113..AC-115
 
 ### 10.6 Output forms and generated-presentation boundary
 
@@ -8556,7 +8557,7 @@ Markdown reports, HTML reports, and operator-facing reenactment outputs such as 
 
 Release-create request schemas and durable release-resource schemas MUST encode `output_kind` as this same closed vocabulary rather than as an open string.
 Profiles: snapshot_reporting
-Verified by: AC-031, AC-061, AC-062, AC-233
+Verified by: AC-031, AC-061..AC-062
 
 Generated presentations MAY:
 
@@ -8575,26 +8576,26 @@ Generated presentations MUST NOT:
 - rewrite unreviewed working material into releasable claims,
 - present a reenactment as externally releasable observed operator activity unless the represented steps are themselves explicit evidence.
 Profiles: snapshot_reporting
-Verified by: AC-031, AC-061, AC-062, AC-233
+Verified by: AC-031, AC-061..AC-062
 
 `mermaid` and `slidev` outputs MAY be `external_release` only when every rendered block satisfies the selected `release_scope`.
 
 **REQ-01-396**
 If a future adopted profile introduces `reenactment` outputs, those outputs MUST be marked `generated_presentation=true`, MUST preserve the source-evidence versus generated-presentation distinction, and MUST NOT be externally releasable unless a later security profile explicitly admits that publication boundary.
 Profiles: snapshot_reporting
-Verified by: AC-031, AC-061, AC-062, AC-233
+Verified by: AC-031, AC-061..AC-062
 
 **REQ-01-397**
 If such outputs are generated, the implementation MUST preserve the distinction between source evidence and generated presentation material.
 Profiles: snapshot_reporting
-Verified by: AC-031, AC-061, AC-062, AC-233
+Verified by: AC-031, AC-061..AC-062
 
 ### 10.7 Self-contained outputs
 
 **REQ-01-398**
 Generated report and presentation artifacts MUST be self-contained. They MUST NOT require remote JavaScript, CSS, fonts, or runtime media assets at render time.
 Profiles: snapshot_reporting
-Verified by: AC-031, AC-233
+Verified by: AC-031
 
 The renderer MUST validate emitted artifact bytes before persistence or publish eligibility and MUST fail closed if those bytes contain fetch-capable remote asset references that would require remote JavaScript, CSS, fonts, media, or runtime assets.
 
@@ -8607,7 +8608,7 @@ Reporting redaction MUST NOT claim to sanitize arbitrary binary or opaque source
 **REQ-01-399**
 The **Reference Pack Extension Profile** is optional for base conformance. If implemented, it MUST satisfy this section and the corresponding criteria in Core 04.
 Profiles: reference_pack
-Verified by: AC-033, AC-034, AC-035, AC-234
+Verified by: AC-033..AC-035
 
 ### 11.2 Minimum disconnected bundle
 
@@ -8618,12 +8619,12 @@ Every Base Profile deployment, including connected deployments and deployments t
 - `type_registry.evidence`
 - `type_registry.indicator`
 Profiles: reference_pack
-Verified by: AC-092, AC-234
+Verified by: AC-092
 
 **REQ-01-401**
 These three packs define the minimum disconnected bundle because base-profile host, evidence, and indicator semantics MUST come from versioned registries rather than hard-coded UI labels or workbook headers.
 Profiles: reference_pack
-Verified by: AC-092, AC-234
+Verified by: AC-092
 
 **REQ-01-402**
 The smallest supported disconnected bundle MUST NOT require or preinstall framework overlay packs. Current-profile framework add-on pack keys are:
@@ -8632,7 +8633,7 @@ The smallest supported disconnected bundle MUST NOT require or preinstall framew
 - `framework.d3fend`
 - `framework.veris`
 Profiles: reference_pack
-Verified by: AC-092, AC-234
+Verified by: AC-092
 
 **REQ-01-403**
 The smallest supported disconnected bundle MUST NOT require or preinstall enrichment packs. Current-profile enrichment add-on pack keys are exactly:
@@ -8648,22 +8649,22 @@ The smallest supported disconnected bundle MUST NOT require or preinstall enrich
 - `enrichment.hijacklibs`
 - `enrichment.windows_sids`
 Profiles: reference_pack
-Verified by: AC-092, AC-234
+Verified by: AC-092
 
 **REQ-01-404**
 The current pack-key and content-profile registries are closed to the sixteen families listed by the Reference Pack NLSpec. Other keys require a later adopted contract; current admission MUST reject them.
 Profiles: reference_pack
-Verified by: AC-092, AC-234
+Verified by: AC-092
 
 **REQ-01-405**
 If the Snapshot and Reporting Extension Profile is implemented, template bundles MUST remain separately installable. They MUST NOT count toward the minimum disconnected reference-pack bundle.
 Profiles: reference_pack
-Verified by: AC-092, AC-234
+Verified by: AC-092
 
 **REQ-01-406**
 Separately distributed `view_contract` packs are outside the current Reference Pack contract and MUST NOT be accepted through its import or consumer interfaces. View Contracts remain owned by their existing application-release boundary.
 Profiles: reference_pack
-Verified by: AC-092, AC-234
+Verified by: AC-092
 
 Optional packs are separately supplied and explicitly activated. On restart, a claimed deployment preserves compatible imported replacements; an unclaimed deployment selects the current-release Base registries and retains imported versions inactive. Prior built-ins remain retained for historical pins. No optional dataset is implicitly distributed or activated by Base reconciliation.
 
@@ -8672,7 +8673,7 @@ Optional packs are separately supplied and explicitly activated. On restart, a c
 **REQ-01-407**
 In a flyaway or disconnected deployment, reference-pack update MUST use an offline bundle import flow. The running application MUST NOT perform a live internet fetch as part of pack verification or activation.
 Profiles: reference_pack
-Verified by: AC-033, AC-093, AC-094, AC-096, AC-234
+Verified by: AC-033, AC-093..AC-094, AC-096
 
 **REQ-01-408**
 The import and update flow MUST satisfy all of the following:
@@ -8683,7 +8684,7 @@ The import and update flow MUST satisfy all of the following:
 4. on successful verification, the system retains immutable logical content and a successful verification envelope, sets health to `verified_available`, and preserves independent administrative disablement and existing activation,
 5. activation requires an explicit operator action that switches the active version pointer for the target `pack_key`.
 Profiles: reference_pack
-Verified by: AC-033, AC-093, AC-094, AC-096, AC-234
+Verified by: AC-033, AC-093..AC-094, AC-096
 
 #### 11.3.1 Linked reference-pack lifecycle machines
 
@@ -8692,7 +8693,7 @@ For each reference-pack version, Cartulary retains immutable logical content, in
 **REQ-01-409**
 These machines are linked but separate. Successful verification does not by itself activate a version, and activation MUST NOT bypass verification.
 Profiles: reference_pack
-Verified by: AC-033, AC-035, AC-093, AC-094, AC-095, AC-096, AC-234
+Verified by: AC-033, AC-035, AC-093..AC-096, AC-271
 
 Health is exactly `staged`, `verified_available`, `failed`, or `missing`. The public condition is `disabled` only when health is `verified_available` and administrative disablement is true; otherwise it equals health. `active` is an independent Boolean and requires healthy, enabled, nonremoved content in the current set. Success-only fields on a never-successful candidate are explicitly null.
 
@@ -8701,22 +8702,22 @@ Initial import success establishes a successful envelope; content rejection or e
 **REQ-01-410**
 A `failed` or `missing` version MUST NOT become active without successful verification and explicit activation. Verification alone MUST NOT clear administrative disablement. A disabled, failed, missing, or removed version MUST NOT remain in the effective current set. A healthy disabled version may be explicitly activated after the ordinary activation checks pass.
 Profiles: reference_pack
-Verified by: AC-033, AC-035, AC-093, AC-094, AC-095, AC-096, AC-234
+Verified by: AC-033, AC-035, AC-093..AC-096, AC-271
 
 **REQ-01-411**
 At most one version of a given `pack_key` MUST be active at a time.
 Profiles: reference_pack
-Verified by: AC-033, AC-035, AC-093, AC-094, AC-095, AC-096, AC-234
+Verified by: AC-033, AC-035, AC-093..AC-096, AC-271
 
 **REQ-01-412**
 The implementation MUST retain the previously active version for each `pack_key` until an explicit administrative removal occurs, so operator rollback does not require incident-data changes.
 Profiles: reference_pack
-Verified by: AC-033, AC-035, AC-093, AC-094, AC-095, AC-096, AC-234
+Verified by: AC-033, AC-035, AC-093..AC-096, AC-271
 
 **REQ-01-413**
 Reference-pack import, verification, and refresh MUST execute as background jobs rather than as blocking grid actions.
 Profiles: reference_pack
-Verified by: AC-033, AC-035, AC-093, AC-094, AC-095, AC-096, AC-234
+Verified by: AC-033, AC-035, AC-093..AC-096, AC-271
 
 ### 11.4 Verification and attestation
 
@@ -8734,44 +8735,44 @@ Before a reference pack enters durable condition `verified_available` or becomes
 - safe-path validation for archive members before extraction,
 - a content allowlist that rejects executable active content at import time.
 Profiles: reference_pack
-Verified by: AC-035, AC-094, AC-095, AC-234
+Verified by: AC-035, AC-094..AC-095, AC-271
 
 **REQ-01-415**
 Pack import or activation MUST fail closed on checksum mismatch, signature mismatch, missing required integrity metadata, contract incompatibility, incomplete download or copy, path-traversal attempt, or disallowed content.
 Profiles: reference_pack
-Verified by: AC-035, AC-094, AC-095, AC-234
+Verified by: AC-035, AC-094..AC-095, AC-271
 
 **REQ-01-416**
 Initial import rejection MUST publish no usable content or trust advancement. Failed renewal MUST preserve established state. Reverify or refresh that proves established content invalid MUST atomically publish its health verdict and fallback/dependency consequences; mixed refresh publishes the complete cohort and terminates its Job as failed. Operational aborts publish no partial semantic delta. Incompatible root proposals abort the entire refresh without member outcomes. These operation-specific rules replace a blanket failure-preserves-activation rule.
 Profiles: reference_pack
-Verified by: AC-035, AC-094, AC-095, AC-234
+Verified by: AC-035, AC-094..AC-095, AC-271
 
 **REQ-01-417**
 The implementation MUST record incident-external, append-only attestations using the closed `cartulary.reference_pack_attestation.v1` contract and event vocabulary in Reference Pack RP-REQ-249 through RP-REQ-252. Attribution and event publication MUST be idempotent by operation identity. Historical set provenance MUST retain its first-success envelope; current administrative verification MUST NOT rewrite it. User reasons, change tickets, payload values, and storage paths MUST NOT enter attestations or administrative audit projections.
 Profiles: reference_pack
-Verified by: AC-035, AC-094, AC-095, AC-234
+Verified by: AC-035, AC-094..AC-095, AC-271
 
 **REQ-01-418**
 Attestation metadata MUST remain queryable from structured metadata without unpacking bundle contents or consulting incident data.
 Profiles: reference_pack
-Verified by: AC-035, AC-094, AC-095, AC-234
+Verified by: AC-035, AC-094..AC-095, AC-271
 
 ### 11.4.1 Activation safety and observability
 
 **REQ-01-419**
 Activation MUST read only healthy retained content with a successful envelope, perform freshness and compatibility checks, and emit the ordinary or rollback activation attestation required by Reference Pack RP-REQ-087. Explicit activation may re-enable a healthy disabled version.
 Profiles: reference_pack
-Verified by: AC-034, AC-035, AC-095, AC-234
+Verified by: AC-034..AC-035, AC-095, AC-271
 
 **REQ-01-420**
 If an active version is disabled, fails a later integrity or compatibility check, or becomes missing, the implementation MUST atomically publish the resulting effective set, required Base fallback, dependency invalidations, and attestations before any pack-dependent operation can continue to treat that version as active. If no healthy selected version or current-release Base fallback can satisfy a required registry, definitive invalidation MUST instead clear the current selection, advance its revision, retain the loss and its null-result-set attestation, and make the deployment not ready. It MUST preserve historical sets. New current-set captures fail with `pack_unavailable`, and administrative operations reject `required_registry_gap` after prior request and eligibility checks until recovery and Base reconciliation restore a complete selection. An administrative disablement that would create this gap MUST be rejected without state mutation. Exact historical reads MUST fail explicitly if their retained content is unavailable; they MUST NOT substitute the new effective version.
 Profiles: reference_pack
-Verified by: AC-034, AC-035, AC-095, AC-234
+Verified by: AC-034..AC-035, AC-095, AC-271
 
 **REQ-01-421**
 Pack lifecycle state MUST be observable from structured metadata alone. At minimum, an operator and a CI conformance test MUST be able to determine the current pack-version condition, the active-version pointer, the previous active version, the last verification result, and the last import or activation attestation without unpacking bundle contents.
 Profiles: reference_pack
-Verified by: AC-034, AC-035, AC-095, AC-234
+Verified by: AC-034..AC-035, AC-095, AC-271
 
 ### 11.5 Degradation behavior
 
@@ -8783,7 +8784,7 @@ If optional reference packs are absent, disabled, failed, or missing, Cartulary 
 - evidence attachment,
 - core editing.
 Profiles: reference_pack
-Verified by: AC-034, AC-234
+Verified by: AC-034
 
 Only the affected overlay labels, enrichment semantics, non-canonical analytical widgets, or snapshot/report derivations MAY degrade. This clause does not authorize additional workbook `view_schema` surfaces in the current profile.
 
@@ -9244,7 +9245,7 @@ Recovery owns restore orchestration. Projection modules own projection rebuild i
 
 The recovery layer MUST call projection rebuild behavior through a recovery-owned adapter or facade contract. The initial implementation MAY delegate to the existing projection rebuild function to preserve behavior.
 Profiles: base
-Verified by: AC-472
+Verified by: AC-472, AC-539
 
 **REQ-01-625**
 The restore projection rebuild adapter contract is `RestoreProjectionRebuilder`. Its input object is `restore_projection_rebuild_request_v1` with exactly these semantic members:
@@ -9266,7 +9267,7 @@ Its output object is `restore_projection_rebuild_result_v1` with exactly these s
 
 Provider-level result status values are exactly `succeeded`, `skipped_nonparticipating`, and `failed`. If no projection providers are active, restore MAY complete projection readiness as `not_applicable`. If an active provider lacks rebuild support, restore MUST fail closed unless Core explicitly marks that provider `nonparticipating`. Partial rebuild failure MUST leave restore readiness `incomplete` or `degraded`. Retried rebuilds MUST be idempotent for the same restored source state and scope. Existing projection data before rebuild MUST be replaced or reconciled deterministically and MUST NOT be merged with stale derived state silently. If recovery has no valid restored source-state reference, rebuild MUST fail before touching projection state.
 Profiles: base
-Verified by: AC-472
+Verified by: AC-472, AC-539
 
 **REQ-01-625A**
 Core 01's `RestoreProjectionRebuilder`,
@@ -9304,7 +9305,7 @@ and reconstruction, under ordinary Core Jobs recovery and Reporting validation. 
 Core 04 fatal-integrity shutdown. Unrelated admitted non-graph operations
 remain available. This later result does not rewrite Recovery completion.
 Profiles: base
-Verified by: AC-472
+Verified by: AC-472, AC-539
 
 **REQ-01-576**
 If the selected `backup_set` is missing a required Postgres artifact, required object-store artifact, or required checksum or integrity proof for the deployment's chosen backup mechanism, restore MUST fail before the environment is exposed as ready.
@@ -9667,7 +9668,7 @@ to select a reason code. No endpoint, host, bucket, key, storage reference,
 credential, raw DSN, path, constraint, payload, or upstream error string may
 appear in stdout or stderr.
 Profiles: base
-Verified by: AC-536
+Verified by: AC-536, AC-599
 
 ### 12.3 Incident portability
 
@@ -9678,12 +9679,12 @@ Whole-incident export/import beyond operational backup and restore belongs to th
 **REQ-01-425**
 If the implementation claims that profile, it MUST support full-fidelity administrative round-trip transfer of authoritative incident source state between trusted Cartulary deployments without depending on workbook-label semantics, live remote fetches, or deployment-local authentication configuration.
 Profiles: incident_portability
-Verified by: AC-164, AC-165, AC-166, AC-167, AC-168, AC-169, AC-236
+Verified by: AC-164..AC-169, AC-488
 
 **REQ-01-426**
 Import into an existing incident, incident cloning with identifier remapping, and partial bundle merge semantics are out of scope for this profile. A conformant import MUST preserve the exported `incident_id`, `record_id`, `row_version`, change-set identifiers, and blob hashes.
 Profiles: incident_portability
-Verified by: AC-164, AC-165, AC-166, AC-167, AC-168, AC-169, AC-236
+Verified by: AC-164..AC-169, AC-488
 
 **REQ-01-564**
 A portability bundle MUST preserve enough authoritative history substrate for the importing deployment to materialize conformant `GET /api/v1/records/{record_id}/history` results and conformant rollback behavior for imported records. Exact byte preservation of opaque `history_entry_ref` values is not part of the portability contract. The importing deployment MAY reissue `history_entry_ref` values, but once issued there they MUST be stable for the retained-history lifetime of the imported record in that deployment.
@@ -9701,7 +9702,7 @@ currentness checks. New inverse history records the actual destination mutation;
 immutable creation attribution and retirement of changed action attribution
 remain governed by REQ-01-444. An inverse MUST NOT reinstate a retired override.
 Profiles: incident_portability
-Verified by: AC-236, AC-386
+Verified by: AC-386
 
 **REQ-01-663**
 For every current Timeline mutation whose persisted pre-change or post-change
@@ -9725,7 +9726,7 @@ Verified by: AC-550
 **REQ-01-427**
 The canonical portability artifact MUST be a logical bundle layout. A `.zip` or `.tar` wrapper MAY be used for transport, but the normative contract is the root directory structure and file contents after extraction.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-169, AC-236
+Verified by: AC-164, AC-166, AC-169
 
 **REQ-01-428**
 The logical bundle root MUST contain `manifest.json`,
@@ -9735,8 +9736,7 @@ The logical bundle root MUST contain `manifest.json`,
 under `sources/sha256/<sha256-lower-hex>` required by REQ-01-685, and only the optional signature and admitted
 `ext/**` members defined by this Core and claimed extension participants.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-169, AC-236, AC-487, AC-490, AC-496,
- AC-507
+Verified by: AC-164, AC-166, AC-169, AC-487, AC-490, AC-496, AC-507
 
 Available and quarantined finalized Evidence blobs MUST both retain their exact
 bytes in the full bundle. Quarantine withholds ordinary access; it does not
@@ -9754,12 +9754,12 @@ be interpreted as an empty family.
 **REQ-01-429**
 Bundle member paths MUST use relative forward-slash separators. The logical bundle and any outer archive wrapper MUST reject absolute paths, `.` or `..` segments, symlinks, hard links, device nodes, and other member types outside regular files and directories. Directory members in an outer archive wrapper are structural only: they MUST be path-validated and counted against archive member limits, but they MUST NOT satisfy required logical files, appear in the checksum inventory, contribute extracted file bytes, or be materialized as logical bundle files.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-169, AC-236
+Verified by: AC-164, AC-166, AC-169, AC-487, AC-490
 
 **REQ-01-430**
 Each blob stored under `blobs/sha256/<sha256-lower-hex>` MUST contain the exact raw bytes whose SHA-256 digest matches the lowercase hex path suffix.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-169, AC-236
+Verified by: AC-164, AC-166, AC-169, AC-487, AC-490
 
 #### 12.3.2 Authoritative-state boundary
 
@@ -9775,7 +9775,7 @@ normalized or accepted as a compatibility field. Evidence alone derives fresh
 destination keys under REQ-01-686. Re-export MUST omit those destination keys
 while preserving source metadata, historical actor attribution and exact bytes.
 Profiles: incident_portability
-Verified by: AC-164, AC-167, AC-236
+Verified by: AC-164, AC-167, AC-487
 
 **REQ-01-432**
 A portability bundle MUST NOT include:
@@ -9788,7 +9788,7 @@ A portability bundle MUST NOT include:
 - login-capable local user accounts, deployment-admin flags, auth-binding state, password hashes, MFA secrets, external provider configuration, or object-store credentials,
 - incident memberships, current permissions, deployment-local administrative audit history including deployment and incident-membership administrative audit events, or other deployment-local authorization state.
 Profiles: incident_portability
-Verified by: AC-164, AC-167, AC-236, AC-440
+Verified by: AC-164, AC-167, AC-440, AC-487
 
 Reference-pack attestation metadata remains incident-external state. When the Incident Portability Extension Profile embeds reference-pack payloads, the bundle MAY include only the optional embedded-pack payloads and their bundle-local descriptors, not deployment-global activation or attestation history.
 
@@ -9797,7 +9797,7 @@ Reference-pack attestation metadata remains incident-external state. When the In
 **REQ-01-433**
 `manifest.json` MUST be the canonical bundle manifest and MUST include, at minimum:
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-236, AC-487, AC-490
+Verified by: AC-164, AC-166, AC-487, AC-490
 
 ```json
 {
@@ -9823,34 +9823,34 @@ Verified by: AC-164, AC-166, AC-236, AC-487, AC-490
 **REQ-01-434**
 `manifest.json` MUST describe one immutable export boundary. `source_change_set_high_watermark` MUST identify the frozen source boundary used to build the bundle and MUST use the exact `cartulary.source_boundary.v1:<sha256>` token form. `history_mode` and `blob_mode` MUST each equal `full` for this profile.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-236
+Verified by: AC-164, AC-166, AC-487, AC-490
 
 **REQ-01-435**
 `manifest.json.files[]` MUST enumerate every regular file in the logical bundle except `manifest.json`, `integrity/checksums.sha256`, and `integrity/signature.ed25519`, sorted lexicographically by `path`. `required=true` MUST identify the files required to reconstruct the core incident state. `required=false` MAY be used only for optional embedded sections. Each entry MUST use `path`, `sha256`, `size_bytes`, and `required`; `sha256` MUST be serialized as `sha256:<lowercase-hex-sha256>`, and `size_bytes` MUST be the exact non-negative byte count of that member.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-236
+Verified by: AC-164, AC-166, AC-487, AC-490
 
 **REQ-01-436**
 `integrity/checksums.sha256` MUST list one lowercase SHA-256 and relative path per line for every file listed in `manifest.json.files[]`, sorted lexicographically by path, using the exact file bytes carried in the bundle.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-236
+Verified by: AC-164, AC-166, AC-487, AC-490
 
 **REQ-01-437**
 If `integrity/signature.ed25519` is present, `manifest.json.signing_key_id` MUST also be present. The signature MUST cover the exact bytes of `integrity/checksums.sha256`. If a deployment supports signature verification for portability bundles, signature failure MUST reject the bundle before any structured data becomes visible.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-236
+Verified by: AC-164, AC-166, AC-487, AC-490
 
 **REQ-01-438**
 `required_capabilities[]` MUST be present in the manifest and MUST equal `[]`. Any nonempty value is unsupported in extension contract major `1` and import MUST fail before participant invocation with `extension_capability_not_supported`. Optional embedded sections are governed by their explicit owner/version rules and MUST NOT be activated through capability tokens.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-236
+Verified by: AC-164, AC-166, AC-487, AC-490
 
 #### 12.3.4 Structured formats and deterministic serialization
 
 **REQ-01-439**
 The portability bundle MUST use JSON for singleton files and NDJSON for multi-row files. CSV, XLSX, or other workbook-shaped exports MAY exist elsewhere. They MUST NOT be the authoritative whole-incident portability format.
 Profiles: incident_portability
-Verified by: AC-164, AC-165, AC-236
+Verified by: AC-164..AC-165, AC-487
 
 **REQ-01-440**
 All structured files in the bundle MUST use:
@@ -9862,7 +9862,7 @@ All structured files in the bundle MUST use:
 - exactly one JSON object per NDJSON line,
 - deterministic file-level row ordering.
 Profiles: incident_portability
-Verified by: AC-164, AC-165, AC-236
+Verified by: AC-164..AC-165, AC-487
 
 **REQ-01-441**
 NDJSON files whose rows have a stable single-column identity MUST sort ascending
@@ -9874,12 +9874,12 @@ source_identity_sha256)`. Files with integer identities such as
 `record_revisions.ndjson` MUST sort ascending by that integer identity. All
 other composite identities and their order are closed by §12.3.7.
 Profiles: incident_portability
-Verified by: AC-164, AC-165, AC-236, AC-487, AC-503
+Verified by: AC-164..AC-165, AC-487, AC-503
 
 **REQ-01-442**
 The canonical JSON serialization for singleton JSON files and per-line NDJSON objects MUST be stable enough that exporting the same incident state twice without intervening mutations produces byte-identical structured files and identical `integrity/checksums.sha256`.
 Profiles: incident_portability
-Verified by: AC-164, AC-165, AC-236
+Verified by: AC-164..AC-165, AC-487, AC-503
 
 #### 12.3.5 Portable actors and optional embedded sections
 
@@ -9904,7 +9904,7 @@ invariant. Unknown or differently cased members fail `actors.inert`.
 member; no alias or legacy row reader is admitted. These failures occur before
 actor persistence and expose no descriptor values in diagnostics.
 Profiles: incident_portability
-Verified by: AC-167, AC-168, AC-236
+Verified by: AC-167..AC-168, AC-499
 
 **REQ-01-444**
 Import MUST materialize every actor referenced by imported history as either:
@@ -9926,26 +9926,26 @@ boundary when their field inventories are explicit and scoped to the same row
 and incident. Import insertion and deployment restore MUST preserve admitted
 historical attribution without manufacturing a native mutation.
 Profiles: incident_portability
-Verified by: AC-167, AC-168, AC-236
+Verified by: AC-167..AC-168, AC-499
 
 **REQ-01-445**
 `reference_pack_refs.json` MUST list the reference-pack keys and versions referenced by imported saved views, overlays, or optional embedded sections. Missing optional referenced packs MUST degrade only the affected overlays or saved views. They MUST NOT block import of the core incident state. An explicitly required member follows the Reference Pack owner's exact resolution and rejection rules.
 
 Incident Portability MUST retain the exact admitted source reference catalog, including unavailable optional tuples, through the Reference Data retention interface in its final import transaction. Re-export preserves those references. Reusable local members receive destination-envelope pins without changing activation or administrative disablement; source metadata never supplies destination trust or replaces local provenance. A same-key/version digest collision is an identity failure, not optional absence. Reference Data owns revision guards, set and individual-version retention, and recovery linkage; Incident Portability MUST NOT inspect Reference Data tables or storage files. Required-artifact resolution and embedded-byte verification remain subject to the Reference Pack owner contract. Fresh embedded verification uses one Reference Data execution scope under the parent import Job. Its frozen cohort, verification-start instant, elapsed budget and cancellation observation remain effective through all remaining source preparation and the common finalizer. Reference Pack success, optional candidate verdicts, compatible trust updates, exact local pins and incident publication commit together. A required-member content rejection publishes only attributable rejection evidence with the failed parent Job; successful siblings, trust proposals, pins, catalogs and the incident remain unpublished. An operational abort publishes no content-verdict or successful semantic delta. Proven commit wins over a later cancellation or deadline; proven absence uses the adopted Extensions deadline policy. The parent Job exposes registered `reference_pack_operation_rejected` reasons and `reference_pack_verification_failed/verification_timeout` without rewriting them as source-content rejection.
 Profiles: incident_portability
-Verified by: AC-167, AC-168, AC-236
+Verified by: AC-167..AC-168
 
 **REQ-01-446**
 If `reference_pack_mode='embedded'`, pack payloads MAY be embedded under `ext/reference_packs/**`. The recognized format uses Reference Data's closed `reference_pack_content.v1` inventory at `ext/reference_packs/content.json`, deterministic container paths, and exact `(pack_set_id, pack_key)` requirements. This control manifest may be present in references-only mode without an optional-payload section token, so re-export cannot erase retained requirements. A missing optional container may degrade its references; an unresolved explicitly required member fails the `reference_pack_refs.degradation_bounded` invariant. Neither a capability token nor a source signature grants destination trust. If `optional_sections` contains `snapshots`, Reporting supplies immutable snapshot descriptors and rendered artifacts under `ext/snapshots/**` using Reporting REQ-RPT-046pa and its closed `cartulary.reporting_portable_artifacts.v3` catalog with immutable source captures. A wholly absent optional section does not block core import. A present recognized section must satisfy its closed schema and exact inventory; malformed, unsupported-version or contradictory content fails before incident publication. Imported artifacts remain historical source evidence and never manufacture native reporting Jobs, approvals, destination trust or activation. Sensitive reveal maps are private Reporting adjuncts outside the shareable bundle and portability inventories; retired omission-based catalogs are not admitted. Capability tokens MUST NOT alter these rules.
 Profiles: incident_portability
-Verified by: AC-167, AC-168, AC-236
+Verified by: AC-167..AC-168
 
 #### 12.3.6 Export and import execution semantics
 
 **REQ-01-447**
 Whole-incident export and import MUST execute as background jobs rather than as blocking grid actions.
 Profiles: incident_portability
-Verified by: AC-165, AC-166, AC-167, AC-169, AC-236
+Verified by: AC-165..AC-167, AC-169
 
 **REQ-01-448**
 A conformant import MUST execute the single deterministic coordinator algorithm
@@ -9956,8 +9956,7 @@ bytes or opening the final transaction; and make incident state, final object
 references, projections, initial administration, audit, and terminal success
 visible only through that transaction's one proven commit.
 Profiles: incident_portability
-Verified by: AC-165, AC-166, AC-167, AC-169, AC-236, AC-327, AC-328,
- AC-332, AC-442, AC-488, AC-500
+Verified by: AC-165..AC-167, AC-169, AC-327..AC-328, AC-332, AC-442, AC-488, AC-500
 
 The admitted bundle input remains retained while its Job can execute or recover. Returning from a handler, losing its execution lease, process shutdown, cancellation request, or uncertain finalization is not permission to delete it. Cleanup requires an authoritative terminal Job outcome and MUST retain the input on observation failure or indeterminate mutation. Proven terminal completion may clean up the input even if the handler context was subsequently canceled.
 
@@ -9990,8 +9989,7 @@ Import MUST fail closed on any of the following:
 - submitter missing, inactive, or no longer holding `deployment_admin` immediately before final publication,
 - any import path that would require a live remote fetch to complete.
 Profiles: incident_portability
-Verified by: AC-165, AC-166, AC-167, AC-169, AC-236, AC-327, AC-328,
- AC-332, AC-442, AC-490, AC-496, AC-497, AC-498, AC-502, AC-507
+Verified by: AC-165..AC-167, AC-169, AC-327..AC-328, AC-332, AC-442, AC-488, AC-490, AC-496..AC-498, AC-500, AC-502, AC-507
 
 **REQ-01-450**
 If import fails or is cancelled before a proven final commit, the target
@@ -10000,8 +9998,7 @@ Staged bytes MAY be retained only in a non-visible owner-admitted quarantine or
 temporary-work area and cleanup MUST be retry-safe without deleting committed
 final objects.
 Profiles: incident_portability
-Verified by: AC-165, AC-166, AC-167, AC-169, AC-236, AC-442, AC-495,
- AC-500
+Verified by: AC-165..AC-167, AC-169, AC-442, AC-488, AC-495, AC-500
 
 **REQ-01-609**
 At incident-bundle import-job admission, the server MUST persist the authenticated submitting internal `user_id` as `import_submitted_by_user_id`. That identity is server-derived. `POST /api/v1/incident-bundles/import` metadata MUST NOT accept `import_submitted_by_user_id`, initial-admin selectors, membership objects, provider subjects, email hints, or any equivalent caller-supplied initial-access member.
@@ -10025,7 +10022,7 @@ If the submitter no longer exists, is inactive, or no longer holds `deployment_a
 
 Exact replay of an already successful import MUST return the original job or result and MUST NOT create another membership, workbook-preference object, administrative audit event, or visible incident.
 Profiles: incident_portability
-Verified by: AC-442, AC-500, AC-502
+Verified by: AC-442, AC-488, AC-500, AC-502
 
 #### 12.3.7 Normative Incident Portability registries and coordination contract
 
@@ -10093,7 +10090,7 @@ as evidence, not acceptance paths. The coordinated cutover MUST reject retained 
 Optional extensibility MUST use an owner-admitted `ext/**` path and MUST NOT add
 an implicit core-file fallback.
 Profiles: incident_portability
-Verified by: AC-487, AC-489, AC-490, AC-496, AC-506
+Verified by: AC-487, AC-489..AC-490, AC-496, AC-506..AC-507, AC-563
 
 **REQ-01-636**
 The version `8` Timeline row contracts are the following closed shapes.
@@ -10122,7 +10119,7 @@ registry. Future bundle versions require a later owner revision and an atomic
 catalog/runtime addition; generic version-aware interfaces alone do not admit
 another version.
 Profiles: incident_portability
-Verified by: AC-487, AC-488, AC-489, AC-491, AC-503, AC-506
+Verified by: AC-487..AC-489, AC-491, AC-503, AC-506, AC-563
 
 **REQ-01-697**
 A version-8 Timeline time-profile member MUST contain zero or one durable row
@@ -10277,7 +10274,7 @@ and exact source state MUST be rechecked before publication; a failure after
 earlier owner writes requires caller transaction rollback. No schema migration
 or historical identity rewrite is required by this contract.
 Profiles: incident_portability, base, import
-Verified by: AC-003, AC-065, AC-231, AC-232, AC-487, AC-489, AC-496, AC-503
+Verified by: AC-003, AC-065, AC-487, AC-489, AC-496, AC-503
 
 **REQ-01-637**
 A claimed Incident Portability profile requires one non-nil configured Jobs
@@ -10300,7 +10297,7 @@ dependencies MUST NOT be represented as optional functional options, and a
 second constructor, forwarding wrapper, or mutable replacement path is
 forbidden.
 Profiles: incident_portability
-Verified by: AC-492, AC-493
+Verified by: AC-492..AC-493, AC-563
 
 **REQ-01-638**
 The Incident Bundle handler MUST be registered before recovery. Recovery MUST
@@ -10316,7 +10313,7 @@ or terminal transition MUST recover exactly one terminal result without
 duplicating an incident, export descriptor, publication record, membership,
 audit event, or terminal job result.
 Profiles: incident_portability
-Verified by: AC-494, AC-495
+Verified by: AC-494..AC-495, AC-563
 
 **REQ-01-639**
 Application composition MUST assemble one closed deterministic catalog of typed
@@ -10360,7 +10357,7 @@ coordinator MUST NOT construct SQL, relation names, casts, or conflict policies
 from it. Generic `ON CONFLICT DO NOTHING` import is forbidden. Duplicate stable
 identities and affected-row mismatches are semantic failures.
 Profiles: incident_portability
-Verified by: AC-496, AC-498, AC-501, AC-503
+Verified by: AC-496, AC-498, AC-501, AC-503, AC-508, AC-525, AC-530, AC-533, AC-559, AC-563, AC-566
 
 **REQ-01-640**
 The current contract-major-`3` source catalog and closed invariant IDs are:
@@ -10426,6 +10423,8 @@ observed-digest identity remains `blob_hash_mismatch`. These checks precede
 visible staging. The staging owner MUST still independently verify actual read
 bytes and the sealed size/digest before publication; metadata agreement alone
 does not establish byte integrity.
+Profiles: incident_portability
+Verified by: AC-488..AC-489, AC-491, AC-496..AC-499, AC-507..AC-508, AC-525, AC-527, AC-530, AC-533, AC-559, AC-563, AC-566
 
 **REQ-01-694**
 For Incident Bundle version `8`, `data/evidence_records.ndjson` MUST contain
@@ -11427,8 +11426,7 @@ The complete closed source-family identifier vocabulary is `incident`,
 `tasks_decisions`, `evidence`, `assessments`, `links_tags`, `revisions`,
 `saved_views`, `actors`, `reference_pack_refs`, and `extension_payload`.
 Profiles: incident_portability
-Verified by: AC-488, AC-489, AC-491, AC-496, AC-497, AC-498, AC-499,
- AC-507, AC-508, AC-525, AC-527
+Verified by: AC-488..AC-489, AC-491, AC-496..AC-499, AC-507..AC-508, AC-525, AC-527
 
 **REQ-01-651**
 For source contract major `3`, every nonblank row in
@@ -11561,7 +11559,7 @@ in the catalog's recorded order published from its own preparation, so a
 cross-family consistency check is proven before step 6 rather than by reading
 another family's rows inside the final transaction.
 Profiles: incident_portability
-Verified by: AC-488, AC-495, AC-500, AC-503, AC-527
+Verified by: AC-488, AC-495, AC-500, AC-503, AC-525, AC-527, AC-530, AC-533, AC-559, AC-563, AC-566
 
 **REQ-01-642**
 Bundle content MUST NOT grant authorization. Import submission, final
@@ -11604,7 +11602,7 @@ evidence or extension bytes, SQL text, relation names, credentials, provider
 subjects, object keys, staging identifiers, host-absolute paths, or
 cryptographic key material.
 Profiles: incident_portability
-Verified by: AC-490, AC-499, AC-502, AC-503, AC-507, AC-525
+Verified by: AC-490, AC-497, AC-499, AC-502..AC-503, AC-507..AC-508, AC-525, AC-527, AC-530, AC-533, AC-559, AC-563, AC-566
 
 **REQ-01-643**
 The adopted compatibility state, closed source catalog, and
@@ -11624,7 +11622,7 @@ projections MUST equal their authored inputs, carry generator provenance where
 the generated format requires it, and satisfy the generated-artifact policy;
 generated files and dependency lockfiles MUST NOT be hand-edited.
 Profiles: incident_portability
-Verified by: AC-504, AC-505
+Verified by: AC-504..AC-506, AC-563
 
 **REQ-01-670**
 For admitted Incident Bundle version `8`, source family `parties`, and
@@ -11715,7 +11713,7 @@ custom-schema definition, a new `sheet_ref` variant, permission or membership
 state, workbook preferences, arbitrary columns, grid-vendor state, or
 session-local UI state.
 Profiles: incident_portability
-Verified by: AC-508
+Verified by: AC-508, AC-563
 
 **REQ-01-645**
 `data/saved_views.ndjson` MUST be present exactly once for admitted bundle
@@ -11756,7 +11754,7 @@ only their admitted dependent overlays and MUST NOT change or skip a saved-view
 row. Diagnostics MUST obey REQ-01-642 and MUST NOT disclose hostile member
 names or values.
 Profiles: incident_portability
-Verified by: AC-487, AC-502, AC-503, AC-508
+Verified by: AC-487, AC-502..AC-503, AC-508, AC-563
 
 **REQ-01-646**
 Saved Views portability MUST preserve portable source ownership separately from
@@ -11790,7 +11788,7 @@ or ownership repair. Any Saved Views invariant failure MUST use
 `source_family_id='saved_views'`, its exact invariant ID,
 `reason_code='source_family_invalid'`, and no visible partial state.
 Profiles: incident_portability
-Verified by: AC-488, AC-498, AC-499, AC-500, AC-501, AC-508
+Verified by: AC-488, AC-498..AC-501, AC-508, AC-563
 
 ### 12.4 Failure handling
 
@@ -11802,7 +11800,7 @@ The implementation MUST satisfy all of the following failure semantics:
 - if object storage is unavailable, row editing MUST remain possible but evidence upload and download MUST fail clearly,
 - if projections are unavailable or corrupt, the implementation MUST preserve source data integrity and rebuild projections from source state.
 Profiles: base
-Verified by: AC-166, AC-231
+Verified by: AC-166
 
 ## 13. Long-running operations and background jobs
 
@@ -11825,7 +11823,7 @@ workflow. Source-owned graph or other extension operations retain their own
 admission and Job contracts; the internal Graph Projection engine does not gain
 a public route or worker through this requirement.
 Profiles: base, snapshot_reporting, reference_pack
-Verified by: AC-030, AC-033, AC-046, AC-129, AC-169, AC-231, AC-233, AC-234
+Verified by: AC-030, AC-033, AC-046, AC-129, AC-169
 
 **REQ-01-452a — Evidence blob verification**
 Before finalizing an uploaded blob, a client MUST submit
@@ -11885,7 +11883,7 @@ use `evidence_blob_verification_failed` with one closed reason: `blob_pending`,
 `blob_failed`, `accepted_contract_mismatch`, `object_store_unavailable`, or
 `verification_timeout`. Summaries contain no storage paths, hashes or raw errors.
 Profiles: base
-Verified by: AC-016, AC-046, AC-129
+Verified by: AC-016, AC-030, AC-033, AC-046, AC-129, AC-169
 
 **REQ-01-453**
 Background jobs MUST expose:
@@ -12068,12 +12066,12 @@ units:
 | `reference_pack.reverify_v2` | `reference_pack.reverify.pack_version.v2` |
 
 Profiles: base
-Verified by: AC-030, AC-033, AC-046, AC-129, AC-169, AC-231, AC-258, AC-260
+Verified by: AC-030, AC-033, AC-046, AC-129, AC-169, AC-258, AC-260
 
 **REQ-01-454**
 Grid editing and row creation MUST remain responsive while these jobs run. These jobs MUST NOT block row selection, sheet filtering, sorting, grouping, or inspector metadata open.
 Profiles: base
-Verified by: AC-030, AC-033, AC-046, AC-129, AC-169, AC-231
+Verified by: AC-030, AC-033, AC-046, AC-129, AC-169
 
 ## 14. Runtime roots and packaging
 
@@ -12088,12 +12086,12 @@ Domain modules, transport handlers, and storage adapters MUST consume admitted t
 settings rather than the raw deployment document or snapshot. Contribution discovery by
 package initialization, reflection, filesystem scanning, or runtime plugins is forbidden.
 Profiles: base, reference_pack
-Verified by: AC-051, AC-055, AC-169, AC-231, AC-234, AC-294, AC-295, AC-297
+Verified by: AC-051, AC-055, AC-169, AC-294..AC-295, AC-297
 
 **REQ-01-456**
 Packaged read-only resources MAY resolve from install or package locations. Any operator-owned writable or persistent location MUST derive from the deployment configuration contract and MUST NOT rely on source-tree-relative or current-working-directory defaults for icons, Markdown templates, reference data, or generated artifacts.
 Profiles: base
-Verified by: AC-051, AC-055, AC-169, AC-231, AC-296
+Verified by: AC-051, AC-055, AC-169, AC-296
 
 ## 15. Architecture invariants
 
@@ -12109,7 +12107,7 @@ An implementation conforming to this core MUST preserve all of the following:
 7. file-based import complexity MUST remain isolated behind the imports module and stable tabular-ingest contract rather than leaking spreadsheet-specific parser behavior into workbook-domain modules,
 8. whole-incident portability, when implemented, MUST export authoritative source state and referenced blob bytes rather than projections, snapshots, or deployment-local runtime state.
 Profiles: base, import, snapshot_reporting, incident_portability
-Verified by: AC-231, AC-232, AC-233, AC-236
+Verified by: profile gate
 
 
 ## 16. Evidence-access handle contract
@@ -12123,22 +12121,22 @@ these routes. This section remains the sole owner of their public request and
 response shapes, handle bindings, lifetimes, token states, consumption
 semantics, and error vocabulary.
 Profiles: base
-Verified by: AC-231, AC-252, AC-253, AC-254
+Verified by: AC-252..AC-254, AC-543
 
 **REQ-01-459**
 Both issuance routes MUST accept only a JSON object request body. `{}` MUST be legal and means issue the default contract-defined preview or download handle for the addressed evidence. A zero-length body, `null`, any non-object JSON value, or any unknown top-level member MUST fail with `400` and `error.code='invalid_evidence_handle_request'`. The base profile defines no request members for either route yet. Accordingly, `client_txn_id` is invalid on both issuance routes and MUST fail as an unknown top-level member rather than being interpreted as an issuance idempotency key. If a future additive request member is introduced, omission MUST mean default behavior for that member, and explicit `null` MUST remain invalid unless that member explicitly allows `null`.
 Profiles: base
-Verified by: AC-231, AC-251, AC-255
+Verified by: AC-251, AC-255, AC-543
 
 **REQ-01-460**
 A successful issuance response from either route MUST use the standard success envelope from §3.3.6 and include `data.incident_id`, `data.record_id`, `data.object_blob_id`, `data.handle_kind`, `data.href`, `data.method`, `data.expires_at`, `data.single_use`, `data.media_class`, `data.disposition`, `data.filename`, `data.content_type`, `data.size_bytes`, `data.sha256`, `data.evidence_lifecycle_state`, and `data.upload_state`. `data.method` MUST be `GET`. `data.media_class` MUST use the exact tokens owned by Core 02 §18. `data.sha256` MAY be `null`; all other listed members are required. Each successful issuance call MUST return a fresh handle. Repeating the same issuance request is not idempotent replay, and the base profile MUST NOT require or interpret `client_txn_id` or any other issuance idempotency key for these routes.
 Profiles: base
-Verified by: AC-231, AC-252, AC-253, AC-256
+Verified by: AC-252..AC-253, AC-256, AC-543
 
 **REQ-01-461**
 A successful preview-handle issuance MUST set `data.handle_kind='preview'`, `data.single_use=false`, `data.disposition='inline'`, and a non-null `data.preview_kind` that uses the exact tokens owned by Core 02 §18. In the base profile, preview issuance MUST succeed only when `data.preview_kind` is one of `image_inline`, `pdf_inline`, or `text_inline`, when `data.size_bytes <= limits.previews.max_previewable_payload_bytes`, and, for `data.preview_kind='text_inline'`, when `data.size_bytes <= limits.previews.max_text_inline_bytes`. Preview handles MUST expire exactly 5 minutes after issuance and MUST be reusable until expiry. Preview-handle redemption MUST support repeated byte-range fetches made by a browser preview surface for the lifetime of the handle; a storage backend or adapter profile that cannot satisfy byte-range redemption MUST fail readiness for preview-capable evidence routes rather than silently downgrade preview issuance into a download contract. The server MUST NOT silently downgrade preview issuance into a download contract. When the evidence is otherwise visible but the base-profile preview allowlist does not allow a safe preview, the route MUST fail with `409`, `error.code='evidence_access_unavailable'`, and `error.details.reason_code='unsupported_preview'`. When the evidence is otherwise visible but the payload exceeds the configured preview-size ceiling for the requested preview contract, the route MUST fail with `409`, `error.code='evidence_access_unavailable'`, and `error.details.reason_code='preview_payload_too_large'`. Download-handle issuance remains legal when preview is blocked solely by preview-size limits.
 Profiles: base
-Verified by: AC-231, AC-252, AC-322
+Verified by: AC-252, AC-322, AC-543
 
 Example preview-handle success payload:
 
@@ -12172,7 +12170,7 @@ Example preview-handle success payload:
 **REQ-01-462**
 A successful download-handle issuance MUST set `data.handle_kind='download'`, `data.single_use=true`, and `data.disposition='attachment'`. `data.preview_kind` MUST be absent from the response. Download handles MUST expire exactly 2 minutes after issuance. The base profile MUST NOT accept caller-controlled filename or disposition overrides on this route. A single-use download handle becomes consumed on the first successful redeem that starts byte delivery through `200`, `206`, or a validated internal redirect; a failed redeem that emits no bytes MUST NOT consume the handle. Resuming an interrupted download after a successful redeem requires a fresh download handle.
 Profiles: base
-Verified by: AC-231, AC-253, AC-254
+Verified by: AC-253..AC-254, AC-543
 
 Example download-handle success payload:
 
@@ -12212,17 +12210,17 @@ that current authorization matrix.
 
 Download-handle redemption MAY serve a full object stream without depending on backend byte-range support. If a client asks for a partial response through a download handle and the implementation cannot safely satisfy that partial response, it MAY instead require a fresh ordinary full-download handle path; it MUST NOT expose raw object-store URLs, bucket names, object keys, credentials, or storage-backend-specific identifiers as a fallback.
 Profiles: base
-Verified by: AC-231, AC-254, AC-255
+Verified by: AC-254..AC-255, AC-543, AC-610
 
 **REQ-01-464**
 `data.filename` and any corresponding redeem header filename parameter MUST derive from authoritative object metadata, never from caller input and never from storage keys. The server MUST sanitize `/`, `\`, NUL, carriage return, and line feed, and MUST prevent path-like segments from surviving sanitization. If the authoritative filename is empty or unusable after sanitization, the fallback MUST be deterministic and use `evidence-<record_id><canonical_extension_if_known>`. Preview redeem MUST emit `Content-Disposition: inline`; download redeem MUST emit `Content-Disposition: attachment`. The actual header SHOULD include both an ASCII-safe `filename=` parameter and a Unicode-preserving `filename*=` parameter. The JSON issuance response MUST expose only `filename` and `disposition`, not a pre-rendered header string.
 Profiles: base
-Verified by: AC-231, AC-256
+Verified by: AC-256, AC-543
 
 **REQ-01-465**
 Issuance MUST use `invalid_evidence_handle_request`, `evidence_record_not_found`, and `evidence_access_unavailable` from §3.3.6.1. Redemption MUST use `handle_not_found_or_revoked`, `handle_expired`, `handle_consumed`, and `evidence_access_unavailable`. Standard authentication or session failures MUST occur before handle-specific lookup and MUST use the ordinary authentication envelope rather than a handle-specific code. Whenever `evidence_access_unavailable` is used on issuance or redemption, `error.details.reason_code` MUST use the exact `evidence_access_unavailable` registry from §3.3.6.2. `preview_payload_too_large` is reserved for preview-size rejections under REQ-01-461 and MUST NOT be used for download-handle issuance. When issuance or redemption reaches the object-store dependency and fails because that dependency is unavailable or rejects the required backend operation, the route MUST use `object_store_unavailable` or `object_store_access_rejected` from §3.3.6.1 instead of overloading `evidence_access_unavailable`; object-store dependency error details MUST use the matching registry from §3.3.6.2 and MUST NOT include raw endpoint hosts, bucket names, object keys, storage refs, credentials, or backend URLs. When issuance or redemption detects a malformed or identity-mismatched persisted physical key before contacting the object store, the route MUST use `object_store_invalid_request` from §3.3.6.1 with the matching `object_store_invalid_request` reason-code registry from §3.3.6.2.
 Profiles: base
-Verified by: AC-231, AC-251, AC-252, AC-253, AC-254, AC-255, AC-322
+Verified by: AC-251..AC-255, AC-322, AC-543
 
 Example blocked preview response:
 
@@ -12317,7 +12315,7 @@ Declarations MUST also follow two structural rules:
     when the operation belongs to a route family reserved for an extension
     profile.
 Profiles: base
-Verified by: AC-608, AC-618
+Verified by: AC-608, AC-611, AC-618
 
 **REQ-01-703 — Declared security is authoritative**
 Each public operation's OpenAPI `security` MUST state exactly how its handler
@@ -12334,7 +12332,7 @@ authenticates:
 
 Changing an operation's security is a security-sensitive compatibility change.
 Profiles: base
-Verified by: AC-610
+Verified by: AC-610, AC-617
 
 **REQ-01-704 — Visibility precedes resource state**
 For every public operation that addresses a resource inside an incident,
@@ -12355,7 +12353,7 @@ and version checks of the record actions, apply only after this gate. A
 caller who can see the incident but lacks the route's role receives that
 route's authorization failure.
 Profiles: base
-Verified by: AC-612, AC-616
+Verified by: AC-612, AC-616..AC-617
 
 **REQ-01-705 — Record target classification order**
 After the REQ-01-704 gate and the route's role gate, a mutation that addresses
@@ -12495,27 +12493,27 @@ Contract tables. The tables in §17 are the compact owner-local route-family con
 **REQ-01-467**
 Any extension-family action in this section that performs long-running work MUST return `202 Accepted` with the common job resource defined in §3.3.9 and §3.3.9.1. The public job-status vocabulary for those routes remains exactly `queued`, `running`, `cancel_requested`, `succeeded`, `failed`, and `canceled`. Durable family resources and durable family state fields MUST remain separate from that six-token job-status vocabulary.
 Profiles: import, snapshot_reporting, incident_portability, reference_pack
-Verified by: AC-262, AC-264, AC-266, AC-267, AC-268, AC-270, AC-271, AC-273, AC-274, AC-275, AC-309, AC-369
+Verified by: AC-262..AC-264A, AC-266..AC-268, AC-270..AC-271, AC-273..AC-275, AC-309, AC-369
 
 **REQ-01-468**
 Extension-family list routes defined in this section MUST use the common cursor-pagination contract in §3.3.7. Extension-family singleton reads and extension-family action routes defined in this section MUST reject `limit`, `cursor_token`, and pagination aliases with `400`, `error.code = invalid_pagination_request`, and `error.details.reason_code = pagination_not_supported` rather than silently ignoring them.
 Profiles: import, snapshot_reporting, incident_portability, reference_pack
-Verified by: AC-263, AC-266, AC-270, AC-274
+Verified by: AC-262..AC-263, AC-264A, AC-266..AC-268, AC-270..AC-271, AC-273..AC-275
 
 **REQ-01-469**
 For the JSON request bodies and JSON metadata parts defined in this section, omission means the exact declared default only when this section explicitly declares a default. Otherwise a required member is missing and explicit JSON `null` is invalid unless this section explicitly allows `null` for that member. Every optional member declared by a route family in this section MUST also declare its omission meaning, explicit-`null` behavior, empty-array behavior when the member is an array, duplicate handling when the member is an array, whether array order is semantic, and the canonical normalization used for idempotency comparison. When omission resolves dynamically from current incident or reference-pack state, the server MUST resolve that omission once at route admission to one concrete value or one concrete value set and MUST reuse that resolved value for idempotency comparison, replay, and any durable resource or descriptor later emitted by that route family. Versioned identifiers such as `template_version`, `redaction_profile_version`, and `pack_version` MUST use exact values; extension routes in this section MUST NOT accept `latest`, `current`, display-label resolution, or equivalent implicit version selectors.
 Profiles: import, snapshot_reporting, incident_portability, reference_pack
-Verified by: AC-262, AC-263, AC-264, AC-266, AC-267, AC-268, AC-270, AC-271, AC-273, AC-274, AC-275, AC-305, AC-308, AC-369
+Verified by: AC-262..AC-264A, AC-266..AC-268, AC-270..AC-271, AC-273..AC-275, AC-305, AC-308, AC-369
 
 **REQ-01-470**
 Every mutating extension-family control-plane route defined in this section MUST require `client_txn_id` and MUST apply route-scoped idempotency keyed by the authenticated actor, the addressed family resource identity or incident scope, and the normalized request contract for that route.
 Profiles: import, snapshot_reporting, incident_portability, reference_pack
-Verified by: AC-262, AC-264, AC-266, AC-267, AC-268, AC-270, AC-271, AC-273, AC-275, AC-305, AC-308, AC-369
+Verified by: AC-262, AC-264..AC-264A, AC-266..AC-268, AC-270..AC-271, AC-273, AC-275, AC-305, AC-308, AC-369
 
 **REQ-01-471**
 Extension-family route-specific validation, lookup, state, and worker failures in this section MUST use only the family-specific `error.code` tokens and `reason_code` registries added to §3.3.6.1 and §3.3.6.2 for that family. This family-specific error boundary applies after common dispatch, authentication, authorization, pagination, and job-shell gates; it MUST NOT replace `extension_profile_not_claimed`, ordinary authentication failures, `authorization_denied`, common pagination errors, `job_not_found`, `job_cancel_rejected`, `client_txn_conflict`, or `job_canceled` where those common contracts apply. Successful terminal `result_summary.code` values for those routes are family-owned and MUST be declared in the owning family subsection below. Canceled terminal job summaries for those routes MUST use the common `job_canceled` code from §3.3.9.1 rather than family-specific or ad hoc worker strings.
 Profiles: import, snapshot_reporting, incident_portability, reference_pack
-Verified by: AC-265, AC-269, AC-272, AC-276, AC-307, AC-310, AC-427
+Verified by: AC-262, AC-265..AC-266, AC-269, AC-272, AC-276, AC-307, AC-310, AC-427
 
 #### 17.1.1 Shared upload-envelope contract for upload-style extension routes
 
@@ -12583,7 +12581,7 @@ The Import Extension Profile MUST expose exactly this minimum public route surfa
 - `POST /api/v1/import-sessions/{import_session_id}/units/{base_unit_id}/regions`,
 - `POST /api/v1/import-sessions/{import_session_id}/apply`.
 Profiles: import
-Verified by: AC-262, AC-263, AC-264, AC-264B
+Verified by: AC-262..AC-264B, AC-266
 
 **Table 17.2-A. Import route inventory**
 
@@ -12662,7 +12660,7 @@ the complete binding set. The dispatcher MUST support two target families:
 
 The `imports` module MUST NOT write source-domain tables, extension-owned analytical tables, projection tables, workbook stores, public row DTOs, or grid vendor state directly. It MAY write import-session, import-unit, import-warning, import-diagnostic, import-apply-journal, and import-provenance records owned by the import contract.
 Profiles: import
-Verified by: AC-463, AC-464, AC-465
+Verified by: AC-463..AC-465, AC-467, AC-468
 
 **REQ-01-619**
 Every importable `view_schema` target MUST declare exactly one owner create facade. The facade MUST consume a normalized field-keyed import row plan and MUST use the same source-owner validation, create defaults, writeability rules, provenance behavior, change-set behavior, and projection refresh behavior as ordinary owner mutations. Projection refresh or row-read APIs needed to produce the owner result MUST be invoked behind the source-owner facade boundary, not by the import dispatcher. The facade MUST return the created or reused `record_id`, authoritative `row_version`, `change_set` mutation reference, owner result code, and a `view_row_v1` refresh for the target `view_schema_id`; it MUST NOT accept or return parser-shaped rows as authoritative state.
@@ -12682,7 +12680,7 @@ selector, contribution, binding, schema, translator, claim, facade implementatio
 is absent or invalid. Apply MUST revalidate the approved target immediately before dispatch and
 MUST block rather than fall back.
 Profiles: import
-Verified by: AC-464, AC-466
+Verified by: AC-464, AC-466, AC-467A..AC-468
 
 **REQ-01-620a**
 An analytical extension target MUST declare exactly one
@@ -12748,7 +12746,7 @@ MUST NOT commit or roll back a borrowed transaction. Physical storage policy
 may change through authored migrations while preserving logical source bytes,
 identities, existing role privileges and the Recovery object contract.
 Profiles: import, network_flow_activity
-Verified by: AC-464, AC-465, AC-466
+Verified by: AC-464..AC-466, AC-467A
 
 **REQ-01-620c**
 Every selected unit, whether view-schema or analytical, MUST use one common unit-commit protocol.
@@ -12777,7 +12775,7 @@ after unit commit recovers the committed outcome without repeating owner mutatio
 committed units remain applied when a later unit fails or is canceled, and finalization derives
 `partially_applied` when applicable.
 Profiles: import, network_flow_activity
-Verified by: AC-464, AC-465, AC-466
+Verified by: AC-464..AC-466, AC-467A
 
 **REQ-01-620d**
 `network_flow_table` is the only analytical extension target kind admitted by this revision. It MUST remain unavailable while `network_flow_activity` is unclaimed. A successful Network Flow import apply MUST publish one `network_flow_table` resource for each applied import unit whose Network Flow owner admits at least one accepted row. A Network Flow owner result that admits no accepted rows MUST fail through the owner-declared route error and MUST NOT publish a `network_flow_table` ref. The resulting common job summary MUST still include the canonical `import_session` ref and MUST include each published `network_flow_table` ref using the canonical same-origin route under `/api/v1/incidents/{incident_id}/network-flow/tables/{network_flow_table_id}`.
@@ -12884,7 +12882,7 @@ generic CSV interpretation has occurred or supersede a target owner's parser.
 Generic interpretation errors MUST NOT poison the session/source unit or block
 analytical inspection, mapping preview or approval of that same source.
 Profiles: import
-Verified by: AC-262, AC-323
+Verified by: AC-262, AC-266, AC-323
 
 **REQ-01-474**
 The import route family MUST use the common success envelope and the following route-specific `data` shapes:
@@ -13234,7 +13232,7 @@ For terminal common-job summaries produced by this family:
 - `POST /api/v1/import-sessions` MUST use `result_summary.code='import_session_discovered'` and MUST emit exactly one `resource_refs[]` item `{ kind: 'import_session', id: <import_session_id>, route: '/api/v1/import-sessions/{import_session_id}' }`.
 - `POST /api/v1/import-sessions/{import_session_id}/apply` MUST use `result_summary.code='import_session_applied'` when the durable `session_status='applied'` and `result_summary.code='import_session_partially_applied'` when the durable `session_status='partially_applied'`. In both success cases it MUST emit exactly one `import_session` ref using that same canonical route. If one or more analytical extension resources were published by the same apply, the job summary MUST also emit the owner-returned resource refs after the `import_session` ref, sorted by `route asc` within each `kind`.
 Profiles: import
-Verified by: AC-263, AC-264, AC-264B, AC-324, AC-325
+Verified by: AC-263..AC-264C, AC-266, AC-323..AC-325
 
 **REQ-01-475**
 Besides the Core-owned authentication, authorization, concealment, pagination, list-query and
@@ -13281,7 +13279,7 @@ idempotency codes, the import route family MUST use only `invalid_import_request
 
 `import_apply_blocked` MUST use only `overlapping_units`, `duplicate_apply_blocked`, `unit_not_ready`, `target_view_schema_not_importable`, `target_kind_not_importable`, `owner_create_contract_unavailable`, `owner_apply_contract_unavailable`, `owner_create_validation_failed`, `owner_apply_validation_failed`, and `source_changed`.
 Profiles: import
-Verified by: AC-265, AC-323, AC-324, AC-325
+Verified by: AC-265..AC-266, AC-323..AC-325
 
 ### 17.3 Snapshot and Reporting Extension Profile public contract
 
@@ -13454,7 +13452,7 @@ Verified by: AC-269, AC-307
 **REQ-01-479a**
 When `docs/report-composition-nlspec.md` is adopted, Core 01 MUST reserve `/api/v1/incidents/{incident_id}/report-compositions` as part of the Snapshot and Reporting Extension Profile and MUST use the Report Composition NLSpec as the owner for composition authoring route inventory, request bodies, response bodies, validation codes, immutable version freeze behavior, preview-source digest behavior, and release-bound deletion constraints. Core 01 owns only the public route-envelope, common idempotency substrate, incident path scoping, reserved-family discovery, and the fact that a release tuple binds an immutable composition version by `composition_id`, `composition_version`, and `composition_sha256`. If the Report Composition NLSpec is not adopted, all report-composition route-family requests MUST fail as unavailable for the claimed profile rather than accepting implementation-local composition bytes.
 Profiles: snapshot_reporting
-Verified by: AC-233
+Verified by: profile gate
 
 ### 17.4 Reference Pack Extension Profile public contract
 
@@ -13734,15 +13732,14 @@ not authoritative. A final blocking result MUST roll back descriptor and
 success publication and MUST remove any physical bundle object written before
 the final decision; no public or durable reference to that object may remain.
 Profiles: incident_portability
-Verified by: AC-276, AC-327, AC-328, AC-332, AC-442, AC-490, AC-497,
- AC-502, AC-544, AC-618
+Verified by: AC-276, AC-327..AC-328, AC-332, AC-442, AC-490, AC-497, AC-502, AC-544, AC-618
 
 ## 18. Writable-string contract registry
 
 **REQ-01-487**
 This section and §18A and §18B are the primary owners for the base-profile writable string, direct temporal scalar, and direct-reference scalar surface contracts used by route-scoped request members and by view-schema field or action-member bindings. A writable human-authored string surface closed by this core MUST bind to one `string_contract_id` from the closed registry in this section. A writable direct temporal scalar surface closed by this core MUST bind to one `direct_scalar_contract_id` from the closed registry in §18A rather than inventing route-local lexical, normalization, or clearability prose. A writable direct-reference scalar surface closed by this core MUST bind to one `direct_reference_contract_id` from the closed registry in §18B rather than inventing route-local lexical, normalization, clearability, or identifier-resolution prose.
 Profiles: base
-Verified by: AC-015, AC-068, AC-085, AC-086, AC-112, AC-118, AC-152, AC-175, AC-176, AC-181, AC-182, AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-231, AC-300, AC-301, AC-302, AC-303, AC-315, AC-316, AC-317, AC-318, AC-319
+Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118, AC-152, AC-175..AC-176, AC-181..AC-182, AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-300..AC-303, AC-315..AC-319
 
 **REQ-01-488**
 Unless a bound contract below explicitly says otherwise:
@@ -13760,7 +13757,7 @@ Unless a bound contract below explicitly says otherwise:
 - the same substrate, with Unicode NFC as the normalization, defines the label sort key for unordered collection items (REQ-01-067),
 - no compatibility folding, transliteration, punctuation stripping, tokenization, or extra whitespace collapse occurs beyond the bound field contract when that substrate is used.
 Profiles: base
-Verified by: AC-015, AC-068, AC-085, AC-086, AC-112, AC-118, AC-152, AC-175, AC-176, AC-181, AC-182, AC-184, AC-185, AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-231, AC-300, AC-301, AC-302, AC-303, AC-315, AC-316, AC-317, AC-318, AC-319, AC-603
+Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118, AC-152, AC-175..AC-176, AC-181..AC-182, AC-184..AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-300..AC-303, AC-315..AC-319, AC-603
 
 **REQ-01-489**
 `display_name_line_v1` is the required single-line display-name contract.
@@ -13773,7 +13770,7 @@ Verified by: AC-015, AC-068, AC-085, AC-086, AC-112, AC-118, AC-152, AC-175, AC-
 - enforce a maximum length of 256 Unicode scalar values after normalization,
 - when this contract is bound to a required field, `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-118, AC-152, AC-175, AC-176, AC-231
+Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118, AC-152, AC-175..AC-176
 
 **REQ-01-490**
 `single_line_title_v1` is the bounded single-line title or summary contract.
@@ -13783,7 +13780,7 @@ Verified by: AC-118, AC-152, AC-175, AC-176, AC-231
 - when the binding is optional, normalized-empty input MUST clear to authoritative `null`,
 - when the binding is required, `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-015, AC-068, AC-085, AC-086, AC-112, AC-118, AC-231
+Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118
 
 **REQ-01-491**
 `multiline_body_v1` is the bounded multiline body contract.
@@ -13797,7 +13794,7 @@ Verified by: AC-015, AC-068, AC-085, AC-086, AC-112, AC-118, AC-231
 - when the binding is optional, normalized-empty input MUST clear to authoritative `null`,
 - when the binding is required, `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-068, AC-085, AC-086, AC-112, AC-118, AC-216, AC-231
+Verified by: AC-015, AC-068, AC-085..AC-086, AC-099, AC-112, AC-118, AC-170, AC-212, AC-214, AC-216, AC-219..AC-220
 
 **REQ-01-491.1**
 `incident_metadata_text_v1` is the optional bounded incident-metadata text contract.
@@ -13810,7 +13807,7 @@ Verified by: AC-068, AC-085, AC-086, AC-112, AC-118, AC-216, AC-231
 - enforce a maximum length of 128 Unicode scalar values after normalization,
 - normalized-empty input MUST clear to authoritative `null`.
 Profiles: base
-Verified by: AC-099, AC-170, AC-212, AC-214, AC-219, AC-220, AC-231
+Verified by: AC-015, AC-085, AC-099, AC-118, AC-170, AC-212, AC-214, AC-219..AC-220
 
 **REQ-01-492**
 `party_text_v1` is the optional bounded source-preserving party-label contract.
@@ -13819,7 +13816,7 @@ Verified by: AC-099, AC-170, AC-212, AC-214, AC-219, AC-220, AC-231
 - enforce a maximum length of 256 Unicode scalar values after normalization,
 - normalized-empty input MUST clear to authoritative `null`.
 Profiles: base
-Verified by: AC-015, AC-085, AC-100, AC-118, AC-231
+Verified by: AC-015, AC-085, AC-100, AC-118
 
 **REQ-01-493**
 `locator_text_v1` is the optional bounded locator or external-reference text contract.
@@ -13828,7 +13825,7 @@ Verified by: AC-015, AC-085, AC-100, AC-118, AC-231
 - enforce a maximum length of 1024 Unicode scalar values after normalization,
 - normalized-empty input MUST clear to authoritative `null`.
 Profiles: base
-Verified by: AC-015, AC-085, AC-100, AC-118, AC-231
+Verified by: AC-015, AC-085, AC-100, AC-118
 
 **REQ-01-494**
 `tag_label_v1` is the required label contract for record tag bindings. Uniqueness is per record (REQ-01-322).
@@ -13840,7 +13837,7 @@ Verified by: AC-015, AC-085, AC-100, AC-118, AC-231
 - dedupe and uniqueness comparison MUST use the trimmed Unicode-NFC form with case-insensitive comparison,
 - `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-118, AC-200, AC-231
+Verified by: AC-118, AC-200
 
 **REQ-01-495**
 `alias_text_v1` is the required entity-alias text contract.
@@ -13851,7 +13848,7 @@ Verified by: AC-118, AC-200, AC-231
 - dedupe comparison for one canonical record MUST use the trimmed Unicode-NFC form with case-insensitive comparison,
 - `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-118, AC-202, AC-231
+Verified by: AC-118, AC-202
 
 **REQ-01-496**
 `reason_note_v1` is the bounded multiline audit-note contract for optional or required action reasons and other reason-style note fields.
@@ -13862,7 +13859,7 @@ Verified by: AC-118, AC-202, AC-231
 - when the binding is optional, omission, explicit JSON `null`, and normalized-empty input MUST compare equal and MUST persist as authoritative `null`,
 - when the binding is required, `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-085, AC-118, AC-181, AC-182, AC-186, AC-194, AC-196, AC-216, AC-221, AC-225, AC-231, AC-305, AC-308, AC-418
+Verified by: AC-085, AC-118, AC-181..AC-182, AC-186, AC-194, AC-196, AC-216, AC-221, AC-225, AC-305, AC-308, AC-418
 
 **REQ-01-497**
 `email_address_v1` is the optional bounded email-address contract.
@@ -13879,7 +13876,7 @@ Verified by: AC-085, AC-118, AC-181, AC-182, AC-186, AC-194, AC-196, AC-216, AC-
 
 In the base profile, `email_address_v1` is the authoritative normalization and comparison substrate for local-login `username`, user-account `email`, and membership-by-email resolution.
 Profiles: base
-Verified by: AC-175, AC-176, AC-178, AC-231, AC-247, AC-277, AC-279, AC-311, AC-312
+Verified by: AC-118, AC-175..AC-176, AC-178, AC-247, AC-277, AC-279, AC-311..AC-312
 
 **REQ-01-498**
 `timezone_name_v1` is the optional bounded IANA-timezone-name contract.
@@ -13903,7 +13900,7 @@ packages are not admission authorities. A later registry revision MUST retain
 previously admitted identifiers unless an adopted migration contract disposes
 them. Party rows do not store the snapshot identifier.
 Profiles: base
-Verified by: AC-277, AC-231, AC-562
+Verified by: AC-118, AC-277, AC-562
 
 **REQ-01-521**
 `local_password_provision_v1` is the required exact-string secret-input contract for local-password provisioning surfaces.
@@ -13923,7 +13920,7 @@ Verified by: AC-277, AC-231, AC-562
 - this contract defines only transport, validation, canonical comparison, and rejection boundaries; it does not define password-composition policy beyond those boundaries,
 - when the binding is required, `null`, non-string, all-whitespace, control-bearing, shorter-than-minimum, or longer-than-maximum input is invalid.
 Profiles: base
-Verified by: AC-175, AC-176, AC-231, AC-244, AC-245
+Verified by: AC-175..AC-176, AC-244..AC-245
 
 **REQ-01-568**
 `mention_token_text_v1` is the required mention-token text contract for typed Timeline host and identity tokens carried by `add_token.raw_text` and `add_resolved_ref.raw_text`.
@@ -13938,7 +13935,7 @@ Verified by: AC-175, AC-176, AC-231, AC-244, AC-245
 
 This contract owns only writable-surface normalization and validation. Suppressor grammar, forbidden rewrites, and auto-resolution eligibility remain owned by Core 03 §12.
 Profiles: base
-Verified by: AC-118, AC-231, AC-388, AC-389, AC-390, AC-391
+Verified by: AC-118, AC-205, AC-388..AC-391
 
 **REQ-01-614**
 `timeline_visible_text_v1` is the nullable source-preserving visible Timeline v2 cell contract.
@@ -14004,7 +14001,7 @@ Verified by: AC-317, AC-319
 - a submitted value that is not one exact `party_id` string is invalid,
 - a submitted `party_id` MUST identify an active `party` row in the same incident as the referencing record.
 Profiles: base
-Verified by: AC-315, AC-316, AC-317, AC-318
+Verified by: AC-315..AC-319
 
 **REQ-01-520**
 `same_incident_decision_ref_v1` is the exact same-incident decision-reference contract.
@@ -14038,7 +14035,7 @@ when the bound field entry declares `clearable=true`.
 - `sort_fields`: `party.display_name`, `party.party_kind`, `party.organization_name`, `party.role_title`, `party.primary_email`, `party.timezone_name`, `party.external_ref`, `party.updated_at`
 - `filter_fields`: `party.display_name`, `party.party_kind`, `party.organization_name`, `party.primary_email`, `party.external_ref`, `party.updated_at`
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-277
+Verified by: AC-116..AC-118, AC-277, AC-279, AC-362
 
 **REQ-01-500**
 - inline create: zero-field create is forbidden
@@ -14046,7 +14043,7 @@ Verified by: AC-116, AC-117, AC-118, AC-231, AC-277
 - server-managed timestamps, attribution, and `row_version` MUST NOT satisfy the minimum create set
 - ordinary grid edits to `party.display_name`, `party.party_kind`, `party.organization_name`, `party.role_title`, `party.primary_email`, `party.timezone_name`, `party.external_ref`, and `party.notes` are permitted subject to their field contracts
 Profiles: base
-Verified by: AC-117, AC-118, AC-231, AC-277
+Verified by: AC-117..AC-118, AC-277, AC-279
 
 **REQ-01-501**
 - writable fields:
@@ -14070,7 +14067,7 @@ for timezone name; 1024 for external reference; and 16384 for notes.
 `party.party_kind` admits exactly `person`, `team`, `organization`,
 `distribution_list`, or `other` without trimming or case folding.
 Profiles: base
-Verified by: AC-118, AC-231, AC-277, AC-562
+Verified by: AC-118, AC-277, AC-279, AC-561..AC-562
 
 **REQ-01-668**
 The versioned machine projection
@@ -14157,7 +14154,7 @@ Verified by: AC-561, AC-562
 **REQ-01-502**
 Hidden writable party-link fields on other base-profile surfaces MUST remain supplemental to the visible source-preserving text fields. In particular, `task.requester_party_id`, `evidence.collector_party_id`, and `evidence.source_party_id` MAY be written through inspector or same-surface enrichment flows, but they MUST NOT replace the visible text fields or require those fields to be shown as mandatory grid columns.
 Profiles: base
-Verified by: AC-118, AC-231, AC-278, AC-279, AC-318
+Verified by: AC-118, AC-278..AC-279, AC-318
 
 ### Additional coordination and optional artifact-backed surface addenda
 
@@ -14223,7 +14220,7 @@ Verified by: AC-118, AC-231, AC-278, AC-279, AC-318
 - the base profile defines no separate `comm_log.attendee_text` field; attendee semantics are represented by supplemental `comm_log.attendee_party_ids` references and MUST NOT replace or weaken required `comm_log.audience` text
 - removing a supplemental party reference MUST NOT clear or rewrite `comm_log.audience`
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-281, AC-300, AC-301, AC-302, AC-303
+Verified by: AC-116..AC-118, AC-281, AC-300..AC-303, AC-362, AC-395, AC-569
 
 **REQ-01-504**
 - create-only inputs: optional nullable `coordination.source_record_id` under the coordination source-context contract in §7.4.1A
@@ -14285,7 +14282,7 @@ Verified by: AC-116, AC-117, AC-118, AC-231, AC-281, AC-300, AC-301, AC-302, AC-
 - read-only computed or system-managed fields: `handoff.handoff_id`, `handoff.timestamp_day`, `handoff.ack_state`, `handoff.updated_at`
 - `handoff.ack_state` MUST be `acknowledged` when `handoff.acknowledged_at` is non-null and `pending` otherwise
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-282, AC-300, AC-301, AC-302, AC-303
+Verified by: AC-116..AC-118, AC-282, AC-300..AC-303, AC-362, AC-395, AC-569
 
 **REQ-01-505**
 - create-only inputs: optional nullable `coordination.source_record_id` under the coordination source-context contract in §7.4.1A
@@ -14317,7 +14314,7 @@ Verified by: AC-116, AC-117, AC-118, AC-231, AC-282, AC-300, AC-301, AC-302, AC-
   - Duplicate adds for the same patched `record_id`, `linked_record_id`, and active `field_key` MUST coalesce to one surviving logical reference binding. Removal MUST target `item_ref` only. A target from another incident, a target of the wrong `record_type`, a soft-deleted target, or an invalid or foreign `item_ref` MUST fail with `400 Bad Request` and `error.code = invalid_mutation_payload`.
 - read-only computed or system-managed fields: `status_review.status_review_id`, `status_review.timestamp_day`, `status_review.next_report_day`, `status_review.updated_at`
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-283, AC-300, AC-301, AC-302, AC-303
+Verified by: AC-116..AC-118, AC-283, AC-300..AC-303, AC-362, AC-395, AC-569
 
 **REQ-01-506**
 - create-only inputs: optional nullable `coordination.source_record_id` under the coordination source-context contract in §7.4.1A
@@ -14347,7 +14344,7 @@ Verified by: AC-116, AC-117, AC-118, AC-231, AC-283, AC-300, AC-301, AC-302, AC-
   - Duplicate adds for the same patched `record_id`, `linked_record_id`, and active `field_key` MUST coalesce to one surviving logical reference binding. Removal MUST target `item_ref` only. A target from another incident, a target of the wrong `record_type`, a soft-deleted target, or an invalid or foreign `item_ref` MUST fail with `400 Bad Request` and `error.code = invalid_mutation_payload`.
 - read-only computed or system-managed fields: `lesson.lesson_id`, `lesson.timestamp_day`, `lesson.updated_at`
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-284, AC-300, AC-302, AC-303
+Verified by: AC-116..AC-118, AC-284, AC-300, AC-302..AC-303, AC-362, AC-395, AC-569
 
 **REQ-01-507**
 - surface: standardized optional workbook surface for `cartulary.view.findings.v1`; this is the only current-profile standardized workbook surface for both findings and hypotheses; the current profile defines no `cartulary.view.hypotheses.v1`; when an implementation exposes this surface it MAY do so as a contract-backed system view or as an implementation-owned `scope='system'` saved view bound to this exact `view_schema_id`
@@ -14373,7 +14370,7 @@ Verified by: AC-116, AC-117, AC-118, AC-231, AC-284, AC-300, AC-302, AC-303
   - `finding.contradictory_refs`: read contradictory record references; write action upsert or remove contradictory structured references; `conflict_resolution_class=collection_review`
 - read-only computed or system-managed fields: `finding.closed_at`, `finding.confidence_band`, `finding.updated_at`
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-285
+Verified by: AC-101, AC-116..AC-118, AC-285, AC-362
 
 **REQ-01-508**
 - surface: standardized optional workbook surface for `cartulary.view.investigative_queries.v1`; when an implementation exposes this surface it MAY do so as a contract-backed system view or as an implementation-owned `scope='system'` saved view bound to this exact `view_schema_id`
@@ -14395,7 +14392,7 @@ Verified by: AC-116, AC-117, AC-118, AC-231, AC-285
   - `investigative_query.query_text`: read `query_text`; write target the `query_text` field on the underlying structured investigative-query row; `string_contract_id=multiline_body_v1`; `conflict_resolution_class=text_compare_merge`
 - read-only computed or system-managed fields: `investigative_query.query_id`, `investigative_query.created_by_user_id`, `investigative_query.created_at`, `investigative_query.created_day`
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-286
+Verified by: AC-116..AC-118, AC-286, AC-362
 
 **REQ-01-509**
 - surface: standardized optional workbook surface for `cartulary.view.forensic_keywords.v1`; when an implementation exposes this surface it MAY do so as a contract-backed system view or as an implementation-owned `scope='system'` saved view bound to this exact `view_schema_id`
@@ -14418,7 +14415,7 @@ Verified by: AC-116, AC-117, AC-118, AC-231, AC-286
   - `forensic_keyword.case_sensitive`: read `case_sensitive`; write target the `case_sensitive` field on the underlying structured forensic-keyword row; `conflict_resolution_class=atomic_replace`
 - read-only computed or system-managed fields: `forensic_keyword.keyword_id`, `forensic_keyword.created_at`, `forensic_keyword.created_day`
 Profiles: base
-Verified by: AC-116, AC-117, AC-118, AC-231, AC-287
+Verified by: AC-116..AC-118, AC-287, AC-362
 
 
 ## 20. Enterprise Authentication Extension Profile public contract
@@ -14434,7 +14431,7 @@ The Enterprise Authentication Extension Profile MUST expose exactly this minimum
 
 Core 04 §12.3.4 owns enterprise-auth provider definitions, startup validation, secret references, referenced-file validation, and provider-definition reconciliation. The public enterprise-auth surface defined here MUST NOT expose a runtime provider create, edit, delete, metadata-upload, SAML certificate-upload, OIDC metadata-override, secret-management, redirect-URI configuration, ACS-URL configuration, or provider-policy mutation route. Runtime mutation in the current profile is limited to the deployment-admin binding-management routes in REQ-01-537..REQ-01-541, which bind configured providers to existing local users and do not mutate provider definitions or secrets.
 Profiles: enterprise_authentication
-Verified by: AC-235, AC-288, AC-290, AC-291, AC-436
+Verified by: AC-288..AC-291, AC-436
 
 Contract tables. The tables in §20 compact the enterprise-auth public contract into owner-local route, request, callback, and binding summaries. The surrounding prose remains authoritative for protocol-security details, callback validation, and provider-subject semantics that do not compress well into cells.
 
@@ -14487,29 +14484,29 @@ Contract tables. The tables in §20 compact the enterprise-auth public contract 
 
 `POST /api/v1/auth/providers/{provider_key}/begin` MUST accept only a JSON object with optional `return_to`. Omitted or explicit JSON `null` `return_to` MUST normalize to `/`. The shared Base Profile authenticated root landing contract in §3.3.2.1A owns `/` behavior after successful provider authentication; the Enterprise Authentication Extension Profile MUST NOT define a separate post-login landing algorithm. `return_to` MUST be a same-origin relative-path reference. Unknown top-level members, including `client_txn_id`, MUST fail with `400` and `error.code = invalid_enterprise_auth_request`. A successful `begin` response MUST return the common success envelope with `data.provider_key`, `data.provider_type`, `data.redirect_url`, and `data.expires_at`; it MUST create no public durable auth-transaction resource.
 Profiles: enterprise_authentication
-Verified by: AC-235, AC-288, AC-289, AC-436
+Verified by: AC-288..AC-289, AC-435..AC-436
 
 **REQ-01-512**
 The OIDC callback, SAML ACS, and SAML ACS completion routes are browser protocol endpoints and are the only Enterprise Authentication family exception to the otherwise JSON-shaped public API. On successful OIDC callback or successful SAML ACS completion they MUST issue the same server-managed session family defined by §3.3.2.1 and MUST complete with `303 See Other` to the validated `return_to`. The SAML ACS route itself MUST NOT issue the session directly; after successful SAML response verification it MUST stage only the verified provider subject and an opaque same-origin completion token, then return `303 See Other` to `/api/v1/auth/saml/{provider_key}/acs/complete?completion=<opaque>`. When the validated `return_to` resolves to a workbook surface, startup-surface selection inside that workbook MUST use the ordered fallback in Core 03 §2.4. When the validated `return_to` resolves to `/`, the shared authenticated root landing contract in §3.3.2.1A applies. The Enterprise Authentication Extension Profile MUST NOT define a separate workbook-startup fallback order or post-login landing algorithm. On failure they MUST create no session and MUST use the common error envelope. The current profile standardizes OIDC authorization-code flow only, with PKCE `S256` and `nonce` required. Implicit and hybrid OIDC flows are non-conformant. The current profile standardizes SAML SP-initiated flow only. IdP-initiated SAML is non-conformant.
 
 Enterprise-auth initiation MUST create one server-side single-use auth transaction bound at minimum to `provider_key`, `provider_type`, validated `return_to`, `started_at`, `expires_at`, browser-binding context, and protocol correlation material. For OIDC, correlation material MUST include `state`, `nonce`, and PKCE verifier material. For SAML, correlation material MUST include the SP-generated request correlation data and `RelayState`; after ACS verification, staged SAML completion state MUST persist only the verified provider subject, opaque completion-token hash, and staging timestamp needed to finish the same transaction. The browser-binding cookie MUST be `HttpOnly`, `Secure`, scoped to `Path=/api/v1/auth`, and `SameSite=Lax`; `SameSite=None` is non-conformant in the current profile. `data.expires_at` returned by `begin` MUST be no later than 10 minutes after transaction creation. Replay, expiry, provider mismatch, completion-token mismatch, or browser-binding mismatch MUST fail closed rather than silently minting a fresh transaction.
 Profiles: enterprise_authentication
-Verified by: AC-235, AC-290, AC-291
+Verified by: AC-290..AC-291
 
 **REQ-01-513**
 The authoritative provider-to-user bind key MUST be one active unique `(provider_id, provider_subject) -> user_id` mapping in deployment-local auth state. Enterprise-auth binding in the current profile is additive to an existing local user addressed by stable `user_id`; the current profile defines no enterprise-only user-creation path. `provider_subject` is the opaque authoritative external identifier and MUST compare by exact post-JSON-decoding code-point equality with no trimming, case-folding, Unicode normalization, or email-style normalization. For OIDC, the default authoritative subject is `sub`. For SAML, each provider configuration MUST declare exactly one stable authoritative subject source. `email`, `username`, `display_name`, and similar provider claims are secondary profile attributes only. Group claims are not authorization inputs in the current profile. Successful provider authentication MUST update `last_auth_at` on the resolved active binding only. Successful provider authentication MUST NOT auto-create a local user, auto-create an `auth_identity`, auto-create incident membership, or map provider groups into incident roles.
 Profiles: enterprise_authentication
-Verified by: AC-235, AC-292, AC-293
+Verified by: AC-292..AC-293, AC-350
 
 **REQ-01-514**
 The Enterprise Authentication protocol routes under `/api/v1/auth/*` MUST use only `invalid_enterprise_auth_request`, `auth_provider_not_found`, `auth_provider_disabled`, `enterprise_auth_transaction_rejected`, `provider_response_rejected`, and `provider_identity_rejected`. `invalid_enterprise_auth_request` MUST use only `request_not_object`, `field_not_nullable`, `unknown_field`, and `return_to_not_allowed`. `enterprise_auth_transaction_rejected` MUST use only `not_found`, `expired`, `already_used`, `provider_mismatch`, `completion_mismatch`, and `browser_binding_mismatch`. `provider_response_rejected` MUST use only `missing_required_field`, `state_mismatch`, `relay_state_mismatch`, `nonce_mismatch`, `code_exchange_failed`, `issuer_mismatch`, `audience_mismatch`, `signature_invalid`, and `assertion_expired`. `provider_identity_rejected` MUST use only `subject_missing`, `no_linked_user`, `ambiguous_link`, and `inactive_user`. Production verifier library, provider, and runtime-configuration diagnostics MUST be collapsed to these public reason-code registries before a protocol route response is emitted; deployment configuration failures that can be detected before serving routes remain startup `invalid_deployment_config` failures under Core 04.
 Profiles: enterprise_authentication
-Verified by: AC-235, AC-293
+Verified by: AC-289, AC-293, AC-350
 
 **REQ-01-515**
 `POST /api/v1/auth/providers/{provider_key}/begin` is intentionally non-idempotent and MUST NOT accept `client_txn_id`. `GET /api/v1/auth/oidc/{provider_key}/callback`, `POST /api/v1/auth/saml/{provider_key}/acs`, and `GET /api/v1/auth/saml/{provider_key}/acs/complete` are intentionally non-idempotent protocol endpoints and MUST NOT accept `client_txn_id`. The current profile defines no public durable auth-transaction resource and no public transaction-recovery route. Replaying a structurally valid `begin` request MAY mint a fresh transaction and redirect target. Replaying a callback, ACS request, or ACS completion after a successful completion or after transaction expiry MUST fail with `enterprise_auth_transaction_rejected` rather than succeeding a second time.
 Profiles: enterprise_authentication
-Verified by: AC-235, AC-289, AC-290, AC-291
+Verified by: AC-289..AC-291
 
 **REQ-01-537**
 The Enterprise Authentication Extension Profile MUST additionally expose these deployment-admin binding-management routes outside `/api/v1/auth/*`:
@@ -14520,7 +14517,7 @@ The Enterprise Authentication Extension Profile MUST additionally expose these d
 
 These routes manage enterprise bindings only. They MUST NOT create, rotate, or retire the derived local binding summary.
 Profiles: enterprise_authentication
-Verified by: AC-348, AC-352
+Verified by: AC-348, AC-352, AC-436
 
 **Table 20-E. Binding-management route inventory**
 
@@ -14558,22 +14555,22 @@ Verified by: AC-348, AC-352
 **REQ-01-538**
 `POST /api/v1/users/{user_id}/auth-bindings` binds one enterprise-auth provider subject to the existing local user addressed by `user_id`; a `user_id` naming no user fails with `404` `user_not_found` under REQ-01-118. The route MUST accept only a JSON object with required `base_user_version`, required `client_txn_id`, required `provider_key`, required `provider_subject`, and optional `reason`. `reason`, when present, MUST be a JSON string or JSON `null` and MUST normalize under `string_contract_id=reason_note_v1`. Unknown top-level members, a non-object body, a missing required member, or `null` for a non-nullable member MUST fail with `400` and `error.code = invalid_mutation_payload`. `provider_key` MUST identify a configured enterprise-auth provider of `provider_type='oidc'` or `provider_type='saml'`; a configured provider remains eligible for this route even when it is currently disabled for interactive sign-in. `provider_subject` MUST be a non-null JSON string. A first-time successful create MUST return `201 Created` with `data` equal to the resulting safe user resource. Route-scoped idempotency MUST be keyed by `(actor_user_id, user_id, client_txn_id)` and MUST compare exact `base_user_version`, exact `provider_key`, exact `provider_subject`, and normalized `reason`, with omitted `reason`, explicit JSON `null`, and any `reason` value that normalizes to empty under `reason_note_v1` comparing equal. Exact replay of a previously committed success MUST return `200 OK` with the original committed result before fresh `user_version_conflict` or binding-state evaluation. Reuse of the same key with a different normalized request MUST fail with `409` and `error.code = client_txn_conflict`. If no prior committed idempotency hit exists and the current `user_version` differs from `base_user_version`, the route MUST fail with `409` and `error.code = user_version_conflict`. If no configured enterprise provider matches `provider_key`, or the matched provider is not of type `oidc` or `saml`, the route MUST fail with `404` and `error.code = auth_provider_not_found`. If another active binding already uses the same `(provider_id, provider_subject)`, the route MUST fail with `409`, `error.code = auth_binding_conflict`, and `error.details.reason_code = provider_subject_in_use`. If the addressed user already has one active binding for that same provider, the route MUST fail with `409`, `error.code = auth_binding_conflict`, and `error.details.reason_code = provider_already_linked_for_user`. This route MUST NOT create a local user, mutate incident membership, or mutate local credential state.
 Profiles: enterprise_authentication
-Verified by: AC-348, AC-349
+Verified by: AC-348..AC-349, AC-352, AC-435..AC-436
 
 **REQ-01-539**
 `POST /api/v1/users/{user_id}/auth-bindings/{auth_binding_id}/rotate` MUST accept only a JSON object with required `base_user_version`, required `client_txn_id`, required `new_provider_subject`, and optional `reason`. `reason`, when present, MUST be a JSON string or JSON `null` and MUST normalize under `string_contract_id=reason_note_v1`. Unknown top-level members, a non-object body, a missing required member, or `null` for a non-nullable member MUST fail with `400` and `error.code = invalid_mutation_payload`. `new_provider_subject` MUST be a non-null JSON string. The route is valid only for one active enterprise binding addressed by the supplied `{user_id, auth_binding_id}` pair. Rotation MUST preserve the same `user_id` and provider, MUST retire the addressed active binding and create one replacement binding atomically in one commit, MUST preserve audit lineage, and MUST NOT re-key the old binding in place. A first-time successful rotate MUST return `200 OK` with `data` equal to the resulting safe user resource. If `new_provider_subject` is exactly equal to the current active subject, the route MUST return `200 OK` as a structural no-op, MUST return the current safe user resource, and MUST NOT advance `user_version`. Route-scoped idempotency MUST be keyed by `(actor_user_id, auth_binding_id, client_txn_id)` and MUST compare exact `base_user_version`, exact `new_provider_subject`, and normalized `reason`, with omitted `reason`, explicit JSON `null`, and any `reason` value that normalizes to empty under `reason_note_v1` comparing equal. Exact replay of a previously committed success MUST return `200 OK` with the original committed result before fresh `user_version_conflict` or binding-state evaluation. Reuse of the same key with a different normalized request MUST fail with `409` and `error.code = client_txn_conflict`. If no prior committed idempotency hit exists and the current `user_version` differs from `base_user_version`, the route MUST fail with `409` and `error.code = user_version_conflict`. If `{user_id, auth_binding_id}` identifies no current enterprise binding target, the route MUST fail with `404` and `error.code = auth_binding_not_found`. If the addressed binding is not active, the route MUST fail with `409`, `error.code = auth_binding_conflict`, and `error.details.reason_code = binding_not_active`. If another active binding already uses the same replacement `(provider_id, new_provider_subject)`, the route MUST fail with `409`, `error.code = auth_binding_conflict`, and `error.details.reason_code = provider_subject_in_use`. Rotation MUST NOT change the authoritative local email or local login identifier, MUST NOT mutate local credential state, and MUST NOT change incident memberships.
 Profiles: enterprise_authentication
-Verified by: AC-350, AC-352
+Verified by: AC-350, AC-352, AC-436
 
 **REQ-01-540**
 `DELETE /api/v1/users/{user_id}/auth-bindings/{auth_binding_id}` MUST accept only a JSON object with required `base_user_version`, required `client_txn_id`, and optional `reason`. `reason`, when present, MUST be a JSON string or JSON `null` and MUST normalize under `string_contract_id=reason_note_v1`. Unknown top-level members, a non-object body, a missing required member, or `null` for a non-nullable member MUST fail with `400` and `error.code = invalid_mutation_payload`. The route is valid only for one active enterprise binding addressed by the supplied `{user_id, auth_binding_id}` pair. Retirement MUST remove that binding from active callback resolution and from active `auth_bindings[]` summaries, MUST preserve deployment-local audit history, MUST NOT delete the local user, MUST NOT delete incident memberships, and MUST NOT change local credential state or the authoritative local email or login identifier. A first-time successful retire MUST return `200 OK` with `data` equal to the resulting safe user resource. Route-scoped idempotency MUST be keyed by `(actor_user_id, auth_binding_id, client_txn_id)` and MUST compare exact `base_user_version` and normalized `reason`, with omitted `reason`, explicit JSON `null`, and any `reason` value that normalizes to empty under `reason_note_v1` comparing equal. Exact replay of a previously committed success MUST return `200 OK` with the original committed result before fresh `user_version_conflict` or binding-state evaluation. Reuse of the same key with a different normalized request MUST fail with `409` and `error.code = client_txn_conflict`. If no prior committed idempotency hit exists and the current `user_version` differs from `base_user_version`, the route MUST fail with `409` and `error.code = user_version_conflict`. If `{user_id, auth_binding_id}` identifies no current enterprise binding target, the route MUST fail with `404` and `error.code = auth_binding_not_found`. If the addressed binding is not active, the route MUST fail with `409`, `error.code = auth_binding_conflict`, and `error.details.reason_code = binding_not_active`.
 Profiles: enterprise_authentication
-Verified by: AC-351, AC-352
+Verified by: AC-350..AC-352, AC-436
 
 **REQ-01-541**
 The binding-management routes in REQ-01-537..REQ-01-540 are part of the Enterprise Authentication Extension Profile but are not part of the `/api/v1/auth/*` protocol route family. They bind only existing local users addressed by stable `user_id`. Successful provider-auth callback MUST update `last_auth_at` on the resolved active binding only. After a successful rotate or retire, the superseded or retired `provider_subject` MUST fail future callbacks with `409`, `error.code = provider_identity_rejected`, and `error.details.reason_code = no_linked_user`. Switching providers is not a rotate operation in the current profile; the supported path is create a new active binding for the second provider and, if desired, retire the prior provider binding separately. These binding-management routes MUST reuse the common success and error envelopes, MUST reuse `auth_provider_not_found`, `user_version_conflict`, and `client_txn_conflict` where applicable, MUST use `auth_binding_not_found` when `{user_id, auth_binding_id}` identifies no visible current binding target, and MUST use `auth_binding_conflict` with the reason-code registry in §3.3.6.2 for active-binding state conflicts.
 Profiles: enterprise_authentication
-Verified by: AC-349, AC-350, AC-351, AC-352
+Verified by: AC-349..AC-352, AC-436
 
 ## 21. Coordinated Extensions Subsystem companion contracts
 
@@ -14712,8 +14709,7 @@ Jobs owns execution mechanics for both families. Snapshot/Reporting owns its
 job and worker facts in the adopted Reporting NLSpec.
 
 Profiles: base, import, incident_portability, reference_pack, snapshot_reporting
-Verified by: EXT-AC-051, EXT-AC-052, EXT-AC-053, EXT-AC-080, EXT-AC-088,
- EXT-AC-115, EXT-AC-158
+Verified by: EXT-AC-051..EXT-AC-053, EXT-AC-080, EXT-AC-088, EXT-AC-115, EXT-AC-158
 
 
 ## 21. Complete incident portability and committed-source amendment
@@ -14820,6 +14816,8 @@ exact Content-Length and the quoted `sha256:<digest>` ETag. This route creates n
 job, export or authentication capability; failed or unpublished exports are not
 readable. Missing descriptors use `incident_bundle_not_found`; storage failures
 use the existing opaque internal-error contract.
+Profiles: import, incident_portability
+Verified by: AC-506, AC-653, AC-655, AC-656
 
 **REQ-01-686** Bundle version 8 exports ZIP and accepts ZIP, TAR and TAR.GZ with the
 same logical format. All bulk transport and storage boundaries use bounded streams;
@@ -14889,6 +14887,8 @@ weakening atomic publication.
 
 No whole-archive byte slice, base64 bulk metadata or inline-only compatibility adapter
 is admitted.
+Profiles: incident_portability
+Verified by: AC-506, AC-654
 
 **REQ-01-687**
 Core and extension export read through restricted capabilities from one
@@ -14899,6 +14899,8 @@ Network Flow state participates automatically. A compatible enabled destination
 is mandatory; no automatic enabling, stripping, merge or identity renumbering
 is admitted. Historical actor descriptors grant neither login nor membership.
 Deployment-keyed values are excluded from portable semantic identity.
+Profiles: incident_portability
+Verified by: AC-655
 
 **REQ-01-688**
 Source-port major 3 and extension member-stream participation share admitted
@@ -14912,6 +14914,8 @@ transaction. Recheck actor/profile admission at that boundary. Preparation
 exposes no incident and grants no read access to staging. Cancellation before
 commit rolls back; uncertain commit outcome resolves the durable receipt before
 cleanup. Exact replay returns the committed result without additional effects.
+Profiles: incident_portability
+Verified by: AC-656
 
 **REQ-01-689**
 Recovery generation `recovery.incident_portability.v1` is the sole current
@@ -14922,6 +14926,8 @@ operator lifecycle, session invalidation, job reconciliation and serving gates.
 Older generation/state admission fails before destructive or schema work.
 Fresh initialization and current-state reopening are supported; conversion,
 backfill, dual readers, automatic reset and in-place downgrade are not.
+Profiles: base
+Verified by: AC-657
 
 
 ## Generic Reference Pack coordinated amendment — 2026-11-08

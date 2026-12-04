@@ -6,7 +6,7 @@
 **REQ-03-001**
 Cartulary MUST be **grid first and forms second**.
 Profiles: base
-Verified by: AC-001, AC-002, AC-005, AC-043, AC-231
+Verified by: AC-001..AC-002, AC-005, AC-043
 
 **REQ-03-002**
 The primary interaction surface MUST be a workbook-like grid with:
@@ -18,17 +18,17 @@ The primary interaction surface MUST be a workbook-like grid with:
 - saved or system views over projections,
 - a collapsible inspector for enrichment, relationships, history, and destructive actions.
 Profiles: base
-Verified by: AC-001, AC-002, AC-005, AC-043, AC-231
+Verified by: AC-001..AC-002, AC-005, AC-043
 
 **REQ-03-003**
 The implementation MUST preserve the spreadsheet mental model at the view layer while keeping source data relational and auditable underneath.
 Profiles: base
-Verified by: AC-001, AC-002, AC-005, AC-043, AC-231
+Verified by: AC-001..AC-002, AC-005, AC-043
 
 **REQ-03-286**
 Every workbook surface MUST render inside a shell-owned work area between the active surface view bar and the status strip. That work area MUST fill the available workbook shell block size. The primary grid and, when open, the inspector MUST fill that same work area while allowing grid content and inspector content to scroll independently. Workbook layout MUST NOT introduce document-level vertical scrolling. Work-area and inspector block geometry MUST be independent of rendered row count and MUST remain stable for zero, one, three, and many rendered rows, including empty, loading, error, and draft-row states. Implementations MUST NOT satisfy this requirement by inserting synthetic rows, calculating surface height from row count, applying fixed `100vh - Npx` offsets, or adding surface-specific minimum-height workarounds.
 Profiles: base
-Verified by: AC-005, AC-043, AC-231
+Verified by: AC-005, AC-043, AC-593
 
 ## 2. Workbook surface
 
@@ -59,46 +59,46 @@ The workbook MUST expose these built-in tabs in the base profile:
 
 The Notes sheet is the built-in-sheet member of the tagged-variant family defined by Core 02 §10.4.4A.
 Profiles: base
-Verified by: AC-112, AC-116, AC-231, AC-410
+Verified by: AC-112, AC-116, AC-410
 
 ### 2.2 System views
 
 **REQ-03-005**
 The workbook MUST support additional contract-backed system views, including indicator, compromise-assessment, task-request, decision, and party surfaces.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231, AC-277
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122, AC-277
 
 **REQ-03-006**
 The Indicators system view MUST surface canonical indicator rows and support pivots to source-bound observations and lifecycle history without leaving the workbook interaction model.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-03-007**
 The Compromise Assessments system view MUST surface incident-scoped assessment rows and support pivots to the assessed host or identity and that subject's prior assessment history without leaving the workbook interaction model.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-03-008**
 The Task Requests system view MUST surface `task_request` rows and support queue-oriented filtering and sorting by `status`, `owner_user_id`, `priority`, `task_kind`, `workstream`, `due_at`, `requester_party_text`, `blocked_reason`, `completed_at`, `external_ticket_ref`, and `updated_at` without leaving the workbook interaction model.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-03-009**
 The Decisions system view MUST surface `decision` rows and support review-oriented filtering and sorting by `status`, `owner_user_id`, `decision_type`, and `decided_at` without leaving the workbook interaction model.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122
 
 **REQ-03-010**
 Structured coordination artifacts such as `comm_log`, `handoff`, `status_review`, and `lesson` MUST be available as workbook-native base-profile surfaces identified canonically by `cartulary.view.comm_log.v1`, `cartulary.view.handoff.v1`, `cartulary.view.status_review.v1`, and `cartulary.view.lesson.v1`. These surfaces MUST NOT require additional built-in tabs in the base profile.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231, AC-281, AC-282, AC-283, AC-284
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122, AC-281..AC-284
 
 **REQ-03-011**
 Such surfaces MUST remain workbook surfaces rather than separate application modules. Their canonical public identity MUST be the `view_schema` form of `sheet_ref` using that surface's standardized `view_schema_id`. In the current profile, only standardized base-profile `view_schema_id` values and the explicitly standardized optional artifact-backed `view_schema_id` values are valid `sheet_ref.kind='view_schema'` workbook-surface identities. Pack-dependent framework overlays such as ATT&CK, D3FEND, and VERIS MUST NOT be exposed or referenced as workbook-native `sheet_ref.kind='view_schema'` targets in the current profile. A saved view over the same `view_schema_id` MAY exist as an additional workbook surface, but it is a distinct saved-view object and MUST NOT replace the canonical identity of the required base surface. Variant membership, durable-discriminator semantics, and the no-separate-hypothesis rule for the artifact-backed note/coordination/finding family remain owned by Core 02 §10.4.4A and §10.4.5.
 The phrase "workbook surfaces" is a public interaction and navigation requirement, not an implementation mandate that workbook presentation or transport code own source-record mutations, projection materialization, saved-view lifecycle, revision conflict semantics, or collaboration publication. Saved views remain saved-view objects over immutable base `view_schema_id` values, and direct base surfaces remain addressable without creating or mutating saved-view objects.
 For the authoritative cross-layer workbook-surface mapping, including `source_record_types`, canonical source discriminator or filter, `surface_status`, and `required_reference_pack_keys`, see Core 01 Table 7.4-A.
 Profiles: base
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231, AC-281, AC-282, AC-283, AC-284, AC-410, AC-411
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122, AC-281..AC-284, AC-410..AC-411
 
 **REQ-03-011A**
 Claimed extension profiles MAY contribute an extension workspace to the top-level incident workbook shell only when Core 00 and Core 01 discovery identify the profile as recognized and claimed for the current deployment. An extension workspace is not a Base Profile built-in tab, not a `view_schema`, not a saved view, not a system view, and not a member of the Core 01 REQ-01-307 base surface registry. Adding an extension workspace MUST NOT change the base built-in tab list in REQ-03-004 or the canonical view-schema registry order.
@@ -107,14 +107,14 @@ The stable `sheet_ref` identity for an extension workspace MUST use `kind='exten
 
 The workbook shell MUST render an extension workspace entry only when its exact `(extension_profile_id, workspace_key)` is in the intersection of: current discovery with `claimed=true`; the packaged `client_build_class='standard'` support row whose one major equals discovery; the current no-store workbook-startup `extension_workspace_availability`; and the client's current local availability epoch/generation. The support registry MUST contain a row for every claimable profile with workspaces; its Network Flow row MUST select the current contract major adopted by Network Flow Activity NF-REQ-006a and workspace `network_analysis`; capability arrays are empty. Discovery does not authorize, packaged code does not claim support by itself, and a stale availability response never renders. Unclaimed, unsupported, mismatched-major, undeclared, stale, or unauthorized extension workspaces MUST be omitted from available workbook navigation and MUST fail closed when supplied as an explicit launch, home, default, presence, or deep-link target. Omission behavior MUST be indistinguishable from ordinary unavailability except for owner-approved errors on explicit route requests.
 Profiles: base, network_flow_activity
-Verified by: AC-078, AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-121, AC-122, AC-231, EXT-AC-156, EXT-AC-157
+Verified by: AC-078, AC-085..AC-090, AC-121..AC-122, EXT-AC-156..EXT-AC-157
 
 ### 2.3 Saved views
 
 **REQ-03-012**
 A saved view MUST be an incident-bound workbook configuration over exactly one `view_schema_id`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-03-013**
 A saved view MUST persist, at minimum:
@@ -135,12 +135,12 @@ A saved view MUST persist, at minimum:
 
 Persisted saved-view `query_json` MUST use the same stable field-key grammar as workbook view queries. Omitted `sort` and `filters` members MUST persist as empty arrays. Inactive grouping MUST persist by omitting `query_json.group_by`; explicit JSON `null` for `group_by` is invalid. Omitted create-time `layout_json` and create-time `layout_json={}` MUST normalize to the schema-derived `cartulary.layout.v2` default before persistence.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-03-014**
 A saved view created from another saved view MUST persist a normalized canonical copy of that source view's `view_schema_id`, `query_json`, and `layout_json`. After creation, the new saved view MUST NOT inherit runtime behavior from the source `saved_view_id`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-03-291**
 Workbook inspector behavior MUST be derived from the active immutable `view_schema_id` inspector config. A saved view inherits inspector behavior from its immutable `view_schema_id`; switching between saved views over the same `view_schema_id` MUST NOT change inspector configuration, and switching to a saved view over another `view_schema_id` MUST select that other schema's config.
@@ -151,14 +151,14 @@ When the inspector is open and no saved row is selected, it MUST enter the exact
 
 When the selected `record_id` changes, every inspector panel MUST retarget to the new row or clear before showing new row data. Pending destructive confirmations, rollback previews, merge plans, and workflow forms MUST invalidate on selected-row change, row-version change, incident closure, authorization loss, record deletion, or merge. Mutating inspector actions that refresh the same surface MUST preserve selected row, grid scroll, and focus continuity where the route response and current authorization still allow it.
 Profiles: base
-Verified by: AC-453
+Verified by: AC-453, AC-456..AC-457, AC-462
 
 ### 2.3A Inspector workflow interaction semantics
 
 **REQ-03-292**
 The workbook client MUST execute inspector feature groups using the deterministic algorithms in this subsection. These algorithms govern client-visible interaction only. Server-side authorization, route validation, mutation legality, and source-state changes remain owned by the route and domain owners.
 Profiles: base
-Verified by: AC-456, AC-457, AC-458, AC-571
+Verified by: AC-453, AC-456..AC-458, AC-462, AC-571
 
 Algorithm: `open_inspector(origin, selected_record_id)`.
 
@@ -376,12 +376,12 @@ Verified by: AC-621, AC-622, AC-632
 **REQ-03-015**
 `owner_user_id` MUST be present for `private` and `shared` saved views. It MAY be null only for `system` saved views.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 **REQ-03-016**
 `incident_id`, `saved_view_id`, and `view_schema_id` MUST be immutable after creation.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-152, AC-231
+Verified by: AC-146..AC-149, AC-151, AC-152
 
 A `system` saved view is a saved-view configuration object with `scope='system'`. It is not the same object as a contract-backed system view identified by `view_schema_id`.
 
@@ -394,34 +394,34 @@ Saved-view scope MUST use exactly these three values:
 - `shared`,
 - `system`.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-231
+Verified by: AC-146..AC-149, AC-151
 
 **REQ-03-018**
 `private` means the saved-view object is visible only to its owner and incident admins. Any incident member MUST be able to create a `private` saved view for their own use.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-231
+Verified by: AC-146..AC-149, AC-151..AC-151A
 
 **REQ-03-019**
 `shared` means the saved-view object is visible to all incident members. It MUST still record one owner for accountability. The owner and incident admins MUST be able to update or delete it in place. Other incident members MAY open it and duplicate it, but MUST NOT update or delete it in place through the ordinary saved-view routes.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-231
+Verified by: AC-146..AC-149, AC-151..AC-151A
 
 **REQ-03-020**
 `system` means an implementation-owned or admin-seeded saved-view configuration still bound to one incident. It MUST be visible to all incident members, but it MUST be immutable through the ordinary saved-view write path. Users MAY duplicate a visible `system` saved view, but they MUST NOT edit or delete it in place through the ordinary saved-view routes.
 Profiles: base
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-231
+Verified by: AC-146..AC-149, AC-151..AC-151A
 
 **REQ-03-021**
 Saved-view scope controls discoverability and mutability of the saved-view object only. It MUST NOT widen or narrow access to underlying incident rows, fields, search results, export redaction behavior, or evidence visibility.
 Profiles: base, snapshot_reporting
-Verified by: AC-146, AC-147, AC-148, AC-149, AC-151, AC-231, AC-233
+Verified by: AC-146..AC-149, AC-151..AC-151A
 
 #### 2.3.2 Ordinary lifecycle semantics
 
 **REQ-03-022**
 Ordinary saved-view listing MUST return only the saved views visible to the caller.
 Profiles: base
-Verified by: AC-152, AC-231
+Verified by: AC-151A..AC-152
 
 **REQ-03-022A**
 The active workbook surface MUST discover saved views using the schema-scoped collection contract independently of selected-resource observation. Discovery MUST publish each accepted page without waiting for later pages and MUST retain one accepted page of at most 50 candidates, at most ten previous page-start cursors, and current/next cursors. It MUST NOT automatically traverse remaining pages. Previous refetches a retained checkpoint; First and Refresh start a new chain. Pending replacement or continuation failure MUST retain the accepted page and provide local retry; a rejected cursor MUST offer First. A terminal later page MUST NOT be described as a complete loaded catalog. Client ordering MUST preserve the server's order.
@@ -434,27 +434,27 @@ Partial results, page eviction and transient failures MUST NOT prove resource de
 
 Known-target recovery MUST observe the captured stable resource ID independently of discovery. Only a fresh usable target observation permits applying submitted changes to a reviewed version. A receipt remains confirmed after a read failure. Current resource state or absence MUST NOT establish whether an uncertain write committed. Uncertain creation/duplication has no idempotent replay: matching names/configurations are not receipts, and a new explicitly reviewed create requires acknowledgement that it may duplicate an earlier uncertain create. Ending recovery or creating anew after current-authority review MUST NOT require successful discovery.
 Profiles: base
-Verified by: AC-151A, AC-480A
+Verified by: AC-151A..AC-152, AC-480A
 
 **REQ-03-023**
 Ordinary saved-view creation MUST default `scope` to `private` when the request omits it. The ordinary public create path MUST reject `scope='system'`.
 Profiles: base
-Verified by: AC-152, AC-231
+Verified by: AC-152
 
 **REQ-03-024**
 Ordinary saved-view update MUST allow mutation only of `display_name`, `query_json`, `layout_json`, and, when permitted by scope rules, `scope` between `private` and `shared`. It MUST reject attempted mutation of `incident_id`, `saved_view_id`, or `view_schema_id`. A structurally valid no-op update MUST return the current saved-view configuration without advancing `saved_view_version` or `updated_at`. Any materially changed successful in-place saved-view mutation MUST advance `saved_view_version` and refresh `updated_at`.
 Profiles: base
-Verified by: AC-152, AC-231
+Verified by: AC-152
 
 **REQ-03-025**
 Ordinary saved-view delete MUST delete only the saved-view configuration object. It MUST NOT delete or mutate underlying incident rows, links, tags, evidence records, or canonical entities.
 Profiles: base
-Verified by: AC-152, AC-231
+Verified by: AC-152
 
 **REQ-03-026**
 A user who can open a visible saved view MUST be able to duplicate it into a new saved view by persisting a normalized copy of its current `view_schema_id`, `query_json`, and `layout_json`.
 Profiles: base
-Verified by: AC-152, AC-231, AC-480
+Verified by: AC-152, AC-480..AC-480B
 
 **REQ-03-295**
 The workbook MUST own column order, hidden field keys, sparse widths, and the nullable frozen-through field identity by `view_schema_id` using `cartulary.layout.v2`. Selecting or starting on a saved view MUST apply its layout; create and update MUST capture the current working semantic layout; duplicate MUST copy the selected saved configuration’s semantic layout under REQ-03-026; dirty comparison MUST include that layout; and reset MUST restore the selected saved-view layout or the schema default when no saved view is selected. The complete nontechnical field permutation remains authoritative even when fields are hidden. Structural grid columns, selection, focus, scroll, expansion, inspector, and vendor state MUST NOT enter the saved layout.
@@ -500,7 +500,7 @@ Inspector/Recovery opening and viewport changes MUST NOT rewrite configuration,
 shrink explicit widths or dirty a saved view. No disconnected/right pins, duplicate
 grids, row freezing, split panes or vendor state persistence are defined.
 Profiles: base
-Verified by: AC-480, AC-480B
+Verified by: AC-480..AC-480B
 
 **REQ-03-296**
 Workbook sorting MUST be a controlled ordered list. Ordinary header or View-bar activation replaces the list; Ctrl/Cmd activation adds, cycles, or removes one field without changing the relative priority of other entries; both pointer and keyboard-accessible controls MUST expose priority and removal; and the adopted eight-entry maximum MUST be enforced before a query is dispatched. Sort state MUST use semantic field keys and MUST NOT persist vendor coordinates.
@@ -542,7 +542,7 @@ Retaining text alone MUST NOT create a request, pending mutation, save failure o
 Recovery item. No reload, crash, cross-tab, cross-incident or durable persistence
 guarantee is added. Captured operations retain their independent batch ownership.
 Profiles: base
-Verified by: AC-481
+Verified by: AC-481, AC-598
 
 **REQ-03-298**
 Existing-row grid editing MUST be offered exactly for fields whose discovery entry declares `grid_editable=true`. Editors MUST preserve invalid local text and the original base row version until accepted, canceled, or explicitly discarded; MUST distinguish validation, conflict, stale-target, authorization, and other rejection outcomes; and MUST restore focus to the semantic record-and-field anchor after close. Create-only Indicator fields, append-only Assessment fields, action-payload fields, group rows, draft-as-record targets, and read-only interaction mode MUST reject existing-row grid mutation.
@@ -580,7 +580,7 @@ require explicit local review before a new submission. Missing current record or
 dependency evidence requires an authorized query or local rejection, never a
 guessed base. This preparation MUST NOT alter a dispatched uncertain attempt.
 Profiles: base
-Verified by: AC-482
+Verified by: AC-480A, AC-482, AC-598
 
 **REQ-03-299**
 Workbook grids MUST model query data state independently from interaction permission. The closed data-state vocabulary is `initial_loading`, `ready`, `refreshing`, `empty`, `filtered_empty`, `stale_error`, `unavailable`, and `permission_denied`; the interaction vocabulary is `editable` and `read_only`. Refreshing and stale-error states preserve prior authorized rows and dirty drafts; permission or incident-access loss clears protected rows and follows the existing access-loss path. Closed incidents retain readable rows and copy behavior, display the exact lifecycle text `Closed, read-only`, and prohibit editor, paste, fill, create, and bulk-command dispatch. These states are status or overlay presentation and MUST NOT be synthetic record rows.
@@ -617,7 +617,7 @@ NOT end the account session. Transient recovery failure retains suspension and
 permits read-only retry. Automatic reconnect and resume MUST remain suppressed
 until applicable authorization and refresh requirements are satisfied.
 Profiles: base
-Verified by: AC-598, AC-484
+Verified by: AC-480A, AC-484, AC-569, AC-598
 
 **REQ-03-299a**
 A server-initiated close without an accepted terminal message, with close code
@@ -630,26 +630,26 @@ each delay drawn uniformly from zero to its bound (full jitter). An accepted
 the REQ-03-299 suppression of reconnect pending authorization recovery, and it
 defines no server shutdown event (Core 04 REQ-04-146a).
 Profiles: base
-Verified by: AC-607
+Verified by: AC-569, AC-607
 
 ### 2.4 Startup and default surface selection
 
 **REQ-03-027**
 Saved-view scope and startup/default surface selection MUST remain separate concerns.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-03-028**
 The per-user startup pointer MUST be `user_workbook_preferences.home_sheet_ref`. The incident-wide fallback pointer MUST be `incident_workbook_preferences.default_sheet_ref`.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-03-029**
 Both pointers MUST use the stable `sheet_ref` shape defined by Core 01 §3.3.10.1. When the pointed surface is any pack-independent base-profile registry surface listed in Core 01 REQ-01-307, the stored `sheet_ref` MUST use `{ "kind": "view_schema", "id": <view_schema_id> }` for the required base surface itself; the `saved_view` form remains valid only for a distinct saved-view object over that schema.
 
 When the pointed surface is an extension workspace, the stored `sheet_ref` MUST use the `extension_workspace` form. A persisted extension-workspace pointer is valid only while the addressed extension profile is claimed, the workspace key remains declared by that profile, and the caller is currently authorized to open the workspace shell. Extension workspace pointers MUST NOT be silently converted to `view_schema`, `saved_view`, visible label, or route-string forms.
 Profiles: base, network_flow_activity
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-03-030**
 Workbook open MUST select the starting surface in this order:
@@ -660,7 +660,7 @@ Workbook open MUST select the starting surface in this order:
 4. `cartulary.view.timeline.v2`.
 The startup selection resource defined by Core 01 MUST return both the selected `sheet_ref` identity and the base `view_schema_id` used for workbook queries so a selected saved view is not collapsed into the base surface identity.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-290..AC-291, AC-414, AC-478
 
 **REQ-03-031**
 If a persisted referenced saved view or view schema is missing, deleted, no longer visible to the caller, invalid because a required optional pack is unavailable, or invalid because the referenced `view_schema_id` is not standardized for the current profile, the implementation MUST clear the invalid pointer and continue to the next step in the ordered fallback chain rather than failing workbook open. Invalid explicit launch pointers are not persisted and therefore MUST be skipped without reporting a cleared pointer. This fallback logic MUST NOT depend on the existence of a saved-view object for any pack-independent base-profile registry surface listed in Core 01 REQ-01-307, because those surfaces remain directly addressable by standardized `view_schema_id`.
@@ -669,7 +669,7 @@ Startup request-validation failures and persisted-pointer clearing reasons MUST 
 
 An automatic persisted-pointer repair MUST compare and clear the exact stored pointer that was validated as unusable. If the stored pointer changed before the repair write, the implementation MUST preserve the replacement and restart startup selection from current state. An effective clear MUST advance the affected preference resource's `updated_at` exactly once. An effective incident-default clear MUST also set `updated_by_user_id` to the authenticated caller whose startup request triggered the validated repair. A failed comparison, an already-null pointer, or any other no-op MUST preserve `updated_at` and, for the incident default, `updated_by_user_id`. Automatic repair does not grant a non-admin caller the general ability to set, replace, or explicitly clear the incident default.
 Profiles: base, network_flow_activity
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-290..AC-291, AC-414, AC-478
 
 For explicit incident-directory selection or successful creation that opens a workbook without a launch `sheet_ref`, Core 01 §3.3.2.1A reuses this same ordered fallback chain. Authenticated root entry itself displays the directory and does not select a workbook.
 
@@ -708,7 +708,7 @@ Verified by: AC-441, AC-442
 **REQ-03-032**
 Any incident member MUST be able to set or clear their own `home_sheet_ref`. Only incident admins MUST be able to set or clear `incident_workbook_preferences.default_sheet_ref`.
 Profiles: base
-Verified by: AC-150, AC-153, AC-231
+Verified by: AC-150, AC-153, AC-478
 
 **REQ-03-289**
 Workbook rendering MUST apply the effective density computed by the account-preference contract in Core 01 §3.3.2.3. When the caller's `account_preferences.density_mode` is `null`, the Timeline surface uses `compact` and every other workbook surface uses `default`; when it is non-null, the exact token `compact`, `default`, or `comfortable` applies as the user's density override. Implementations MUST NOT invent custom density tokens, custom row-height persistence, or per-surface density overrides in the current profile.
@@ -882,7 +882,7 @@ from its current owner, independently of read acceptance, and MUST NOT create
 another row, draft or operation store. Cancellation by newer deliberate
 interaction MUST preserve delivery of that interaction to its intended control.
 Profiles: base
-Verified by: AC-577, AC-578, AC-579, AC-581, AC-584, AC-589, AC-597
+Verified by: AC-577..AC-579, AC-581..AC-582, AC-584, AC-589, AC-597
 
 #### 2.5.5 Return trail
 
@@ -940,7 +940,7 @@ additionally opens the authorized Record destination after admission.
 A labeled Return control and one-level Return and inspect alternative MUST be
 available in the View bar, with equivalent compact View-menu access.
 Profiles: base
-Verified by: AC-582, AC-583, AC-584, AC-585, AC-586
+Verified by: AC-582..AC-586, AC-589, AC-592
 
 #### 2.5.6 Timeline presets and scope
 
@@ -1019,12 +1019,12 @@ Verified by: AC-591, AC-594, AC-595, AC-596, AC-627
 **REQ-03-033**
 The implementation MUST use **field-level optimistic concurrency on top of row versioning**.
 Profiles: base
-Verified by: AC-009, AC-013, AC-047, AC-231
+Verified by: AC-009, AC-013, AC-047
 
 **REQ-03-034**
 Each visible row MUST be bound to the `record_id` and `row_version` emitted by its projection row.
 Profiles: base
-Verified by: AC-009, AC-013, AC-047, AC-231
+Verified by: AC-009, AC-013, AC-047
 
 **REQ-03-035**
 Every grid write MUST include:
@@ -1037,21 +1037,21 @@ For client-driven dependent writes to the same record, including autosave-origin
 
 For editable collection controls, an Enter or Tab commit and the blur event caused by that same keyboard commit are one logical collection commit. The client MUST NOT emit a second autosave mutation for the same control value solely because focus moved after the keyboard commit.
 Profiles: base
-Verified by: AC-009, AC-013, AC-047, AC-231
+Verified by: AC-009, AC-013, AC-047
 
 **REQ-03-283**
 After a successful same-surface row mutation that refreshes or replaces the rendered row, the workbook client MUST preserve the selected `record_id`, restore the owned grid scroll position, and restore focus to a deterministic same-surface continuity target. If the original editor remains active and visible, that editor MAY be the continuity target. If the original editor is removed, hidden, inert, compacted behind an overflow presentation, or otherwise unsuitable for visible focus, the continuity target MUST be a visible row-local fallback such as the row action or inspector affordance for the same `record_id`. This requirement applies to autosave-originated collection actions, inline scalar edits, reviewer lifecycle actions, mention-resolution actions, and other row-local inspector actions that complete without leaving the current workbook surface.
 
 When a row-local mutation requires follow-up same-surface refresh or render work before the workbook can show the mutation's canonical consequences, the mutation's continuity boundary includes that follow-up work. The client MUST NOT treat continuity as settled solely because the mutation response rendered. It MUST preserve the row-local continuity target until the required follow-up has rendered, or until that follow-up reaches a terminal failure state and the client restores a deterministic row-local fallback.
 Profiles: base
-Verified by: AC-005, AC-006, AC-188, AC-190, AC-205, AC-231
+Verified by: AC-005..AC-006, AC-188, AC-190, AC-205
 
 ### 3.2 Server-side conflict behavior
 
 **REQ-03-036**
 If the current row version matches the supplied `base_row_version`, the patch MUST apply normally.
 Profiles: base
-Verified by: AC-009, AC-126, AC-231
+Verified by: AC-009, AC-126
 
 **REQ-03-037**
 If another user has changed the row:
@@ -1059,12 +1059,12 @@ If another user has changed the row:
 - when the other change touched a different field, the server MUST auto-rebase and accept the write,
 - when the other change touched the same field, the server MUST reject the write with a conflict payload.
 Profiles: base
-Verified by: AC-009, AC-126, AC-231
+Verified by: AC-009, AC-126
 
 **REQ-03-038**
 For `conflict_resolution_class='text_compare_merge'`, same-field detection MUST be keyed by `field_key`, not by textual subrange. The server MUST reject the original patch with `error.code='same_field_conflict'` whenever another committed write changed that same writable `field_key` after `base_row_version`, even if a deterministic clean text merge suggestion would be possible.
 Profiles: base
-Verified by: AC-009, AC-126, AC-231
+Verified by: AC-009, AC-126
 
 **REQ-03-039**
 At minimum, the conflict payload MUST preserve:
@@ -1075,12 +1075,12 @@ At minimum, the conflict payload MUST preserve:
 - the client `base_row_version`,
 - the current `row_version`.
 Profiles: base
-Verified by: AC-009, AC-126, AC-231
+Verified by: AC-009, AC-126
 
 **REQ-03-040**
 A same-field conflict MUST remain unresolved until an analyst explicitly chooses a resolution. Same-field edits MUST NOT silently overwrite each other.
 Profiles: base
-Verified by: AC-009, AC-126, AC-231
+Verified by: AC-009, AC-126
 
 ### 3.3 Analyst-facing same-field conflict resolution
 
@@ -1089,39 +1089,39 @@ Verified by: AC-009, AC-126, AC-231
 **REQ-03-041**
 When a same-field conflict occurs, only the affected cell MUST enter conflict state.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-042, AC-231
+Verified by: AC-037..AC-039, AC-042
 
 **REQ-03-042**
 The conflicted cell MUST continue to display the current saved server value plus a visible conflict marker. The client MUST retain the analyst's unsaved local value separately and MUST NOT render that local value as though it were already saved.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-042, AC-231
+Verified by: AC-037..AC-039, AC-042
 
 **REQ-03-043**
 The analyst-facing resolver MUST open from the conflicted cell and MUST keep the main grid visible while the resolver is open. The implementation MAY realize this as a compare drawer or another same-surface panel, provided the row containing the conflicted cell remains in view.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-042, AC-231
+Verified by: AC-037..AC-039, AC-042
 
 **REQ-03-044**
 Closing the resolver without selecting a resolution MUST leave the cell in conflict state.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-042, AC-231
+Verified by: AC-037..AC-039, AC-042
 
 **REQ-03-045**
 The workbook save-state presentation MUST remain `Conflict` until every unresolved same-field conflict local to that client has been cleared or resolved.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-042, AC-231
+Verified by: AC-037..AC-039, AC-042
 
 When same-cell presence is available before the conflict occurs, the UI SHOULD show a hint equivalent to another analyst actively editing the field.
 
 **REQ-03-046**
 The analyst MUST be able to continue editing other rows or cells while a same-field conflict on a different cell remains unresolved.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-042, AC-231
+Verified by: AC-037..AC-039, AC-042
 
 **REQ-03-047**
 After an explicit same-field conflict resolution or clear action, focus MUST return to the same cell and scroll position MUST be preserved.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-042, AC-231
+Verified by: AC-037..AC-039, AC-042
 
 #### 3.3.2 Resolver contents and safety rules
 
@@ -1135,31 +1135,31 @@ The resolver MUST display:
 - for merge-capable fields, a diff summary against the common base,
 - direct resolution actions in plain language.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-040, AC-041, AC-042, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-037..AC-042, AC-203..AC-204, AC-226..AC-230
 
 The resolver SHOULD open with a message equivalent to: `This field changed before your edit was saved. Review the saved value and your unsaved value.`
 
 **REQ-03-049**
 The resolver MUST NOT default focus to a destructive action such as `Use my unsaved value`.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-040, AC-041, AC-042, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-037..AC-042, AC-203..AC-204, AC-226..AC-230
 
 **REQ-03-050**
 Initial keyboard focus MUST land on the conflict summary or an equivalent non-destructive element.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-040, AC-041, AC-042, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-037..AC-042, AC-203..AC-204, AC-226..AC-230
 
 **REQ-03-051**
 Pressing Enter while the resolver first opens MUST NOT resolve the conflict.
 Profiles: base
-Verified by: AC-037, AC-038, AC-039, AC-040, AC-041, AC-042, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-037..AC-042, AC-203..AC-204, AC-226..AC-230
 
 #### 3.3.3 Contract-declared resolution classes
 
 **REQ-03-052**
 For each write-back-capable `field_key`, `view_schemas.writeback_contract` MUST declare `conflict_resolution_class`.
 Profiles: base
-Verified by: AC-118, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-118, AC-203..AC-204, AC-226..AC-230
 
 The closed vocabulary is:
 
@@ -1172,14 +1172,14 @@ The closed vocabulary is:
 **REQ-03-053**
 Unknown or omitted classes MUST behave as `atomic_replace`.
 Profiles: base
-Verified by: AC-118, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-118, AC-203..AC-204, AC-226..AC-230
 
 #### 3.3.3.1 Operational semantics for `text_compare_merge`
 
 **REQ-03-054**
 `text_compare_merge` is a plain-text merge-capable conflict class. It MUST treat the field value as a scalar text value and MUST NOT parse or interpret Markdown structure, HTML structure, entity chips, links, or any other rendered representation.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 **REQ-03-055**
 For merge computation only:
@@ -1188,61 +1188,61 @@ For merge computation only:
 - line endings MUST be normalized from `CRLF` or `CR` to `LF`,
 - all other code points MUST be preserved exactly.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 **REQ-03-056**
 The authoritative merge unit is the line. The server MAY compute a deterministic three-way merge suggestion from `base_value`, `server_value`, and `client_value`, but the presence or absence of a clean suggestion MUST NOT change same-field conflict detection under §3.2.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 **REQ-03-057**
 For this class, a changed line hunk is a maximal contiguous changed line range relative to the normalized `base_value`. A clean merge suggestion exists only when the client-side and server-side changed line hunks are disjoint in base-line coordinates and the two sides do not both insert at the same base boundary. When a clean suggestion exists, the server MUST materialize `suggested_merged_value` by applying the non-overlapping hunks to the normalized `base_value` in ascending base order.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 **REQ-03-058**
 Word-level or character-level highlighting MAY be used for presentation inside changed lines, but that highlighting is non-authoritative and MUST NOT control conflict detection or merge validity.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 **REQ-03-059**
 The server MUST NOT silently auto-commit, auto-accept, or auto-retry a same-field text edit. If the deterministic line merge is clean, the conflict object MAY include `suggested_merged_value`. If the merge detects overlapping changed line hunks, or competing insertions at the same base position, the conflict object MUST omit `suggested_merged_value`.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 **REQ-03-060**
 The merge editor MUST start from the current saved value and MUST keep the analyst's unsaved local draft visible as reference. If `suggested_merged_value` is present, the UI MAY offer `Apply suggested merge` or equivalent, but MUST NOT apply it implicitly.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 For short one-line fields such as `task.title`, this line-based rule means a clean suggestion will often be absent. In that case the analyst resolves the conflict explicitly using the saved value and local draft already shown in the resolver.
 
 **REQ-03-061**
 A later profile that needs structured Markdown, rich-text, or semantic entity-aware merge MUST define a new `conflict_resolution_class` rather than widening `text_compare_merge`.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 **REQ-03-062**
 For relationship cells that mix unresolved mention tokens and canonical entity links, the resolver MUST preserve those as different object types. It MUST NOT coerce unresolved tokens and canonical chips into plain delimited text solely for conflict presentation.
 Profiles: base
-Verified by: AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-226..AC-230
 
 #### 3.3.4 Same-field conflict transport contract
 
 **REQ-03-063**
 A same-field conflict response MUST use `409 Conflict` or an equivalent explicit concurrency-conflict status in deployments that do not expose HTTP directly.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-064**
 A same-field conflict response MUST use the generic error envelope defined in Core 01 §3.3.6 rather than the normal transient retry path.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-065**
 The response MUST set `error.code` to `same_field_conflict`, set `error.status` to `409`, and include an `error.conflict` object.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-066**
 The `error.conflict` object MUST include at least:
@@ -1273,19 +1273,19 @@ tampered, expired, or binding-invalid tokens MUST collapse to the same
 authorized invalid-token response. Conflict token v2 and every unsealed or
 authentication-master-derived format are unsupported after v3 adoption.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231, AC-526, AC-529
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483, AC-526, AC-529, AC-564
 
 Contract ownership: this section owns the public same-field conflict interaction and transport contract. Revisions MUST own the generic cryptographic token, revision-window, deterministic plain-text merge, and revisionless `keep_saved` coordination behind one `conflicts` capability. Workbook transport MUST NOT own those mechanics. Each authoritative source owner remains responsible for its writable fields, collection operations, current source state, conflict revalidation, and mutation. Application composition constructs source-owner providers and validates the complete immutable catalog. This split MUST preserve token opacity, route-family binding, field binding, request-hash binding, current conflict-window validation, and the public route and envelopes in this section.
 
 **REQ-03-067**
 When `conflict_resolution_class='text_compare_merge'`, the conflict object MUST include `base_value`; `base_revision_ref` alone is insufficient for the base profile. In that case `error.conflict.client_value`, `error.conflict.server_value`, and `error.conflict.base_value` MUST each be the raw text scalar for the field or `null`. The conflict object MAY additionally include `suggested_merged_value`, which, when present, MUST also be the raw text scalar for the field or `null`. The presence of `suggested_merged_value` means only that the server found a deterministic clean line merge suggestion and MUST NOT imply that the rejected write has been accepted.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-068**
 When `resolution_kind='merged_value'` targets `conflict_resolution_class='text_compare_merge'`, `resolved_value` MUST be the final plain-text scalar for the field or `null`. `resolved_value` MUST NOT be a diff script, markup object, token list, AST, or field-specific merge action object. The server MUST persist that value through the field's ordinary write target, subject only to ordinary field validation and the same newline canonicalization used by ordinary writes.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-069**
 When `conflict_resolution_class='collection_review'`, the conflict object MUST include `base_value`. In that case `error.conflict.client_value`, `error.conflict.server_value`, and `error.conflict.base_value` MUST each use `collection_value_v1`. The server MUST preserve distinct item kinds in those values and MUST NOT collapse unresolved mentions, resolved entity refs, tags, aliases, or linked-record references into raw string arrays or plain delimited text for conflict transport.
@@ -1339,32 +1339,32 @@ If source facts needed to establish retained-item order are unavailable, the ser
 MUST use the ordinary unavailable-base `row_version_conflict` fallback. These
 preview rules do not authorize a subsequent write against stale source state.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-070**
 When `resolution_kind='merged_value'` targets `conflict_resolution_class='collection_review'`, `resolved_value` MUST use `collection_actions_v1` evaluated against the `server_value` collection carried in the same conflict object.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-071**
 The client MUST place same-field conflicts into a client-local conflict queue keyed by the canonical composite `record_id:field_key`.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-072**
 The client MUST keep this conflict queue separate from the transient local pending queue used for retryable transport failures.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231, AC-381
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-381, AC-479, AC-483
 
 **REQ-03-073**
 A same-field conflict MUST NOT auto-retry.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-074**
 When exposed over the public HTTP surface, the explicit resolution request MUST use `POST /api/v1/records/{record_id}/conflicts/{conflict_token}/resolve`.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483
 
 **REQ-03-075**
 An explicit resolution request MUST include:
@@ -1377,21 +1377,21 @@ For a validly routed request, enforcement MUST proceed in this order: authentica
 
 The resulting precedence is fixed: missing, invalid, or inactive session returns `401 session_required`; CSRF failure returns `403 csrf_verification_failed`; a missing record or caller without incident membership returns hidden `404 incident_not_found`; a visible record with role below `editor` returns `403 authorization_denied`; only an authorized caller can receive `400 invalid_mutation_payload` with `details.field='conflict_token'` for a malformed, tampered, unsupported-route, path-mismatched, or cross-record token; invalid body then receives the route-owned `400` validation result; a valid stale token receives `409 same_field_conflict` with a fresh conflict object; and a valid current token uses the existing success contract. Every rejected request MUST leave source state, change sets, revisions, projections, idempotency state, and collaboration publication unchanged.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231, AC-526, AC-528
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483, AC-526, AC-528, AC-564
 
 **REQ-03-076**
 If the same field changes again before the analyst resolves the conflict, the server MUST reject the stale `conflict_token` and return a fresh same-field conflict payload in the same generic error envelope. The client MUST preserve the analyst's unsaved local draft and refresh the compare surface against the newest saved value.
 
 Conflict-resolution idempotency is scoped to the authenticated actor, addressed record, and `client_txn_id`. Exact replay with the same normalized resolution request MUST return the original successful result. Reuse of that idempotency key with different normalized resolution content MUST fail with `409` and `error.code='client_txn_conflict'`. Reuse of the same conflict token with a new idempotency key is a new attempt and MUST repeat current authorization, incident-lifecycle, record, field, and source conflict-window validation; when the token's otherwise valid conflict window is now stale, that attempt MUST return `409 same_field_conflict` with a fresh conflict object. Rejected requests and exact successful replays MUST create no duplicate source mutation, change set, revision, projection update, successful idempotency result, or Collaboration publication.
 Profiles: base
-Verified by: AC-126, AC-203, AC-204, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231
+Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483, AC-526
 
 #### 3.3.5 Local draft, history, and analytics boundary
 
 **REQ-03-077**
 Unresolved same-field conflict drafts MUST be treated as client-local unsaved work rather than authoritative incident state.
 Profiles: base
-Verified by: AC-041, AC-163, AC-231
+Verified by: AC-041, AC-163, AC-526
 
 **REQ-03-078**
 Until explicitly committed, they:
@@ -1400,27 +1400,27 @@ Until explicitly committed, they:
 - MUST NOT appear in history, search, exports, or snapshots,
 - MUST remain memory-local in the base profile.
 Profiles: base, snapshot_reporting
-Verified by: AC-041, AC-163, AC-231, AC-233
+Verified by: AC-041, AC-163, AC-526
 
 **REQ-03-079**
 If a deployment later adds durable local draft persistence, that persistence MUST be explicitly configured and session-scoped.
 Profiles: base
-Verified by: AC-041, AC-163, AC-231
+Verified by: AC-041, AC-163
 
 **REQ-03-080**
 Selecting `Use my unsaved value` or `Edit merged value` MUST create a new attributed `change_set` and a new row-field mutation against the current row version.
 Profiles: base
-Verified by: AC-041, AC-163, AC-231
+Verified by: AC-041, AC-163
 
 **REQ-03-081**
 Selecting `Keep saved value` MUST clear the local conflict without creating a new source revision.
 Profiles: base
-Verified by: AC-041, AC-163, AC-231
+Verified by: AC-041, AC-163
 
 **REQ-03-082**
 The implementation MAY record same-field conflict analytics, but it MUST NOT persist discarded field content solely for analytics. Conflict analytics SHOULD be limited to field identifier, timing, actors, and chosen outcome.
 Profiles: base
-Verified by: AC-041, AC-163, AC-231
+Verified by: AC-041, AC-163
 
 #### 3.3.6 Paste-time same-field conflicts
 
@@ -1432,17 +1432,17 @@ During multi-cell paste:
 - conflict entries MUST be ordered by source row ordinal and then source column ordinal for the paste operation,
 - the UI MUST present one grouped same-surface conflict navigator for the paste operation rather than one blocking modal per conflicted cell. The implementation MAY realize this as a grouped conflict tray or another same-surface grouped navigator.
 Profiles: base
-Verified by: AC-040, AC-231
+Verified by: AC-040
 
 **REQ-03-084**
 When a paste produces at least one same-field conflict, the committed non-conflicting portion of the paste MUST remain one visible `change_set`. If a valid paste produces only same-field conflicts, the batch result MUST contain an empty `rows[]` and no `change_set_id`. Each later per-cell conflict resolution MUST create its own attributed `change_set`.
 Profiles: base
-Verified by: AC-040, AC-231
+Verified by: AC-040
 
 **REQ-03-085**
 The base profile MUST NOT offer a blanket action such as `Use my value for all conflicts`.
 Profiles: base
-Verified by: AC-040, AC-231
+Verified by: AC-040
 
 ### 3.4 Client addressing rules
 
@@ -1455,7 +1455,7 @@ The client MUST NOT address or mutate a row by:
 - grouped position,
 - displayed cell values.
 Profiles: base
-Verified by: AC-013, AC-047, AC-125, AC-231
+Verified by: AC-013, AC-047, AC-125
 
 **REQ-03-086a — Client public-error decoding**
 The client MUST decode every public HTTP error response against the
@@ -1490,12 +1490,12 @@ The grid MUST autosave on:
 - blur,
 - paste completion.
 Profiles: base
-Verified by: AC-043, AC-231
+Verified by: AC-043
 
 **REQ-03-088**
 The normal workflow MUST NOT require an explicit Save button.
 Profiles: base
-Verified by: AC-043, AC-231
+Verified by: AC-043
 
 ### 4.2 Save-state presentation
 
@@ -1525,12 +1525,12 @@ FIFO replay MUST NOT alone produce `Conflict` unless it establishes an unresolve
 same-field conflict. Feature-specific review, uncertain replay, and refresh
 obligations remain discoverable separately from the three primary save labels.
 Profiles: base
-Verified by: AC-043, AC-231, AC-376
+Verified by: AC-043, AC-376
 
 **REQ-03-282**
 When a workbook-dispatched record action requires `base_row_version`, the client MUST NOT dispatch that action while same-record local workbook mutation work is queued, in flight, or blocked by a refresh boundary. The client MUST first wait until the row has a known latest committed `row_version` for that record, then use that committed version as the action's `base_row_version`. If the pending queue is halted, authentication-paused, overflowing, or blocked by an unresolved same-field conflict, the client MUST fail the action locally through the workbook conflict state rather than guessing a stale base version.
 Profiles: base
-Verified by: AC-043, AC-125, AC-126, AC-181, AC-183, AC-200, AC-231
+Verified by: AC-043, AC-125..AC-126, AC-181, AC-183, AC-200
 
 ### 4.3 Presence
 
@@ -1541,12 +1541,12 @@ The UI MUST provide all of the following presence indicators:
 - row-gutter indicators when another analyst is focused on a row,
 - same-cell indicators when another analyst is actively editing the same field and such a signal is available.
 Profiles: base
-Verified by: AC-008, AC-132, AC-231
+Verified by: AC-008, AC-132
 
 **REQ-03-091**
 Presence and live row updates MUST be driven by the bounded WebSocket message families defined in Core 01 §3.3.10 rather than by a second mutation API.
 Profiles: base
-Verified by: AC-008, AC-132, AC-231
+Verified by: AC-008, AC-132
 
 #### 4.3.1 Collaboration message application
 
@@ -1574,29 +1574,29 @@ When the active workbook surface is any pack-independent base-profile registry s
 
 When the active workbook surface is an extension workspace, the transmitted `sheet_ref` MUST use the `extension_workspace` form with the exact extension profile and workspace key. In the current Network Flow Activity revision, extension-workspace presence MUST NOT populate `record_id` or `field_key`, because Network Flow tables and rows are not Core record envelopes or view-schema fields. A later extension that needs richer presence anchors MUST define extension-owned focus anchors and Core 01 wire semantics before emitting them.
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231
+Verified by: AC-129, AC-131..AC-136, AC-478
 
 **REQ-03-093**
 The client MAY coalesce rapid local cursor motion, but the server-visible presence state for any stable user-visible change MUST settle within 1 second.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231
+Verified by: AC-129, AC-131..AC-136
 
 **REQ-03-094**
 Workbook-header presence avatars MUST be derived from `presence_snapshot` and `presence_delta` records whose `sheet_ref` exactly matches the active workbook surface. Row-gutter indicators MUST be derived from matching `record_id`. Same-cell indicators MUST be derived from matching `record_id` plus `field_key` with `mode = editing`. The client MUST key these indicators from `sheet_ref`, `record_id`, and `field_key`; it MUST NOT infer collaboration state from visible tab labels, row numbers, or column headers. The client MUST treat `presence_snapshot.payload.presences[]` as a keyed collection by exact `connection_id` and MUST NOT infer recency, tie-break, or presentation order from array position. The client MUST also preserve the distinction between a direct base coordination surface addressed as `sheet_ref.kind="view_schema"` and a distinct saved view over the same schema addressed as `sheet_ref.kind="saved_view"`. Any avatar order shown in the UI MAY use a separate deterministic local presentation rule, but that presentation order is non-authoritative and MUST NOT be fed back into diffing, cache keys, or resume-state checks.
 
 For extension workspaces, presence matching MUST compare the full `extension_workspace` `sheet_ref` exactly. A client MUST NOT merge presence for two extension profiles, two workspace keys, an extension workspace and a same-label base surface, or an extension workspace and any saved view. Extension-workspace presence MAY be shown at the workspace header level, but row-gutter and same-cell indicators MUST remain unavailable unless a later owner defines stable extension focus anchors.
 Profiles: base, snapshot_reporting, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231, AC-233
+Verified by: AC-129, AC-131..AC-136, AC-478
 
 **REQ-03-095**
 Presence updates are ambient last-write-wins state. They MUST NOT change the local save state, conflict queue, or local pending queue.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231, AC-376
+Verified by: AC-129, AC-131..AC-136, AC-376
 
 **REQ-03-096**
 When a replayable `record_changed` message arrives, the client MUST de-duplicate it by `(incident_id, stream_seq)`. If the client detects a gap in replayable `stream_seq` or receives `resume_ack.status = reset_required`, it MUST stop incremental apply and re-query the current view through the HTTP query route before presenting the sheet as synchronized again. A replayed or live `record_changed` message whose `row_version` is older than the client's accepted high-water mark for the same `record_id` MUST be treated as stale and MUST NOT trigger a row regression or a compensating refresh solely for that stale message.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231
+Verified by: AC-129, AC-131..AC-136
 
 **REQ-03-097**
 When the active surface's underlying `view_schema_id` appears in `record_changed.payload.affected_views[]`, the client MUST locate the relevant entry by exact `view_schema_id` rather than by array position, MUST treat `changed_field_keys[]` as a canonical set of exact `field_key` identifiers rather than mutation order, and MUST apply the matching entry as follows:
@@ -1607,12 +1607,12 @@ When the active surface's underlying `view_schema_id` appears in `record_changed
 
 The client MAY use `changed_field_keys[]` for cache invalidation or reconciliation hints, but MUST NOT attach semantics to the order of those entries.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231, AC-368
+Verified by: AC-129, AC-131..AC-136, AC-368
 
 **REQ-03-098**
 A client that originated the mutation MUST reconcile against the same echoed `record_changed` message family as every other subscriber. Incoming collaboration messages MUST NOT surface unresolved same-field local drafts as saved state or overwrite the client-local conflict queue defined in §3.3.4 and §3.3.5. When a terminal polled job resource or a terminal `job_progress` message includes `result_summary.resource_refs[]`, the client MUST treat those refs as a compact navigation summary rather than a deep result payload. The client MUST surface known current-profile `kind` values as non-modal result chips or links on the current surface, MUST degrade unknown `kind` values to `result_summary.message`-only rendering without failing job rendering, MUST treat `route` as an opaque same-origin path rather than a UI-local route or preview/download handle, and MUST NOT auto-follow `route` or automatically change the active workbook surface, selection, or scroll position when the terminal result arrives. If the client already has a stronger local navigation affordance for a known `kind`, it MAY use that affordance, but it MUST NOT require UI-route strings inside the job resource.
 Profiles: base
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231
+Verified by: AC-129, AC-131..AC-136
 
 **REQ-03-098A**
 When a replayable `extension_resource_changed` message arrives for an extension workspace or extension resource that the client currently has materialized, the client MUST de-duplicate it by `(incident_id, stream_seq)` using the same replay high-water mark as `record_changed`. The client MUST key the event by `extension_profile_id`, `resource_kind`, and `resource_id`, never by visible label, route text, current inner tab label, sort order, or array position.
@@ -1623,7 +1623,7 @@ For `change_kind='remove'`, the client MUST immediately remove the matching exte
 
 Unknown extension profiles, resource kinds, resource identifiers not currently materialized by the client, and future `reason_code` values MUST NOT fail the socket or corrupt base workbook state. The client MAY ignore such events after advancing the replay high-water mark, but it MUST NOT infer base `view_schema_id`, saved-view, or Core record effects from an extension-resource event.
 Profiles: base, network_flow_activity
-Verified by: AC-129, AC-131, AC-132, AC-133, AC-134, AC-135, AC-136, AC-231
+Verified by: AC-129, AC-131..AC-136
 
 #### 4.3.2 Closed incident workbook mode
 
@@ -1635,7 +1635,7 @@ Verified by: AC-424
 **REQ-03-287a**
 For the Snapshot and Reporting Extension Profile, Core 03 owns only workbook-surface interaction with source-state fields and extension-route affordances. It MUST expose ordinary inspector controls for the six Core-owned Host/Identity party assignment collections, using the ordinary Party picker, retained drafts, current row version, and entity mutation authority. The controls MUST remain readable when editing is unavailable and MUST apply the existing lifecycle and conflict behavior. It MAY link to snapshot, release, report-composition, validation, or preview routes allowed by Core 01 and Core 04. It MUST NOT define report export-model derivation, render bytes, redaction outcomes, composition operation effects, diagram layout semantics, authored-text substitution, release approval, or report-builder schema conformance. Those behaviors remain owned by the Reporting Subsystem NLSpec, Report Composition NLSpec, Core 01, and Core 04.
 Profiles: snapshot_reporting
-Verified by: AC-233
+Verified by: AC-424
 
 **REQ-03-287b — proposed coordinated Reporting companion**
 When the Snapshot and Reporting Extension Profile is claimed and its exact contract
@@ -1671,7 +1671,7 @@ Verified by: AC-424, AC-426
 **REQ-03-275**
 When the client continues a pageable workbook surface with `cursor_token`, it MUST treat every page obtained from that cursor chain as an ordered live-authorized continuation, not as an immutable content snapshot. The client MUST NOT parse, alter, or manufacture cursor tokens. On explicit refresh, or on `400` with `error.code='invalid_view_query'` and a pagination `reason_code`, the client MUST discard the old chain and restart from page 1 without `cursor_token`. Where practical, that restart SHOULD preserve the same workbook surface, focus target, and viewport anchor rather than forcing full-page navigation.
 Profiles: base
-Verified by: AC-231
+Verified by: profile gate
 
 #### 4.3.3 Deployment-local stream-quarantine requeue transition
 
@@ -1783,7 +1783,7 @@ On overflow the client MUST NOT silently evict oldest or newest queued units, an
 
 When the platform permits, the client SHOULD warn before unload while the local pending queue is non-empty or unresolved same-field local drafts exist.
 Profiles: base
-Verified by: AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-376, AC-377, AC-378, AC-379, AC-380, AC-381, AC-382
+Verified by: AC-156..AC-163, AC-376..AC-382
 
 **REQ-03-100**
 An authentication failure on a queued write, or a `session_revoked` event on the collaboration stream, MUST NOT discard unresolved same-field local drafts or queued unsent writes. This requirement applies when `session_revoked` is caused by self-service password change, self-service TOTP replacement, administrator password reset, administrator TOTP reset, or explicit session revoke-all. The client MUST preserve that client-local unsaved work and prompt for re-authentication when required.
@@ -1845,12 +1845,12 @@ recovery under REQ-03-302 starts a new attempt subject to current preparation;
 it does not rewrite an uncertain attempt. No additional workbook tab, saved view,
 or inspector workflow is required for this credential-lifecycle behavior.
 Profiles: base
-Verified by: AC-156, AC-157, AC-158, AC-159, AC-160, AC-161, AC-162, AC-163, AC-231, AC-376, AC-377, AC-378, AC-379, AC-380, AC-381, AC-382
+Verified by: AC-156..AC-163, AC-376..AC-382
 
 **REQ-03-301**
 Every new logical browser mutation that requires `client_txn_id` MUST receive a cryptographically collision-resistant identifier whose uniqueness does not depend on a component counter, wall-clock value, mount lifecycle, tab, or browser instance. The browser MUST use Web Crypto randomness and MUST fail the mutation locally with safe user-facing feedback when secure randomness is unavailable; it MUST NOT fall back to a counter, `Date.now()`, `Math.random()`, or another non-cryptographic source. An uncertain transport replay of the same logical mutation MUST retain its existing `client_txn_id`. A new identifier MUST be created only for a new logical action or for the explicit `client_txn_conflict` recovery defined by REQ-03-302.
 Profiles: base
-Verified by: AC-486
+Verified by: AC-486, AC-569
 
 **REQ-03-302**
 When FIFO replay halts on `client_txn_conflict`, the workbook MUST expose a same-surface, non-modal recovery panel with actions labeled exactly `Retry with a new request ID` and `Discard blocked edit`. The panel MUST be keyboard reachable, MUST NOT steal focus when it appears, MUST keep raw transaction identifiers, routes, tokens, payloads, and server internals out of visible and accessible copy, and MUST disable recovery actions while the chosen transition is being applied. The primary `Conflict` status MUST provide a keyboard-operable entry point to this panel whenever it is actionable. A terminal failure other than `client_txn_conflict` MAY expose `Discard blocked edit` but MUST NOT expose re-key retry.
@@ -1867,14 +1867,14 @@ Retry MUST be an atomic queue transition available only for the current FIFO blo
 
 Discard MUST issue no server mutation. It MUST remove exactly the blocking replay unit, clear that halt, reconcile the visible row to the latest committed state plus any remaining later queued intents for that row, retain all later queued units in their original order, and resume FIFO replay. Discarding a blocked create MUST remove or reset its local draft. Repeated, stale, same-ID, unsupported-error, or in-flight recovery attempts MUST fail locally without changing queue state.
 Profiles: base
-Verified by: AC-486
+Verified by: AC-486, AC-569
 
 ## 5. Locking policy
 
 **REQ-03-101**
 Routine inline edits MUST NOT use hard record locks. Any workbook-surface lock-backed contention behavior MUST follow the destructive-operation concurrency contract owned by Core 01 §3.3.5.0. This section defines only workbook-surface consequences of that owner contract.
 Profiles: base
-Verified by: AC-182, AC-187, AC-218, AC-231, AC-353
+Verified by: AC-182, AC-187, AC-218, AC-353
 
 ## 6. Record lifecycle
 
@@ -1900,12 +1900,12 @@ Allowed lifecycle triggers are Timeline row creation, a later committed `capture
 **REQ-03-102**
 A newly created Timeline row MUST persist with `capture_state='rough'`. This applies to blank-row creation, paste-created rows, and rows created with only an attached screenshot.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199
 
 **REQ-03-103**
 The first committed `capture-state-material` mutation to a row whose current `capture_state` is `rough` MUST set `capture_state='enriched'` in the same committed `change_set`.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199
 
 **REQ-03-104**
 The explicit review action MUST:
@@ -1916,12 +1916,12 @@ The explicit review action MUST:
 - set `capture_state='reviewed'` in the same committed `change_set`,
 - create an attributed change that is visible through ordinary row history.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199
 
 **REQ-03-105**
 Any committed `capture-state-material` mutation to a row whose current `capture_state` is `reviewed` MUST set `capture_state='enriched'` in the same committed `change_set`. A tag-only or other non-material change MUST leave `capture_state='reviewed'` unchanged.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199
 
 **REQ-03-106**
 The explicit supersede action MUST:
@@ -1936,34 +1936,34 @@ The explicit supersede action MUST:
 - when a replacement row is selected, persist the authoritative replacement relation in that same committed `change_set`,
 - create an attributed change that is visible through ordinary row history, including both the `capture_state` transition and the replacement-link unit when present.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231, AC-329, AC-331
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199, AC-329, AC-331
 
 **REQ-03-107**
 `superseded` is terminal for ordinary Timeline workflow. Ordinary Timeline patch, enrichment, and review actions MUST NOT mutate a row whose current `capture_state` is `superseded`. Leaving `superseded` MUST require reviewer rollback of the superseding change through row history. If the wrong replacement row was chosen, correction MUST require rollback of that superseding change and a new supersede action. The base profile defines no ordinary direct transition out of `superseded` and no ordinary direct edit path for a hidden Timeline replacement reference on a superseded row.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231, AC-331
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199, AC-331
 
 **REQ-03-108**
 `linked` is a derived milestone meaning the record has acquired one or more typed links, resolved mentions, evidence associations, or other typed relational structure. It MUST NOT be stored as a separate `capture_state` value in the current profile.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199
 
 `rolled back` is a history or reviewer action outcome, not a persisted `capture_state` value.
 
 **REQ-03-109**
 The implementation MUST NOT re-derive `capture_state` from current link counts, evidence counts, tags, or current unresolved-mention state alone. Removing all current links or evidence from an already `enriched` row MUST NOT revert it to `rough`. `timeline.has_unresolved_mentions` remains a separate derived field from current unresolved mention rows and MUST NOT override `capture_state`.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199
 
 **REQ-03-109a — Unrecognized persisted capture state**
 A persisted `capture_state` outside the closed vocabulary (`rough`, `enriched`, `reviewed`, `superseded`) is a storage invariant failure, not a lifecycle condition, and it is distinct from any transition the machine disallows. A request that would read that row's machine condition or transition it MUST fail closed with `error.code='internal_error'` under REQ-01-229, MUST commit nothing, and MUST NOT report `illegal_transition`. Only transitions from a recognized state that the machine disallows use `illegal_transition` with complete REQ-01-231 details.
 Profiles: base
-Verified by: AC-313
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-195, AC-197..AC-199, AC-313, AC-606
 
 **REQ-03-110**
 Normalization MUST add structure without erasing the original observed input.
 Profiles: base
-Verified by: AC-107, AC-108, AC-109, AC-110, AC-111, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-191, AC-192, AC-193, AC-194, AC-195, AC-196, AC-197, AC-198, AC-199, AC-231
+Verified by: AC-107..AC-111, AC-137..AC-145, AC-191..AC-199
 
 ## 7. Timeline creation workflow
 
@@ -1994,7 +1994,7 @@ continuation yields to newer user intent. Remounting MUST NOT reuse unresolved
 draft identities or reconstruct unknown drafts from stale callback keys. These
 guarantees add no durable, reload or cross-tab draft storage.
 Profiles: base
-Verified by: AC-001, AC-002, AC-125, AC-191, AC-193, AC-231
+Verified by: AC-001..AC-002, AC-125, AC-191, AC-193
 
 **REQ-03-112**
 A timeline row MUST be persistable with:
@@ -2002,7 +2002,7 @@ A timeline row MUST be persistable with:
 - only one non-empty user-entered value, or
 - only an attached screenshot.
 Profiles: base
-Verified by: AC-001, AC-002, AC-125, AC-191, AC-193, AC-231
+Verified by: AC-001..AC-002, AC-125, AC-191, AC-193
 
 **REQ-03-113**
 At row creation time, the system MUST support:
@@ -2012,17 +2012,17 @@ At row creation time, the system MUST support:
 - raw mention tokens for host and identity references,
 - raw indicator-bearing text in summary, details, source text, or other contract-declared fields without requiring dedicated IOC columns.
 Profiles: base
-Verified by: AC-001, AC-002, AC-125, AC-191, AC-193, AC-231
+Verified by: AC-001..AC-002, AC-125, AC-191, AC-193
 
 **REQ-03-114**
 The system MUST NOT block row creation on missing canonical host, identity, or indicator records.
 Profiles: base
-Verified by: AC-001, AC-002, AC-125, AC-191, AC-193, AC-231
+Verified by: AC-001..AC-002, AC-125, AC-191, AC-193
 
 **REQ-03-115**
 Indicator capture from supported source fields is enrichment. Row creation MUST preserve raw field text and MUST NOT require immediate indicator extraction, resolution, or canonical indicator selection.
 Profiles: base
-Verified by: AC-001, AC-002, AC-125, AC-191, AC-193, AC-231
+Verified by: AC-001..AC-002, AC-125, AC-191, AC-193
 
 ## 8. Evidence attachment workflow
 
@@ -2052,24 +2052,24 @@ and retryable. They MUST NOT be queryable, collaborative, searchable,
 saved-view state, revision history, export, backup, portability, or other
 authoritative incident state.
 Profiles: base
-Verified by: AC-004, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-521, AC-524
+Verified by: AC-004, AC-102..AC-103, AC-128, AC-154..AC-155, AC-521..AC-522, AC-524
 
 **REQ-03-117**
 When exposed over the public HTTP surface, slot creation MUST use `POST /api/v1/object-blobs`. In the base profile, the returned `upload_target.href` MUST be an opaque same-origin `PUT /api/v1/object-uploads/{upload_token}` capability; clients MUST treat it as an opaque URL, MUST honor returned upload target `method` and `headers`, and MUST NOT parse, replace, persist, or infer bucket names, storage keys, presigned-object-store query parameters, or object-store hostnames from it. After transfer, the client MUST admit `POST /api/v1/object-blobs/{object_blob_id}/verify` and observe its Common Job; only successful verification permits finalization. Existing-record finalization MUST use `POST /api/v1/evidence-records/{record_id}/attach-blob`. New-record finalization MUST use `POST /api/v1/incidents/{incident_id}/views/cartulary.view.evidence.v1/rows` with optional non-null `evidence.initial_object_blob_id`; no Evidence-specific row-create route is permitted. The client MUST treat returned `accepted_contract` as the server-approved upload contract and MUST NOT reconstruct that contract from stale local state after an uncertain network boundary. When finalization targets an existing evidence record, the client MUST send `object_blob_id`, `base_row_version`, and `client_txn_id`, MUST treat the action as record-scoped optimistic finalization rather than as a blind blob mutation, and, if it cannot tell whether attach succeeded, MUST replay the same normalized attach request with the same `client_txn_id`. When finalization creates a new row, an uncertain response MUST be retried with the same normalized generic row-create request and `client_txn_id`; a definitive `client_txn_conflict` requires the ordinary retry-with-new-ID workflow rather than silently changing the blob or field set under the old key.
 
 A successful selected-row evidence attachment or screenshot-only Timeline create MUST keep the active Timeline workbook surface mounted. The refreshed Timeline row MUST render through ordinary workbook mutation application, replay, or refresh behavior, including projection-backed evidence fields such as `timeline.evidence_count` and `timeline.has_evidence`; clients MUST NOT satisfy this workflow by navigating away from the workbook surface or by replacing it with an evidence-only surface.
 Profiles: base
-Verified by: AC-004, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231, AC-521, AC-524
+Verified by: AC-004, AC-102..AC-103, AC-128, AC-154..AC-155, AC-521..AC-522, AC-524
 
 **REQ-03-118**
 If the client does not know whether blob-slot creation succeeded, it MUST replay the same normalized create request with the same `client_txn_id`. In the base profile, the upload target expires 60 minutes after issuance and the pending blob slot expires 24 hours after creation. The pending slot is a single-upload lease. If replay returns the original slot after target expiry, the client MUST request a fresh slot with a new `client_txn_id` rather than attempt same-slot upload-target refresh. The base profile MUST NOT require same-slot upload-target refresh or resumable upload semantics.
 Profiles: base
-Verified by: AC-004, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-004, AC-102..AC-103, AC-128, AC-154..AC-155, AC-522, AC-524
 
 **REQ-03-119**
 The system MUST NOT leave fake attached evidence rows for incomplete uploads. The UI MUST surface expired-slot replay and terminal upload-contract failure as states that require a fresh slot rather than silently attaching evidence anyway.
 Profiles: base
-Verified by: AC-004, AC-102, AC-103, AC-128, AC-154, AC-155, AC-231
+Verified by: AC-004, AC-102..AC-103, AC-128, AC-154..AC-155, AC-522, AC-524
 
 For existing-Evidence attachment, file-backed Evidence associated with Timeline,
 and file/screenshot-only Timeline creation, the browser MUST retain the selected
@@ -2141,7 +2141,7 @@ MUST NOT implicitly change Evidence custody; omitted initial lifecycle remains
 **REQ-03-120**
 The evidence model MUST also support requested or pending evidence records with no blob yet attached, followed later by receipt, availability, custody, and optional blob attachment.
 Profiles: base
-Verified by: AC-015, AC-102, AC-154, AC-155, AC-231
+Verified by: AC-015, AC-102, AC-154..AC-155, AC-522, AC-524
 
 ### 8.3 Blob and evidence lifecycle bridge
 
@@ -2164,32 +2164,32 @@ The required workbook-surface bridge behavior is:
 - if Core 02 §13.1 requires a linked-blob quarantine to drive the evidence row to `lifecycle_state='quarantined'`, the workbook surface MUST show that exact state rather than a paraphrased non-available fallback,
 - requested or pending evidence with no blob remains valid and MUST continue to support later receipt, custody, and optional blob linkage.
 Profiles: base
-Verified by: AC-015, AC-016, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-522, AC-524
 
 **REQ-03-122**
 Abandoned pending uploads and terminal upload-contract mismatches MUST fail closed. A blob slot left in `pending` without successful finalization, or failed because declared size or expected SHA-256 did not match observed bytes, MUST NOT increment row evidence counts, MUST NOT show as attached, and MUST remain eligible only for retry, timeout handling, or administrative cleanup. A content-type mismatch against advisory `content_type_hint` alone MUST update observed metadata and preview policy and MUST NOT by itself fail the slot. Filename mismatch alone MUST NOT be a terminal finalization failure in the base profile.
 Profiles: base
-Verified by: AC-015, AC-016, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-522, AC-524
 
 **REQ-03-123**
 A pending blob slot that reaches `pending_expires_at` without successful finalization MUST transition to `upload_state='failed'` with `terminal_reason='pending_timeout'`. Timeout MUST NOT create a distinct blob lifecycle state.
 Profiles: base
-Verified by: AC-015, AC-016, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-522, AC-524
 
 **REQ-03-124**
 The client MUST complete the background verification Job in Core 01 REQ-01-452a before finalization. An uncertain verification admission MUST replay the same captured request and client transaction ID. A definitive failed or canceled Job requires an explicit new verification action; it MUST NOT automatically retry to success. Missing verification is effect-free `blob_pending`; it does not exhaust a finalization retry budget. Terminal byte-size or expected-hash mismatch requires a fresh blob slot. The nonmodal progress surface MUST expose the admitted Job and cancellation while retaining grid editability. Active verification progress and cancellation MUST remain visible when attachment recovery details are collapsed and the inspector is closed; opening those surfaces MUST NOT be a prerequisite. A local cancellation intent MUST prevent automatic finalization even when the worker has already succeeded before cancellation reaches the server. A later explicit Resume may consume that successful verification.
 Profiles: base
-Verified by: AC-015, AC-016, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-522, AC-524
 
 **REQ-03-125**
 Pending-blob timeout handling and orphaned unattached-blob cleanup MUST run as background cleanup work at least every 15 minutes. Any blob slot still in `pending` after `pending_expires_at` MUST be marked `failed` by the next cleanup sweep. Orphaned object bytes for a failed unattached blob slot MUST be deleted within 1 hour of terminal failure. Failed unattached slot metadata MUST remain queryable for at least 7 days, after which it MAY be hard-deleted automatically or by administrative action.
 Profiles: base
-Verified by: AC-015, AC-016, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-522, AC-524
 
 **REQ-03-126**
 If the system detects an inconsistent blob-versus-evidence state or a create-contract-versus-observed-byte mismatch state that has not yet been repaired, it MUST block preview and download and surface the row as inconsistent until explicit repair or re-finalization completes.
 Profiles: base
-Verified by: AC-015, AC-016, AC-103, AC-107, AC-108, AC-109, AC-110, AC-111, AC-128, AC-154, AC-155, AC-231, AC-313
+Verified by: AC-015..AC-016, AC-103, AC-107..AC-111, AC-128, AC-154..AC-155, AC-313, AC-522, AC-524
 
 **REQ-03-327**
 The explicit repair of REQ-03-126 is the corrective action of Core 02
@@ -2209,12 +2209,12 @@ Core 01 §16 owns the evidence-access handle wire contract. This subsection owns
 **REQ-03-127**
 Evidence preview MUST open without forcing a full-page navigation away from the grid. A bottom or side preview is acceptable. When preview is unavailable because the server returns `unsupported_preview` or another blocked evidence-access state, the grid or inspector MUST remain in place and surface that state inline rather than silently falling back to download or navigating away.
 Profiles: base
-Verified by: AC-053, AC-054, AC-103, AC-128, AC-231, AC-252, AC-255
+Verified by: AC-053..AC-054, AC-103, AC-128, AC-252, AC-255
 
 **REQ-03-128**
 Workbook preview and download affordances MUST invoke the Core 01 evidence-access handle contract. Clients MUST treat returned `href` values as opaque same-origin URLs and MUST NOT synthesize object-store URLs or parse handle tokens. Handle issuance intentionally does not send `client_txn_id`, and each successful issuance call mints a fresh handle rather than using issuance idempotency.
 Profiles: base
-Verified by: AC-053, AC-054, AC-103, AC-128, AC-231, AC-252, AC-253, AC-254
+Verified by: AC-053..AC-054, AC-103, AC-128, AC-252..AC-254
 
 ## 9. Mention resolution workflow
 
@@ -2226,32 +2226,32 @@ The inspector MUST support:
 - restoring a dismissed mention to unresolved state.
 The current profile MAY expose a separate explicit host-or-identity create flow seeded from a selected mention, but that flow MUST use the ordinary entity-create or create-or-upsert contract and then resolve the mention to the resulting existing `record_id`; it MUST NOT be implemented as omitted-target `resolve_item` behavior.
 Profiles: base
-Verified by: AC-006, AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-006, AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-03-130**
 Resolving a selected mention, and any explicit create flow seeded from a selected mention, MUST preserve the raw mention.
 Profiles: base
-Verified by: AC-006, AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-006, AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-03-131**
 If an explicit create flow is seeded from a selected mention, it MUST create or upsert exactly one entity by default and resolve only the selected mention unless the user later invokes an explicit bulk action.
 Profiles: base
-Verified by: AC-006, AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-006, AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-03-132**
 Dismissing a selected mention MUST create a new attributed change, preserve the raw mention and source-bound mention identity, set `resolution_status='dismissed'`, clear any current resolution metadata, and remove or tombstone any corresponding active resolved `record_link` in the same `change_set`.
 Profiles: base
-Verified by: AC-006, AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-006, AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-03-133**
 Dismissed mentions MUST NOT remain in the default unresolved resolution queue, MUST NOT contribute to `timeline.has_unresolved_mentions`, and MUST NOT appear in the active relationship collection value for the row. They MAY remain visible through history and a secondary dismissed-mentions section or toggle in the inspector.
 Profiles: base
-Verified by: AC-006, AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-006, AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-03-134**
 Restoring a dismissed mention MUST create a new attributed change that returns the mention to `unresolved`, preserves the raw mention unchanged, and leaves resolution metadata empty. Ordinary restore MUST NOT silently relink to any prior resolved entity; exact pre-dismiss state recovery belongs to reviewer rollback.
 Profiles: base
-Verified by: AC-006, AC-019, AC-020, AC-021, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+Verified by: AC-006, AC-019..AC-021, AC-188..AC-190, AC-221..AC-225
 
 **REQ-03-310**
 Candidate discovery uses Core 01 REQ-01-676 independently of the active grid.
@@ -2284,12 +2284,12 @@ The implementation MUST provide a same-surface enrichment flow, ordinarily the i
 - dismissing or marking a selected source-bound observation as non-indicator,
 - viewing observation provenance and current lifecycle intervals for the selected indicator.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-231
+Verified by: AC-017, AC-072..AC-079
 
 **REQ-03-136**
 Indicator capture from Timeline, Notes, Evidence, and other supported source fields MUST preserve the raw source field unchanged. It MUST NOT require dedicated IOC columns on non-indicator sheets.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-231
+Verified by: AC-017, AC-072..AC-079
 
 **REQ-03-137**
 Direct-create canonical reuse follows Core 01 REQ-01-331. The client MUST display
@@ -2301,7 +2301,7 @@ create acceptance.
 
 Direct row creation on the Indicators system view MUST create canonical indicator records. Grid edits to an existing indicator row MUST be limited to the fields that the active `view_schema` declares writable for existing indicator rows. In the base profile, `cartulary.view.indicators.v1` declares no writable fields for existing indicator rows. The exact identity-defining immutable field set for an existing indicator row is `indicator.indicator_type`, `indicator.value_kind`, `indicator.display_value`, `indicator.normalized_value`, and, when populated and used by the canonical dedupe key, `indicator.hash_algorithm` plus `indicator.hash_value`. `indicator.stix_pattern` and `indicator.defanged_value` remain create-only in this view but MUST NOT be treated as identity-defining. Observation creation from a source field MUST remain distinct from canonical indicator creation even when both happen in one analyst action.
 Profiles: base
-Verified by: AC-017, AC-072, AC-073, AC-074, AC-075, AC-076, AC-077, AC-078, AC-079, AC-231
+Verified by: AC-017, AC-072..AC-079
 
 **REQ-03-306**
 The Indicator Inspector MUST bind `indicator.observations.pivot` to the real
@@ -2338,12 +2338,12 @@ Verified by: AC-532
 **REQ-03-138**
 The history experience MUST remain row-centric.
 Profiles: base
-Verified by: AC-007, AC-231
+Verified by: AC-007, AC-474
 
 **REQ-03-285**
 When a row history surface is rendered inside the inspector, the inspector's Details, Relationships, Evidence, History, Workflow, and row-local action sections MUST share one active `record_id` subject. If the active saved row changes while the inspector is open, every panel MUST retarget to the new active `record_id` or clear before showing new content. The History section MUST render a loading or error state for the new target until its history response is accepted and MUST NOT continue displaying history items, rollback previews, delete or restore confirmations, or row-local history actions from the previously active row. A deleted-row restore surface MAY remain bound to the deleted row only while no different live saved row is active.
 Profiles: base
-Verified by: AC-007, AC-215, AC-231
+Verified by: AC-007, AC-215
 
 ### 10.2 Minimum history presentation
 
@@ -2412,12 +2412,12 @@ the attributed identifier is then labelled explicitly. Event disclosure and
 corrective-action placement follow design §12.7 without changing the legal
 action selectors below.
 Profiles: base
-Verified by: AC-007, AC-215, AC-231
+Verified by: AC-007, AC-215, AC-474
 
 **REQ-03-140**
 The history surface MUST receive enough structured metadata from `GET /api/v1/records/{record_id}/history` to render only legal reviewer actions without client-side inference from visible text. At minimum, each displayed logical history item MUST expose `change_set_id`, `reversible`, `available_rollback_actions[]`, optional `history_entry_ref` when the item maps to exactly one reversible mutation target, and `revision_no` when whole-row restore is legal.
 Profiles: base
-Verified by: AC-007, AC-215, AC-231
+Verified by: AC-007, AC-215, AC-474
 
 ### 10.3 Rollback granularity
 
@@ -2431,7 +2431,7 @@ The reviewer UI MUST allow rollback of a single logical history entry when that 
 - one auto-resolution or auto-match,
 - one evidence attach or detach association.
 Profiles: base
-Verified by: AC-010, AC-011, AC-012, AC-215, AC-216, AC-217, AC-218, AC-231, AC-474
+Verified by: AC-010..AC-012, AC-215..AC-218, AC-412, AC-474
 
 **REQ-03-294**
 The reviewer UI MUST treat one `indicator_observation` create or resolution mutation and one `indicator_state_interval` create mutation as single-entry rollback candidates only when the selected row-history item exposes a current `history_entry_ref` and `available_rollback_actions[]` permits `history_entry`. The same logical target MAY appear in the history of more than one affected first-class record, but the client MUST submit only the opaque selector returned for the active record history and MUST NOT infer observation, interval, source-record, or Indicator storage identity from diff text.
@@ -2444,7 +2444,7 @@ The UI MUST also expose:
 - whole-row restore,
 - whole-change-set rollback,
 Profiles: base
-Verified by: AC-010, AC-011, AC-012, AC-215, AC-216, AC-217, AC-218, AC-231
+Verified by: AC-010..AC-012, AC-215..AC-218, AC-412, AC-474
 
 as secondary actions for destructive or multi-target changes.
 
@@ -2455,12 +2455,12 @@ Arbitrary user-selected subsets of fields from historical snapshots are not requ
 **REQ-03-143**
 Rollback MUST create a new attributed revision. It MUST NOT rewrite prior history in place.
 Profiles: base
-Verified by: AC-216, AC-217, AC-218, AC-231
+Verified by: AC-216..AC-218, AC-412, AC-474
 
 **REQ-03-144**
 The reviewer client MUST choose rollback scope only from the selectors and action metadata returned by `GET /api/v1/records/{record_id}/history`. It MUST NOT infer legal rollback scope from visible labels, diff text, or storage-specific identifiers.
 Profiles: base
-Verified by: AC-216, AC-217, AC-218, AC-231
+Verified by: AC-216..AC-218, AC-412, AC-474
 
 ## 11. Clipboard paste and import workflows
 
@@ -2469,17 +2469,17 @@ Verified by: AC-216, AC-217, AC-218, AC-231
 **REQ-03-145**
 Clipboard paste is base-profile functionality and MUST remain part of the base workbook interaction surface.
 Profiles: base
-Verified by: AC-003, AC-231
+Verified by: AC-003
 
 **REQ-03-146**
 Clipboard paste alone does not satisfy the Import Extension Profile and MUST NOT be used to claim file-based structured import support.
 Profiles: base, import
-Verified by: AC-003, AC-231, AC-232
+Verified by: AC-003
 
 **REQ-03-147**
 Pasting TSV or CSV into the timeline sheet MUST create or update multiple rows starting from the selected cell.
 Profiles: base, import
-Verified by: AC-003, AC-231, AC-232
+Verified by: AC-003
 
 Default interactive Ctrl+V tabular dispatch MUST require a tab, newline, carriage
 return, an explicit CSV/TSV representation, or a supported HTML table. A
@@ -2553,7 +2553,7 @@ When clipboard paste updates existing rows through `record` targets, every targe
 **REQ-03-148**
 Known columns MUST map directly.
 Profiles: base
-Verified by: AC-003, AC-231
+Verified by: AC-003
 
 **REQ-03-149**
 Unknown columns MUST be preserved as bounded, normalized source-provenance
@@ -2567,12 +2567,12 @@ MUST NOT expose raw source values, SQL errors or storage selectors. Existing
 exact receipt replay still precedes fresh provenance admission; infrastructure
 failures MUST NOT be mislabeled as invalid clipboard input.
 Profiles: base
-Verified by: AC-003, AC-231
+Verified by: AC-003
 
 **REQ-03-150**
 Host and identity text from pasted cells MUST follow the same `entity_binding_mode` contract as interactive edits.
 Profiles: base
-Verified by: AC-003, AC-231
+Verified by: AC-003
 
 When the active workbook sheet is Hosts or Identities, tabular clipboard paste MUST use `entity_binding_mode='entity_origin'` through the shared tabular-ingest contract. The server remains responsible for exact-match reuse and stub creation for those entity-origin rows.
 
@@ -2583,12 +2583,12 @@ Successful non-conflicting writes from one paste action MUST appear as:
 - ordered mutation entries,
 - one row revision per affected record.
 Profiles: base
-Verified by: AC-003, AC-231
+Verified by: AC-003
 
 **REQ-03-152**
 Any same-field conflicts arising from that paste MUST remain outside that committed batch until explicitly resolved. Each later same-field conflict resolution MUST create its own attributed `change_set`.
 Profiles: base
-Verified by: AC-003, AC-231
+Verified by: AC-003
 
 **REQ-03-308**
 Timeline exact-header recognition MUST derive its ordered header labels and
@@ -2639,26 +2639,26 @@ recovery. Retention is memory-local only and creates no cross-session archive,
 reload guarantee, or Core pending-queue membership. Profile-specific mapping,
 approval, preview, receipt and handoff requirements continue to apply.
 Profiles: import, network_flow_activity
-Verified by: AC-262; source-profile Import recovery acceptance criteria
+Verified by: AC-262
 
 #### 11.2.1 Assistant boundary
 
 **REQ-03-153**
 If implemented, the file-based import path MUST be exposed as a **Phase 2 Workbook Import Assistant** for structured onboarding of CSV and XLSX sources.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 Clipboard paste remains the base hot-path ingest surface. File-based workbook import remains an extension-profile capability.
 
 **REQ-03-154**
 The assistant MUST be the only application surface that knows about workbook discovery, sheet heuristics, Excel tables, named ranges, parser quirks, previewing, and workbook downgrade warnings.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 **REQ-03-155**
 The file-based import path MUST be isolated behind the dedicated `imports` module defined by Core 01.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 **REQ-03-156**
 The view-schema file-import path MUST use the same stable tabular-ingest contract and shared mapping engine as clipboard-driven structured ingest, including the same `entity_binding_mode` contract. Analytical imports use their target owner's source inspection, interpretation and mapping contract and MUST NOT depend on generic Workbook parsing or this kernel.
@@ -2683,7 +2683,7 @@ MUST NOT cross the kernel boundary. Hostile or malformed parser input fails in
 the owning adapter; a well-formed parser-neutral plan that violates the kernel
 contract fails in the kernel before any owner request is produced.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067, AC-264C
 
 **REQ-03-157**
 Each candidate unit MUST support operator preview, mapping, select, and skip before any apply step.
@@ -2701,35 +2701,35 @@ not metadata that appears after generic interpretation. Superseded inspection or
 preview results MUST NOT replace newer mapping choices; existing authorization,
 claim, cancellation and uncertain-write recovery rules continue to apply.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 **REQ-03-158**
 The assistant MUST prioritize mappings for timeline, systems or hosts, accounts or identities, indicators, evidence tracker, and VERIS-like summaries when present.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 **REQ-03-159**
 The import path MUST preserve unknown columns in normalized source provenance
 or owner-authorized `custom_attrs`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 **REQ-03-160**
 The import path MUST determine `mention_origin` versus `entity_origin` from contracts rather than sheet labels alone.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 **REQ-03-161**
 The import path MUST avoid auto-resolution of imported host or account aliases during ingest.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-067, AC-232
+Verified by: AC-027..AC-029, AC-063, AC-067
 
 #### 11.2.2 `import_session`
 
 **REQ-03-162**
 An `import_session` MUST be the durable, audit-visible coordinator for one uploaded source file and one operator-driven import workflow.
 Profiles: import
-Verified by: AC-027, AC-063, AC-064, AC-232
+Verified by: AC-027, AC-063..AC-064
 
 **REQ-03-163**
 An `import_session` MUST persist, at minimum:
@@ -2751,7 +2751,7 @@ An `import_session` MUST persist, at minimum:
 
 `selected_unit_ids[]` MUST be a persisted deduplicated session-local list. When serialized it MUST default to `[]` when empty and MUST be ordered in the deterministic apply order defined by REQ-03-186.
 Profiles: import
-Verified by: AC-027, AC-063, AC-064, AC-232
+Verified by: AC-027, AC-063..AC-064
 
 **REQ-03-164**
 `session_status` MUST use the closed vocabulary `created`, `discovered`, `mapped`, `ready_to_apply`, `applying`, `partially_applied`, `applied`, `failed`, and `canceled`, with these meanings:
@@ -2762,34 +2762,34 @@ Verified by: AC-027, AC-063, AC-064, AC-232
 - `ready_to_apply`: the persisted selected set is non-empty and every selected unit is `ready`;
 - `applying`, `partially_applied`, `applied`, `failed`, and `canceled`: durable apply-lifecycle states.
 Profiles: import
-Verified by: AC-027, AC-063, AC-064, AC-232
+Verified by: AC-027, AC-063..AC-064
 
 **REQ-03-165**
 `source_content_sha256` MUST be computed from the exact uploaded file bytes, not from a parsed or normalized representation.
 Profiles: import
-Verified by: AC-027, AC-063, AC-064, AC-232
+Verified by: AC-027, AC-063..AC-064
 
 **REQ-03-166**
 `parser_version` MUST identify the stable behavior version of the import adapter profile. It MUST NOT be limited to a raw parser-library semantic version.
 Profiles: import
-Verified by: AC-027, AC-063, AC-064, AC-232
+Verified by: AC-027, AC-063..AC-064
 
 **REQ-03-167**
 `nonblocking_warning_codes[]` MUST use the same closed vocabulary as `import_unit.warning_codes[]` and MAY aggregate source-level warnings that do not block preview or apply.
 Profiles: import
-Verified by: AC-027, AC-063, AC-064, AC-232
+Verified by: AC-027, AC-063..AC-064
 
 **REQ-03-168**
 Discovery and preview MUST be read-only against incident state. Preview MUST expose inert display data only and MUST NOT advance lifecycle state by itself. Apply MUST execute as a background job and MUST NOT block ordinary workbook editing. Background owner work, including import apply and Network Flow table import, MUST hold incident-scoped exclusive locks only while it publishes its result, never across its bulk work. The same bound applies to deployment-global locks a final import transaction holds, such as Revisions sequence exclusion and Reference Pack registry rows: bulk computation MUST NOT run while they are held. Ordinary reads of incident configuration, such as the Timeline time-conversion profile, MUST take shared locks. History-order allocation follows Core 02 REQ-02-213 and does not serialize a transaction's owner work. Background jobs of one owner MAY serialize with each other in an incident, as Network Flow imports do on their participant's serialization key, when that serialization blocks no ordinary editing. An operation that changes the incident row itself, such as a lifecycle or metadata edit, or that takes the incident's exclusive publication lock, MAY wait for an in-progress apply unit's shared incident admission.
 Profiles: import
-Verified by: AC-027, AC-063, AC-064, AC-232, AC-613
+Verified by: AC-027, AC-063..AC-064, AC-613
 
 #### 11.2.3 `import_unit`
 
 **REQ-03-169**
 An `import_unit` MUST identify one explicit candidate source unit selected from an `import_session`. A CSV unit identifies original file bytes before any target interprets them; discovery success does not imply successful generic parsing or analytical validation.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-170**
 An `import_unit` MUST persist, at minimum:
@@ -2816,12 +2816,12 @@ not require or materialize one. Null means unavailable interpretation, never
 zero records. XLSX discovery retains non-null metadata. This adopted amendment follows
 Core 00 §1.4 and the exact Core 01 REQ-01-474 resource contract.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-171**
 `locator_kind` MUST use the closed runtime vocabulary `csv_file`, `xlsx_used_range`, `xlsx_table`, `xlsx_named_range`, and `operator_region`. A released OpenAPI projection MAY retain `xlsx_region` only as a read-compatible transport enum value; runtime state MUST NOT use it.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-172**
 `unit_status` MUST use the closed vocabulary `discovered`, `selected`, `mapped`, `ready`, `applying`, `applied`, `skipped`, `rejected`, and `failed`, with these meanings:
@@ -2835,12 +2835,12 @@ Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
 
 Re-selecting a skipped unit MUST recompute `unit_status` from current durable mapping state back to `selected`, `mapped`, or `ready` rather than creating a new mapping plan.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-173**
 The semantic identity of an `import_unit` MUST be the tuple `source_content_sha256 + canonical_locator + parser_version`. If the implementation stores one derived key for that identity, it MUST compute that key as the SHA-256 of the canonical JSON serialization of `{source_content_sha256, locator, parser_version}`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-174**
 The current profile MUST use the following canonical locator shapes:
@@ -2851,27 +2851,27 @@ The current profile MUST use the following canonical locator shapes:
 - `xlsx_named_range`: `{defined_name, sheet_name, rect_a1}`,
 - `operator_region`: `{sheet_name, rect_a1}`.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-175**
 The locator MUST be a canonical contract object. It MUST NOT rely on display labels or UI-only wording.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-176**
 When non-null, `source_rect_a1` MUST identify the deterministic rectangular extent of the generic tabular interpretation. For `csv_file`, it covers the full generic parsed rectangle and is null until that projection is materialized. It MUST NOT govern an analytical target's interpretation or source identity.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-177**
 When generic tabular metadata is present, `header_row_ref` MUST be a deterministic 1-based row reference within `source_rect_a1`. Analytical mapping references are validated against the target owner's interpretation independently of that optional metadata.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-178**
 `mapping_fingerprint` MAY be absent while `unit_status` is `discovered` or `selected`. The approved mapping plan or equivalent structured realization MAY be absent until mapping approval. Once a mapping is approved, both the approved mapping plan and `mapping_fingerprint` MUST be persisted and used for duplicate-apply detection.
 Profiles: import
-Verified by: AC-027, AC-028, AC-029, AC-063, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027..AC-029, AC-063..AC-066
 
 #### 11.2.4 Discovery and batch semantics
 
@@ -2887,12 +2887,12 @@ Whole-workbook import MUST mean an orchestrated batch of explicit `import_unit` 
 
 Preview rows MUST be returned in source order and capped to 50 data rows. Select and skip actions MUST recompute `session_status` immediately from the persisted selected set and current unit states.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-180**
 Whole-workbook import MUST NOT mean preserving workbook object identity, formula behavior, chart behavior, pivot behavior, protection behavior, merged-cell layout behavior, or general XLSX semantics outside the assistant.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-181**
 The current profile MUST support discovery of:
@@ -2902,7 +2902,7 @@ The current profile MUST support discovery of:
 - named ranges only when they are static, single-sheet, and single-rectangle,
 - operator-selected rectangular regions from a sheet preview.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-181a**
 An operator-selected region MUST be created through
@@ -2912,32 +2912,32 @@ MUST use the returned durable `operator_region` unit for later mapping, selectio
 browser-local rectangle MUST NOT be treated as a durable unit, and creation of the region MUST NOT
 select it or approve a mapping implicitly.
 Profiles: import
-Verified by: AC-264B
+Verified by: AC-027, AC-064..AC-066, AC-264B
 
 **REQ-03-182**
 Dynamic named-range formulas, external references, and multi-area named ranges MUST be rejected as unsupported.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-183**
 Table filters, sorts, styles, hidden states, and other presentation metadata MUST NOT change imported semantics.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-184**
 A whole-workbook batch MUST remain unit-atomic rather than session-atomic. Each applied unit MUST yield its own `change_set`. The session MAY end in `partially_applied`.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-185**
 The persisted selected set for one batch MUST have disjoint source-cell coverage. Overlapping units MAY be previewed, but they MUST NOT be jointly applied until the operator reduces the persisted selection to a disjoint set.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-186**
 The default apply order for the persisted selected set MUST be deterministic: workbook sheet order, then top-left rectangle position, with operator-added regions ordered by explicit session sequence when their rectangles would otherwise compare equal.
 Profiles: import
-Verified by: AC-027, AC-064, AC-065, AC-066, AC-232
+Verified by: AC-027, AC-064..AC-066
 
 **REQ-03-293**
 `apply_import_session(import_session_id, request)` MUST use this deterministic algorithm:
@@ -2958,14 +2958,14 @@ no authoritative owner mutation. The batch remains unit-atomic rather than sessi
 session MAY finish `partially_applied` when different selected units have different terminal
 outcomes.
 Profiles: import
-Verified by: AC-463, AC-464, AC-466, AC-467
+Verified by: AC-463..AC-464, AC-466..AC-467A
 
 #### 11.2.5 `mapping_fingerprint` and duplicate-apply detection
 
 **REQ-03-187**
 `mapping_fingerprint` MUST be the deterministic identity of the operator-approved header-to-field plan for one `import_unit`. It MUST be derived from the same fully closed approved mapping plan that backs the exact Core 01 §17.2 read-side `approved_mapping` object rather than from a lossy summary.
 Profiles: import
-Verified by: AC-065, AC-232
+Verified by: AC-065
 
 **REQ-03-188**
 For view-schema targets, the current profile closes the mapping-plan registries and entry semantics as follows. Analytical mappings instead use their target owner's descriptor, mapping and fingerprint rules; the Core transport echoes are checked against that owner-derived result.
@@ -3014,12 +3014,12 @@ locator and source rectangle, scalar header JSON, raw value, and cell kind.
 Preview-only import tables are not sufficient provenance for applied Timeline
 rows.
 Profiles: import
-Verified by: AC-065, AC-232
+Verified by: AC-065, AC-264C
 
 **REQ-03-189**
 For a view-schema mapping, `header_row_ref` and `data_start_row_ref` MUST use the same 1-based row coordinate system within its generic `source_rect_a1`. Analytical mapping references instead follow the target owner's source interpretation and MUST NOT require a generic rectangle on the durable unit.
 Profiles: import
-Verified by: AC-065, AC-232
+Verified by: AC-065, AC-264C
 
 **REQ-03-190**
 The implementation MUST serialize that fully closed mapping plan canonically, with lexicographically sorted object keys, normalized option objects, and source columns ordered by `source_column_ordinal`, then hash the result as lower-hex SHA-256. The persisted approved mapping plan or equivalent structured realization MUST be sufficient to reconstruct the exact Core 01 §17.2 `approved_mapping` object and recompute the same `mapping_fingerprint` deterministically, without lossy normalization, inference from display labels, or dependence on non-authoritative UI state.
@@ -3031,12 +3031,12 @@ normative `false` meaning. Clipboard canonicalization remains independently
 defined by `tabular_row_plan_v1`; common kernel results MUST NOT cause either
 envelope to serialize fields owned only by the other lifecycle.
 Profiles: import
-Verified by: AC-065, AC-232
+Verified by: AC-065, AC-264C, AC-468
 
 **REQ-03-191**
 Visible labels MUST NOT affect `mapping_fingerprint` except through the raw imported `source_header_text`.
 Profiles: import
-Verified by: AC-065, AC-232
+Verified by: AC-065
 
 **REQ-03-192**
 The assistant MUST compare the fully closed mapping plan when evaluating the
@@ -3045,7 +3045,7 @@ block a non-replay attempt after that tuple commits and explain that intentional
 new import session. An exact replay of the original committed `client_txn_id` and normalized
 request MUST return the immutable original result without creating another unit outcome.
 Profiles: import
-Verified by: AC-065, AC-232
+Verified by: AC-065
 
 #### 11.2.6 Closed warning vocabulary and workbook downgrade semantics
 
@@ -3063,62 +3063,62 @@ Verified by: AC-065, AC-232
 - `workbook_protection_metadata_only`,
 - `filtered_or_hidden_state_ignored`.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-194**
 Hard failures MUST be reported through normal job diagnostics rather than `warning_code[]`.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-195**
 Formula cells and other spreadsheet active content MUST be treated as inert input. The implementation MUST NOT execute workbook formulas, macros or VBA, workbook automation, or external links as live logic during preview or apply.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-196**
 Encrypted or password-protected files that cannot be parsed MUST be rejected before discovery.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-197**
 If a stored cached value exists for a formula cell, preview and import MAY use that inert cached value and MUST emit `formula_inert`. If no cached value exists for a mapped formula cell, the unit MUST NOT enter `ready` until the operator excludes or remaps the affected column, and `formula_cached_value_missing` MUST be emitted.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-198**
 Merged cells MUST use only the upper-left anchor value for deterministic rectangular import. Covered cells MUST otherwise be treated as empty, and the unit MUST emit `merged_layout_downgraded`.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-199**
 Comments or notes MUST be preserved only as source metadata and MUST emit `comments_metadata_only` when encountered.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-200**
 Pivot tables, charts, and external links MUST NOT be interpreted as executable or live workbook logic and MUST emit `pivot_ignored`, `chart_ignored`, or `external_links_ignored` when encountered.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-201**
 Workbook or sheet protection that does not block parsing MUST be treated only as source metadata and MUST emit `workbook_protection_metadata_only` or `sheet_protection_metadata_only` as applicable.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-202**
 Hidden rows, hidden columns, and active filters MUST NOT change imported semantics in the current profile and MUST emit `filtered_or_hidden_state_ignored` when encountered.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-203**
 Unsupported workbook features MUST be downgraded with one or more declared `warning_code[]` values, preserved only as raw source metadata, or rejected as unsupported.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 **REQ-03-204**
 XLSX inputs MUST be staged and parsed as hostile archive content consistent with Core 04.
 Profiles: import
-Verified by: AC-063, AC-067, AC-232
+Verified by: AC-063, AC-067
 
 ## 12. Auto-resolution policy
 
@@ -3127,7 +3127,7 @@ Verified by: AC-063, AC-067, AC-232
 **REQ-03-276**
 Auto-resolution eligibility is owned by this section. In the current profile, visible Timeline v2 cells remain source-preserving strings. The system MAY offer or commit host, identity, indicator, MITRE, or data-source suggestions only through inspector-side actions or hidden action fields whose stable `field_key` is declared by Core 01. Eligible hidden action field writes are limited to interactive workbook mutations submitted by a signed-in user from the live workbook surface, including user-initiated clipboard paste. File-based import apply, machine-applied Timeline writes, background jobs, service-to-service writes, and replay of a previously committed imported or machine-applied write are not interactive for this policy. Such suggestions or resolutions MUST NOT rewrite the source visible cell string. No workflow is eligible for auto-resolution based on visible labels.
 Profiles: base
-Verified by: AC-205, AC-231, AC-388, AC-392, AC-393
+Verified by: AC-205, AC-388..AC-393, AC-448
 
 ### 12.2 Required confidence conditions
 
@@ -3160,7 +3160,7 @@ unique matches MUST still pass the same-target post-wait checks above; preparing
 one token MUST NOT defer another token's initial selection until after a wait for
 reference locks.
 Profiles: base
-Verified by: AC-205, AC-231, AC-388, AC-389, AC-390, AC-391
+Verified by: AC-205, AC-388..AC-391
 
 **REQ-03-278**
 The current-profile uncertainty suppressor grammar is closed. Auto-resolution MUST NOT occur when either of the following is true after deriving `auto_resolution_candidate_text` under REQ-03-277:
@@ -3168,17 +3168,17 @@ The current-profile uncertainty suppressor grammar is closed. Auto-resolution MU
 - the submitted token contains ASCII `?` or ASCII `~` anywhere,
 - the submitted token contains one or more whole whitespace-delimited suppressor tokens from exactly this lexical set: `maybe`, `prob`, `probably`, `approx`, `approximately`.
 Profiles: base
-Verified by: AC-231, AC-389, AC-390
+Verified by: AC-205, AC-388..AC-391
 
 **REQ-03-279**
 Auto-resolution MUST NOT depend on punctuation stripping, parenthetical stripping, duplicate-punctuation collapse, token deletion, transliteration, stemming, fuzzy matching, or any locale- or language-specific uncertainty lexicon in the current profile. If exact alias equality would require any such rewrite, the token is not eligible for auto-resolution.
 Profiles: base
-Verified by: AC-231, AC-391
+Verified by: AC-205, AC-388..AC-391
 
 **REQ-03-205**
 Anything below 100 MAY drive ranking or suggestions. The system MUST take the ordinary unresolved path whenever any required condition in this subsection is not satisfied, any suppressor match occurs, or exact alias equality would require a forbidden rewrite. In that case the system MUST create or preserve the corresponding `entity_mention` with `resolution_status='unresolved'`, MUST leave `resolved_record_id=null`, MUST create no active resolved `record_link`, MUST emit no `provenance='auto_match'`, and MUST show no auto-resolution disclosure. Suggestions or ranking MAY still be shown, but they MUST remain non-mutating.
 Profiles: base
-Verified by: AC-205, AC-231, AC-389, AC-390, AC-391
+Verified by: AC-205, AC-388..AC-391
 
 ### 12.3 Required write effects
 
@@ -3188,7 +3188,7 @@ When auto-resolution occurs, the system MUST still insert an `entity_mentions` r
 - `resolution_status='resolved'`,
 - `resolved_record_id` set to the chosen record.
 Profiles: base
-Verified by: AC-205, AC-231
+Verified by: AC-205, AC-388..AC-391
 
 **REQ-03-207**
 The corresponding `record_links` row MUST use:
@@ -3196,7 +3196,7 @@ The corresponding `record_links` row MUST use:
 - `provenance='auto_match'`,
 - `confidence=100`.
 Profiles: base
-Verified by: AC-205, AC-231
+Verified by: AC-205, AC-388..AC-391
 
 ### 12.4 Allowed and forbidden workflows
 
@@ -3214,14 +3214,14 @@ Auto-resolution MUST NOT occur in:
 - asynchronous enrichment or cleanup,
 - any workflow that would create a new canonical host or identity or edit alias rows without explicit confirmation.
 Profiles: base, import
-Verified by: AC-205, AC-231, AC-232, AC-392, AC-393
+Verified by: AC-205, AC-388..AC-393
 
 ### 12.5 Disclosure and undo
 
 **REQ-03-209**
 The UI MUST NOT silently auto-resolve.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 **REQ-03-210**
 When auto-resolution occurs, the current sheet MUST show an immediate non-modal disclosure on the same surface that includes:
@@ -3234,17 +3234,17 @@ When auto-resolution occurs, the current sheet MUST show an immediate non-modal 
 
 The disclosure lifecycle is bound to the current auto-resolved mention state. Activating `Review` MUST NOT by itself dismiss the disclosure. The disclosure MUST remain visible until the user successfully corrects the target, successfully reverts the mention to unresolved state, or a refreshed row proves that the same source-bound mention is no longer an auto-resolved resolved reference.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 **REQ-03-211**
 For batch paste, the disclosure MUST also include the number of tokens auto-resolved in that visible change set.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 **REQ-03-212**
 The resolved chip or cell MUST remain inspectably marked as auto-resolved.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 **REQ-03-213**
 Row history MUST preserve:
@@ -3254,7 +3254,7 @@ Row history MUST preserve:
 - confidence,
 - mutation source.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 **REQ-03-214**
 `Undo` from the immediate disclosure MUST:
@@ -3264,17 +3264,17 @@ Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
 - preserve focus,
 - preserve scroll position.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 **REQ-03-215**
 After the immediate disclosure expires, the user MUST still be able to choose `Revert to unresolved` from the chip context or row history in no more than two actions.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 **REQ-03-216**
 That later correction MUST be a new attributed revision.
 Profiles: base
-Verified by: AC-006, AC-188, AC-189, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188..AC-190, AC-205, AC-388..AC-391
 
 ## 13. Keyboard and editing contract
 
@@ -3287,7 +3287,7 @@ valid completed multi-cell range under §13.4. Unmodified `F2` MUST enter the
 active cell's existing authorized direct-value editor without replacing its
 current or retained value, placing a collapsed caret at the end where supported.
 Profiles: base
-Verified by: AC-005, AC-043, AC-231
+Verified by: AC-005, AC-043
 
 **REQ-03-300**
 One stationary unmodified primary pointer click on a committed cell whose active view contract declares `grid_editable=true` and whose direct-value editor is authorized MUST create exactly one edit session on release, focus that editor's declared primary control, and place a collapsed caret immediately after the existing scalar text without selecting that text. No artificial click delay or double-click requirement is permitted. A subsequent click inside the same editor MAY reposition its caret, but double-click MUST NOT create a second edit transition, duplicate presence publication, or duplicate mutation dispatch. Timeline range gestures follow §13.4 and MUST NOT also activate that cell's editor.
@@ -3299,7 +3299,7 @@ intent. Buttons, checkboxes, relationship chips, overflow controls, collection-t
 
 Moving from an active editor to another cell or outside focus MUST use one deduplicated commit transition. The destination MAY open only after acceptance. Validation, same-field conflict, stale-target, authorization, and other rejection outcomes MUST retain the exact local draft, semantic target, and focusable original editor. `Escape` MUST cancel the draft and return focus to the same semantic cell anchor. Eligible Timeline keyboard entry, rejection and editor cancellation retain a still-valid completed range under §13.4; editor cancellation MUST NOT also collapse that range. Authority loss remains subject to REQ-03-299/100.
 Profiles: base
-Verified by: AC-485
+Verified by: AC-485, AC-569
 
 **REQ-03-218**
 Editor-owned departure uses Enter to commit and move vertically and Tab to
@@ -3325,7 +3325,7 @@ grid command may interpret a composition event as entry, commit, cancellation
 or traversal. This Timeline decision does not change another surface's outer
 navigation policy.
 Profiles: base
-Verified by: AC-005, AC-043, AC-231
+Verified by: AC-005, AC-043
 
 **REQ-03-219**
 Relationship cells MUST accept raw typing and MUST NOT require picker-first interaction.
@@ -3358,19 +3358,19 @@ collection group; recordless entry retains its immediate empty input. Escape
 MUST NOT retract an admitted or uncertain mutation or discard another field's
 work. Its later outcome MUST NOT reopen or refocus the detached presentation.
 Profiles: base
-Verified by: AC-005, AC-043, AC-231
+Verified by: AC-005, AC-043
 
 **REQ-03-281**
 When a visible edit to a field bound to `direct_scalar_contract_id=timestamp_instant_v1` fails local validation or authoritative save, the client MUST keep the analyst's typed text as unsaved local state in the active editor, MUST NOT render that typed text as authoritative committed row state, MUST NOT silently coerce it to another persisted value, MUST NOT treat the empty string as an authoritative clear, and MUST require explicit correction, discard, or explicit JSON `null` clear when the bound field declares `clearable=true`. For a bound field that declares `clearable=false`, an attempted clear MUST fail closed and the visible local state MUST remain unsaved until corrected or discarded.
 Profiles: base
-Verified by: AC-231, AC-354
+Verified by: AC-354
 
 This requirement defines workbook-surface editing consequences only. Core 01 §18A continues to own lexical, normalization, equality, and authoritative clear semantics for `timestamp_instant_v1`.
 
 **REQ-03-280**
 Current-profile manual link actions are scoreless. The workbook MUST NOT require analyst entry of numeric link confidence for ordinary manual linking, and any unsupported attempt to supply one is a validation error rather than a silent downgrade.
 Profiles: base
-Verified by: AC-394, AC-395, AC-396, AC-231
+Verified by: AC-394..AC-396
 
 ### 13.2 Required keyboard actions
 
@@ -3389,7 +3389,7 @@ The base profile MUST support:
 - `Esc` to close the inspector and return focus to the prior cell, after
   higher-priority local cancellation and §13.4's grid-owned range collapse.
 Profiles: base
-Verified by: AC-005, AC-231, AC-600
+Verified by: AC-005, AC-485, AC-600
 
 Application shortcut consumption MUST use the exhaustive matrix below. `Grid navigation owns focus` means the semantic grid cell is active and no editor, menu, popover, dialog, or inspector control owns the keyboard event.
 
@@ -3411,12 +3411,12 @@ The implementation MUST support:
 - fill-down,
 - multi-row tag assignment.
 Profiles: base
-Verified by: AC-003, AC-040, AC-231
+Verified by: AC-003, AC-040, AC-485
 
 **REQ-03-222**
 Bulk edits are mutation batches. They MUST NOT rely on hidden macro semantics.
 Profiles: base
-Verified by: AC-003, AC-040, AC-231
+Verified by: AC-003, AC-040, AC-485
 
 The current base-profile explicit bulk command vocabulary is:
 
@@ -3693,7 +3693,7 @@ spreadsheet regression evidence.
 **REQ-03-223**
 Column-header sort and inline filter chips MUST apply without leaving the sheet. A visible column header MAY initiate sorting only when the active `view_schema` declares that field sortable. Header sort MUST use `header_sort_field_key` when the field registry declares it and otherwise the visible field's own `field_key`. Visible collection or relationship columns not present in the active schema's `sort_fields` MUST NOT initiate a sort. The client MUST treat discovery `fields[]`, `sort_fields`, `filter_fields`, `synthetic_filter_predicates[]`, and `grouping_fields` as the authoritative source of field identity and capability.
 Profiles: base
-Verified by: AC-013, AC-014, AC-044, AC-047, AC-124, AC-184, AC-185, AC-231, AC-363
+Verified by: AC-013..AC-014, AC-044, AC-047, AC-124, AC-184..AC-185, AC-363, AC-387
 
 **REQ-03-224**
 Sorting and filtering MUST apply to underlying rows before grouping is computed. Clearing a user sort override MUST return the surface to schema default sort only, represented by omitted `sort` on `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query` and by canonical persisted `query_json.sort=[]` when the state is saved in a saved view. Clearing grouping MUST persist omitted `query_json.group_by`; the client MUST NOT persist JSON `null` for that state. When the server returns canonicalized `meta.query`, the client MUST treat that canonical query contract as authoritative for rendered filter chips, restored saved-view state, and cursor continuation. For workbook surface queries triggered by sort, filter, group, surface, cursor, or refresh state, the client MUST render only the latest applicable query result for the active incident, surface, and query identity. Older in-flight query results and query errors that have been superseded by a newer applicable query MUST NOT replace rendered rows, clear rendered rows, change visible query errors, or drive access-loss handling. Even when a query result is still latest for the active query identity, it MUST NOT overwrite a locally accepted newer committed row for the same `record_id`; if a full query response is older than the client's accepted row-version high-water mark for any returned row, the client MUST preserve the newer local committed row state and refresh through the same HTTP query route to recover canonical sort, filter, and grouping placement. The client MUST NOT preserve caller-entered order for set-like `values[]`, MUST NOT preserve case-only variants of `prefix.value` as authoritative state, and MUST NOT re-tokenize `full_text` independently of the server contract.
@@ -3720,7 +3720,7 @@ inspector, or traverse result rows to manufacture a timing observation. The
 pin preserves accepted records through stable paint without accumulating
 earlier creates into an unbounded client-side result union.
 Profiles: base
-Verified by: AC-013, AC-014, AC-043, AC-044, AC-047, AC-124, AC-184, AC-185, AC-231, AC-360, AC-363
+Verified by: AC-013..AC-014, AC-043..AC-044, AC-047, AC-124, AC-184..AC-185, AC-360, AC-363, AC-387
 
 ### 14.2 Grouping boundary
 
@@ -3734,19 +3734,19 @@ Grouping MUST NOT create, delete, or mutate:
 - links,
 - tags.
 Profiles: base
-Verified by: AC-024, AC-025, AC-026, AC-231, AC-364
+Verified by: AC-024..AC-026, AC-364
 
 ### 14.3 Allowed grouping keys
 
 **REQ-03-226**
 A workbook surface whose active `view_schema` declares `grouping_fields` MUST support `Group: None` plus exactly one active grouping key in the base profile. The grouping control MUST offer exactly `Group: None` plus the active surface's declared `grouping_fields` in the canonical order returned by the active `view_schema`. It MUST NOT offer undeclared keys, visible-label aliases, or implementation-defined extras.
 Profiles: base
-Verified by: AC-024, AC-025, AC-026, AC-231, AC-364
+Verified by: AC-024..AC-026, AC-364
 
 **REQ-03-227**
 For any workbook surface whose active `view_schema` declares non-empty `grouping_fields`, the active grouping key MUST be stored as a stable contract value in `query_json.group_by`, not as a visible label. `Group: None` is represented by omitted `group_by` on the public query route and omitted `query_json.group_by` in saved views. The UI MUST NOT send explicit `null` for that state.
 Profiles: base
-Verified by: AC-024, AC-025, AC-026, AC-231, AC-360
+Verified by: AC-024..AC-026, AC-360, AC-364
 
 For Timeline sheets, the allowed grouping keys are exactly:
 
@@ -3761,7 +3761,7 @@ The base-profile Timeline whitelist is frozen at these five keys for the current
 **REQ-03-228**
 `timeline.event_type` MUST NOT be exposed as a base-profile grouping key.
 Profiles: base
-Verified by: AC-024, AC-025, AC-026, AC-231
+Verified by: AC-024..AC-026, AC-364
 
 Grouping by arbitrary custom columns, formulas, ad hoc expressions, or visible labels is out of scope for current conformance. For Timeline sheets, grouping by visible source-text fields such as Activity Synopsis, MITRE, Device/Object, IP Address, RAW Activity, or Data Source is also out of scope.
 
@@ -3770,7 +3770,7 @@ Grouping by arbitrary custom columns, formulas, ad hoc expressions, or visible l
 **REQ-03-229**
 Grouping keys MUST be scalar contract-backed values. Unless the active `view_schema` explicitly overrides group-order behavior, grouped workbook surfaces sort groups by the grouping key's normal sort comparator in ascending order with null buckets last. In the current profile, no grouped surface other than Timeline defines a group-order override. The current row sort applies unchanged within each group.
 Profiles: base
-Verified by: AC-024, AC-025, AC-026, AC-231, AC-364
+Verified by: AC-024..AC-026, AC-364
 
 **REQ-03-230**
 Timeline group order overrides the generic rule in REQ-03-229 and MUST be deterministic:
@@ -3780,14 +3780,14 @@ Timeline group order overrides the generic rule in REQ-03-229 and MUST be determ
 - `timeline.capture_state` sorts `rough`, `enriched`, `reviewed`, `superseded`,
 - `timeline.has_evidence` and `timeline.has_unresolved_mentions` sort `true` then `false`.
 Profiles: base
-Verified by: AC-024, AC-025, AC-026, AC-231
+Verified by: AC-024..AC-026, AC-364
 
 ### 14.5 Group-header behavior
 
 **REQ-03-231**
 A grouped workbook surface whose active `view_schema` declares `grouping_fields` MUST expose exactly one derived group-header level. When grouping is active, the grid MUST expose `role="treegrid"`. Every visible derived group header MUST be a parent `role="row"` with `aria-level="1"` and row-level `aria-expanded="true"` or `aria-expanded="false"` matching the client-local expansion state. For the latest applicable query result rendered in one workbook surface, each visible grouping bucket derived from committed rows MUST have at most one visible group header.
 Profiles: base
-Verified by: AC-025, AC-026, AC-231, AC-364
+Verified by: AC-025..AC-026, AC-364
 
 **REQ-03-232**
 Group headers are derived UI rows only. They MUST be derived solely from committed rows in the latest applicable query result, the active `group_by` key, and the corresponding `group_values[group_by]` bucket for those grouped rows. Local draft rows, create affordances, loading rows, and other recordless UI affordances MUST NOT create grouping buckets, join grouping buckets, or generate group headers. Group headers MUST NOT use manual labels, client heuristics that invent new buckets, subtotal rows, summary rows, spacer rows, or other synthetic rows. They:
@@ -3801,7 +3801,7 @@ Group headers are derived UI rows only. They MUST be derived solely from committ
 
 Every visible group header MUST preserve its bucket label for accessible-name computation and MUST expose exactly one visible keyboard-operable expand/collapse toggle. Record rows, draft rows, loading rows, summary rows, and other non-parent rows MUST NOT acquire `aria-expanded` solely because grouping is active.
 Profiles: base
-Verified by: AC-025, AC-026, AC-231, AC-364
+Verified by: AC-025..AC-026, AC-364
 
 The allowed group operations are:
 
@@ -3818,19 +3818,19 @@ A row MAY move between visible groups only when an edit changes the grouped fiel
 **REQ-03-233**
 Dragging a row between groups MUST NOT be a write path.
 Profiles: base
-Verified by: AC-026, AC-047, AC-231, AC-364
+Verified by: AC-026, AC-047, AC-364
 
 ### 14.7 Collaborative state boundary
 
 **REQ-03-234**
 Transient expand and collapse state SHOULD remain client-local and MUST NOT be broadcast as collaborative state.
 Profiles: base
-Verified by: AC-047, AC-231, AC-364
+Verified by: AC-047, AC-364
 
 **REQ-03-235**
 Saved views MAY persist the default grouping key in `query_json.group_by` when the active `view_schema` declares `grouping_fields`. They MUST NOT persist another user’s live open or closed state.
 Profiles: base
-Verified by: AC-047, AC-231, AC-364
+Verified by: AC-047, AC-364
 
 ### 14.8 Grouping non-goals
 
@@ -3926,17 +3926,17 @@ describe implementation-support boundaries and do not add domain vocabulary.
 **REQ-03-236**
 The Timeline sheet MUST read from `timeline_grid_projection` or an equivalent projection.
 Profiles: base
-Verified by: AC-119, AC-120, AC-124, AC-125, AC-188, AC-189, AC-190, AC-191, AC-192, AC-193, AC-231
+Verified by: AC-119..AC-120, AC-124..AC-125, AC-188..AC-193, AC-444, AC-446..AC-447, AC-449, AC-452
 
 **REQ-03-237**
 When exposed over the public HTTP surface, Timeline reads MUST use the view-shaped query route `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query`. New Timeline rows MUST use `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows`. Ordinary individual updates MUST use `PATCH /api/v1/records/{record_id}` with `view_schema_id`, `base_row_version`, `client_txn_id`, and `changes[]` keyed by `field_key`; explicitly adopted batches and actions use their Core 01 §3.3.5 routes. Group headers remain client-local presentation state and MUST NOT appear as writable API rows.
 Profiles: base
-Verified by: AC-119, AC-120, AC-124, AC-125, AC-188, AC-189, AC-190, AC-191, AC-192, AC-193, AC-231
+Verified by: AC-119..AC-120, AC-124..AC-125, AC-188..AC-193, AC-444, AC-446..AC-447, AC-449, AC-452
 
 **REQ-03-238**
 The implementation MUST preserve the following Timeline v2 write-back semantics:
 Profiles: base
-Verified by: AC-119, AC-120, AC-124, AC-125, AC-188, AC-189, AC-190, AC-191, AC-192, AC-193, AC-231
+Verified by: AC-119..AC-120, AC-124..AC-125, AC-188..AC-193, AC-444, AC-446..AC-447, AC-449, AC-452
 
 | Timeline field or column | Read model | Required write-back behavior |
 | --- | --- | --- |
@@ -3980,19 +3980,19 @@ conversion follow Core 01 §7.4.1, including explicit-null conflict resolution.
 **REQ-03-239**
 Any future Timeline writable `field_key`, dedicated Timeline action route, or row-anchored mutation surface MUST declare whether it is `capture-state-material` before it can claim base-profile conformance.
 Profiles: base
-Verified by: AC-119, AC-120, AC-124, AC-125, AC-188, AC-189, AC-190, AC-191, AC-192, AC-193, AC-231
+Verified by: AC-119..AC-120, AC-124..AC-125, AC-188..AC-193, AC-444, AC-446..AC-447, AC-449, AC-452
 
 Core 01 §7.4.1 fixes the authoritative Timeline `view_schema_id`, ordered field set, hidden technical fields, default sort tuple, filter whitelist, and grouping whitelist for the base profile.
 
 **REQ-03-240**
 Reads MAY be denormalized. Write-back MUST remain intent-aware and contract-driven.
 Profiles: base
-Verified by: AC-119, AC-120, AC-124, AC-125, AC-188, AC-189, AC-190, AC-191, AC-192, AC-193, AC-231
+Verified by: AC-119..AC-120, AC-124..AC-125, AC-188..AC-193, AC-444, AC-446..AC-447, AC-449, AC-452
 
 **REQ-03-241**
 Timeline v2 visible fields remain raw source-preserving text fields. When the implementation supports MITRE, entity, data-source, or indicator capture from such a field, write-back MUST preserve the raw cell text and create or update source-bound derived records, suggestions, links, or `indicator_observation` rows separately. It MUST NOT rewrite the raw field to a canonical chip, indicator label, MITRE object, URL, formula result, or entity reference.
 Profiles: base
-Verified by: AC-119, AC-120, AC-124, AC-125, AC-188, AC-189, AC-190, AC-191, AC-192, AC-193, AC-231
+Verified by: AC-119..AC-120, AC-124..AC-125, AC-188..AC-193, AC-444, AC-446..AC-447, AC-449, AC-452
 
 ## 16. Entity, evidence, and inspector surfaces
 
@@ -4001,27 +4001,27 @@ Verified by: AC-119, AC-120, AC-124, AC-125, AC-188, AC-189, AC-190, AC-191, AC-
 **REQ-03-242**
 Hosts, Identities, and Evidence sheets MUST remain workbook-shaped peer sheets backed by their own projections.
 Profiles: base
-Verified by: AC-015, AC-045, AC-097, AC-098, AC-099, AC-100, AC-112, AC-116, AC-117, AC-118, AC-231
+Verified by: AC-015, AC-045, AC-097..AC-100, AC-112, AC-116..AC-118
 
 **REQ-03-243**
 Canonical fields such as `display_name`, `hostname`, `upn`, host `location`, `os_platform`, `business_owner`, `criticality`, `containment_status`, identity `privilege_level`, `mfa_state`, `reset_status`, and evidence `title`, `requested_at`, `received_at`, `storage_ref`, `collector_party_text`, and `source_party_text` MUST be inline-editable where appropriate.
 Profiles: base
-Verified by: AC-015, AC-045, AC-097, AC-098, AC-099, AC-100, AC-112, AC-116, AC-117, AC-118, AC-231
+Verified by: AC-015, AC-045, AC-097..AC-100, AC-112, AC-116..AC-118
 
 **REQ-03-244**
 Alias cells MUST behave like chip editors.
 Profiles: base
-Verified by: AC-015, AC-045, AC-097, AC-098, AC-099, AC-100, AC-112, AC-116, AC-117, AC-118, AC-231
+Verified by: AC-015, AC-045, AC-097..AC-100, AC-112, AC-116..AC-118
 
 **REQ-03-245**
 Relationship-derived or machine-derived columns such as linked-event counts, evidence counts, blob-upload state, preview handles, and last-updated markers MUST be read-only and navigable.
 Profiles: base
-Verified by: AC-015, AC-045, AC-097, AC-098, AC-099, AC-100, AC-112, AC-116, AC-117, AC-118, AC-231
+Verified by: AC-015, AC-045, AC-097..AC-100, AC-112, AC-116..AC-118
 
 **REQ-03-246**
 Entity normalization-state fields with exact token values `stub` and `canonical` MUST be projection-backed and read-only in-grid in the base profile. The current profile defines no normalization transition (Core 02 REQ-02-274). A `stub -> canonical` transition that a later amendment defines MUST be an explicit flow and MUST NOT be an ordinary cell edit on the Hosts or Identities sheet.
 Profiles: base
-Verified by: AC-015, AC-045, AC-097, AC-098, AC-099, AC-100, AC-112, AC-116, AC-117, AC-118, AC-231
+Verified by: AC-015, AC-045, AC-097..AC-100, AC-112, AC-116..AC-118
 
 ### 16.2 Inspector
 
@@ -4037,12 +4037,12 @@ the two terms name the same surface. The inspector MUST:
 - preserve the distinction between raw mention lineage and current canonical links,
 - preserve the distinction between raw indicator observation lineage and current canonical indicator links and lifecycle windows.
 Profiles: base
-Verified by: AC-006, AC-020, AC-023, AC-072, AC-073, AC-074, AC-075, AC-186, AC-187, AC-209, AC-210, AC-231, AC-278, AC-279, AC-366
+Verified by: AC-006, AC-020, AC-023, AC-072..AC-075, AC-186..AC-187, AC-209..AC-210, AC-278..AC-279, AC-366
 
 **REQ-03-248**
 The inspector is the enrichment surface. It MUST NOT be required for the common path of timeline row creation and editing.
 Profiles: base
-Verified by: AC-006, AC-020, AC-023, AC-072, AC-073, AC-074, AC-075, AC-186, AC-187, AC-209, AC-210, AC-231
+Verified by: AC-006, AC-020, AC-023, AC-072..AC-075, AC-186..AC-187, AC-209..AC-210
 
 **REQ-03-248a — Linked Evidence metadata window**
 The Timeline Evidence inspector MUST present the total number of live linked
@@ -4063,17 +4063,17 @@ attachment operations. Actual preview and download remain explicit actions
 through the existing handle admission and redemption contracts. A negative
 preview-only eligibility result MUST NOT hide an otherwise eligible download.
 Profiles: base
-Verified by: AC-045, AC-097, AC-231, AC-603
+Verified by: AC-006, AC-020, AC-023, AC-045, AC-072..AC-075, AC-097, AC-186..AC-187, AC-209..AC-210, AC-603
 
 **REQ-03-284**
 When a compact Timeline relationship cell cannot show every active relationship item inline, the compact overflow indicator MUST be keyboard and pointer reachable and MUST provide a same-surface path to inspect the hidden relationship items in the row's Relationships inspector context. The compact overflow indicator MUST NOT become relationship authority; authoritative relationship and mention state remains the source-backed collection value and inspector actions defined by Core 01 and Core 02.
 Profiles: base
-Verified by: AC-006, AC-188, AC-190, AC-205, AC-231
+Verified by: AC-006, AC-188, AC-190, AC-205
 
 **REQ-03-249**
 For authorized users, the inspector MUST support explicit host and identity merge initiation. Merge MUST NOT be a bulk grid action in the base profile. The merge UI MUST require explicit survivor and loser selection and a final destructive-action confirmation that identifies both `record_id` values before submission. Before submission, that confirmation MUST show a deterministic plan derived from the currently loaded survivor and loser state, including exact-match identifiers that will be promoted into empty survivor canonical fields, exact-match identifiers that will be preserved on the survivor as additional active `exact_match_reuse` values, suggestion-only aliases that will be copied, and a statement that `provenance_only` values remain preserved on the historical loser and do not affect future reuse. When the selected host or identity has active secondary `exact_match_reuse` values, the inspector MUST show them in a read-only reusable-identifier section that is visually distinct from ordinary aliases. If merge submission fails with `error.code='merge_precondition_failed'` and `error.details.reason_code='carry_forward_identifier_collision'`, the same inspector flow MUST display the returned `identifier_class`, `normalized_value`, and `blocking_record_id`.
 Profiles: base
-Verified by: AC-006, AC-020, AC-023, AC-072, AC-073, AC-074, AC-075, AC-186, AC-187, AC-209, AC-210, AC-231
+Verified by: AC-006, AC-020, AC-023, AC-072..AC-075, AC-186..AC-187, AC-209..AC-210
 
 **REQ-03-272**
 When the inspector clears a writable direct-reference scalar, it MUST use the ordinary record patch route `PATCH /api/v1/records/{record_id}` with a direct-write change entry keyed by the affected `field_key` and `value=null`. It MUST NOT use a bespoke action route for that clear, and it MUST NOT implicitly rewrite sibling source-preserving text fields.
@@ -4279,27 +4279,27 @@ Verified by: AC-630, AC-632
 **REQ-03-250**
 Interactive assessment-entry surfaces MUST keep `assessment_state` separate from operational-response actions such as containment, isolation, disablement, credential reset, or monitoring.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-03-251**
 Interactive assessment-entry surfaces MUST expose confidence by default as `unset`, `low`, `medium`, or `high`. They MAY additionally expose an exact integer `confidence_score` in the range `0..100` as a secondary control.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-03-252**
 When the band-first path is used, the implementation MUST persist canonical default scores of `25` for `low`, `55` for `medium`, and `85` for `high`. `unset` MUST persist `confidence_score=NULL`. A band-first control MUST write `confidence_score`; `confidence_band` remains derived.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-03-253**
 Workbook filtering on compromise-assessment surfaces MUST treat `assessment_state` and `confidence_band` as separate fields.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231
+Verified by: AC-018, AC-080..AC-084, AC-121
 
 **REQ-03-254**
 The base-profile Assessments view is append-only for semantic assessment fields. Creating a row or equivalent entry MUST append a new assessment record. In-place grid, inspector, bulk, conflict-resolution, or direct API edits to an existing assessment row MUST NOT overwrite `subject_ref`, `subject_type`, `assessment_state`, `confidence_score`, `rationale`, `assessor`, `assessed_at`, or supporting-link semantics; correction or continuation flows MUST append a new assessment record instead.
 Profiles: base
-Verified by: AC-018, AC-080, AC-081, AC-082, AC-083, AC-084, AC-121, AC-231, AC-518, AC-519
+Verified by: AC-018, AC-080..AC-084, AC-121, AC-518..AC-519
 
 **REQ-03-304**
 The current-profile assessment support picker MUST discover interactive
@@ -4350,7 +4350,7 @@ Verified by: AC-519, AC-520
 **REQ-03-255**
 Task requests and decisions MUST remain workbook surfaces rather than separate application modules. In the base profile, the required `Task Requests` and `Decisions` surfaces MUST be the contract-backed system views identified canonically by `cartulary.view.task_requests.v1` and `cartulary.view.decisions.v1`. An implementation MAY additionally expose one or more implementation-owned `scope='system'` saved views over either schema as additive convenience presets. Any such saved view is a distinct saved-view object, MUST NOT be required for conformance, MUST NOT replace the canonical public identity of the required base surface, and MUST NOT be the only discoverable, openable, or startup-targetable surface for that schema.
 Profiles: base
-Verified by: AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-085..AC-090, AC-137..AC-145
 
 **REQ-03-256**
 From a selected row, the analyst MUST be able to create each related record that Core 01 §7.4.1A declares for the active surface, and to create, link or clear a party reference where that surface carries a party-pair key, without leaving the workbook flow. When that flow pre-seeds linked-record, decision, support, or party-reference context from the selected record, those preseeded references MUST remain editable context and MUST NOT by themselves satisfy the target surface's minimum create signal.
@@ -4377,7 +4377,7 @@ Uncertain creation replay retains its existing immutable attempt and transaction
 identity under the ordinary create contract. REQ-03-100 and REQ-03-299 govern
 suspension, concealment and retirement; no persistent draft archive is introduced.
 Profiles: base
-Verified by: AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-278, AC-279, AC-636
+Verified by: AC-085..AC-090, AC-137..AC-145, AC-278..AC-279, AC-569, AC-636
 
 **REQ-03-273**
 If the active task surface exposes decision-link clearing, that flow MUST use the ordinary record patch route `PATCH /api/v1/records/{record_id}` with one direct-write change for `task.decision_record_id` set by `value=null`. It MUST remain same-surface and MUST NOT require a bespoke decision-link action route.
@@ -4387,7 +4387,7 @@ Verified by: AC-315, AC-319
 **REQ-03-257**
 Routine timeline row creation and editing MUST NOT require task, decision, owner, approver, challenge, or checklist fields on the timeline sheet itself.
 Profiles: base
-Verified by: AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-085..AC-090, AC-137..AC-145
 
 **REQ-03-258**
 The 15 contextual coordination actions in Core 01 §7.4.1A MUST retain one editable
@@ -4411,7 +4411,7 @@ picker MUST NOT mutate the draft or reclaim focus.
 
 Communications logs, handoffs, status reviews, and lesson artifacts MUST remain explicit workbook-native actions. The implementation MAY assist creation from the inspector or a coordination view, but it MUST NOT require creation of those artifacts during ordinary row capture or ordinary grid editing, and it MUST NOT interrupt ordinary grid editing to solicit them.
 Profiles: base
-Verified by: AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-637
+Verified by: AC-085..AC-090, AC-137..AC-145, AC-569, AC-637
 
 **REQ-03-326**
 A contextual Evidence create under Core 01 REQ-01-713 retains one editable
@@ -4428,19 +4428,19 @@ Verified by: AC-633, AC-634
 **REQ-03-259**
 Saved views over task requests, decisions, and coordination artifacts, including implementation-owned `scope='system'` saved views, MUST support owner queues, blocked-work views, due or next-checkpoint views, workstream views, requester, source-party, or audience views where applicable, external-ticket lookup, and no-owner gap detection where applicable. When the implementation exposes findings, investigative queries, or forensic keywords as workbook surfaces, those surfaces MUST use the same workbook-native queue, filter, and grouping model rather than a separate application module. Findings and hypotheses share `cartulary.view.findings.v1`; the current profile defines no separate hypothesis module or `cartulary.view.hypotheses.v1` workbook surface.
 Profiles: base
-Verified by: AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231, AC-279, AC-281, AC-282, AC-283, AC-284, AC-285, AC-286, AC-287
+Verified by: AC-085..AC-090, AC-137..AC-145, AC-279, AC-281..AC-287
 
 **REQ-03-260**
 Promoting recurrent coordination or evidence-management fields MUST NOT add them as mandatory Timeline columns or move them into inspector-only JSON payloads.
 Profiles: base
-Verified by: AC-085, AC-086, AC-087, AC-088, AC-089, AC-090, AC-137, AC-138, AC-139, AC-140, AC-141, AC-142, AC-143, AC-144, AC-145, AC-231
+Verified by: AC-085..AC-090, AC-137..AC-145
 
 ## 17. Authorship and attribution in the UI
 
 **REQ-03-261**
 The workbook MUST surface authorship with low friction.
 Profiles: base
-Verified by: AC-007, AC-231
+Verified by: AC-007
 
 **REQ-03-262**
 At minimum:
@@ -4449,7 +4449,7 @@ At minimum:
 - history must be reachable in one click or one shortcut,
 - the system MUST preserve end-to-end attribution across current records, change sets, revisions, links, tags, blob metadata, and evidence metadata.
 Profiles: base
-Verified by: AC-007, AC-231
+Verified by: AC-007
 
 ## 18. Excel-like feel versus intentional differences
 
@@ -4465,7 +4465,7 @@ The implementation MUST preserve the following spreadsheet-like behaviors:
 - keyboard navigation,
 - flexible sorting and filtering.
 Profiles: base
-Verified by: AC-005, AC-043, AC-231
+Verified by: AC-005, AC-043
 
 ### 18.2 Intentional differences
 
@@ -4477,7 +4477,7 @@ The implementation MUST intentionally differ from a raw spreadsheet in the follo
 - history and rollback are built in,
 - formulas, macros, and merged cells are not part of the model.
 Profiles: base
-Verified by: AC-090, AC-231
+Verified by: AC-090
 
 ## 19. Interaction invariants
 
@@ -4497,7 +4497,7 @@ A conformant implementation MUST preserve all of the following:
 11. unresolved same-field conflict drafts remain client-local until explicit resolution,
 12. analyst-work coordination remains workbook-native without adding required coordination fields to the routine timeline hot path.
 Profiles: base
-Verified by: AC-231, AC-281, AC-282, AC-283, AC-284, AC-285, AC-286, AC-287
+Verified by: AC-281..AC-287
 
 
 ## 20. Parties system-view and linking flows
@@ -4505,22 +4505,22 @@ Verified by: AC-231, AC-281, AC-282, AC-283, AC-284, AC-285, AC-286, AC-287
 **REQ-03-266**
 The Parties surface MUST remain a workbook-native contract-backed system view. It MUST NOT require a new built-in tab in the base profile.
 Profiles: base
-Verified by: AC-231, AC-277
+Verified by: AC-277
 
 **REQ-03-267**
 Ordinary text entry into requester, collector, source, or audience text fields MUST NOT auto-create or auto-link a `party` record. The base profile does not define a separate Communications Log attendee text field; attendee semantics on that surface are represented by supplemental party-reference collections.
 Profiles: base
-Verified by: AC-231, AC-279
+Verified by: AC-279
 
 **REQ-03-268**
 Where the active surface exposes requester, collector, source, or audience text/ref pair semantics, the inspector or Parties view MUST support explicit `Create party from text`, `Link existing party`, `Clear party link`, `Clear party text`, and `Clear both` actions. Where the active surface exposes audience or attendee supplemental party-reference collection semantics, the implementation MUST support explicit same-surface link and clear actions for those references without replacing required source-preserving audience text. The implementation MAY expose those actions through any same-surface command set that preserves their distinct behavior and non-destructive defaults.
 Profiles: base
-Verified by: AC-231, AC-278, AC-279
+Verified by: AC-278..AC-279
 
 **REQ-03-269**
 `Clear party text` MUST preserve any linked `party_id`. `Clear party link` MUST preserve any source-preserving party text. `Clear both` MUST clear both.
 Profiles: base
-Verified by: AC-231, AC-278
+Verified by: AC-278..AC-279
 
 **REQ-03-274**
 `Clear party link` MUST send `PATCH /api/v1/records/{record_id}` with only the corresponding hidden `*_party_id` field changed through direct-write `value=null`. `Clear party text` MUST clear only the text field. `Clear both` MUST send one patch containing both field changes so the resulting round-trip state is explicit and atomic.
@@ -4530,12 +4530,12 @@ Verified by: AC-315, AC-318
 **REQ-03-270**
 Task Requests and Evidence MUST remain text-first on the grid. Party linking is same-surface enrichment from the inspector or Parties view and MUST NOT block row creation, row commit, or later text editing.
 Profiles: base
-Verified by: AC-231, AC-278, AC-279
+Verified by: AC-278..AC-279
 
 **REQ-03-271**
 Party create, link, unlink, and clear actions MUST keep the main grid or Parties view visible and preserve the originating row context, focus target, and scroll position when the action completes.
 Profiles: base
-Verified by: AC-231, AC-278, AC-279
+Verified by: AC-278..AC-279
 
 ## 21. Coordinated extension-availability lifecycle
 

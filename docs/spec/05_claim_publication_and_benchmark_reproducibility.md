@@ -9,17 +9,17 @@ Within this companion, `Profiles: claim_publication` is a companion-local tracea
 **REQ-05-001**
 Core 00 through Core 04 define implementation correctness. This companion defines only claim-bearing publication requirements for timed or fixture-sensitive criteria and MUST NOT add product runtime behavior or broaden Base Profile or extension-profile implementation conformance.
 Profiles: claim_publication
-Verified by: PC-006
+Verified by: profile gate
 
 **REQ-05-002**
 A public claim that an implementation satisfies one or more timed or fixture-sensitive criteria MUST NOT be claim-bearing unless the underlying implementation claim already passes for the cited criteria.
 Profiles: claim_publication
-Verified by: PC-006
+Verified by: profile gate
 
 **REQ-05-003**
 Results produced without satisfying this companion MAY be reported as informative engineering measurements but MUST NOT satisfy a claim-bearing publication claim.
 Profiles: claim_publication
-Verified by: PC-001, PC-002, PC-006
+Verified by: PC-001..PC-002
 
 ## 2. Product-fixture bindings and observable-timing overlays
 
@@ -234,17 +234,19 @@ Definition of Done:
 
 - prerequisite claim: relevant implementation claim for each published timed or fixture-sensitive criterion
 - requirement selector: `profile:claim_publication`
-- required publication criteria: `PC-001..PC-006`
+- criterion selector: `claim:claim_publication`
+- **PC-006**: A claim-bearing benchmark publication is conformant only when every requirement selected by `profile:claim_publication` is implemented, every applicable criterion selected by `claim:claim_publication` passes, and the underlying implementation claim already passes for each published timed or fixture-sensitive criterion.
+  - Claim: `claim_publication`
+
+### 5.1 Publication criteria
 
 - **PC-001**: A claim-bearing timed or fixture-sensitive result is non-conformant if no `benchmark_manifest` exists, if `benchmark_profile_id` is missing, or if any required field in `cartulary.benchmark_manifest.v2` is absent, or an unknown member is supplied.
-  - Verifies: REQ-05-003, REQ-05-006, REQ-05-009
+  - Claim: `claim_publication`
 - **PC-002**: A current claim is non-conformant if its profile is historical or unknown, its closed environment differs from `cartulary.perf.desktop_ref.v3`, its actual browser receipt differs from that environment, or its fixture, geometry, traffic, seed, warm state or sampling differs from the current Core 04 predicate. Historical results remain informative only.
-  - Verifies: REQ-05-003, REQ-05-006..REQ-05-008, REQ-05-012..REQ-05-014
+  - Claim: `claim_publication`
 - **PC-003**: For each timed or fixture-sensitive criterion in the current profile, the result binds to an exact current Core 04 `measurement_predicate_id` and fixture ID and preserves their start state, action, stop predicate, threshold, and sampling mode without local reinterpretation.
-  - Verifies: REQ-05-004..REQ-05-005, REQ-05-011..REQ-05-012
+  - Claim: `claim_publication`
 - **PC-004**: A claim-bearing benchmark run is non-conformant if authentication, session handling, CSRF protection, sanitization, safe-preview restrictions, or integrity checks are disabled, or if a claim-bearing visible-state result is produced from headless browser mode.
-  - Verifies: REQ-05-010
+  - Claim: `claim_publication`
 - **PC-005**: The bundle retains the envelope, recursively digested run/measurement/fixture/cleanup artifacts, raw timing samples, Playwright results and actual browser receipts needed to replay and audit the claim. Tampering, aliases, documentation paths, mismatched source, retries, missing bindings, incomplete criteria or invalid measurement qualification reject before a claim can qualify.
-  - Verifies: REQ-05-009
-- **PC-006**: A claim-bearing benchmark publication is conformant only when every requirement selected by `profile:claim_publication` is implemented, every applicable publication criterion listed in this manifest passes, and the underlying implementation claim already passes for each published timed or fixture-sensitive criterion.
-  - Verifies: `profile:claim_publication`
+  - Claim: `claim_publication`

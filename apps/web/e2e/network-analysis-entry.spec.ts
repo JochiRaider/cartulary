@@ -25,6 +25,7 @@ import {
   openClaimedNetworkAnalysis,
   openNetworkFlowIncident,
 } from "./support/extensions/network_flow_activity/workspace";
+import { apiBase } from "./support/runtime/configuration";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { createViewRow } from "./support/workbook/query";
@@ -155,6 +156,23 @@ async function expectNoRetainedValue(page: Page, value: string) {
   for (const [where, text] of Object.entries(state))
     for (const form of [value, encodeURIComponent(value)])
       expect(text.includes(form), `${where} carries the seed`).toBe(false);
+}
+
+/** The deployment's effective selected-table limit, read as the workspace reads it. */
+async function maxSelectedTablesPerQuery(page: Page, incidentId: string) {
+  const response = await page.request.get(
+    `${apiBase}/api/v1/incidents/${incidentId}/network-flow/source-profiles`,
+  );
+  expect(response.status()).toBe(200);
+  const limit = (
+    (await response.json()) as {
+      data: { effective_limits: Record<string, number> };
+    }
+  ).data.effective_limits["network_flow.max_selected_tables_per_query"];
+  if (limit === undefined || !Number.isInteger(limit) || limit < 1) {
+    throw new Error(`effective selected-table limit is ${String(limit)}`);
+  }
+  return limit;
 }
 
 type RowsPage = {
@@ -408,62 +426,50 @@ test("Open in Network Analysis applies one endpoint filter, lists the matching r
   await expectNoRetainedValue(page, seed);
 });
 
-test("Above the selected-table limit the seeded results state their scope, and a match only in the second table is shown through its further scope.", async ({
+test("Above the selected-table limit the seeded results state their scope, and a match only in the last table is shown through its further scope.", async ({
   page,
 }) => {
+  // Imports one table more than the deployment limit: about 1.2 s each.
+  test.setTimeout(120_000);
   const seed = "198.51.100.43";
   const incidentId = await openClaimedNetworkAnalysis(page, "NAENTRYLIMIT");
-  await importFlows(page, "limit-first", [["192.0.2.31", "192.0.2.32"]]);
-  await importFlows(page, "limit-second", [
+  const limit = await maxSelectedTablesPerQuery(page, incidentId);
+  const tableCount = limit + 1;
+  for (let table = 1; table < tableCount; table += 1) {
+    await importFlows(page, `limit-${table}`, [
+      [`192.0.2.${100 + table}`, `192.0.2.${150 + table}`],
+    ]);
+  }
+  await importFlows(page, `limit-${tableCount}`, [
     ["192.0.2.33", "192.0.2.34"],
     [seed, "192.0.2.35"],
   ]);
-  // The deployment limit as the workspace reads it: one table per query.
-  await installOwnedRoute(
-    page,
-    (url) => url.pathname.endsWith("/network-flow/source-profiles"),
-    async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as {
-        data: { effective_limits: Record<string, number> };
-      };
-      await route.fulfill({
-        response,
-        json: {
-          ...body,
-          data: {
-            ...body.data,
-            effective_limits: {
-              ...body.data.effective_limits,
-              "network_flow.max_selected_tables_per_query": 1,
-            },
-          },
-        },
-      });
-    },
-  );
   const indicator = await createIndicator(page, incidentId, "ipv4_addr", seed);
   const seen = observeRequests(page);
   const inspector = await openIndicator(page, incidentId, indicator.record_id);
   const first = await rowsPage(page, () => inspector.locator(entry).click());
   const seeded = page.getByTestId(networkAnalysisTestId("seeded-results"));
+  const firstScope = `tables 1–${limit} of ${tableCount}`;
   await expect(
     seeded.getByTestId(networkAnalysisTestId("seeded-scope")),
   ).toHaveText(
-    "Flows with this address as either endpoint in table 1 of 2. One query covers at most 1 table; the remaining tables are further scopes.",
+    `Flows with this address as either endpoint in ${firstScope}. One query covers at most ${limit} tables; the remaining tables are further scopes.`,
   );
   // An empty scope is stated as that scope, never as absence of flows.
   expect(first.rows).toEqual([]);
   await expect(
     seeded.getByText(
-      "No accepted row in table 1 of 2 has this address as either endpoint. Tables outside this scope were not searched.",
+      `No accepted row in ${firstScope} has this address as either endpoint. Tables outside this scope were not searched.`,
       { exact: true },
     ),
   ).toBeVisible();
   const second = await rowsPage(page, () =>
     seeded
       .getByTestId(networkAnalysisTestId("seeded-further-scopes"))
-      .getByRole("button", { name: "Search table 2 of 2", exact: true })
+      .getByRole("button", {
+        name: `Search table ${tableCount} of ${tableCount}`,
+        exact: true,
+      })
       .click(),
   );
   await expect(seeded.getByText("192.0.2.35", { exact: true })).toBeVisible();
@@ -485,9 +491,11 @@ test("Above the selected-table limit the seeded results state their scope, and a
       sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
     })),
   );
-  expect(first.table_scope.table_ids).toHaveLength(1);
+  expect(first.table_scope.table_ids).toHaveLength(limit);
   expect(second.table_scope.table_ids).toHaveLength(1);
-  expect(second.table_scope.table_ids).not.toEqual(first.table_scope.table_ids);
+  expect(first.table_scope.table_ids).not.toContain(
+    second.table_scope.table_ids[0],
+  );
   expect(
     networkFlowRequests(seen).filter((request) =>
       /\/graphs\/|\/indicator-links/u.test(request.url),
