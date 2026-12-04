@@ -34,7 +34,7 @@ accepted writes and their receipts are never recreated.
 | [resolveSolePreviewableEvidence.ts](resolveSolePreviewableEvidence.ts) | One bounded sequential Space discovery, returning an exact sole item only after complete observations. |
 | [useEvidenceHandleAccess.tsx](useEvidenceHandleAccess.tsx) | Shared bounded handle issuance, current-identity admission, preview/download effects, and focus-safe recovery. |
 | [EvidenceAttachmentEntry.tsx](EvidenceAttachmentEntry.tsx) | Shared chooser captures its invoking callback until completion/cancellation, including presentation detachment. Named drop/paste regions delegate once to their source owner; external actions borrow editor focus. |
-| [RelatedEvidencePartyControl.tsx](RelatedEvidencePartyControl.tsx) | Party selection controls for anchored Evidence authoring. |
+| [RelatedEvidenceReferenceControl.tsx](RelatedEvidenceReferenceControl.tsx) | Reference selection controls for anchored Evidence authoring, one per registered reference field. |
 | [AnchoredEvidenceContext.ts](AnchoredEvidenceContext.ts) | React context exposing the anchored Evidence owner. |
 | [AnchoredEvidenceForm.tsx](AnchoredEvidenceForm.tsx) | Anchor row with `Clear`, Evidence metadata authoring, review and the commit labelled by anchor presence. |
 | [anchoredEvidenceModel.ts](anchoredEvidenceModel.ts) | Anchored draft, lifecycle-state choices, validation, the one create request and receipt anchor matching. |
@@ -73,9 +73,10 @@ coordinated record writes. The Timeline mutation owner resolves the original
 draft key through ordinary creation or screenshot-only creation; this directory
 does not own a second Timeline creation queue.
 
-RelatedEvidencePartyControl uses bounded Workbook discovery for two independent
-single Party identities. Its parent retains labels only for currently referenced
-collector/source identities. Candidate reads and retries never modify Party text,
+RelatedEvidenceReferenceControl uses bounded Workbook discovery for each
+reference field the reference registry declares on Evidence: the collector and
+source Parties and the owner member. Its parent retains labels only for currently
+referenced identities. Candidate reads and retries never modify Party text,
 create Evidence, replay creation, or run the separate linking operation.
 
 The Timeline file snapshot projects unconditional work identity, stable outcome

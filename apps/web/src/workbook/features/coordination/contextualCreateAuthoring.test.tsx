@@ -428,7 +428,7 @@ describe("contextual Task and Decision authoring", () => {
             {
               recordId: actor,
               displayText: "Review editor",
-              viewSchemaId: "incident_members",
+              viewSchemaId: null,
             },
           ],
           hasMore: false,
@@ -462,7 +462,7 @@ describe("contextual Task and Decision authoring", () => {
           {
             recordId: actor,
             displayText: "Review editor",
-            viewSchemaId: "incident_members",
+            viewSchemaId: null,
           },
         ],
         hasMore: false,
@@ -762,7 +762,7 @@ describe("contextual Task and Decision authoring", () => {
         candidates: ["party-a", "party-b"].map((recordId) => ({
           recordId,
           displayText: "Response coordination team",
-          viewSchemaId: input.viewSchemaId,
+          viewSchemaId: input.source.viewSchemaId ?? null,
         })),
         hasMore: false,
         nextCursor: null,

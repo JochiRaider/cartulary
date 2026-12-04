@@ -43,6 +43,7 @@ import {
   switchOrdinarySheet,
 } from "./support/workbook/ordinaryCreate";
 import { queryViewRows, waitForViewRowByCell } from "./support/workbook/query";
+import { selectReferenceCandidates } from "./support/workbook/references";
 
 test("Ordinary creation admits the fourteen-schema minimum matrix through production controls", async ({
   page,
@@ -129,6 +130,42 @@ test("Ordinary creation admits the fourteen-schema minimum matrix through produc
         expect(row.cells["forensic_keyword.case_sensitive"]?.value).toBe(false);
       expect(await fetchRecordHistoryCount(page, row.record_id)).toBe(1);
     });
+});
+
+test("Ordinary Evidence creation chooses its owner from the incident's members", async ({
+  page,
+  testActor,
+}) => {
+  const view = evidenceViewSchemaId,
+    { incident } = await openOrdinaryFixture(page, view);
+  await fillOrdinaryField(page, view, "evidence.title", "Owned evidence");
+  await ordinaryField(page, view, "evidence.owner_user_id");
+  const bodies: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith(`/views/${view}/rows`)
+    )
+      bodies.push(request.postData() ?? "");
+  });
+  await selectReferenceCandidates(
+    page,
+    genericCreateFieldTestId("evidence.owner_user_id"),
+    testActor.user_id,
+  );
+  await commitOrdinary(page, view);
+  const row = await waitForViewRowByCell(
+    page,
+    incident,
+    view,
+    "evidence.title",
+    "Owned evidence",
+  );
+  expect(bodies).toHaveLength(1);
+  expect(JSON.parse(bodies[0] ?? "{}")["evidence.owner_user_id"]).toBe(
+    testActor.user_id,
+  );
+  expect(row.cells["evidence.owner_user_id"]?.value).toBe(testActor.user_id);
 });
 
 test("Ordinary grid and inspector share retained authoring and admit same-frame Commit once", async ({

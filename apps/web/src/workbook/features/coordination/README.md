@@ -86,8 +86,9 @@ attaches its existing form through the shared boundary. Detachment releases the
 presentation token while retaining raw authoring and captured execution.
 
 Contextual and coordination references use Workbook's bounded authoring picker.
-Each field supplies its identity source and create limit; memberships are users,
-Parties are records. Source selection separately captures schema and reviewed row
+The reference registry supplies each field's picker target; members are users,
+and Parties and records are read from their surfaces. Each field supplies its
+create limit. Source selection separately captures schema and reviewed row
 version, including a retained off-page source. Parent label maps retain only IDs
 still referenced across their fields. Browsing does not change seeds, origin,
 source review, target fields, attempts or operation ownership.

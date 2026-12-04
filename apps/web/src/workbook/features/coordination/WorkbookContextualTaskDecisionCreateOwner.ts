@@ -23,7 +23,7 @@ import {
   contextualCreateDraft,
   contextualCreateErrors,
   contextualReferenceIds,
-  contextualReferenceKind,
+  contextualReferenceTarget,
   contextualSelectedIds,
   freezeContextualCreate,
 } from "./contextualCreateModel";
@@ -289,7 +289,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
       values,
       labels: retainWorkbookReferenceLabels(
         target.fields
-          .filter((field) => contextualReferenceKind(target, field))
+          .filter((field) => contextualReferenceTarget(target, field))
           .flatMap((field) =>
             contextualReferenceIds(values[field.fieldKey] ?? ""),
           ),
@@ -902,7 +902,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
           views.map(async (viewSchemaId) => ({
             viewSchemaId,
             result: await reader.page({
-              viewSchemaId,
+              source: { identityKind: "record", viewSchemaId },
               cursor: null,
               queryState: emptyWorkbookQueryState(),
               signal,

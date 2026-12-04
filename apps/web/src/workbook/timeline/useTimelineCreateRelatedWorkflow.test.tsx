@@ -60,7 +60,7 @@ describe("useTimelineCreateRelatedWorkflow", () => {
           value: [timelineViewSchemaId, evidenceViewSchemaId],
         }),
         verify: async () => {},
-        page: async ({ viewSchemaId }) => ({
+        page: async ({ source: { viewSchemaId = null } }) => ({
           kind: "accepted",
           value: {
             candidates: [

@@ -85,6 +85,7 @@
         "file": "packages/view-contracts/src/references.node.test.ts",
         "titles": [
           "ordinary reference field contracts accounts for every ordinary direct reference and declared reference action without widening specialized fields",
+          "ordinary reference field contracts derives one picker target per registered field, member lists apart and record surfaces in workbook order",
           "ordinary reference field contracts keeps member identity separate and includes all eligible first-class record surfaces",
           "ordinary reference field contracts marks exactly the single record-reference fields and treats every other reference contract as a member"
         ],

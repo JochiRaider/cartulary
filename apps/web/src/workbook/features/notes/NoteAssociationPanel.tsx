@@ -270,13 +270,15 @@ export function NoteAssociationPanel({
                 regionLabel={`Link Note ${kindLabels[kind].toLowerCase()}`}
                 targetKey={`${key}:${state.generation}`}
                 testId={`note-association-${kind}-picker`}
-                views={
-                  kind === "source"
-                    ? noteSourceViews
-                    : kind === "evidence"
-                      ? ["cartulary.view.evidence.v1"]
-                      : [noteAssociationView]
-                }
+                target={{
+                  identityKind: "record",
+                  viewSchemaIds:
+                    kind === "source"
+                      ? noteSourceViews
+                      : kind === "evidence"
+                        ? ["cartulary.view.evidence.v1"]
+                        : [noteAssociationView],
+                }}
                 multiple
                 maximum={64}
                 selected={[]}

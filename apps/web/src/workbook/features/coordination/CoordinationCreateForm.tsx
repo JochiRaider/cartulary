@@ -2,6 +2,7 @@ import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
 } from "@cartulary/ui-contracts";
+import { getReferencePickerTarget } from "@cartulary/view-contracts";
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { WorkbookAuthoringReferenceControl } from "../../components/WorkbookAuthoringReferenceControl";
 import {
@@ -16,7 +17,6 @@ import { WorkbookInspectorActionButton as Button } from "../../inspector/present
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
 import {
   coordinationIds,
-  coordinationReferenceView,
   coordinationSourceInput,
   coordinationSourceViews,
 } from "./coordinationCreateModel";
@@ -96,7 +96,7 @@ export function CoordinationCreateForm({
           .filter((field) => field.createWritable)
           .map((field) => {
             const key = field.fieldKey,
-              view = coordinationReferenceView(field);
+              target = getReferencePickerTarget(draft.target.viewSchemaId, key);
             const value = draft.values[key] ?? "";
             const fieldId = `${id}-${key}`;
             const error = state.errors[key];
@@ -109,7 +109,7 @@ export function CoordinationCreateForm({
             ].includes(key);
             return (
               <div key={key} style={groupStyle}>
-                {view && reader ? (
+                {target && reader ? (
                   <WorkbookAuthoringReferenceControl
                     targetKey={`coordination:${draft.id}:${key}`}
                     maximum={field.readKind === "collection" ? 64 : 1}
@@ -117,12 +117,15 @@ export function CoordinationCreateForm({
                     label={field.label}
                     errorId={error ? `${fieldId}-error` : undefined}
                     testId={genericCreateFieldTestId(key)}
-                    views={[view]}
+                    target={target}
                     multiple={field.readKind === "collection"}
                     selected={coordinationIds(value).map((recordId) => ({
                       recordId,
                       displayText: draft.labels[recordId] ?? recordId,
-                      viewSchemaId: view,
+                      viewSchemaId:
+                        target.identityKind === "incident_member"
+                          ? null
+                          : (target.viewSchemaIds[0] ?? null),
                     }))}
                     reader={reader}
                     revision={state.candidateRevision}
@@ -219,7 +222,7 @@ export function CoordinationCreateForm({
                     )}
                   </label>
                 )}
-                {required && view ? (
+                {required && target ? (
                   <span>Required {field.label.toLowerCase()}.</span>
                 ) : null}
                 {defaultActor && !Object.hasOwn(draft.values, key) ? (
@@ -282,7 +285,10 @@ export function CoordinationCreateForm({
                 : undefined
             }
             testId="coordination-source-record"
-            views={coordinationSourceViews(draft.target.viewSchemaId)}
+            target={{
+              identityKind: "record",
+              viewSchemaIds: coordinationSourceViews(draft.target.viewSchemaId),
+            }}
             multiple={false}
             selected={
               draft.source
@@ -302,7 +308,10 @@ export function CoordinationCreateForm({
             onApply={(items) => {
               const item = items[0];
               if (!item) actions.changeSource(null);
-              else if (item.rowVersion !== undefined)
+              else if (
+                item.rowVersion !== undefined &&
+                item.viewSchemaId !== null
+              )
                 actions.changeSource({
                   recordId: item.recordId,
                   viewSchemaId: item.viewSchemaId,

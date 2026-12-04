@@ -1,9 +1,4 @@
-import {
-  decisionsViewSchemaId,
-  listViewContracts,
-  partiesViewSchemaId,
-  type ViewFieldContract,
-} from "@cartulary/view-contracts";
+import type { ViewFieldContract } from "@cartulary/view-contracts";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
@@ -13,7 +8,7 @@ import { WorkbookInspectorActionButton } from "../../inspector/presentation/Work
 import {
   type ContextualCreateDraft,
   contextualReferenceIds,
-  contextualReferenceKind,
+  contextualReferenceTarget,
 } from "./contextualCreateModel";
 import type { ContextualCreateReader } from "./contextualCreateOperation";
 
@@ -77,8 +72,8 @@ export function ContextualReferenceControl({
               {!authority.canRead
                 ? "Selected reference"
                 : (draft.labels[id] ??
-                  (contextualReferenceKind(draft.target, field) === "members" &&
-                  id === draft.actorId
+                  (contextualReferenceTarget(draft.target, field)
+                    ?.identityKind === "incident_member" && id === draft.actorId
                     ? "Current actor"
                     : id))}
               {draft.seeds[field.fieldKey]?.split("\n").includes(id)
@@ -118,7 +113,8 @@ export function ContextualReferenceControl({
         </ul>
       ) : (
         <span>
-          {contextualReferenceKind(draft.target, field) === "members"
+          {contextualReferenceTarget(draft.target, field)?.identityKind ===
+          "incident_member"
             ? "Uses the current actor as owner when unset."
             : "No references selected."}
         </span>
@@ -167,19 +163,15 @@ function ReferencePicker({
   ) => void;
   readonly onCancel: () => void;
 }) {
-  const kind = contextualReferenceKind(draft.target, field);
+  const target = contextualReferenceTarget(draft.target, field);
+  if (!target) return null;
+  // A record picker opens on the source's surface when the field admits it.
   const initial =
-    kind === "members"
-      ? "incident_members"
-      : kind === "parties"
-        ? partiesViewSchemaId
-        : kind === "decisions"
-          ? decisionsViewSchemaId
-          : draft.source.viewSchemaId;
-  const views =
-    kind === "records"
-      ? listViewContracts().map((contract) => contract.viewSchemaId)
-      : [initial];
+    target.identityKind === "incident_member"
+      ? undefined
+      : target.viewSchemaIds.includes(draft.source.viewSchemaId)
+        ? draft.source.viewSchemaId
+        : target.viewSchemaIds[0];
   const ids = contextualReferenceIds(draft.values[field.fieldKey] ?? "");
   return (
     <WorkbookAuthoringReferencePicker
@@ -187,14 +179,14 @@ function ReferencePicker({
       targetKey={`contextual:${draft.id}:${field.fieldKey}`}
       label={field.label}
       testId={`contextual-reference-${field.fieldKey}`}
-      views={views}
-      initialView={initial}
+      target={target}
+      {...(initial ? { initialView: initial } : {})}
       multiple={field.readKind === "collection"}
       maximum={field.readKind === "collection" ? 64 : 1}
       selected={ids.map((recordId) => ({
         recordId,
         displayText: draft.labels[recordId] ?? recordId,
-        viewSchemaId: initial,
+        viewSchemaId: initial ?? null,
       }))}
       reader={reader}
       revision={revision}

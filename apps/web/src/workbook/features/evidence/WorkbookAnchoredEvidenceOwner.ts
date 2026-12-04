@@ -1,4 +1,5 @@
 import {
+  getReferencePickerTarget,
   getViewContract,
   type InspectorFeatureGroup,
   partiesViewSchemaId,
@@ -331,15 +332,15 @@ export class WorkbookAnchoredEvidenceOwner {
     )
       return;
     const values = { ...this.draft.values, [field]: value };
+    const contract = this.draft.target;
     this.draft = freezeWorkbookValue({
       ...this.draft,
       revision: this.draft.revision + 1,
       values,
       labels: retainWorkbookReferenceLabels(
-        this.draft.target.fields
-          .filter(
-            (field) =>
-              field.directReferenceContractId === "same_incident_party_ref_v1",
+        contract.fields
+          .filter((field) =>
+            getReferencePickerTarget(contract.viewSchemaId, field.fieldKey),
           )
           .map((field) => values[field.fieldKey] ?? ""),
         { ...this.draft.labels, ...labels },
@@ -513,23 +514,34 @@ export class WorkbookAnchoredEvidenceOwner {
         throw new Error("The anchor changed. Review before creating.");
       } else anchor = { ...anchor, rowVersion: row.row_version };
     }
-    for (const field of draft.target.fields.filter(
-      (field) =>
-        field.directReferenceContractId === "same_incident_party_ref_v1",
-    )) {
+    // Party and record references are confirmed on their surfaces before
+    // submission. A member reference is confirmed by the create route alone.
+    for (const field of draft.target.fields) {
+      const target = getReferencePickerTarget(
+        draft.target.viewSchemaId,
+        field.fieldKey,
+      );
       const id = draft.values[field.fieldKey];
       if (
-        id &&
-        !errors[field.fieldKey] &&
-        !(await readWorkbookAuthoringRecord(
-          reader,
-          partiesViewSchemaId,
-          id,
-          signal,
-        ))
+        !target ||
+        target.identityKind === "incident_member" ||
+        !id ||
+        errors[field.fieldKey]
       )
+        continue;
+      let found = false;
+      for (const viewSchemaId of target.viewSchemaIds)
+        if (
+          await readWorkbookAuthoringRecord(reader, viewSchemaId, id, signal)
+        ) {
+          found = true;
+          break;
+        }
+      if (!found)
         errors[field.fieldKey] =
-          "This Party is unavailable. Choose another reference or remove it.";
+          target.identityKind === "party"
+            ? "This Party is unavailable. Choose another reference or remove it."
+            : "This record is unavailable. Choose another reference or remove it.";
     }
     if (
       lifetime !== this.lifetime ||
@@ -894,7 +906,7 @@ export class WorkbookAnchoredEvidenceOwner {
       await boundedRead(async (signal) => {
         for (const viewSchemaId of views) {
           const result = await reader.page({
-            viewSchemaId,
+            source: { identityKind: "record", viewSchemaId },
             cursor: null,
             queryState: emptyWorkbookQueryState(),
             signal,

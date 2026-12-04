@@ -1,4 +1,5 @@
 import {
+  getReferencePickerTarget,
   requireViewContract,
   type ViewContract,
 } from "@cartulary/view-contracts";
@@ -76,8 +77,8 @@ export function supportedPartyPairs(
     (pair) =>
       pair.viewSchemaId === contract.viewSchemaId &&
       contract.fieldMap[pair.textFieldKey]?.writeKind === "direct_value" &&
-      contract.fieldMap[pair.refFieldKey]?.directReferenceContractId ===
-        "same_incident_party_ref_v1" &&
+      getReferencePickerTarget(contract.viewSchemaId, pair.refFieldKey)
+        ?.identityKind === "party" &&
       contract.inspectorConfig.featureGroups.some(
         (group) =>
           group.featureGroupKey === pair.binding &&

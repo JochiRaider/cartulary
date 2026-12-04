@@ -1,7 +1,10 @@
 import {
   decisionsViewSchemaId,
   findingsViewSchemaId,
+  getReferenceFieldContract,
+  getReferencePickerTarget,
   listViewContracts,
+  listWorkbookSurfaceContracts,
   partiesViewSchemaId,
   requireViewContract,
 } from "@cartulary/view-contracts";
@@ -13,14 +16,82 @@ import { createWorkbookAuthoringReader } from "../../adapters/createWorkbookAuth
 import { emptyWorkbookQueryState } from "../../models/workbookQuery";
 import {
   contextualCreateDraft,
+  contextualReferenceTarget,
   isContextualCreateFeature,
 } from "./contextualCreateModel";
+import {
+  coordinationReferenceFields,
+  coordinationTarget,
+} from "./coordinationCreateModel";
 
 afterEach(() => vi.unstubAllGlobals());
 const incident = "10000000-0000-4000-8000-000000000001",
   id = "20000000-0000-4000-8000-000000000002";
 const queryState = emptyWorkbookQueryState();
 describe("contextual target reference discovery", () => {
+  it("gives every create-writable reference field of a contextual or coordination target the registry's picker target", () => {
+    const order = listWorkbookSurfaceContracts().map(
+      (surface) => surface.viewSchemaId,
+    );
+    const flows = {
+      contextual: new Set<string>(),
+      coordination: new Set<string>(),
+    };
+    for (const view of listViewContracts())
+      for (const feature of view.inspectorConfig.featureGroups) {
+        const coordination = coordinationTarget(feature);
+        if (coordination) flows.coordination.add(coordination.viewSchemaId);
+        else if (
+          isContextualCreateFeature(feature) &&
+          feature.routeBinding.targetViewSchemaId
+        )
+          flows.contextual.add(feature.routeBinding.targetViewSchemaId);
+      }
+    expect(flows.contextual.size).toBeGreaterThan(0);
+    expect(flows.coordination.size).toBeGreaterThan(0);
+    let checked = 0;
+    for (const flow of ["contextual", "coordination"] as const)
+      for (const view of flows[flow]) {
+        const target = requireViewContract(view);
+        for (const field of target.fields.filter(
+          (item) => item.createWritable,
+        )) {
+          const label = `${flow} ${field.fieldKey}`;
+          const registered = getReferenceFieldContract(view, field.fieldKey);
+          // Every reference field these flows create is registered.
+          if (field.directReferenceContractId !== null)
+            expect(registered, label).toBeDefined();
+          const expected =
+            registered === undefined
+              ? undefined
+              : registered.identityKind === "incident_member"
+                ? { identityKind: "incident_member" }
+                : {
+                    identityKind: registered.identityKind,
+                    viewSchemaIds: order.filter((surface) =>
+                      registered.targetViewSchemaIds.includes(surface),
+                    ),
+                  };
+          if (flow === "contextual")
+            expect(contextualReferenceTarget(target, field), label).toEqual(
+              expected,
+            );
+          else {
+            expect(
+              getReferencePickerTarget(view, field.fieldKey),
+              label,
+            ).toEqual(expected);
+            // The owner retains and verifies labels for exactly these fields.
+            expect(
+              coordinationReferenceFields(target).includes(field),
+              label,
+            ).toBe(expected !== undefined);
+          }
+          if (expected) checked++;
+        }
+      }
+    expect(checked).toBeGreaterThan(0);
+  });
   it("verifies every declared route and seed structurally against public discovery and rejects changed capabilities", async () => {
     let unavailable = false;
     vi.stubGlobal(
@@ -125,7 +196,7 @@ describe("contextual target reference discovery", () => {
       });
     for (const contract of listViewContracts()) {
       const result = await reader.page({
-        viewSchemaId: contract.viewSchemaId,
+        source: { identityKind: "record", viewSchemaId: contract.viewSchemaId },
         queryState,
         cursor: null,
         signal: new AbortController().signal,
@@ -161,7 +232,10 @@ describe("contextual target reference discovery", () => {
     ).toBe(true);
     fetch.mockRejectedValueOnce(new TypeError("Network disconnected"));
     const failedInput = {
-      viewSchemaId: partiesViewSchemaId,
+      source: {
+        identityKind: "party",
+        viewSchemaId: partiesViewSchemaId,
+      } as const,
       queryState,
       cursor: "captured-cursor",
       signal: new AbortController().signal,
@@ -224,7 +298,7 @@ describe("contextual target reference discovery", () => {
       recheckAuthority: () => {},
     });
     const input = {
-      viewSchemaId: "incident_members",
+      source: { identityKind: "incident_member" } as const,
       queryState,
       cursor: null,
       signal: new AbortController().signal,

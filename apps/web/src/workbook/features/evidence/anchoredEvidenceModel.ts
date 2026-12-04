@@ -1,4 +1,5 @@
 import {
+  getReferencePickerTarget,
   getViewContract,
   type InspectorFeatureGroup,
   type ViewContract,
@@ -161,9 +162,18 @@ export function prepareAnchoredEvidence(draft: AnchoredEvidenceDraft) {
   )) {
     const raw = draft.values[field.fieldKey] ?? "";
     if (raw === "") continue;
-    if (field.directReferenceContractId === "same_incident_party_ref_v1") {
+    const target = getReferencePickerTarget(
+      draft.target.viewSchemaId,
+      field.fieldKey,
+    );
+    if (target) {
       if (!stableId.test(raw))
-        errors[field.fieldKey] = "Choose an available Party reference.";
+        errors[field.fieldKey] =
+          target.identityKind === "incident_member"
+            ? "Choose an available incident member."
+            : target.identityKind === "party"
+              ? "Choose an available Party reference."
+              : "Choose an available record.";
       else values[field.fieldKey] = raw;
       continue;
     }

@@ -188,37 +188,39 @@ describe("contextual create recovery", () => {
       const resumed = Symbol("Hosts retained form");
       owner.resume(resumed);
       let failRefresh = false;
-      vi.mocked(reader.page).mockImplementation(async ({ viewSchemaId }) => {
-        if (failRefresh)
+      vi.mocked(reader.page).mockImplementation(
+        async ({ source: { viewSchemaId = null } }) => {
+          if (failRefresh)
+            return {
+              kind: "rejected",
+              failure: { kind: "retryable", message: "read unavailable" },
+            };
+          const row =
+            viewSchemaId === assessmentsViewSchemaId
+              ? fullWorkbookViewRow(
+                  requireViewContract(viewSchemaId),
+                  sourceId,
+                  1,
+                  {},
+                )
+              : receipt.data.row;
           return {
-            kind: "rejected",
-            failure: { kind: "retryable", message: "read unavailable" },
+            kind: "accepted",
+            value: {
+              candidates: [
+                {
+                  recordId: row.record_id,
+                  displayText: "Record",
+                  viewSchemaId,
+                  row,
+                },
+              ],
+              hasMore: false,
+              nextCursor: null,
+            },
           };
-        const row =
-          viewSchemaId === assessmentsViewSchemaId
-            ? fullWorkbookViewRow(
-                requireViewContract(viewSchemaId),
-                sourceId,
-                1,
-                {},
-              )
-            : receipt.data.row;
-        return {
-          kind: "accepted",
-          value: {
-            candidates: [
-              {
-                recordId: row.record_id,
-                displayText: "Record",
-                viewSchemaId,
-                row,
-              },
-            ],
-            hasMore: false,
-            nextCursor: null,
-          },
-        };
-      });
+        },
+      );
       transport.send.mockImplementation(async () => {
         failRefresh = true;
         return { kind: "accepted", receipt };
@@ -311,39 +313,41 @@ describe("contextual create recovery", () => {
     const { owner, reader, transport, receipt, effects } = fixture();
     let fail = false;
     let version = 1;
-    vi.mocked(reader.page).mockImplementation(async ({ viewSchemaId }) => {
-      if (fail)
+    vi.mocked(reader.page).mockImplementation(
+      async ({ source: { viewSchemaId = null } }) => {
+        if (fail)
+          return {
+            kind: "rejected",
+            failure: { kind: "retryable", message: "Refresh unavailable" },
+          };
+        const row =
+          viewSchemaId === timelineViewSchemaId
+            ? fullWorkbookViewRow(
+                requireViewContract(timelineViewSchemaId),
+                sourceId,
+                version,
+                {
+                  "timeline.activity_synopsis_text": `Current source version ${version}`,
+                },
+              )
+            : receipt.data.row;
         return {
-          kind: "rejected",
-          failure: { kind: "retryable", message: "Refresh unavailable" },
-        };
-      const row =
-        viewSchemaId === timelineViewSchemaId
-          ? fullWorkbookViewRow(
-              requireViewContract(timelineViewSchemaId),
-              sourceId,
-              version,
+          kind: "accepted",
+          value: {
+            candidates: [
               {
-                "timeline.activity_synopsis_text": `Current source version ${version}`,
+                recordId: row.record_id,
+                viewSchemaId,
+                displayText: "Untrusted candidate hint",
+                row,
               },
-            )
-          : receipt.data.row;
-      return {
-        kind: "accepted",
-        value: {
-          candidates: [
-            {
-              recordId: row.record_id,
-              viewSchemaId,
-              displayText: "Untrusted candidate hint",
-              row,
-            },
-          ],
-          hasMore: false,
-          nextCursor: null,
-        },
-      };
-    });
+            ],
+            hasMore: false,
+            nextCursor: null,
+          },
+        };
+      },
+    );
     effects.refresh.mockRejectedValue(new Error("Retain refresh debt"));
     transport.send.mockResolvedValue({ kind: "accepted", receipt });
     await owner.submit(attachment);
@@ -530,10 +534,14 @@ describe("contextual create recovery", () => {
       "Replacement draft",
     );
     expect(reader.page).toHaveBeenCalledWith(
-      expect.objectContaining({ viewSchemaId: decisionsViewSchemaId }),
+      expect.objectContaining({
+        source: { identityKind: "record", viewSchemaId: decisionsViewSchemaId },
+      }),
     );
     expect(reader.page).toHaveBeenCalledWith(
-      expect.objectContaining({ viewSchemaId: timelineViewSchemaId }),
+      expect.objectContaining({
+        source: { identityKind: "record", viewSchemaId: timelineViewSchemaId },
+      }),
     );
   });
   it("preserves field rejection and requires deliberate correction and a new attempt", async () => {

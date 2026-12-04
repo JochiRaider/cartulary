@@ -1,8 +1,9 @@
 import {
   decisionsViewSchemaId,
-  getReferenceFieldContract,
+  getReferencePickerTarget,
   getViewContract,
   type InspectorFeatureGroup,
+  type ReferencePickerTarget,
   taskRequestsViewSchemaId,
   type ViewContract,
   type ViewFieldContract,
@@ -137,25 +138,12 @@ export function contextualCreateDraft(
   });
 }
 
-/**
- * The picker a reference field uses, from the field's reference contract:
- * members, parties, Decisions alone, or any record.
- */
-export function contextualReferenceKind(
+/** The registry picker target of a reference field, if the field is one. */
+export function contextualReferenceTarget(
   target: ViewContract,
   field: ViewFieldContract,
-): "members" | "parties" | "decisions" | "records" | null {
-  const contract = getReferenceFieldContract(
-    target.viewSchemaId,
-    field.fieldKey,
-  );
-  if (!contract) return null;
-  if (contract.identityKind === "incident_member") return "members";
-  if (contract.identityKind === "party") return "parties";
-  return contract.targetViewSchemaIds.length === 1 &&
-    contract.targetViewSchemaIds[0] === decisionsViewSchemaId
-    ? "decisions"
-    : "records";
+): ReferencePickerTarget | undefined {
+  return getReferencePickerTarget(target.viewSchemaId, field.fieldKey);
 }
 export function contextualReferenceIds(value: string): string[] {
   return value === "" ? [] : value.split("\n");
@@ -164,8 +152,9 @@ export function contextualSelectedIds(
   draft: ContextualCreateDraft,
 ): readonly string[] {
   return draft.target.fields.flatMap((field) =>
-    contextualReferenceKind(draft.target, field) &&
-    contextualReferenceKind(draft.target, field) !== "members"
+    contextualReferenceTarget(draft.target, field) &&
+    contextualReferenceTarget(draft.target, field)?.identityKind !==
+      "incident_member"
       ? contextualReferenceIds(draft.values[field.fieldKey] ?? "")
       : [],
   );
@@ -185,8 +174,7 @@ export function contextualCreateErrors(
   for (const field of target.fields.filter((field) => field.createWritable)) {
     const raw = values[field.fieldKey] ?? "";
     if (!raw) continue;
-    const kind = contextualReferenceKind(target, field);
-    if (kind) {
+    if (contextualReferenceTarget(target, field)) {
       const ids = contextualReferenceIds(raw);
       if (
         ids.some((id) => !stableId.test(id)) ||

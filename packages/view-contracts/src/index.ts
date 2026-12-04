@@ -29,11 +29,15 @@ export {
 export type {
   ReferenceFieldContract,
   ReferenceIdentityKind,
+  ReferencePickerSource,
+  ReferencePickerTarget,
 } from "./references.js";
 export {
   getReferenceFieldContract,
+  getReferencePickerTarget,
   isRecordReferenceField,
   listReferenceFieldContracts,
+  referencePickerSources,
 } from "./references.js";
 export { normalizeViewRowPatchV1, normalizeViewRowV1 } from "./rows.js";
 export type {

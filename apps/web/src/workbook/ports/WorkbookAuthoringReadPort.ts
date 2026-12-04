@@ -1,5 +1,6 @@
 import type {
   InspectorFeatureGroup,
+  ReferencePickerSource,
   ViewContract,
 } from "@cartulary/view-contracts";
 import type { WorkbookMutationAuthority } from "../mutations/workbookMutationAuthority";
@@ -15,23 +16,24 @@ export type WorkbookAuthoringContext = Readonly<{
   target: ViewContract;
   feature: InspectorFeatureGroup;
 }>;
+/** A member has no surface, so its `viewSchemaId` is null. */
 export type WorkbookAuthoringCandidate = Readonly<{
   recordId: string;
   displayText: string;
-  viewSchemaId: string;
+  viewSchemaId: string | null;
   row?: WorkbookQueryRow;
 }>;
 /** Retained authoring selection; full rows remain confined to source verification. */
 export type WorkbookAuthoringSelection = Readonly<{
   recordId: string;
   displayText: string;
-  viewSchemaId: string;
+  viewSchemaId: string | null;
   rowVersion?: number;
 }>;
 export type WorkbookAuthoringPage =
   WorkbookCandidatePage<WorkbookAuthoringCandidate>;
 export type WorkbookAuthoringQuery = WorkbookCandidateQuery &
-  Readonly<{ viewSchemaId: string }>;
+  Readonly<{ source: ReferencePickerSource }>;
 export interface WorkbookAuthoringReadPort {
   page(
     input: WorkbookAuthoringQuery,

@@ -1,3 +1,4 @@
+import type { ReferencePickerTarget } from "@cartulary/view-contracts";
 import {
   type RefCallback,
   useContext,
@@ -33,7 +34,7 @@ type Props = Readonly<{
   errorId?: string | undefined;
   required?: boolean | undefined;
   testId: string;
-  views: readonly string[];
+  target: ReferencePickerTarget;
   multiple: boolean;
   captureRowVersion?: boolean;
   selected: readonly WorkbookAuthoringSelection[];

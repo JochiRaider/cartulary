@@ -9,6 +9,7 @@ collection actions. Parent grid and inspector drafts own accepted authoring.
 workbookReferenceReader shares only in-flight reads within one authority instance,
 preserves typed failures, and fences disposal using the existing 30-second
 read deadline. Field target meaning comes from the view-contracts projection.
+Each request names one typed picker source: the member list or one record surface.
 Membership discovery retains its separate route and ordering.
 
 workbookReferenceSelection.node.test.ts verifies paging bounds, independent selections,

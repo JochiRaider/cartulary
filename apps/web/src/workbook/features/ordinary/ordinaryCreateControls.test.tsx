@@ -1,7 +1,13 @@
 import { genericCreateFieldTestId } from "@cartulary/ui-contracts";
 import {
+  evidenceViewSchemaId,
+  getReferenceFieldContract,
   handoffViewSchemaId,
+  listWorkbookSurfaceContracts,
+  optionalStandardizedWorkbookSurfaceIds,
   requireViewContract,
+  type ViewContract,
+  type ViewFieldContract,
 } from "@cartulary/view-contracts";
 import {
   act,
@@ -9,6 +15,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkbookReferenceContext } from "../../components/WorkbookReferenceControl";
@@ -48,7 +55,7 @@ function setup() {
           {
             recordId: input.cursor ? second : id,
             displayText: input.cursor ? "Second member" : "First member",
-            viewSchemaId: "incident_members",
+            viewSchemaId: null,
           },
         ],
         hasMore: !input.cursor,
@@ -60,41 +67,48 @@ function setup() {
   const renderControl = (actorPresentation?: {
     userId: string;
     displayName: string;
-  }) =>
-    render(
-      <WorkbookReferenceContext.Provider
-        value={{
-          actorPresentation,
-          reader: { page: vi.fn() },
-          evidence: {
-            subscribe: () => () => {},
-            getSnapshot: () => ({ authority: null }),
-            latestRow: () => null,
-            latestVersion: () => null,
-            acceptRow: () => null,
-          },
-          onAuthorityFailure: vi.fn(),
-        }}
-      >
-        <OrdinaryCreateControl
-          owner={owner}
-          contract={contract}
-          field={field}
-          surface="grid"
-          collectionMode="add"
-          testId={genericCreateFieldTestId(field.fieldKey)}
-          value={
-            owner.getSnapshot().schemas[contract.viewSchemaId]?.values[
-              field.fieldKey
-            ] ?? ""
-          }
-          onChange={(value) =>
-            owner.update(contract.viewSchemaId, field.fieldKey, value)
-          }
-        />
-      </WorkbookReferenceContext.Provider>,
-    );
+  }) => renderFieldControl(owner, contract, field, actorPresentation);
   return { owner, reader, renderControl };
+}
+function renderFieldControl(
+  owner: WorkbookOrdinaryCreateOwner,
+  contract: ViewContract,
+  field: ViewFieldContract,
+  actorPresentation?: { userId: string; displayName: string },
+) {
+  return render(
+    <WorkbookReferenceContext.Provider
+      value={{
+        actorPresentation,
+        reader: { page: vi.fn() },
+        evidence: {
+          subscribe: () => () => {},
+          getSnapshot: () => ({ authority: null }),
+          latestRow: () => null,
+          latestVersion: () => null,
+          acceptRow: () => null,
+        },
+        onAuthorityFailure: vi.fn(),
+      }}
+    >
+      <OrdinaryCreateControl
+        owner={owner}
+        contract={contract}
+        field={field}
+        surface="grid"
+        collectionMode="add"
+        testId={genericCreateFieldTestId(field.fieldKey)}
+        value={
+          owner.getSnapshot().schemas[contract.viewSchemaId]?.values[
+            field.fieldKey
+          ] ?? ""
+        }
+        onChange={(value) =>
+          owner.update(contract.viewSchemaId, field.fieldKey, value)
+        }
+      />
+    </WorkbookReferenceContext.Provider>,
+  );
 }
 afterEach(cleanup);
 describe("ordinary workbook reference controls", () => {
@@ -239,14 +253,14 @@ describe("ordinary workbook reference controls", () => {
         {
           recordId: id,
           displayText: "Outgoing member",
-          viewSchemaId: "incident_members",
+          viewSchemaId: null,
         },
       ],
     );
     const fullCandidate = {
       recordId: second,
       displayText: "Incoming member",
-      viewSchemaId: "incident_members",
+      viewSchemaId: null,
       row: { record_id: second, row_version: 2, cells: {} },
     };
     owner.selectReferences(
@@ -275,5 +289,99 @@ describe("ordinary workbook reference controls", () => {
     ).toBe("Outgoing member");
     expect(reader.page).not.toHaveBeenCalled();
     expect(reader.availableViews).not.toHaveBeenCalled();
+  });
+  it("offers each create-writable reference field the registry's target limited to discovered surfaces", async () => {
+    const workbookOrder = listWorkbookSurfaceContracts().map(
+      (surface) => surface.viewSchemaId,
+    );
+    // Discovery reports the required surfaces only, in reverse order.
+    const discovered = workbookOrder
+      .filter((view) => !optionalStandardizedWorkbookSurfaceIds.includes(view))
+      .reverse();
+    const owner = new WorkbookOrdinaryCreateOwner(
+      id,
+      ordinaryCreateContributions,
+    );
+    owner.setAuthority({
+      actorId: id,
+      incidentId: id,
+      sessionIdentity: "account",
+      role: "editor",
+      closed: false,
+    });
+    const reader: WorkbookAuthoringReadPort = {
+      availableViews: vi.fn(async () => ({
+        kind: "accepted" as const,
+        value: discovered,
+      })),
+      verify: vi.fn(async () => {}),
+      page: vi.fn(async () => ({
+        kind: "accepted" as const,
+        value: { candidates: [], hasMore: false, nextCursor: null },
+      })),
+    };
+    owner.configureReader(reader);
+    const covered: string[] = [];
+    for (const view of ordinaryCreateContributions.flatMap(
+      (contribution) => contribution.views,
+    )) {
+      const surface = requireViewContract(view);
+      for (const field of surface.fields.filter(
+        (item) => item.createWritable,
+      )) {
+        const registered = getReferenceFieldContract(view, field.fieldKey);
+        if (!registered) {
+          // Every reference field an ordinary surface creates is registered.
+          expect(field.directReferenceContractId).toBeNull();
+          continue;
+        }
+        covered.push(`${view} ${field.fieldKey}`);
+        vi.mocked(reader.page).mockClear();
+        const control = renderFieldControl(owner, surface, field);
+        fireEvent.click(
+          screen.getByRole("button", {
+            name: `Choose ${field.label.toLowerCase()}`,
+          }),
+        );
+        if (registered.identityKind === "incident_member") {
+          await waitFor(() => expect(reader.page).toHaveBeenCalled());
+          expect(vi.mocked(reader.page).mock.calls[0]?.[0].source).toEqual({
+            identityKind: "incident_member",
+          });
+          expect(
+            screen.queryByRole("combobox", { name: "Reference surface" }),
+          ).toBeNull();
+        } else {
+          const offered = workbookOrder.filter(
+            (target) =>
+              registered.targetViewSchemaIds.includes(target) &&
+              discovered.includes(target),
+          );
+          await waitFor(() => expect(reader.page).toHaveBeenCalled());
+          expect(vi.mocked(reader.page).mock.calls[0]?.[0].source).toEqual({
+            identityKind: registered.identityKind,
+            viewSchemaId: offered[0],
+          });
+          if (registered.targetViewSchemaIds.length > 1) {
+            const select = screen.getByRole("combobox", {
+              name: "Reference surface",
+            }) as HTMLSelectElement;
+            await waitFor(() =>
+              expect([...select.options].map((option) => option.value)).toEqual(
+                offered,
+              ),
+            );
+          } else {
+            expect(
+              screen.queryByRole("combobox", { name: "Reference surface" }),
+            ).toBeNull();
+          }
+        }
+        control.unmount();
+      }
+    }
+    // The Evidence owner lacked a picker before the targets came from the registry.
+    expect(covered).toContain(`${evidenceViewSchemaId} evidence.owner_user_id`);
+    expect(covered.length).toBeGreaterThan(0);
   });
 });

@@ -99,8 +99,10 @@ it("applies a typed Timeline candidate query without changing the parent draft o
   await user.click(apply);
   await waitFor(() => expect(reader.page).toHaveBeenCalledTimes(reads + 1));
   expect(reader.page.mock.lastCall?.[0]).toEqual({
-    identityKind: "record",
-    viewSchemaId: "cartulary.view.timeline.v2",
+    source: {
+      identityKind: "record",
+      viewSchemaId: "cartulary.view.timeline.v2",
+    },
     queryState: {
       filters: [
         { fieldKey: "timeline.has_evidence", op: "eq", arg: { value: true } },
@@ -199,8 +201,10 @@ it("stages corrected date ranges enum values and exact literal sets until apply 
     screen.getByRole("button", { name: "Apply candidate query" }),
   );
   expect(reader.page.mock.lastCall?.[0]).toEqual({
-    identityKind: "record",
-    viewSchemaId: "cartulary.view.timeline.v2",
+    source: {
+      identityKind: "record",
+      viewSchemaId: "cartulary.view.timeline.v2",
+    },
     queryState: {
       filters: [
         {
@@ -385,8 +389,7 @@ it("navigates the query disclosure without submitting an enclosing form and keep
   await user.click(screen.getByRole("button", { name: "Choose owner" }));
   expect(screen.queryByText("Owner ordering and filters")).toBeNull();
   expect(reader.page.mock.lastCall?.[0]).toEqual({
-    identityKind: "incident_member",
-    viewSchemaId: "incident_members",
+    source: { identityKind: "incident_member" },
     queryState: { filters: [], sort: [], groupBy: null },
   });
   await user.keyboard("{Escape}");
@@ -412,10 +415,13 @@ function accepted(
         nextCursor: offset === 0 ? "next-page" : null,
       },
       candidates: Array.from({ length: 100 }, (_, i) => ({
-        identity: { kind: input.identityKind, id: id(offset + i + 1) },
+        identity: { kind: input.source.identityKind, id: id(offset + i + 1) },
         displayText: `Candidate ${offset + i + 1}`,
         presentation: "observed",
-        viewSchemaId: input.viewSchemaId,
+        viewSchemaId:
+          input.source.identityKind === "incident_member"
+            ? null
+            : input.source.viewSchemaId,
       })),
     },
   };
@@ -513,9 +519,10 @@ it("stages collection choices across pages and eligible surfaces without editing
     target: { value: "cartulary.view.indicators.v1" },
   });
   await waitFor(() =>
-    expect(page.mock.lastCall?.[0].viewSchemaId).toBe(
-      "cartulary.view.indicators.v1",
-    ),
+    expect(page.mock.lastCall?.[0].source).toEqual({
+      identityKind: "record",
+      viewSchemaId: "cartulary.view.indicators.v1",
+    }),
   );
   expect(
     (screen.getByTestId(genericEditValueTestId(view)) as HTMLTextAreaElement)

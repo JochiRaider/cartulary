@@ -136,7 +136,7 @@ function SourcePicker({
       targetKey={`${targetKey}:source`}
       label="Note source"
       testId="note-source-record"
-      views={noteSourceViews}
+      target={{ identityKind: "record", viewSchemaIds: noteSourceViews }}
       multiple={false}
       maximum={1}
       surfaceLabel="Source sheet"
@@ -161,7 +161,7 @@ function SourcePicker({
       onApply={(items) => {
         const item = items[0];
         if (!item) onApply(null);
-        else if (item.rowVersion !== undefined)
+        else if (item.rowVersion !== undefined && item.viewSchemaId !== null)
           onApply({
             recordId: item.recordId,
             viewSchemaId: item.viewSchemaId,

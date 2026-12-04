@@ -22,7 +22,7 @@ import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation
 import { ContextualReferenceControl } from "./ContextualReferenceControl";
 import {
   contextualCreateSourceLabel,
-  contextualReferenceKind,
+  contextualReferenceTarget,
 } from "./contextualCreateModel";
 import type { WorkbookContextualTaskDecisionCreateOwner } from "./WorkbookContextualTaskDecisionCreateOwner";
 
@@ -92,7 +92,7 @@ export function ContextualCreateForm({
               error = snapshot.errors[field.fieldKey];
             return (
               <div key={field.fieldKey} style={{ minWidth: 0 }}>
-                {contextualReferenceKind(draft.target, field) ? (
+                {contextualReferenceTarget(draft.target, field) ? (
                   <ContextualReferenceControl
                     disabled={disabled || !owner.canSubmit()}
                     draft={draft}

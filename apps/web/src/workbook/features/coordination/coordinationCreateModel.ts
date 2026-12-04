@@ -1,9 +1,10 @@
 import {
+  getReferenceFieldContract,
+  getReferencePickerTarget,
   getViewContract,
   type InspectorFeatureGroup,
   listViewContracts,
   type ViewContract,
-  type ViewFieldContract,
 } from "@cartulary/view-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateViewRowRequest } from "../../adapters/workbookProtocolTypes";
@@ -80,26 +81,13 @@ export function coordinationSource(
     label: subject.subject.label,
   });
 }
-const referenceViews: Readonly<Record<string, string>> = {
-  "comm_log.decision_ids": "decisions",
-  "comm_log.action_task_ids": "task_requests",
-  "comm_log.audience_party_ids": "parties",
-  "comm_log.attendee_party_ids": "parties",
-  "handoff.open_task_ids": "task_requests",
-  "handoff.open_decision_ids": "decisions",
-  "status_review.blocked_task_ids": "task_requests",
-  "status_review.pending_evidence_ids": "evidence",
-  "status_review.open_decision_ids": "decisions",
-  "lesson.follow_up_task_ids": "task_requests",
-  "lesson.evidence_refs": "evidence",
-};
-export function coordinationReferenceView(
-  field: ViewFieldContract,
-): string | null {
-  if (field.directReferenceContractId === "incident_member_user_ref_v1")
-    return "incident_members";
-  const surface = referenceViews[field.fieldKey];
-  return surface ? `cartulary.view.${surface}.v1` : null;
+/** Fields of a coordination target that the reference registry declares. */
+export function coordinationReferenceFields(
+  target: ViewContract,
+): readonly ViewContract["fields"][number][] {
+  return target.fields.filter((field) =>
+    getReferencePickerTarget(target.viewSchemaId, field.fieldKey),
+  );
 }
 export function coordinationIds(
   raw: string | null | undefined,
@@ -135,8 +123,8 @@ export function prepareCoordination(
       else errors[key] = `${field.label} cannot be cleared.`;
       continue;
     }
-    const refView = coordinationReferenceView(field);
-    if (refView) {
+    const reference = getReferenceFieldContract(draft.target.viewSchemaId, key);
+    if (reference) {
       const ids = coordinationIds(raw);
       if (
         ids.some((id) => !exactRecordId(id)) ||
@@ -150,7 +138,7 @@ export function prepareCoordination(
           request[key] = {
             kind: "collection_actions_v1",
             actions: ids.map((id) =>
-              refView === "cartulary.view.parties.v1"
+              reference.addOperation === "add_party_ref"
                 ? { op: "add_party_ref", party_id: id }
                 : { op: "add_record_ref", linked_record_id: id },
             ),

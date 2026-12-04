@@ -1,3 +1,4 @@
+import { listWorkbookSurfaceContracts } from "./contracts.js";
 import { projectedReferenceRegistry } from "./projection.js";
 
 export type ReferenceIdentityKind = "record" | "party" | "incident_member";
@@ -64,4 +65,67 @@ export function getReferenceFieldContract(
     (field) =>
       field.viewSchemaId === viewSchemaId && field.fieldKey === fieldKey,
   );
+}
+
+/**
+ * Where a reference field's picker reads candidates: the incident's members,
+ * which have no surface, or the record surfaces of the field's target domain.
+ */
+export type ReferencePickerTarget =
+  | Readonly<{ identityKind: "incident_member" }>
+  | Readonly<{
+      identityKind: "record" | "party";
+      viewSchemaIds: readonly string[];
+    }>;
+/** One read a picker issues: the members, which have no surface, or one record surface. */
+export type ReferencePickerSource =
+  | Readonly<{ identityKind: "incident_member"; viewSchemaId?: never }>
+  | Readonly<{ identityKind: "record" | "party"; viewSchemaId: string }>;
+
+const memberTarget: ReferencePickerTarget = Object.freeze({
+  identityKind: "incident_member",
+});
+const workbookOrder = new Map(
+  listWorkbookSurfaceContracts().map((surface, index) => [
+    surface.viewSchemaId,
+    index,
+  ]),
+);
+const rank = (viewSchemaId: string) =>
+  workbookOrder.get(viewSchemaId) ?? workbookOrder.size;
+const pickerTargets = new Map(
+  fields.map((field): [string, ReferencePickerTarget] => [
+    `${field.viewSchemaId}\u0000${field.fieldKey}`,
+    field.identityKind === "incident_member"
+      ? memberTarget
+      : Object.freeze({
+          identityKind: field.identityKind,
+          viewSchemaIds: Object.freeze(
+            [...field.targetViewSchemaIds].sort((a, b) => rank(a) - rank(b)),
+          ),
+        }),
+  ]),
+);
+
+/**
+ * The picker target of a registered reference field, with record surfaces in
+ * workbook order, or undefined for a field the registry does not declare.
+ */
+export function getReferencePickerTarget(
+  viewSchemaId: string,
+  fieldKey: string,
+): ReferencePickerTarget | undefined {
+  return pickerTargets.get(`${viewSchemaId}\u0000${fieldKey}`);
+}
+
+/** The reads a target admits, one per member list or record surface. */
+export function referencePickerSources(
+  target: ReferencePickerTarget,
+): readonly ReferencePickerSource[] {
+  return target.identityKind === "incident_member"
+    ? [target]
+    : target.viewSchemaIds.map((viewSchemaId) => ({
+        identityKind: target.identityKind,
+        viewSchemaId,
+      }));
 }

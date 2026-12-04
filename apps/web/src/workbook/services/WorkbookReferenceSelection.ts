@@ -1,4 +1,9 @@
-import type { ReferenceFieldContract } from "@cartulary/view-contracts";
+import {
+  getReferencePickerTarget,
+  type ReferenceFieldContract,
+  type ReferencePickerSource,
+  type ReferencePickerTarget,
+} from "@cartulary/view-contracts";
 import {
   emptyWorkbookQueryState,
   type WorkbookQueryState,
@@ -23,7 +28,8 @@ type Pending = Readonly<{
   kind: "initial" | "continuation";
 }>;
 type WorkbookReferenceSelectionSnapshot = Readonly<{
-  source: string;
+  /** The record surface being browsed; null while browsing members. */
+  surface: string | null;
   queryState: WorkbookQueryState;
   page: WorkbookReferencePage | null;
   pageNumber: number;
@@ -42,6 +48,7 @@ type WorkbookReferenceSelectionSnapshot = Readonly<{
 export class WorkbookReferenceSelection {
   readonly #listeners = new Set<() => void>();
   readonly #field: ReferenceFieldContract;
+  readonly #target: ReferencePickerTarget;
   readonly #reader: WorkbookReferenceReadPort;
   readonly #onAuthorityFailure: (failure: WorkbookOperationFailure) => void;
   readonly #sourceRecordId: string | undefined;
@@ -61,6 +68,15 @@ export class WorkbookReferenceSelection {
     readonly onAuthorityFailure: (failure: WorkbookOperationFailure) => void;
   }) {
     this.#field = options.field;
+    const target = getReferencePickerTarget(
+      options.field.viewSchemaId,
+      options.field.fieldKey,
+    );
+    if (!target)
+      throw new Error(
+        `Unregistered reference field: ${options.field.viewSchemaId} ${options.field.fieldKey}`,
+      );
+    this.#target = target;
     this.#reader = options.reader;
     this.#sourceRecordId = options.sourceRecordId;
     this.#onAuthorityFailure = options.onAuthorityFailure;
@@ -79,10 +95,12 @@ export class WorkbookReferenceSelection {
       ).values(),
     ];
     this.#snapshot = {
-      source:
-        this.sources().find((source) => source === selected[0]?.viewSchemaId) ??
-        this.sources()[0] ??
-        "",
+      surface:
+        this.surfaces().find(
+          (surface) => surface === selected[0]?.viewSchemaId,
+        ) ??
+        this.surfaces()[0] ??
+        null,
       queryState: emptyWorkbookQueryState(),
       page: null,
       pageNumber: 0,
@@ -100,10 +118,18 @@ export class WorkbookReferenceSelection {
   get limit(): number {
     return this.#field.kind === "direct" ? 1 : 64;
   }
-  sources(): readonly string[] {
-    return this.#field.identityKind === "incident_member"
-      ? ["incident_members"]
-      : this.#field.targetViewSchemaIds;
+  /** Record surfaces to browse, in workbook order; none for a member list. */
+  surfaces(): readonly string[] {
+    return this.#target.identityKind === "incident_member"
+      ? []
+      : this.#target.viewSchemaIds;
+  }
+  #source(surface: string | null): ReferencePickerSource | null {
+    if (this.#target.identityKind === "incident_member")
+      return surface === null ? this.#target : null;
+    return surface !== null && this.#target.viewSchemaIds.includes(surface)
+      ? { identityKind: this.#target.identityKind, viewSchemaId: surface }
+      : null;
   }
   readonly getSnapshot = () => this.#snapshot;
   readonly subscribe = (listener: () => void) => {
@@ -118,20 +144,17 @@ export class WorkbookReferenceSelection {
     for (const listener of this.#listeners) listener();
   }
   replace(
-    source: string,
+    surface: string | null,
     queryState: WorkbookQueryState = emptyWorkbookQueryState(),
   ): Promise<void> {
-    if (
-      this.#disposed ||
-      this.#snapshot.concealed ||
-      !this.sources().includes(source)
-    )
+    const source = this.#source(surface);
+    if (this.#disposed || this.#snapshot.concealed || !source)
       return Promise.resolve();
     this.#history = [];
     this.#accepted = null;
     this.#publish({
       ...this.#snapshot,
-      source,
+      surface,
       queryState,
       page: null,
       pageNumber: 0,
@@ -140,11 +163,7 @@ export class WorkbookReferenceSelection {
     });
     return this.#load({
       checkpoint: {
-        request: {
-          identityKind: this.#field.identityKind,
-          viewSchemaId: source,
-          queryState,
-        },
+        request: { source, queryState },
         pageNumber: 1,
       },
       history: [],
@@ -152,7 +171,7 @@ export class WorkbookReferenceSelection {
     });
   }
   first(): Promise<void> {
-    return this.replace(this.#snapshot.source, this.#snapshot.queryState);
+    return this.replace(this.#snapshot.surface, this.#snapshot.queryState);
   }
   next(): Promise<void> {
     const { page } = this.#snapshot;

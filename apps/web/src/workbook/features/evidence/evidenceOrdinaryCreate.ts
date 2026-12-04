@@ -3,10 +3,6 @@ import { prepareOrdinaryCreateFields } from "../ordinary/prepareOrdinaryCreateFi
 /** Metadata creation cannot claim finalized upload inputs or fabricate a locator. */
 export const evidenceOrdinaryCreate: OrdinaryCreateContribution = {
   views: ["cartulary.view.evidence.v1"],
-  referenceViews: (field) =>
-    field.directReferenceContractId === "same_incident_party_ref_v1"
-      ? ["cartulary.view.parties.v1"]
-      : [],
   prepare: (contract, values, id) =>
     prepareOrdinaryCreateFields(contract, values, id, {
       minimum: (request) =>

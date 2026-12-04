@@ -3,7 +3,6 @@ import { prepareOrdinaryCreateFields } from "../ordinary/prepareOrdinaryCreateFi
 /** Exact email/external-reference reuse and cross-key conflicts remain server owned. */
 export const partyOrdinaryCreate: OrdinaryCreateContribution = {
   views: ["cartulary.view.parties.v1"],
-  referenceViews: () => [],
   prepare: (contract, values, id) =>
     prepareOrdinaryCreateFields(contract, values, id, {
       validate: (request, errors) => {

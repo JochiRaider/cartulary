@@ -172,7 +172,7 @@ function fixture(associated = false) {
       value: [evidenceViewSchemaId, timelineViewSchemaId],
     }),
     verify: async () => {},
-    page: async ({ viewSchemaId }) => {
+    page: async ({ source: { viewSchemaId = null } }) => {
       const row =
         viewSchemaId === evidenceViewSchemaId
           ? { ...evidence, row_version: 1 }
@@ -994,7 +994,8 @@ describe("retained Evidence file recovery", () => {
     };
     const page = f.reader.page;
     f.reader.page = vi.fn<WorkbookAuthoringReadPort["page"]>(async (input) =>
-      input.cursor === null && input.viewSchemaId === timelineViewSchemaId
+      input.cursor === null &&
+      input.source.viewSchemaId === timelineViewSchemaId
         ? {
             kind: "accepted",
             value: { candidates: [], nextCursor: "off-page", hasMore: true },
@@ -1023,7 +1024,7 @@ describe("retained Evidence file recovery", () => {
     expect(f.reader.page).toHaveBeenCalledWith(
       expect.objectContaining({
         cursor: "off-page",
-        viewSchemaId: timelineViewSchemaId,
+        source: { identityKind: "record", viewSchemaId: timelineViewSchemaId },
       }),
     );
     owner.discard(sourceId);

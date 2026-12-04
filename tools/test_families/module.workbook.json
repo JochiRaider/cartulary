@@ -5386,6 +5386,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.ordinary_evidence_owner_picker",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-ordinary-create.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_ordinary_evidence_owner_picker"
+        ],
+        "titles": [
+          "Ordinary Evidence creation chooses its owner from the incident's members"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.ordinary_reference_boolean_filtering_preserves_t_b9997d12f7",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",

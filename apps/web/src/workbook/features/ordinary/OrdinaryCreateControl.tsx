@@ -1,4 +1,7 @@
-import type { ViewContract } from "@cartulary/view-contracts";
+import {
+  getReferencePickerTarget,
+  type ViewContract,
+} from "@cartulary/view-contracts";
 import { type ComponentProps, useContext, useSyncExternalStore } from "react";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { WorkbookAuthoringReferenceControl } from "../../components/WorkbookAuthoringReferenceControl";
@@ -20,22 +23,29 @@ export function OrdinaryCreateControl({
     return <GenericMutationControl {...props} />;
   const schema = snapshot.schemas[contract.viewSchemaId];
   if (!schema) return null;
-  const views =
-    owner.contribution(contract.viewSchemaId)?.referenceViews(props.field) ??
-    [];
+  const target = getReferencePickerTarget(
+    contract.viewSchemaId,
+    props.field.fieldKey,
+  );
   const retained = schema.draft.references[props.field.fieldKey];
   const selected =
     retained ??
     (props.value
       ? props.value.split("\n").map((recordId) => {
-          return {
-            recordId,
-            displayText:
-              views[0] === "incident_members" && actor?.userId === recordId
-                ? `${actor.displayName} (${recordId})`
-                : recordId,
-            viewSchemaId: views[0] ?? "",
-          };
+          return target?.identityKind === "incident_member"
+            ? {
+                recordId,
+                displayText:
+                  actor?.userId === recordId
+                    ? `${actor.displayName} (${recordId})`
+                    : recordId,
+                viewSchemaId: null,
+              }
+            : {
+                recordId,
+                displayText: recordId,
+                viewSchemaId: target?.viewSchemaIds[0] ?? null,
+              };
         })
       : []);
   if (!owner.canAuthor())
@@ -47,7 +57,7 @@ export function OrdinaryCreateControl({
         rows={1}
         ref={props.focusTargetRef}
         value={
-          views.length
+          target
             ? selected
                 .map((item) => item.displayText || item.recordId)
                 .join("\n")
@@ -62,7 +72,7 @@ export function OrdinaryCreateControl({
       />
     );
   const reader = owner.getReader();
-  if (views.length && reader)
+  if (target && reader)
     return (
       <div
         style={{
@@ -87,7 +97,7 @@ export function OrdinaryCreateControl({
           compact={props.surface === "grid"}
           label={props.field.label}
           testId={`${props.testId}-options`}
-          views={views}
+          target={target}
           multiple={props.field.writeKind === "action_payload"}
           selected={selected}
           reader={reader}

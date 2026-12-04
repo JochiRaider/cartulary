@@ -59,7 +59,7 @@ function fixture(view = firstNoteSource) {
       kind: "accepted" as const,
       value: {
         candidates:
-          input.viewSchemaId === view
+          input.source.viewSchemaId === view
             ? [
                 {
                   recordId: sourceId,
@@ -188,7 +188,9 @@ describe("Note atomic recovery", () => {
       expect(owner.getSnapshot().entries[0]?.refresh).toBe("complete"),
     );
     expect(
-      vi.mocked(reader.page).mock.calls.map(([input]) => input.viewSchemaId),
+      vi
+        .mocked(reader.page)
+        .mock.calls.map(([input]) => input.source.viewSchemaId),
     ).not.toContain("future.additive.view");
     const removed: RecordChangedMessage = {
       ...event,

@@ -5,7 +5,6 @@ import { indicatorCreateErrors } from "./indicatorCreateModel";
 /** The source owner evaluates raw values against the effective registry. */
 export const indicatorOrdinaryCreate: OrdinaryCreateContribution = {
   views: ["cartulary.view.indicators.v1"],
-  referenceViews: () => [],
   validateReceipt: (contract, body, receipt, status) =>
     !!validateIndicatorCreateReceipt({ contract, body }, receipt, status),
   prepare: (contract, values, id) =>

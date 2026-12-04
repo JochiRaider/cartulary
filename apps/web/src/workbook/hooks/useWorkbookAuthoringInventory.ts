@@ -1,3 +1,4 @@
+import type { ReferencePickerTarget } from "@cartulary/view-contracts";
 import { useCallback, useMemo } from "react";
 import { emptyWorkbookQueryState } from "../models/workbookQuery";
 import type { WorkbookAuthoringReadPort } from "../ports/WorkbookAuthoringReadPort";
@@ -7,12 +8,16 @@ import { useWorkbookCandidateDiscovery } from "./useWorkbookCandidateDiscovery";
 /** Finite implemented-surface inventory uses the same scoped read lifecycle. */
 export function useWorkbookAuthoringInventory(
   reader: Pick<WorkbookAuthoringReadPort, "availableViews">,
-  allowed: readonly string[],
+  pickerTarget: ReferencePickerTarget,
   target: string,
   revision: number | string,
 ) {
-  const allowedKey = JSON.stringify(allowed);
-  const membershipOnly = allowed.every((view) => view === "incident_members");
+  const membershipOnly = pickerTarget.identityKind === "incident_member";
+  const allowedKey = JSON.stringify(
+    pickerTarget.identityKind === "incident_member"
+      ? []
+      : pickerTarget.viewSchemaIds,
+  );
   const read = useCallback<
     WorkbookCandidateReader<{ recordId: string; displayText: string }>
   >(
@@ -42,9 +47,15 @@ export function useWorkbookAuthoringInventory(
     revision,
     !membershipOnly,
   );
-  const views: readonly string[] = membershipOnly
-    ? allowed
-    : (discovery.page?.candidates.map((item) => item.recordId) ?? []);
+  // Implemented surfaces among the target's, in the target's workbook order;
+  // a member list has none.
+  const discovered = discovery.page?.candidates;
+  const views: readonly string[] =
+    pickerTarget.identityKind === "incident_member" || !discovered
+      ? []
+      : pickerTarget.viewSchemaIds.filter((view) =>
+          discovered.some((item) => item.recordId === view),
+        );
   return {
     discovery,
     membershipOnly,

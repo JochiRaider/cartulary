@@ -37,9 +37,9 @@ export function createWorkbookReferenceReader(options: {
     input: WorkbookReferenceRequest,
     signal: AbortSignal,
   ): Promise<Result> => {
-    if (input.identityKind === "incident_member") {
+    const { source } = input;
+    if (source.identityKind === "incident_member") {
       if (
-        input.viewSchemaId !== "incident_members" ||
         input.queryState.filters.length ||
         input.queryState.sort.length ||
         input.queryState.groupBy
@@ -59,7 +59,7 @@ export function createWorkbookReferenceReader(options: {
         value: {
           candidates: result.value.members.map((member) => ({
             identity: { kind: "incident_member", id: member.userId },
-            viewSchemaId: "incident_members",
+            viewSchemaId: null,
             displayText: member.displayName,
             presentation: "observed",
           })),
@@ -69,7 +69,7 @@ export function createWorkbookReferenceReader(options: {
         },
       };
     }
-    const contract = requireViewContract(input.viewSchemaId);
+    const contract = requireViewContract(source.viewSchemaId);
     const result = await options.viewQuery.query({
       contract,
       queryState: input.queryState,
@@ -85,8 +85,8 @@ export function createWorkbookReferenceReader(options: {
       kind: "accepted",
       value: {
         candidates: result.value.rows.map((row) => ({
-          identity: { kind: input.identityKind, id: row.record_id },
-          viewSchemaId: input.viewSchemaId,
+          identity: { kind: source.identityKind, id: row.record_id },
+          viewSchemaId: source.viewSchemaId,
           displayText: genericInspectorRowLabel(contract, row),
           presentation: "observed",
         })),
@@ -101,8 +101,10 @@ export function createWorkbookReferenceReader(options: {
       if (disposed || signal.aborted) return Promise.resolve(aborted);
       const key = JSON.stringify([
         options.authorityScope,
-        input.identityKind,
-        input.viewSchemaId,
+        input.source.identityKind,
+        input.source.identityKind === "incident_member"
+          ? null
+          : input.source.viewSchemaId,
         input.queryState,
         100,
         input.cursorToken ?? null,

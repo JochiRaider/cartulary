@@ -772,7 +772,7 @@ export class WorkbookNoteCreateOwner {
       await boundedRead(async (signal) => {
         for (const viewSchemaId of views) {
           const result = await reader.page({
-            viewSchemaId,
+            source: { identityKind: "record", viewSchemaId },
             cursor: null,
             queryState: emptyWorkbookQueryState(),
             signal,

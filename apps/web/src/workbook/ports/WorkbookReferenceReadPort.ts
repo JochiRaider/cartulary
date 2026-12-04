@@ -1,4 +1,7 @@
-import type { ReferenceIdentityKind } from "@cartulary/view-contracts";
+import type {
+  ReferenceIdentityKind,
+  ReferencePickerSource,
+} from "@cartulary/view-contracts";
 import type { WorkbookQueryState } from "../models/workbookQuery";
 import type {
   WorkbookCanonicalQuery,
@@ -6,16 +9,18 @@ import type {
 } from "../query/WorkbookViewQueryPort";
 import type { WorkbookPortResult } from "./WorkbookPortResult";
 
-/** Identity and presentation are separate; neither establishes current admission. */
+/**
+ * Identity and presentation are separate; neither establishes current
+ * admission. A member has no surface, so its `viewSchemaId` is null.
+ */
 export type WorkbookReference = Readonly<{
   identity: Readonly<{ kind: ReferenceIdentityKind; id: string }>;
-  viewSchemaId: string;
+  viewSchemaId: string | null;
   displayText: string;
   presentation: "observed" | "retained" | "unresolved";
 }>;
 export type WorkbookReferenceRequest = Readonly<{
-  identityKind: ReferenceIdentityKind;
-  viewSchemaId: string;
+  source: ReferencePickerSource;
   queryState: WorkbookQueryState;
   cursorToken?: string;
   expectedCanonicalQuery?: WorkbookCanonicalQuery;

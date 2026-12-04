@@ -1054,7 +1054,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
           value: [timelineViewSchemaId, evidenceViewSchemaId],
         }),
         verify: async () => {},
-        page: async ({ viewSchemaId }) => {
+        page: async ({ source: { viewSchemaId = null } }) => {
           const row =
             viewSchemaId === timelineViewSchemaId ? sourceRow : targetRow;
           return {

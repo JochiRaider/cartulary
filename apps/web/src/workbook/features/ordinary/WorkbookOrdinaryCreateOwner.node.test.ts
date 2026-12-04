@@ -341,7 +341,7 @@ describe("ordinary workbook authoring", () => {
       {
         recordId: actor,
         displayText: "Analyst",
-        viewSchemaId: "incident_members",
+        viewSchemaId: null,
       },
     ]);
     const before = runtime.getSnapshot().schemas[schema]?.draft;

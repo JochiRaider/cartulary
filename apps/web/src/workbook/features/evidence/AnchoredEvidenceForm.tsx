@@ -2,6 +2,7 @@ import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
 } from "@cartulary/ui-contracts";
+import { getReferencePickerTarget } from "@cartulary/view-contracts";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
@@ -19,7 +20,7 @@ import {
   evidenceAnchorInput,
   metadataEvidenceStates,
 } from "./anchoredEvidenceModel";
-import { RelatedEvidencePartyControl } from "./RelatedEvidencePartyControl";
+import { RelatedEvidenceReferenceControl } from "./RelatedEvidenceReferenceControl";
 import type { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";
 
 export function AnchoredEvidenceForm({
@@ -114,15 +115,19 @@ export function AnchoredEvidenceForm({
           .map((field) => {
             const id = `anchored-evidence-${field.fieldKey}`,
               error = state.errors[field.fieldKey],
-              value = draft.values[field.fieldKey] ?? "";
+              value = draft.values[field.fieldKey] ?? "",
+              target = getReferencePickerTarget(
+                draft.target.viewSchemaId,
+                field.fieldKey,
+              );
             return (
               <div key={field.fieldKey}>
-                {field.directReferenceContractId ===
-                "same_incident_party_ref_v1" ? (
-                  <RelatedEvidencePartyControl
+                {target ? (
+                  <RelatedEvidenceReferenceControl
                     disabled={owner.busy || !owner.canSubmit()}
                     targetKey={`anchored-evidence:${draft.id}`}
                     field={field}
+                    target={target}
                     value={value}
                     labels={draft.labels}
                     reader={reader}

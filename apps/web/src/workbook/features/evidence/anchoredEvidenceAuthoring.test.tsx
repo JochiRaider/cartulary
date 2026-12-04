@@ -1,5 +1,6 @@
 import {
   evidenceViewSchemaId,
+  getReferenceFieldContract,
   getViewContract,
   listViewContracts,
   partiesViewSchemaId,
@@ -61,7 +62,7 @@ function fixture(viewSchemaId: string = timelineViewSchemaId) {
       kind: "accepted" as const,
       value: [evidenceViewSchemaId, timelineViewSchemaId, partiesViewSchemaId],
     }),
-    page: vi.fn(async ({ viewSchemaId }) => ({
+    page: vi.fn(async ({ source: { viewSchemaId = null } }) => ({
       kind: "accepted" as const,
       value: {
         candidates: [
@@ -122,6 +123,41 @@ describe("Anchored Evidence authoring", () => {
         nullable: true,
       }),
     );
+  });
+  it("offers each registered Evidence field its registry picker, the Owner from incident members", async () => {
+    const { owner, reader } = fixture();
+    render(
+      <AnchoredEvidenceForm
+        owner={owner}
+        attachment={token}
+        onSubmit={() => {}}
+        onReview={() => {}}
+      />,
+    );
+    const registered = requireViewContract(evidenceViewSchemaId).fields.filter(
+      (field) =>
+        field.createWritable &&
+        getReferenceFieldContract(evidenceViewSchemaId, field.fieldKey),
+    );
+    expect(registered.map((field) => field.fieldKey)).toContain(
+      "evidence.owner_user_id",
+    );
+    for (const field of registered)
+      expect(
+        screen.getByRole("button", { name: `Choose ${field.label}` }),
+      ).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Choose Owner" }));
+    await waitFor(() =>
+      expect(reader.page).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: { identityKind: "incident_member" },
+        }),
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Apply member" })).not.toBeNull();
+    expect(
+      screen.queryByRole("combobox", { name: "Reference surface" }),
+    ).toBeNull();
   });
   it("shows the anchor by label and surface, clears it on request and labels the commit by its presence", () => {
     const { owner, draft } = fixture();
@@ -317,7 +353,7 @@ describe("Anchored Evidence authoring", () => {
       [partyId]: "Earlier selection",
     });
     reader.page = vi.fn<WorkbookAuthoringReadPort["page"]>(
-      async ({ cursor, viewSchemaId }) => ({
+      async ({ cursor, source: { viewSchemaId = null } }) => ({
         kind: "accepted",
         value: {
           candidates: [
@@ -391,7 +427,7 @@ describe("Anchored Evidence authoring", () => {
     );
     expect(reader.page).toHaveBeenCalledWith(
       expect.objectContaining({
-        viewSchemaId: partiesViewSchemaId,
+        source: { identityKind: "party", viewSchemaId: partiesViewSchemaId },
         cursor: "next",
       }),
     );
@@ -424,7 +460,7 @@ describe("Anchored Evidence authoring", () => {
       screen.getByRole("button", { name: "Cancel Party selection" }),
     );
     reader.page = vi.fn<WorkbookAuthoringReadPort["page"]>(
-      async ({ viewSchemaId }) => ({
+      async ({ source: { viewSchemaId = null } }) => ({
         kind: "accepted",
         value: {
           candidates:

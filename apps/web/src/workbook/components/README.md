@@ -155,7 +155,9 @@ Authoring record pickers use WorkbookAuthoringReferencePicker for attachment-loc
 staging, WorkbookCandidateSelection for explicit identity toggles and selected-item
 removal, WorkbookCandidateQueryControl for explicitly applied schema queries,
 and WorkbookCandidateBrowsing for local read recovery. Selections remain separate
-from the accepted page; callers supply their own maximum and semantic target.
+from the accepted page; callers supply their own maximum and a typed
+ReferencePickerTarget. Record surfaces appear in the target's workbook order,
+limited to the discovered surfaces; a member target has no surface choice.
 Source-review callers alone request captured row versions. Apply never dispatches
 a write. Ordinary collection reference controls and multiple-mode authoring/support
 use WorkbookMultiCandidatePicker. Its checkboxes add or remove one staged identity;

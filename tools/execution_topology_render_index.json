@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:5ff2b4f9bd970edfa88d5d02b2f9d6d7a9e75379b3c5d17c6ca78e8dfb9826aa",
+  "input_digest": "sha256:4d6ee9cfdbcc052808fe146335555f53984f73596d35e23cee239bfcfdcc42e5",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1582,7 +1582,7 @@
     {
       "path": "tools/test_families/module.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:79b9979ee010faf204205482f4cd1e01e444c000027febf1045fdb742da8b426"
+      "hash": "sha256:b30ffa15b0a6bbae0f750e25358a1dba4859c62a6211a71e02560adaf87743a4"
     },
     {
       "path": "tools/test_families/package.grid_adapter.json",
@@ -1607,7 +1607,7 @@
     {
       "path": "tools/test_families/package.view_contracts.json",
       "role": "test_family_manifest",
-      "hash": "sha256:4ad1fbbbcaea277f7bb98d8fc66a19d85997e5ef20051458a27173648c998307"
+      "hash": "sha256:cdeead4da1b70cfc2ed76eb58a3607124238fd4d5e483a4b8f02c74a54b5e0f6"
     },
     {
       "path": "tools/test_families/platform.audit.json",
@@ -1712,7 +1712,7 @@
     {
       "path": "tools/test_families/web.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:f23a56dda0b5cbd5238f6d83ed92003f8a0cc0a66086cb864d3ac907e7cb2d8a"
+      "hash": "sha256:05287c8f132942af5d70b6aaf600a72957b2c244fa27b7158ff387809e096b07"
     },
     {
       "path": "tools/test_runner_registry.json",
@@ -1731,7 +1731,7 @@
     }
   ],
   "outputs": {
-    "tools/browser_e2e_batch_manifest.json": "sha256:6c3b6b7498548f27af32fa1f52aa60fe55feba1c43fe9b46eea257ec1a7141b5",
+    "tools/browser_e2e_batch_manifest.json": "sha256:e4ab85ceb19952c4ac354c4c1efa028753ab6b84aa53d68de41fc1b2bcbb98c6",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
     "tools/task_surface_manifest.json": "sha256:bd60c3e02167d47a95b49213df3a6a75dd427062a8190656897bf39aec50640f",
     "tools/task_surface.generated.mk": "sha256:2b5c9f0f5d6af4f92bed29e4bec6c793ef8323a65dbfd08757a96360bc9ee356",

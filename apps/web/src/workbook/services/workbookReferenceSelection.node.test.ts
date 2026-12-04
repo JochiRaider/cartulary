@@ -18,11 +18,13 @@ import { createWorkbookReferenceReader } from "./workbookReferenceReader";
 const view = "cartulary.view.evidence.v1";
 const query = emptyWorkbookQueryState();
 const request: WorkbookReferenceRequest = {
-  identityKind: "record",
-  viewSchemaId: view,
+  source: { identityKind: "record", viewSchemaId: view },
   queryState: query,
 };
-function candidate(id: string, source = view): WorkbookReference {
+function candidate(
+  id: string,
+  source: string | null = view,
+): WorkbookReference {
   return {
     identity: { kind: "record", id },
     displayText: `Label ${id}`,
@@ -38,7 +40,14 @@ function page(
   return {
     kind: "accepted",
     value: {
-      candidates: ids.map((id) => candidate(id, input.viewSchemaId)),
+      candidates: ids.map((id) =>
+        candidate(
+          id,
+          input.source.identityKind === "incident_member"
+            ? null
+            : input.source.viewSchemaId,
+        ),
+      ),
       canonicalQuery: { filters: [], sort: [] },
       paging: { limit: 100, hasMore: nextCursor !== null, nextCursor },
       producingRequest: input,
@@ -151,7 +160,7 @@ describe("Workbook reference selection", () => {
     expect(picker.getSnapshot()).toMatchObject({
       page: null,
       failure: { phase: "initial" },
-      source: "cartulary.view.indicators.v1",
+      surface: "cartulary.view.indicators.v1",
     });
     expect(picker.getSnapshot().selected[0]?.identity.id).toBe("retained");
     await picker.retry();
@@ -304,7 +313,13 @@ describe("Workbook reference selection", () => {
       reader.page(request, signal),
       reader.page({ ...request, cursorToken: "next" }, signal),
       reader.page(
-        { ...request, viewSchemaId: "cartulary.view.notes.v1" },
+        {
+          ...request,
+          source: {
+            identityKind: "record",
+            viewSchemaId: "cartulary.view.notes.v1",
+          },
+        },
         signal,
       ),
       reader.page(
@@ -357,8 +372,7 @@ describe("Workbook reference selection", () => {
     });
     const member = await reader.page(
       {
-        identityKind: "incident_member",
-        viewSchemaId: "incident_members",
+        source: { identityKind: "incident_member" },
         queryState: query,
         cursorToken: "member-cursor",
       },

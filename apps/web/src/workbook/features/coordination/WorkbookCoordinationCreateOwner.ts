@@ -1,5 +1,10 @@
 import type { InspectorFeatureGroup } from "@cartulary/view-contracts";
-import { getViewContract } from "@cartulary/view-contracts";
+import {
+  getReferencePickerTarget,
+  getViewContract,
+  type ReferencePickerSource,
+  referencePickerSources,
+} from "@cartulary/view-contracts";
 import {
   boundedRead,
   observeAsyncOperation,
@@ -25,7 +30,7 @@ import {
   type CoordinationSource,
   coordinationFeature,
   coordinationIds,
-  coordinationReferenceView,
+  coordinationReferenceFields,
   coordinationSource,
   coordinationSourceInput,
   coordinationTarget,
@@ -341,9 +346,9 @@ export class WorkbookCoordinationCreateOwner {
       revision: this.draft.revision + 1,
       values,
       labels: retainWorkbookReferenceLabels(
-        this.draft.target.fields
-          .filter((field) => coordinationReferenceView(field))
-          .flatMap((field) => coordinationIds(values[field.fieldKey])),
+        coordinationReferenceFields(this.draft.target).flatMap((field) =>
+          coordinationIds(values[field.fieldKey]),
+        ),
         { ...this.draft.labels, ...labels },
       ),
     });
@@ -360,9 +365,9 @@ export class WorkbookCoordinationCreateOwner {
       revision: this.draft.revision + 1,
       values,
       labels: retainWorkbookReferenceLabels(
-        this.draft.target.fields
-          .filter((field) => coordinationReferenceView(field))
-          .flatMap((field) => coordinationIds(values[field.fieldKey])),
+        coordinationReferenceFields(this.draft.target).flatMap((field) =>
+          coordinationIds(values[field.fieldKey]),
+        ),
         this.draft.labels,
       ),
     });
@@ -425,10 +430,8 @@ export class WorkbookCoordinationCreateOwner {
       this.draft &&
       (!recordId ||
         recordId === this.draft.source?.recordId ||
-        this.draft.target.fields.some(
-          (f) =>
-            coordinationReferenceView(f) &&
-            coordinationIds(this.draft?.values[f.fieldKey]).includes(recordId),
+        coordinationReferenceFields(this.draft.target).some((f) =>
+          coordinationIds(this.draft?.values[f.fieldKey]).includes(recordId),
         ))
     ) {
       this.reviewRevision++;
@@ -542,52 +545,70 @@ export class WorkbookCoordinationCreateOwner {
       source = { ...source, rowVersion: row.row_version };
     }
     const errors: Record<string, string> = {};
-    const requirements = new Map<string, Set<string>>();
+    // One group per picker target; a record may be on any of its surfaces.
+    const requirements = new Map<
+      string,
+      { sources: readonly ReferencePickerSource[]; ids: Set<string> }
+    >();
+    const groupOf = new Map<string, string>();
     for (const field of draft.target.fields) {
-      const view = coordinationReferenceView(field);
-      if (!view) continue;
+      const target = getReferencePickerTarget(
+        draft.target.viewSchemaId,
+        field.fieldKey,
+      );
+      if (!target) continue;
       const ids = coordinationIds(draft.values[field.fieldKey]);
       if (!ids.length) continue;
-      const set = requirements.get(view) ?? new Set<string>();
-      for (const id of ids) set.add(id);
-      requirements.set(view, set);
+      const key = JSON.stringify(referencePickerSources(target));
+      groupOf.set(field.fieldKey, key);
+      const group = requirements.get(key) ?? {
+        sources: referencePickerSources(target),
+        ids: new Set<string>(),
+      };
+      for (const id of ids) group.ids.add(id);
+      requirements.set(key, group);
     }
-    for (const [view, ids] of requirements) {
-      await boundedRead(async (signal) => {
-        let cursor: string | null = null;
-        const visited = new Set<string>();
-        do {
-          const result = await boundedRead(
-            (observed) =>
-              reader.page({
-                viewSchemaId: view,
-                cursor,
-                signal: observed,
-                queryState: emptyWorkbookQueryState(),
-              }),
-            signal,
-          );
-          if (result.kind !== "accepted")
-            throw new Error("References could not be verified. Retry review.");
-          for (const candidate of result.value.candidates)
-            if (
-              !candidate.row ||
-              (candidate.row.row_version >
-                (this.removed.get(candidate.recordId) ?? 0) &&
-                candidate.row.row_version >=
-                  (this.versions.get(candidate.recordId) ?? 0))
-            )
-              ids.delete(candidate.recordId);
-          if (!ids.size || !result.value.hasMore) break;
-          cursor = result.value.nextCursor;
-          if (!cursor || visited.has(cursor))
-            throw new Error("Reference paging changed. Retry review.");
-          visited.add(cursor);
-        } while (!signal.aborted);
-      }, signal);
+    for (const [key, { sources, ids }] of requirements) {
+      for (const source of sources) {
+        if (!ids.size) break;
+        await boundedRead(async (signal) => {
+          let cursor: string | null = null;
+          const visited = new Set<string>();
+          do {
+            const result = await boundedRead(
+              (observed) =>
+                reader.page({
+                  source,
+                  cursor,
+                  signal: observed,
+                  queryState: emptyWorkbookQueryState(),
+                }),
+              signal,
+            );
+            if (result.kind !== "accepted")
+              throw new Error(
+                "References could not be verified. Retry review.",
+              );
+            for (const candidate of result.value.candidates)
+              if (
+                !candidate.row ||
+                (candidate.row.row_version >
+                  (this.removed.get(candidate.recordId) ?? 0) &&
+                  candidate.row.row_version >=
+                    (this.versions.get(candidate.recordId) ?? 0))
+              )
+                ids.delete(candidate.recordId);
+            if (!ids.size || !result.value.hasMore) break;
+            cursor = result.value.nextCursor;
+            if (!cursor || visited.has(cursor))
+              throw new Error("Reference paging changed. Retry review.");
+            visited.add(cursor);
+          } while (!signal.aborted);
+        }, signal);
+      }
       for (const field of draft.target.fields)
         if (
-          coordinationReferenceView(field) === view &&
+          groupOf.get(field.fieldKey) === key &&
           coordinationIds(draft.values[field.fieldKey]).some((id) =>
             ids.has(id),
           )
@@ -959,7 +980,7 @@ export class WorkbookCoordinationCreateOwner {
       await boundedRead(async (signal) => {
         for (const viewSchemaId of views) {
           const result = await reader.page({
-            viewSchemaId,
+            source: { identityKind: "record", viewSchemaId },
             cursor: null,
             queryState: emptyWorkbookQueryState(),
             signal,

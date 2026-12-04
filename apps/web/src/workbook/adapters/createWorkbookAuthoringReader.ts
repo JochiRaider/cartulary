@@ -110,7 +110,8 @@ export function createWorkbookAuthoringReader(options: {
         let candidates: WorkbookAuthoringCandidate[];
         let canonicalQuery: WorkbookCanonicalQuery | undefined;
         let paging: HTTPOperationResponse<"listIncidentMemberships">["meta"]["paging"];
-        if (input.viewSchemaId === "incident_members") {
+        const { source } = input;
+        if (source.identityKind === "incident_member") {
           const result = await operations.execute({
             operationID: "listIncidentMemberships",
             pathParameters: { incident_id: options.incidentId },
@@ -141,16 +142,16 @@ export function createWorkbookAuthoringReader(options: {
             return {
               recordId: member.user_id,
               displayText: member.display_name,
-              viewSchemaId: input.viewSchemaId,
+              viewSchemaId: null,
             };
           });
         } else {
-          const contract = requireViewContract(input.viewSchemaId);
+          const contract = requireViewContract(source.viewSchemaId);
           const result = await operations.execute({
             operationID: "queryWorkbookView",
             pathParameters: {
               incident_id: options.incidentId,
-              view_schema_id: input.viewSchemaId,
+              view_schema_id: source.viewSchemaId,
             },
             request: {
               ...buildQueryRequest(contract, input.queryState),
@@ -175,7 +176,7 @@ export function createWorkbookAuthoringReader(options: {
           responseAccepted = true;
           if (
             result.value.data.incident_id !== options.incidentId ||
-            result.value.data.view_schema_id !== input.viewSchemaId
+            result.value.data.view_schema_id !== source.viewSchemaId
           )
             throw new Error("Invalid candidate scope.");
           canonicalQuery = readWorkbookQueryMetadata(

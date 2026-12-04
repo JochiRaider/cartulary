@@ -21,7 +21,7 @@ import { CoordinationCreateContext } from "./CoordinationCreateContext";
 import { CoordinationCreateForm } from "./CoordinationCreateForm";
 import {
   coordinationFeature,
-  coordinationReferenceView,
+  coordinationReferenceFields,
   coordinationSourceInput,
   coordinationSourceViews,
   prepareCoordination,
@@ -66,9 +66,11 @@ function fixture(
         candidates: [
           {
             recordId:
-              input.viewSchemaId === "incident_members" ? memberId : sourceId,
+              input.source.identityKind === "incident_member"
+                ? memberId
+                : sourceId,
             displayText: "Available",
-            viewSchemaId: input.viewSchemaId,
+            viewSchemaId: input.source.viewSchemaId ?? null,
             row: { record_id: sourceId, row_version: 1, cells: {} },
           },
         ],
@@ -206,7 +208,7 @@ describe("Coordination authoring", () => {
         (f) =>
           f.createWritable && !Object.hasOwn(minimaFor(variant), f.fieldKey),
       )) {
-        const ref = coordinationReferenceView(field);
+        const ref = coordinationReferenceFields(target).includes(field);
         owner.update(
           field.fieldKey,
           ref
@@ -307,19 +309,21 @@ describe("Coordination authoring", () => {
       kind: "accepted",
       value: {
         candidates:
-          input.viewSchemaId.includes("task_requests") && !input.cursor
+          input.source.viewSchemaId?.includes("task_requests") && !input.cursor
             ? []
             : [
                 {
-                  recordId: input.viewSchemaId.includes("task_requests")
+                  recordId: input.source.viewSchemaId?.includes("task_requests")
                     ? memberId
                     : sourceId,
                   displayText: "Available",
-                  viewSchemaId: input.viewSchemaId,
+                  viewSchemaId: input.source.viewSchemaId ?? null,
                   row: { record_id: sourceId, row_version: 2, cells: {} },
                 },
               ],
-        hasMore: input.viewSchemaId.includes("task_requests") && !input.cursor,
+        hasMore:
+          !!input.source.viewSchemaId?.includes("task_requests") &&
+          !input.cursor,
         nextCursor: input.cursor ? null : "next",
       },
     }));
@@ -427,7 +431,7 @@ describe("Coordination authoring", () => {
           {
             recordId: input.cursor ? memberId : sourceId,
             displayText: input.cursor ? "Second" : "First",
-            viewSchemaId: input.viewSchemaId,
+            viewSchemaId: input.source.viewSchemaId ?? null,
           },
         ],
         hasMore: !input.cursor,
@@ -440,7 +444,10 @@ describe("Coordination authoring", () => {
         maximum={64}
         label="Audience Parties"
         testId="party-picker"
-        views={["cartulary.view.parties.v1"]}
+        target={{
+          identityKind: "party",
+          viewSchemaIds: ["cartulary.view.parties.v1"],
+        }}
         multiple
         selected={[
           {
@@ -489,7 +496,10 @@ describe("Coordination authoring", () => {
         maximum={64}
         label="Owner"
         testId="owner-picker"
-        views={["cartulary.view.parties.v1"]}
+        target={{
+          identityKind: "party",
+          viewSchemaIds: ["cartulary.view.parties.v1"],
+        }}
         multiple={false}
         selected={[]}
         reader={reader}
@@ -514,7 +524,10 @@ describe("Coordination authoring", () => {
         maximum={64}
         label="Parties"
         testId="unavailable-parties"
-        views={["cartulary.view.parties.v1"]}
+        target={{
+          identityKind: "party",
+          viewSchemaIds: ["cartulary.view.parties.v1"],
+        }}
         multiple
         selected={[
           {

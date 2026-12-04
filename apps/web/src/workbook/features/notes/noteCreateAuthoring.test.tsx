@@ -284,7 +284,7 @@ describe("Note authoring", () => {
             displayText: input.cursor
               ? "Second"
               : "First long source label with complete retained investigation context and an unbroken_identifier_that_must_wrap_in_the_inspector",
-            viewSchemaId: input.viewSchemaId,
+            viewSchemaId: input.source.viewSchemaId ?? null,
             row: {
               record_id: input.cursor ? "second" : "first",
               row_version: 3,

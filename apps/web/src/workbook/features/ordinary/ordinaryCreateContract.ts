@@ -1,7 +1,4 @@
-import type {
-  ViewContract,
-  ViewFieldContract,
-} from "@cartulary/view-contracts";
+import type { ViewContract } from "@cartulary/view-contracts";
 import type {
   WorkbookProtocolCreateViewRowReceipt,
   WorkbookProtocolCreateViewRowRequest,
@@ -34,7 +31,6 @@ export type OrdinaryCreateContribution = Readonly<{
     contract: ViewContract,
     actorId: string,
   ): Readonly<Record<string, string>>;
-  referenceViews(field: ViewFieldContract): readonly string[];
 }>;
 export type OrdinaryCreateDraft = Readonly<{
   id: number;

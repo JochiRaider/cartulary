@@ -1,6 +1,6 @@
-import {
-  partiesViewSchemaId,
-  type ViewFieldContract,
+import type {
+  ReferencePickerTarget,
+  ViewFieldContract,
 } from "@cartulary/view-contracts";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
@@ -9,10 +9,12 @@ import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandid
 import { WorkbookInspectorActionButton as Button } from "../../inspector/presentation/WorkbookInspectorActions";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 
-export function RelatedEvidencePartyControl({
+/** One direct reference of anchored Evidence: a Party or an incident member. */
+export function RelatedEvidenceReferenceControl({
   disabled,
   targetKey,
   field,
+  target,
   value,
   labels,
   reader,
@@ -23,6 +25,7 @@ export function RelatedEvidencePartyControl({
   readonly disabled: boolean;
   readonly targetKey: string;
   readonly field: ViewFieldContract;
+  readonly target: ReferencePickerTarget;
   readonly value: string;
   readonly labels: Readonly<Record<string, string>>;
   readonly reader: WorkbookAuthoringReadPort;
@@ -72,7 +75,8 @@ export function RelatedEvidencePartyControl({
       <span>
         {field.label}:{" "}
         {value
-          ? (labels[value] ?? "Selected Party (availability needs review)")
+          ? (labels[value] ??
+            `Selected ${identityNoun(target)} (availability needs review)`)
           : "None selected"}
       </span>
       {value ? (
@@ -101,9 +105,10 @@ export function RelatedEvidencePartyControl({
         Choose {field.label}
       </Button>
       {open && !disabled ? (
-        <PartyPicker
+        <ReferencePicker
           key={targetKey}
           targetKey={targetKey}
+          target={target}
           label={field.label}
           fieldKey={field.fieldKey}
           value={value}
@@ -120,8 +125,9 @@ export function RelatedEvidencePartyControl({
     </fieldset>
   );
 }
-function PartyPicker({
+function ReferencePicker({
   targetKey,
+  target,
   label,
   fieldKey,
   value,
@@ -132,6 +138,7 @@ function PartyPicker({
   onCancel,
 }: {
   readonly targetKey: string;
+  readonly target: ReferencePickerTarget;
   readonly label: string;
   readonly fieldKey: string;
   readonly value: string;
@@ -150,7 +157,7 @@ function PartyPicker({
       targetKey={`${targetKey}:${fieldKey}`}
       label={label}
       testId={`related-evidence-reference-${fieldKey}`}
-      views={[partiesViewSchemaId]}
+      target={target}
       multiple={false}
       maximum={1}
       selected={
@@ -159,7 +166,10 @@ function PartyPicker({
               {
                 recordId: value,
                 displayText: labels[value] ?? value,
-                viewSchemaId: partiesViewSchemaId,
+                viewSchemaId:
+                  target.identityKind === "incident_member"
+                    ? null
+                    : (target.viewSchemaIds[0] ?? null),
               },
             ]
           : []
@@ -168,8 +178,8 @@ function PartyPicker({
       revision={revision}
       disabled={false}
       onCancel={onCancel}
-      applyLabel="Apply Party"
-      cancelLabel="Cancel Party selection"
+      applyLabel={`Apply ${identityNoun(target)}`}
+      cancelLabel={`Cancel ${identityNoun(target)} selection`}
       onApply={(items) =>
         onApply(
           items[0]?.recordId ?? "",
@@ -180,4 +190,11 @@ function PartyPicker({
       }
     />
   );
+}
+function identityNoun(target: ReferencePickerTarget): string {
+  return target.identityKind === "incident_member"
+    ? "member"
+    : target.identityKind === "party"
+      ? "Party"
+      : "record";
 }

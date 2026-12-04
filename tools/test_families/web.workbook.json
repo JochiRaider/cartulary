@@ -249,6 +249,7 @@
           "Anchored Evidence authoring accepts only receipts whose anchor members match the request",
           "Anchored Evidence authoring discovers Parties with staged paging cancellation off-page selection and independent text",
           "Anchored Evidence authoring exposes loading empty and failed discovery and rejects unavailable references on renewed review",
+          "Anchored Evidence authoring offers each registered Evidence field its registry picker, the Owner from incident members",
           "Anchored Evidence authoring offers one anchored command on exactly the anchor surfaces the registry binds",
           "Anchored Evidence authoring rejects blank default-only and Party-only input while accepting every non-title minimum with exact omission",
           "Anchored Evidence authoring retains original identity and exact input until explicit discard across presentation and authority changes",
@@ -1163,6 +1164,7 @@
       "selector": {
         "file": "apps/web/src/workbook/features/coordination/contextualCreateDiscovery.node.test.ts",
         "titles": [
+          "contextual target reference discovery gives every create-writable reference field of a contextual or coordination target the registry's picker target",
           "contextual target reference discovery paginates membership inventory and rejects mismatched incident and cursor responses",
           "contextual target reference discovery reads pages of 100 for every implemented record surface, including Parties, Decisions and optional collections",
           "contextual target reference discovery verifies every declared route and seed structurally against public discovery and rejects changed capabilities"
@@ -3824,6 +3826,7 @@
       "selector": {
         "file": "apps/web/src/workbook/inspector/inspectorFeatureKeyBoundary.node.test.ts",
         "titles": [
+          "Inspector feature-key boundary derives picker targets from the reference registry, never from a sentinel, a surface table or a contract literal",
           "Inspector feature-key boundary selects client behavior from typed registry facts, never from a create_related or surface_pivot key literal"
         ],
         "project_id": "node-unit"
@@ -4723,6 +4726,7 @@
           "ordinary workbook reference controls accepts exact raw reference input without discovery and prunes only changed-field presentation",
           "ordinary workbook reference controls exposes failed reference recovery and conceals retained labels when authorization suspends",
           "ordinary workbook reference controls keeps raw authoring copyable outside the read-only grid and conceals it with authority",
+          "ordinary workbook reference controls offers each create-writable reference field the registry's target limited to discovered surfaces",
           "ordinary workbook reference controls stages paged selection, retains off-page identity and returns focus on Escape",
           "ordinary workbook reference controls uses known actor presentation without member inventory reads or changing selected authoring"
         ],

@@ -93,7 +93,7 @@ function fixture(viewSchemaId: string = timelineViewSchemaId) {
       value: [evidenceViewSchemaId, viewSchemaId, partiesViewSchemaId],
     }),
     verify: vi.fn(async () => {}),
-    page: vi.fn(async ({ viewSchemaId: view }) => {
+    page: vi.fn(async ({ source: { viewSchemaId: view = null } }) => {
       const row = view === viewSchemaId ? current.anchor : null;
       return {
         kind: "accepted" as const,

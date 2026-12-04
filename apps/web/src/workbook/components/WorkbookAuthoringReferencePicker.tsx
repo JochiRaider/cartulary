@@ -1,5 +1,16 @@
-import { getViewContract } from "@cartulary/view-contracts";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  getViewContract,
+  type ReferencePickerSource,
+  type ReferencePickerTarget,
+} from "@cartulary/view-contracts";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useWorkbookAuthoringInventory } from "../hooks/useWorkbookAuthoringInventory";
 import {
   candidatePagePending,
@@ -25,7 +36,7 @@ export type WorkbookAuthoringReferencePickerProps = Readonly<{
   label: string;
   targetKey: string;
   testId: string;
-  views: readonly string[];
+  target: ReferencePickerTarget;
   initialView?: string;
   multiple: boolean;
   captureRowVersion?: boolean;
@@ -53,22 +64,34 @@ export function WorkbookAuthoringReferencePicker(
   if (staged.freshness !== freshness) {
     selected = selected.map((item) => ({ ...item, displayText: "" }));
   }
-  const [view, setView] = useState(
-    props.initialView ??
-      props.selected[0]?.viewSchemaId ??
-      props.views[0] ??
-      "",
+  // Callers may pass a fresh target each render; reads key on its value.
+  const targetValue = JSON.stringify(props.target);
+  const target = useMemo(
+    () => JSON.parse(targetValue) as ReferencePickerTarget,
+    [targetValue],
+  );
+  const surfaces =
+    target.identityKind === "incident_member" ? [] : target.viewSchemaIds;
+  const [view, setView] = useState<string | null>(
+    target.identityKind === "incident_member"
+      ? null
+      : (props.initialView ??
+          props.selected[0]?.viewSchemaId ??
+          surfaces[0] ??
+          null),
   );
   const [query, setQuery] = useState(emptyWorkbookQueryState);
   const inventory = useWorkbookAuthoringInventory(
     props.reader,
-    props.views,
+    target,
     props.targetKey,
     props.revision,
   );
   const read = useCallback<WorkbookCandidateReader<WorkbookAuthoringSelection>>(
     async (input) => {
-      const result = await props.reader.page({ ...input, viewSchemaId: view });
+      const source = pickerSource(target, view);
+      if (!source) return { kind: "aborted" };
+      const result = await props.reader.page({ ...input, source });
       if (result.kind !== "accepted") return result;
       return {
         kind: "accepted",
@@ -85,13 +108,15 @@ export function WorkbookAuthoringReferencePicker(
         },
       };
     },
-    [props.reader, props.captureRowVersion, view],
+    [props.reader, props.captureRowVersion, target, view],
   );
-  const available = inventory.views.includes(view);
+  const available =
+    inventory.membershipOnly ||
+    (view !== null && inventory.views.includes(view));
   const page = useWorkbookCandidateDiscovery(
     read,
     query,
-    `${props.targetKey}:${view}`,
+    `${props.targetKey}:${view ?? ""}`,
     props.revision,
     available && !props.disabled,
   );
@@ -133,22 +158,27 @@ export function WorkbookAuthoringReferencePicker(
         }
       }}
     >
-      {props.views.length > 1 ? (
+      {surfaces.length > 1 ? (
         <label>
           {props.surfaceLabel ?? "Reference surface"}
           <select
             aria-label={props.surfaceLabel ?? "Reference surface"}
             style={inputStyle}
-            value={view}
+            value={view ?? ""}
             disabled={concealed}
             onChange={(event) => {
               setView(event.currentTarget.value);
               setQuery(emptyWorkbookQueryState());
             }}
           >
-            {[...new Set([view, ...inventory.views])].map((id) => (
+            {[
+              ...new Set([
+                ...(view === null ? [] : [view]),
+                ...inventory.views,
+              ]),
+            ].map((id) => (
               <option key={id} value={id}>
-                {getViewContract(id)?.title ?? "Members"}
+                {getViewContract(id)?.title ?? id}
               </option>
             ))}
           </select>
@@ -181,7 +211,7 @@ export function WorkbookAuthoringReferencePicker(
           This reference surface is unavailable. Your selection is retained.
         </p>
       ) : null}
-      {view !== "incident_members" && getViewContract(view) && !concealed ? (
+      {view !== null && getViewContract(view) && !concealed ? (
         <WorkbookCandidateQueryControl
           key={view}
           view={view}
@@ -198,7 +228,7 @@ export function WorkbookAuthoringReferencePicker(
         maximum={props.maximum}
         label={props.label}
         testId={props.testId}
-        scopeKey={`${props.targetKey}:${view}`}
+        scopeKey={`${props.targetKey}:${view ?? ""}`}
         disabled={props.disabled || concealed}
         concealed={concealed}
         removalFallback={() => cancel.current}
@@ -237,8 +267,7 @@ function reconcileSelectedLabels(
     const candidate = candidates.find(
       (candidate) =>
         candidate.recordId === item.recordId &&
-        (candidate.viewSchemaId === "incident_members") ===
-          (item.viewSchemaId === "incident_members"),
+        (candidate.viewSchemaId === null) === (item.viewSchemaId === null),
     );
     if (!candidate?.displayText || candidate.displayText === item.displayText)
       return item;
@@ -246,4 +275,15 @@ function reconcileSelectedLabels(
     return { ...item, displayText: candidate.displayText };
   });
   return changed ? items : selected;
+}
+
+/** The read for the chosen surface; a member list has exactly one. */
+function pickerSource(
+  target: ReferencePickerTarget,
+  view: string | null,
+): ReferencePickerSource | null {
+  if (target.identityKind === "incident_member") return target;
+  return view === null
+    ? null
+    : { identityKind: target.identityKind, viewSchemaId: view };
 }

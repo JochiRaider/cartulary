@@ -77,7 +77,7 @@ function fixture(
       kind: "accepted" as const,
       value: {
         candidates:
-          input.viewSchemaId === view
+          input.source.viewSchemaId === view
             ? [
                 {
                   recordId: sourceId,
@@ -86,12 +86,12 @@ function fixture(
                   row: { record_id: sourceId, row_version: 1, cells: {} },
                 },
               ]
-            : input.viewSchemaId === "incident_members"
+            : input.source.identityKind === "incident_member"
               ? [
                   {
                     recordId: authority.actorId,
                     displayText: "Member",
-                    viewSchemaId: "incident_members",
+                    viewSchemaId: null,
                   },
                 ]
               : [],

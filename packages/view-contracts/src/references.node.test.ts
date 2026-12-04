@@ -6,8 +6,10 @@ import {
 } from "./contracts.js";
 import {
   getReferenceFieldContract,
+  getReferencePickerTarget,
   isRecordReferenceField,
   listReferenceFieldContracts,
+  referencePickerSources,
 } from "./references.js";
 
 describe("ordinary reference field contracts", () => {
@@ -164,5 +166,54 @@ describe("ordinary reference field contracts", () => {
         "comm_log.attendee_party_ids",
       )?.addOperation,
     ).toBe("add_party_ref");
+  });
+
+  it("derives one picker target per registered field, member lists apart and record surfaces in workbook order", () => {
+    const order = listWorkbookSurfaceContracts().map(
+      (surface) => surface.viewSchemaId,
+    );
+    for (const field of listReferenceFieldContracts()) {
+      const target = getReferencePickerTarget(
+        field.viewSchemaId,
+        field.fieldKey,
+      );
+      const key = `${field.viewSchemaId}:${field.fieldKey}`;
+      if (field.identityKind === "incident_member") {
+        expect(target, key).toEqual({ identityKind: "incident_member" });
+        expect(
+          referencePickerSources(target ?? { identityKind: "incident_member" }),
+        ).toEqual([{ identityKind: "incident_member" }]);
+        continue;
+      }
+      expect(target?.identityKind, key).toBe(field.identityKind);
+      const surfaces =
+        target && target.identityKind !== "incident_member"
+          ? target.viewSchemaIds
+          : [];
+      expect([...surfaces].sort(), key).toEqual(
+        [...field.targetViewSchemaIds].sort(),
+      );
+      expect(surfaces, key).toEqual(
+        [...surfaces].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+      );
+      expect(target && referencePickerSources(target), key).toEqual(
+        surfaces.map((viewSchemaId) => ({
+          identityKind: field.identityKind,
+          viewSchemaId,
+        })),
+      );
+    }
+    expect(
+      getReferencePickerTarget(
+        "cartulary.view.assessments.v1",
+        "assessment.support_refs",
+      ),
+    ).toBeUndefined();
+    expect(
+      getReferencePickerTarget(
+        "cartulary.view.decisions.v1",
+        "decision.support_refs",
+      ),
+    ).toMatchObject({ identityKind: "record", viewSchemaIds: order });
   });
 });

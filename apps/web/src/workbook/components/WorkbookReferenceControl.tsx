@@ -53,7 +53,7 @@ type Props = Readonly<{
     | readonly {
         readonly recordId: string;
         readonly displayText: string;
-        readonly viewSchemaId: string;
+        readonly viewSchemaId: string | null;
       }[]
     | undefined;
   disabled?: boolean | undefined;
@@ -104,7 +104,10 @@ export function WorkbookReferenceControl(props: Props) {
     const row =
       decisions?.latestRow(item.identity.id) ??
       boundary?.evidence.latestRow(item.identity.id);
-    const contract = getViewContract(item.viewSchemaId);
+    const contract =
+      item.viewSchemaId === null
+        ? undefined
+        : getViewContract(item.viewSchemaId);
     return row && contract
       ? {
           ...item,
@@ -122,13 +125,12 @@ export function WorkbookReferenceControl(props: Props) {
   ).map((id) => {
     const retained = props.retained?.find((item) => item.recordId === id);
     const viewSchemaId =
-      retained?.viewSchemaId ||
-      (props.field.identityKind === "incident_member"
-        ? "incident_members"
-        : props.field.targetViewSchemaIds.length === 1
-          ? props.field.targetViewSchemaIds[0]
-          : "") ||
-      "";
+      props.field.identityKind === "incident_member"
+        ? null
+        : retained?.viewSchemaId ||
+          (props.field.targetViewSchemaIds.length === 1
+            ? (props.field.targetViewSchemaIds[0] ?? null)
+            : null);
     return present({
       identity: { kind: props.field.identityKind, id },
       viewSchemaId,
@@ -567,17 +569,18 @@ function ReferencePicker(
   useEffect(() => {
     if (previousNoteRevision.current !== acceptedNotes) {
       previousNoteRevision.current = acceptedNotes;
-      if (snapshot.source === "cartulary.view.notes.v1")
+      if (snapshot.surface === "cartulary.view.notes.v1")
         void controller.first();
     }
-  }, [controller, acceptedNotes, snapshot.source]);
-  const source = getViewContract(snapshot.source);
+  }, [controller, acceptedNotes, snapshot.surface]);
+  const surface =
+    snapshot.surface === null ? undefined : getViewContract(snapshot.surface);
   const selectedKeys = snapshot.selected.map(workbookReferenceKey);
   const presentedSelected = snapshot.selected.map(props.present);
   const pickerId = useId();
   const selector = useRef<HTMLElement | null>(null);
   const selectionGroup = useRef<HTMLFieldSetElement>(null);
-  const scopeKey = `${pickerId}:${props.field.viewSchemaId}:${props.field.fieldKey}:${props.sourceRecordId ?? ""}:${snapshot.source}:${JSON.stringify(snapshot.queryState)}`;
+  const scopeKey = `${pickerId}:${props.field.viewSchemaId}:${props.field.fieldKey}:${props.sourceRecordId ?? ""}:${snapshot.surface ?? ""}:${JSON.stringify(snapshot.queryState)}`;
   const removalFocus = useSelectedReferenceRemovalFocus({
     ids: selectedKeys,
     scopeKey,
@@ -598,35 +601,35 @@ function ReferencePicker(
     );
   return (
     <div style={{ display: "grid", gap: "var(--ct-spacing-sm)", minWidth: 0 }}>
-      {controller.sources().length > 1 ? (
+      {controller.surfaces().length > 1 ? (
         <label>
           Reference surface
           <select
             aria-label="Reference surface"
             style={fieldStyle}
-            value={snapshot.source}
+            value={snapshot.surface ?? ""}
             onChange={(event) => {
               reads.retire();
               void controller.replace(event.currentTarget.value);
             }}
           >
-            {controller.sources().map((view) => (
+            {controller.surfaces().map((view) => (
               <option key={view} value={view}>
-                {getViewContract(view)?.title ?? "Incident members"}
+                {getViewContract(view)?.title ?? view}
               </option>
             ))}
           </select>
         </label>
       ) : null}
-      {props.field.identityKind !== "incident_member" && source ? (
+      {surface ? (
         <WorkbookCandidateQueryControl
-          key={snapshot.source}
-          view={snapshot.source}
+          key={surface.viewSchemaId}
+          view={surface.viewSchemaId}
           label={props.label}
           query={snapshot.queryState}
           onApply={(query) => {
             reads.retire();
-            void controller.replace(snapshot.source, query);
+            void controller.replace(surface.viewSchemaId, query);
           }}
         />
       ) : null}

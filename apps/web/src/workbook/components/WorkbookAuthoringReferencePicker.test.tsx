@@ -1,4 +1,7 @@
-import { partiesViewSchemaId } from "@cartulary/view-contracts";
+import {
+  partiesViewSchemaId,
+  type ReferencePickerTarget,
+} from "@cartulary/view-contracts";
 import {
   act,
   cleanup,
@@ -62,7 +65,10 @@ function setup() {
     label: "Parties",
     targetKey: "draft:references",
     testId: "candidates",
-    views: [view],
+    target: {
+      identityKind: "party",
+      viewSchemaIds: [view],
+    } as ReferencePickerTarget,
     multiple: true,
     maximum: 64,
     selected: [] as readonly WorkbookAuthoringSelection[],
@@ -448,7 +454,7 @@ describe("authoring candidate presentation", () => {
       <WorkbookAuthoringReferencePicker
         {...props}
         label="Task references"
-        views={[targetView]}
+        target={{ identityKind: "record", viewSchemaIds: [targetView] }}
       />,
     );
     await screen.findByRole("checkbox", {
@@ -497,7 +503,7 @@ describe("authoring candidate presentation", () => {
     const member = {
       recordId: "10000000-0000-4000-8000-000000000001",
       displayText: "",
-      viewSchemaId: "incident_members",
+      viewSchemaId: null,
     };
     const gate = readGate();
     vi.mocked(reader.page).mockImplementationOnce(() => gate.promise);
@@ -505,7 +511,7 @@ describe("authoring candidate presentation", () => {
       <WorkbookAuthoringReferencePicker
         {...props}
         label="Owner"
-        views={["incident_members"]}
+        target={{ identityKind: "incident_member" }}
         multiple={false}
         maximum={1}
         selected={[member]}
@@ -713,7 +719,7 @@ describe("authoring candidate presentation", () => {
     const member = {
       recordId: "1-0",
       displayText: "Retained member",
-      viewSchemaId: "incident_members",
+      viewSchemaId: null,
     };
     render(
       <WorkbookAuthoringReferencePicker
@@ -1572,7 +1578,7 @@ describe("authoring candidate presentation", () => {
       <StrictMode>
         <WorkbookAuthoringReferencePicker
           {...props}
-          views={["incident_members"]}
+          target={{ identityKind: "incident_member" }}
         />
       </StrictMode>,
     );

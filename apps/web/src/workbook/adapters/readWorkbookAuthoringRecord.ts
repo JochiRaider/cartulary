@@ -15,7 +15,7 @@ export function readWorkbookAuthoringRecord(
     const visited = new Set<string>();
     do {
       const result = await reader.page({
-        viewSchemaId,
+        source: { identityKind: "record", viewSchemaId },
         cursor,
         signal: observed,
         queryState: emptyWorkbookQueryState(),

@@ -689,7 +689,7 @@
         "apps/web/src/workbook/features/evidence/EvidenceFileFinalization.ts",
         "apps/web/src/workbook/features/evidence/EvidenceFileRecovery.tsx",
         "apps/web/src/workbook/features/evidence/EvidenceUploadSession.ts",
-        "apps/web/src/workbook/features/evidence/RelatedEvidencePartyControl.tsx",
+        "apps/web/src/workbook/features/evidence/RelatedEvidenceReferenceControl.tsx",
         "apps/web/src/workbook/features/evidence/WorkbookAnchoredEvidenceOwner.ts",
         "apps/web/src/workbook/features/evidence/WorkbookEvidenceAttachmentOwner.ts",
         "apps/web/src/workbook/features/evidence/WorkbookTimelineFileOwner.ts",
