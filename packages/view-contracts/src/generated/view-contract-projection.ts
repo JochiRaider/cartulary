@@ -13411,6 +13411,34 @@ const recordContextEntries = [
       "cartulary.view.investigative_queries.v1",
       "cartulary.view.forensic_keywords.v1"
     ]
+  },
+  {
+    "closedIncident": "unavailable",
+    "destination": {
+      "entryTarget": "network_flow.endpoint_ip",
+      "kind": "extension_workspace",
+      "workspaceKey": "network_analysis"
+    },
+    "eligibility": {
+      "fieldKey": "indicator.indicator_type",
+      "kind": "field_in",
+      "values": [
+        "ipv4_addr",
+        "ipv6_addr"
+      ]
+    },
+    "entryKey": "flows_for_ip_indicator",
+    "label": "Open in Network Analysis",
+    "minimumIncidentRole": "viewer",
+    "profileId": "network_flow_activity",
+    "routeFamily": "/api/v1/incidents/{incident_id}/network-flow",
+    "seed": {
+      "fieldKey": "indicator.normalized_value",
+      "kind": "selected_field_value"
+    },
+    "sourceViewSchemaIds": [
+      "cartulary.view.indicators.v1"
+    ]
   }
 ] as const;
 

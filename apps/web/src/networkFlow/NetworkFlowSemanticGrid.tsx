@@ -369,15 +369,7 @@ export function NetworkFlowContributorGrid({
     layout.orderedVisibleFieldKeys,
   ]);
   const grouping = useMemo(
-    () => ({
-      fieldKey: "network_flow_table_id",
-      label: "Table",
-      getValue: (row: NetworkFlowRow) => row.network_flow_table_id,
-      formatLabel: (value: boolean | number | string | null) =>
-        typeof value === "string"
-          ? (tableNames.get(value) ?? "Unavailable table")
-          : null,
-    }),
+    () => networkFlowTableGrouping(tableNames),
     [tableNames],
   );
   const dataState = networkFlowGridDataState({
@@ -428,6 +420,129 @@ export function NetworkFlowContributorGrid({
   );
 }
 
+/**
+ * Seeded flow results (NF-REQ-054g): accepted rows that match the entry seed,
+ * grouped by workspace table, in `nf.rows.query` server order (NF-REQ-054c).
+ */
+export function NetworkFlowSeededGrid({
+  emptyMessage,
+  error,
+  loadGenerationKey = 0,
+  loadState,
+  onRetry,
+  pageFeedback,
+  rows,
+  tables,
+}: {
+  /** States the searched scope; an empty scope is not absence of flows. */
+  readonly emptyMessage: string;
+  readonly error: NetworkFlowRequestError | null;
+  readonly loadGenerationKey?: string | number | undefined;
+  readonly loadState: NetworkFlowQueryLoadState;
+  readonly onRetry: () => void;
+  readonly pageFeedback?: NetworkFlowPageFeedback | undefined;
+  readonly rows: readonly NetworkFlowRow[];
+  readonly tables: readonly NetworkFlowTable[];
+}) {
+  const gridSchemaId = "network_flow.seeded_rows.v1";
+  const layout = useNetworkFlowGridLayout(gridSchemaId);
+  const counterKinds = new Set(
+    tables
+      .filter((table) =>
+        rows.some(
+          (row) => row.network_flow_table_id === table.network_flow_table_id,
+        ),
+      )
+      .map((table) => table.counter_semantics),
+  );
+  const counterSemantics =
+    counterKinds.size === 1 ? counterKinds.values().next().value : undefined;
+  const columns = useMemo(
+    () =>
+      compileNetworkFlowColumns<NetworkFlowRow>({
+        gridSchemaId,
+        counterSemantics,
+        orderedVisibleFieldKeys: layout.orderedVisibleFieldKeys,
+        widths: layout.columnWidths,
+      }),
+    [counterSemantics, layout.columnWidths, layout.orderedVisibleFieldKeys],
+  );
+  const tableNames = useMemo(
+    () =>
+      new Map(
+        tables.map((table) => [
+          table.network_flow_table_id,
+          table.display_name,
+        ]),
+      ),
+    [tables],
+  );
+  const grouping = useMemo(
+    () => networkFlowTableGrouping(tableNames),
+    [tableNames],
+  );
+  const dataRows = useStableGridProjection(rows, networkFlowRowsForGrid);
+  const gridRef = useRef<GridHandle | null>(null);
+  const loaded = networkFlowGridDataState({
+    error,
+    filtered: false,
+    itemCount: rows.length,
+    loadGenerationKey,
+    loadState,
+    onResetQuery: () => undefined,
+    onRetry,
+    pageFeedback,
+    surfaceLabel: "seeded flow results",
+  });
+  const dataState: GridDataState =
+    loaded.kind === "empty" ? { kind: "empty", message: emptyMessage } : loaded;
+  return (
+    <div style={gridFrameStyle}>
+      <ColumnLayoutControls control={layout} />
+      <GridViewport
+        blockSizing="fill"
+        style={gridViewportStyle}
+        testId={networkAnalysisTestId("seeded-grid")}
+      >
+        <SemanticDataGrid
+          ref={gridRef}
+          accessibleLabel="Seeded flow results"
+          columns={columns}
+          dataRows={dataRows}
+          dataState={dataState}
+          density="default"
+          fillViewportInline
+          grouping={grouping}
+          interactionMode={{
+            kind: "read_only",
+            label:
+              "Seeded flow results are read-only and preserve server order within workspace table groups.",
+          }}
+          onColumnReorder={layout.onColumnReorder}
+          onColumnSizingIntent={(intent) =>
+            layout.onColumnSizingIntent(intent, gridRef.current?.columnSizing)
+          }
+          rowGutter={{ label: "Source row", minWidth: 56, width: 64 }}
+          surface={networkFlowGridSurface(gridSchemaId)}
+        />
+      </GridViewport>
+    </div>
+  );
+}
+
+/** Groups accepted rows by workspace table, labelled by display name. */
+function networkFlowTableGrouping(tableNames: ReadonlyMap<string, string>) {
+  return {
+    fieldKey: "network_flow_table_id",
+    label: "Table",
+    getValue: (row: NetworkFlowRow) => row.network_flow_table_id,
+    formatLabel: (value: boolean | number | string | null) =>
+      typeof value === "string"
+        ? (tableNames.get(value) ?? "Unavailable table")
+        : null,
+  };
+}
+
 function NetworkFlowGridFrame<Row extends object>({
   children,
   columnsControl,
@@ -445,9 +560,9 @@ function NetworkFlowGridFrame<Row extends object>({
     readonly onCellRangeChange: (range: GridCellRange | null) => void;
   }) => React.ReactNode;
   readonly columnsControl: ReturnType<typeof useNetworkFlowGridLayout>;
-  readonly gridSchemaId: Exclude<
+  readonly gridSchemaId: Extract<
     NetworkFlowGridSchemaId,
-    "network_flow.graph_contributors.v1"
+    "network_flow.accepted_rows.v1" | "network_flow.rejected_rows.v1"
   >;
   readonly onSelectionChange?:
     | ((

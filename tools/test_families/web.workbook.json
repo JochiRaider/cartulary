@@ -3883,7 +3883,7 @@
           "Declared inspector panels conceals inaccessible content and limits a deleted subject to history",
           "Declared inspector panels contributes one Commands descriptor for every admitted feature group and sends an in-panel group to its home section",
           "Declared inspector panels names the coordination run of a long create related group as one nested group without moving a row",
-          "Declared inspector panels offers an eligible record-context entry last, reads nothing to render it, and hands the record off once activated",
+          "Declared inspector panels offers eligible record-context entries last, reads nothing to render them, and hands each seed off once activated",
           "Declared inspector panels presents Workflow in the declared groups, with a heading only when two groups hold a row",
           "Declared inspector panels preserves declared order and forwards semantic focus and refs without owning data reads",
           "Declared inspector panels requires explicit owner models and a matching creation attachment",
@@ -5274,10 +5274,14 @@
       "selector": {
         "file": "apps/web/src/workbook/inspector/WorkbookRecordContextEntries.node.test.ts",
         "titles": [
-          "record-context entry eligibility admits every registered entry for a claimed, supported profile and asks only local availability",
+          "record-context entry eligibility admits every registered entry for a claimed, supported profile and asks only local state",
           "record-context entry eligibility applies each entry's closed-incident rule",
-          "record-context entry eligibility omits an entry whose profile route, caller role, or destination is unavailable",
-          "record-context entry eligibility re-evaluates eligibility at activation and hands the selected record to the destination"
+          "record-context entry eligibility applies the field-value rule without trimming or normalizing",
+          "record-context entry eligibility holds a field_in entry only for the listed values of its field",
+          "record-context entry eligibility omits an entry whose destination or seed kind this client does not implement",
+          "record-context entry eligibility omits an entry whose route, role, destination, workspace or entry target is unavailable",
+          "record-context entry eligibility re-evaluates eligibility at activation and hands a control exactly the record identifier",
+          "record-context entry eligibility reads the field value once at activation and hands a workspace exactly its entry target and value"
         ],
         "project_id": "node-unit"
       },
@@ -7954,6 +7958,7 @@
           "operational saved-view Return failure offers retry without unavailable fallback",
           "successor saved-view navigation survives predecessor cleanup",
           "workbench navigation admission anchors a Record-originated origin on the selected record and names only the filter that record seeds",
+          "workbench navigation admission hands a seed to a workspace that opens with one Return origin, and drops it with no origin when the workspace does not open",
           "workbench navigation admission keeps an outside-query origin until an explicit base locator succeeds",
           "workbench navigation admission keeps ordinary surface entry with its existing read and recovery owner",
           "workbench navigation admission opens a surface pivot under its seeded query through one staged read and one Return origin",
@@ -10549,6 +10554,35 @@
           "WorkbookMutationRuntimeRegistry rejects a factory result from another pending-queue scope",
           "WorkbookMutationRuntimeRegistry retains ordinary drafts across same-account recovery and retires them on incident account and disposal boundaries",
           "WorkbookMutationRuntimeRegistry retires the previous scope on incident change and app disposal"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.workbook.regression.workspace_seed_hand_off_binds_copies_replaces_an_dbf8e89a26",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/navigation/WorkbookWorkspaceSeedHandOff.node.test.ts",
+        "titles": [
+          "workspace seed hand-off binds an offer to its incident and workspace and hands it over once",
+          "workspace seed hand-off copies exactly the entry target and value",
+          "workspace seed hand-off replaces an earlier offer and discards only the offer a token names",
+          "workspace seed hand-off reports every change of the pending seed to subscribers"
         ],
         "project_id": "node-unit"
       },

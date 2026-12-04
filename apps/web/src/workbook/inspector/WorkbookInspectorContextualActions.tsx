@@ -299,6 +299,7 @@ function groupContent(
                   identity={identity}
                   label={entry.entry.label}
                   destinationLabel={entry.destinationLabel}
+                  outcome={entry.outcome}
                   onInvoke={(trigger) => onOpenEntry(entry, trigger)}
                 />
               </li>

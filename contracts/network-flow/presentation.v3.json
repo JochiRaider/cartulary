@@ -590,6 +590,13 @@
       "grouping": "network_flow_table_id",
       "server_order_only": true,
       "columns_from_grid_schema_id": "network_flow.accepted_rows.v1"
+    },
+    {
+      "grid_schema_id": "network_flow.seeded_rows.v1",
+      "resource_kind": "network_flow_row",
+      "grouping": "network_flow_table_id",
+      "server_order_only": true,
+      "columns_from_grid_schema_id": "network_flow.accepted_rows.v1"
     }
   ]
 }

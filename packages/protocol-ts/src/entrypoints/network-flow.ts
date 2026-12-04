@@ -7,6 +7,7 @@ import {
 import {
   networkFlowPresentationRegistry,
   networkFlowQueryMetadata,
+  networkFlowWorkspaceEntryTargets,
 } from "../generated/network-flow-presentation.js";
 import type {
   ApprovedMapping,
@@ -25,6 +26,7 @@ import type {
   IndicatorLinkResult,
   MappingCandidate,
   RejectedRowsQueryResult,
+  RowsQueryResult,
   SourceProfileListV3,
   TableList,
   TableMutationResult,
@@ -47,6 +49,7 @@ import {
   validateCartularyNetworkFlowIndicatorLinkResultV2,
   validateCartularyNetworkFlowMappingCandidateV2,
   validateCartularyNetworkFlowRejectedRowsQueryResultV2,
+  validateCartularyNetworkFlowRowsQueryResultV3,
   validateCartularyNetworkFlowSourceProfileListV3,
   validateCartularyNetworkFlowTableListV3,
   validateCartularyNetworkFlowTableMutationResultV3,
@@ -66,6 +69,7 @@ export {
   networkFlowPresentationRegistry,
   networkFlowQueryMetadata,
   networkFlowTimestampMetadata,
+  networkFlowWorkspaceEntryTargets,
 };
 
 export const networkFlowDecoders = Object.freeze({
@@ -96,6 +100,10 @@ export const networkFlowDecoders = Object.freeze({
   tableQueryResult: createDecoder<TableQueryResult>(
     "cartulary.network_flow.table_query_result.v3",
     validateCartularyNetworkFlowTableQueryResultV3,
+  ),
+  rowsQueryResult: createDecoder<RowsQueryResult>(
+    "cartulary.network_flow.rows_query_result.v3",
+    validateCartularyNetworkFlowRowsQueryResultV3,
   ),
   rejectedRowsQueryResult: createDecoder<RejectedRowsQueryResult>(
     "cartulary.network_flow.rejected_rows_query_result.v2",

@@ -57,6 +57,7 @@ export function GenericWorkbookInspector({
   relatedFeedback,
   relationshipsContent,
   subject,
+  rowValue,
   surfaceTitle,
   workflowContent,
   changeStateContent,
@@ -98,6 +99,8 @@ export function GenericWorkbookInspector({
     ...WorkbookInspectorRegion[],
   ];
   readonly subject: WorkbookRecordSubject | null;
+  /** The committed value of one field of the selected row. */
+  readonly rowValue: (fieldKey: string) => unknown;
   readonly surfaceTitle: string;
   readonly workflowContent: ReactNode;
   /** The surface's Workflow state editor, shown in the Change state group. */
@@ -252,6 +255,7 @@ export function GenericWorkbookInspector({
           : undefined
       }
       subject={subject}
+      rowValue={rowValue}
       modelsByPanel={{
         details:
           subject === null

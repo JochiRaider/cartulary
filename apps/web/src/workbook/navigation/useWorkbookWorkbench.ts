@@ -40,6 +40,7 @@ import type {
   WorkbookNavigationTarget,
   WorkbookWorkbench,
 } from "./WorkbookWorkbenchContext";
+import { WorkbookWorkspaceSeedHandOff } from "./WorkbookWorkspaceSeedHandOff";
 
 type Notice = {
   message: string;
@@ -79,6 +80,8 @@ export function useWorkbookWorkbench(options: {
   useLayoutEffect(() => presentation.resume());
   const navigationReady =
     navigation.outcome === "succeeded" && presentation.isCurrent();
+  // A field-value seed travels only in this memory slot (Core 03 REQ-03-321).
+  const seeds = useMemo(() => new WorkbookWorkspaceSeedHandOff(), []);
   const [inspectValue, setInspectValue] = useState<WorkbookInspectValue | null>(
     null,
   );
@@ -92,6 +95,7 @@ export function useWorkbookWorkbench(options: {
     // A transient unknown actor conceals retained state. Confirmed replacement retires it.
     if (options.actorId && actor.current && actor.current !== options.actorId) {
       session.clear();
+      seeds.discard();
       presentation.cancel();
       registry.clearNavigation();
       setNotice(null);
@@ -101,13 +105,14 @@ export function useWorkbookWorkbench(options: {
     if (options.actorId) actor.current = options.actorId;
     session.setReadable(readable);
     if (!readable) {
+      seeds.discard();
       presentation.cancel();
       registry.clearNavigation();
       setNotice(null);
       setArrival(null);
       setInspectValue(null);
     }
-  }, [session, registry, presentation, options.actorId, readable]);
+  }, [session, registry, presentation, seeds, options.actorId, readable]);
   useEffect(() => () => session.setReadable(false), [session]);
   // Navigation that starts in the Record destination names its selected
   // record. It anchors the origin when the grid holds no active cell, as when
@@ -175,8 +180,8 @@ export function useWorkbookWorkbench(options: {
       ...(returning ? { returning } : {}),
       ...(pivot ? { pivot } : {}),
     };
-    const retry = () =>
-      navigate(
+    const retry = () => {
+      void navigate(
         target,
         returning,
         pin,
@@ -185,9 +190,12 @@ export function useWorkbookWorkbench(options: {
         pivot,
         selectedRecordId,
       );
+    };
     setNotice(null);
     setArrival(null);
-    void session.navigate(
+    // A seed belongs to the one navigation that carries it.
+    seeds.discard();
+    return session.navigate(
       intent,
       from,
       async (signal) => {
@@ -260,7 +268,7 @@ export function useWorkbookWorkbench(options: {
                         ? target.sheetRef.id
                         : undefined);
                     if (view)
-                      navigate(
+                      void navigate(
                         {
                           sheetRef: { kind: "view_schema", id: view },
                           ...(base === "record" && target.recordId
@@ -553,8 +561,8 @@ export function useWorkbookWorkbench(options: {
       return true;
     },
     session,
-    open: (target, inspect = false, selectedRecordId) =>
-      navigate(
+    open: (target, inspect = false, selectedRecordId) => {
+      void navigate(
         target,
         undefined,
         undefined,
@@ -562,7 +570,8 @@ export function useWorkbookWorkbench(options: {
         inspect,
         undefined,
         selectedRecordId,
-      ),
+      );
+    },
     // A pivot stages an authorized read of the target base surface under its
     // seeded query, like a record-directed open, and pushes one Return origin.
     pivot: (viewSchemaId, query, selected) => {
@@ -572,7 +581,7 @@ export function useWorkbookWorkbench(options: {
         query.filters.some((filter) => filter.arg.value === selected.recordId)
       )
         session.nameSubject(selected.recordId, selected.label);
-      navigate(
+      void navigate(
         { sheetRef: { kind: "view_schema", id: viewSchemaId } },
         undefined,
         undefined,
@@ -595,7 +604,33 @@ export function useWorkbookWorkbench(options: {
           : null,
       );
     },
-    openPin: (pin) => navigate(pin, undefined, pin),
+    // The workspace opens through ordinary sheet selection, which records the
+    // Return origin only when it is admitted. The seed waits in memory for the
+    // workspace and is dropped when that navigation fails.
+    handOffToWorkspace: (sheetRef, seed, selected, destinationLabel) => {
+      if (!current.current.readable) return;
+      const opened = navigate(
+        { sheetRef },
+        undefined,
+        undefined,
+        false,
+        false,
+        undefined,
+        selected.recordId,
+      );
+      const token = seeds.offerSeed(incidentId, sheetRef, seed);
+      void opened.then((admitted) => {
+        if (!admitted) {
+          seeds.discard(token);
+          return;
+        }
+        setArrival(`${destinationLabel} opened for ${selected.label}.`);
+      });
+    },
+    workspaceSeeds: (sheetRef) => seeds.port(incidentId, sheetRef),
+    openPin: (pin) => {
+      void navigate(pin, undefined, pin);
+    },
     pinCurrentView: () => {
       const { snapshot } = current.current.host;
       session.pin({
@@ -629,6 +664,7 @@ export function useWorkbookWorkbench(options: {
         ? "Pin base surface"
         : "Pin view",
     cancelNavigation: () => {
+      seeds.discard();
       session.cancel();
       presentation.cancel();
       registry.clearNavigation();
@@ -637,7 +673,7 @@ export function useWorkbookWorkbench(options: {
     },
     returnToOrigin: (inspect = false) => {
       const entry = session.getSnapshot().trail.at(-1);
-      if (entry) navigate(entry, entry, undefined, false, inspect);
+      if (entry) void navigate(entry, entry, undefined, false, inspect);
     },
     arrival,
     message: notice?.message ?? null,

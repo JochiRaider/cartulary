@@ -314,6 +314,65 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.networkflow.regression.network_analysis_entry_seed_admission_table_scop_1656cb7bb0",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/networkAnalysisSeededQuery.node.test.ts",
+        "titles": [
+          "Network Analysis entry seed admits a valid IPv4 or IPv6 value unchanged as exactly one filter",
+          "Network Analysis entry seed covers every active table with one scope within the limit and consecutive selected scopes above it",
+          "Network Analysis entry seed discards an unknown target or a value outside the filter contract",
+          "Network Analysis entry seed implements each declared entry target of the workspace with its declared filter",
+          "Network Analysis entry seed issues the seeded rows query with the one filter and the table order sort"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.networkflow.regression.network_analysis_workspace_seeded_entry_arrival_85d69220c9",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/NetworkAnalysisWorkspace.test.tsx",
+        "titles": [
+          "NetworkAnalysisWorkspace seeded entry above the selected-table limit covers the first tables in workspace order, states that scope, and offers the rest as a further scope",
+          "NetworkAnalysisWorkspace seeded entry an unknown target or an invalid value gives an unseeded load with one notice and no request that carries the value",
+          "NetworkAnalysisWorkspace seeded entry applies one removable endpoint filter, lists every active table's matching rows grouped by table, and removing the filter gives the unseeded view",
+          "NetworkAnalysisWorkspace seeded entry with no active table discards the seed and shows the import empty state"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.networkflow.regression.network_flow_client_transport_boundary_suite_480693e8c8",
       "owner_id": "web.networkflow",
       "family_id": "web.networkflow.regression",

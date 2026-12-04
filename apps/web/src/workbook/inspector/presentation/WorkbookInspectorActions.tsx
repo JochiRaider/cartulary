@@ -138,11 +138,14 @@ export function WorkbookInspectorRecordContextEntryAction({
   identity,
   label,
   destinationLabel,
+  outcome,
   onInvoke,
 }: {
   readonly identity: string;
   readonly label: string;
   readonly destinationLabel: string;
+  /** The outcome description, which names the destination. */
+  readonly outcome: string;
   readonly onInvoke: (trigger: HTMLElement | null) => void;
 }) {
   const subject = useContext(WorkbookInspectorCommandSubject);
@@ -176,7 +179,7 @@ export function WorkbookInspectorRecordContextEntryAction({
         {label}
       </WorkbookInspectorActionButton>
       <p id={outcomeId} style={outcomeStyle}>
-        Opens {destinationLabel} for this record.
+        {outcome}
       </p>
     </div>
   );

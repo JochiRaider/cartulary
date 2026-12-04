@@ -13,6 +13,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { IncidentCollaborationBoundary } from "../collaboration/IncidentCollaborationSession";
 import { useExtensionAvailabilityController } from "../extensions/ExtensionAvailabilityContext";
@@ -39,9 +40,19 @@ import { NetworkFlowSavedGraphPanel } from "./NetworkFlowSavedGraphPanel";
 import {
   NetworkFlowAcceptedGrid,
   NetworkFlowRejectedGrid,
+  NetworkFlowSeededGrid,
 } from "./NetworkFlowSemanticGrid";
 import type { NetworkFlowTableController } from "./NetworkFlowTableController";
 import { TableLifecycleControls } from "./NetworkFlowTableLifecycle";
+import type {
+  NetworkAnalysisEntrySeed,
+  NetworkAnalysisEntrySeedPort,
+} from "./networkAnalysisEntrySeed";
+import {
+  admitNetworkAnalysisEntrySeed,
+  type NetworkAnalysisSeed,
+  seededScopeLabel,
+} from "./networkAnalysisSeededQuery";
 import type {
   NetworkFlowDiagnostic,
   NetworkFlowRow,
@@ -64,9 +75,10 @@ import {
   networkFlowVertexLinkCandidate,
   resolveNetworkFlowRowLinkSelection,
 } from "./networkFlowIndicatorLinkModel";
-import type {
-  NetworkFlowAcceptedQuery,
-  NetworkFlowRejectedQuery,
+import {
+  acceptedQueryIdentity,
+  type NetworkFlowAcceptedQuery,
+  type NetworkFlowRejectedQuery,
 } from "./networkFlowQueryModel";
 import { networkFlowWorkspaceStatus } from "./networkFlowWorkspaceStatus";
 import type { SavedGraphController } from "./SavedGraphController";
@@ -82,6 +94,7 @@ import { useNetworkFlowQueryAuthoring } from "./useNetworkFlowQueryAuthoring";
 import { useNetworkFlowRejectedRowsController } from "./useNetworkFlowRejectedRowsController";
 import { useNetworkFlowRowsController } from "./useNetworkFlowRowsController";
 import { useNetworkFlowSavedGraphController } from "./useNetworkFlowSavedGraphController";
+import { useNetworkFlowSeededRowsController } from "./useNetworkFlowSeededRowsController";
 import { useNetworkFlowTableController } from "./useNetworkFlowTableController";
 
 type NetworkAnalysisMode = "rows" | "rejected" | "graph";
@@ -100,9 +113,13 @@ export type NetworkAnalysisWorkspaceProps = {
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly incidentId: string;
   readonly onIncidentAccessLost?: (() => void) | undefined;
+  /** The shell's in-memory seed hand-off for this workspace (NF-REQ-054g). */
+  readonly entrySeed?: NetworkAnalysisEntrySeedPort | undefined;
 };
 
 const activeTableScopeLabel = networkAnalysisSheetRef();
+const subscribeToNoSeed = () => () => undefined;
+const noPendingSeed = (): NetworkAnalysisEntrySeed | null => null;
 
 function NetworkAnalysisWorkspaceContent({
   tableController: tableOperation,
@@ -116,6 +133,7 @@ function NetworkAnalysisWorkspaceContent({
   currentIncidentRole,
   incidentId,
   onIncidentAccessLost,
+  entrySeed,
 }: NetworkAnalysisWorkspaceProps) {
   const extensionAvailability = useExtensionAvailabilityController();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -175,6 +193,60 @@ function NetworkAnalysisWorkspaceContent({
     mode,
     tables: tableController.tables,
   });
+  // NF-REQ-054g: a seed offered for this incident and workspace is read
+  // during render, so no unseeded table query starts while it is pending.
+  const offeredSeed = useSyncExternalStore(
+    entrySeed?.subscribe ?? subscribeToNoSeed,
+    entrySeed?.pending ?? noPendingSeed,
+  );
+  const [arrivingSeed, setArrivingSeed] = useState<NetworkAnalysisSeed | null>(
+    null,
+  );
+  const [seed, setSeed] = useState<NetworkAnalysisSeed | null>(null);
+  const [seedRejected, setSeedRejected] = useState(false);
+  useEffect(() => {
+    if (offeredSeed === null || entrySeed === undefined) return;
+    const taken = entrySeed.take();
+    if (taken === null) return;
+    // One seed per navigation; it replaces any earlier one.
+    const admitted = admitNetworkAnalysisEntrySeed(taken);
+    setSeed(null);
+    setArrivingSeed(admitted);
+    setSeedRejected(admitted === null);
+  }, [entrySeed, offeredSeed]);
+  const seedAccepted = queryAuthoring.seedAccepted;
+  useEffect(() => {
+    if (arrivingSeed === null || tableController.loadState !== "ready") return;
+    if (tableController.tables.length === 0) {
+      // NF-REQ-050 applies: the empty state shows and the seed is discarded.
+      setArrivingSeed(null);
+      return;
+    }
+    if (queryAuthoring.contextKey === null) return;
+    if (!seedAccepted(arrivingSeed.query)) return;
+    setArrivingSeed(null);
+    setRowGridSelection({ activeAnchor: null, cellRange: null });
+    setMode("rows");
+    setSeed(arrivingSeed);
+  }, [
+    arrivingSeed,
+    queryAuthoring.contextKey,
+    seedAccepted,
+    tableController.loadState,
+    tableController.tables.length,
+  ]);
+  const workingQueryIdentity = useMemo(
+    () => acceptedQueryIdentity(queryAuthoring.acceptedQuery),
+    [queryAuthoring.acceptedQuery],
+  );
+  const seedApplied =
+    seed !== null && acceptedQueryIdentity(seed.query) === workingQueryIdentity;
+  useEffect(() => {
+    // Removing or changing the seeded filter gives the unseeded view.
+    if (seed !== null && !seedApplied) setSeed(null);
+  }, [seed, seedApplied]);
+  const seedArriving = offeredSeed !== null || arrivingSeed !== null;
+  const seededActive = seedApplied && mode === "rows";
   const readIdentity = tableOperation.readContextIdentity();
   const isCurrentRead = useCallback(
     () =>
@@ -202,10 +274,27 @@ function NetworkAnalysisWorkspaceContent({
     activeTableId: tableController.activeTableId,
     availability: extensionAvailability,
     apiBase,
-    enabled: mode === "rows" && queryAuthoring.contextKey !== null,
+    enabled:
+      mode === "rows" &&
+      queryAuthoring.contextKey !== null &&
+      !seedArriving &&
+      !seededActive,
     incidentId,
     onError: handleWorkspaceError,
     onIncidentAccessLost,
+  });
+  const seededRowsController = useNetworkFlowSeededRowsController({
+    availability: extensionAvailability,
+    apiBase,
+    enabled: seededActive && queryAuthoring.contextKey !== null,
+    incidentId,
+    isCurrentRead,
+    onError: handleWorkspaceError,
+    onIncidentAccessLost,
+    onProtectedStateLoss: onQueryProtectedStateLoss,
+    readIdentity,
+    seed,
+    tables: tableController.tables,
   });
   const rejectedRowsController = useNetworkFlowRejectedRowsController({
     readIdentity,
@@ -258,6 +347,9 @@ function NetworkAnalysisWorkspaceContent({
   const clearGraph = graphController.clearGraph;
   const purgeQueries = queryAuthoring.purge;
   const clearResources = useCallback(() => {
+    // A seed is session memory bound to the resources it would query.
+    setArrivingSeed(null);
+    setSeed(null);
     purgeQueries();
     clearRows();
     clearDiagnostics();
@@ -541,6 +633,7 @@ function NetworkAnalysisWorkspaceContent({
                   tableController.selectTable(
                     targetTable.network_flow_table_id,
                   );
+                  setSeed(null);
                   setMode("rows");
                   event.currentTarget.parentElement
                     ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
@@ -548,6 +641,7 @@ function NetworkAnalysisWorkspaceContent({
                 }}
                 onClick={() => {
                   tableController.selectTable(table.network_flow_table_id);
+                  setSeed(null);
                   setMode("rows");
                 }}
               >
@@ -598,6 +692,24 @@ function NetworkAnalysisWorkspaceContent({
       </div>
 
       <div style={queryBandsStyle}>
+        {seedRejected ? (
+          <p
+            data-testid={networkAnalysisTestId("entry-seed-notice")}
+            role="status"
+            style={seedNoticeStyle}
+          >
+            <span>
+              The selected record could not be applied as a Network Flow filter,
+              so Network Analysis opened without one.
+            </span>
+            <NetworkFlowButton
+              variant="secondary"
+              onClick={() => setSeedRejected(false)}
+            >
+              Dismiss
+            </NetworkFlowButton>
+          </p>
+        ) : null}
         {tableController.activeTable === null ? null : (
           <>
             <DiagnosticsSummary table={tableController.activeTable} />
@@ -625,7 +737,14 @@ function NetworkAnalysisWorkspaceContent({
                   queryAuthoring.graphDraft.aggregation.mode ===
                     "time_bucket_v1"
                 }
-                tableLabel={tableController.activeTable.display_name}
+                tableLabel={
+                  seededActive && seededRowsController.scope !== null
+                    ? seededScopeLabel(
+                        seededRowsController.scope,
+                        tableController.tables.length,
+                      )
+                    : tableController.activeTable.display_name
+                }
                 draft={queryAuthoring.acceptedDraft}
                 onDraftChange={queryAuthoring.setAcceptedDraft}
                 onApply={queryAuthoring.applyAccepted}
@@ -754,6 +873,17 @@ function NetworkAnalysisWorkspaceContent({
                 void tableController.loadTables().then((refreshed) => {
                   if (refreshed && isCurrentRead())
                     rejectedRowsController.restartAfterResourceRefresh();
+                });
+              }}
+            />
+          ) : seededActive ? (
+            <SeededResultsPanel
+              controller={seededRowsController}
+              tables={tableController.tables}
+              onRefreshResource={() => {
+                void tableController.loadTables().then((refreshed) => {
+                  if (refreshed && isCurrentRead())
+                    seededRowsController.restartAfterResourceRefresh();
                 });
               }}
             />
@@ -1074,6 +1204,96 @@ function RowsPanel({
   );
 }
 
+/**
+ * Seeded flow results (NF-REQ-054g, Table 7-A): the rows that match the
+ * entry seed across the current table scope, the statement of that scope,
+ * and the remaining tables as further explicit scopes.
+ */
+function SeededResultsPanel({
+  controller,
+  onRefreshResource,
+  tables,
+}: {
+  readonly controller: ReturnType<typeof useNetworkFlowSeededRowsController>;
+  readonly onRefreshResource: () => void;
+  readonly tables: readonly NetworkFlowTable[];
+}) {
+  const { scope, scopeIndex, scopes } = controller;
+  const scopeLabel =
+    scope === null ? null : seededScopeLabel(scope, tables.length);
+  const scopePending = scope === null;
+  return (
+    <section
+      aria-label="Seeded flow results"
+      data-testid={networkAnalysisTestId("seeded-results")}
+      style={panelGridStyle}
+    >
+      <div style={seededHeaderStyle}>
+        <strong>Seeded flow results</strong>
+        <span
+          data-testid={networkAnalysisTestId("seeded-scope")}
+          style={mutedTextStyle}
+        >
+          {scopeLabel === null
+            ? controller.limitError === null
+              ? "Determining the table scope."
+              : "The table scope could not be determined."
+            : scope?.tableScope.mode === "all_active_tables"
+              ? `Flows with this address as either endpoint in ${scopeLabel}.`
+              : `Flows with this address as either endpoint in ${scopeLabel}. One query covers at most ${controller.limit} table${controller.limit === 1 ? "" : "s"}; the remaining tables are further scopes.`}
+        </span>
+        {scopes.length > 1 ? (
+          <fieldset
+            data-testid={networkAnalysisTestId("seeded-further-scopes")}
+            style={seededScopesStyle}
+          >
+            <legend style={visuallyHiddenStyle}>Further table scopes</legend>
+            {scopes.map((candidate, index) =>
+              index === scopeIndex ? null : (
+                <NetworkFlowButton
+                  key={candidate.first}
+                  variant="secondary"
+                  onClick={() => controller.selectScope(index)}
+                >
+                  Search {seededScopeLabel(candidate, tables.length)}
+                </NetworkFlowButton>
+              ),
+            )}
+          </fieldset>
+        ) : null}
+      </div>
+      <NetworkFlowSeededGrid
+        emptyMessage={
+          scopeLabel === null
+            ? ""
+            : scopes.length > 1
+              ? `No accepted row in ${scopeLabel} has this address as either endpoint. Tables outside this scope were not searched.`
+              : `No accepted row in ${scopeLabel} has this address as either endpoint.`
+        }
+        error={scopePending ? controller.limitError : controller.error}
+        loadGenerationKey={controller.loadGenerationKey}
+        loadState={
+          scopePending
+            ? controller.limitError === null
+              ? "loading"
+              : "error"
+            : controller.loadState
+        }
+        onRetry={scopePending ? controller.retryLimit : controller.retry}
+        pageFeedback={
+          scopePending ? undefined : pageFailureFeedback(controller)
+        }
+        rows={controller.rows}
+        tables={tables}
+      />
+      <NetworkFlowQueryPagination
+        page={controller}
+        onRefreshResource={onRefreshResource}
+      />
+    </section>
+  );
+}
+
 function RejectedRowsPanel({
   activeTable,
   page,
@@ -1334,6 +1554,35 @@ const linkActionsStyle = {
 
 const mutedTextStyle = {
   color: "var(--ct-colors-ink-muted)",
+} satisfies CSSProperties;
+
+const seedNoticeStyle = {
+  alignItems: "center",
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "var(--ct-spacing-sm)",
+  margin: 0,
+  padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
+  borderBlockEnd: "var(--ct-border-hairline)",
+} satisfies CSSProperties;
+
+const seededHeaderStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "var(--ct-spacing-sm)",
+  padding: "var(--ct-spacing-sm) var(--ct-spacing-md)",
+  borderBlockEnd: "var(--ct-border-hairline)",
+} satisfies CSSProperties;
+
+const seededScopesStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "var(--ct-spacing-xs)",
+  border: 0,
+  margin: 0,
+  minWidth: 0,
+  padding: 0,
 } satisfies CSSProperties;
 
 const errorTextStyle = {

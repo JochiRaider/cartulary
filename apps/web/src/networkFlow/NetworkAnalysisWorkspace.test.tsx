@@ -1808,6 +1808,267 @@ describe("NetworkAnalysisWorkspace", () => {
   });
 });
 
+describe("NetworkAnalysisWorkspace seeded entry", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  const secondTableId = "nft_22222222222222222222222222222222";
+  const secondRowId =
+    "nfr_2222222222222222222222222222222222222222222222222222222222222222";
+  const seededAddress = "198.51.100.7";
+  const twoTables = () => [
+    tableResource(),
+    {
+      ...tableResource(),
+      network_flow_table_id: secondTableId,
+      display_name: "second.csv",
+      created_at: "2026-07-11T12:00:00Z",
+    },
+  ];
+  const secondTableRow = () => ({
+    ...rowResource(),
+    network_flow_row_id: secondRowId,
+    network_flow_table_id: secondTableId,
+    "network_flow.endpoint_a": { ip: seededAddress, port: 53 },
+  });
+
+  function seedPort(seed: { entry_target: string; value: string }) {
+    let pending: typeof seed | null = seed;
+    const listeners = new Set<() => void>();
+    return {
+      pending: () => pending,
+      take: () => {
+        const taken = pending;
+        pending = null;
+        for (const listener of [...listeners]) listener();
+        return taken;
+      },
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    };
+  }
+
+  function requestsCarrying(
+    fetchSpy: ReturnType<typeof installNetworkFlowFetchMock>,
+    value: string,
+  ) {
+    return fetchSpy.mock.calls.filter(
+      ([input, init]) =>
+        requestURL(input).includes(value) ||
+        String(init?.body ?? "").includes(value),
+    );
+  }
+
+  function requestsTo(
+    fetchSpy: ReturnType<typeof installNetworkFlowFetchMock>,
+    pattern: RegExp,
+  ) {
+    return fetchSpy.mock.calls.filter(([input]) =>
+      pattern.test(requestURL(input)),
+    );
+  }
+
+  it("applies one removable endpoint filter, lists every active table's matching rows grouped by table, and removing the filter gives the unseeded view", async () => {
+    const fetchSpy = installNetworkFlowFetchMock({
+      tables: twoTables(),
+      flowRows: [rowResource(), secondTableRow()],
+    });
+    render(
+      <NetworkAnalysisWorkspace
+        currentIncidentRole="editor"
+        incidentId={incidentResourceId}
+        entrySeed={seedPort({
+          entry_target: "network_flow.endpoint_ip",
+          value: seededAddress,
+        })}
+      />,
+    );
+    const seeded = await screen.findByTestId(
+      networkAnalysisTestId("seeded-results"),
+    );
+    expect(await within(seeded).findByText(seededAddress)).toBeTruthy();
+    expect(within(seeded).getByText(/second\.csv/u)).toBeTruthy();
+    expect(within(seeded).queryByText("192.0.2.10")).toBeNull();
+    expect(
+      within(seeded).getByTestId(networkAnalysisTestId("seeded-scope"))
+        .textContent,
+    ).toBe(
+      "Flows with this address as either endpoint in all 2 active tables.",
+    );
+    // The filter is an ordinary removable filter in the Filter selector.
+    expect(
+      (screen.getByLabelText("Endpoint IP value") as HTMLInputElement).value,
+    ).toBe(seededAddress);
+    expect(
+      (screen.getByLabelText("Endpoint IP operator") as HTMLSelectElement)
+        .value,
+    ).toBe("eq");
+    const rowQueries = requestsTo(fetchSpy, /\/network-flow\/rows\/query$/u);
+    expect(rowQueries).toHaveLength(1);
+    expect(rowQueries[0]?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(rowQueries[0]?.[1]?.body))).toEqual({
+      schema_id: "cartulary.network_flow.rows_query_request.v2",
+      table_scope: { mode: "all_active_tables" },
+      filters: [
+        {
+          field_key: "network_flow.endpoint_ip",
+          op: "eq",
+          value: seededAddress,
+        },
+      ],
+      sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
+    });
+    // A seed selects no table and starts no table, graph or link request.
+    expect(requestsTo(fetchSpy, /\/tables\/[^/]+\/query$/u)).toEqual([]);
+    expect(requestsTo(fetchSpy, /\/graphs\/query$/u)).toEqual([]);
+    expect(requestsTo(fetchSpy, /\/indicator-links/u)).toEqual([]);
+    expect(requestsCarrying(fetchSpy, seededAddress)).toEqual(rowQueries);
+
+    fireEvent.click(
+      screen.getByTestId(networkAnalysisTestId("accepted-query-clear")),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId(networkAnalysisTestId("seeded-results")),
+      ).toBeNull(),
+    );
+    expect(await screen.findByText("192.0.2.10")).toBeTruthy();
+    const tableQueries = requestsTo(fetchSpy, /\/tables\/[^/]+\/query$/u);
+    expect(tableQueries.length).toBeGreaterThan(0);
+    for (const [, init] of tableQueries)
+      expect(JSON.parse(String(init?.body))).toEqual({
+        schema_id: "cartulary.network_flow.table_query_request.v2",
+      });
+    expect(requestsCarrying(fetchSpy, seededAddress)).toEqual(rowQueries);
+  });
+
+  it("above the selected-table limit covers the first tables in workspace order, states that scope, and offers the rest as a further scope", async () => {
+    const fetchSpy = installNetworkFlowFetchMock({
+      tables: twoTables(),
+      flowRows: [secondTableRow()],
+      selectedTableLimit: 1,
+    });
+    render(
+      <NetworkAnalysisWorkspace
+        currentIncidentRole="viewer"
+        incidentId={incidentResourceId}
+        entrySeed={seedPort({
+          entry_target: "network_flow.endpoint_ip",
+          value: seededAddress,
+        })}
+      />,
+    );
+    const seeded = await screen.findByTestId(
+      networkAnalysisTestId("seeded-results"),
+    );
+    await waitFor(() =>
+      expect(
+        within(seeded).getByTestId(networkAnalysisTestId("seeded-scope"))
+          .textContent,
+      ).toBe(
+        "Flows with this address as either endpoint in table 1 of 2. One query covers at most 1 table; the remaining tables are further scopes.",
+      ),
+    );
+    // An empty scope is stated as that scope, not as absence of flows.
+    expect(
+      await within(seeded).findByText(
+        "No accepted row in table 1 of 2 has this address as either endpoint. Tables outside this scope were not searched.",
+      ),
+    ).toBeTruthy();
+    const scopes = within(seeded).getByTestId(
+      networkAnalysisTestId("seeded-further-scopes"),
+    );
+    fireEvent.click(
+      within(scopes).getByRole("button", { name: "Search table 2 of 2" }),
+    );
+    expect(await within(seeded).findByText(seededAddress)).toBeTruthy();
+    expect(
+      requestsTo(fetchSpy, /\/network-flow\/rows\/query$/u).map(([, init]) =>
+        JSON.parse(String(init?.body)),
+      ),
+    ).toEqual(
+      [[tableId], [secondTableId]].map((selected) => ({
+        schema_id: "cartulary.network_flow.rows_query_request.v2",
+        table_scope: { mode: "selected_tables", selected_table_ids: selected },
+        filters: [
+          {
+            field_key: "network_flow.endpoint_ip",
+            op: "eq",
+            value: seededAddress,
+          },
+        ],
+        sort: [{ field_key: "network_flow_table_id", direction: "asc" }],
+      })),
+    );
+    expect(requestsTo(fetchSpy, /\/tables\/[^/]+\/query$/u)).toEqual([]);
+    expect(requestsTo(fetchSpy, /\/graphs\/query$/u)).toEqual([]);
+  });
+
+  it("an unknown target or an invalid value gives an unseeded load with one notice and no request that carries the value", async () => {
+    for (const seed of [
+      { entry_target: "network_flow.endpoint_ip", value: "not-an-ip" },
+      { entry_target: "network_flow.endpoint_ip", value: " 203.0.113.9" },
+      { entry_target: "network_flow.endpoint_a_ip", value: "203.0.113.9" },
+    ]) {
+      const fetchSpy = installNetworkFlowFetchMock();
+      const view = render(
+        <NetworkAnalysisWorkspace
+          currentIncidentRole="editor"
+          incidentId={incidentResourceId}
+          entrySeed={seedPort(seed)}
+        />,
+      );
+      expect(await screen.findByText("192.0.2.10")).toBeTruthy();
+      expect(
+        screen.getAllByTestId(networkAnalysisTestId("entry-seed-notice")),
+      ).toHaveLength(1);
+      expect(
+        screen.queryByTestId(networkAnalysisTestId("seeded-results")),
+      ).toBeNull();
+      expect(
+        (screen.getByLabelText("Endpoint IP value") as HTMLInputElement).value,
+      ).toBe("");
+      expect(requestsTo(fetchSpy, /\/network-flow\/rows\/query$/u)).toEqual([]);
+      expect(requestsCarrying(fetchSpy, seed.value.trim())).toEqual([]);
+      view.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("with no active table discards the seed and shows the import empty state", async () => {
+    const fetchSpy = installNetworkFlowFetchMock({ tables: [] });
+    render(
+      <NetworkAnalysisWorkspace
+        currentIncidentRole="editor"
+        incidentId={incidentResourceId}
+        entrySeed={seedPort({
+          entry_target: "network_flow.endpoint_ip",
+          value: seededAddress,
+        })}
+      />,
+    );
+    expect(
+      await screen.findByRole("region", {
+        name: "Empty Network Analysis workspace",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByTestId(networkAnalysisTestId("seeded-results")),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId(networkAnalysisTestId("entry-seed-notice")),
+    ).toBeNull();
+    expect(requestsTo(fetchSpy, /\/network-flow\/rows\/query$/u)).toEqual([]);
+    expect(requestsCarrying(fetchSpy, seededAddress)).toEqual([]);
+  });
+});
+
 function installImportFlowFetchMock(returnedTableId: string) {
   const columns = importColumns();
   let tableListRequests = 0;
@@ -2182,6 +2443,9 @@ function installNetworkFlowFetchMock(
     readonly savedGraphCreateUncertainOnce?: boolean;
     readonly savedGraphRenameConflictOnce?: boolean;
     readonly tables?: Array<Record<string, unknown>>;
+    /** Accepted rows that `nf.rows.query` filters by its endpoint value. */
+    readonly flowRows?: Array<ReturnType<typeof rowResource>>;
+    readonly selectedTableLimit?: number;
   } = {},
 ) {
   let tables = options.tables ?? [tableResource()];
@@ -2487,7 +2751,62 @@ function installNetworkFlowFetchMock(
           "/api/v1/incidents/11111111-1111-4111-8111-111111111111/network-flow/source-profiles",
         )
       ) {
-        return jsonResponse(sourceProfileListResource());
+        const profiles = sourceProfileListResource();
+        return jsonResponse(
+          options.selectedTableLimit === undefined
+            ? profiles
+            : {
+                ...profiles,
+                effective_limits: {
+                  ...profiles.effective_limits,
+                  "network_flow.max_selected_tables_per_query":
+                    options.selectedTableLimit,
+                },
+              },
+        );
+      }
+      if (
+        method === "POST" &&
+        url.endsWith(
+          "/api/v1/incidents/11111111-1111-4111-8111-111111111111/network-flow/rows/query",
+        )
+      ) {
+        const request = JSON.parse(String(init?.body)) as {
+          table_scope:
+            | { mode: "selected_tables"; selected_table_ids: string[] }
+            | { mode: "all_active_tables" };
+          filters: Array<{ field_key: string; op: string; value: string }>;
+          sort: Array<{ field_key: string; direction: string }>;
+        };
+        const scopeIds =
+          request.table_scope.mode === "all_active_tables"
+            ? tables.map((table) => String(table.network_flow_table_id))
+            : request.table_scope.selected_table_ids;
+        const value = request.filters[0]?.value;
+        const rows = (options.flowRows ?? [rowResource()]).filter(
+          (row) =>
+            scopeIds.includes(row.network_flow_table_id) &&
+            (row["network_flow.endpoint_a"].ip === value ||
+              row["network_flow.endpoint_b"].ip === value),
+        );
+        return jsonResponse({
+          schema_id: "cartulary.network_flow.rows_query_result.v3",
+          table_scope: { mode: request.table_scope.mode, table_ids: scopeIds },
+          rows,
+          meta: {
+            query: {
+              filters: request.filters,
+              sort: request.sort,
+              effective_sort: request.sort,
+              table_ids: scopeIds,
+            },
+            paging: {
+              limit: 200,
+              returned_count: rows.length,
+              next_cursor_token: null,
+            },
+          },
+        });
       }
       if (
         method === "PATCH" &&

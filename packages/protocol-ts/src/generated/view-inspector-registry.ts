@@ -2026,6 +2026,34 @@ const value = {
         "cartulary.view.investigative_queries.v1",
         "cartulary.view.forensic_keywords.v1"
       ]
+    },
+    {
+      "closed_incident": "unavailable",
+      "destination": {
+        "entry_target": "network_flow.endpoint_ip",
+        "kind": "extension_workspace",
+        "workspace_key": "network_analysis"
+      },
+      "eligibility": {
+        "field_key": "indicator.indicator_type",
+        "kind": "field_in",
+        "values": [
+          "ipv4_addr",
+          "ipv6_addr"
+        ]
+      },
+      "entry_key": "flows_for_ip_indicator",
+      "label": "Open in Network Analysis",
+      "minimum_incident_role": "viewer",
+      "profile_id": "network_flow_activity",
+      "route_family": "/api/v1/incidents/{incident_id}/network-flow",
+      "seed": {
+        "field_key": "indicator.normalized_value",
+        "kind": "selected_field_value"
+      },
+      "source_view_schema_ids": [
+        "cartulary.view.indicators.v1"
+      ]
     }
   ],
   "registry_id": "cartulary.view_inspector.base.v3",

@@ -305,6 +305,7 @@ export function TimelineWorkbookInspector({
         }
       }}
       subject={subject}
+      rowValue={(fieldKey) => liveRow?.rawRow?.cells[fieldKey]?.value}
       modelsByPanel={{
         details:
           liveRow === null

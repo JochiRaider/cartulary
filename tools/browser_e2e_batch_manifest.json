@@ -1227,6 +1227,12 @@
         "module.networkflow.browser.import_recovery",
         "module.networkflow.browser.import_retained_draft",
         "module.networkflow.browser.indicator_link_recovery",
+        "module.networkflow.browser.network_analysis_entry_above_the_table_limit_sta_79cfabc109",
+        "module.networkflow.browser.network_analysis_entry_absent_when_unclaimed_uns_545efac244",
+        "module.networkflow.browser.network_analysis_entry_eligible_ipv4_ipv6_only_a_535ca7fb66",
+        "module.networkflow.browser.network_analysis_entry_no_table_empty_state_and_b79aad6e80",
+        "module.networkflow.browser.network_analysis_entry_return_restores_surface_r_8052f9458f",
+        "module.networkflow.browser.network_analysis_entry_seeded_arrival_one_filter_270c82ee96",
         "module.networkflow.browser.network_flow_selector_covers_alias_suggestions_u_891ee3e619",
         "module.networkflow.browser.network_flow_selector_covers_default_graph_mode_fc65f0ecfd",
         "module.networkflow.browser.network_flow_selector_covers_importing_nf_fix_00_094b0f779b",
@@ -1245,15 +1251,18 @@
         "module.networkflow.browser_stateful.saved_graph_read_recovery",
         "module.networkflow.browser_stateful.verify_protected_network_analysis_state_is_disca_21a5de1ebf",
         "module.workbook.browser.built_in_selector_entry_from_network_analysis_8f5bebcd07",
+        "module.workbook.browser.record_and_commands_send_nothing_outside_the_app_da6bd11e6a",
         "module.workbook.browser_stateful.preferences_extension"
       ],
       "specs": [
         "apps/web/e2e/extensions.stateful.spec.ts",
         "apps/web/e2e/import-assistant.spec.ts",
         "apps/web/e2e/incident-administration.spec.ts",
+        "apps/web/e2e/network-analysis-entry.spec.ts",
         "apps/web/e2e/network-flow-navigation.spec.ts",
         "apps/web/e2e/network-flow-pagination.spec.ts",
-        "apps/web/e2e/network-flow.spec.ts"
+        "apps/web/e2e/network-flow.spec.ts",
+        "apps/web/e2e/record-egress.spec.ts"
       ]
     },
     {
@@ -2636,6 +2645,12 @@
             "module.networkflow.browser.import_recovery",
             "module.networkflow.browser.import_retained_draft",
             "module.networkflow.browser.indicator_link_recovery",
+            "module.networkflow.browser.network_analysis_entry_above_the_table_limit_sta_79cfabc109",
+            "module.networkflow.browser.network_analysis_entry_absent_when_unclaimed_uns_545efac244",
+            "module.networkflow.browser.network_analysis_entry_eligible_ipv4_ipv6_only_a_535ca7fb66",
+            "module.networkflow.browser.network_analysis_entry_no_table_empty_state_and_b79aad6e80",
+            "module.networkflow.browser.network_analysis_entry_return_restores_surface_r_8052f9458f",
+            "module.networkflow.browser.network_analysis_entry_seeded_arrival_one_filter_270c82ee96",
             "module.networkflow.browser.network_flow_selector_covers_alias_suggestions_u_891ee3e619",
             "module.networkflow.browser.network_flow_selector_covers_default_graph_mode_fc65f0ecfd",
             "module.networkflow.browser.network_flow_selector_covers_importing_nf_fix_00_094b0f779b",
@@ -2647,7 +2662,8 @@
             "module.networkflow.browser.query_authoring_integrity",
             "module.networkflow.browser.table_lifecycle_continuity",
             "module.networkflow.browser.verify_claimed_network_analysis_discovery_import_f977242343",
-            "module.workbook.browser.built_in_selector_entry_from_network_analysis_8f5bebcd07"
+            "module.workbook.browser.built_in_selector_entry_from_network_analysis_8f5bebcd07",
+            "module.workbook.browser.record_and_commands_send_nothing_outside_the_app_da6bd11e6a"
           ]
         },
         {

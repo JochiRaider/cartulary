@@ -490,25 +490,57 @@ describe("Declared inspector panels", () => {
     }
   });
 
-  it("offers an eligible record-context entry last, reads nothing to render it, and hands the record off once activated", () => {
+  it("offers eligible record-context entries last, reads nothing to render them, and hands each seed off once activated", () => {
     const registered = listRecordContextEntries();
     expect(registered.length).toBeGreaterThan(0);
-    const open = vi.fn(() => true);
+    const openControl = vi.fn();
+    const openWorkspace = vi.fn();
     const isRouteAvailable = vi.fn(() => true);
+    const workspaceOutcome = "Fixture workspace outcome";
     const entries = eligibleRecordContextEntries({
       isRouteAvailable,
+      isWorkspaceRenderable: () => true,
       currentIncidentRole: () => "editor",
       incidentClosed: () => false,
-      destinations: { committed_sources: { label: "Original sources", open } },
+      destinations: {
+        controls: {
+          committed_sources: { label: "Original sources", open: openControl },
+        },
+        workspaces: registered.flatMap(({ destination, profileId }) =>
+          destination.kind === "extension_workspace"
+            ? [
+                {
+                  profileId,
+                  workspaceKey: destination.workspaceKey,
+                  label: "Workspace",
+                  entryTargets: new Map([
+                    [destination.entryTarget, { outcome: workspaceOutcome }],
+                  ]),
+                  open: openWorkspace,
+                },
+              ]
+            : [],
+        ),
+      },
     });
-    const handOff = vi.fn<WorkbookWorkbench["handOff"]>((run) => {
-      run();
-    });
-    const panels = (viewSchemaId: string, withEntries: boolean) => {
+    const seedValue = "192.0.2.1";
+    const eligibleCells = (entry: (typeof registered)[number]) => {
+      const cells: Record<string, unknown> = {};
+      if (entry.eligibility.kind === "field_in")
+        cells[entry.eligibility.fieldKey] = entry.eligibility.values[0];
+      if (entry.seed.kind === "selected_field_value")
+        cells[entry.seed.fieldKey] = seedValue;
+      return cells;
+    };
+    const panels = (
+      viewSchemaId: string,
+      withEntries: boolean,
+      cells: Readonly<Record<string, unknown>>,
+    ) => {
       const surface = requireViewContract(viewSchemaId).inspectorConfig;
       return render(
         <WorkbookWorkbenchContext.Provider
-          value={{ handOff, pivot: vi.fn() } as unknown as WorkbookWorkbench}
+          value={{ pivot: vi.fn() } as unknown as WorkbookWorkbench}
         >
           <WorkbookRecordContextEntriesContext
             value={withEntries ? entries : []}
@@ -529,6 +561,7 @@ describe("Declared inspector panels", () => {
               currentIncidentRole="editor"
               disabledTokens={new Set()}
               onContextualAction={vi.fn()}
+              rowValue={(fieldKey) => cells[fieldKey]}
               subject={{ ...subject, viewSchemaId }}
             >
               {(value) =>
@@ -543,9 +576,11 @@ describe("Declared inspector panels", () => {
         </WorkbookWorkbenchContext.Provider>,
       );
     };
+    const selected = { recordId: subject.recordId, label: subject.label };
     for (const entry of registered) {
       for (const viewSchemaId of entry.sourceViewSchemaIds) {
-        const view = panels(viewSchemaId, true);
+        const cells = eligibleCells(entry);
+        const view = panels(viewSchemaId, true, cells);
         const groups = [
           ...view.container.querySelectorAll<HTMLElement>(
             "[data-inspector-workflow-group]",
@@ -561,31 +596,52 @@ describe("Declared inspector panels", () => {
         expect(button.getAttribute("aria-describedby")).toBeTruthy();
         expect(
           within(last as HTMLElement).getByText(
-            "Opens Original sources for this record.",
+            entry.destination.kind === "incident_control"
+              ? "Opens Original sources for this record."
+              : workspaceOutcome,
           ),
         ).toBeTruthy();
-        // Details no longer carries the entry: it renders once, in Workflow.
+        // Details no longer carries an entry: each renders once, in Workflow.
+        const row = {
+          ...selected,
+          value: (fieldKey: string) => cells[fieldKey],
+        };
         expect(
           view.container.querySelectorAll("[data-record-context-entry]"),
-        ).toHaveLength(1);
-        expect(open).not.toHaveBeenCalled();
-        expect(handOff).not.toHaveBeenCalled();
-        fireEvent.click(button);
-        expect(handOff).toHaveBeenCalledTimes(1);
-        // The selected record anchors the origin the hand-off records.
-        // It also names the record and the destination for the announcement.
-        expect(handOff).toHaveBeenLastCalledWith(
-          expect.any(Function),
-          { recordId: subject.recordId, label: subject.label },
-          "Original sources",
+        ).toHaveLength(
+          entries.filter(
+            (candidate) =>
+              candidate.entry.sourceViewSchemaIds.includes(viewSchemaId) &&
+              candidate.eligibleFor(row),
+          ).length,
         );
-        expect(open).toHaveBeenLastCalledWith(subject.recordId, button);
+        expect(openControl).not.toHaveBeenCalled();
+        expect(openWorkspace).not.toHaveBeenCalled();
+        fireEvent.click(button);
+        if (entry.destination.kind === "incident_control") {
+          // The selected record anchors the origin the hand-off records.
+          expect(openControl).toHaveBeenCalledTimes(1);
+          expect(openControl).toHaveBeenLastCalledWith(
+            { record_id: subject.recordId },
+            selected,
+            button,
+          );
+          expect(openWorkspace).not.toHaveBeenCalled();
+        } else {
+          // The workspace receives exactly its entry target and the value.
+          expect(openWorkspace).toHaveBeenCalledTimes(1);
+          expect(openWorkspace).toHaveBeenLastCalledWith(
+            { entry_target: entry.destination.entryTarget, value: seedValue },
+            selected,
+          );
+          expect(openControl).not.toHaveBeenCalled();
+        }
         view.unmount();
-        handOff.mockClear();
-        open.mockClear();
+        openControl.mockClear();
+        openWorkspace.mockClear();
 
         // An ineligible entry is absent, not disabled: no row, label, or group.
-        const absent = panels(viewSchemaId, false);
+        const absent = panels(viewSchemaId, false, cells);
         expect(
           absent.container.querySelector(
             '[data-inspector-workflow-group="open_in"]',
@@ -593,6 +649,14 @@ describe("Declared inspector panels", () => {
         ).toBeNull();
         expect(screen.queryByText(entry.label)).toBeNull();
         absent.unmount();
+        if (entry.eligibility.kind === "field_in") {
+          const unlisted = panels(viewSchemaId, true, {
+            ...cells,
+            [entry.eligibility.fieldKey]: "unlisted_value",
+          });
+          expect(screen.queryByText(entry.label)).toBeNull();
+          unlisted.unmount();
+        }
       }
     }
     // Eligibility was evaluated from local availability alone.

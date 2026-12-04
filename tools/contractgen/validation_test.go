@@ -1357,18 +1357,11 @@ func TestComposeViewSchemasOmitsAnUnimplementedOptionalSurface(t *testing.T) {
 			t.Fatalf("%s offers a group that targets the omitted %s", path, findings)
 		}
 	}
-	fragments, err := loadProfileFragmentFacts(root)
+	closure, err := loadRecordContextClosure(root, facts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	importTargets, err := loadImportViewTargets(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := validateRecordContextEntryClosure(registry, recordContextClosure{
-		views: facts, routeFamilies: fragments.routeFamilies, workspaces: fragments.workspaces,
-		importTargets: importTargets,
-	}); err != nil {
+	if err := validateRecordContextEntryClosure(registry, closure); err != nil {
 		t.Fatalf("record-context entries must close without %s: %v", findings, err)
 	}
 

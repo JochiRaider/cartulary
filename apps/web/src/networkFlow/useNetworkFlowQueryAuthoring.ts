@@ -285,6 +285,27 @@ export function useNetworkFlowQueryAuthoring(options: {
       })),
     [update],
   );
+  /**
+   * Resets every working query to its defaults and applies the given
+   * accepted query as already applied: the seeded entry of NF-REQ-054g,
+   * whose one filter stays an ordinary removable draft predicate.
+   */
+  const seedAccepted = useCallback(
+    (query: NetworkFlowAcceptedQuery) => {
+      if (current.current.contextKey === null) return false;
+      update((s) => ({
+        ...initial(s.contextKey, s.navigation),
+        acceptedDraft: reconstructAcceptedQuery(query),
+        acceptedQuery: query,
+        appliedAccepted: query,
+        graphApplicationRevision: s.graphApplicationRevision + 1,
+        acceptedRevision: s.acceptedRevision + 1,
+        rejectedRevision: s.rejectedRevision + 1,
+      }));
+      return true;
+    },
+    [update],
+  );
   const sortAccepted = useCallback(
     (sort: NetworkFlowAcceptedQuery["sort"]) =>
       update((s) => ({
@@ -315,6 +336,7 @@ export function useNetworkFlowQueryAuthoring(options: {
     clearAccepted,
     clearRejected,
     purge,
+    seedAccepted,
     sortAccepted,
   };
 }

@@ -8,6 +8,15 @@ import type {
   WorkbookSessionNavigation,
   WorkbookSessionPin,
 } from "./WorkbookSessionNavigation";
+import type {
+  WorkbookWorkspaceSeed,
+  WorkbookWorkspaceSeedPort,
+} from "./WorkbookWorkspaceSeedHandOff";
+
+type ExtensionWorkspaceSheet = Extract<
+  WorkbookNavigationTarget["sheetRef"],
+  { kind: "extension_workspace" }
+>;
 
 export type WorkbookInspectValue = {
   readonly revision: number;
@@ -50,6 +59,22 @@ export type WorkbookNavigationActions = {
 };
 export type WorkbookWorkbench = WorkbookNavigationActions & {
   readonly navigationReady: boolean;
+  /**
+   * Open an extension workspace with a field-value seed held in memory for
+   * that workspace (Core 03 REQ-03-321). Sheet selection records the Return
+   * origin, anchored on the selected record, only when it is admitted; a
+   * failed or superseded navigation drops the seed.
+   */
+  readonly handOffToWorkspace: (
+    sheetRef: ExtensionWorkspaceSheet,
+    seed: WorkbookWorkspaceSeed,
+    selected: { readonly recordId: string; readonly label: string },
+    destinationLabel: string,
+  ) => void;
+  /** The seed hand-off as the given workspace's owner reads it. */
+  readonly workspaceSeeds: (
+    sheetRef: ExtensionWorkspaceSheet,
+  ) => WorkbookWorkspaceSeedPort;
   readonly inspectValue: WorkbookInspectValue | null;
   readonly requestInspectValue: () => boolean;
   readonly acknowledgeInspectValue: (revision: number) => void;

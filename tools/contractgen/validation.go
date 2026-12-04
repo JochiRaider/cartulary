@@ -94,6 +94,8 @@ func validateContractInput(familyDir, relativePath string, value any) error {
 		return validateViewSchemaDefinitionShape(value, relativePath)
 	case "indicators":
 		return validateIndicatorsContractInput(relativePath, value)
+	case "network-flow":
+		return validateNetworkFlowContractInput(relativePath, value)
 	case "view-inspector":
 		if relativePath != "index.json" {
 			return fmt.Errorf("unexpected view Inspector artifact %s", relativePath)
@@ -165,6 +167,9 @@ func validateContractFamily(root, familyDir string) error {
 	}
 	if familyDir == "indicators" {
 		return validateIndicatorsContractFamily(root)
+	}
+	if familyDir == "network-flow" {
+		return validateNetworkFlowContractFamily(root)
 	}
 	if familyDir == "view-inspector" {
 		registry, err := loadViewInspectorRegistry(root)

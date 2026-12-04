@@ -435,6 +435,55 @@ describe("workbench navigation admission", () => {
       id: timelineViewSchemaId,
     });
   });
+  it("hands a seed to a workspace that opens with one Return origin, and drops it with no origin when the workspace does not open", async () => {
+    const workspace = {
+      kind: "extension_workspace" as const,
+      extension_profile_id: "network_flow_activity",
+      workspace_key: "network_analysis",
+    };
+    const seed = {
+      entry_target: "network_flow.endpoint_ip",
+      value: "192.0.2.77",
+    };
+    const selected = { recordId, label: "Indicator 192.0.2.77" };
+    const f = fixture();
+    const { selectExtensionWorkspace } = f.options.host.commands;
+    const port = f.hook.result.current.workspaceSeeds(workspace);
+    // The fixture renders no extension workspace: the activation fails.
+    act(() =>
+      f.hook.result.current.handOffToWorkspace(
+        workspace,
+        seed,
+        selected,
+        "Network Analysis",
+      ),
+    );
+    await waitFor(() => expect(f.session.getSnapshot().outcome).toBe("failed"));
+    expect(port.pending()).toBeNull();
+    expect(f.session.getSnapshot().trail).toEqual([]);
+    expect(selectExtensionWorkspace).not.toHaveBeenCalled();
+
+    f.hook.rerender({ ...f.options, extensionAvailable: () => true });
+    act(() =>
+      f.hook.result.current.handOffToWorkspace(
+        workspace,
+        seed,
+        selected,
+        "Network Analysis",
+      ),
+    );
+    await waitFor(() => expect(f.session.getSnapshot().trail).toHaveLength(1));
+    expect(selectExtensionWorkspace).toHaveBeenCalledWith(workspace);
+    expect(f.session.getSnapshot().trail[0]).toMatchObject({
+      sheetRef: { kind: "view_schema", id: timelineViewSchemaId },
+      recordId,
+    });
+    // The seed waits in memory for the workspace, and in nothing the
+    // navigation session records.
+    expect(JSON.stringify(f.session.getSnapshot())).not.toContain(seed.value);
+    expect(port.take()).toEqual(seed);
+    expect(port.take()).toBeNull();
+  });
   it("anchors a Record-originated origin on the selected record and names only the filter that record seeds", async () => {
     // The fixture grid holds no active cell, as when Record was opened from a
     // row menu: the selected record is then the only anchor there is.

@@ -27,7 +27,10 @@ import {
   inspectorRecordReferenceFeature,
   WorkbookInspectorReferencedByRegion,
 } from "./WorkbookInspectorReferencedByRegion";
-import { useWorkbookRecordContextEntries } from "./WorkbookRecordContextEntries";
+import {
+  useWorkbookRecordContextEntries,
+  type WorkbookRecordContextRow,
+} from "./WorkbookRecordContextEntries";
 import { WorkbookRecordReferenceContext } from "./WorkbookRecordReferenceContext";
 
 export function WorkbookInspectorDeclaredPanelList({
@@ -38,7 +41,7 @@ export function WorkbookInspectorDeclaredPanelList({
   additionalDisabledReasons,
   panelRef,
   onContextualAction,
-  seedFieldValue,
+  rowValue,
   subject,
   creationAttachment,
   children,
@@ -58,8 +61,11 @@ export function WorkbookInspectorDeclaredPanelList({
   readonly onContextualAction: (
     capability: InspectorContextualCapability,
   ) => void;
-  /** Current text of one field of the selected row, for a field-seeded pivot. */
-  readonly seedFieldValue?: ((fieldKey: string) => string | null) | undefined;
+  /**
+   * The committed value of one field of the selected saved row's current
+   * view row. Field-seeded pivots and record-context entries read only this.
+   */
+  readonly rowValue?: ((fieldKey: string) => unknown) | undefined;
   readonly subject: WorkbookRecordSubject | null;
   readonly creationAttachment?:
     | { readonly id: string; readonly viewSchemaId: string }
@@ -69,8 +75,17 @@ export function WorkbookInspectorDeclaredPanelList({
   ) => ReactNode;
 }) {
   const workbench = useWorkbookWorkbench();
+  const recordContextRow: WorkbookRecordContextRow | null =
+    subject?.kind === "live"
+      ? {
+          recordId: subject.recordId,
+          label: subject.label,
+          value: (fieldKey) => rowValue?.(fieldKey),
+        }
+      : null;
   const recordContextEntries = useWorkbookRecordContextEntries(
     config.viewSchemaId,
+    recordContextRow,
   );
   const recordReferences = useContext(WorkbookRecordReferenceContext);
   // Referenced by reads only when expanded; its Inspect command expands it
@@ -96,7 +111,8 @@ export function WorkbookInspectorDeclaredPanelList({
     if (capability.source.kind === "selected_record_id")
       return subject.recordId;
     const fieldKey = capability.source.sourceFieldKey;
-    return fieldKey === undefined ? null : (seedFieldValue?.(fieldKey) ?? null);
+    const value = fieldKey === undefined ? undefined : rowValue?.(fieldKey);
+    return typeof value === "string" && value !== "" ? value : null;
   };
   const dispatch = (capability: InspectorContextualCapability) => {
     if (capability.kind !== "surface_pivot") {
@@ -187,14 +203,7 @@ export function WorkbookInspectorDeclaredPanelList({
                 entry: (typeof recordContextEntries)[number],
                 trigger: HTMLElement | null,
               ) => {
-                const open = () => entry.open(subject.recordId, trigger);
-                if (workbench)
-                  workbench.handOff(
-                    open,
-                    { recordId: subject.recordId, label: subject.label },
-                    entry.destinationLabel,
-                  );
-                else open();
+                if (recordContextRow) entry.activate(recordContextRow, trigger);
               },
             }
           : undefined;

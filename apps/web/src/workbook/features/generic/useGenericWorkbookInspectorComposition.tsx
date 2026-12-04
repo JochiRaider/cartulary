@@ -528,6 +528,7 @@ export function useGenericWorkbookInspectorComposition({
         creationAttachment: canCreateRows
           ? `${inspectorResetKey}:create`
           : undefined,
+        rowValue: (fieldKey) => subjectRow?.cells[fieldKey]?.value,
         config: inspectorConfig,
         currentIncidentRole,
         disabledTokens,

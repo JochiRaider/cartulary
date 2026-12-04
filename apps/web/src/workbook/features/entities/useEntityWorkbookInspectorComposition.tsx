@@ -750,7 +750,7 @@ function EntityInspectorPresentation({
   readonly details: EntityDetailsProps;
   readonly inspector: Omit<
     EntityInspectorProps,
-    "detailsContent" | "relationshipsContent" | "evidenceContent"
+    "detailsContent" | "relationshipsContent" | "evidenceContent" | "rowValue"
   >;
   readonly isOpen: boolean;
   readonly relationships: EntityRelationshipsProps;
@@ -765,6 +765,9 @@ function EntityInspectorPresentation({
   return (
     <EntityWorkbookInspector
       {...inspector}
+      rowValue={(fieldKey) =>
+        details.selectedEntity?.rawRow.cells[fieldKey]?.value
+      }
       attention={attention}
       detailsContent={<EntityDetails {...details} />}
       evidenceContent={

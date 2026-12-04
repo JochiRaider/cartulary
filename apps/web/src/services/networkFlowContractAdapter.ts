@@ -38,11 +38,15 @@ import {
   networkFlowPresentationRegistry,
   networkFlowQueryMetadata,
   networkFlowTimestampMetadata,
+  networkFlowWorkspaceEntryTargets,
   type PagingMeta,
   type RejectedRowDiagnostic,
   type RejectedRowsQueryContinuation,
   type RejectedRowsQueryRequest,
   type RejectedRowsQueryResult,
+  type RowsQueryContinuation,
+  type RowsQueryRequest,
+  type RowsQueryResult,
   type Sort,
   type SourceProfileListV3,
   type TableList,
@@ -88,6 +92,10 @@ export type NetworkFlowDiagnosticPageMetadata = RejectedRowsQueryResult["meta"];
 export type NetworkFlowRejectedRowsQueryContinuation =
   RejectedRowsQueryContinuation;
 export type NetworkFlowRejectedRowsQueryRequest = RejectedRowsQueryRequest;
+export type NetworkFlowRowsQueryContinuation = RowsQueryContinuation;
+export type NetworkFlowRowsQueryRequest = RowsQueryRequest;
+export type NetworkFlowRowsPageMetadata = RowsQueryResult["meta"];
+export type NetworkFlowNormalizedTableScope = RowsQueryResult["table_scope"];
 export type NetworkFlowSort = Sort;
 export type NetworkFlowTableScope = TableScope;
 export type NetworkFlowTableQueryContinuation = TableQueryContinuation;
@@ -109,7 +117,7 @@ export function networkFlowRouteError(code: string, status: number) {
   );
 }
 export const networkFlowPresentationMetadata = networkFlowPresentationRegistry;
-export { networkFlowQueryMetadata };
+export { networkFlowQueryMetadata, networkFlowWorkspaceEntryTargets };
 export const decodeNetworkFlowFilter = networkFlowDecoders.filter.decode;
 
 const supportedNetworkFlowContractMajors = new Set<number>([
@@ -207,6 +215,62 @@ export function decodeNetworkFlowTableQueryResult(
   )
     rejectNetworkFlowPage("/rows");
   return result;
+}
+
+/**
+ * A cross-table row page (`nf.rows.query`): every row belongs to the incident
+ * and to a table of the server-resolved scope, the echoed tables equal that
+ * scope, and an explicitly selected scope resolves to exactly the requested
+ * tables.
+ */
+export function decodeNetworkFlowRowsQueryResult(
+  value: unknown,
+  request?: RowsQueryRequest["table_scope"],
+  incidentId?: string,
+): RowsQueryResult {
+  const result = decodeOrThrow(networkFlowDecoders.rowsQueryResult, value);
+  validateNetworkFlowPage(result.rows, result.meta.paging);
+  const scopeTables = new Set(result.table_scope.table_ids);
+  if (
+    (request !== undefined &&
+      (result.table_scope.mode !== request.mode ||
+        (request.mode === "selected_tables" &&
+          !sameMembers(
+            request.selected_table_ids,
+            result.table_scope.table_ids,
+          )) ||
+        (request.mode === "active_table" &&
+          !sameMembers(
+            [request.active_table_id],
+            result.table_scope.table_ids,
+          )))) ||
+    scopeTables.size !== result.table_scope.table_ids.length ||
+    !sameMembers(result.meta.query.table_ids, result.table_scope.table_ids)
+  )
+    rejectNetworkFlowPage("/table_scope");
+  if (
+    result.rows.some(
+      (row) =>
+        !scopeTables.has(row.network_flow_table_id) ||
+        (incidentId !== undefined && row.incident_id !== incidentId),
+    ) ||
+    new Set(result.rows.map((row) => row.network_flow_row_id)).size !==
+      result.rows.length
+  )
+    rejectNetworkFlowPage("/rows");
+  return result;
+}
+
+function sameMembers(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  const members = new Set(left);
+  return (
+    members.size === left.length &&
+    left.length === right.length &&
+    right.every((member) => members.has(member))
+  );
 }
 
 export function decodeNetworkFlowRejectedRowsQueryResult(

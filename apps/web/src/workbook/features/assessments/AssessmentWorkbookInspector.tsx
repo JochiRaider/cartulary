@@ -47,7 +47,7 @@ export function AssessmentWorkbookInspector({
   relationshipsContent,
   related,
   relatedFeedback,
-  seedFieldValue,
+  rowValue,
   subject,
   workflowContent,
 }: {
@@ -77,7 +77,8 @@ export function AssessmentWorkbookInspector({
   };
   readonly relatedFeedback: WorkbookInspectorFeedback | null;
   /** Current text of one field of the selected assessment, for a field-seeded pivot. */
-  readonly seedFieldValue: (fieldKey: string) => string | null;
+  /** The committed value of one field of the selected assessment's row. */
+  readonly rowValue: (fieldKey: string) => unknown;
   readonly subject: WorkbookRecordSubject | null;
   readonly workflowContent: ReactNode;
 }) {
@@ -185,7 +186,7 @@ export function AssessmentWorkbookInspector({
       config={config}
       currentIncidentRole={currentIncidentRole}
       disabledTokens={disabledTokens}
-      seedFieldValue={seedFieldValue}
+      rowValue={rowValue}
       subject={subject}
       modelsByPanel={{
         details:

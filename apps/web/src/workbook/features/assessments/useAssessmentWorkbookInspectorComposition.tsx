@@ -207,10 +207,7 @@ export function useAssessmentWorkbookInspectorComposition({
         state: related.snapshot.workflow,
       }}
       relatedFeedback={relatedFeedback}
-      seedFieldValue={(fieldKey) => {
-        const value = selectedAssessment?.cells[fieldKey]?.value;
-        return typeof value === "string" && value !== "" ? value : null;
-      }}
+      rowValue={(fieldKey) => selectedAssessment?.cells[fieldKey]?.value}
       subject={subject}
       onClose={close}
       workflowContent={

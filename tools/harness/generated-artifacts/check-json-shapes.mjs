@@ -1393,21 +1393,28 @@ function validateNetworkFlowPresentationShape(file) {
   requireSchemaID(presentation, "cartulary.network_flow.presentation.v3", file);
   requireExact(presentation.profile_id, "network_flow_activity", `${file}.profile_id`);
   const grids = requireObjectArray(presentation.grid_schemas, `${file}.grid_schemas`);
-  requireExactArrayLength(grids, 3, `${file}.grid_schemas`);
+  requireExactArrayLength(grids, 4, `${file}.grid_schemas`);
   const expectedIDs = [
     "network_flow.accepted_rows.v1",
     "network_flow.rejected_rows.v1",
     "network_flow.graph_contributors.v1",
+    "network_flow.seeded_rows.v1",
   ];
+  // Contributor rows and seeded flow results reuse accepted-row columns
+  // (NF-REQ-054b, NF-REQ-054c).
+  const derivedColumnGrids = new Set([
+    "network_flow.graph_contributors.v1",
+    "network_flow.seeded_rows.v1",
+  ]);
   for (const [index, grid] of grids.entries()) {
     const label = `${file}.grid_schemas[${index + 1}]`;
-    const contributor = grid.grid_schema_id === "network_flow.graph_contributors.v1";
+    const derivedColumns = derivedColumnGrids.has(grid.grid_schema_id);
     const keys = new Set([
       "grid_schema_id",
       "resource_kind",
       "grouping",
       "server_order_only",
-      contributor ? "columns_from_grid_schema_id" : "columns",
+      derivedColumns ? "columns_from_grid_schema_id" : "columns",
     ]);
     assertObjectKeys(grid, keys, label);
     assertRequiredKeys(grid, keys, label);
@@ -1415,7 +1422,7 @@ function validateNetworkFlowPresentationShape(file) {
     requireString(grid.resource_kind, `${label}.resource_kind`);
     requireString(grid.grouping, `${label}.grouping`);
     requireBoolean(grid.server_order_only, `${label}.server_order_only`);
-    if (contributor) {
+    if (derivedColumns) {
       requireExact(
         grid.columns_from_grid_schema_id,
         "network_flow.accepted_rows.v1",

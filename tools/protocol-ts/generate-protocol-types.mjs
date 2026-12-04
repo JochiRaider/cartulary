@@ -1115,9 +1115,33 @@ const networkFlowPresentation = readJSON(
 const networkFlowMappingRegistry = readJSON(
   requireString(networkFlowConfig.mapping_registry_path, "network_flow.mapping_registry_path"),
 );
+// The workspace's typed entry targets (NF-REQ-054g): a build-time fact outside
+// the contract index. The browser receives each target's filter field and
+// operator, never the declaration document.
+const networkFlowEntryTargetDeclaration = readJSON(
+  "contracts/network-flow/workspace-entry-targets.v1.json",
+);
+if (
+  !Array.isArray(networkFlowEntryTargetDeclaration.entry_targets) ||
+  networkFlowEntryTargetDeclaration.entry_targets.length === 0
+) {
+  throw new Error("network-flow entry targets must be a non-empty array");
+}
+const networkFlowWorkspaceEntryTargets =
+  networkFlowEntryTargetDeclaration.entry_targets.map((target, index) => {
+    const label = `network-flow entry targets[${index}]`;
+    const { workspace_key, entry_target, field_key, op } = requireObject(target, label);
+    return {
+      workspaceKey: requireString(workspace_key, `${label}.workspace_key`),
+      entryTarget: requireString(entry_target, `${label}.entry_target`),
+      fieldKey: requireString(field_key, `${label}.field_key`),
+      op: requireString(op, `${label}.op`),
+    };
+  });
 for (const [label, artifact, schemaID] of [
   ["presentation", networkFlowPresentation, "cartulary.network_flow.presentation.v3"],
   ["mapping registry", networkFlowMappingRegistry, "cartulary.network_flow.mapping_registry.v3"],
+  ["entry targets", networkFlowEntryTargetDeclaration, "cartulary.network_flow.workspace_entry_targets.v1"],
 ]) {
   requireObject(artifact, `network-flow ${label}`);
   if (artifact.schema_id !== schemaID) {
@@ -1371,7 +1395,12 @@ writeFilesAtomically([
     content: generatedConstSource(
       "networkFlowPresentationRegistry",
       networkFlowPresentation,
-    ) + generatedConstSource("networkFlowQueryMetadata", networkFlowQueryMetadata),
+    ) +
+      generatedConstSource("networkFlowQueryMetadata", networkFlowQueryMetadata) +
+      generatedConstSource(
+        "networkFlowWorkspaceEntryTargets",
+        networkFlowWorkspaceEntryTargets,
+      ),
   },
   {
     path: path.join(generatedRoot, "network-flow-mapping-registry.ts"),

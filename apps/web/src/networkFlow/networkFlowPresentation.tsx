@@ -22,10 +22,12 @@ import {
 } from "./networkFlowClient";
 import { networkFlowObservationValue } from "./networkFlowObservation";
 
-export type NetworkFlowGridSchemaId =
-  | "network_flow.accepted_rows.v1"
-  | "network_flow.rejected_rows.v1"
-  | "network_flow.graph_contributors.v1";
+type NetworkFlowGridSchema =
+  (typeof networkFlowPresentationMetadata.grid_schemas)[number];
+export type NetworkFlowGridSchemaId = NetworkFlowGridSchema["grid_schema_id"];
+
+/** The structural gutter field of accepted-row grids (NF-REQ-054c). */
+export const networkFlowSourceRowFieldKey = "source_row_number";
 
 export type NetworkFlowPresentationColumn = {
   readonly copyable: boolean;
@@ -54,27 +56,51 @@ export function networkFlowGridSurface(
   };
 }
 
-export function networkFlowPresentationColumns(
+function networkFlowGridSchema(
   gridSchemaId: NetworkFlowGridSchemaId,
-): readonly NetworkFlowPresentationColumn[] {
+): NetworkFlowGridSchema {
   const schema = networkFlowPresentationMetadata.grid_schemas.find(
     (candidate) => candidate.grid_schema_id === gridSchemaId,
   );
   if (schema === undefined) {
     throw new Error(`Missing Network Flow presentation schema ${gridSchemaId}`);
   }
-  const columns =
-    "columns" in schema
-      ? schema.columns
-      : networkFlowPresentationMetadata.grid_schemas.find(
-          (candidate) =>
-            candidate.grid_schema_id === schema.columns_from_grid_schema_id,
-        )?.columns;
-  if (columns === undefined) {
+  return schema;
+}
+
+/** The schema whose columns a grid renders: its own, or the one it reuses. */
+function networkFlowColumnSourceSchema(
+  gridSchemaId: NetworkFlowGridSchemaId,
+): NetworkFlowGridSchema {
+  const schema = networkFlowGridSchema(gridSchemaId);
+  return "columns" in schema
+    ? schema
+    : networkFlowGridSchema(schema.columns_from_grid_schema_id);
+}
+
+export function networkFlowPresentationColumns(
+  gridSchemaId: NetworkFlowGridSchemaId,
+): readonly NetworkFlowPresentationColumn[] {
+  const source = networkFlowColumnSourceSchema(gridSchemaId);
+  if (!("columns" in source)) {
     throw new Error(`Missing Network Flow columns for ${gridSchemaId}`);
   }
-  return [...columns].sort(
+  return [...source.columns].sort(
     (left, right) => left.default_order - right.default_order,
+  );
+}
+
+/**
+ * Whether a grid shows each row's source row number as its structural gutter
+ * rather than as a column: every grid whose columns describe accepted Network
+ * Flow rows (NF-REQ-054c).
+ */
+export function networkFlowGridShowsSourceRowGutter(
+  gridSchemaId: NetworkFlowGridSchemaId,
+): boolean {
+  return (
+    networkFlowColumnSourceSchema(gridSchemaId).resource_kind ===
+    "network_flow_row"
   );
 }
 
@@ -83,10 +109,7 @@ export function compileNetworkFlowColumns<Row extends object>(options: {
     | "conversation_total"
     | "source_reported_flow_total"
     | undefined;
-  readonly gridSchemaId:
-    | "network_flow.accepted_rows.v1"
-    | "network_flow.rejected_rows.v1"
-    | "network_flow.graph_contributors.v1";
+  readonly gridSchemaId: NetworkFlowGridSchemaId;
   readonly orderedVisibleFieldKeys: readonly string[];
   readonly widths: Readonly<Record<string, number>>;
 }): readonly GridColumn<Row>[] {

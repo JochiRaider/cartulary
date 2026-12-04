@@ -52,30 +52,45 @@ func loadComposedViewSchemaFamily(root string) (composedViewSchemaFamily, error)
 	if err != nil {
 		return composedViewSchemaFamily{}, err
 	}
-	fragments, err := loadProfileFragmentFacts(root)
+	closure, err := loadRecordContextClosure(root, facts)
 	if err != nil {
 		return composedViewSchemaFamily{}, err
-	}
-	importTargets, err := loadImportViewTargets(root)
-	if err != nil {
-		return composedViewSchemaFamily{}, err
-	}
-	indicatorTypes, err := loadIndicatorTypeVocabulary(root)
-	if err != nil {
-		return composedViewSchemaFamily{}, err
-	}
-	closure := recordContextClosure{
-		views:           facts,
-		routeFamilies:   fragments.routeFamilies,
-		workspaces:      fragments.workspaces,
-		entryTargets:    map[string]map[string]map[string]struct{}{},
-		importTargets:   importTargets,
-		closedTokenSets: map[string][]string{indicatorTypes.FieldKey: indicatorTypes.IndicatorTypes},
 	}
 	if err := validateRecordContextEntryClosure(registry, closure); err != nil {
 		return composedViewSchemaFamily{}, err
 	}
 	return composedViewSchemaFamily{byPath: composed}, nil
+}
+
+// loadRecordContextClosure reads the facts outside the registry that Core 01
+// REQ-01-711 checks a record-context entry against: each profile's declared
+// route families and workspaces, the Import view targets, the owners' typed
+// entry-target declarations and the typed closed token sets.
+func loadRecordContextClosure(root string, facts map[string]inspectorViewFacts) (recordContextClosure, error) {
+	fragments, err := loadProfileFragmentFacts(root)
+	if err != nil {
+		return recordContextClosure{}, err
+	}
+	importTargets, err := loadImportViewTargets(root)
+	if err != nil {
+		return recordContextClosure{}, err
+	}
+	indicatorTypes, err := loadIndicatorTypeVocabulary(root)
+	if err != nil {
+		return recordContextClosure{}, err
+	}
+	networkFlowTargets, err := loadNetworkFlowEntryTargets(root)
+	if err != nil {
+		return recordContextClosure{}, err
+	}
+	return recordContextClosure{
+		views:           facts,
+		routeFamilies:   fragments.routeFamilies,
+		workspaces:      fragments.workspaces,
+		entryTargets:    networkFlowTargets.entryTargetsByWorkspace(),
+		importTargets:   importTargets,
+		closedTokenSets: map[string][]string{indicatorTypes.FieldKey: indicatorTypes.IndicatorTypes},
+	}, nil
 }
 
 // readViewSchemaDefinitions decodes the view-schema index and every authored

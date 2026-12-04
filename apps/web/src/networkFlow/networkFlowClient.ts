@@ -13,6 +13,9 @@ import type {
   NetworkFlowGraphResult,
   NetworkFlowIndicatorLinkResult,
   NetworkFlowRow,
+  NetworkFlowRowsPageMetadata,
+  NetworkFlowRowsQueryContinuation,
+  NetworkFlowRowsQueryRequest,
   NetworkFlowSavedGraph,
   NetworkFlowSavedGraphContributorQueryRequest,
   NetworkFlowSavedGraphContributorResult,
@@ -25,6 +28,7 @@ import {
   decodeNetworkFlowGraphResult,
   decodeNetworkFlowIndicatorLinkResult,
   decodeNetworkFlowRejectedRowsQueryResult,
+  decodeNetworkFlowRowsQueryResult,
   decodeNetworkFlowSavedGraphAccepted,
   decodeNetworkFlowSavedGraphContributorResult,
   decodeNetworkFlowSavedGraphGet,
@@ -247,6 +251,61 @@ export async function queryNetworkFlowTable(options: {
   );
   return {
     rows: response.rows,
+    paging: response.meta.paging,
+    metadata: response.meta.query,
+  };
+}
+
+/**
+ * One page of `nf.rows.query`: accepted rows across a table scope, in the
+ * server's order. The caller supplies the initial request or a continuation;
+ * `scope` is the initial request's table scope, which every page must match.
+ */
+export async function queryNetworkFlowRows(options: {
+  readonly availability: ExtensionAvailabilityController;
+  readonly apiBase?: string | undefined;
+  readonly incidentId: string;
+  readonly request:
+    | NetworkFlowRowsQueryRequest
+    | NetworkFlowRowsQueryContinuation;
+  readonly scope: NetworkFlowRowsQueryRequest["table_scope"];
+  readonly signal?: AbortSignal | undefined;
+  readonly authorizeDispatch?: () => void;
+}): Promise<{
+  readonly rows: NetworkFlowRow[];
+  readonly tableIds: readonly string[];
+  readonly paging: NetworkFlowRowsPageMetadata["paging"];
+  readonly metadata: NetworkFlowRowsPageMetadata["query"];
+}> {
+  const result = await fetchNetworkFlowJSON<unknown>(
+    options.availability,
+    apiPath(
+      options.apiBase,
+      `/api/v1/incidents/${options.incidentId}/network-flow/rows/query`,
+    ),
+    requestInit(
+      {
+        method: "POST",
+        body: JSON.stringify(options.request),
+      },
+      options.signal,
+    ),
+    () => {
+      options.signal?.throwIfAborted();
+      options.authorizeDispatch?.();
+    },
+  );
+  if (!result.ok) {
+    throw networkFlowReadError(result.status, result.payload);
+  }
+  const response = decodeNetworkFlowRowsQueryResult(
+    networkFlowResponseData(result.payload),
+    options.scope,
+    options.incidentId,
+  );
+  return {
+    rows: response.rows,
+    tableIds: response.table_scope.table_ids,
     paging: response.meta.paging,
     metadata: response.meta.query,
   };
@@ -737,6 +796,29 @@ export async function getNetworkFlowBindingSourceRowLimit(options: {
     networkFlowResponseData(result.payload),
   );
   return response.effective_limits["network_flow.max_binding_source_row_refs"];
+}
+
+/** The caller's effective `network_flow.max_selected_tables_per_query`. */
+export async function getNetworkFlowSelectedTableLimit(options: {
+  readonly availability: ExtensionAvailabilityController;
+  readonly apiBase?: string | undefined;
+  readonly incidentId: string;
+  readonly signal?: AbortSignal | undefined;
+}): Promise<number> {
+  const result = await fetchNetworkFlowJSON<unknown>(
+    options.availability,
+    apiPath(
+      options.apiBase,
+      `/api/v1/incidents/${options.incidentId}/network-flow/source-profiles`,
+    ),
+    requestInit({ method: "GET" }, options.signal),
+  );
+  if (!result.ok) {
+    throw networkFlowRequestError(result.status, result.payload);
+  }
+  return decodeNetworkFlowSourceProfileList(
+    networkFlowResponseData(result.payload),
+  ).effective_limits["network_flow.max_selected_tables_per_query"];
 }
 
 export async function getSavedGraphObservationLimit(options: {

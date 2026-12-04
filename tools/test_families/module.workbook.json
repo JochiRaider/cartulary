@@ -5645,6 +5645,44 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.record_and_commands_send_nothing_outside_the_app_da6bd11e6a",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.networkflow",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/record-egress.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_record_and_commands_egress"
+        ],
+        "titles": [
+          "Record and Commands send no request outside the application and render no third-party URL carrying a fixture value on any of the seventeen surfaces."
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.reference_admission_lifecycle",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",

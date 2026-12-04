@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_id": "cartulary.network_flow.workspace_entry_targets.v1",
+  "profile_id": "network_flow_activity",
+  "owner_id": "module.networkflow",
+  "note": "The typed declaration of the Network Analysis entry targets (NF-REQ-054g). Each item names the entry target a Core record-context entry may hand to the workspace and the Table 13-D filter field and operator the seed value applies. A build-time fact: not a wire schema, not listed in the contract index, and not a fact of the Extensions owner fragment.",
+  "entry_targets": [
+    {
+      "workspace_key": "network_analysis",
+      "entry_target": "network_flow.endpoint_ip",
+      "field_key": "network_flow.endpoint_ip",
+      "op": "eq"
+    }
+  ]
+}

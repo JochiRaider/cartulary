@@ -88,6 +88,7 @@ import {
   NetworkFlowImportSurface,
   NetworkFlowIndicatorLinkSurface,
   NetworkFlowTableSurface,
+  networkAnalysisEntryTargets,
   useNetworkFlowIndicatorLinkOwner,
   useNetworkFlowSavedGraphOwner,
   useNetworkFlowTableOwner,
@@ -805,6 +806,7 @@ function WorkbookShellContent({
         currentIncidentRole: authorization.currentIncidentRole,
         incidentId,
         onAuthorityUncertain: authorization.loadSessionRole,
+        entrySeed: workbench.workspaceSeeds(networkAnalysisRef),
       }}
       sheetRef={snapshot.startupSheetRef}
       surface={facadeProps}
@@ -816,23 +818,55 @@ function WorkbookShellContent({
   const recordContextEntries = eligibleRecordContextEntries({
     isRouteAvailable: (profileId, routeFamily) =>
       extensionLifecycle.controller.isRouteAvailable(profileId, routeFamily),
+    isWorkspaceRenderable: (extensionProfileId, workspaceKey) =>
+      extensionLifecycle.controller.isRenderable({
+        extensionProfileId,
+        workspaceKey,
+      }),
     currentIncidentRole: () => authorization.currentIncidentRole,
     incidentClosed: () => incidentIdentity?.status !== "active",
     destinations: {
-      committed_sources: sourcesAvailable
-        ? {
-            label: "Original import sources",
-            open: (recordId, trigger) => {
-              setInspectedSourceId(null);
-              setInspectedSourceRecordId(recordId);
-              incidentControls.accountIncidentControls.onSelectSection(
-                "committed-sources",
-                trigger,
-              );
-              return true;
-            },
-          }
-        : null,
+      controls: {
+        committed_sources: sourcesAvailable
+          ? {
+              label: "Original import sources",
+              // The control opens beside the surface, so the hand-off records
+              // the Return origin itself.
+              open: ({ record_id }, selected, trigger) =>
+                workbench.handOff(
+                  () => {
+                    setInspectedSourceId(null);
+                    setInspectedSourceRecordId(record_id);
+                    incidentControls.accountIncidentControls.onSelectSection(
+                      "committed-sources",
+                      trigger,
+                    );
+                    return true;
+                  },
+                  selected,
+                  "Original import sources",
+                ),
+            }
+          : null,
+      },
+      workspaces:
+        networkAnalysisRef.kind === "extension_workspace"
+          ? [
+              {
+                profileId: networkAnalysisRef.extension_profile_id,
+                workspaceKey: networkAnalysisRef.workspace_key,
+                label: "Network Analysis",
+                entryTargets: networkAnalysisEntryTargets,
+                open: (seed, selected) =>
+                  workbench.handOffToWorkspace(
+                    networkAnalysisRef,
+                    seed,
+                    selected,
+                    "Network Analysis",
+                  ),
+              },
+            ]
+          : [],
     },
   });
 

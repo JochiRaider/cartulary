@@ -45,6 +45,7 @@ export function EntityWorkbookInspector({
   related,
   relationshipsContent,
   subject,
+  rowValue,
   surfaceTitle,
   testId,
 }: {
@@ -78,6 +79,8 @@ export function EntityWorkbookInspector({
     ...WorkbookInspectorRegion[],
   ];
   readonly subject: WorkbookRecordSubject | null;
+  /** The committed value of one field of the selected entity's row. */
+  readonly rowValue: (fieldKey: string) => unknown;
   readonly surfaceTitle: string;
   readonly testId?: string | undefined;
 }) {
@@ -180,6 +183,7 @@ export function EntityWorkbookInspector({
       currentIncidentRole={currentIncidentRole}
       disabledTokens={disabledTokens}
       subject={subject}
+      rowValue={rowValue}
       modelsByPanel={{
         evidence:
           subject === null

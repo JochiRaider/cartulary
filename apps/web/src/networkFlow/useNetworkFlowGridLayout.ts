@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type NetworkFlowGridSchemaId,
   type NetworkFlowPresentationColumn,
+  networkFlowGridShowsSourceRowGutter,
   networkFlowPresentationColumns,
+  networkFlowSourceRowFieldKey,
 } from "./networkFlowPresentation";
 
 const sessionLayouts = new Map<string, NetworkFlowGridLayout>();
@@ -155,14 +157,12 @@ function defaultLayout(
 function configurableColumns(
   gridSchemaId: LayoutGridSchemaId,
 ): readonly NetworkFlowPresentationColumn[] {
+  // The source row number of an accepted-row grid is its structural gutter.
+  const gutter = networkFlowGridShowsSourceRowGutter(gridSchemaId);
   return networkFlowPresentationColumns(gridSchemaId).filter(
     (column) =>
       !column.inspector_only &&
-      !(
-        (gridSchemaId === "network_flow.accepted_rows.v1" ||
-          gridSchemaId === "network_flow.graph_contributors.v1") &&
-        column.field_key === "source_row_number"
-      ),
+      !(gutter && column.field_key === networkFlowSourceRowFieldKey),
   );
 }
 

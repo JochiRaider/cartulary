@@ -238,6 +238,8 @@
         "apps/web/src/networkFlow/explorationContinuity.test.tsx",
         "apps/web/src/networkFlow/explorationFocus.test.tsx",
         "apps/web/src/networkFlow/explorationTestFixtures.ts",
+        "apps/web/src/networkFlow/networkAnalysisEntrySeed.ts",
+        "apps/web/src/networkFlow/networkAnalysisSeededQuery.ts",
         "apps/web/src/networkFlow/networkFlowAliasFixture.node.test.ts",
         "apps/web/src/networkFlow/networkFlowBoundaryPolicy.node.test.ts",
         "apps/web/src/networkFlow/networkFlowClient.test.ts",
@@ -297,6 +299,7 @@
         "apps/web/src/networkFlow/useNetworkFlowRowsController.ts",
         "apps/web/src/networkFlow/useNetworkFlowSavedGraphController.ts",
         "apps/web/src/networkFlow/useNetworkFlowSavedGraphOwner.ts",
+        "apps/web/src/networkFlow/useNetworkFlowSeededRowsController.ts",
         "apps/web/src/networkFlow/useNetworkFlowTableController.ts",
         "apps/web/src/networkFlow/useNetworkFlowTableOwner.ts"
       ]
@@ -1028,6 +1031,7 @@
         "apps/web/src/workbook/navigation/WorkbookWorkPanel.test.tsx",
         "apps/web/src/workbook/navigation/WorkbookWorkPanel.tsx",
         "apps/web/src/workbook/navigation/WorkbookWorkbenchContext.tsx",
+        "apps/web/src/workbook/navigation/WorkbookWorkspaceSeedHandOff.ts",
         "apps/web/src/workbook/navigation/useWorkPinRemovalFocus.ts",
         "apps/web/src/workbook/navigation/useWorkbookWorkbench.test.tsx",
         "apps/web/src/workbook/navigation/useWorkbookWorkbench.ts",

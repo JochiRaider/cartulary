@@ -2144,6 +2144,34 @@
       },
       "minimum_incident_role": "editor",
       "closed_incident": "available"
+    },
+    {
+      "profile_id": "network_flow_activity",
+      "entry_key": "flows_for_ip_indicator",
+      "route_family": "/api/v1/incidents/{incident_id}/network-flow",
+      "source_view_schema_ids": [
+        "cartulary.view.indicators.v1"
+      ],
+      "label": "Open in Network Analysis",
+      "seed": {
+        "kind": "selected_field_value",
+        "field_key": "indicator.normalized_value"
+      },
+      "eligibility": {
+        "kind": "field_in",
+        "field_key": "indicator.indicator_type",
+        "values": [
+          "ipv4_addr",
+          "ipv6_addr"
+        ]
+      },
+      "destination": {
+        "kind": "extension_workspace",
+        "workspace_key": "network_analysis",
+        "entry_target": "network_flow.endpoint_ip"
+      },
+      "minimum_incident_role": "viewer",
+      "closed_incident": "unavailable"
     }
   ]
 }

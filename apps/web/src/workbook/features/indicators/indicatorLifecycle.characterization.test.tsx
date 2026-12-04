@@ -31,6 +31,7 @@ function fixture(
       }}
       surfaceTitle="Indicators"
       detailsContent={null}
+      rowValue={() => undefined}
       evidenceContent={[
         savedInspectorRegion("evidence", {
           kind: "empty",
