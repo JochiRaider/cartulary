@@ -8,7 +8,7 @@ import {
 import type { SheetRef } from "../../shared/sheetRef";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import type {
-  NetworkAnalysisEntrySeedPort,
+  NetworkAnalysisSeedOfferPort,
   NetworkFlowImportController,
   NetworkFlowIndicatorLinkController,
   NetworkFlowTableController,
@@ -33,7 +33,7 @@ type ExtensionWorkspaceRendererProps = {
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly incidentId: string;
   readonly onAuthorityUncertain: (() => void) | undefined;
-  readonly entrySeed: NetworkAnalysisEntrySeedPort;
+  readonly entrySeed: NetworkAnalysisSeedOfferPort;
 };
 
 function extensionWorkspaceRegistryKey(

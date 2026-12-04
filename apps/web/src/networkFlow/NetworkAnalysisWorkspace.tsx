@@ -44,15 +44,15 @@ import {
 } from "./NetworkFlowSemanticGrid";
 import type { NetworkFlowTableController } from "./NetworkFlowTableController";
 import { TableLifecycleControls } from "./NetworkFlowTableLifecycle";
-import type {
-  NetworkAnalysisEntrySeed,
-  NetworkAnalysisEntrySeedPort,
-} from "./networkAnalysisEntrySeed";
 import {
-  admitNetworkAnalysisEntrySeed,
+  admitNetworkAnalysisSeedOffer,
   type NetworkAnalysisSeed,
   seededScopeLabel,
 } from "./networkAnalysisSeededQuery";
+import type {
+  NetworkAnalysisSeedOffer,
+  NetworkAnalysisSeedOfferPort,
+} from "./networkAnalysisSeedOffer";
 import type {
   NetworkFlowDiagnostic,
   NetworkFlowRow,
@@ -114,12 +114,12 @@ export type NetworkAnalysisWorkspaceProps = {
   readonly incidentId: string;
   readonly onIncidentAccessLost?: (() => void) | undefined;
   /** The shell's in-memory seed hand-off for this workspace (NF-REQ-054g). */
-  readonly entrySeed?: NetworkAnalysisEntrySeedPort | undefined;
+  readonly entrySeed?: NetworkAnalysisSeedOfferPort | undefined;
 };
 
 const activeTableScopeLabel = networkAnalysisSheetRef();
 const subscribeToNoSeed = () => () => undefined;
-const noPendingSeed = (): NetworkAnalysisEntrySeed | null => null;
+const noPendingSeed = (): NetworkAnalysisSeedOffer | null => null;
 
 function NetworkAnalysisWorkspaceContent({
   tableController: tableOperation,
@@ -209,7 +209,7 @@ function NetworkAnalysisWorkspaceContent({
     const taken = entrySeed.take();
     if (taken === null) return;
     // One seed per navigation; it replaces any earlier one.
-    const admitted = admitNetworkAnalysisEntrySeed(taken);
+    const admitted = admitNetworkAnalysisSeedOffer(taken);
     setSeed(null);
     setArrivingSeed(admitted);
     setSeedRejected(admitted === null);

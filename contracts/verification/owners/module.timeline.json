@@ -183,7 +183,25 @@
       "public_target": "browser-e2e"
     },
     {
+      "verification_id": "module.timeline.verification.ac627_blank_row_create_record_open_referenced_by_expanded",
+      "behavior_class": "product",
+      "profile": "base",
+      "evidence_kinds": [
+        "playwright"
+      ],
+      "public_target": "browser-e2e"
+    },
+    {
       "verification_id": "module.timeline.verification.ac627_typing_ack_record_open",
+      "behavior_class": "product",
+      "profile": "base",
+      "evidence_kinds": [
+        "playwright"
+      ],
+      "public_target": "browser-e2e"
+    },
+    {
+      "verification_id": "module.timeline.verification.ac627_typing_ack_record_open_referenced_by_expanded",
       "behavior_class": "product",
       "profile": "base",
       "evidence_kinds": [

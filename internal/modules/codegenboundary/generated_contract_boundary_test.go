@@ -32,6 +32,7 @@ var generatedContractConsumers = map[string][]string{
 	"artifacts":       {"internal/modules/artifacts", "internal/modules/artifacts/internal/sourcecatalog"},
 	"tasksdecisions":  {"internal/modules/tasksdecisions", "internal/modules/tasksdecisions/internal/sourcecatalog"},
 	"entities":        {"internal/platform/fieldnorm"},
+	"evidence":        {"internal/modules/evidence"},
 	"reference-packs": {"internal/modules/reference_data", "internal/modules/reference_data/internal/packformat"},
 	"jobs":            {"internal/app/jobassembly"},
 	"indicators":      {"internal/modules/indicators/internal/vocabulary"},

@@ -680,6 +680,12 @@
       "kind": "sparse",
       "reason": "Existing one-row sparse inspector reading and geometry specimen, including its editing, history, and error observations."
     },
+    "workbook-inspector-coordination-subgroup-narrow": {
+      "capture_id": "visual.capture.47a45ca91ff1091929fe",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-coordination-subgroup-narrow-linux.png",
+      "kind": "sparse",
+      "reason": "Two-record sparse fixture: one Timeline row that one Task Request cites, for the Referenced by region and the Coordination sub-group of Record."
+    },
     "workbook-inspector-destructive-confirmation": {
       "capture_id": "visual.capture.74aa5d8a58ebde6f8d43",
       "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-destructive-confirmation-linux.png",
@@ -709,6 +715,18 @@
       "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-public-error-linux.png",
       "kind": "sparse",
       "reason": "Existing one-row sparse inspector reading and geometry specimen, including its editing, history, and error observations."
+    },
+    "workbook-inspector-referenced-by-collapsed": {
+      "capture_id": "visual.capture.d11b3b712790b5d78c8b",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-collapsed-linux.png",
+      "kind": "sparse",
+      "reason": "Two-record sparse fixture: one Timeline row that one Task Request cites, for the Referenced by region and the Coordination sub-group of Record."
+    },
+    "workbook-inspector-referenced-by-expanded": {
+      "capture_id": "visual.capture.d1002b567c08f8ecc349",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-expanded-linux.png",
+      "kind": "sparse",
+      "reason": "Two-record sparse fixture: one Timeline row that one Task Request cites, for the Referenced by region and the Coordination sub-group of Record."
     },
     "workbook-inspector-relationships": {
       "capture_id": "visual.capture.3b9320b5d83ee6980845",

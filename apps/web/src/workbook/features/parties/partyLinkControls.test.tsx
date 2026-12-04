@@ -1,4 +1,7 @@
-import { requireViewContract } from "@cartulary/view-contracts";
+import {
+  listViewContracts,
+  requireViewContract,
+} from "@cartulary/view-contracts";
 import {
   act,
   cleanup,
@@ -16,6 +19,7 @@ import {
   partyChanges,
   partyPairs,
   partyState,
+  partyViewId,
   supportedPartyPairs,
 } from "./partyLinkModel";
 import { usePartyCandidates } from "./usePartyCandidates";
@@ -25,6 +29,24 @@ const reader: PartyLinkReadPort = {
   page: async () => ({ rows: [], hasMore: false, nextCursor: null }),
   source: vi.fn(),
 };
+// Core 04 AC-623: the party-pair keys are emitted for their own pairs on
+// Evidence and Task Requests, and Parties emits none.
+it("Parties emits no party-pair key, and each surface emits exactly the keys of its own pairs", () => {
+  const pairKeys = new Set<string>(partyPairs.map((pair) => pair.binding));
+  for (const contract of listViewContracts()) {
+    const emitted = contract.inspectorConfig.featureGroups
+      .map((group) => group.featureGroupKey)
+      .filter((key) => pairKeys.has(key))
+      .sort();
+    const own = partyPairs
+      .filter((pair) => pair.viewSchemaId === contract.viewSchemaId)
+      .map((pair) => pair.binding as string)
+      .sort();
+    expect(emitted, contract.viewSchemaId).toEqual(own);
+  }
+  expect(supportedPartyPairs(requireViewContract(partyViewId))).toEqual([]);
+});
+
 it("Party controls preserve all pair states and submit only the selected independent clear", async () => {
   for (const pair of partyPairs) {
     expect(

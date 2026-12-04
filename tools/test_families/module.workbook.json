@@ -10959,6 +10959,46 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.visual.capture_referenced_by_collapsed_and_expanded_and_ec00c7e563",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.tasksdecisions",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-inspector.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_referenced_by_and_coordination_subgroup"
+        ],
+        "titles": [
+          "Capture the Referenced by region collapsed and expanded, and the Coordination sub-group at 320 CSS pixels."
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.visual.capture_save_state_pending_replay_transaction_re_70f3e80a67",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.visual",

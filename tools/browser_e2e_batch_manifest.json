@@ -208,7 +208,8 @@
       "name": "partition-0fa3a809932d3e38d4a6cda4c5ddcf6d66495a0f97805c7104f13528e47baa0f",
       "browser_session_group": "partition-0fa3a809932d3e38d4a6cda4c5ddcf6d66495a0f97805c7104f13528e47baa0f",
       "selected_row_ids": [
-        "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6"
+        "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6",
+        "module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6"
       ],
       "specs": [
         "apps/web/e2e/network-analysis.visual.spec.ts"
@@ -285,6 +286,7 @@
         "module.workbook.visual.capture_anchored_evidence_metadata_party_selecti_8613833fa4",
         "module.workbook.visual.capture_default_timeline_workbook_shell_with_vie_c06bbcbee0",
         "module.workbook.visual.capture_inspector_details_relationships_evidence_a56cae74ea",
+        "module.workbook.visual.capture_referenced_by_collapsed_and_expanded_and_ec00c7e563",
         "module.workbook.visual.capture_save_state_pending_replay_transaction_re_70f3e80a67",
         "module.workbook.visual.capture_task_requests_or_decisions_parties_link_558c8596cc",
         "module.workbook.visual.contextual_task_decision_creation",
@@ -1326,6 +1328,36 @@
       ]
     },
     {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
+      "name": "partition-50e9600d9ff09e888b55778930d75bb9a16fb0f28bb959370e9453543b28c89e",
+      "browser_session_group": "partition-50e9600d9ff09e888b55778930d75bb9a16fb0f28bb959370e9453543b28c89e",
+      "selected_row_ids": [
+        "module.timeline.measurement.typing_acknowledgment_with_record_open_and_refer_4072212536"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/timeline-grid.spec.ts"
+      ]
+    },
+    {
       "target": "browser-e2e-webserver-backed",
       "kind": "duration_balanced_specs",
       "execution_stage": "webserver-backed",
@@ -1945,6 +1977,36 @@
       ],
       "specs": [
         "apps/web/e2e/measurement/network-flow-grid.spec.ts"
+      ]
+    },
+    {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
+      "name": "partition-cbb9a37f8d4abb6137c348b77bf133c61bc3f6a142230c03afaf6391433326a3",
+      "browser_session_group": "partition-cbb9a37f8d4abb6137c348b77bf133c61bc3f6a142230c03afaf6391433326a3",
+      "selected_row_ids": [
+        "module.timeline.measurement.blank_row_creation_with_record_open_and_referenc_bb45be621e"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/timeline-grid.spec.ts"
       ]
     },
     {
@@ -2899,6 +2961,12 @@
           ]
         },
         {
+          "partition": "partition-50e9600d9ff09e888b55778930d75bb9a16fb0f28bb959370e9453543b28c89e",
+          "selected_row_ids": [
+            "module.timeline.measurement.typing_acknowledgment_with_record_open_and_refer_4072212536"
+          ]
+        },
+        {
           "partition": "partition-6cee4166823ebc56c89af970542ad035b77086c6fec3a5460e591a1a1a4a2c99",
           "selected_row_ids": [
             "module.evidence.measurement.verification_progress"
@@ -2992,6 +3060,12 @@
           "partition": "partition-c68eb1eb4cea9d9feeedda56a3e6383a26520216948349c9c981f67090ba86fe",
           "selected_row_ids": [
             "module.networkflow.measurement.saved_graph_dom_ceiling"
+          ]
+        },
+        {
+          "partition": "partition-cbb9a37f8d4abb6137c348b77bf133c61bc3f6a142230c03afaf6391433326a3",
+          "selected_row_ids": [
+            "module.timeline.measurement.blank_row_creation_with_record_open_and_referenc_bb45be621e"
           ]
         },
         {
@@ -3129,7 +3203,8 @@
         {
           "partition": "partition-0fa3a809932d3e38d4a6cda4c5ddcf6d66495a0f97805c7104f13528e47baa0f",
           "selected_row_ids": [
-            "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6"
+            "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6",
+            "module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6"
           ]
         },
         {
@@ -3153,6 +3228,7 @@
             "module.workbook.visual.capture_anchored_evidence_metadata_party_selecti_8613833fa4",
             "module.workbook.visual.capture_default_timeline_workbook_shell_with_vie_c06bbcbee0",
             "module.workbook.visual.capture_inspector_details_relationships_evidence_a56cae74ea",
+            "module.workbook.visual.capture_referenced_by_collapsed_and_expanded_and_ec00c7e563",
             "module.workbook.visual.capture_save_state_pending_replay_transaction_re_70f3e80a67",
             "module.workbook.visual.capture_task_requests_or_decisions_parties_link_558c8596cc",
             "module.workbook.visual.contextual_task_decision_creation",

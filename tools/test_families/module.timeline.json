@@ -5949,6 +5949,45 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.timeline.measurement.blank_row_creation_with_record_open_and_referenc_bb45be621e",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.measurement",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.timeline.verification.ac627_blank_row_create_record_open_referenced_by_expanded"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/measurement/timeline-grid.spec.ts",
+        "project_id": "chromium",
+        "stage": "measurement",
+        "scenario_ids": [
+          "scenario_ac627_blank_referenced_by_expanded"
+        ],
+        "titles": [
+          "measures paint-qualified Timeline blank-row creation with Record open and Referenced by expanded within AC-627"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "measurement",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.timeline.measurement.committed_timeline_summary_typing_acknowledgment_b615aabfe6",
       "owner_id": "module.timeline",
       "family_id": "module.timeline.measurement",
@@ -6169,6 +6208,45 @@
       "status": "active",
       "fixture_capability": "browser_stack",
       "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "measurement",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.timeline.measurement.typing_acknowledgment_with_record_open_and_refer_4072212536",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.measurement",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.application",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.timeline.verification.ac627_typing_ack_record_open_referenced_by_expanded"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/measurement/timeline-grid.spec.ts",
+        "project_id": "chromium",
+        "stage": "measurement",
+        "scenario_ids": [
+          "scenario_ac627_typing_referenced_by_expanded"
+        ],
+        "titles": [
+          "measures paint-qualified committed Timeline summary typing acknowledgment with Record open and Referenced by expanded within AC-627"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "fixture_profile_id": "timeline_large_grid_import_snapshot_v1",
       "aggregate_placement": "explicit_only",
       "service_dependencies": [
         "object_store",

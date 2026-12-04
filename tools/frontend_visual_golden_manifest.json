@@ -723,6 +723,10 @@
       "sha256": "1aecb03f95f88768d11728f293528b510413acc36c330e1744ab4351ddb378e6"
     },
     {
+      "path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png",
+      "sha256": "d5a8c36be36cd33694e59d77b0b020831d318963ec395f8a2ad3c8d09c941d97"
+    },
+    {
       "path": "apps/web/e2e/visual-goldens/ordinary-closed-retained-narrow-linux.png",
       "sha256": "3025d03eebe3d6bc2d437d8b00d64ebff5a8a72a7ef4b6300dcc4888b31aacc9"
     },
@@ -887,6 +891,10 @@
       "sha256": "481e18ea7790df4b8fa512c6de0f915bff8f3c942a120d417afb5ea5fe86d8c9"
     },
     {
+      "path": "apps/web/e2e/visual-goldens/workbook-inspector-coordination-subgroup-narrow-linux.png",
+      "sha256": "c3418fae10d18d2c661ec3823d92afa1846d6d3e29ebe19d63d9b91254c9eb52"
+    },
+    {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-destructive-confirmation-linux.png",
       "sha256": "4e7c5594667e5878e322d01c2fafade0d93f2b3ba0bca5451e5ac4547a0814b8"
     },
@@ -905,6 +913,14 @@
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-public-error-linux.png",
       "sha256": "871c61e24cc4c1c65b2b7ce5a9629b986fc5d51d50e521f282640102a6e4d12d"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-collapsed-linux.png",
+      "sha256": "df21cc515d7c330bbf86b743e923c6883487ecec7cf3bb024ce8981240e68f27"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-expanded-linux.png",
+      "sha256": "3f319e994c6b7e65098748815275dbe6f15db79ee11b7187131607a8a8fcc05f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-relationships-linux.png",

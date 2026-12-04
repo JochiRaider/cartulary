@@ -5136,6 +5136,47 @@
       ],
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.indicators",
+        "web.design",
+        "web.networkflow",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/network-analysis.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_network_analysis_seeded_arrival"
+        ],
+        "titles": [
+          "Capture the seeded Network Analysis arrival from an IPv4 Indicator at the deterministic desktop viewport."
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
     }
   ]
 }

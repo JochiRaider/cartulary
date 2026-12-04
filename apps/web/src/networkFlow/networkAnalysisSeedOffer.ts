@@ -6,7 +6,7 @@ import { networkFlowWorkspaceEntryTargets } from "../services/networkFlowContrac
  * REQ-01-711 and NF-REQ-054g: exactly an entry target and a value. The
  * workspace treats both as untrusted input.
  */
-export type NetworkAnalysisEntrySeed = {
+export type NetworkAnalysisSeedOffer = {
   readonly entry_target: string;
   readonly value: string;
 };
@@ -17,14 +17,14 @@ export type NetworkAnalysisEntrySeed = {
  * null; `subscribe` reports any change to the pending seed. The seed lives in
  * memory only.
  */
-export type NetworkAnalysisEntrySeedPort = {
-  readonly pending: () => NetworkAnalysisEntrySeed | null;
-  readonly take: () => NetworkAnalysisEntrySeed | null;
+export type NetworkAnalysisSeedOfferPort = {
+  readonly pending: () => NetworkAnalysisSeedOffer | null;
+  readonly take: () => NetworkAnalysisSeedOffer | null;
   readonly subscribe: (listener: () => void) => () => void;
 };
 
 /** One entry target the workspace implements, with its row's outcome. */
-export type NetworkAnalysisEntryTarget = {
+export type NetworkAnalysisSeedTarget = {
   readonly entryTarget: string;
   /** The Table 13-D filter field and operator the seed value applies. */
   readonly fieldKey: string;
@@ -42,9 +42,9 @@ const outcomeDescriptions: Readonly<Record<string, string>> = {
  * implements. A declared target without an outcome description is not
  * implemented, so an entry naming it is omitted.
  */
-export const networkAnalysisEntryTargets: ReadonlyMap<
+export const networkAnalysisSeedTargets: ReadonlyMap<
   string,
-  NetworkAnalysisEntryTarget
+  NetworkAnalysisSeedTarget
 > = new Map(
   networkFlowWorkspaceEntryTargets.flatMap((target) => {
     const outcome = outcomeDescriptions[target.entryTarget];

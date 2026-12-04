@@ -102,10 +102,19 @@ export function loadPerformanceContracts({ performancePath, recordOpenPath, poli
       `${recordOpenPath} does not match the interactive policy or the shared large-grid owner`,
     );
   }
-  // Each Record-open predicate keeps the marks and threshold of its base.
+  // Each Record-open predicate keeps the marks and threshold of its base, in
+  // one of two start states: Record open, and Record open with the
+  // Referenced by region expanded (Core 04 AC-632).
+  const recordOpenVariants = ["record_open", "record_open_referenced_by_expanded"];
+  const recordOpenIDs = recordOpen.value.predicates.map((predicate) => predicate.predicate_id);
+  if (new Set(recordOpenIDs).size !== recordOpenIDs.length) {
+    throw new Error(`${recordOpenPath}.predicates contains duplicate IDs`);
+  }
   for (const predicate of recordOpen.value.predicates) {
-    const base = performance.value.predicates.find(
-      (candidate) => `${candidate.predicate_id.slice(0, -3)}.record_open.v1` === predicate.predicate_id,
+    const base = performance.value.predicates.find((candidate) =>
+      recordOpenVariants.some(
+        (variant) => `${candidate.predicate_id.slice(0, -3)}.${variant}.v1` === predicate.predicate_id,
+      ),
     );
     if (
       base === undefined ||

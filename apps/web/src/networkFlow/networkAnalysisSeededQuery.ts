@@ -6,9 +6,9 @@ import type {
   NetworkFlowTable,
 } from "../services/networkFlowContractAdapter";
 import {
-  type NetworkAnalysisEntrySeed,
-  networkAnalysisEntryTargets,
-} from "./networkAnalysisEntrySeed";
+  type NetworkAnalysisSeedOffer,
+  networkAnalysisSeedTargets,
+} from "./networkAnalysisSeedOffer";
 import {
   compilePredicate,
   type NetworkFlowAcceptedQuery,
@@ -41,12 +41,12 @@ export type NetworkAnalysisSeededScope = {
  * satisfies that target's filter contract (Table 13-E), unchanged; returns
  * null for anything else. A rejected seed never reaches a request.
  */
-export function admitNetworkAnalysisEntrySeed(
-  seed: NetworkAnalysisEntrySeed,
+export function admitNetworkAnalysisSeedOffer(
+  seed: NetworkAnalysisSeedOffer,
 ): NetworkAnalysisSeed | null {
   if (typeof seed.entry_target !== "string" || typeof seed.value !== "string")
     return null;
-  const target = networkAnalysisEntryTargets.get(seed.entry_target);
+  const target = networkAnalysisSeedTargets.get(seed.entry_target);
   const field = target ? queryField(target.fieldKey)?.field_key : undefined;
   const op = target ? queryOperator(target.op) : null;
   if (field === undefined || op === null) return null;

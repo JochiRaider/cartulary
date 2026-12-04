@@ -335,8 +335,16 @@
           "predicate_id": "perf.timeline_blank_row_create.record_open.v1"
         },
         {
+          "verification_id": "module.timeline.verification.ac627_blank_row_create_record_open_referenced_by_expanded",
+          "predicate_id": "perf.timeline_blank_row_create.record_open_referenced_by_expanded.v1"
+        },
+        {
           "verification_id": "module.timeline.verification.ac627_typing_ack_record_open",
           "predicate_id": "perf.typing_ack.record_open.v1"
+        },
+        {
+          "verification_id": "module.timeline.verification.ac627_typing_ack_record_open_referenced_by_expanded",
+          "predicate_id": "perf.typing_ack.record_open_referenced_by_expanded.v1"
         }
       ],
       "source_contract_refs": [

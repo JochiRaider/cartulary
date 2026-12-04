@@ -1,16 +1,25 @@
 import { Buffer } from "node:buffer";
-import { networkAnalysisTestId } from "@cartulary/ui-contracts";
+import {
+  gridShellTestId,
+  networkAnalysisTestId,
+} from "@cartulary/ui-contracts";
+import { indicatorsViewSchemaId } from "@cartulary/view-contracts";
 import { expect } from "./fixtures";
 import {
+  importNetworkFlowCSV,
   type NetworkFlowFixtureFields,
   networkFlowFixtureSetup,
   openClaimedNetworkAnalysis,
 } from "./support/extensions/network_flow_activity/workspace";
+import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
+import { uniqueTxn } from "./support/runtime/fixtureIdentity";
 import {
   assertViewportVisualRegression,
   assertVisualRegression,
 } from "./support/visual/capture";
 import { test as base } from "./support/visual/fixtures";
+import { createViewRow } from "./support/workbook/query";
+import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
 
 const test = base.extend<NetworkFlowFixtureFields>(networkFlowFixtureSetup);
 
@@ -148,5 +157,102 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
   await assertViewportVisualRegression(
     page,
     "network-flow-analysis-delete-dialog",
+  );
+});
+
+// Network Flow NF-REQ-054g: the seeded arrival from Open in Network Analysis
+// on an IPv4 Indicator, with one endpoint filter over every active table.
+// Seeded rows are grouped in table-identifier order, and browser runs cannot
+// fix table identifiers, so every match is in one table: two groups would
+// swap places between runs.
+test("Capture the seeded Network Analysis arrival from an IPv4 Indicator at the deterministic desktop viewport.", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const seed = "198.51.100.7";
+  const incidentId = await openClaimedNetworkAnalysis(
+    page,
+    "NETWORKFLOWSEEDVISUAL",
+  );
+  const header =
+    "Start Time,End Time,Source IP,Destination IP,Source Port,Destination Port,Protocol,Bytes,Packets";
+  const tables = [
+    [
+      "visual-seeded-first",
+      [seed, "203.0.113.10"],
+      ["192.0.2.10", "192.0.2.11"],
+      ["192.0.2.14", seed],
+    ],
+    [
+      "visual-seeded-second",
+      ["192.0.2.12", "192.0.2.13"],
+      ["192.0.2.15", "192.0.2.16"],
+    ],
+  ] as const;
+  for (const [name, ...flows] of tables)
+    await importNetworkFlowCSV(page, {
+      displayName: name,
+      file: {
+        name: `${name}.csv`,
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          `${[
+            header,
+            ...flows.map(
+              ([a, b], index) =>
+                `2026-07-10T0${index}:00:00Z,2026-07-10T0${index}:01:00Z,${a},${b},443,${5000 + index},6,${100 + index},1`,
+            ),
+          ].join("\n")}\n`,
+        ),
+      },
+    });
+  const indicator = await createViewRow(
+    page,
+    incidentId,
+    indicatorsViewSchemaId,
+    {
+      client_txn_id: uniqueTxn("NETWORKFLOWSEEDVISUAL-INDICATOR"),
+      "indicator.indicator_type": "ipv4_addr",
+      "indicator.value_kind": "atomic",
+      "indicator.display_value": seed,
+    },
+  );
+  await navigateVisualApplication(
+    page,
+    `/?incident_id=${incidentId}&view_schema_id=${encodeURIComponent(
+      indicatorsViewSchemaId,
+    )}`,
+  );
+  await expect(
+    page.getByTestId(gridShellTestId(indicatorsViewSchemaId)),
+  ).toBeVisible();
+  await openGenericInspectorForRecord(
+    page,
+    indicatorsViewSchemaId,
+    indicator.record_id,
+  );
+  await page
+    .locator(
+      `aside[data-inspector-state="ready"][data-record-id="${indicator.record_id}"]`,
+    )
+    .locator(
+      '[data-record-context-entry="network_flow_activity.flows_for_ip_indicator"]',
+    )
+    .click();
+  const seeded = page.getByTestId(networkAnalysisTestId("seeded-results"));
+  await expect(seeded).toBeVisible();
+  await expect(
+    seeded.getByTestId(networkAnalysisTestId("seeded-scope")),
+  ).toHaveText(
+    "Flows with this address as either endpoint in all 2 active tables.",
+  );
+  for (const counterpart of ["203.0.113.10", "192.0.2.14"])
+    await expect(seeded.getByText(counterpart, { exact: true })).toBeVisible();
+  for (const other of ["192.0.2.11", "192.0.2.13", "192.0.2.16"])
+    await expect(seeded.getByText(other, { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Endpoint IP value")).toHaveValue(seed);
+  await assertViewportVisualRegression(
+    page,
+    "network-flow-analysis-seeded-arrival",
   );
 });

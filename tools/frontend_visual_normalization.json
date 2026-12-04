@@ -4043,6 +4043,116 @@
         "replacement": "IR-VISUAL-FIXTURE",
         "expected_count": 1
       }
+    ],
+    "workbook-inspector-referenced-by-collapsed": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      },
+      {
+        "id": "technical-record-id",
+        "target": "[data-generated-metadata=\"technical-record-id\"]",
+        "replacement": "00000000-0000-0000-0000-000000000000",
+        "expected_count": 2
+      },
+      {
+        "id": "timeline-edited-at",
+        "target": "[data-generated-metadata=\"timeline-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      },
+      {
+        "id": "timeline-recorded-at",
+        "target": "[data-generated-metadata=\"timeline-recorded-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      }
+    ],
+    "workbook-inspector-referenced-by-expanded": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      },
+      {
+        "id": "technical-record-id",
+        "target": "[data-generated-metadata=\"technical-record-id\"]",
+        "replacement": "00000000-0000-0000-0000-000000000000",
+        "expected_count": 2
+      },
+      {
+        "id": "timeline-edited-at",
+        "target": "[data-generated-metadata=\"timeline-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      },
+      {
+        "id": "timeline-recorded-at",
+        "target": "[data-generated-metadata=\"timeline-recorded-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      }
+    ],
+    "workbook-inspector-coordination-subgroup-narrow": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      },
+      {
+        "id": "technical-record-id",
+        "target": "[data-generated-metadata=\"technical-record-id\"]",
+        "replacement": "00000000-0000-0000-0000-000000000000",
+        "expected_count": 2
+      },
+      {
+        "id": "timeline-edited-at",
+        "target": "[data-generated-metadata=\"timeline-edited-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      },
+      {
+        "id": "timeline-recorded-at",
+        "target": "[data-generated-metadata=\"timeline-recorded-at\"]",
+        "replacement": "2025-01-01T00:00:00.000000Z",
+        "expected_count": 1
+      }
+    ],
+    "network-flow-analysis-seeded-arrival": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
     ]
   },
   "bindings": {
@@ -5069,6 +5179,22 @@
     "membership-management-removal-zoom": {
       "capture_id": "visual.capture.61957902cf03ad52bfe6",
       "golden_path": "apps/web/e2e/visual-goldens/membership-management-removal-zoom-linux.png"
+    },
+    "workbook-inspector-referenced-by-collapsed": {
+      "capture_id": "visual.capture.d11b3b712790b5d78c8b",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-collapsed-linux.png"
+    },
+    "workbook-inspector-referenced-by-expanded": {
+      "capture_id": "visual.capture.d1002b567c08f8ecc349",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-expanded-linux.png"
+    },
+    "workbook-inspector-coordination-subgroup-narrow": {
+      "capture_id": "visual.capture.47a45ca91ff1091929fe",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-inspector-coordination-subgroup-narrow-linux.png"
+    },
+    "network-flow-analysis-seeded-arrival": {
+      "capture_id": "visual.capture.d0eb7b27a350fba35580",
+      "golden_path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png"
     }
   }
 }

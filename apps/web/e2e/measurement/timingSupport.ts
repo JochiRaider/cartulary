@@ -60,12 +60,15 @@ export type InteractionPredicateId =
   | CartularyAc627PredicateId;
 export type TypingAckPredicateId = Extract<
   InteractionPredicateId,
-  "perf.typing_ack.v1" | "perf.typing_ack.record_open.v1"
+  | "perf.typing_ack.v1"
+  | "perf.typing_ack.record_open.v1"
+  | "perf.typing_ack.record_open_referenced_by_expanded.v1"
 >;
 export type BlankRowCreatePredicateId = Extract<
   InteractionPredicateId,
   | "perf.timeline_blank_row_create.v1"
   | "perf.timeline_blank_row_create.record_open.v1"
+  | "perf.timeline_blank_row_create.record_open_referenced_by_expanded.v1"
 >;
 
 const interactionContracts = [

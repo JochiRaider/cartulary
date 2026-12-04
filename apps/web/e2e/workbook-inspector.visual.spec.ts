@@ -24,6 +24,7 @@ import {
 } from "@cartulary/ui-contracts";
 import {
   requireViewContract,
+  taskRequestsViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
 import { expect } from "./fixtures";
@@ -33,9 +34,14 @@ import {
   hostRefsFieldKey,
   requireItemByRawText,
 } from "./support/entities/mentions";
+import { createIncident } from "./support/incidents/fixtures";
 import { createIncidentMemberUser } from "./support/incidents/memberships";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
-import { uniqueEmail, uniqueTxn } from "./support/runtime/fixtureIdentity";
+import {
+  uniqueEmail,
+  uniqueIncidentKey,
+  uniqueTxn,
+} from "./support/runtime/fixtureIdentity";
 import { createInspectorReadingFixture } from "./support/timeline/inspectorReadingFixture";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import {
@@ -50,7 +56,11 @@ import {
   fetchRecordHistory,
   openHistoryEventDetails,
 } from "./support/workbook/history";
-import { patchRecord, queryViewRows } from "./support/workbook/query";
+import {
+  createViewRow,
+  patchRecord,
+  queryViewRows,
+} from "./support/workbook/query";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 
 function visualHistoryActionTestId(
@@ -430,5 +440,90 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
         scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
       },
     },
+  );
+});
+
+// Design §12.7A: the Referenced by region collapsed and expanded (Core 04
+// AC-632), and the Coordination sub-group of the create rows at 320 CSS px.
+test("Capture the Referenced by region collapsed and expanded, and the Coordination sub-group at 320 CSS pixels.", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("VISUALREFERENCEDBY"),
+    "browser.referenced-by visual readiness",
+  );
+  const row = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("VISUALREFERENCEDBY-ROW"),
+    "timeline.raw_activity_text": "browser.referenced-by visual source",
+    "timeline.activity_synopsis_text": "browser.referenced-by visual source",
+  });
+  await createViewRow(page, incidentId, taskRequestsViewSchemaId, {
+    client_txn_id: uniqueTxn("VISUALREFERENCEDBY-TASK"),
+    "task.title": "browser.referenced-by visual citing task",
+    "task.task_kind": "follow_up",
+    "task.linked_record_ids": {
+      kind: "collection_actions_v1",
+      actions: [{ op: "add_record_ref", linked_record_id: row.record_id }],
+    },
+  });
+  await navigateVisualApplication(
+    page,
+    `/?incident_id=${incidentId}&view_schema_id=${encodeURIComponent(
+      timelineViewSchemaId,
+    )}`,
+  );
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  await openTimelineInspector(page, row.record_id);
+  await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
+    scroll: { top: 0, left: "left" },
+  });
+  const inspector = page.getByTestId(timelineInspectorTestId());
+  const disclosure = inspector.getByRole("button", {
+    name: "Referenced by",
+    exact: true,
+  });
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await disclosure.scrollIntoViewIfNeeded();
+  await blurActiveElement(page);
+  await assertViewportVisualRegression(
+    page,
+    "workbook-inspector-referenced-by-collapsed",
+  );
+
+  await disclosure.click();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  const listing = inspector.locator('[data-record-references-state="ready"]');
+  await expect(
+    listing
+      .getByRole("region", { name: "Referenced by", exact: true })
+      .getByRole("button", {
+        name: /^Open browser\.referenced-by visual citing task in /u,
+      }),
+  ).toBeVisible();
+  await listing.scrollIntoViewIfNeeded();
+  await blurActiveElement(page);
+  await assertViewportVisualRegression(
+    page,
+    "workbook-inspector-referenced-by-expanded",
+  );
+  await disclosure.click();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(page.locator("[data-inspector-layout]")).toHaveAttribute(
+    "data-inspector-layout",
+    "full_overlay",
+  );
+  const subGroup = inspector
+    .locator('[data-inspector-workflow-group="create_related"]')
+    .getByRole("group", { name: "Coordination", exact: true });
+  await expect(subGroup).toHaveCount(1);
+  await subGroup.scrollIntoViewIfNeeded();
+  await blurActiveElement(page);
+  await assertViewportVisualRegression(
+    page,
+    "workbook-inspector-coordination-subgroup-narrow",
   );
 });

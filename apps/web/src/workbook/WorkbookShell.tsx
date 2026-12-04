@@ -88,7 +88,7 @@ import {
   NetworkFlowImportSurface,
   NetworkFlowIndicatorLinkSurface,
   NetworkFlowTableSurface,
-  networkAnalysisEntryTargets,
+  networkAnalysisSeedTargets,
   useNetworkFlowIndicatorLinkOwner,
   useNetworkFlowSavedGraphOwner,
   useNetworkFlowTableOwner,
@@ -856,7 +856,7 @@ function WorkbookShellContent({
                 profileId: networkAnalysisRef.extension_profile_id,
                 workspaceKey: networkAnalysisRef.workspace_key,
                 label: "Network Analysis",
-                entryTargets: networkAnalysisEntryTargets,
+                entryTargets: networkAnalysisSeedTargets,
                 open: (seed, selected) =>
                   workbench.handOffToWorkspace(
                     networkAnalysisRef,

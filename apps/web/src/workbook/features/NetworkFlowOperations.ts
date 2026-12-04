@@ -10,9 +10,9 @@ export { NetworkFlowIndicatorLinkController } from "../../networkFlow/NetworkFlo
 export { NetworkFlowTableController } from "../../networkFlow/NetworkFlowTableController";
 export { NetworkFlowTableSurface } from "../../networkFlow/NetworkFlowTableLifecycle";
 export {
-  type NetworkAnalysisEntrySeedPort,
-  networkAnalysisEntryTargets,
-} from "../../networkFlow/networkAnalysisEntrySeed";
+  type NetworkAnalysisSeedOfferPort,
+  networkAnalysisSeedTargets,
+} from "../../networkFlow/networkAnalysisSeedOffer";
 export type { NetworkFlowImportSurfaceBinding } from "../../networkFlow/networkFlowImportBinding";
 export { SavedGraphController } from "../../networkFlow/SavedGraphController";
 export { useNetworkFlowIndicatorLinkOwner } from "../../networkFlow/useNetworkFlowIndicatorLinkOwner";

@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:e473c6f5c60e126ca9702ab2e9234658ce93de33643239634b602ead6b71080a",
+  "input_digest": "sha256:8b33555b50645e89c95d08307235603744a71265a2a0ab93c53f119fc9cb0eaf",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -32,7 +32,7 @@
     {
       "path": "contracts/performance/ac627.v1.json",
       "role": "performance_fixture_source_contract",
-      "hash": "sha256:d005c9c63d14e86621bef4f617ac0abb51852e244ebf618edb33612a21605d87"
+      "hash": "sha256:59c4ed0279b1fd42eac4189d940f719295eef5fd38b33c5a32ca43ce2beca235"
     },
     {
       "path": "contracts/performance/evidence-verification.v2.json",
@@ -277,7 +277,7 @@
     {
       "path": "contracts/verification/owners/module.timeline.json",
       "role": "verification_owner_contract",
-      "hash": "sha256:eeac8677de80e28cd18c6e0a729c47235a5af26cb0ce8be722d6002cd56e03c2"
+      "hash": "sha256:11065f014575fe12e17cadab297e0f7b5ff1142df63bbf9b2c618a93dc490020"
     },
     {
       "path": "contracts/verification/owners/module.workbook.json",
@@ -1172,7 +1172,7 @@
     {
       "path": "tools/harness/generated-artifacts/performance/performance-contracts.mjs",
       "role": "renderer_source",
-      "hash": "sha256:0220580efda69b749d9ca0f96b52cfb668378fb4b09667cecfaa812ccbaf7b1c"
+      "hash": "sha256:3bd155fb040028e267a6682d0485afb9f91d2d0f857514fec6db622f0251584a"
     },
     {
       "path": "tools/harness/generated-artifacts/redaction-policy.mjs",
@@ -1362,7 +1362,7 @@
     {
       "path": "tools/performance_fixture_snapshot_owner.json",
       "role": "performance_fixture_snapshot_owner",
-      "hash": "sha256:a6a8375296fe92d34a5a01a4309a7eb702829ebf9fc52239bd7c10f1d597b127"
+      "hash": "sha256:f6984d670b6f616f93f86f8afa347d85fae4091f2c062f82af61198b78a4e314"
     },
     {
       "path": "tools/postgres_fixture_policy_registry.json",
@@ -1512,7 +1512,7 @@
     {
       "path": "tools/test_families/module.networkflow.json",
       "role": "test_family_manifest",
-      "hash": "sha256:798c0a26de1e9a0bd1599671e9f364ea3ff4e5862b3705fd0d70cdc8ec9ae58d"
+      "hash": "sha256:b0f5fe9a5155122fcc4021306fed963429f2373e5bd5562f147d5ced60441470"
     },
     {
       "path": "tools/test_families/module.parties.json",
@@ -1577,12 +1577,12 @@
     {
       "path": "tools/test_families/module.timeline.json",
       "role": "test_family_manifest",
-      "hash": "sha256:d3548272aed09e1fede18f18afd609acf9bf9b48b4cc32f49eb7b387bb1a7575"
+      "hash": "sha256:63c5ce87bb0735ecc5d69269d02b879a09867ddfd04e5c2927f5e3a6c3de0f9b"
     },
     {
       "path": "tools/test_families/module.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:47fb58e3f55de3cf657c510ca99e615424e8487030fa40c61cefa255d5fae1b4"
+      "hash": "sha256:79b9979ee010faf204205482f4cd1e01e444c000027febf1045fdb742da8b426"
     },
     {
       "path": "tools/test_families/package.grid_adapter.json",
@@ -1712,7 +1712,7 @@
     {
       "path": "tools/test_families/web.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:8dcfd98f34fb5a0463f12cd3d1aa0b4eb0bbf27256644057d753722c8b01f9ed"
+      "hash": "sha256:634251365d1ff73b954a7c2a12c5bcae283a4039e5921354778ac932144aaa1d"
     },
     {
       "path": "tools/test_runner_registry.json",
@@ -1731,7 +1731,7 @@
     }
   ],
   "outputs": {
-    "tools/browser_e2e_batch_manifest.json": "sha256:31825a95b46984fc5f296e14c1ff634590a227838957b6ca3f84d7b797f7e104",
+    "tools/browser_e2e_batch_manifest.json": "sha256:6c3b6b7498548f27af32fa1f52aa60fe55feba1c43fe9b46eea257ec1a7141b5",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
     "tools/task_surface_manifest.json": "sha256:bd60c3e02167d47a95b49213df3a6a75dd427062a8190656897bf39aec50640f",
     "tools/task_surface.generated.mk": "sha256:2b5c9f0f5d6af4f92bed29e4bec6c793ef8323a65dbfd08757a96360bc9ee356",

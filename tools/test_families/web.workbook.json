@@ -4937,6 +4937,7 @@
       "selector": {
         "file": "apps/web/src/workbook/features/parties/partyLinkControls.test.tsx",
         "titles": [
+          "Parties emits no party-pair key, and each surface emits exactly the keys of its own pairs",
           "Party candidate paging retains earlier rows after failure and retries the same missing page",
           "Party controls preserve all pair states and submit only the selected independent clear",
           "Party creation requires deliberate kind and opt-in editable email with optional details",

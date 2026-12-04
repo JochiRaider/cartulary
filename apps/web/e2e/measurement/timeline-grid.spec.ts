@@ -50,17 +50,24 @@ type PreparedMeasurement = {
 /**
  * The Record-open predicates of Core 04 AC-627 run in the runtime that claims
  * every profile, on its large-grid snapshot, with Record open on Details for
- * the first visible row. Opening Record is setup, never part of a sample.
+ * the first visible row. AC-632 repeats them with the Referenced by region
+ * expanded and its listing shown. Opening Record and expanding the region are
+ * setup, never part of a sample.
  */
-function isRecordOpenPredicate(predicateId: string) {
-  return predicateId.endsWith(".record_open.v1");
+type RecordState = "closed" | "open" | "open_referenced_by_expanded";
+
+function recordState(predicateId: string): RecordState {
+  if (predicateId.endsWith(".record_open_referenced_by_expanded.v1"))
+    return "open_referenced_by_expanded";
+  return predicateId.endsWith(".record_open.v1") ? "open" : "closed";
 }
 
 async function prepareMeasurement(
   page: Page,
   testActor: FixtureActorCredentials,
-  recordOpen = false,
+  record: RecordState = "closed",
 ): Promise<PreparedMeasurement> {
+  const recordOpen = record !== "closed";
   const snapshot = await prepareAc043Snapshot(
     page,
     testActor,
@@ -107,6 +114,17 @@ async function prepareMeasurement(
     await expect(
       inspector.getByRole("button", { name: "Details", exact: true }).first(),
     ).toBeVisible();
+    if (record === "open_referenced_by_expanded") {
+      const disclosure = inspector.getByRole("button", {
+        name: "Referenced by",
+        exact: true,
+      });
+      await disclosure.click();
+      await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        inspector.locator('[data-record-references-state="ready"]'),
+      ).toBeVisible();
+    }
   }
   return {
     snapshot,
@@ -333,11 +351,7 @@ async function measureTypingAcknowledgment(
   try {
     const prepared =
       await test.step("validate the sealed supported-envelope snapshot", () =>
-        prepareMeasurement(
-          page,
-          testActor,
-          isRecordOpenPredicate(predicateId),
-        ));
+        prepareMeasurement(page, testActor, recordState(predicateId)));
     const recordId = prepared.visibleRecordIds[0];
     const excluded = new Set(prepared.visibleRecordIds);
     traffic =
@@ -420,6 +434,19 @@ test("measures paint-qualified committed Timeline summary typing acknowledgment 
   );
 });
 
+test("measures paint-qualified committed Timeline summary typing acknowledgment with Record open and Referenced by expanded within AC-627", async ({
+  browserScope,
+  page,
+  sessionTracker,
+  testActor,
+}, testInfo) => {
+  await measureTypingAcknowledgment(
+    { browserScope, page, sessionTracker, testActor },
+    testInfo,
+    "perf.typing_ack.record_open_referenced_by_expanded.v1",
+  );
+});
+
 async function measureBlankRowCreation(
   { browserScope, page, sessionTracker, testActor }: MeasurementFixtures,
   testInfo: TestInfo,
@@ -435,11 +462,7 @@ async function measureBlankRowCreation(
   try {
     const prepared =
       await test.step("validate the sealed supported-envelope snapshot", () =>
-        prepareMeasurement(
-          page,
-          testActor,
-          isRecordOpenPredicate(predicateId),
-        ));
+        prepareMeasurement(page, testActor, recordState(predicateId)));
     const excluded = new Set(prepared.visibleRecordIds);
     traffic =
       await test.step("establish and qualify 25-session background traffic", () =>
@@ -523,5 +546,18 @@ test("measures paint-qualified Timeline blank-row creation with Record open with
     { browserScope, page, sessionTracker, testActor },
     testInfo,
     "perf.timeline_blank_row_create.record_open.v1",
+  );
+});
+
+test("measures paint-qualified Timeline blank-row creation with Record open and Referenced by expanded within AC-627", async ({
+  browserScope,
+  page,
+  sessionTracker,
+  testActor,
+}, testInfo) => {
+  await measureBlankRowCreation(
+    { browserScope, page, sessionTracker, testActor },
+    testInfo,
+    "perf.timeline_blank_row_create.record_open_referenced_by_expanded.v1",
   );
 });

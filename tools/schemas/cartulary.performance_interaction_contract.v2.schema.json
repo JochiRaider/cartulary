@@ -56,7 +56,9 @@
               "perf.typing_ack.v1",
               "perf.timeline_blank_row_create.v1",
               "perf.typing_ack.record_open.v1",
-              "perf.timeline_blank_row_create.record_open.v1"
+              "perf.timeline_blank_row_create.record_open.v1",
+              "perf.typing_ack.record_open_referenced_by_expanded.v1",
+              "perf.timeline_blank_row_create.record_open_referenced_by_expanded.v1"
             ]
           },
           "view_schema_id": {
@@ -210,6 +212,44 @@
                 "const": 150
               }
             }
+          },
+          {
+            "properties": {
+              "predicate_id": {
+                "const": "perf.typing_ack.record_open_referenced_by_expanded.v1"
+              },
+              "initiating_key": {
+                "const": "x"
+              },
+              "start_mark": {
+                "const": "cartulary.workbook.typing_ack_accepted"
+              },
+              "stop_mark": {
+                "const": "cartulary.workbook.typing_ack_visible_paint"
+              },
+              "threshold_ms": {
+                "const": 100
+              }
+            }
+          },
+          {
+            "properties": {
+              "predicate_id": {
+                "const": "perf.timeline_blank_row_create.record_open_referenced_by_expanded.v1"
+              },
+              "initiating_key": {
+                "const": "Input"
+              },
+              "start_mark": {
+                "const": "cartulary.workbook.blank_row_commit_accepted"
+              },
+              "stop_mark": {
+                "const": "cartulary.workbook.blank_row_create_visible_paint"
+              },
+              "threshold_ms": {
+                "const": 150
+              }
+            }
           }
         ]
       }
@@ -254,14 +294,16 @@
           "const": "AC-627"
         },
         "predicates": {
-          "minItems": 2,
-          "maxItems": 2,
+          "minItems": 4,
+          "maxItems": 4,
           "items": {
             "properties": {
               "predicate_id": {
                 "enum": [
                   "perf.typing_ack.record_open.v1",
-                  "perf.timeline_blank_row_create.record_open.v1"
+                  "perf.timeline_blank_row_create.record_open.v1",
+                  "perf.typing_ack.record_open_referenced_by_expanded.v1",
+                  "perf.timeline_blank_row_create.record_open_referenced_by_expanded.v1"
                 ]
               }
             }

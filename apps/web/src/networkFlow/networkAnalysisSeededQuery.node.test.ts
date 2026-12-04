@@ -4,16 +4,16 @@ import {
   networkFlowWorkspaceEntryTargets,
 } from "../services/networkFlowContractAdapter";
 import {
-  type NetworkAnalysisEntrySeed,
-  networkAnalysisEntryTargets,
-} from "./networkAnalysisEntrySeed";
-import {
-  admitNetworkAnalysisEntrySeed,
+  admitNetworkAnalysisSeedOffer,
   seededRowsContinuationRequest,
   seededRowsInitialRequest,
   seededScopeLabel,
   seededTableScopes,
 } from "./networkAnalysisSeededQuery";
+import {
+  type NetworkAnalysisSeedOffer,
+  networkAnalysisSeedTargets,
+} from "./networkAnalysisSeedOffer";
 import { networkAnalysisWorkspaceKey } from "./networkFlowClient";
 
 const tables = (...ids: string[]) =>
@@ -25,21 +25,22 @@ describe("Network Analysis entry seed", () => {
       (target) => target.workspaceKey === networkAnalysisWorkspaceKey,
     );
     expect(declared.length).toBeGreaterThan(0);
-    expect([...networkAnalysisEntryTargets.keys()]).toEqual(
+    expect([...networkAnalysisSeedTargets.keys()]).toEqual(
       declared.map((target) => target.entryTarget),
     );
     for (const target of declared)
-      expect(networkAnalysisEntryTargets.get(target.entryTarget)).toMatchObject(
-        { fieldKey: target.fieldKey, op: target.op },
-      );
+      expect(networkAnalysisSeedTargets.get(target.entryTarget)).toMatchObject({
+        fieldKey: target.fieldKey,
+        op: target.op,
+      });
   });
 
   it("admits a valid IPv4 or IPv6 value unchanged as exactly one filter", () => {
-    for (const [entryTarget, target] of networkAnalysisEntryTargets)
+    for (const [entryTarget, target] of networkAnalysisSeedTargets)
       for (const value of ["192.0.2.1", "2001:db8::1"]) {
         const filter = { field_key: target.fieldKey, op: target.op, value };
         expect(
-          admitNetworkAnalysisEntrySeed({ entry_target: entryTarget, value }),
+          admitNetworkAnalysisSeedOffer({ entry_target: entryTarget, value }),
         ).toEqual({
           filter,
           query: { filters: [filter], sort: [], timeWindow: null },
@@ -48,9 +49,9 @@ describe("Network Analysis entry seed", () => {
   });
 
   it("discards an unknown target or a value outside the filter contract", () => {
-    const [entryTarget] = [...networkAnalysisEntryTargets.keys()];
+    const [entryTarget] = [...networkAnalysisSeedTargets.keys()];
     if (entryTarget === undefined) throw new Error("no entry target");
-    const seeds: NetworkAnalysisEntrySeed[] = [
+    const seeds: NetworkAnalysisSeedOffer[] = [
       { entry_target: "network_flow.endpoint_a_ip", value: "192.0.2.1" },
       { entry_target: "", value: "192.0.2.1" },
       ...[
@@ -67,15 +68,15 @@ describe("Network Analysis entry seed", () => {
       {
         entry_target: entryTarget,
         value: 4,
-      } as unknown as NetworkAnalysisEntrySeed,
+      } as unknown as NetworkAnalysisSeedOffer,
       {
         entry_target: null,
         value: "192.0.2.1",
-      } as unknown as NetworkAnalysisEntrySeed,
+      } as unknown as NetworkAnalysisSeedOffer,
     ];
     for (const seed of seeds)
       expect(
-        admitNetworkAnalysisEntrySeed(seed),
+        admitNetworkAnalysisSeedOffer(seed),
         JSON.stringify(seed),
       ).toBeNull();
   });
@@ -112,8 +113,8 @@ describe("Network Analysis entry seed", () => {
   });
 
   it("issues the seeded rows query with the one filter and the table order sort", () => {
-    const [entryTarget] = [...networkAnalysisEntryTargets.keys()];
-    const seed = admitNetworkAnalysisEntrySeed({
+    const [entryTarget] = [...networkAnalysisSeedTargets.keys()];
+    const seed = admitNetworkAnalysisSeedOffer({
       entry_target: entryTarget ?? "",
       value: "192.0.2.1",
     });
