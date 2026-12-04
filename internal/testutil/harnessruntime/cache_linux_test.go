@@ -79,7 +79,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 		// The fixture's unit restores a file into the repository. While its
 		// lookup is between the renames, no proof of repository files starts.
 		c, u := nativeCacheFixture(t, "normal")
-		if err := c.Store(context.Background(), u); err != nil {
+		if err := c.Store(context.Background(), u, true); err != nil {
 			t.Fatal(err)
 		}
 		c.BeforeRename = func(int) error {
@@ -100,7 +100,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	for _, phase := range []string{"read", "restore"} {
 		t.Run("cancelled_"+phase+"_preserves_cache_and_outputs", func(t *testing.T) {
 			c, u := nativeCacheFixture(t, "normal")
-			if err := c.Store(context.Background(), u); err != nil {
+			if err := c.Store(context.Background(), u, true); err != nil {
 				t.Fatal(err)
 			}
 			record := filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")
@@ -141,7 +141,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	ctx := context.Background()
 	t.Run("round_trip_and_fresh_semantic_rows", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "normal")
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		directory := c.directory(c.facts[u.ID], c.facts[u.ID].Items[0])
@@ -183,7 +183,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 		if err != nil || hit.Reason != "mode_off" {
 			t.Fatal(hit, err)
 		}
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Lstat(c.base()); !errors.Is(err, os.ErrNotExist) {
@@ -192,7 +192,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	})
 	t.Run("fresh_selection_executes_a_reusable_result", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "normal")
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		if hit, err := c.Lookup(ctx, u); err != nil || hit.Outcome != "hit" {
@@ -206,7 +206,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	})
 	t.Run("cold_reads_bypassed_writes_allowed", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "cold")
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		hit, err := c.Lookup(ctx, u)
@@ -216,7 +216,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	})
 	t.Run("input_change_blocks_reuse", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "normal")
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		writeFixtureFile(t, filepath.Join(c.root, "input.txt"), []byte("changed source"), 0644)
@@ -226,13 +226,13 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	})
 	t.Run("concurrent_valid_entry_is_immutable", func(t *testing.T) {
 		c, u := nativeCacheFixture(t, "normal")
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		name := filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")
 		before, _ := os.ReadFile(name)
 		writeFixtureFile(t, filepath.Join(c.root, "bin/program"), []byte("another valid output"), 0755)
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		after, _ := os.ReadFile(name)
@@ -243,7 +243,7 @@ func TestRuntimeCacheTransactions(t *testing.T) {
 	for _, corruption := range []string{"identity", "digest", "duplicate", "surplus", "symlink"} {
 		t.Run("reject_"+corruption, func(t *testing.T) {
 			c, u := nativeCacheFixture(t, "normal")
-			if err := c.Store(ctx, u); err != nil {
+			if err := c.Store(ctx, u, true); err != nil {
 				t.Fatal(err)
 			}
 			directory := c.directory(c.facts[u.ID], c.facts[u.ID].Items[0])
@@ -453,7 +453,7 @@ func TestRuntimeCacheFreshness(t *testing.T) {
 		if result, err := c.Lookup(context.Background(), u); err == nil {
 			t.Fatalf("lookup under a changed index = %+v", result)
 		}
-		if err := c.Store(context.Background(), u); err != nil {
+		if err := c.Store(context.Background(), u, true); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Lstat(c.directory(unitFact, fact)); !errors.Is(err, os.ErrNotExist) {
@@ -518,7 +518,7 @@ func TestRuntimeCacheItems(t *testing.T) {
 	}
 	t.Run("every item's record makes the unit a hit", func(t *testing.T) {
 		c, u := fixture(t)
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		for _, item := range c.facts[u.ID].Items {
@@ -541,7 +541,7 @@ func TestRuntimeCacheItems(t *testing.T) {
 	})
 	t.Run("a missing item runs alone while the rest replay", func(t *testing.T) {
 		c, u := fixture(t)
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		missing := c.facts[u.ID].Items[1]
@@ -600,7 +600,7 @@ func TestRuntimeCacheItems(t *testing.T) {
 			t.Fatal(err)
 		}
 		writeFixtureFile(t, filepath.Join(c.run, "rows", missing.ID+".json"), bytes, 0600)
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(filepath.Join(c.directory(c.facts[u.ID], missing), "record.json")); err != nil {
@@ -631,27 +631,79 @@ func TestRuntimeCacheItems(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a failed unit records only its passed items", func(t *testing.T) {
-		c, u := fixture(t)
-		failedRow := c.facts[u.ID].Items[1]
-		payload := map[string]any{"schema_id": harnessrowresult.ID, "row_id": failedRow.ID, "terminal_state": "failed", "duration_ms": 3, "exit_code": 10, "failure_class": "product", "failure_reason": "test_assertion_failure", "failure_diagnostic": nil, "runner": "go", "started_at": "2026-10-11T00:00:00.000Z", "finished_at": "2026-10-11T00:00:00.003Z", "wall_duration_ms": 3}
+	// A failed row's result: an assertion, or a Vitest file that failed to
+	// load.
+	failRow := func(t *testing.T, c *nativeCache, row, state, class, reason string, exit int) {
+		t.Helper()
+		payload := map[string]any{"schema_id": harnessrowresult.ID, "row_id": row, "terminal_state": state, "duration_ms": 3, "exit_code": exit, "failure_class": class, "failure_reason": reason, "failure_diagnostic": nil, "runner": "go", "started_at": "2026-10-11T00:00:00.000Z", "finished_at": "2026-10-11T00:00:00.003Z", "wall_duration_ms": 3}
 		bytes, err := documentBytes(harnessrowresult.ID, payload)
 		if err != nil {
 			t.Fatal(err)
 		}
-		writeFixtureFile(t, filepath.Join(c.run, "rows", failedRow.ID+".json"), bytes, 0600)
-		if err := c.Store(ctx, u); err != nil {
+		writeFixtureFile(t, filepath.Join(c.run, "rows", row+".json"), bytes, 0600)
+	}
+	for _, failure := range []struct {
+		state, class, reason string
+		exit                 int
+	}{{"failed", "product", "test_assertion_failure", 10}, {"infrastructure_failed", "infra", "preflight_error", 3}} {
+		t.Run("a unit failed by a row "+failure.state+" records only its passed items", func(t *testing.T) {
+			c, u := fixture(t)
+			failedRow := c.facts[u.ID].Items[1]
+			failRow(t, c, failedRow.ID, failure.state, failure.class, failure.reason, failure.exit)
+			if err := c.Store(ctx, u, false); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")); err != nil {
+				t.Fatal("the passed item was not recorded", err)
+			}
+			if _, err := os.Stat(c.directory(c.facts[u.ID], failedRow)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("the failed item was recorded")
+			}
+			result, err := c.Lookup(ctx, u)
+			if err != nil || result.Outcome != "miss" || result.Reason != "items_missing" || !slices.Equal(result.Rows, failedRow.Rows) {
+				t.Fatalf("the next lookup = %+v %v", result, err)
+			}
+		})
+	}
+	t.Run("a failed unit whose rows all passed records nothing", func(t *testing.T) {
+		// No row failed, so the unit's failure is its own: no item is
+		// proven, and the next run runs the whole unit again.
+		c, u := fixture(t)
+		if err := c.Store(ctx, u, false); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := os.Stat(filepath.Join(c.directory(c.facts[u.ID], c.facts[u.ID].Items[0]), "record.json")); err != nil {
-			t.Fatal("the passed item was not recorded", err)
+		for _, item := range c.facts[u.ID].Items {
+			if _, err := os.Stat(c.directory(c.facts[u.ID], item)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("item %s was recorded", item.ID)
+			}
 		}
-		if _, err := os.Stat(c.directory(c.facts[u.ID], failedRow)); !errors.Is(err, os.ErrNotExist) {
-			t.Fatal("the failed item was recorded")
-		}
-		result, err := c.Lookup(ctx, u)
-		if err != nil || result.Outcome != "miss" || result.Reason != "items_missing" || !slices.Equal(result.Rows, failedRow.Rows) {
+		if result, err := c.Lookup(ctx, u); err != nil || result.Outcome != "miss" || result.Reason != "record_missing" {
 			t.Fatalf("the next lookup = %+v %v", result, err)
+		}
+	})
+	t.Run("a failed unit with no rows records nothing", func(t *testing.T) {
+		// An operation is one item with no rows: its result is the unit's,
+		// so a failure leaves no record and the next run runs it again. The
+		// same unit records when it passes.
+		c, u := nativeCacheFixture(t, "normal")
+		u.Rows, u.Evidence = nil, []string{"unit-results/fixture.json"}
+		f := c.facts[u.ID]
+		f.Items = []cacheItem{{ID: u.ID, Rows: []string{}, InputDigest: f.Items[0].InputDigest, Strategy: f.Items[0].Strategy, DependencyDigest: f.Items[0].DependencyDigest}}
+		c.facts[u.ID] = f
+		if err := c.Store(ctx, u, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(c.directory(f, f.Items[0])); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("a failed operation was recorded")
+		}
+		if result, err := c.Lookup(ctx, u); err != nil || result.Outcome != "miss" || result.Reason != "record_missing" {
+			t.Fatalf("the lookup after a failure = %+v %v", result, err)
+		}
+		if err := c.Store(ctx, u, true); err != nil {
+			t.Fatal(err)
+		}
+		if result, err := c.Lookup(ctx, u); err != nil || result.Outcome != "hit" {
+			t.Fatalf("the lookup after a pass = %+v %v", result, err)
 		}
 	})
 	t.Run("a record in progress does not hold a lookup", func(t *testing.T) {
@@ -669,7 +721,7 @@ func TestRuntimeCacheItems(t *testing.T) {
 			return c.freshInputs(ctx, item)
 		}
 		stored := make(chan error, 1)
-		go func() { stored <- c.Store(ctx, u) }()
+		go func() { stored <- c.Store(ctx, u, true) }()
 		<-entered
 		looked := make(chan error, 1)
 		go func() { _, err := c.Lookup(ctx, u); looked <- err }()
@@ -691,7 +743,7 @@ func TestRuntimeCacheItems(t *testing.T) {
 		// later the other is removed, with an old staging directory; the used
 		// record, a recent quarantine and everything else stay.
 		c, u := fixture(t)
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		fact := c.facts[u.ID]
@@ -742,7 +794,7 @@ func TestRuntimeCacheItems(t *testing.T) {
 	})
 	t.Run("a record is the item's alone", func(t *testing.T) {
 		c, u := fixture(t)
-		if err := c.Store(ctx, u); err != nil {
+		if err := c.Store(ctx, u, true); err != nil {
 			t.Fatal(err)
 		}
 		first, second := c.facts[u.ID].Items[0], c.facts[u.ID].Items[1]
