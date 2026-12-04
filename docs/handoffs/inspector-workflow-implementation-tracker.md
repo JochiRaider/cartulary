@@ -1,0 +1,1538 @@
+# Inspector workflow connections: implementation tracker
+
+Status: in progress. Phase 0 under way since 2026-12-03. Written 2026-12-03.
+Non-normative.
+
+This file plans the implementation of the specification text adopted on
+2026-12-03 for the inspector connection closure: Units D to M, the create
+related sub-group, and the editorial patch. The adopted text is the authority.
+This file restates it only to plan work, and where the two differ the adopted
+text wins.
+
+The companion file `docs/handoffs/inspector-workflow-connections-refactor-tracker.md`
+records how the text was drafted and adopted. This file starts where that one
+stops.
+
+## 1. Purpose and scope
+
+In scope:
+
+| Unit | Adopted content | Governing identifiers |
+| --- | --- | --- |
+| D | Record-reference read and the Referenced by region; a fresh link to a merged Host or Identity is rejected | REQ-00-080, REQ-01-712, REQ-02-273, REQ-03-325, REQ-04-172; AC-630 to AC-632 |
+| E | Evidence anchor: Evidence create and its association in one transaction, from four surfaces | REQ-01-713, REQ-03-326; AC-633, AC-634 |
+| F | Merge candidates from the entity-candidates read, independent of the working query | REQ-03-322, REQ-01-676; AC-635 |
+| G | Seed variants, two memberships, two pivots, coordination matrix of 15 pairs | REQ-01-674, REQ-03-256; AC-636, AC-637 |
+| H | `create_related.finding`; optional-surface omission rule | Core 01 §7.4.1A; AC-638 |
+| I | `canonical` reserved; corrective edit for inconsistent Evidence named | REQ-02-274, REQ-03-327; AC-639, AC-640 |
+| J | `record_context_entry_v2` | REQ-01-711, REQ-03-321, REQ-04-171; AC-641, AC-642 |
+| K | Network Analysis entry from an IP Indicator | REQ-01-711 row; Network Flow 10.1.0 NF-REQ-054g, NF-AC-128; AC-643 to AC-647 |
+| L | Egress prohibition for Record, Commands and record-context destinations | REQ-04-173; AC-648 |
+| M | Supporting material only | none |
+| Sub-group | `Coordination` sub-group in the create related group | Design 0.7.4 §12.7A |
+| Editorial patch | Normalization wording, trailers, glossary rows | Core 00 ledger row |
+
+Out of scope, because the adopted text keeps them closed (Appendix E §E.1.5
+lists what each needs first): reference-pack lookup, MITRE mapping, report
+citation, flow-binding read-back, graph over records, a `stub -> canonical`
+command, bulk mention resolution, custody event commands, source-side
+write-back, and a complete Referenced by through mirrored scalar references.
+Also out of scope: listing attached evidence in the Evidence section on Hosts,
+Identities and Task Requests, which is an open owner question.
+
+## 2. Authority and working rules
+
+- Core 00 precedence governs. Adopted subsystem NLSpecs and normative Core
+  sections define behavior. Typed contracts are projections of them. Tests and
+  routing prove an implementation; they define nothing.
+- When code or a typed contract disagrees with the adopted text, repair the
+  code or the contract. When the adopted text looks wrong, stop the work item
+  and report it as a specification defect (section 5.1). Do not settle it in a
+  test or a contract.
+- Tests, generators, runtime metadata, conformance and release evidence do not
+  read, stat or hash anything under `docs/` or the README. Every fact a
+  generator or test needs is typed data under `contracts/` or `tools/`.
+- Generated paths, execution-topology outputs, `go.sum` and `pnpm-lock.yaml`
+  are never edited by hand. Change authored inputs, then `make generate`.
+- No migration, index or key change is made without a fresh, explicit owner
+  authorization for that change (decision D-4).
+- Backend placement follows `internal/AGENTS.md`: `cmd/*` composes,
+  `internal/app/*` assembles, `internal/modules/*` own domain logic,
+  `internal/platform/*` owns transport and runtime. Cross-module effects go
+  through an assembly adapter, never a direct import of another module's
+  internals.
+- Verification routing changes follow `tools/AGENTS.md`. Test selection
+  follows the test-operations skill: smallest covering rows first, owner
+  slices before any full suite, no source edits while a harness run is active.
+
+## 3. Structural decisions
+
+These choices shape every work item. Each prefers one owner and one authored
+source over a compatible second path. None preserves existing behavior for its
+own sake.
+
+| ID | Decision | Replaces |
+| --- | --- | --- |
+| SD-1 | The inspector registry is the only authored source of keys, membership, seeds and pivots. View-schema inspector configurations, vocabulary lists in other contracts, and client tables are generated from it or checked against it by the generator. | Membership authored in the registry and again in 17 view schemas; kind and owner lists repeated in an OpenAPI owner source and in client code |
+| SD-2 | The client holds no key list. It decides how to run a create command from typed facts of the binding and its target schema: the seed bindings, and which create-only inputs the target declares. | A table keyed by `create_related.*` literals in the capability resolver |
+| SD-3 | `record_context_entry_v2` replaces `v1` in place. One schema, one generator, one consumer. No alias and no second reader. | The `v1` entry shape |
+| SD-4 | An anchored Evidence create is one server transaction and one client request. The two-request path and its partial-success state are deleted, not kept as a fallback. | Create, then patch the Timeline row |
+| SD-5 | Merge candidates come only from the entity-candidates read. | Candidates taken from rows the surface happens to have loaded |
+| SD-6 | The reference read is one Links-owned read, composed by one workbook route, with one shared region component. No surface adds code for it. | Three separate Relationships implementations growing one variant each |
+| SD-7 | Each domain vocabulary has one typed owner that both the server and the generator consume: the coordination matrix, the indicator-type token set, the Network Flow entry targets. | A matrix written in Go and repeated in registry bindings; a token set that exists only in a bundle schema and an OpenAPI enum |
+| SD-8 | A Network Flow grid behaves according to its presentation-registry facts (`grouping`, `server_order_only`, `columns_from_grid_schema_id`), not according to its identifier. | Conditions on a grid schema identifier literal |
+| SD-9 | Tests take expected keys, membership and order from the generated registry. They pin a count or a list only where the adopted text states that number. | Expectations that must be edited for every new row |
+| SD-10 | A seed travels in memory through one hand-off object owned by the shell. It is not a navigation-intent member, so no URL, history or storage writer can serialize it. | Nothing yet; this prevents the leak by construction |
+
+## 4. Current state
+
+Facts below were read from tracked files on 2026-12-03 at commit `25fe6973c`.
+The working tree differs from that commit only under `docs/`.
+
+### 4.1 Contracts and generators
+
+- `contracts/view-inspector/index.json` is authored (schema
+  `cartulary.view_inspector_registry.v2`). It generates
+  `internal/gen/contractviewinspector/artifacts_gen.go` and
+  `packages/protocol-ts/src/generated/view-inspector-registry.ts`.
+  `tools/contractgen/view_contract_projection.go` also projects the
+  record-context entries into
+  `packages/view-contracts/src/generated/view-contract-projection.ts`.
+- Each of the 17 view schemas repeats its rows in `inspector_config.feature_groups`.
+  `validateInspectorConfigAgainstRegistry`
+  (`tools/contractgen/view_inspector_validation.go:604-707`) requires an exact
+  match.
+- The route kind and owner vocabularies are repeated in
+  `contracts/openapi-source/owners/platform.viewschema/openapi.json:360-396`.
+- Absent from the registry: `relationships.referenced_by`,
+  `create_related.finding`, route kind `record_references`, owner
+  `record_references_route`, the Decisions variant of
+  `create_related.task_request`, `create_related.decision` on Task Requests,
+  `create_related.evidence` on Hosts, Identities and Task Requests,
+  `surface_pivot.evidence` on Task Requests, `surface_pivot.task_requests` on
+  Decisions, and the three new coordination bindings.
+- The registry holds one record-context entry (Import). It has no
+  `eligibility` member. The entry shape is `$defs.recordContextEntry` in
+  `tools/schemas/cartulary.view_inspector_registry.v2.schema.json:281`.
+- The Evidence view declares one create input, `evidence.initial_object_blob_id`
+  (`contracts/view-schemas/cartulary.view.evidence.v1.json:80-87`).
+- The coordination matrix is Go code
+  (`internal/modules/artifacts/coordination_source.go:38-60`, 12 pairs). No
+  typed contract holds it.
+- `indicator.indicator_type` has `enum_values: null` in the Indicators view
+  schema. The nine tokens exist only in
+  `contracts/incident-bundles/indicators.row.v2.schema.json:35-46` and as an
+  OpenAPI enum in `contracts/openapi-source/owners/module.indicators/openapi.json:866`.
+- No route `GET /api/v1/records/{record_id}/references` and no operation
+  `listRecordReferences` exists. The comparable Note associations operation is
+  declared in the workbook OpenAPI owner source and reads through the Links
+  store.
+- `contracts/network-flow/workspace-entry-targets.v1.json` does not exist.
+  `contracts/network-flow/presentation.v3.json` declares three grid schemas
+  and not `network_flow.seeded_rows.v1`.
+- The Extensions registry integrity digests cover only files under
+  `contracts/extensions/` (`tools/contractgen/extensions_generation.go:1300-1378`).
+  A change under `contracts/network-flow/` changes no descriptor, fragment or
+  binding digest.
+- No machine-readable map from acceptance criteria to test rows exists. Rows
+  live in `tools/test_families/<owner>.json` and name `verification_ids`.
+
+### 4.2 Server
+
+- Links owns `record_links` (`db/migrations/00014_links.sql`). The only paged
+  listing is `Store.ListAssociationsTx`
+  (`internal/modules/links/association_lookup.go:33`): one link type,
+  null-field links only. The only HTTP route over links is the Note
+  associations route in the workbook module.
+- Paging indexes exist for null-field incoming and outgoing links, keyed by
+  link type. No index orders all incoming links of a record by creation time
+  across link types and field keys.
+- Link endpoint validation (`internal/modules/links/store.go:113-126`,
+  `collection_actions.go:145`) requires a live record in the incident. It does
+  not reject a merged Host or Identity, and its error is untyped.
+- Merge repoints links to the survivor
+  (`internal/modules/links/merge_effects.go:55`).
+- Evidence create admits every declared create input generically
+  (`internal/modules/evidence/mutation_admission_create.go:32`). It creates no
+  association.
+- The Timeline association is the field-keyed collection
+  `timeline.attached_evidence_ids`. Mention resolve is the precedent for one
+  request advancing another record's row version
+  (`internal/modules/timeline/mentioneffects/mentioneffects.go:100-104`).
+- Coordination create writes a `references_artifact` link in the change set
+  and returns `source_record_id` and `link_type` in the receipt.
+- Production code writes only `stub` and `merged` to the normalization state.
+  Portability import accepts `canonical`.
+- A lifecycle edit on inconsistent Evidence is admitted when its result
+  satisfies the bridge (`internal/modules/evidence/source_mutation_operations.go:150-162`).
+  Access handles fail closed with `evidence_inconsistent`.
+- The related-record filter matches any active link in either direction plus
+  direct reference fields
+  (`internal/modules/projections/internal/queryengine/engine.go:384`). New
+  pivots onto Evidence and Task Requests need no new predicate.
+- Findings is always registered. No runtime switch turns an optional surface
+  off.
+- The Network Flow rows query supports `all_active_tables`,
+  `network_flow.endpoint_ip` with `eq`, and sort key `network_flow_table_id`
+  (`internal/modules/networkflow/query.go`, `query_scope.go`).
+
+### 4.3 Client
+
+- The inspector renders from the compiled configuration in
+  `@cartulary/view-contracts`. The discovery response is used only to confirm
+  the compiled configuration before a write.
+- `apps/web/src/workbook/inspector/inspectorCapabilityResolver.ts:37-56` maps
+  eight `create_related.*` keys to a target schema and a flow by literal. The
+  same file repeats the kind-to-owner map near line 290.
+- `features/coordination/contextualCreateModel.ts:120-149` names the seeded
+  fields `task.linked_record_ids` and `decision.support_refs` in code.
+- Evidence from a Timeline row takes two requests
+  (`adapters/createTimelineRelatedEvidenceTransport.ts:36-75`). A failed
+  second request leaves the state "Evidence created; Timeline link incomplete"
+  (`features/evidence/WorkbookTimelineRelatedEvidenceOwner.ts:1162`).
+- Merge candidates are the rows loaded on the surface
+  (`features/entities/useEntityMergeController.ts:100-122`), and merge is
+  unavailable when fewer than two rows are loaded
+  (`useEntityWorkbookInspectorComposition.tsx:339`). A `listEntityCandidates`
+  client exists and only the Timeline mention reader calls it.
+- Relationships has three implementations: generic, entities, and the
+  Timeline mentions panel. None has a Referenced by region. The Note
+  association panel already renders a heading `Referenced by` for incoming
+  Note bindings (`features/notes/NoteAssociationPanel.tsx:183-184`).
+- `WorkbookRecordContextEntries.ts` evaluates eligibility from local state
+  only. The open in group holds only record-context entries.
+- Workflow groups render in declared order
+  (`WorkbookInspectorContextualActions.tsx:66-83`, `:156-215`). No sub-group
+  exists.
+- The Network Analysis workspace takes no seed. The client calls the per-table
+  query route and never `nf.rows.query`
+  (`apps/web/src/networkFlow/networkFlowClient.ts:209-254`).
+  `useNetworkFlowGridLayout.ts:163` branches on the contributors grid
+  identifier.
+- URL and history writers are `apps/web/src/app/routeState.ts` and
+  `workbook/hooks/useWorkbookStartupController.ts`. The only web-storage key
+  is the collaboration client instance identifier. No client telemetry exists.
+
+### 4.4 Facts added when execution was planned
+
+Read on 2026-12-03 at the same commit, before Phase 0 closed. They correct or
+extend sections 4.1 to 4.3, and the gaps of section 6 cite them.
+
+- The Extensions registry integrity artifact also records the raw-byte
+  SHA-256 of its generator producer sources (`extensionProducerSources`,
+  `tools/contractgen/extensions_provenance.go:17-33`), which include
+  `contracts/index.json`, `tools/contractgen/main.go`, `validation.go` and
+  `families.go`. Any edit to one of them changes the artifact, so the whole
+  file cannot stay byte-identical through Phase 1. Descriptor, owner-fragment,
+  implementation-binding and generated-schema digests can.
+- Two consumers digest the raw bytes of authored view-schema files:
+  `tools/harness/generated-artifacts/performance/evidence-inspector-contract.mjs:33`
+  (the header of `packages/ui-contracts/src/generated/evidence-inspector-contract.ts`)
+  and the `source_contract_digest` values of
+  `internal/gen/performancefixtureprofile/catalog_gen.go`.
+- The authored view-schema source shape is `cartulary.view_schema_source.v1`
+  and requires `inspector_config`. Emitted view schemas are canonical JSON in
+  `internal/gen/contractviewschemas/artifacts_gen.go`; the configuration is
+  copied from the authored file. All 233 authored group labels equal the
+  registry labels. Each surface's panel list is the vocabulary panels its
+  groups use, in vocabulary order. Panel labels and the fixed configuration
+  members have no registry home.
+- The OpenAPI vocabularies hold the same values as the registry, with route
+  kinds in another order. Nothing compares them.
+- The indicator-type token set has five copies: the bundle row schema, the
+  OpenAPI enum, a hand-written Go list
+  (`internal/modules/indicators/internal/vocabulary/vocabulary.go:4-14`),
+  `contracts/reference-packs/indicator_algorithms.v1.json`, and the generated
+  `packages/protocol-ts/src/generated/core-indicator-registry.ts`.
+- The client chooses among five create flows, not three: contextual,
+  coordination, Timeline Evidence, linked Note (route owner
+  `record_linked_note_create_route`), and Assessment authoring (gated by a
+  hard-coded surface list). `create_related.` literals appear in about ten
+  production files, two of them as template literals
+  (`features/coordination/coordinationCreateModel.ts:54,63`).
+- No Links path checks merged state. Revision restore
+  (`internal/modules/links/internal/revisionprovider/provider.go:63`) and
+  portability import (`internal/modules/links/internal/sourcestate/port.go:169`)
+  write links without endpoint validation. Merge repoints links before it
+  marks the loser merged. Merged state is `hosts.host_state` and
+  `identities.identity_state`; `entities/hostidentity/timeline_port.go:88`
+  already queries it.
+- Timeline exposes no entry through which another owner can add to
+  `timeline.attached_evidence_ids`.
+- `all_active_tables` is itself limited by `MaxSelectedTablesPerQuery`
+  (default 16, configurable 1 to 64) and fails above it with
+  `network_flow_invalid_table_scope`.
+- Playwright rows live in `module.*` families; the `web.*` families hold
+  Vitest rows only. Every new `.ts` or `.tsx` file is listed once in
+  `tools/frontend_source_ownership.json`.
+
+## 5. Owner decisions and specification feedback
+
+Each decision has a recommendation. Work that depends on a decision does not
+start until the owner answers it.
+
+| ID | Decision | Recommendation | Blocks |
+| --- | --- | --- | --- |
+| D-1 | Land the adopted documentation set and the closure tracker in the repository before contract work | Yes, as one documentation change set. Appendix E and Design §16.6 cite a file that is untracked today. | Phase 1 |
+| D-2 | Generate each view schema's inspector configuration from the registry (SD-1) | Accepted 2026-12-03. Yes, as its own change in Phase 1, proven by byte-identical emitted output | G-C1 |
+| D-3 | Registry schema identifier for the entry shape change | Accepted 2026-12-03. Take the next major once, in Phase 1, and carry every registry shape change of this plan in that one step. Leave no reader for the old major. | G-C2 |
+| D-4 | The one index REQ-01-712 permits for incoming keyset paging | Decide after measurement (G-B2). Default: no index. | Part of G-B2 |
+| D-5 | Typed owner of the `indicator.indicator_type` token set | Accepted 2026-12-03. An Indicators-owned typed vocabulary that the generator reads. Do not change the view field's read kind for this. | G-C3 |
+| D-6 | Editorial corrections recorded and left alone on 2026-12-03 | Accepted and done 2026-12-03. The §11.1 casing is fixed and the two Appendix F rows are added. The source extracts in Appendices D and G stay as source. | G-S2 |
+| D-7 | Markdown lint coverage for this file | Decided 2026-12-03: the include pattern in `biome.markdown.json` is `docs/handoffs/*-tracker.md` | None |
+| D-8 | Appendix F navigation lacks rows for 172 further requirements and 101 acceptance criteria | Accepted and done 2026-12-03. F.4 gained 173 rows, including one for Core 05, and F.5 gained 101. The fill read one declaration shape and missed 25 requirements, which D-9 added. | G-S4 |
+| D-9 | Existing Appendix F rows disagree with their Core sources: 157 requirement rows and 92 criterion rows; F.6 lags | Accepted and done 2026-12-03. 252 rows now copy their Core source, F.4 gained the 25 rows the fill missed, and F.6 is regenerated from the Core 04 §9.0 claim manifests. Owner-section cells are left. | G-S5 |
+| D-10 | The Core 04 §9.0 claim manifests list 520 of the 650 acceptance criteria. AC-619 to AC-648 are in none, so a Base claim does not depend on them | Accepted and done 2026-12-03, in two steps. The Base list holds 21 of the 30 criteria and the Import list holds AC-625, AC-626 and AC-629. AC-627 and AC-643 to AC-647 stay unlisted until Core 04 has a Network Flow manifest. The other 100 unlisted criteria stay a separate patch the owner reviews. | G-S6 |
+
+### 5.1 Specification feedback found while planning
+
+Confirm each item against the adopted text when its work item starts. If the
+text is silent or wrong, report it; do not decide it in code.
+
+| ID | Observation | Where it matters |
+| --- | --- | --- |
+| SF-1 | REQ-01-711 requires the eligibility field to have a closed token set, and AC-641 names "the field registry". No typed projection carries the indicator-type set where a generator reads it. | G-C3 |
+| SF-2 | Core 01 §7.4.1A omits a create group whose target is an optional surface that is not implemented. No typed fact says whether an optional surface is implemented. | G-C6 |
+| SF-3 | After Unit F the merge candidate list no longer depends on loaded rows. The condition that sets `merge_target_unavailable` needs one stated meaning for the new list. | G-F4 |
+| SF-4 | The Note association panel and the new region both use the heading `Referenced by`. REQ-01-712 excludes the Note bindings from the read, so Notes shows two lists under one name unless Design §12.7A places them. | G-F2 |
+| SF-5 | NF-REQ-054b adds a fourth grid schema while the Network Flow text keeps the path `contracts/network-flow/presentation.v3.json`. The file changes content under the same schema identifier. | G-N2 |
+| SF-6 | Eleven requirements have no complete trailer: REQ-01-677 lacks `Verified by`; REQ-01-640, REQ-01-685 to REQ-01-689 and REQ-04-163 to REQ-04-166 lack both lines, so no claim manifest selects those ten. No criterion names the last nine. Nine criteria have no `Verifies` line: AC-264, AC-531, AC-536, AC-537, AC-538, AC-570, AC-571, AC-601 and AC-602. | G-S4, G-S5 |
+| SF-7 | The claim manifests of Core 04 §9.0 list 544 of the 650 declared criteria after D-10 added 24, and AC-231 makes a Base claim depend only on listed ones. The 106 in no manifest include AC-572 to AC-597, AC-603 to AC-618, AC-627 and AC-643 to AC-647. Requirements are tagged `network_flow_activity` in the Core, and that profile has no manifest. | G-S6 |
+| SF-8 | Requirement trailers and criterion `Verifies` lines disagree. Leaving the aggregate gates aside, 399 pairs are named only by a trailer and 1,663 only by a `Verifies` line; 488 tagged requirements omit their profile's gate from the trailer. In the inspector records, REQ-03-324 named AC-626 and AC-626 did not name it; that pair was corrected on 2026-12-03. The Core 00 owner rows REQ-00-078 to REQ-00-080 name 20 criteria that do not name them, as earlier owner rows do. | G-S5 |
+| SF-9 | Smaller inconsistencies met during the refresh. Thirteen requirements have a table row whose profile or criteria cells differ from their own trailer, for example REQ-00-077 with `AC-596` against `AC-572–597`. The REQ-03-309 trailer holds a phrase beside its identifier. AC-444 to AC-462 and AC-619 to AC-648 sit under the §9.4 Reference Pack heading. | G-S5 |
+
+## 6. Gap register
+
+Each gap states what exists now, the remediation, the areas it changes, why,
+the long-term benefit, the compatibility or migration impact, the risk of
+leaving it, and when it is done. Areas are: specification, contracts, server,
+client, tests, documentation.
+
+### 6.1 Specification and governance
+
+#### G-S1. The adopted text is not in the repository history
+
+- **Now:** Fourteen documents under `docs/` are modified and uncommitted. The
+  closure tracker is untracked, and Appendix E §E.1.5 and Design §16.6 cite it.
+- **Remediation:** Land the documentation set as one change before any
+  contract edit (D-1). Run `make lint-markdown` on it. Nothing else belongs in
+  that change.
+- **Areas:** documentation.
+- **Rationale:** Every later change set cites these identifiers. A contract
+  change reviewed against uncommitted prose cannot be reviewed for fidelity.
+- **Long-term benefit:** One commit separates adoption from implementation, so
+  history shows which behavior each implementation change answers.
+- **Compatibility and migration:** None. Documentation only.
+- **Risk if left:** The adopted text is lost or diverges in a working tree
+  while contracts are built against it.
+- **Done when:** `git status` shows no change under `docs/`; the cited tracker
+  path exists at `HEAD`; `make lint-markdown` passes.
+
+#### G-S2. Three recorded documentation defects
+
+- **Now:** `docs/domain.md` §11.1 writes "Imports and tabular ingest" where §10
+  writes "Imports and Tabular Ingest". Appendix F has no requirement row for
+  REQ-04-127 or REQ-03-318. Appendices D and G keep a source sentence about
+  applying `stub -> canonical` to a selection.
+- **Remediation:** One editorial patch on approval (D-6): correct the casing,
+  add the two Appendix F rows. Leave the source sentence, because a source
+  extract records what the source said and Core 02 REQ-02-274 now governs.
+- **Areas:** specification, documentation.
+- **Rationale:** The first two are projection errors inside the document set.
+  The third is not an error of the extract.
+- **Long-term benefit:** Traceability holds for the two requirements whose
+  trailers changed in this closure.
+- **Compatibility and migration:** None.
+- **Risk if left:** A later reader treats the casing as two contexts, or
+  cannot trace AC-460 and AC-627 back to their requirements.
+- **Done when:** A Core 00 ledger row records the patch; `make lint-markdown`
+  passes; the §11.1 context names match §10 exactly.
+- **Outcome, 2026-12-03:** Done under D-6. The 98 context cells of §11.1 all
+  match a §10 context name. Section F.7 holds rows for REQ-03-318 and
+  REQ-04-127. Making the patch showed that these were two of 174 missing
+  requirement rows, which is gap G-S4.
+
+#### G-S3. Verification debt carried into this work
+
+- **Now:** Appendix E records AC-623 as partly covered and AC-628 as not
+  re-run since the merge review changed.
+- **Remediation:** Re-run AC-628 as part of G-F4, since Unit F changes the
+  candidate list it tests. Settle AC-623 in Phase 5: name the rows that cover
+  it, or record precisely what is uncovered.
+- **Areas:** tests, documentation.
+- **Rationale:** Unit F changes behavior under an uncovered criterion. Adding
+  to merge without re-running its own criterion compounds the debt.
+- **Long-term benefit:** The acceptance table in section 10 starts from a
+  known state.
+- **Compatibility and migration:** None.
+- **Risk if left:** A merge regression ships under a criterion nobody ran.
+- **Done when:** Section 10 names passing rows for AC-628 and a definite
+  state for AC-623, and Appendix E's note is updated in Phase 6.
+
+#### G-S4. Appendix F navigation lags the Core documents
+
+- **Now:** Counted on 2026-12-03 after the D-6 patch. Of the requirements
+  declared in Core 00 to Core 04, 172 have no row in F.4 or F.7. Of the
+  acceptance criteria in Core 04, 101 have no row in F.5 or F.7. Whole adoption
+  batches are missing, for example REQ-01-675 to REQ-01-701, REQ-03-310 to
+  REQ-03-317, REQ-04-128 to REQ-04-149, and AC-569 to AC-618.
+- **Remediation:** Fill F.4 and F.5 once from the `Profiles` and `Verified by`
+  trailers and the `Verifies` lines of the Core documents, with a one-off
+  script kept outside the repository (D-8). Leave F.7 as it is. Nothing in
+  the build or the tests reads the result.
+- **Areas:** documentation.
+- **Rationale:** F.4 and F.5 are projections of the trailers. Adding two rows
+  at a time leaves the appendix looking complete when it is not.
+- **Long-term benefit:** Navigation that is complete as of a stated date, and
+  a repeatable way to refresh it at each later adoption.
+- **Compatibility and migration:** None. Appendix F is navigation only (F.3).
+- **Risk if left:** A reader who finds no row concludes that a requirement
+  has no criterion, or that a criterion verifies nothing.
+- **Done when:** A count of Core requirements and criteria without an
+  Appendix F row is zero; a Core 00 ledger row records the patch;
+  `make lint-markdown` passes.
+- **Outcome, 2026-12-03:** Done under D-8. F.4 gained 173 rows and F.5 gained
+  101; the count of identifiers without a row is zero. Only rows were added:
+  no existing line changed. Ten rows say `not stated` because the Core gives no
+  complete trailer, and seven criterion rows are built from requirement
+  trailers because the criterion has no `Verifies` line (SF-6). Checking the
+  rows that already existed showed gap G-S5.
+- **Correction, 2026-12-03:** The zero count was wrong. The fill read only
+  requirements declared as a bare `**REQ-…**` line. Twenty-five requirements
+  declared with a titled header, with a dotted identifier or only in a table
+  row still had no row. The D-9 refresh added them.
+
+#### G-S5. Existing Appendix F rows lag their Core sources
+
+- **Now:** Measured on 2026-12-03 after the D-8 fill, against the rows that
+  existed before it. Of the requirement rows in F.4 and F.7, 157 disagree with
+  the requirement's trailers: 14 in the profiles and 145 in the criteria. Of
+  the criterion rows in F.5 and F.7, 92 disagree with the criterion's
+  `Verifies` line. The profile rows of F.6 omit requirements adopted since they
+  were written, for example 153 that name the base profile, and F.6 has no row
+  for `network_flow_activity`.
+- **Remediation:** Refresh the existing F.4, F.5 and F.7 cells from the same
+  Core sources the fill used, with the same one-off script and the same checks
+  (D-9). Confirm the rule F.6 follows before touching it, since a claim row
+  also carries prerequisite claims.
+- **Areas:** documentation.
+- **Rationale:** After the fill every identifier has a row, and a wrong row
+  misleads more than a missing one. The rows are projections, so refreshing
+  them is mechanical and checkable.
+- **Long-term benefit:** One script regenerates the navigation at each later
+  adoption, so it stops drifting.
+- **Compatibility and migration:** None. Appendix F is navigation only (F.3).
+- **Risk if left:** A reader trusts a row that names criteria the requirement
+  no longer cites, or misses ones it now cites.
+- **Done when:** No F.4, F.5 or F.7 row differs from its Core source; F.6 is
+  either refreshed under a confirmed rule or recorded as left; a Core 00
+  ledger row records the patch; `make lint-markdown` passes.
+- **Outcome, 2026-12-03:** Done under D-9. In place, 252 rows changed: 159 in
+  F.4, 84 in F.5, 7 in F.6 and 2 in F.7. F.4 also gained the 25 rows the fill
+  missed. Requirement rows gained 181 criterion references and lost 136. Of
+  the lost ones, 115 are still named by the criterion's `Verifies` line and so
+  remain in F.5 (SF-8). F.6 follows the rule Core 04 §9.0 states, and a
+  sentence in F.6 records it. Left as they were: owner-section cells, of which
+  33 name a renamed heading, a description or a neighbouring section; three
+  F.7 rows that list only the criteria the inspector records added; eleven
+  requirement rows and nine criterion rows whose Core source has no trailer
+  or no `Verifies` line (SF-6); nine criterion rows that write the same list
+  in another notation. A script check after the change found every declared
+  requirement and criterion with a row equal to its source.
+- **Rules a later refresh follows:** Read four declaration shapes: a bare
+  `**REQ-…**` line, a titled `**REQ-… — title**` line, a dotted identifier
+  such as REQ-01-151.1, and a table row whose third cell from the end is the
+  identifier. A requirement row copies the trailers and writes a criterion run
+  of two or more as a range. A criterion row copies the `Verifies` line. The
+  row of an aggregate gate lists the requirements tagged with its profile.
+  An F.6 row lists the requirements tagged `base` or with its profile, and
+  the Base manifest criteria together with its own.
+
+#### G-S6. The claim manifests do not list the new criteria
+
+- **Now:** Found on 2026-12-03 while confirming the F.6 rule. Core 04 §9.0
+  defines each claim's Definition of Done as a list of acceptance criteria.
+  The lists name 520 of the 650 declared criteria. AC-619 to AC-648 are in no
+  list. Under AC-231 a Base claim therefore requires the inspector
+  requirements to be implemented and requires none of their criteria to pass.
+  The other 100 unlisted criteria predate this work (SF-7).
+- **Remediation:** Add AC-619 to AC-648 to the required list of Core 04
+  §9.0.1 as an adopted-line change the owner approves (D-10), then regenerate
+  the F.6 criteria cells. Report the other 100 to the owner as one separate
+  patch, because their profile needs reading criterion by criterion.
+- **Areas:** specification, documentation.
+- **Rationale:** The manifest is the normative statement of what a claim
+  requires. Section 10.2 already demands a passing row for each new
+  criterion, so the manifest is the one place that does not ask for them.
+- **Long-term benefit:** One list answers what a Base claim requires, and
+  Appendix F §F.6 mirrors it.
+- **Compatibility and migration:** None at run time. A Base claim made after
+  the change must pass 30 more criteria, which this plan already implements.
+- **Risk if left:** A Base claim is published as conformant while the
+  inspector connections are untested.
+- **Done when:** D-10 is answered. If it is accepted, the §9.0.1 list names
+  AC-619 to AC-648, F.6 matches it, a Core 00 record exists and
+  `make lint-markdown` passes.
+- **Outcome, 2026-12-03:** Partly done. The owner accepted D-10 with "Yes, add
+  them". Reading each criterion before the change showed that the
+  recommendation was too broad: ten of the thirty have a statement that only
+  a deployment with an extension profile claimed can exercise. The Base list
+  gained the other twenty: AC-619 to AC-623, AC-628, AC-630 to AC-642 and
+  AC-648. F.6 is regenerated and matches. Held for the owner: AC-624 to
+  AC-627, AC-629 and AC-643 to AC-647.
+- **Why the ten are held:** AC-625, AC-626 and AC-643 to AC-647 exercise a
+  record-context entry, which renders only when its profile is claimed.
+  AC-624 covers the unclaimed state and two states that need a claimed
+  profile. AC-627 opens with "With every profile claimed". AC-629 verifies
+  only REQ-03-324, which is tagged `import`, and no Base-listed criterion
+  verifies only requirements outside the Base selector. Earlier Base-listed
+  criteria that touch another profile, such as AC-375 and AC-414, say "When
+  the profile is claimed". Core 04 has no manifest for Network Flow.
+- **Closed, 2026-12-03:** The owner placed the ten with "Yes, split them".
+  AC-624 joined the Base list. AC-625, AC-626 and AC-629 joined the Import
+  list. AC-627 and AC-643 to AC-647 stay in no manifest, as the Network Flow
+  criteria AC-475 to AC-477 already do; they belong to the separate patch for
+  the unlisted criteria (SF-7). F.6 is regenerated and matches both lists.
+  Section 10.2 still requires a passing row for each of the thirty.
+
+### 6.2 Contracts and generation
+
+#### G-C1. Inspector membership is authored more than once
+
+- **Now:** A membership row is written in the registry and again in the view
+  schema, and the generator fails unless they match. The kind and owner
+  vocabularies are written a third time in an OpenAPI owner source.
+- **Remediation:** Make the registry the only authored source (SD-1, D-2).
+  The generator projects `inspector_config` into each emitted view schema, and
+  the authored view schema stops carrying it. This opens the one registry
+  major step of D-3: the panel vocabulary gains labels and the registry gains
+  the fixed configuration members (section 4.4), and W-06 adds its changes to
+  the same step. The source shape becomes `cartulary.view_schema_source.v2`.
+  The generator fails when an OpenAPI vocabulary differs from the registry as
+  a set; it does not write into the authored OpenAPI source. The two
+  consumers that digest authored view-schema bytes digest the emitted
+  artifact instead, so a registry edit re-keys them. Do this before adding
+  any row, and prove that every emitted view schema and the client projection
+  are byte-identical.
+- **Areas:** contracts, tests.
+- **Rationale:** This closure adds more than thirty membership rows. Writing
+  each twice doubles the edit and makes the validator the only thing between a
+  typing slip and a wrong configuration. Core 01 §7.4.1A already says no
+  surface declares its own order.
+- **Long-term benefit:** A later unit is one registry row. The exact-match
+  validator and its failure mode disappear.
+- **Compatibility and migration:** The view-schema source shape changes, so
+  its schema identifier takes its next major and the authored files lose one
+  member. Emitted view schemas, the discovery response and the client
+  projection do not change by one byte. The header digest of
+  `evidence-inspector-contract.ts` and the performance fixture
+  `source_contract_digest` values change once, because they now digest the
+  emitted artifact. No runtime migration.
+- **Risk if left:** Every later unit pays the double edit. Drift is caught
+  only at generation, and a reviewer must compare two files to see a change.
+  If the digests stayed on authored bytes, a registry edit would leave their
+  keys stale.
+- **Done when:** No authored view schema contains `inspector_config`;
+  `make generate` succeeds; `make source-check CHECK=generated` and
+  `CHECK=schema` pass; a byte comparison of the emitted view schemas and the
+  generated client projection against the Phase 0 baseline shows no
+  difference; the only other generated differences are the two digest
+  consumers named above and the Extensions generator-provenance digests.
+
+#### G-C2. The record-context entry shape is `v1`
+
+- **Now:** The typed entry has `seed` and `destination` with one kind each
+  and no `eligibility` member.
+- **Remediation:** Replace the shape in place (SD-3, D-3): `seed` kinds
+  `selected_record_id` and `selected_field_value`; `eligibility` kinds
+  `always` and `field_in` with 1 to 16 values; `destination` kinds
+  `incident_control` and `extension_workspace`. Give the Import row
+  `eligibility: { kind: always }`. Add the generator failures REQ-01-711
+  lists: a kind outside the table, a seed field outside the closed list or not
+  a scalar string field of every source schema, an eligibility field without a
+  closed token set or a value outside it, a workspace key no
+  `incident_workspace` contribution of the profile declares, an entry target
+  absent from the owner's typed declaration, and a `selected_record_id` seed
+  to a destination that admits no record identifier. Update the TypeScript
+  types in `packages/view-contracts/src/types.ts` and the projection in the
+  same change.
+- **Areas:** contracts, tests.
+- **Rationale:** The shape is the extension point for every later profile
+  entry. Rules the generator enforces cannot be forgotten by the next row.
+- **Long-term benefit:** A new entry is a row plus an owner declaration. No
+  Extensions contribution kind, digest or discovery change is involved.
+- **Compatibility and migration:** One schema major step, shared with G-C1,
+  with every consumer moved in the same change. No alias. No emitted
+  `inspector_config_v1`, owner fragment or descriptor digest changes (AC-642).
+  The comparison is member by member, because the Extensions artifact's
+  generator-provenance digests change with any producer-source edit (section
+  4.4).
+- **Risk if left:** Unit K cannot be expressed. A hand-written exception for
+  Network Flow would become the pattern for the next profile.
+- **Done when:** One generator test per failure class fails generation
+  (AC-641); the byte comparison of emitted configurations, owner fragments and
+  descriptor digests against the Phase 0 baseline shows no difference
+  (AC-642); no reference to the old shape remains (`git grep`).
+
+#### G-C3. Closed vocabularies the generator needs have no typed owner
+
+- **Now:** The indicator-type token set has five copies (section 4.4),
+  including a hand-written Go list. The seed field key list
+  (`indicator.normalized_value`) and the control key list
+  (`committed_sources`) exist only in prose.
+- **Remediation:** Give each vocabulary one typed home (SD-7, D-5). The
+  Indicators owner declares the indicator-type token set once, as a contract
+  family under `contracts/indicators/`. The generator emits the Go list from
+  it (the hand-written list is deleted) and derives the TypeScript token list
+  from it. It reads the set for the eligibility rule and fails when the bundle
+  schema or the OpenAPI enum differs, or when a reference-pack algorithm names
+  a type outside the set. The registry declares the seed field keys and
+  control keys as closed lists beside the entries.
+- **Areas:** contracts, tests. Specification feedback SF-1.
+- **Rationale:** A generator rule needs a typed fact. Reading the set from a
+  bundle schema would couple the inspector to portability.
+- **Long-term benefit:** One edit changes the token set everywhere, and the
+  generator proves the three uses agree.
+- **Compatibility and migration:** No wire change. The view field keeps its
+  read kind and filter operators.
+- **Risk if left:** The eligibility rule of AC-641 cannot be enforced, or it
+  is enforced against a copy that drifts.
+- **Done when:** The generator fails for an eligibility value outside the
+  set, and fails when the bundle schema or OpenAPI enum differs from the
+  typed set; no hand-written copy of the set remains in Go or TypeScript
+  (`git grep`).
+
+#### G-C4. Registry rows for Units D, E, G and H are missing
+
+- **Now:** See section 4.1.
+- **Remediation:** After G-C1, add to the registry only:
+  - Unit D: route kind `record_references`, owner `record_references_route`,
+    key `relationships.referenced_by` on all 17 surfaces.
+  - Unit E: `create_related.evidence` on Hosts, Identities and Task Requests;
+    on all four anchor surfaces one seed binding with `target_input_key`
+    `evidence.anchor_record_id` and source `selected_record_id`; the two added
+    disabled conditions `row_version_changed` and `record_deleted`;
+    `surface_pivot.evidence` on Task Requests.
+  - Unit G: a Decisions binding of `create_related.task_request` seeding
+    `task.decision_record_id`; Hosts, Identities and Task Requests bindings of
+    `create_related.decision` seeding `decision.affected_record_ids`;
+    `create_related.decision` on Task Requests; `surface_pivot.task_requests`
+    on Decisions; coordination bindings for Communications Log to Handoff,
+    Handoff to Lesson, and Status Review to Lesson.
+  - Unit H: `create_related.finding` last in the create key order, on
+    Timeline, Evidence, Indicators, Assessments and Investigative Queries,
+    seeding `finding.supporting_refs`.
+
+  Take every row from Core 01 Tables 7.4.1A-M, -S, -V and -P and the key
+  table. Each unit's rows land with that unit's server and client work
+  (section 8), so no emitted configuration offers a command that cannot run.
+- **Areas:** contracts.
+- **Rationale:** The registry is the projection of §7.4.1A. Emitted order
+  follows the key table, so the rows must be placed, not appended.
+- **Long-term benefit:** The seventeen surfaces offer exactly what the
+  adopted tables say, and the tables are the review checklist.
+- **Compatibility and migration:** Emitted configurations gain keys. Server
+  and browser assets ship together, so no client meets an unknown key.
+- **Risk if left:** REQ-03-256 is unmet: the analyst cannot create each
+  related record the registry declares.
+- **Done when:** A generator-level comparison of emitted membership against a
+  typed expectation derived from the registry passes; the per-surface create
+  counts equal Table 7.4.1A-M (Timeline 9, Hosts 5, Identities 5, Evidence 4,
+  Notes 2, Indicators 3, Assessments 4, Task Requests 5, Decisions 3, Parties
+  0, Communications Log 3, Handoff 3, Status Review 3, Lesson 1, Findings 2,
+  Investigative Queries 2, Forensic Keywords 1).
+
+#### G-C5. The Evidence create contract has no anchor input
+
+- **Now:** One create input. The receipt has no anchor members.
+- **Remediation:** Declare `evidence.anchor_record_id`
+  (`same_incident_record_ref_v1`, optional, nullable) in the Evidence view's
+  `create_inputs`. Add the request member and the receipt members
+  `anchor_record_id`, `link_type` and nullable `field_key` to the workbook
+  OpenAPI owner source. Add the fingerprinted change-set entries.
+- **Areas:** contracts.
+- **Rationale:** REQ-01-713 makes the anchor a create-only input, never a
+  field or a patch target. The create-input descriptor is the existing typed
+  form for exactly that.
+- **Long-term benefit:** The anchor matrix can widen later by registry rows
+  and a server matrix entry, with no new input.
+- **Compatibility and migration:** Additive. A request that omits the input
+  keeps its previous request hash, so stored replay identities stay valid.
+- **Risk if left:** The server cannot admit the input, and the client keeps
+  two writes.
+- **Done when:** `make generate` and `make openapi-compatibility-check` pass;
+  `make source-check CHECK=schema` passes before and after generation.
+
+#### G-C6. The optional-surface omission rule is not in the generator
+
+- **Now:** A required surface may not omit a declared group. Findings is
+  always present, so the exception has never been exercised.
+- **Remediation:** Define "implemented" as "present in the view-schema index"
+  and add no runtime switch. The generator omits a `view_row_create` group
+  whose target schema is a standardized optional surface absent from the
+  index, on every surface, and still fails for any other omission. Test it
+  with a generator fixture that removes Findings.
+- **Areas:** contracts, tests. Specification feedback SF-2.
+- **Rationale:** The rule is a build-time property of a distribution. A
+  runtime flag would create a state no deployment uses and every test must
+  cover.
+- **Long-term benefit:** A distribution without an optional surface is one
+  index edit, and the dependent commands disappear with it.
+- **Compatibility and migration:** None for this repository, which implements
+  all three optional surfaces.
+- **Risk if left:** The second clause of AC-638 has no proof, and a
+  distribution without Findings fails generation or emits a dead command.
+- **Done when:** The fixture without Findings generates, and no emitted
+  configuration in it contains `create_related.finding` (AC-638).
+
+#### G-C7. The coordination matrix has no typed owner
+
+- **Now:** Twelve pairs in Go; the same twelve as registry bindings, with
+  nothing that compares them.
+- **Remediation:** Author the matrix once as typed data owned by the
+  Artifacts module (SD-7), in its own file beside the Artifacts source
+  catalog, at 12 pairs in Phase 1 and 15 in Phase 3. The server validates
+  against the generated Go form. The generator fails when the registry's
+  coordination bindings differ from it.
+- **Areas:** contracts, server, tests.
+- **Rationale:** REQ-01-674 states one matrix. Two hand-written copies in two
+  languages will disagree at some later unit.
+- **Long-term benefit:** Widening the matrix is one data edit, proven
+  consistent at generation.
+- **Compatibility and migration:** Three pairs that the server rejects today
+  are accepted. No stored data changes.
+- **Risk if left:** The inspector offers a pair the server rejects, or the
+  reverse.
+- **Done when:** The Go table is deleted; generation fails on a deliberately
+  mismatched binding; AC-637 passes for all 15 pairs and for one rejected
+  pair per source type.
+
+#### G-C8. The reference read has no public contract
+
+- **Now:** No path, operation, schema or client binding.
+- **Remediation:** Add `GET /api/v1/records/{record_id}/references`
+  (`listRecordReferences`) to the workbook OpenAPI owner source, beside the
+  Note associations operation, with query members `direction`, `limit` and
+  `cursor_token` only, the item shape of REQ-01-712, and the concealed `404
+  incident_not_found`. Register it in the release change set (additive and
+  security sensitive) and the protocol operation list.
+- **Areas:** contracts.
+- **Rationale:** REQ-01-712 splits the work: Links owns the read, and the
+  workbook composes it and supplies labels. The public operation therefore
+  sits with the composer, as the Note associations operation does, and the
+  membership and ordering rules sit in Links (G-B1).
+- **Long-term benefit:** Both link reads follow one placement rule, so the
+  next one has an obvious home.
+- **Compatibility and migration:** Additive route. No existing operation
+  changes.
+- **Risk if left:** The read cannot be generated, validated or called.
+- **Done when:** `make generate` and `make openapi-compatibility-check` pass,
+  and the generated operation catalog contains `listRecordReferences`.
+
+### 6.3 Server
+
+#### G-B1. The reference read is not implemented
+
+- **Now:** No handler. The one paged link read covers one link type and
+  null-field links.
+- **Remediation:** Add one Links-owned store read, and one workbook route
+  that composes it and supplies each item's `view_schema_id` and
+  `display_text`, wired in an assembly package. Membership: active links of
+  the six types `references_record`, `supported_by`, `references_artifact`,
+  `attached_evidence`, `derived_from` and `supersedes`; incoming with any
+  field key; outgoing with a null field key only; for a Note, without the
+  bindings REQ-01-675 presents. Order: link creation time descending, then
+  link identity descending. Keyset cursor bound to actor, incident, record,
+  direction, ordering and effective limit; default 100, maximum 500. Each page
+  reauthorizes. A soft-deleted counterpart is never listed, and a counterpart
+  with no base surface is listed without a `view_schema_id`. Admission is any
+  incident role in any lifecycle state (REQ-04-172); `deployment_admin` alone
+  grants nothing. An absent, soft-deleted, merged-away or foreign subject, and
+  a non-member caller, receive byte-identical responses.
+- **Areas:** server, tests.
+- **Rationale:** REQ-02-171 requires "linked from" affordances to derive from
+  directed links. One read in the owning module serves every surface with no
+  per-surface code (SD-6).
+- **Long-term benefit:** Any later link type joins by one membership edit.
+  The concealment and paging behavior is tested once.
+- **Compatibility and migration:** New read. It persists nothing and rewrites
+  no link data.
+- **Risk if left:** Inbound references stay invisible, and each surface
+  grows its own partial answer.
+- **Done when:** AC-630 and AC-631 pass as Links integration rows, including
+  a byte comparison of the five concealed cases and a survivor listing after a
+  merge; a cursor from one actor, record or direction is rejected for another.
+
+#### G-B2. Paging cost of incoming references is unmeasured
+
+- **Now:** Existing paging indexes are partitioned by link type and limited
+  to null-field links. A general lookup index on incident and destination
+  exists.
+- **Remediation:** Measure first. Build a fixture with one heavily cited
+  record and read the plan with `EXPLAIN (ANALYZE, BUFFERS)` through a harness
+  row, following `related_record_plan_test.go`. Add the one index REQ-01-712
+  permits only if the measurement shows a need, and only after the owner
+  authorizes that migration (D-4).
+- **Areas:** server, tests.
+- **Rationale:** The region is defined for small sets. An index on a hot
+  table costs every link write, so it needs evidence.
+- **Long-term benefit:** The decision is recorded with its measurement, and a
+  plan test guards it.
+- **Compatibility and migration:** None without the index. With it, one
+  additive migration and no data rewrite.
+- **Risk if left:** A heavily cited record makes the read slow, or an
+  unneeded index slows link writes.
+- **Done when:** The plan row passes and names an index condition keyed by
+  the subject; the measurement and the D-4 outcome are recorded in section 14.
+
+#### G-B3. A fresh link to a merged Host or Identity is accepted
+
+- **Now:** Endpoint validation checks only that the record is live and in the
+  incident. The failure it returns is untyped.
+- **Remediation:** Enforce the rule at the Links command boundary for every
+  fresh link addition, through one Links-declared port that reports whether a
+  Host or Identity is merged, implemented by an assembly adapter over the
+  entity state columns. Both endpoint validators consult it
+  (`validateActiveLinkEndpointsTx` and `validateCollectionTargetRecordsTx`),
+  and every Links store construction receives it through one constructor.
+  Replace the unexported invalid-link error with an exported typed error
+  naming the endpoint role, which each caller maps to field-scoped
+  `invalid_value` at its existing mapping site. Leave the merge transaction's
+  own effects, repointing, rollback, restore and portability import outside
+  the rule: they are not fresh additions, and none of them passes through the
+  two validators (section 4.4).
+- **Areas:** server, tests.
+- **Rationale:** REQ-02-273 states the rule once. Mention resolve and the
+  Timeline entity port each enforce their own copy today; the link store is
+  the single place every remaining path passes.
+- **Long-term benefit:** No later link-writing feature can attach a record to
+  a merged entity by omission.
+- **Compatibility and migration:** A request that succeeds today fails with
+  `invalid_value`. Existing links to merged entities were repointed at merge
+  time and need no migration.
+- **Risk if left:** New links point at a record every read treats as gone, so
+  they are invisible and never repointed.
+- **Done when:** The fresh-link clause of AC-631 passes for each link-writing
+  path (record link command, collection addition, coordination source,
+  evidence anchor); merge, rollback, restore and bundle import rows still
+  pass.
+
+#### G-B4. Evidence create cannot attach to an anchor
+
+- **Now:** Evidence create writes Evidence only. The client adds the Timeline
+  link with a second request.
+- **Remediation:** Implement REQ-01-713 in the Evidence create transaction.
+  Validate the anchor inside the transaction as active, visible, unmerged, in
+  the route incident and within the matrix (Timeline, Hosts, Identities, Task
+  Requests). Create exactly one `attached_evidence` link from the anchor to
+  the Evidence with provenance `manual`. For a Timeline anchor, perform the
+  addition through Timeline's own collection path so that the row version
+  advances exactly once and a `record_changed` is published; for other
+  anchors leave the anchor's row version unchanged. Return the three receipt
+  members. Include the anchor input in request comparison, distinguishing
+  omission, explicit null and an identifier. A rejected transaction leaves no
+  Evidence, link, custody event or blob association. Reach Links and Timeline
+  through assembly adapters, following the mention-resolve precedent for lock
+  order. Timeline has no entry for another owner's addition (section 4.4), so
+  Timeline gains one owned function that runs its existing collection path,
+  advances the row version once and publishes the change.
+- **Areas:** server, tests.
+- **Rationale:** Two writes can leave Evidence that nothing points to. One
+  transaction removes that state instead of explaining it to the user (SD-4).
+- **Long-term benefit:** Evidence can be requested from any anchor surface
+  with the same guarantees, and the partial-success state stops existing.
+- **Compatibility and migration:** Additive input. A request without it is
+  unchanged, including its hash. No data migration.
+- **Risk if left:** Orphaned Evidence after a failed second write; Hosts,
+  Identities and Task Requests cannot request evidence at all.
+- **Done when:** AC-633 and AC-634 pass as integration rows: one change set,
+  membership in `timeline.attached_evidence_ids`, Timeline version advanced by
+  exactly one, Host version unchanged, each invalid anchor class rejected with
+  nothing left behind, replay returning the original receipt, and a concurrent
+  Timeline edit neither deadlocking nor losing the addition.
+
+#### G-B5. Conformance for rules that need no code change
+
+- **Now:** The server already creates every Host and Identity as `stub`,
+  never writes `canonical`, accepts `canonical` on import, admits the
+  corrective lifecycle edit, and fails access closed on inconsistent Evidence.
+  The fields `task.decision_record_id`, `decision.affected_record_ids` and
+  `finding.supporting_refs` are expected to be create-writable.
+- **Remediation:** Add conformance rows and change code only where a row
+  fails: resolution, merge and candidate results identical for a `stub` and a
+  `canonical` fixture (AC-640); inconsistent Evidence fails preview and
+  download, and a lifecycle edit that satisfies the bridge restores access
+  (AC-639); the three seeded fields accept a same-incident reference at create
+  and leave the source record's fields and row version unchanged (AC-636,
+  AC-638).
+- **Areas:** tests; server only on failure.
+- **Rationale:** REQ-02-274 forbids any rule from distinguishing the two
+  states. That is only true while a test says so.
+- **Long-term benefit:** A later change that reads `canonical` fails a named
+  test instead of silently giving the state meaning.
+- **Compatibility and migration:** None.
+- **Risk if left:** Behavior the specification now relies on is unguarded.
+- **Done when:** The rows exist in the owning families and pass.
+
+### 6.4 Client
+
+#### G-F1. The client keeps its own key tables
+
+- **Now:** A literal table maps create keys to a target and a flow. A second
+  map repeats route kinds and owners. Seeded field keys are named in code.
+- **Remediation:** Delete the tables (SD-2). Resolve the target schema from
+  the binding. Choose the create flow from typed facts, in this order: route
+  owner `record_linked_note_create_route` runs the linked Note flow; a target
+  that declares `coordination.source_record_id` runs the coordination flow; a
+  binding that seeds `evidence.anchor_record_id` runs the anchored Evidence
+  flow; a target schema with a dedicated authoring owner (Assessments) runs
+  that owner; any other binding runs the ordinary contextual create with its
+  declared seed bindings. Which surfaces offer a flow comes from registry
+  membership, never from a client surface list. Seed fields come only from
+  `seed_bindings`. Add an architecture rule that no `create_related.` or
+  `surface_pivot.` key literal, including a template-literal prefix, appears
+  outside generated code and tests.
+- **Areas:** client, tests.
+- **Rationale:** Units G and H are registry rows. With a client table they
+  are also code changes in three files, and a variant such as the Decisions
+  seed cannot be expressed at all.
+- **Long-term benefit:** A later create command or seed variant ships with no
+  client code.
+- **Compatibility and migration:** Internal. Rendered commands are unchanged
+  until rows are added.
+- **Risk if left:** The client silently ignores a declared variant and seeds
+  the generic field, which is the defect Unit G exists to remove.
+- **Done when:** The architecture rule passes; the resolver's tests take
+  their expectations from the generated registry (SD-9); AC-636 passes in the
+  browser for a task created from a Decision.
+
+#### G-F2. The Referenced by region does not exist
+
+- **Now:** Three Relationships implementations, none with the region.
+- **Remediation:** Build one region component and one read controller,
+  mounted by the shared declared-panel list for the key
+  `relationships.referenced_by`. Behavior is REQ-03-325 and Design §12.7A:
+  collapsed by default; expanding is the request; a new subject is read after
+  selection is stable for 250 ms; a retarget, collapse or close aborts the
+  read and a late response is discarded; `limit=25`, at most 100 items kept
+  per subject, next page on activation; no count, attention mark, automatic
+  retry or subscription; stale with `Refresh` after a `record_changed` for
+  the subject or an accepted create whose receipt names it as source or
+  anchor; results never take focus; the scope sentence names the Show related
+  commands; an item without a `view_schema_id` is unavailable; each item opens
+  through `relationships.open_record` and pushes one Return origin; the region
+  is unavailable for a soft-deleted record and available in a closed incident;
+  expansion state lives in memory. Register one Inspect command. For SF-4 the
+  owner chose on 2026-12-03 that the region owns incoming references on every
+  surface: once the drafted REQ-01-675 amendment is adopted, the
+  `related_note` read lists outgoing references only, the Note association
+  panel drops its incoming `Referenced by` list, and the region on a Note
+  lists the Notes that cite it. The Notes case waits for that adoption; the
+  other sixteen surfaces do not.
+- **Areas:** client, tests; after the SF-4 adoption also specification and
+  server (the Artifacts `related_note` read).
+- **Rationale:** One component gives all seventeen surfaces the same read
+  discipline. The request rules are what keep the capture path free of cost.
+  One incoming list per surface removes the two lists under one heading.
+- **Long-term benefit:** Relationship reads have one place for abort, paging
+  and staleness rules, and incoming references have one owner.
+- **Compatibility and migration:** New region. After the SF-4 adoption the
+  `related_note` read stops returning incoming items; the packaged client
+  ships with the server, so no client reads them.
+- **Risk if left:** The server read has no consumer, or each feature adds its
+  own region with its own request behavior.
+- **Done when:** AC-632 passes: zero reference requests across twenty
+  selection changes while collapsed, abort on retarget, no late render, and
+  both AC-627 timing predicates with the region expanded. Accessibility rows
+  cover keyboard access and the absence of counts.
+
+#### G-F3. Evidence from a record takes two requests
+
+- **Now:** Create, then patch, with a visible partial-success state.
+- **Remediation:** One anchored Evidence create owner for Timeline, Hosts,
+  Identities and Task Requests (SD-4). Show the anchor by label and surface
+  before submission and let the analyst clear it. Label the commit `Create
+  evidence and link` with an anchor and `Create evidence` without. Issue one
+  write. Keep the original record selected. Follow REQ-03-258 for retention
+  and replay. Verify the receipt's anchor members. Delete the two-request
+  transport and the "Timeline link incomplete" state and its recovery
+  messages.
+- **Areas:** client, tests.
+- **Rationale:** The partial state exists only because the client composes
+  two writes. With the server transaction it has no cause.
+- **Long-term benefit:** One create owner for every anchor surface, and one
+  fewer recovery path to maintain and test.
+- **Compatibility and migration:** No fallback to the old path. Inline
+  Evidence creation in the Evidence grid is unchanged and sends no anchor.
+- **Risk if left:** The orphan state survives in the client even after the
+  server can prevent it.
+- **Done when:** A browser row on each of the four surfaces observes exactly
+  one write; no reference to the removed transport or message remains;
+  `timeline-related-evidence.spec.ts` is rewritten to the one-request
+  behavior.
+
+#### G-F4. Merge lists only the rows the surface has loaded
+
+- **Now:** Candidates are the loaded rows, and merge is unavailable below two
+  loaded rows.
+- **Remediation:** Use the paged, searchable entity-candidates read for the
+  selected record's entity type (SD-5). Omit the selected record. Read the
+  chosen candidate's current row once through the locator on its base surface
+  with no filter. A candidate the locator reports unavailable cannot be
+  chosen. Remove the loaded-row source and the row-count gate. For SF-3 the
+  owner chose on 2026-12-03 that `merge_target_unavailable` is the flow's
+  submit gate, set while no choosable second record is selected; the command
+  row is never disabled by it. A Core 01 clarification is drafted for
+  adoption. The candidate reader moves out of the Timeline adapter into a
+  shared workbook adapter that both consumers import.
+- **Areas:** client, tests.
+- **Rationale:** A duplicate hidden by the working filter is the common case
+  for a merge, and it is exactly the one the current list cannot show.
+- **Long-term benefit:** Merge no longer depends on grid state, so paging or
+  virtualization changes cannot affect it.
+- **Compatibility and migration:** None on the wire. The route already
+  exists.
+- **Risk if left:** Analysts clear their filter to merge, or believe no
+  duplicate exists.
+- **Done when:** AC-635 passes with the duplicate filtered out of the working
+  query; AC-628 is re-run and passes (G-S3).
+
+#### G-F5. New commands, pivots and the corrective edit are not rendered
+
+- **Now:** The rows are absent, so nothing renders.
+- **Remediation:** After G-F1 the create commands and pivots of Units G and H
+  render from the registry with no code. Verify each in the browser: the
+  three new coordination pairs, `create_related.finding` on five surfaces,
+  the two new pivots with their related-record filter and Return trail. In
+  the Evidence section, show the inconsistent state and name the lifecycle
+  edit that corrects it (REQ-03-327); add no repair command. Confirm that
+  each new key contributes its Commands descriptor in the right family.
+- **Areas:** client, tests.
+- **Rationale:** These are the visible result of the closure. Verifying them
+  as registry consequences also proves G-F1.
+- **Long-term benefit:** The same verification pattern covers later rows.
+- **Compatibility and migration:** None.
+- **Risk if left:** Declared commands that render wrongly or not at all.
+- **Done when:** Browser rows for AC-636, AC-638 and AC-639 pass.
+
+#### G-F6. The `Coordination` sub-group is not rendered
+
+- **Now:** The create related group renders a flat list.
+- **Remediation:** In the group renderer, when the create related group
+  holds more than six rows and the rows whose target is a coordination target
+  are contiguous in declared order, render them as one nested named group
+  under the sub-heading `Coordination`, at their declared position. Identify
+  a coordination target by the typed fact of G-F1, not by key. Otherwise
+  render no sub-group. The group-level explanation and disabled-reason rules
+  stay on the whole group.
+- **Areas:** client, tests.
+- **Rationale:** Design §12.7A allows only a label on a contiguous run its
+  owner already names. Deriving the run from typed facts keeps the rule true
+  when the matrix changes.
+- **Long-term benefit:** The sub-group appears or disappears with the data,
+  and no surface is special-cased.
+- **Compatibility and migration:** Presentation only. Only Timeline crosses
+  the threshold today.
+- **Risk if left:** Timeline shows nine undifferentiated create commands.
+- **Done when:** Rows prove declared order is unchanged, the layout holds at
+  320 CSS px and with enlarged text, and assistive technology announces the
+  row after the sub-group outside it.
+
+#### G-F7. Record-context entries implement only the Import shape
+
+- **Now:** Eligibility uses role, closed state, route availability and
+  destination presence. One seed kind and one destination kind.
+- **Remediation:** Implement REQ-01-711 and REQ-03-321 for the `v2` shape:
+  the `field_in` predicate on the current view row; the field-value rule
+  (absent, null, not a string, longer than 256 UTF-8 bytes, or containing a
+  control character makes the entry ineligible; no trimming or
+  normalization); the renderable workspace set for an `extension_workspace`
+  destination; omission of any kind, control key or entry target the client
+  does not implement. Evaluating or rendering an entry issues no request. The
+  destination receives exactly `{ record_id }` or `{ entry_target, value }`.
+  Carry the seed in one in-memory hand-off object bound to its incident and
+  consumed once (SD-10). On failure push no Return origin; on Return restore
+  surface, record, query and scroll.
+- **Areas:** client, tests.
+- **Rationale:** Keeping the seed out of navigation intent makes the "never
+  in a URL, history state or storage" rule a property of the design instead of
+  a list of writers to audit.
+- **Long-term benefit:** A later profile entry needs a destination adapter
+  and nothing in the inspector.
+- **Compatibility and migration:** The Import entry behaves as before.
+- **Risk if left:** An indicator value reaches browser history, or the
+  entry probes a profile route while rendering.
+- **Done when:** AC-643, AC-644 and AC-647 pass, including a check of the
+  URL, history state and web storage after activation.
+
+#### G-F8. No conformance test for the egress prohibition
+
+- **Now:** No test asserts REQ-04-173. No client code is known to violate it.
+- **Remediation:** Add a browser row that opens Record and Commands on a
+  fixture record of every surface with request interception, and fails on any
+  request outside the application origin or any anchor, form, image or frame
+  whose third-party URL contains a fixture value.
+- **Areas:** tests.
+- **Rationale:** The prohibition is a negative. It holds only while a test
+  watches for the first violation.
+- **Long-term benefit:** An enrichment shortcut added later fails a named
+  row.
+- **Compatibility and migration:** None.
+- **Risk if left:** A quick link to an external lookup leaks indicators, the
+  failure the research reports describe in comparable tools.
+- **Done when:** AC-648 passes across all seventeen surfaces.
+
+### 6.5 Network Flow owner
+
+#### G-N1. No typed entry-target declaration and no registry row
+
+- **Now:** The file NF-REQ-054g names does not exist. The registry has no
+  Network Flow row.
+- **Remediation:** Author `contracts/network-flow/workspace-entry-targets.v1.json`
+  with its schema: one item naming entry target `network_flow.endpoint_ip`,
+  the Table 13-D field key and the operator `eq`. Do not list it in the
+  Network Flow contract index or the Extensions owner fragment. The
+  record-context generator reads it. Then add the registry row
+  `network_flow_activity` / `flows_for_ip_indicator`: source Indicators, seed
+  `selected_field_value` of `indicator.normalized_value`, eligibility
+  `field_in` on `indicator.indicator_type` with `ipv4_addr` and `ipv6_addr`,
+  destination `extension_workspace` `network_analysis` with that entry
+  target, label `Open in Network Analysis`.
+- **Areas:** contracts, tests.
+- **Rationale:** Core stores the entry target as an opaque token. The owner's
+  typed declaration is what lets the generator admit the row without Core
+  learning Network Flow's field names.
+- **Long-term benefit:** A second entry target is one declaration item and
+  one registry row.
+- **Compatibility and migration:** Contract major 10 and state 7 are
+  unchanged. The exact key set of the contract index is unchanged. No
+  Extensions descriptor, owner-fragment, binding or generated-schema digest
+  changes (sections 4.1 and 4.4).
+- **Risk if left:** Unit K has no typed basis, and the generator rule for
+  entry targets has nothing to check.
+- **Done when:** Generation fails when the entry target is removed from the
+  declaration; the Extensions descriptor, owner-fragment, binding and
+  generated-schema digests equal the Phase 0 baseline member by member;
+  `make source-check CHECK=schema` passes.
+
+#### G-N2. No seeded-result grid schema
+
+- **Now:** Three grid schemas. The contributors grid already takes its
+  columns from the accepted-rows grid and groups by table.
+- **Remediation:** Add `network_flow.seeded_rows.v1` to the presentation
+  registry: resource kind `network_flow_row`, grouping
+  `network_flow_table_id`, server order only, columns from the accepted-rows
+  grid. Update the closed identifier list in the shape check and regenerate.
+  SF-5 was settled from the text on 2026-12-03: the item uses only members the
+  contributors grid already uses, so the document shape and its identifier
+  `cartulary.network_flow.presentation.v3` do not change.
+- **Areas:** contracts, tests.
+- **Rationale:** NF-REQ-054b requires seeded results through the shared grid
+  adapter under their own identifier, so their session layout does not alter
+  the accepted-rows layout.
+- **Long-term benefit:** Seeded and contributor grids share one rendering
+  rule, expressed as data.
+- **Compatibility and migration:** No wire schema changes. The generated
+  presentation module gains one entry.
+- **Risk if left:** Seeded results reuse a grid whose layout state and
+  grouping rule differ, breaking NF-REQ-054d and NF-REQ-054e.
+- **Done when:** `make generate`, `make source-check CHECK=generated` and
+  `CHECK=schema` pass, and the generated presentation module contains the
+  identifier.
+
+#### G-N3. The workspace accepts no seed and has no cross-table rows client
+
+- **Now:** No seed mechanism. The client calls only the per-table query. One
+  layout branch tests a grid identifier.
+- **Remediation:** Implement NF-REQ-054g in the workspace.
+  - Accept at most one `{ entry_target, value }` from the shell's hand-off
+    object. Validate the target against the generated declaration and the
+    value against the field's `eq` contract.
+  - An invalid seed gives an unseeded fresh load, one non-blocking notice,
+    and no request that carries the value.
+  - A valid seed resets the working query and applies one ordinary removable
+    filter in the filter region. A seed selects no table.
+  - Add a client for `nf.rows.query`. Issue it with `all_active_tables`, the
+    one filter, and sort `network_flow_table_id` ascending. The server limits
+    `all_active_tables` too (section 4.4), so when the active tables exceed
+    the effective selected-table limit, use `selected_tables` with the first
+    that many in workspace order, state the scope covered, and offer the
+    remaining tables as further scopes. If no existing client source exposes
+    the effective limit, stop and report it under section 5.1.
+  - Load a further page only on explicit action. Never present an empty
+    table or scope as absence of flows.
+  - With no active table, show the NF-REQ-050 empty state and discard the
+    seed.
+  - Start no graph query, indicator link or selection.
+  - Render through the shared grid adapter with the seeded-rows schema, and
+    replace the identifier branch in the layout hook with the registry facts
+    (SD-8).
+- **Areas:** client, tests; server tests for the exact seeded request.
+- **Rationale:** The workspace owns its arrival state. It receives a value
+  and a token and nothing about the workbook, which keeps the two subsystems
+  independent.
+- **Long-term benefit:** Any later entry target reuses the same arrival path.
+  The cross-table rows client is also the base for later all-table views.
+- **Compatibility and migration:** No route, member, error code or closed
+  token is added. The unseeded workspace behaves as before.
+- **Risk if left:** The entry opens an unfiltered workspace, or shows only
+  the first table and reads as "no flows".
+- **Done when:** AC-645, AC-646 and NF-AC-128 pass, including a fixture with
+  more active tables than the limit and a match only in the second table; a
+  server row proves the exact seeded request; no request carries a discarded
+  value.
+
+### 6.6 Verification
+
+#### G-V1. Tests pin lists and counts that the registry already states
+
+- **Now:** Registry, view-schema and inspector tests hold expected key lists.
+- **Remediation:** Before adding rows, change those tests to derive expected
+  keys, membership and order from the generated registry (SD-9). Keep
+  explicit fixtures for behavior, and keep a number only where the adopted
+  text states it (the 15 pairs, the Table 7.4.1A-M counts in one
+  generator-level check).
+- **Areas:** tests.
+- **Rationale:** A test that restates the registry proves the test was
+  edited. It adds review noise to every unit and catches nothing.
+- **Long-term benefit:** Adding a row changes one file and no test.
+- **Compatibility and migration:** None.
+- **Risk if left:** Each unit carries a block of mechanical test edits that
+  hides the behavioral ones.
+- **Done when:** Adding a throwaway registry row in a local experiment
+  requires no test edit outside the one counts check.
+
+#### G-V2. The new criteria have no rows
+
+- **Now:** No row verifies AC-630 to AC-648 or NF-AC-128.
+- **Remediation:** Add rows to the owning families as each unit lands
+  (section 10), run `make generate` after each catalog edit, and confirm with
+  `make source-check CHECK=catalog`. Record the row identifiers in section 10.
+  The criterion-to-row map stays in this tracker; no test or tool reads the
+  criteria text.
+- **Areas:** tests.
+- **Rationale:** Rows are the evidence. The map is a human record because
+  verification inputs must not depend on specification prose.
+- **Long-term benefit:** Each criterion has named, selectable evidence.
+- **Compatibility and migration:** None.
+- **Risk if left:** Behavior ships with no selectable proof.
+- **Done when:** Every row of section 10 names at least one passing row.
+
+#### G-V3. Performance and visual evidence
+
+- **Now:** The AC-627 contract measures record open and typing without the
+  region. Inspector goldens predate the region, the sub-group and the seeded
+  arrival.
+- **Remediation:** Add the region-expanded variant of both AC-627 scenarios
+  to the performance contract and its measurement spec. Add goldens for the
+  region collapsed and expanded, the sub-group at 320 CSS px, and the seeded
+  Network Analysis arrival, following the visual golden maintenance guide.
+  Update only goldens whose pixels this work changes.
+- **Areas:** tests, contracts (performance contract).
+- **Rationale:** AC-632 requires the timing predicates to hold with the
+  region expanded. That needs its own measured scenario, since the collapsed
+  case issues no request.
+- **Long-term benefit:** The capture-path budget is measured with the
+  feature on.
+- **Compatibility and migration:** None.
+- **Risk if left:** The one place this closure can slow record open is
+  unmeasured.
+- **Done when:** The measurement rows pass on a host with no other harness
+  run active; the visual suite passes with the new goldens.
+
+### 6.7 Documentation and handoff
+
+#### G-D1. Module and user documentation lag the implementation
+
+- **Now:** The inspector and Network Flow client READMEs list today's files.
+  No guide describes the region, anchored Evidence or the Network Analysis
+  entry.
+- **Remediation:** In Phase 6, update the two client READMEs, any module
+  README whose file table changed, and Appendix E's verification-debt note.
+  Record the final state in both trackers. Archive the trackers on the
+  owner's instruction, as earlier trackers were.
+- **Areas:** documentation.
+- **Rationale:** The READMEs are the map new contributors use. Documentation
+  written after the code describes what was built.
+- **Long-term benefit:** The next closure starts from accurate maps.
+- **Compatibility and migration:** None.
+- **Risk if left:** The READMEs point at deleted files such as the
+  two-request transport.
+- **Done when:** `make lint-markdown` passes; no README names a deleted file
+  (`git grep`).
+
+## 7. Workstreams
+
+| ID | Workstream | Owns gaps | Depends on | Main risk | Exit criteria |
+| --- | --- | --- | --- | --- | --- |
+| WS-S | Specification and governance | G-S1 to G-S6; decisions D-1 to D-10; feedback SF-1 to SF-9 | Owner answers | Work starts against prose that is not in history | Documentation landed; every decision answered; every SF item answered or reported |
+| WS-C | Contracts and generation | G-C1 to G-C8 | WS-S | A structural change re-keys most verification units and hides a behavioral diff | Generation and source checks pass; baseline byte comparisons hold |
+| WS-B | Server | G-B1 to G-B5 | WS-C per unit | Cross-owner transaction for the Timeline anchor; the merged-endpoint rule catching a system path | Integration rows for AC-630, AC-631, AC-633, AC-634, AC-637, AC-640 pass |
+| WS-F | Client | G-F1 to G-F8 | WS-C, WS-B per unit | Removing client tables breaks an unlisted consumer | Browser and unit rows for the client criteria pass; architecture rule passes |
+| WS-N | Network Flow owner | G-N1 to G-N3 | G-C2, G-F7 | Table-limit fallback untested; seed leaks into a request after discard | AC-645, AC-646, NF-AC-128 pass; no Extensions descriptor, fragment, binding or generated-schema digest change |
+| WS-V | Verification | G-V1 to G-V3 | Runs beside every unit | Measurement on a shared host | Section 10 complete; one `make check` passes |
+| WS-D | Documentation and handoff | G-D1 | All others | Documentation written before the code settles | Lint passes; trackers closed |
+
+## 8. Phases and sequencing
+
+Each phase leaves the tree shippable. Within a phase, a unit lands in the
+order contract, generate, server, client, rows. Registry edits are serialized:
+one unit at a time changes `contracts/view-inspector/index.json`.
+
+| Phase | Content | Depends on | Main risk | Exit criteria |
+| --- | --- | --- | --- | --- |
+| 0 | Baseline and decisions: G-S1, G-S2, G-S4, G-S5, G-S6; answer D-1 to D-10; capture the baseline artifacts (emitted view schemas, client projection, owner fragments, descriptor digests, Extensions integrity file) outside the repository | None | A decision left open blocks a later phase mid-change | Documentation landed; decisions recorded in section 14; baseline captured |
+| 1 | Contract foundation, no behavior change: G-V1, G-C1, G-C2, G-C3, G-C6, G-C7 at 12 pairs, G-F1 | 0 | Wide re-key of verification units; an emitted byte changes | Byte comparisons hold (AC-642); AC-641 failure tests pass; owner slices for the touched owners pass |
+| 2 | Unit F, then Unit D: G-F4; G-C8, G-B1, G-B2, G-B3, G-C4 (Unit D rows), G-F2 | 1 for Unit D; Unit F has no dependency and can start during 1 | Concealment differences; request discipline of the region | AC-635, AC-628, AC-630, AC-631, AC-632 pass |
+| 3 | Units E, G, H, I and the sub-group: G-C5, G-B4, G-F3; G-C7 at 15 pairs; G-C4 (remaining rows); G-B5; G-F5; G-F6 | 1; G-B3 before G-B4 | Timeline version advance under concurrency | AC-633, AC-634, AC-636 to AC-640 pass; sub-group rows pass |
+| 4 | Units J rows, K and L: G-N1, G-N2, G-F7, G-N3, G-F8 | 1 | Seed reaching a URL or a request after discard | AC-643 to AC-648 and NF-AC-128 pass; no Extensions descriptor, fragment, binding or generated-schema digest change |
+| 5 | Acceptance: G-V3, G-S3; G-V2 closed (its rows are added with each unit in Phases 2 to 4); one `make check`; any broader run only with a stated reason | 2, 3, 4 | Shared host distorts timing | Section 10 complete; `make check` passes |
+| 6 | Documentation and handoff: G-D1; close section 14 | 5 | None | Lint passes; trackers record the final state |
+
+Phases 2, 3 and 4 do not depend on each other. Run them in this order when
+one person does the work, because Unit D makes the results of Units E and G
+visible on the source record. Phase 1 is the only phase whose change touches
+nearly every verification unit; keep it free of behavior changes so that its
+byte comparisons are the whole proof.
+
+## 9. Work tracker
+
+Status values: not started, in progress, blocked, done. Evidence is a run
+root or summary artifact path, recorded when the item closes.
+
+| ID | Work item | Gap | Phase | Depends on | Status | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| W-01 | Land the adopted documentation set | G-S1 | 0 | D-1 | Not started | |
+| W-02 | Editorial patch for recorded defects | G-S2 | 0 | D-6 | Done | `make lint-markdown`: 127 files, pass, 2026-12-03 |
+| W-03 | Capture baseline artifacts | G-C1, G-C2, G-N1 | 0 | W-01 | Not started | |
+| W-04 | Derive test expectations from the registry | G-V1 | 1 | W-03 | Not started | |
+| W-05 | Generate view-schema inspector configurations from the registry; open the registry `v3` step | G-C1 | 1 | D-2, W-04 | Not started | |
+| W-06 | Complete the registry `v3` step: `record_context_entry_v2` with generator failures | G-C2 | 1 | D-3, W-05 | Not started | |
+| W-07 | Typed indicator-type, seed-field and control-key vocabularies | G-C3 | 1 | D-5, W-06 | Not started | |
+| W-08 | Optional-surface omission rule and fixture | G-C6 | 1 | W-05 | Not started | |
+| W-09 | Typed coordination matrix at 12 pairs; delete the Go table | G-C7 | 1 | W-05 | Not started | |
+| W-10 | Remove client key tables; flows from typed facts; architecture rule | G-F1 | 1 | W-05 | Not started | |
+| W-11 | Merge candidates from the entity-candidates read; re-run AC-628 | G-F4, G-S3 | 2 | SF-3 | Not started | |
+| W-12 | Reference read contract | G-C8 | 2 | W-06 | Not started | |
+| W-13 | Reference read handler, cursor, concealment, authorization | G-B1 | 2 | W-12 | Not started | |
+| W-14 | Paging plan measurement and index decision | G-B2 | 2 | W-13, D-4 | Not started | |
+| W-15 | Reject a fresh link to a merged Host or Identity | G-B3 | 2 | W-13 | Not started | |
+| W-16 | Unit D registry rows | G-C4 | 2 | W-13 | Not started | |
+| W-17 | Referenced by region and controller | G-F2 | 2 | W-16, SF-4 | Not started | |
+| W-18 | Evidence anchor contract | G-C5 | 3 | W-06 | Not started | |
+| W-19 | Evidence anchor transaction | G-B4 | 3 | W-18, W-15 | Not started | |
+| W-20 | Unit E registry rows and anchored Evidence create owner; delete the two-request path | G-C4, G-F3 | 3 | W-19, W-10 | Not started | |
+| W-21 | Coordination matrix to 15 pairs with its registry bindings | G-C7, G-C4 | 3 | W-09 | Not started | |
+| W-22 | Unit G and H registry rows | G-C4 | 3 | W-10, W-08 | Not started | |
+| W-23 | Server conformance rows for Units G, H and I | G-B5 | 3 | W-22 | Not started | |
+| W-24 | Browser verification of new commands and pivots; corrective edit named in the Evidence section | G-F5 | 3 | W-22 | Not started | |
+| W-25 | `Coordination` sub-group | G-F6 | 3 | W-22 | Not started | |
+| W-26 | Network Flow entry-target declaration and registry row | G-N1 | 4 | W-07 | Not started | |
+| W-27 | Seeded-rows grid schema | G-N2 | 4 | SF-5 | Not started | |
+| W-28 | Record-context entries `v2` in the client; in-memory hand-off | G-F7 | 4 | W-26 | Not started | |
+| W-29 | Network Analysis seeded arrival and cross-table rows client | G-N3 | 4 | W-27, W-28 | Not started | |
+| W-30 | Egress conformance row | G-F8 | 4 | None | Not started | |
+| W-31 | Performance scenarios and visual goldens | G-V3 | 5 | W-17, W-25, W-29 | Not started | |
+| W-32 | Settle AC-623; complete section 10; one `make check` | G-S3, G-V2 | 5 | W-31 | Not started | |
+| W-33 | READMEs, Appendix E note, tracker closure | G-D1 | 6 | W-32 | Not started | |
+| W-34 | Fill Appendix F navigation from the Core trailers | G-S4 | 0 | D-8 | Done | `make lint-markdown`: 127 files, pass, 2026-12-03 |
+| W-35 | Refresh existing Appendix F rows from their Core sources | G-S5 | 0 | D-9 | Done | `make lint-markdown`: 127 files, pass, 2026-12-03 |
+| W-36 | Add the inspector criteria to the claim manifests | G-S6 | 0 | D-10 | Done | `make lint-markdown`: 127 files, pass, 2026-12-03 |
+
+## 10. Verification plan
+
+### 10.1 Commands
+
+Discover exact rows with `make task-guide OWNER=<owner-id> DETAIL=rows`, and
+confirm every target below with `make help ALL=1` before relying on it.
+
+| Change | Check |
+| --- | --- |
+| Documentation only | `make lint-markdown` |
+| Any authored contract or schema | `make generate`, then `make source-check CHECK=generated` and `make source-check CHECK=schema` |
+| OpenAPI owner source or change set | `make openapi-compatibility-check` |
+| Test catalog or family edit | `make generate`, then `make source-check CHECK=catalog` |
+| Go code | `make lint CHECK=go`, `make lint CHECK=backend-boundary`, then `make test-slice OWNER=<owner-id> ROWS=<ids>` |
+| TypeScript and client code | `make lint CHECK=types`, `make lint CHECK=frontend`, `make lint CHECK=protocol`, then the owning rows |
+| Tooling modules under `tools/` | `make lint CHECK=scripts`; add `CHECK=shell` when a shell file changes |
+| Browser behavior | `make browser-e2e SUITE=functional`, `SUITE=accessibility`, `SUITE=stateful` by affected rows |
+| Visual goldens | `make browser-e2e SUITE=visual`; refresh with `make browser-e2e-visual-update` under the maintenance guide |
+| Phase 5 acceptance | `make test-affected TARGET=check` to size the run, then one `make check` |
+
+Rules for running them:
+
+- Start from the changed behavior and run the smallest covering rows. Stop
+  when they pass.
+- Prove a change on its owner slices in the exact configuration of the later
+  run before any full suite.
+- State the reason before any run broader than the affected rows.
+- Investigate a failure before re-running. After a repair, re-check the
+  affected behavior, not the whole suite.
+- Make no source edit while a harness run is active. Check for a run in
+  another worktree before a timing measurement, and never stop it.
+- `ci` and `release-check` are not part of this plan. Run one only on the
+  owner's request, after every known issue passes its targeted rows.
+
+### 10.2 Acceptance evidence
+
+Row identifiers are filled in as rows are added. "Owner" is the test-catalog
+owner expected to hold the row. Playwright rows live in `module.*` families and
+name the `web.*` owner as a collaborator (section 4.4), so a browser row listed
+under `web.workbook` or `web.networkflow` below is placed in the owning module
+family; the owner cell is corrected when the row is added.
+
+| Criterion | Evidence kind | Owner | Rows | Covered |
+| --- | --- | --- | --- | --- |
+| AC-630 | Integration: membership, order, exclusions | `module.links` | | No |
+| AC-631 | Integration: byte-identical concealment, survivor, fresh-link rejection | `module.links`, `module.entities` | | No |
+| AC-632 | Browser: request count, abort; measurement: AC-627 predicates expanded | `web.workbook`, `module.timeline` | | No |
+| AC-633 | Integration: one change set, version effects, pivot result | `module.evidence`, `module.timeline` | | No |
+| AC-634 | Integration: rejection leaves nothing; replay | `module.evidence` | | No |
+| AC-635 | Browser: filtered-out duplicate listed and merged | `web.workbook` | | No |
+| AC-636 | Integration and browser: seeded fields, unchanged sources | `module.tasksdecisions`, `web.workbook` | | No |
+| AC-637 | Integration: 15 pairs, rejected pairs | `module.artifacts` | | No |
+| AC-638 | Generator fixture and browser: seed, omission without Findings | `harness.generated_artifacts`, `web.workbook` | | No |
+| AC-639 | Integration and browser: fail closed, corrective edit, no repair key | `module.evidence`, `web.workbook` | | No |
+| AC-640 | Generator and integration: no closed key emitted; `stub` and `canonical` identical | `platform.viewschema`, `module.entities` | | No |
+| AC-641 | Generator: one failure per invalid row class | `harness.generated_artifacts` | | No |
+| AC-642 | Byte comparison against the Phase 0 baseline | `harness.generated_artifacts`, `module.extensions` | | No |
+| AC-643 | Unit and browser: eligibility by type and profile state | `web.workbook` | | No |
+| AC-644 | Browser: zero requests on render; value absent from URL, history, storage | `web.workbook` | | No |
+| AC-645 | Browser: one filter, every matching table, filter removal | `web.networkflow` | | No |
+| AC-646 | Browser: second-table match, no tables, malformed seed | `web.networkflow` | | No |
+| AC-647 | Browser: Return restores state; failed activation pushes no origin | `web.workbook` | | No |
+| AC-648 | Browser: no third-party request or URL across 17 surfaces | `web.workbook` | | No |
+| NF-AC-128 | Integration and browser: seeded request, scope statement above the limit, no graph query | `module.networkflow`, `web.networkflow` | | No |
+| Design §12.7A, sub-group | Browser, accessibility, visual: order, 320 CSS px, enlarged text, announcement | `web.workbook` | | No |
+| Design §12.7A, region | Accessibility and visual: keyboard access, no counts | `web.workbook` | | No |
+| AC-627 | Measurement re-run with the region expanded | `module.timeline` | | No |
+| AC-628 | Re-run after Unit F | `web.workbook` | | No |
+| AC-623 | State recorded | to be named | | Partly |
+
+## 11. Compatibility and migration
+
+| Change | Visible to | Effect | Migration |
+| --- | --- | --- | --- |
+| `GET /api/v1/records/{record_id}/references` | API clients | New read | None |
+| `evidence.anchor_record_id` and three receipt members | API clients | Additive. A request without the input keeps its hash. | None |
+| Coordination matrix 12 to 15 | API clients | Three pairs accepted that were rejected | None |
+| Fresh link to a merged Host or Identity | API clients | Rejected with `invalid_value` where it was accepted | None. Existing links were repointed at merge. |
+| Emitted inspector configurations | The packaged client | New keys and bindings | None. Server and browser assets ship together. |
+| Registry and view-schema source schema majors | Build only | Authored shape changes; emitted output identical in Phase 1 | Authored files rewritten once |
+| Record-context entry shape | Build and packaged client | `v2` replaces `v1`, no alias | None at run time |
+| Network Flow | Nothing on the wire | Contract major 10 and state 7 unchanged; one build-time declaration; one grid schema | None |
+| Extensions | Nothing | No descriptor, fragment, binding or generated-schema digest changes; the generator-provenance digests change with producer-source edits | None |
+| Note associations `related_note` read | API clients | After the SF-4 amendment is adopted, lists outgoing references only; incoming Notes appear in the record references read | None. The packaged client ships with the server. |
+| Database | Nothing by default | One additive index only if D-4 authorizes it | None; no data rewrite |
+
+Behavior deliberately not carried forward:
+
+- the two-request Evidence create and its "Timeline link incomplete" state;
+- merge candidates from loaded rows and the two-row gate;
+- the client's create-target table, kind-to-owner map and named seed fields;
+- the `v1` record-context entry shape;
+- the hand-written Go coordination matrix;
+- inspector configurations authored inside view schemas;
+- test expectations that restate the registry;
+- the grid-identifier branch in the Network Flow layout hook.
+
+No compatibility layer, alias, feature flag or dual reader is added for any
+of them.
+
+## 12. Risk register
+
+| ID | Risk | Likelihood | Impact | Mitigation |
+| --- | --- | --- | --- | --- |
+| R-1 | The Timeline version advance inside an Evidence create deadlocks or loses an update under a concurrent Timeline edit | Medium | High | Follow the mention-resolve lock order; add a concurrency row to G-B4 before the client depends on it |
+| R-2 | The merged-endpoint rule rejects a system path (merge effects, rollback, restore, import) | Medium | High | Enforce at the command boundary for fresh additions only; run the merge, revision and bundle rows in the same change |
+| R-3 | The reference read discloses existence through a response difference | Low | High | Byte comparison of the five concealed cases; no counts or totals in any response |
+| R-4 | Phase 1 re-keys most verification units, so a behavioral change hides in a structural one | High | Medium | Keep Phase 1 free of behavior; byte comparisons are its proof; size with `make test-affected` before running |
+| R-5 | A seed reaches a URL, history entry or request after discard | Low | High | SD-10 keeps it out of navigation intent; AC-644 and AC-646 assert absence |
+| R-6 | `all_active_tables` fails above the table limit and the entry reads as empty | Medium | Medium | The client decides scope from the table list it already holds; a fixture above the limit is part of G-N3 |
+| R-7 | Record open slows with the region expanded | Low | Medium | Stability delay and abort; measured scenario in G-V3 |
+| R-8 | OpenAPI change-set fingerprints or the compatibility check block a contract change late | Medium | Low | Land each contract change with its change-set entries; take fingerprints from the failed generate run |
+| R-9 | A timing measurement is taken while another session's run shares the host | Medium | Low | Check before measuring; never stop the other run |
+| R-10 | Visual golden churn beyond the changed pixels | Medium | Low | Refresh only affected goldens under the maintenance guide |
+| R-11 | A specification question surfaces mid-change and is settled in code | Medium | Medium | Section 5.1; stop the item and report |
+| R-12 | An index is added without authorization, or needed and not requested | Low | High | G-B2 measures first; D-4 is the only path to a migration |
+| R-13 | A claim is made while no manifest lists AC-627 and AC-643 to AC-647 | High until Core 04 has a Network Flow manifest | Low | G-S6 and SF-7; section 10.2 requires a passing row for each criterion whatever the manifests list |
+
+## 13. Binary completion criteria
+
+The work is complete when every statement below is true.
+
+1. No change is pending under `docs/`, and the closure tracker is tracked.
+2. Every decision D-1 to D-10 and every item SF-1 to SF-9 has a recorded
+   outcome in section 14. D-2, D-3 and D-5 to D-10 are recorded.
+3. No authored view schema contains an inspector configuration, and the
+   Phase 1 byte comparisons were recorded as identical.
+4. The registry contains every row of Core 01 Tables 7.4.1A-M, -S, -V and -P
+   and the key table, and no other.
+5. No `create_related.` or `surface_pivot.` literal exists in client code
+   outside generated modules and tests.
+6. The two-request Evidence transport, the loaded-row merge source and the Go
+   coordination matrix no longer exist.
+7. Every row of section 10.2 names at least one passing row, and AC-623 has a
+   recorded state.
+8. The Extensions descriptor, owner-fragment, implementation-binding and
+   generated-schema digests equal the Phase 0 baseline member by member.
+9. No migration was added without a recorded authorization.
+10. `make generate` leaves no diff, the source checks pass, and one
+    `make check` passed after the last source change.
+11. `make lint-markdown` passes and no README names a deleted file.
+
+## 14. Handoff and execution ledger
+
+### 14.1 Decision and feedback outcomes
+
+| ID | Outcome | Date | Recorded by |
+| --- | --- | --- | --- |
+| D-1 | Accepted with "Docs now, then per phase": the inspector documentation set, both inspector trackers and `biome.markdown.json` are committed as one change before contract work, and each later workstream is committed after its tracker update. The unrelated staged `docs/handoffs/auth-module-refactor-tracker.md` is left staged and is not committed by this work. | 2026-12-03 | Assistant session |
+| D-2 | Accepted as recommended, with "Yes, accept them": each view schema's inspector configuration is generated from the registry, as its own change in Phase 1. | 2026-12-03 | Assistant session |
+| D-3 | Accepted as recommended, with the same instruction: one schema major step in Phase 1 carries every registry shape change of this plan, and no reader for the old major remains. | 2026-12-03 | Assistant session |
+| D-4 | | | |
+| D-5 | Accepted as recommended, with the same instruction: an Indicators-owned typed vocabulary that the generator reads. The view field's read kind does not change. | 2026-12-03 | Assistant session |
+| D-6 | Accepted and carried out, with the same instruction. Recorded in Core 00 as the ledger row "Editorial patch", 2026-12-03, "Context-name casing corrected; two traceability rows added". | 2026-12-03 | Assistant session |
+| D-7 | Widened on the owner's instruction "Yes, widen it". `docs/handoffs/*-tracker.md` replaces `docs/handoffs/*-refactor-tracker.md` in `biome.markdown.json`. The pattern admits this file and still omits the other files under `docs/handoffs/`. | 2026-12-03 | Assistant session |
+| D-8 | Accepted and carried out, with "Yes, fill them". Recorded in Core 00 as the ledger row "Editorial patch", 2026-12-03, "Appendix F navigation rows filled". | 2026-12-03 | Assistant session |
+| D-9 | Accepted and carried out, with "Yes, refresh them". Recorded in Core 00 as the ledger row "Editorial patch", 2026-12-03, "Appendix F navigation refreshed from the Core". The F.6 rule was confirmed from Core 04 §9.0 before F.6 changed. | 2026-12-03 | Assistant session |
+| D-10 | Accepted with "Yes, add them" and carried out in part: twenty criteria added to Core 04 §9.0.1, recorded in Core 00 as the "Yes, add them" paragraph of §1 and the ledger row "Inspector connection closure, Base claim manifest". Ten profile-dependent criteria were held and then placed with "Yes, split them": AC-624 in the Base list, AC-625, AC-626 and AC-629 in the Import list, AC-627 and AC-643 to AC-647 unlisted. Recorded in Core 00 as the "Yes, split them" paragraph of §1 and the ledger row "Inspector connection closure, claim manifest placement". | 2026-12-03 | Assistant session |
+| SF-1 | Settled from the text, no change: REQ-01-711 requires a field that Core 01 or Core 02 limits to a closed token set, and D-5's Indicators-owned typed vocabulary is that set's typed projection. It is the field registry AC-641 checks against. | 2026-12-03 | Assistant session |
+| SF-2 | Settled from the text, no change: Core 01 §7.4.1A requires an unimplemented optional surface to be omitted from `GET /api/v1/view-schemas`, which serves the view-schema index. "Implemented" therefore means listed in `contracts/view-schemas/index.json`. No runtime switch is added. | 2026-12-03 | Assistant session |
+| SF-3 | Decided with "Submit gate in the flow": `merge_target_unavailable` is set inside the merge flow while no choosable second record is selected, and never disables the command row. A Core 01 clarification is drafted as a proposed block for adoption. | 2026-12-03 | Assistant session |
+| SF-4 | Decided with "Region owns incoming": REQ-01-675 is to be amended so the `related_note` read lists outgoing references only, and the Referenced by region lists incoming Notes on a Note. The amendment is drafted as a proposed block; the Notes case of W-17 waits for its adoption. | 2026-12-03 | Assistant session |
+| SF-5 | Settled from the text, no change: the seeded grid item uses only members the contributors grid already uses, so the document shape and `cartulary.network_flow.presentation.v3` stay; Network Flow 10.1.0 adopted the path. Only the closed identifier list of the shape check widens. | 2026-12-03 | Assistant session |
+| SF-6 | Reported to the owner and left: the eleven incomplete trailers and nine missing `Verifies` lines predate this work. Nothing in the build reads them. | 2026-12-03 | Assistant session |
+| SF-7 | Reported to the owner and left: the 106 criteria in no claim manifest, including AC-627 and AC-643 to AC-647, wait for the separate manifest patch and a Network Flow manifest. Section 10.2 still requires a passing row for each inspector criterion. | 2026-12-03 | Assistant session |
+| SF-8 | One pair corrected with "Yes, add it": AC-626 now names REQ-03-324. Recorded in Core 00 as the ledger row "Editorial patch", 2026-12-03, "AC-626 names REQ-03-324". The other pairs predate this work and stay reported. | 2026-12-03 | Assistant session |
+| SF-9 | Reported to the owner and left: the thirteen table-versus-trailer differences, the REQ-03-309 trailer phrase and the §9.4 heading placement predate this work. | 2026-12-03 | Assistant session |
+
+### 14.2 Execution ledger
+
+One row per closed work item. A failed run records its target, its summary
+artifact or run root, and how it relates to the change.
+
+| Date | Work item | Change | Commands and results | Run root or artifact | Deviation from this plan |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | D-7, no work item | `biome.markdown.json` include pattern widened | `make lint-markdown`: 127 files, pass. `make test-slice OWNER=harness.command_surface ROWS=harness.command_surface.behavior.markdown_lint_uses_biome_with_isolated_scope_and_067b41999b`: pass, run fresh. | `.cartulary/test-results/20261204T005056Z-p2968210` | None |
+| 2026-12-03 | W-02 | `docs/domain.md` §11.1 casing; Appendix F §F.7 rows for REQ-03-318 and REQ-04-127; Core 00 ledger row | `make lint-markdown`: 127 files, pass | None; documentation only | None. Found gap G-S4 while making the patch. |
+| 2026-12-03 | W-34 | Appendix F: 173 rows added to F.4 and 101 to F.5; Core 00 ledger row | Checks by script: only insertions; zero identifiers without a row; every new row equals its Core source. `make lint-markdown`: 127 files, pass. | None; documentation only | Core 05 included, one row. Found gap G-S5 and feedback SF-6. Corrected by W-35: the check read one declaration shape, and 25 requirements still had no row. |
+| 2026-12-03 | W-35 | Appendix F: 252 rows refreshed in place (F.4 159, F.5 84, F.6 7, F.7 2); 25 rows added to F.4; one sentence each in F.6 and F.7; Core 00 ledger row | Checks by script against a snapshot: no line deleted; every declared requirement and criterion has a row equal to its Core source, apart from the rows G-S5 lists as left. `make lint-markdown`: 127 files, pass. | None; documentation only | F.6 was refreshed and not left, because Core 04 §9.0 states its rule. Owner-section cells were left. Found gap G-S6 and feedback SF-7 to SF-9. |
+| 2026-12-03 | W-36, partial | Core 04 §9.0.1 list gains AC-619 to AC-623, AC-628, AC-630 to AC-642 and AC-648; Appendix F §F.6 criteria cells regenerated in six rows; Core 00 §1 paragraph and ledger row | Checks by script against a snapshot: six lines replaced, none added or deleted; every F.6 row equals the manifests. `make lint-markdown`: 127 files, pass. | None; documentation only | The owner approved all thirty. Ten were held because each needs an extension profile claimed; see G-S6. |
+| 2026-12-03 | W-36 | Core 04 §9.0.1 list gains AC-624; §9.0.2 list gains AC-625, AC-626 and AC-629; Appendix F §F.6 criteria cells regenerated in six rows; Core 00 §1 paragraph and ledger row | Checks by script against a snapshot: six lines replaced, none added or deleted; every F.6 row equals the manifests. `make lint-markdown`: 127 files, pass. | None; documentation only | Six of the thirty criteria stay unlisted, on the owner's decision. |
+| 2026-12-03 | SF-8, no work item | Core 04 AC-626 `Verifies` line gains REQ-03-324; Appendix F §F.7 row for AC-626; Core 00 ledger row | Checks by script: one Appendix F line replaced; every criterion row equals its `Verifies` line. `make lint-markdown`: 127 files, pass. | None; documentation only | None |
+
+### 14.3 Handoff notes
+
+- Read `AGENTS.md`, `internal/AGENTS.md` and `tools/AGENTS.md` before the
+  first change in each area, and the test-operations skill before the first
+  run.
+- Start with section 5. Every decision except D-4 has an outcome in section
+  14.1; D-4 is answered after the W-14 measurement. Sections 4.4 and 14.1 hold
+  what was added when execution was planned on 2026-12-03.
+- `make lint-markdown` covers this file since D-7 was settled on 2026-12-03.
+- Appendix F was filled and refreshed on 2026-12-03 with one-off scripts that
+  are not in the repository. G-S5 states the rules a later refresh follows.
+- When all criteria of section 13 hold, record the final state here and in
+  the closure tracker, update the Appendix E verification-debt note, and
+  archive both trackers on the owner's instruction.

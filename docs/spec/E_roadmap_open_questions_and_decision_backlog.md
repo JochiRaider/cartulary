@@ -129,7 +129,8 @@ This gate is corpus-maintenance support only. It does not define implementation 
 ### E.1.5 Inspector connection amendments
 
 This subsection records the inspector connection amendments adopted on
-2026-12-02 and the future work they leave. It creates no requirement. The
+2026-12-02 and 2026-12-03 and the future work they leave. It creates no
+requirement. The
 amendments supersede the `DQ-052` registry form: the registry now holds one
 complete binding per key, with no wildcard family and no resolution order.
 
@@ -151,36 +152,55 @@ change; and defer the Network Flow hand-off.
 | Unit A: registry replacement | Core 01 REQ-01-617, REQ-01-710 and the key, variant, and membership tables in §7.4.1A; Core 03 REQ-03-320 and REQ-03-323; AC-619, AC-623 | Adopted 2026-12-02. Typed projections and implementation follow. |
 | Unit B: connections | Core 01 REQ-01-615, REQ-01-615a and REQ-01-709; Core 03 REQ-03-319 and REQ-03-322; Core 04 REQ-04-127a; AC-620 through AC-622, AC-628 | Adopted 2026-12-02. Typed projections and implementation follow. |
 | Unit C: record-context entries | Core 01 REQ-01-711; Core 02 REQ-02-272; Core 03 REQ-03-321; Core 04 REQ-04-171; AC-624 through AC-627 | Adopted 2026-12-02. No Extensions or Network Flow amendment. |
+| Unit D: Referenced by | Core 00 REQ-00-080; Core 01 REQ-01-712, the REQ-01-032A inventory row, and registry rows; Core 02 REQ-02-273; Core 03 REQ-03-319 and REQ-03-325; Core 04 REQ-04-172; AC-630 through AC-632 | Adopted 2026-12-03. Typed projections and implementation follow. |
+| Unit E: atomic evidence association | Core 01 REQ-01-328, REQ-01-713, and registry rows; Core 03 REQ-03-323 and REQ-03-326; AC-633, AC-634 | Adopted 2026-12-03. Typed projections and implementation follow. |
+| Unit F: merge candidates | Core 03 REQ-03-322 candidate cell; AC-635 | Adopted 2026-12-03. No route changes; implementation follows. |
+| Unit G: seeds, matrix, and REQ-03-256 | Core 01 variants, membership rows, and the REQ-01-674 matrix; Core 03 REQ-03-256, REQ-03-258, and REQ-03-323; AC-636, AC-637 | Adopted 2026-12-03. Typed projections and implementation follow. |
+| Unit H: Findings | Core 01 `create_related.finding` key, seed, and membership rows; AC-638 | Adopted 2026-12-03. Typed projections and implementation follow. |
+| Unit I: base closures | Core 02 REQ-02-274; Core 03 REQ-03-327 and the REQ-03-323 trailer; AC-639, AC-640 | Adopted 2026-12-03. No route, key, or field changes; conformance checks follow. |
+| Unit J: entry shape | Core 00 REQ-00-079 owner row; Core 01 REQ-01-711; Core 03 REQ-03-321; Core 04 REQ-04-171; AC-641, AC-642 | Adopted 2026-12-03. Adds no row; the typed registry shape and generator checks follow. |
+| Unit K: Network Flow entry | Core 01 REQ-01-711 second row; Core 03 REQ-03-321; Core 04 REQ-04-171; AC-643 through AC-647; Network Flow Activity `10.1.0` NF-REQ-054g and NF-AC-128; Extensions `0.14.10` pin | Adopted 2026-12-03. No route or wire change; the typed entry-target declaration, registry row and implementation follow. |
+| Unit L: egress statement | Core 04 REQ-04-173 and the second paragraph of REQ-04-127; AC-648 | Adopted 2026-12-03. No contract changes; conformance checks follow. |
+| Unit M: supporting material | Appendix A closure rationale; the table of closed items, the verification-debt note, and the tracker reference in this subsection | Adopted 2026-12-03. Creates no requirement. The Create related grouping of `docs/design.md` §16.6 was left out; it was redrawn to keep declared order and adopted into Design §12.7A as version 0.7.4 on the same day. |
+
+Units D to M come from a review on 2026-12-03 of the future-only entries that
+Units A to C left, the items REQ-03-323 closes, and the earlier tracker's
+follow-ons. Unit K ended the deferral of the Network Flow hand-off.
 
 Future-only entries, each with the closure it needs first:
 
-- Reference-pack lookup beside a record needs a public projection of the pack
-  consumer operations and its authorization.
-- Report citation or inclusion from a record needs a record-level read and a
-  placement for the report builder.
-- A Network Flow entry from an Indicator needs a row view or seedable filter
-  in the Network Flow workspace, and a contribution change that alters that
-  profile's backup binding digest.
-- Flow-binding read-back on Indicators needs a Network Flow binding read route.
-- Atomic evidence association needs an Evidence create input that mirrors
-  `coordination.source_record_id`. It would replace the two-write path on
-  Timeline and let Hosts, Identities, and Task Requests request evidence.
-- Graph exploration over workbook records needs a Graph Projection source
-  adapter with its own authorization.
-- External enrichment stays prohibited outside an explicit extension-profile
-  trust boundary.
+| Item that stays closed | Needs first |
+| --- | --- |
+| Reference-pack lookup beside a record | A public read projection of exactly `LookupPackEntries` and `GetPackEntry`: incident-scoped, minimum `viewer`, pack set resolved server-side and echoed in provenance. It cannot sit under `/api/v1/reference-packs`, which requires `deployment_admin`. It is a new route family, so that profile's descriptor and binding digests change. Then a Core control key and row. It is an Open in entry, never a Record region or a Details typeahead. |
+| MITRE or data-source mapping | The lookup above. A Core 01 hidden action field on Timeline, for example `timeline.attack_refs`: a bounded collection of inert `{framework_key, object_id}` tokens with conflict class, history, rollback, portability, and reporting rules. `timeline.mitre_stage_text` is never rewritten. |
+| Report citation or inclusion | A builder placement. A Composition-owned resolve read: given a composition and a `record_id`, the resolved section and block anchors, or "unresolved", without disclosure. A row seeded with the selected record id. The builder selects records; no flag, count, or badge sits on the record. |
+| Flow-binding read-back on Indicators | A Network Flow binding read by target Indicator, which is a contract major. A workspace region that lists bindings and their source rows. A further registry row seeded with the selected record id, which needs Network Flow NF-REQ-054g amended to admit a Core record identifier. Until then the Network Analysis entry shows the same rows without marking which were bound. |
+| Graph exploration over workbook records | A named consumer owner that defines the source adapter over typed links, authorization, bounded traversal, a route family, and a placement. A vertex opens through the existing record-location binding. |
+| `stub -> canonical` normalization | Core 02 states what `canonical` asserts, who may set it, how it reverses, and one behavior that reads it. Core 01 names the write and the key. |
+| Bulk resolution of sibling mentions | A sibling-discovery read that defines "sibling". Explicit mention identifiers with versions and no predicate. A cap. One change set with per-item conflicts. `reviewer`. Rollback by change set. |
+| Evidence custody events | An owner decision on the custody system of record. A paged event read and an append route. A writer other than blob attach; otherwise a region repeats History. |
+| Source-side write-back | The Unit E anchor implemented. A ruling on double links. A commit label that states the write. Only `lesson.follow_up_task_ids` and `comm_log.action_task_ids` are candidates. |
+| A complete Referenced by list | The direct references that Links does not mirror, mirrored as links: a storage change with backfill. |
+| Assessments sorted by subject label | A materialised subject label that refreshes on rename and merge. The sort field was removed on 2026-12-03. |
+| Reference fields on queries and keywords | Field declarations on Investigative Queries and Forensic Keywords, and keyword creation from a finding. |
+| External enrichment | The conditions of Core 04 REQ-04-173. |
 
 Core 03 REQ-03-323 closes the following by stating that the current profile
 does not provide them. Each remains a future candidate that
-needs its own owner amendment: evidence creation from surfaces other than
-Timeline; decision creation from a task; coordination creation from Notes,
-Hosts, Identities and Evidence; an evidence custody entry; the
+needs its own owner amendment: an evidence custody entry; the
 `stub -> canonical` normalization flow; bulk resolution of sibling mentions;
+writing a created record's identifier back into the selected record;
 and MITRE or data-source suggestions, for which no field key is declared.
+The table above states what each amendment needs first.
 Core 03 REQ-03-322 governs how the merge counterpart and the supersede
-replacement are chosen. Merge candidates come from the entity rows the surface
-holds, so a duplicate outside the current filter cannot be chosen; reading
-merge candidates independently of the working query is a future candidate.
+replacement are chosen. Since 2026-12-03 merge candidates are read through
+Core 01 REQ-01-676, independent of the working query, and Evidence is created
+with its anchor in one transaction from Timeline, Hosts, Identities, and Task
+Requests under Core 01 REQ-01-713. A decision can be created from a Task
+Request. Coordination creation from Notes, Hosts, Identities and Evidence
+stays outside the Core 01 REQ-01-674 matrix. Core 02 REQ-02-274 reserves the
+`canonical` value, and Core 03 REQ-03-327 names the corrective edit for
+inconsistent Evidence, which has no repair command.
 
 Four stale statements found in the same review were independent of the
 amendments. Each lagged its own adoption record and typed projection, and each
@@ -207,12 +227,20 @@ The two subsystem documents pin each other's document version, so these
 corrections were recorded as one coordinated editorial patch: Extensions
 `0.14.9` and Network Flow `10.0.1`, with each document's reference to the
 other and the Core 00 row updated together. No typed contract or code carries
-either document version.
+either document version. Unit K moved the pair to Extensions `0.14.10` and
+Network Flow `10.1.0` on 2026-12-03 in the same way.
 
-The work tracker, with the key ledger, decisions, phases, and follow-ons, is
-`docs/handoffs/inspector-workflow-entry-refactor-tracker.md`. The earlier draft
-under `docs/handoffs/ui-ux/` was superseded by the adopted text in the Core
-documents and has been removed; its findings are the tracker's gap register.
+Verification debt from Units A to C, as of 2026-12-03: AC-623 is partly
+covered, and AC-628 was not re-run; it is re-run when Unit F is implemented.
+Bundle import already preserves record identifiers under AC-165, which
+answers the second half of the earlier tracker's open question.
+
+The work tracker for Units A to C, with the key ledger, decisions, phases, and
+follow-ons, is archived in `docs/archive/archive-3.tar`. The tracker for Units
+D to M is `docs/handoffs/inspector-workflow-connections-refactor-tracker.md`.
+The earlier draft under `docs/handoffs/ui-ux/` was superseded by the adopted
+text in the Core documents and has been removed; its findings are the gap
+register of the archived tracker.
 
 ## E.2 Source roadmap extract
 

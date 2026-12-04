@@ -413,7 +413,7 @@ Verified by: AC-118, AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-231
 | XLSX, CSV, or API import mapped into non-entity records | `mention_origin` | MUST preserve mentions as mentions; MUST attach import provenance; MUST NOT auto-create stubs during ingest | REQ-02-032 | base, import | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231, AC-232 |
 | Inspector action `Resolve` to existing entity | `mention_origin` | MUST resolve the selected mention to an existing entity; MUST keep the raw mention unchanged | REQ-02-033 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
 | Inspector action `Create host` or `Create identity` from a mention | `mention_origin` plus explicit create | MUST create a stub if no unique exact-match entity exists; MUST keep the mention; MUST resolve the selected mention to the created stub | REQ-02-034 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
-| Direct row creation or paste on Hosts or Identities sheets | `entity_origin` | MUST create or upsert a host or identity record; if identifiers are incomplete or unverified, the record MUST start in `stub` state | REQ-02-035 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
+| Direct row creation or paste on Hosts or Identities sheets | `entity_origin` | MUST create or upsert a host or identity record; a created record MUST start in `stub` state, whether or not its identifiers are complete (REQ-02-274) | REQ-02-035 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
 | Entity-primary imports such as Systems/Hosts or Accounts/Identities mappings | `entity_origin` | MUST upsert an existing entity on a unique exact match; otherwise MUST create a stub; MUST preserve source values as provenance plus server-classified identifier state; for host or identity seed values in the exact-match classes named by REQ-02-060, that preserved state MUST participate as `exact_match_reuse`; other preserved seed values MUST be `provenance_only`; MUST NOT auto-merge pre-existing entities | REQ-02-036 | base | AC-019, AC-020, AC-022, AC-028, AC-029, AC-188, AC-189, AC-190, AC-201, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231 |
 
 ### 6.4 Suggestion boundary
@@ -449,6 +449,23 @@ Verified by: AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-
 Ordinary user-facing restore of a dismissed mention MUST return it to `unresolved`. Recovering the exact pre-dismiss state, including any prior resolved target, MUST be handled by rollback rather than ordinary restore.
 Profiles: base
 Verified by: AC-188, AC-189, AC-190, AC-221, AC-222, AC-223, AC-224, AC-225, AC-231
+
+### 6.6 Entity normalization state
+
+**REQ-02-274**
+In the current profile every Host and Identity is created in state `stub`, in
+every context of §6.3 and whether or not its identifiers are complete. No
+route, command, or automatic rule moves an entity to `canonical`. The value
+`canonical` is reserved. Portability import and rollback MUST accept it where a
+prior state carries it. The state field is shown, sorted, and filtered as Core
+01 declares. Beyond that, no rule in the current profile may distinguish
+`stub` from `canonical`: resolution, candidate discovery, merge eligibility,
+projection membership, and export treat them alike. Defining a
+`stub -> canonical` transition requires an amendment that states what
+`canonical` asserts, who may set it, how it reverses, and at least one
+behavior that reads it.
+Profiles: base
+Verified by: AC-640
 
 ## 7. Provenance requirements
 
@@ -2250,6 +2267,17 @@ Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
 All persisted `record_links` MUST be directed. The base profile MUST NOT require mirrored reverse rows, per-row symmetry flags, or inverse-type columns. Reverse traversal, reverse counts, and equivalent "linked from" UI affordances MUST be derived from the current directed links.
 Profiles: base
 Verified by: AC-205, AC-206, AC-207, AC-208, AC-209, AC-210, AC-231
+
+**REQ-02-273**
+The record-reference read of Core 01 REQ-01-712 is a derivation of the current
+directed links under REQ-02-171. It persists no reverse row, count, or summary.
+
+A fresh link addition whose source or destination is a Host or Identity in
+state `merged` MUST be rejected with the same error the owning mutation returns
+for a soft-deleted endpoint. Merge-time repointing under REQ-02-170 is not a
+fresh addition. Replay of an exact committed request is unchanged.
+Profiles: base
+Verified by: AC-630, AC-631
 
 **REQ-02-172**
 `record_links` MUST remain distinct from `entity_mentions` and `indicator_observations`. Mention-origin references MUST use `entity_mentions`. Source-bound indicator occurrences MUST use `indicator_observation` rows. A canonical indicator association MAY also be represented by a `record_link` when the applicable `link_type` is `references_indicator`.

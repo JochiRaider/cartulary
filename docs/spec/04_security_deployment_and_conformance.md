@@ -622,9 +622,37 @@ Verified by: AC-054, AC-149, AC-178, AC-179, AC-180, AC-231, AC-261, AC-414, AC-
 **REQ-04-127**
 Inspector feature visibility is not authorization. Every inspector-backed read, route invocation, preview or download handle issuance, job action, mutation, rollback, merge, delete, restore, supersede, mention action, evidence action, related-record creation, and surface pivot MUST re-derive authorization from the caller's current incident membership and role at request time. A hidden, disabled, stale, or cached inspector control MUST NOT be sufficient to authorize or deny a server action. The inspector MUST NOT introduce record-specific ACLs, field-level ACLs, hidden sub-workspaces, generalized approval workflows, or a `deployment_admin` incident-access bypass in the base profile.
 
-The base-profile inspector MUST NOT perform external enrichment and MUST NOT send incident-authored content, evidence bytes, filenames, indicators, hostnames, identities, investigative queries, or other incident-derived values to third-party services. Future external enrichment requires an explicit extension-profile trust boundary, user-visible disclosure, route authorization rule, and audit behavior.
+External egress from the inspector is governed by REQ-04-173.
 Profiles: base
-Verified by: AC-453
+Verified by: AC-453, AC-459, AC-460
+
+**REQ-04-173**
+In every profile, the Record destination, Commands, and every record-context
+destination MUST NOT:
+
+- issue a request outside the application origin that carries an
+  incident-derived value;
+- render, construct, or open a link, form, image, frame, or prefetch whose
+  third-party URL contains an incident-derived value;
+- dereference a URL held in incident or reference-pack content;
+- store a third-party credential in incident data, a workbook row, a saved
+  view, account preferences, browser storage, or a portable artifact.
+
+An incident-derived value is any incident-authored content, evidence bytes,
+filename, indicator, hostname, identity, investigative query, or other value
+derived from an incident. Copying a displayed value on explicit user action is
+not egress.
+
+External enrichment MAY be offered only by a claimed profile whose
+`egress_mode` is `owner_declared` and whose owner contract satisfies
+Extensions Table 24-A for that flow. It MUST be server-mediated, MUST start
+only on an explicit per-request action that shows the destination and the
+exact value before transmission, MUST be asynchronous and cancellable, MUST be
+audited, and MUST return results as a profile-owned overlay that changes no
+Core field. No current registry row may name such a flow, and an
+egress-bearing entry class needs its own Core 01 amendment.
+Profiles: base
+Verified by: AC-453, AC-460, AC-648
 
 **REQ-04-127a**
 Related-record opening and surface
@@ -640,6 +668,18 @@ bypass, or any third-party egress.
 Profiles: base
 Verified by: AC-620, AC-622
 
+**REQ-04-172**
+The record-reference read of Core 01 REQ-01-712 is a read operation. It
+requires current membership of the record's incident in any role and is
+permitted in a closed incident. Every page MUST re-derive authorization. An
+addressed record or a counterpart that the caller may not read MUST behave
+exactly as one that does not exist, and the response MUST carry no count or
+total from which a hidden record could be inferred. `deployment_admin` alone
+grants nothing. The read introduces no record-specific ACL and causes no
+third-party egress.
+Profiles: base
+Verified by: AC-631
+
 **REQ-04-171**
 Eligibility of a record-context
 entry under Core 01 REQ-01-711 is not authorization. The destination owner MUST
@@ -654,8 +694,14 @@ identifier, field value, or other incident-derived value to a third party, and
 no entry may dereference a URL carried in incident or reference-pack content.
 An unclaimed, unsupported, or unauthorized profile MUST leave no visible trace
 in the Record destination, including no disabled command, count, or label.
-Profiles: base, import
-Verified by: AC-624, AC-625
+
+A destination MUST use a field-value seed only as a value operand of an input
+that its own contract already validates. It MUST NOT use the seed as a field
+key, operator, scope, identifier, sort, limit, URL, or markup, and MUST NOT
+persist it. An entry for an extension workspace MUST NOT render for a caller
+to whom the shell does not render that workspace.
+Profiles: base, import, network_flow_activity
+Verified by: AC-624, AC-625, AC-643, AC-646
 
 **REQ-04-126**
 Client-side visibility of the Deployment administration entry is not authorization. An authenticated non-administrator who navigates directly to `/deployment-administration` MUST receive no administrative data and MUST be returned to `/`. If the current session loses `deployment_admin` while `/deployment-administration` is open, the client MUST discard loaded administrative resources, terminate pending administrative requests where possible, and navigate to `/`. A cached page, browser history entry, previously loaded response, or hidden client state MUST NOT preserve administrative access after capability loss.
@@ -2157,7 +2203,7 @@ A Base claim selects every requirement block tagged `base`.
 Definition of Done:
 
 - requirement selector: `profile:base`
-- required acceptance criteria: `AC-001..AC-026`, `AC-037..AC-055`, `AC-068..AC-070`, `AC-072..AC-090`, `AC-097..AC-103`, `AC-107..AC-112`, `AC-116..AC-163`, `AC-170..AC-231`, `AC-238..AC-261`, `AC-277..AC-287`, `AC-294..AC-304`, `AC-311..AC-322`, `AC-329..AC-331`, `AC-334..AC-347`, `AC-353..AC-354`, `AC-359..AC-368`, `AC-370..AC-371`, `AC-372..AC-375`, `AC-376..AC-385`, `AC-387..AC-392`, `AC-394..AC-408`, `AC-410`, `AC-411`, `AC-412`, `AC-413`, `AC-414`, `AC-415`, `AC-416`, `AC-417`, `AC-418..AC-432`, `AC-437..AC-441`, `AC-444..AC-462`, `AC-469..AC-474`, `AC-480..AC-486`, `AC-480B`, `AC-545..AC-549`, `AC-551`, `AC-554..AC-556`, `AC-558..AC-562`, `AC-564..AC-565`, `AC-567`
+- required acceptance criteria: `AC-001..AC-026`, `AC-037..AC-055`, `AC-068..AC-070`, `AC-072..AC-090`, `AC-097..AC-103`, `AC-107..AC-112`, `AC-116..AC-163`, `AC-170..AC-231`, `AC-238..AC-261`, `AC-277..AC-287`, `AC-294..AC-304`, `AC-311..AC-322`, `AC-329..AC-331`, `AC-334..AC-347`, `AC-353..AC-354`, `AC-359..AC-368`, `AC-370..AC-371`, `AC-372..AC-375`, `AC-376..AC-385`, `AC-387..AC-392`, `AC-394..AC-408`, `AC-410`, `AC-411`, `AC-412`, `AC-413`, `AC-414`, `AC-415`, `AC-416`, `AC-417`, `AC-418..AC-432`, `AC-437..AC-441`, `AC-444..AC-462`, `AC-469..AC-474`, `AC-480..AC-486`, `AC-480B`, `AC-545..AC-549`, `AC-551`, `AC-554..AC-556`, `AC-558..AC-562`, `AC-564..AC-565`, `AC-567`, `AC-619..AC-624`, `AC-628`, `AC-630..AC-642`, `AC-648`
 - **AC-231**: A Base claim is conformant only when every requirement selected by `profile:base` is implemented and every acceptance criterion listed in this manifest passes.
   - Verifies: `profile:base`
 
@@ -2171,7 +2217,7 @@ Definition of Done:
 
 - prerequisite claim: Base
 - additional requirement selector: `profile:import`
-- additional acceptance criteria: `AC-027..AC-029`, `AC-063..AC-067`, `AC-232`, `AC-262..AC-265`, `AC-323..AC-325`, `AC-393`, `AC-463..AC-468`
+- additional acceptance criteria: `AC-027..AC-029`, `AC-063..AC-067`, `AC-232`, `AC-262..AC-265`, `AC-323..AC-325`, `AC-393`, `AC-463..AC-468`, `AC-625..AC-626`, `AC-629`
 - **AC-232**: An Import claim is conformant only when a Base claim passes, every requirement selected by `profile:import` is implemented, and every additional acceptance criterion listed in this manifest passes.
   - Verifies: `profile:import`
 
@@ -3256,7 +3302,7 @@ guarantees.
 - **AC-452**: Current Timeline tests, fixtures, visual baselines, generated contracts, and generated client artifacts contain no active Timeline v1 assumption that lets a visible Timeline v2 cell return or accept timestamp objects, collections, MITRE/entity/indicator objects, chips, formulas, or formula results.
   - Verifies: REQ-00-014, REQ-01-312, REQ-01-614, REQ-03-236..REQ-03-241
 - **AC-453**: Every current-profile `view_schema_resource_v2` emitted by discovery contains a valid `inspector_config_v1` for its own `view_schema_id`; saved views persist no inspector UI state and inherit config from immutable `view_schema_id`; the inspector is closed by default before a newly active surface becomes interactive, renders `no_row_selected` without stale row data, invalidates stale row-bound inspector state, and ordinary grid create/edit/paste works without opening it; after delayed row hydration makes an inspect control actionable, one activation deterministically mounts the matching `(view_schema_id, record_id, row_version)` subject without being superseded by older lifecycle work; inspector-backed reads, mutations, evidence handles, rollback/delete/restore, supersede, merge, mention actions, record creation, and pivots reuse existing route contracts with server-side authorization re-derived from current incident membership and role; `deployment_admin` alone grants no incident inspector access; base-profile inspector behavior performs no external enrichment or third-party egress.
-  - Verifies: REQ-00-061, REQ-01-615..REQ-01-617, REQ-02-258, REQ-03-291..REQ-03-292, REQ-04-127
+  - Verifies: REQ-00-061, REQ-01-615..REQ-01-617, REQ-02-258, REQ-03-291..REQ-03-292, REQ-04-127, REQ-04-173
 - **AC-454**: Discovery emits exactly the Core 01 registry keys for each required surface and for each implemented optional surface. Unknown, duplicate, missing, or extra inspector feature keys fail conformance validation.
   - Verifies: REQ-01-615..REQ-01-617
 - **AC-455**: Each emitted feature group has valid `panel_id`, `route_binding.kind`, `route_binding.owner`, `minimum_incident_role`, `mutates`, `requires_confirmation`, `seed_bindings[]`, `disabled_when[]`, `success_result_behavior`, and `failure_result_behavior`.
@@ -3290,7 +3336,7 @@ guarantees.
 - **AC-459**: Direct route calls fail closed when the displayed feature is hidden, disabled, stale, cached, or shown under outdated role state. `deployment_admin` without incident membership grants no read, mutation, evidence handle, pivot, job, merge, rollback, restore, delete, supersede, or related-record-create access.
   - Verifies: REQ-04-021..REQ-04-030, REQ-04-127
 - **AC-460**: Preview and download handles remain same-origin/application-mediated, blocked preview is explicit, and no inspector feature sends incident-derived values or evidence bytes to third parties.
-  - Verifies: REQ-01-615..REQ-01-617, REQ-04-127
+  - Verifies: REQ-01-615..REQ-01-617, REQ-04-127, REQ-04-173
 - **AC-461**: Findings, Investigative Queries, and Forensic Keywords emit feature groups only when the optional surface is implemented; absence of those surfaces does not fail Base Profile conformance.
   - Verifies: REQ-01-615..REQ-01-617
 - **AC-462**: Switching saved views over the same `view_schema_id` does not change inspector config; switching to a different immutable `view_schema_id` selects that schema's config; saved views persist no open inspector state, active panel, form state, preview state, confirmation, rollback preview, merge plan, or stale inspector state.
@@ -3310,13 +3356,51 @@ guarantees.
 - **AC-625**: Opening Record, changing selection, and rendering eligible entries issue zero requests to any profile route family and reserve no availability generation. Activation by a caller whose role the destination denies fails at the destination route with that route's ordinary error.
   - Verifies: REQ-01-711, REQ-03-321, REQ-04-171
 - **AC-626**: `committed_sources_for_record` opens the committed-source control filtered to the selected record, shows the owner's empty state for a record with no committed source, pushes one Return origin, and its dismissal leaves query, selection, and scroll unchanged.
-  - Verifies: REQ-01-711, REQ-03-321
+  - Verifies: REQ-01-711, REQ-03-321, REQ-03-324
 - **AC-627**: With every profile claimed and Record open on Details, `perf.typing_ack.record_open.v1` and `perf.timeline_blank_row_create.record_open.v1` meet the thresholds of `perf.typing_ack.v1` and `perf.timeline_blank_row_create.v1`. Following selection with Record open does not replace grid row objects or close an active grid editor.
   - Verifies: REQ-03-318, REQ-03-321
 - **AC-628**: In `entity.merge`, `timeline.supersede`, and `decision.supersede`, the selected record is respectively the survivor, the superseded row, and the superseded Decision, and no control swaps the roles. The second record is chosen only from the candidate list of Core 03 REQ-03-322, an ineligible candidate cannot be chosen, and the review names both records with their versions. A newer version of either record invalidates the review before submission, and the originally selected record stays selected after success.
   - Verifies: REQ-03-322
 - **AC-629**: With the Import profile claimed, an editor, reviewer, or admin opens the incident-scoped committed-source list and a source detail, including in a closed incident. The detail shows the original filename, size, digest, original actor, commit time, parser and mapping identity, and source locator, and a deliberate download returns the original bytes through the authorized content route. Access withdrawal conceals metadata and download controls. Dismissal restores the initiating focus, or focuses the active workbook surface when the presentation replaced a record inspector, with query, selected record, and scroll position unchanged.
   - Verifies: REQ-03-324
+- **AC-630**: For a fixture record cited through each included link type, the record-reference read returns exactly those items with direction, link type, field key, counterpart identity, and label, newest first. Mention, observation, `observed_on_host`, `observed_as_identity`, `references_indicator`, `merged_into`, and tombstoned links never appear, and a field-routed outgoing link never appears.
+  - Verifies: REQ-01-617, REQ-01-712, REQ-02-273, REQ-03-325
+- **AC-631**: An absent, soft-deleted, merged-away, or other-incident addressed record, and a caller who is not a member, receive byte-identical responses. A soft-deleted counterpart is absent. A counterpart merged after the link was created appears as its survivor. A fresh link addition to a merged Host or Identity fails.
+  - Verifies: REQ-01-712, REQ-02-273, REQ-04-172
+- **AC-632**: With the Referenced by region collapsed, opening Record and moving selection across twenty rows issues zero reference requests. Expanded, a retarget aborts the prior read and no response for an earlier subject renders. Both AC-627 timing predicates still hold with the region expanded.
+  - Verifies: REQ-01-712, REQ-03-319, REQ-03-325
+- **AC-633**: Creating Evidence with a Timeline anchor yields one change set, the Evidence in `timeline.attached_evidence_ids`, and the Timeline row version advanced by exactly one. With a Host anchor the Host row version is unchanged and `surface_pivot.evidence` from that Host returns the Evidence.
+  - Verifies: REQ-01-617, REQ-01-713, REQ-03-326
+- **AC-634**: An invalid, deleted, merged, or Notes-type anchor fails with `invalid_mutation_payload` naming the input and leaves no Evidence, link, custody event, or blob association. Replay of a committed request returns the original receipt.
+  - Verifies: REQ-01-713, REQ-03-326
+- **AC-635**: With the working query filtering out a duplicate Host, `entity.merge` lists it, the review shows its merge plan, and the merge succeeds.
+  - Verifies: REQ-03-322
+- **AC-636**: A task created from a Decision has `task.decision_record_id` set. A decision created from a Host, an Identity, or a Task Request lists that record in `decision.affected_record_ids`. A task created from a Handoff, Status Review, Lesson, or Communications Log record leaves the source's fields and row version unchanged.
+  - Verifies: REQ-01-617, REQ-03-256
+- **AC-637**: Each of the 15 matrix pairs creates exactly one `references_artifact` link, and any other pair is rejected.
+  - Verifies: REQ-01-674, REQ-03-258
+- **AC-638**: `create_related.finding` seeds `finding.supporting_refs`, and the key is absent from every emitted configuration when Findings is not implemented.
+  - Verifies: REQ-01-617
+- **AC-639**: On inconsistent Evidence, preview and download fail closed, a lifecycle edit that satisfies the bridge restores access, and no repair command is emitted.
+  - Verifies: REQ-03-327
+- **AC-640**: No emitted configuration carries a normalization, bulk-mention, custody, or MITRE key. Resolution, merge, and candidate results are identical for a `stub` and a `canonical` fixture.
+  - Verifies: REQ-02-274, REQ-03-323
+- **AC-641**: Record-context registry generation fails for each of: an undeclared workspace key, an undeclared entry target, a seed field outside the list, an eligibility value outside the field registry, and an unknown kind.
+  - Verifies: REQ-01-711
+- **AC-642**: Every emitted `inspector_config_v1`, owner fragment, and descriptor digest is byte-identical before and after the entry shape changes.
+  - Verifies: REQ-01-711
+- **AC-643**: An IPv4 and an IPv6 Indicator each show one `Open in Network Analysis` command. A domain Indicator, a Host, and a Timeline row show none. With the profile unclaimed, the major unsupported, or the workspace not renderable, nothing renders.
+  - Verifies: REQ-01-711, REQ-04-171
+- **AC-644**: Rendering the entry issues zero Network Flow requests. After activation the Indicator value appears in no URL, history state, web storage, or telemetry, and only in POST bodies.
+  - Verifies: REQ-01-711, REQ-03-321
+- **AC-645**: On arrival there is exactly one endpoint filter equal to the normalised value. Matching rows from every active fixture table are listed and no others. Removing the filter gives the unseeded view.
+  - Verifies: REQ-01-711
+- **AC-646**: A value present only in the second table is shown. With no tables, the import empty state appears. A malformed seed injected by the harness produces an unseeded load and no request that carries it.
+  - Verifies: REQ-01-711, REQ-04-171
+- **AC-647**: Return restores the surface, record, query, and scroll position. A failed activation pushes no origin.
+  - Verifies: REQ-01-711, REQ-03-321
+- **AC-648**: Record and Commands produce no third-party request and no anchor whose third-party URL contains a fixture value.
+  - Verifies: REQ-04-173
 - **AC-310**: Pending work on any version of the selected key rejects with `reference_pack_operation_rejected/verification_pending` before successful-envelope eligibility. A never-successful candidate without pending work rejects reverify with `no_successful_verification`. Disable rejects unhealthy or already disabled operator content with `not_disableable` and built-ins with `packaged_builtin`. Healthy disabled content can activate and clear disablement; activation reasons and precedence follow Reference Pack RP-REQ-217 and the closed Core registry in REQ-01-482.
   - Verifies: REQ-01-471, REQ-01-482
 
@@ -4022,7 +4106,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Verifies: REQ-01-328, REQ-01-336, REQ-02-021..REQ-02-022, REQ-02-198, REQ-02-226, REQ-02-231..REQ-02-232, REQ-04-022..REQ-04-024
 
 
-- **AC-569**: All 12 contextual coordination actions declare the create-only source seed and retain raw authoring through source/version/selection/presentation changes. Retained or explicitly replaced sources create exactly one atomic `references_artifact` association; explicit clear creates none. No semantic target reference, minimum signal, source autosave, lifecycle state or history is manufactured. Invalid source/target pairs and foreign/deleted sources fail atomically without disclosure. Complete linked receipts survive detachment and exact replay; response loss and malformed success remain uncertain; refresh recovery performs reads only. Existing ordinary-create hashes and linked-Note replay remain compatible. Incident closure/reopen, role loss, incident/session revocation, uncertain authorization and account replacement preserve their current concealment and lifetime boundaries.
+- **AC-569**: All 15 contextual coordination actions declare the create-only source seed and retain raw authoring through source/version/selection/presentation changes. Retained or explicitly replaced sources create exactly one atomic `references_artifact` association; explicit clear creates none. No semantic target reference, minimum signal, source autosave, lifecycle state or history is manufactured. Invalid source/target pairs and foreign/deleted sources fail atomically without disclosure. Complete linked receipts survive detachment and exact replay; response loss and malformed success remain uncertain; refresh recovery performs reads only. Existing ordinary-create hashes and linked-Note replay remain compatible. Incident closure/reopen, role loss, incident/session revocation, uncertain authorization and account replacement preserve their current concealment and lifetime boundaries.
   - Verifies: REQ-01-311, REQ-01-503..REQ-01-506, REQ-01-674, REQ-03-256, REQ-03-258, REQ-03-299..REQ-03-302, REQ-04-022..REQ-04-023
 
 - **AC-281**: `POST /api/v1/incidents/{incident_id}/views/cartulary.view.comm_log.v1/rows` commits only when `comm_log.comm_type` is present and `comm_log.audience`, `comm_log.channel_or_meeting`, and `comm_log.summary` remain non-empty after create-time normalization; omitted `comm_log.timestamp_utc` defaults to the commit timestamp; `comm_log.decision_ids`, `comm_log.action_task_ids`, `comm_log.audience_party_ids`, and `comm_log.attendee_party_ids` default to empty collections; `comm_log.next_report_at` and `comm_log.privilege_tag` default to `null`; existing-row writes to `comm_log.comm_id` fail closed; `comm_log.audience` text remains required and source-preserving even when supplemental party refs are present; `comm_log.decision_ids` and `comm_log.action_task_ids` round-trip only as `collection_value_v1` `record_ref` items using `item_ref="record_ref:<linked_record_id>"`, `item_kind="record_ref"`, `linked_record_id`, and `ordered=false`; create or patch accepts only `collection_actions_v1` `add_record_ref` and `remove_record_ref` actions for those fields; target validation accepts only same-incident active `decision` and `task_request` records respectively; duplicate adds coalesce by `(record_id, linked_record_id, field_key)`; `comm_log.audience_party_ids` and `comm_log.attendee_party_ids` round-trip only as `collection_value_v1` `party_ref` items using `item_ref="party_ref:<party_id>"`, `item_kind="party_ref"`, `display_text`, `party_id`, and `ordered=false`; create or patch accepts only `collection_actions_v1` `add_party_ref` and `remove_party_ref` actions for those fields; target validation accepts only same-incident active `party` records; duplicate adds coalesce by `(record_id, party_id, field_key)`; same-field conflict payloads for all four collection fields use typed `collection_value_v1` rather than raw arrays; invalid or foreign `item_ref`, wrong target type, foreign-incident target, or soft-deleted target fails with `400 error.code='invalid_mutation_payload'`; removing a party ref leaves `comm_log.audience` unchanged; filter, sort, and grouping behavior over `comm_log.comm_type`, `comm_log.timestamp_day`, and `comm_log.next_report_day` is satisfied from projection-backed state; clearable optional scalar fields honor the declared omission-versus-`null` contract; raw arrays and raw `null` are rejected for collection patches; and any rejected create leaves no partial record, no projection row, and no misleading live event.

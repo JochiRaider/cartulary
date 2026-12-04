@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 10.0.1
+document_version: 10.1.0
 contract_major: 10
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,14 +9,24 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `10.0.1` is adopted/current. It is an editorial patch made on 2026-12-02
-at the maintainer's instruction: the Extensions entry in Table 1-B names
-Extensions version `0.14.9`, and NF-REQ-181 names this document version. The
-same patch corrects two summaries that lagged NF-REQ-170a, NF-REQ-170b, and
-NF-REQ-176: Table 4-A now lists saved graph views as current, and Table 17-A
-lists the eight saved-graph routes, for nineteen operations in all. Contract
-major 10, state 7, every wire contract, identifier, and behavior are
-unchanged.
+Version `10.1.0` is adopted/current. The maintainer adopted it on 2026-12-03
+with the instruction "Adopt K". NF-REQ-054g defines the Network Analysis entry
+seed that the Core record-context entry `flows_for_ip_indicator` hands to this
+workspace. Table 1-A gains the change class that makes this a minor version.
+Table 1-B gains the Core record-context dependency and names Extensions
+version `0.14.10`. Table 4-A, Table 7-A, Table 7-C, NF-REQ-054b, NF-REQ-054c,
+and NF-REQ-054d admit the seeded result, Table 23-A gains NF-AC-128, and
+NF-REQ-181 names this document version. Contract major 10, state 7, and every
+route, wire contract, wire schema identifier, error code, closed wire token,
+and persisted resource are unchanged.
+
+Version `10.0.1` was an editorial patch made on 2026-12-02 at the maintainer's
+instruction: the Extensions entry in Table 1-B named Extensions version
+`0.14.9`, and NF-REQ-181 named that document version. The same patch corrected
+two summaries that lagged NF-REQ-170a, NF-REQ-170b, and NF-REQ-176: Table 4-A
+lists saved graph views as current, and Table 17-A lists the eight saved-graph
+routes, for nineteen operations in all. Contract major 10, state 7, every wire
+contract, identifier, and behavior were unchanged.
 
 Version `10.0.0` was adopted by the maintainer's explicit instruction to
 implement complete incident portability on 2026-11-05. Public major 10 and
@@ -105,6 +115,7 @@ Network Flow MUST NOT define or emit profile-local contract-discovery metadata. 
 | --- | --- |
 | Editorial correction that changes no observable behavior | Increment patch version only. |
 | New immutable source profile advertised through discovery | Increment minor version. |
+| New workspace entry behavior that adds no route, request member, response member, error code, closed wire token, persisted resource, or state, and changes no existing default | Increment minor version. |
 | New additive capability | Requires a later adopted Extensions capability contract and the version action that contract assigns; contract major `10` advertises none. |
 | New public route, request member, response member, error code, or closed token not explicitly reserved as additive | Increment contract major and affected schema IDs. |
 | Changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior | Increment contract major and every affected schema or algorithm ID. |
@@ -126,7 +137,8 @@ Table 1-B MUST contain an adopted document version and exact imported section or
 | Core 02 | Authoritative-state presence, canonical IP-literal indicator type, indicator transaction participation, and explicit no-private-purge boundary. | `cartulary.core02.current.v1`, version `extensions-adoption-1`, SHA-256 `30a0f144dcc045b3874b517ce2a1c420da463ec77c51bf10fac98e84e32813b2`; `REQ-02-074A..074C`, `REQ-02-210`, `REQ-02-261`. |
 | Core 03 | Import workflow, unit atomicity, operator regions, extension-contributed workspace, availability generation, stable Base identity, and resource invalidation. | `cartulary.core03.current.v1`, version `extensions-adoption-1`, SHA-256 `311e30f1a8bd055ee66fd3e77654810a23e29b3c8e7db924e997519dcd744231`; `REQ-03-011A`, `REQ-03-179..204`, `REQ-03-293`, `REQ-03-303`. |
 | Core 04 | Import authorization/error/atomicity conformance, closed inactive configuration, validation precedence, lease/publication lifecycle, cursor protection, audit, secrets, and retention. | `cartulary.core04.current.v1`, version `extensions-adoption-1`, SHA-256 `68c58197f11f0d66c33fd97cf60e3545133adca954e95edb2638ff1946b46e2e`; `AC-064..067`, `AC-264..265`, `AC-463..467A`, `REQ-04-123..146`. |
-| Extensions Subsystem NLSpec | Typed import-target binding admission, owner fragments, generated registry, state coordination, bindings/codecs, and participants. | Adopted/current `docs/extension-subsystem-nlspec.md` version `0.14.9`. Exact imported interfaces: `cartulary.extension_admission_validation.v1`, `cartulary.extension_authored_input_catalog.v3`, `cartulary.extension_owner_fragment.v3`, `cartulary.extension_profile_descriptor.v3`, `cartulary.extension_registry_integrity.v2`, `cartulary.extension_implementation_binding.v2`, `cartulary.client_extension_support_registry.v1`, `cartulary.client_asset_set_manifest.v1`, `cartulary.extension_profile_configuration_contract.v4`, `cartulary.extension_transaction_participant_contract.v3`, `cartulary.extension_reporting_source_contract.v1`, `cartulary.extension_state_presence_manifest.v1`, `cartulary.extension_state_initialization_definition.v1`, `cartulary.extension_migration_ledger_definition.v1`, `cartulary.extension_migration_definition.v1`, `cartulary.extension_state_blocking_predicate.v1`, `cartulary.extension_backup_binding_codec.v4`, and `cartulary.recovery_state_contribution.v1`; locators `EXT-REQ-176`, `EXT-REQ-178..182`, `EXT-REQ-187..188`, `EXT-REQ-196..197`, `EXT-REQ-207`, `EXT-REQ-211`, `EXT-REQ-216`, `EXT-REQ-219..223`, and `EXT-REQ-231..236`. |
+| Core record-context entry | The `{ entry_target, value }` hand-off to an extension workspace, seed handling, and the seed-operand rule. | Core 00 adoption-ledger record "Inspector connection closure, Unit K" of 2026-12-03; Core 01 `REQ-01-711`, Core 03 `REQ-03-321`, Core 04 `REQ-04-171`. |
+| Extensions Subsystem NLSpec | Typed import-target binding admission, owner fragments, generated registry, state coordination, bindings/codecs, and participants. | Adopted/current `docs/extension-subsystem-nlspec.md` version `0.14.10`. Exact imported interfaces: `cartulary.extension_admission_validation.v1`, `cartulary.extension_authored_input_catalog.v3`, `cartulary.extension_owner_fragment.v3`, `cartulary.extension_profile_descriptor.v3`, `cartulary.extension_registry_integrity.v2`, `cartulary.extension_implementation_binding.v2`, `cartulary.client_extension_support_registry.v1`, `cartulary.client_asset_set_manifest.v1`, `cartulary.extension_profile_configuration_contract.v4`, `cartulary.extension_transaction_participant_contract.v3`, `cartulary.extension_reporting_source_contract.v1`, `cartulary.extension_state_presence_manifest.v1`, `cartulary.extension_state_initialization_definition.v1`, `cartulary.extension_migration_ledger_definition.v1`, `cartulary.extension_migration_definition.v1`, `cartulary.extension_state_blocking_predicate.v1`, `cartulary.extension_backup_binding_codec.v4`, and `cartulary.recovery_state_contribution.v1`; locators `EXT-REQ-176`, `EXT-REQ-178..182`, `EXT-REQ-187..188`, `EXT-REQ-196..197`, `EXT-REQ-207`, `EXT-REQ-211`, `EXT-REQ-216`, `EXT-REQ-219..223`, and `EXT-REQ-231..236`. |
 | Reporting Subsystem NLSpec | Typed graph-source labels, direction-preserving diagram topology, redaction and retained-input admission. | Adopted/current `docs/reporting-subsystem-nlspec.md` version `1.5.0`; `cartulary.network_flow.reporting_graph_source.v3`, `cartulary.reporting_graph_input.v2`, and Core 00 §1.5.1 coordinated adoption. |
 | Graph Projection NLSpec | Ephemeral projection request, property and metadata mapping, result, and error interface. | Adopted/current Graph Projection NLSpec `docs/graph_projection_nlspec.md` version `2.2.2`; locators: §3 invocation/input contract, §4 canonical admission, §5 projection semantics, §6 result/identity contract, §7 errors/limits, §8 narrow consumer ports, §9 recovery, §10 security, §11 Definition of Done, and the 2026-11-05 incident-portability reconstruction amendment. |
 | Testing Harness NLSpec | Contract artifact generation, fixture execution, and drift checks. | Adopted/current Testing Harness NLSpec `docs/testing-harness-nlspec.md`; locator: front matter `status: adopted/current`, §§8, 11, 12, 16, 17; `TH-HARNESS-REQ-657..663`, `TH-HARNESS-AC-049..055`, schemas `cartulary.network_flow_fixture_manifest.v2`, `cartulary.network_flow_fixture_scenario.v2`, and `cartulary.network_flow_timezone_ruleset_provenance.v2`. |
@@ -216,6 +228,7 @@ The implementation MUST enforce the scope and omission behavior in Table 4-A.
 | Saved graph views | Current. | NF-REQ-170a and NF-REQ-170b define incident-shared saved graphs as Network Flow declarations. They are not Core saved views, Graph Projection retained views, or workbook system views. A `nf.graphs.query` response stays an ephemeral route response and creates none of these. |
 | Time-bucketed graph output | Current. | NF-REQ-188–191 define UTC-epoch buckets, temporal identity and result metadata. |
 | Binding list/read routes | Out of scope in v1. | Bindings are observable through the link-route response and created/reused audit events only. A later revision MAY add read routes. Omission behavior: v1 exposes no binding list, get, search, or indicator-centric binding route. |
+| Workspace entry seed | Current. NF-REQ-054g admits one entry target, `network_flow.endpoint_ip`, handed over by a Core record-context entry. | Any other target, an invalid value, or a workspace with no active table gives an unseeded load. No deep link, URL parameter, stored state, or server resource carries a seed. |
 
 ## 5. Common public boundary, JSON admission, envelopes, and idempotency
 
@@ -681,6 +694,7 @@ The `Network Analysis` workspace MUST contain the regions in Table 7-A.
 | Filter selector | Displays table scope, time filters, endpoint filters, protocol/counter filters, and advanced field filters. In graph mode, table-selection controls are mandatory. |
 | Graph panel | Displays the derived graph for the current `network_flow_graph_query`. It is unavailable until at least one active table exists. |
 | Contributing rows drawer | Displays graph vertex or edge contributors grouped by table when the user pivots from graph to rows. |
+| Seeded flow results | Displays the accepted rows that match an entry seed across the seeded table scope, grouped by table, under NF-REQ-054g. Absent when no seed is applied. |
 | Indicator-link affordance | Starts explicit linking from selected endpoint, row value, graph vertex, or graph edge. |
 | Status strip contribution | Emits exactly one effective Network Flow semantic state chosen by Table 7-B precedence when any Network Flow state applies. |
 
@@ -729,14 +743,16 @@ A preview, row-query, graph-query, contributor-query, or link response MUST NOT 
 | Authorization loss | First remaining visible active table by workspace order; otherwise empty state. |
 | Table rename | Preserve selection by `network_flow_table_id`. |
 | Browser reload | First visible active table by workspace order. Browser-local selection restoration is unavailable in v1. |
+| Seeded entry under NF-REQ-054g | As a fresh workspace load. A seed selects no table. |
 
 ### 7.3 Grid presentation, identity, and session layout
 
 **NF-REQ-054b**
-Network Analysis MUST render accepted rows, rejected-row diagnostics, and graph
-contributors through the shared semantic grid adapter using respectively
-`network_flow.accepted_rows.v1`, `network_flow.rejected_rows.v1`, and
-`network_flow.graph_contributors.v1`. These identifiers are extension grid
+Network Analysis MUST render accepted rows, rejected-row diagnostics, graph
+contributors, and seeded flow results through the shared semantic grid adapter
+using respectively `network_flow.accepted_rows.v1`,
+`network_flow.rejected_rows.v1`, `network_flow.graph_contributors.v1`, and
+`network_flow.seeded_rows.v1`. These identifiers are extension grid
 schemas, not `view_schema_id` values. A flow table, accepted row, or diagnostic
 MUST NOT be represented as a Core record or workbook projection.
 
@@ -767,6 +783,8 @@ code, reason code, and a safe localized message derived from `message_key` and
 limits, and raw provenance are inspector-only. Contributor rows reuse accepted
 row rendering, group only by `network_flow_table_id` with display name as its
 label, and preserve §14.6 server order without client aggregation or sorting.
+Seeded flow results follow the same rendering and grouping rule and preserve
+the `nf.rows.query` server order.
 
 **NF-REQ-054d**
 Network Flow grid rows are immutable and read-only. Authorized users MAY select
@@ -776,7 +794,7 @@ selection state is retained. The workspace MUST NOT expose
 editor, paste, fill, draft/create, row-reorder, bulk-selection, local
 authoritative filtering/sorting, or client aggregation behavior. Graph
 visualization remains Network Flow-owned and MUST NOT be compiled through the
-grid adapter; only contributor rows use grid grouping.
+grid adapter; only contributor rows and seeded flow results use grid grouping.
 
 **NF-REQ-054e**
 Column visibility, order, and width are session-memory state keyed by extension
@@ -793,6 +811,53 @@ semantic reachability of the first and last rows and off-screen columns, and
 stable object identity for unchanged immutable resources. This envelope is
 implementation/measurement evidence and is not a timing, benchmark, or Core 05
 publication claim.
+
+### 7.4 Workspace entry seed
+
+**NF-REQ-054g**
+Network Analysis accepts at most one entry seed per navigation: the closed
+`{ entry_target, value }` object that a Core record-context entry hands to this
+workspace under Core 01 REQ-01-711. The entry-eligible targets are exactly the
+Table 13-D field key `network_flow.endpoint_ip`. The value MUST satisfy that
+field's `eq` contract in Table 13-E. A seed with an unknown target or an
+invalid value MUST be discarded: the workspace loads as an unseeded fresh load
+with one non-blocking notice and issues no request that carries the value.
+
+A valid seed resets the working query to its defaults and applies exactly one
+filter, `{ field_key: network_flow.endpoint_ip, op: eq, value }`, shown in the
+Filter selector as an ordinary removable filter. Removing it gives the
+unseeded view.
+
+The seeded result MUST cover every active table the caller may read. The
+workspace issues `nf.rows.query` with `table_scope.mode='all_active_tables'`,
+that one filter, and the caller sort `network_flow_table_id` ascending, so that
+the server order keeps each table's rows together. When the active tables
+exceed `network_flow.max_selected_tables_per_query`, the workspace instead
+uses `selected_tables` with the first that many tables in workspace order,
+states the table scope the result covers, and offers the remaining tables as
+further explicit scopes. Pages follow §13.5, and a further page loads only on
+explicit action. An empty result for one table or one scope MUST NOT be
+presented as absence of flows for the value.
+
+With no active table, NF-REQ-050 applies, the seed is discarded, and no scoped
+query is issued.
+
+A seeded entry adds no route, request or response member, error code, or
+Table 7-B token. It MUST NOT start a graph query, an indicator link, or a row
+selection; `nf.graphs.query` is audited, so starting a graph stays an explicit
+user action. The workspace MUST NOT receive or infer a Core record identifier,
+a workbook surface, or an inspector key. The seed is session memory. It MUST
+NOT be stored in table metadata, a saved graph view, a Core saved view, a URL,
+browser storage, or a server resource, and it does not survive a browser
+reload.
+
+`contracts/network-flow/workspace-entry-targets.v1.json` is the typed
+declaration of the entry targets. Each item names the entry target and the
+Table 13-D field key and operator it applies. The declaration is a build-time
+fact: it is not a wire schema, it is not listed in the contract index, and it
+is not a fact of the Extensions owner fragment, so the descriptor and binding
+digests do not change. The Core record-context generator reads it to admit a
+registry row.
 
 ## 8. Table-tab lifecycle and table registry
 
@@ -3902,6 +3967,7 @@ require one row, selector, or fixture annotation per criterion.
 | `NF-AC-125` | Unknown observations render without arrows in browser and Reporting flowcharts; sequence selections reject undirected/bidirectional edges. Labels and accessibility preserve direction and conversation counter meaning, with no source-value recovery after redaction. |
 | `NF-AC-126` | Historical observations, approvals, plans, receipts, jobs, tombstones, proofs and frozen Reporting inputs reject before migration/modification through their owning ports. Current backup/restore, restart, replay and frozen rendering preserve identities and authorization. Shared independently authored vectors establish Go/SQL canonical endpoint parity. Malformed current endpoints reject on insert/update and restore without publication; valid inactive-profile structural restore preserves exact identities and later passes claim admission. |
 | `NF-AC-127` | The independently calculated Cisco corpus preserves all 4,500 observations, 3,903,637,992 bytes and 4,412,353 packets across overlapping imports. The original 1,200-row source keeps exact bytes and has a successor expectation revision with 875 semantic edges. |
+| `NF-AC-128` | A seeded entry with a valid IPv4 or IPv6 value applies exactly one removable `network_flow.endpoint_ip` `eq` filter and lists the matching rows of every active table in scope, grouped by table, with no other rows. It states the covered scope when the active tables exceed the selected-table limit, and it starts no graph query, indicator link, or row selection. An unknown target, an invalid value, or a workspace with no active table gives an unseeded load and no request that carries the value. The value appears in no URL, stored state, or server resource. |
 
 
 ## 24. Core amendments and adoption blocker checklist
@@ -3936,7 +4002,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v10`, version `10.0.1`. Its runtime
+`cartulary.network_flow_activity.current.v10`, version `10.1.0`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract

@@ -1102,6 +1102,7 @@ independently expand this set. WebSocket operations have separate ownership.
 | `POST` | `/api/v1/records/{record_id}/supersede` | `supersedeRecord` |
 | `GET` | `/api/v1/records/{note_record_id}/note-associations` | `listNoteAssociations` |
 | `POST` | `/api/v1/records/{note_record_id}/note-associations` | `mutateNoteAssociations` |
+| `GET` | `/api/v1/records/{record_id}/references` | `listRecordReferences` |
 
 The read-only locator operation is the adopted §3.3.4.3 / REQ-01-680–684
 operation. It shares query authentication and read admission; its inclusion here
@@ -1110,7 +1111,10 @@ another mutation capability.
 
 The two Note association operations use the dedicated consumer-owned List/Apply
 route capability composed by Workbook; REQ-01-675 owns their behavior. They do
-not add a ninth generic contribution family. Verification MUST compare complete
+not add a ninth generic contribution family. The record-reference read is the
+Links-owned operation of REQ-01-712, composed by Workbook. It shares query
+authentication and read admission, and it adds no mutation capability and no
+generic contribution family. Verification MUST compare complete
 identities and applicable guard coverage rather than only operation counts.
 Human review establishes fidelity of typed projections to this inventory;
 runtime, tests and generators MUST NOT read this Markdown.
@@ -1983,6 +1987,7 @@ Contract tables. The tables in §3.3.5 through §3.3.5.5 are the compact owner-l
 | `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/bulk-mutations` | View-scoped explicit bulk mutation batch | Required `view_schema_id`, `client_txn_id`, `kind`, and stable `targets[]`; record targets MUST identify active same-incident records for the addressed view; command-specific fields are owned by Core 03 §13.3 | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | `200 OK` with batch result containing `view_schema_id`, optional `change_set_id`, `rows[]`, and ordered `conflicts[]` | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict` |
 | `GET /api/v1/records/{note_record_id}/note-associations` | Notes association collection | Required `kind`; common pagination; REQ-01-675 | Read route; actor/incident/Note/kind-bound cursor | Current Note version and directional safe association items | `invalid_pagination_request`, `invalid_list_query`, ordinary authentication failures, and `incident_not_found` for a missing Note or a non-member. Any incident member may read; no `authorization_denied`. |
 | `POST /api/v1/records/{note_record_id}/note-associations` | Notes association mutation | Required `kind`, `base_row_version`, `client_txn_id`, 1–64 ordered actions; REQ-01-675 | Keyed by route, actor, Note and transaction identity; exact receipt replay precedes version checks | `200 OK` retained Note row and optional change set, including no-op receipts | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict`, ordinary authorization failures |
+| `GET /api/v1/records/{record_id}/references` | Record reference collection | Optional `direction`; common pagination; REQ-01-712 | Read route; actor/incident/record/direction-bound cursor | Directional safe reference items with counterpart identity and label | `invalid_pagination_request`, `invalid_list_query`, ordinary authentication failures, and `incident_not_found` for a missing, soft-deleted, or merged-away record or a non-member. Any incident member may read; no `authorization_denied`. |
 | `PATCH /api/v1/records/{record_id}` | Record-scoped partial field mutation | Required `view_schema_id`, `base_row_version`, `client_txn_id`, and non-empty `changes[]` | Keyed by `(actor_user_id, record_id, client_txn_id)`; exact replay wins before fresh optimistic-concurrency evaluation | `200 OK` with original committed row refresh on success or exact replay | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict`, `same_field_conflict` |
 | `POST /api/v1/records/{record_id}/mark-reviewed` | Timeline capture-state action | Required `base_row_version`, `client_txn_id`; optional `reason` | Keyed by `(actor_user_id, record_id, client_txn_id)` | `200 OK` with updated lifecycle state summary | `client_txn_conflict`, `row_version_conflict`, `illegal_transition`, `record_deleted_use_restore` |
 | `POST /api/v1/records/{record_id}/supersede` | Timeline capture-state action or Decision supersession action, selected by authoritative `records.record_type` | Required `base_row_version`, `client_txn_id`, non-empty `reason`; Timeline target optional `replacement_record_id`; Decision target required `replacement_record_id` | Keyed by `(actor_user_id, record_id, client_txn_id)` | `200 OK` with either the Timeline lifecycle summary or the Decision supersession summary for the selected target type | `client_txn_conflict`, `row_version_conflict`, `illegal_transition`, `record_deleted_use_restore` |
@@ -2346,12 +2351,15 @@ Verified by: AC-125, AC-126, AC-181, AC-182, AC-183, AC-188, AC-189, AC-190, AC-
 **REQ-01-070**
 When a declared create input causes source-owner finalization or association
 work, that work is part of the same row-create transaction and replay result.
-Success MUST still return only `data.view_schema_id`, `data.change_set_id`, and
-`data.row`; an input value, including `evidence.initial_object_blob_id`, MUST
-NOT be duplicated as a sibling response member. A failed input-dependent create
-MUST commit no record envelope, source row, association, custody event,
-revision, projection, durable collaboration intent, or successful idempotency
-result.
+Success MUST still return `data.view_schema_id`, `data.change_set_id`, and
+`data.row`. An input value, including `evidence.initial_object_blob_id`, MUST
+NOT be duplicated as a sibling response member, with one exception: a create
+that commits a link from a non-null `coordination.source_record_id` or
+`evidence.anchor_record_id` also returns the association members that
+REQ-01-674 and REQ-01-713 define. No other sibling member is returned. A
+failed input-dependent create MUST commit no record envelope, source row,
+association, custody event, revision, projection, durable collaboration
+intent, or successful idempotency result.
 
 Row-refreshing success responses for `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows` and `PATCH /api/v1/records/{record_id}` MUST return the common success envelope with `data.view_schema_id`, `data.change_set_id`, and `data.row`, where `data.row` is exactly `view_row_v1` for the addressed `view_schema_id`. `data.row` is the single authoritative carrier of `record_id` and `row_version` for that refresh. Those two members MUST NOT be duplicated as sibling response members outside `data.row`.
 
@@ -5034,10 +5042,12 @@ Blob-slot creation idempotency MUST be keyed by `(actor_user_id, incident_id, cl
 - create a new evidence record through the normal view or record-creation path using that `object_blob_id` as declared input.
 
 The normal new-record path MUST be the generic row-create route for
-`cartulary.view.evidence.v1`. It declares exactly the optional, non-null input
-`evidence.initial_object_blob_id` under REQ-01-288 and REQ-01-328. Supplying
-that input makes blob finalization mandatory for the create attempt; the server
-MUST NOT fall back to field-only creation if finalization or association fails.
+`cartulary.view.evidence.v1`. For blob binding it declares exactly the
+optional, non-null input `evidence.initial_object_blob_id` under REQ-01-288
+and REQ-01-328; the `evidence.anchor_record_id` input of REQ-01-713 binds no
+blob. Supplying the blob input makes blob finalization mandatory for the
+create attempt; the server MUST NOT fall back to field-only creation if
+finalization or association fails.
 No Evidence-specific new-record route is defined.
 
 When finalization targets an existing evidence record through `POST /api/v1/evidence-records/{record_id}/attach-blob`, the route MUST be record-scoped rather than blob-scoped. It MUST accept only a JSON object with required `object_blob_id`, required `base_row_version`, and required `client_txn_id`. The base profile defines no optional top-level members for this route. A non-object body, a missing required member, a supplied `null` for one of those required members, or any unknown top-level member MUST fail with `400` and `error.code = invalid_mutation_payload`.
@@ -5687,9 +5697,15 @@ Each `create_inputs[]` entry MUST use exactly these required members:
 
 `input_key` is a stable operation-input identity, `value_contract_id` names the
 normalization and validation contract, and `required` and `nullable` are
-booleans. Every current-profile view other than
-`cartulary.view.evidence.v1` MUST declare `create_inputs=[]`. Evidence MUST
-declare exactly the descriptor above. `object_blob_id_v1` accepts one non-null
+booleans. Evidence MUST declare exactly the descriptor above followed by the
+`evidence.anchor_record_id` descriptor of REQ-01-328 and REQ-01-713.
+`cartulary.view.comm_log.v1`, `cartulary.view.handoff.v1`,
+`cartulary.view.status_review.v1`, and `cartulary.view.lesson.v1` MUST each
+declare exactly one descriptor, with
+`input_key=coordination.source_record_id`,
+`value_contract_id=same_incident_record_ref_v1`, `required=false`, and
+`nullable=true`, under REQ-01-674. Every other current-profile view MUST
+declare `create_inputs=[]`. `object_blob_id_v1` accepts one non-null
 opaque public identifier; clients MUST NOT parse or synthesize it or treat it
 as a bucket, object key, URL, upload capability, storage reference, or
 authorization claim.
@@ -5834,6 +5850,7 @@ The closed `route_binding.kind` vocabulary is:
 | `indicator_observations` | Read or mutate source-bound Indicator observations through the dedicated observation child-resource route family. |
 | `indicator_lifecycle` | Read or append canonical Indicator lifecycle intervals through the dedicated lifecycle child-resource route family. |
 | `note_associations` | Read or manage Notes associations through REQ-01-675. |
+| `record_references` | Read the active links that cite the selected record, or that it holds outside a field, through REQ-01-712. |
 
 The closed `route_binding.owner` vocabulary is:
 
@@ -5845,6 +5862,7 @@ The closed `route_binding.owner` vocabulary is:
 | `view_row_create_route` | `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows`. |
 | `record_linked_note_create_route` | `POST /api/v1/records/{record_id}/linked-notes`; atomically create one Notes artifact and its source association. |
 | `note_associations_route` | `GET` and `POST /api/v1/records/{note_record_id}/note-associations`; REQ-01-675. |
+| `record_references_route` | `GET /api/v1/records/{record_id}/references`; REQ-01-712. |
 | `record_patch_route` | `PATCH /api/v1/records/{record_id}`. |
 | `record_mark_reviewed_route` | `POST /api/v1/records/{record_id}/mark-reviewed`. |
 | `record_supersede_route` | `POST /api/v1/records/{record_id}/supersede`. |
@@ -6112,25 +6130,25 @@ Every current-profile standardized workbook surface MUST emit an explicit `inspe
 
 | Surface | `view_schema_id` | Required panels | Current-profile feature intent |
 | --- | --- | --- | --- |
-| Timeline | `cartulary.view.timeline.v2` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; resolve mentions; manage host, identity, tag, and attached-evidence collections; capture indicator observations; mark reviewed and supersede; show attached evidence; create a linked note, task, decision, evidence, or coordination record. |
-| Hosts | `cartulary.view.hosts.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, aliases, and party assignments; merge a duplicate host; show related Timeline rows, evidence, and assessments; append an assessment; create a linked note, task, or decision. |
-| Identities | `cartulary.view.identities.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, aliases, and party assignments; merge a duplicate identity; show related Timeline rows, evidence, and assessments; append an assessment; create a linked note, task, or decision. |
-| Evidence | `cartulary.view.evidence.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; issue preview and download handles; attach a blob; manage the collector and source party pairs; capture indicator observations; show related Timeline rows; create a linked note, task, or decision; show blocked-preview state without external egress. |
+| Timeline | `cartulary.view.timeline.v2` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; resolve mentions; manage host, identity, tag, and attached-evidence collections; capture indicator observations; mark reviewed and supersede; show attached evidence; create a linked note, task, decision, evidence, or coordination record, and a finding when the Findings surface is implemented. |
+| Hosts | `cartulary.view.hosts.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, aliases, and party assignments; merge a duplicate host; show related Timeline rows, evidence, and assessments; append an assessment; create a linked note, task, decision, or evidence record. |
+| Identities | `cartulary.view.identities.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, aliases, and party assignments; merge a duplicate identity; show related Timeline rows, evidence, and assessments; append an assessment; create a linked note, task, decision, or evidence record. |
+| Evidence | `cartulary.view.evidence.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; issue preview and download handles; attach a blob; manage the collector and source party pairs; capture indicator observations; show related Timeline rows; create a linked note, task, or decision, and a finding when the Findings surface is implemented; show blocked-preview state without external egress. |
 | Notes | `cartulary.view.notes.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; manage source links, evidence refs, and related notes; capture indicator observations; create a linked task or decision. |
-| Indicators | `cartulary.view.indicators.v1` | `details`, `relationships`, `history`, `workflow` | Read source observations and lifecycle history; append lifecycle intervals; create a follow-up task or decision. |
-| Compromise Assessments | `cartulary.view.assessments.v1` | `details`, `relationships`, `history`, `workflow` | Open the assessed host or identity; show the other assessments related to the same subject; append a follow-on assessment without mutating the selected assessment; create a follow-up task or decision. |
-| Task Requests | `cartulary.view.task_requests.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; manage the requester party pair; run the task lifecycle transition; create a communications-log, status-review, or lesson record. |
-| Decisions | `cartulary.view.decisions.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; supersede; create a linked task, communications-log, or status-review record. |
+| Indicators | `cartulary.view.indicators.v1` | `details`, `relationships`, `history`, `workflow` | Read source observations and lifecycle history; append lifecycle intervals; create a follow-up task or decision, and a finding when the Findings surface is implemented. |
+| Compromise Assessments | `cartulary.view.assessments.v1` | `details`, `relationships`, `history`, `workflow` | Open the assessed host or identity; show the other assessments related to the same subject; append a follow-on assessment without mutating the selected assessment; create a follow-up task or decision, and a finding when the Findings surface is implemented. |
+| Task Requests | `cartulary.view.task_requests.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; manage the requester party pair; run the task lifecycle transition; show related evidence; create a linked decision, evidence, communications-log, status-review, or lesson record. |
+| Decisions | `cartulary.view.decisions.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields; supersede; show related task requests; create a linked task, communications-log, or status-review record. |
 | Parties | `cartulary.view.parties.v1` | `details`, `relationships`, `history`, `workflow` | Edit fields; show the task requests, evidence, communications, hosts, and identities that reference the party. |
-| Communications Log | `cartulary.view.comm_log.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, including linked decisions, action tasks, audience and attendee parties, and next-report timing; create a follow-up task or status review. |
-| Handoff | `cartulary.view.handoff.v1` | `details`, `relationships`, `history`, `workflow` | Edit fields, including owners, open tasks, open decisions, open risks, next checks, and acknowledgement; create a follow-up task or status review. |
-| Status Review | `cartulary.view.status_review.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, including blocked tasks, pending evidence, open decisions, the active-risks summary, and next-report time; create a follow-up task or communications-log record. |
+| Communications Log | `cartulary.view.comm_log.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, including linked decisions, action tasks, audience and attendee parties, and next-report timing; create a follow-up task, handoff, or status review. |
+| Handoff | `cartulary.view.handoff.v1` | `details`, `relationships`, `history`, `workflow` | Edit fields, including owners, open tasks, open decisions, open risks, next checks, and acknowledgement; create a follow-up task, status review, or lesson. |
+| Status Review | `cartulary.view.status_review.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, including blocked tasks, pending evidence, open decisions, the active-risks summary, and next-report time; create a follow-up task, communications-log record, or lesson. |
 | Lesson | `cartulary.view.lesson.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, including follow-up tasks, evidence refs, owner, and closure state; create a follow-up task. |
-| Findings | `cartulary.view.findings.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, including supporting refs, contradictory refs, evidence refs, owner, and state; create a linked task or decision, when the optional surface is implemented. |
-| Investigative Queries | `cartulary.view.investigative_queries.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit the fields declared by the owning optional surface, and create a follow-up task, when implemented. |
+| Findings | `cartulary.view.findings.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit fields, including supporting refs, contradictory refs, owner, and state; create a linked task or decision, when the optional surface is implemented. |
+| Investigative Queries | `cartulary.view.investigative_queries.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit the fields declared by the owning optional surface, and create a follow-up task, when implemented; create a finding when the Findings surface is also implemented. |
 | Forensic Keywords | `cartulary.view.forensic_keywords.v1` | `details`, `relationships`, `evidence`, `history`, `workflow` | Edit the fields declared by the owning optional surface, and create a follow-up task, when implemented. |
 
-Every surface additionally reads and rolls back history, deletes and restores the record, and opens a related record on its base surface. Field edits named above are ordinary existing-row edits under `details.update`, or under `relationships.manage` for the Timeline relationship collections; the matrix names no separate key for them.
+Every surface additionally reads and rolls back history, deletes and restores the record, opens a related record on its base surface, and lists the records that reference the selected record. Field edits named above are ordinary existing-row edits under `details.update`, or under `relationships.manage` for the Timeline relationship collections; the matrix names no separate key for them.
 
 The exact field membership, writeability, create minima, omitted-versus-`null` behavior, write targets, and relationship storage semantics remain owned by the relevant per-field registry and route owner sections. The inspector matrix MUST NOT be used as a substitute field registry, storage registry, route inventory, or authorization matrix.
 Profiles: base
@@ -6143,7 +6161,7 @@ Feature keys MUST use one of these owner prefixes: `details`, `relationships`, `
 
 A current-profile implementation MUST NOT emit a feature group whose key is not declared by the exhaustive registry in §7.4.1A, except for standardized optional surfaces when the optional surface itself is not implemented, in which case the entire surface and its inspector feature groups are omitted.
 Profiles: base
-Verified by: AC-454, AC-455, AC-519, AC-532
+Verified by: AC-454, AC-455, AC-519, AC-532, AC-630, AC-633, AC-636, AC-638
 
 **REQ-01-710**
 Every feature key has exactly one row in the §7.4.1A key table, and that row
@@ -6187,6 +6205,7 @@ family.
 | `details.update` | `details` | `record_patch` | `record_patch_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `relationships.read` | `relationships` | `panel_read` | `current_row_projection` | `null` | `false` | `false` | `no_row_selected` | `preserve_selected_row` | `show_same_shell_error_preserve_selection` |
 | `relationships.open_record` | `relationships` | `record_location` | `view_locate_route` | `null` | `false` | `false` | `no_row_selected`, `authorization_lost`, `pivot_target_unavailable` | `surface_pivot` | `show_same_shell_error_preserve_selection` |
+| `relationships.referenced_by` | `relationships` | `record_references` | `record_references_route` | `null` | `false` | `false` | `no_row_selected`, `authorization_lost`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_preserve_selection` |
 | `relationships.manage` | `relationships` | `record_patch` | `record_patch_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `entity.merge` | `relationships` | `record_action` | `record_merge_route` | `reviewer` | `true` | `true` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `merge_target_unavailable` | `retarget_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `entity_mentions.resolve` | `relationships` | `entity_mention_action` | `entity_mention_resolve_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
@@ -6219,12 +6238,13 @@ family.
 | `create_related.note` | `workflow` | `record_action` | `record_linked_note_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `create_related.task_request` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `create_related.decision` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
-| `create_related.evidence` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
+| `create_related.evidence` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `create_related.comm_log` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `create_related.handoff` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `create_related.status_review` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `create_related.lesson` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost`, `row_version_changed`, `record_deleted` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `create_related.assessment` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
+| `create_related.finding` | `workflow` | `view_row_create` | `view_row_create_route` | `editor` | `true` | `false` | `no_row_selected`, `incident_closed`, `authorization_lost` | `preserve_selected_row` | `show_same_shell_error_invalidate_pending_action` |
 | `surface_pivot.timeline` | `workflow` | `surface_pivot` | `view_query_route` | `null` | `false` | `false` | `no_row_selected`, `authorization_lost`, `pivot_target_unavailable` | `surface_pivot` | `show_same_shell_error_preserve_selection` |
 | `surface_pivot.evidence` | `workflow` | `surface_pivot` | `view_query_route` | `null` | `false` | `false` | `no_row_selected`, `authorization_lost`, `pivot_target_unavailable` | `surface_pivot` | `show_same_shell_error_preserve_selection` |
 | `surface_pivot.assessments` | `workflow` | `surface_pivot` | `view_query_route` | `null` | `false` | `false` | `no_row_selected`, `authorization_lost`, `pivot_target_unavailable` | `surface_pivot` | `show_same_shell_error_preserve_selection` |
@@ -6262,6 +6282,8 @@ text/reference pair. Core 03 REQ-03-320 owns the modes.
 | `relationships.read` | `cartulary.view.notes.v1` | `route_binding.kind='note_associations'`, `route_binding.owner='note_associations_route'`, `action_key='relationships.read'`. |
 | `evidence.read` | `cartulary.view.notes.v1` | `route_binding.kind='note_associations'`, `route_binding.owner='note_associations_route'`, `action_key='evidence'`. |
 | `evidence.read` | `cartulary.view.timeline.v2` | `route_binding.owner='evidence_metadata_route'`. The panel reads the metadata of the Evidence records in `timeline.attached_evidence_ids`. |
+| `create_related.task_request` | `cartulary.view.decisions.v1` | Seeds `task.decision_record_id` from the selected record id, in place of `task.linked_record_ids`. |
+| `create_related.decision` | `cartulary.view.hosts.v1`, `cartulary.view.identities.v1`, `cartulary.view.task_requests.v1` | Seeds `decision.affected_record_ids` from the selected record id, in place of `decision.support_refs`. |
 | `create_related.assessment` | `cartulary.view.assessments.v1` | Seeds `assessment.subject_ref` and `assessment.subject_type` from the same fields of the selected row. |
 | `create_related.assessment` | `cartulary.view.hosts.v1` | Seeds `assessment.subject_ref` from the selected record id and `assessment.subject_type` from the literal `host`. |
 | `create_related.assessment` | `cartulary.view.identities.v1` | Seeds `assessment.subject_ref` from the selected record id and `assessment.subject_type` from the literal `identity`. |
@@ -6274,28 +6296,28 @@ the analyst activates in the Evidence panel, never the Timeline record.
 
 | `view_schema_id` | Required `feature_group_key` values |
 | --- | --- |
-| `cartulary.view.timeline.v2` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.manage`, `entity_mentions.resolve`, `entity_mentions.create_host`, `entity_mentions.create_identity`, `entity_mentions.dismiss`, `entity_mentions.restore`, `indicator.observations.manage`, `evidence.read`, `evidence.attach_blob`, `evidence.preview_handle`, `evidence.download_handle`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `timeline.mark_reviewed`, `timeline.supersede`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `create_related.evidence`, `create_related.comm_log`, `create_related.handoff`, `create_related.status_review`, `create_related.lesson` |
-| `cartulary.view.hosts.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `entity.merge`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `create_related.assessment`, `surface_pivot.timeline`, `surface_pivot.evidence`, `surface_pivot.assessments` |
-| `cartulary.view.identities.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `entity.merge`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `create_related.assessment`, `surface_pivot.timeline`, `surface_pivot.evidence`, `surface_pivot.assessments` |
-| `cartulary.view.evidence.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `indicator.observations.manage`, `party.collector.link`, `party.source.link`, `evidence.read`, `evidence.attach_blob`, `evidence.preview_handle`, `evidence.download_handle`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `surface_pivot.timeline` |
-| `cartulary.view.notes.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `indicator.observations.manage`, `artifact.source_links.manage`, `artifact.related_notes.manage`, `evidence.read`, `artifact.evidence_refs.manage`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.decision` |
-| `cartulary.view.indicators.v1` | `details.read`, `relationships.read`, `relationships.open_record`, `indicator.observations.pivot`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `indicator.lifecycle.read`, `indicator.lifecycle.manage`, `create_related.task_request`, `create_related.decision` |
-| `cartulary.view.assessments.v1` | `details.read`, `relationships.read`, `relationships.open_record`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.decision`, `create_related.assessment`, `assessment.prior_history` |
-| `cartulary.view.task_requests.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `task.requester_party.link`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `task.status.transition`, `create_related.comm_log`, `create_related.status_review`, `create_related.lesson` |
-| `cartulary.view.decisions.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `decision.supersede`, `create_related.task_request`, `create_related.comm_log`, `create_related.status_review` |
-| `cartulary.view.parties.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `surface_pivot.evidence`, `surface_pivot.task_requests`, `surface_pivot.comm_log`, `surface_pivot.hosts`, `surface_pivot.identities` |
-| `cartulary.view.comm_log.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.status_review` |
-| `cartulary.view.handoff.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.status_review` |
-| `cartulary.view.status_review.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.comm_log` |
-| `cartulary.view.lesson.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request` |
-| `cartulary.view.findings.v1`, when implemented | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.decision` |
-| `cartulary.view.investigative_queries.v1`, when implemented | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request` |
-| `cartulary.view.forensic_keywords.v1`, when implemented | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request` |
+| `cartulary.view.timeline.v2` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `relationships.manage`, `entity_mentions.resolve`, `entity_mentions.create_host`, `entity_mentions.create_identity`, `entity_mentions.dismiss`, `entity_mentions.restore`, `indicator.observations.manage`, `evidence.read`, `evidence.attach_blob`, `evidence.preview_handle`, `evidence.download_handle`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `timeline.mark_reviewed`, `timeline.supersede`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `create_related.evidence`, `create_related.comm_log`, `create_related.handoff`, `create_related.status_review`, `create_related.lesson`, `create_related.finding` |
+| `cartulary.view.hosts.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `entity.merge`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `create_related.evidence`, `create_related.assessment`, `surface_pivot.timeline`, `surface_pivot.evidence`, `surface_pivot.assessments` |
+| `cartulary.view.identities.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `entity.merge`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `create_related.evidence`, `create_related.assessment`, `surface_pivot.timeline`, `surface_pivot.evidence`, `surface_pivot.assessments` |
+| `cartulary.view.evidence.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `indicator.observations.manage`, `party.collector.link`, `party.source.link`, `evidence.read`, `evidence.attach_blob`, `evidence.preview_handle`, `evidence.download_handle`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.note`, `create_related.task_request`, `create_related.decision`, `create_related.finding`, `surface_pivot.timeline` |
+| `cartulary.view.notes.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `indicator.observations.manage`, `artifact.source_links.manage`, `artifact.related_notes.manage`, `evidence.read`, `artifact.evidence_refs.manage`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.decision` |
+| `cartulary.view.indicators.v1` | `details.read`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `indicator.observations.pivot`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `indicator.lifecycle.read`, `indicator.lifecycle.manage`, `create_related.task_request`, `create_related.decision`, `create_related.finding` |
+| `cartulary.view.assessments.v1` | `details.read`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.decision`, `create_related.assessment`, `create_related.finding`, `assessment.prior_history` |
+| `cartulary.view.task_requests.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `task.requester_party.link`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `task.status.transition`, `create_related.decision`, `create_related.evidence`, `create_related.comm_log`, `create_related.status_review`, `create_related.lesson`, `surface_pivot.evidence` |
+| `cartulary.view.decisions.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `decision.supersede`, `create_related.task_request`, `create_related.comm_log`, `create_related.status_review`, `surface_pivot.task_requests` |
+| `cartulary.view.parties.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `surface_pivot.evidence`, `surface_pivot.task_requests`, `surface_pivot.comm_log`, `surface_pivot.hosts`, `surface_pivot.identities` |
+| `cartulary.view.comm_log.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.handoff`, `create_related.status_review` |
+| `cartulary.view.handoff.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.status_review`, `create_related.lesson` |
+| `cartulary.view.status_review.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.comm_log`, `create_related.lesson` |
+| `cartulary.view.lesson.v1` | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request` |
+| `cartulary.view.findings.v1`, when implemented | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.decision` |
+| `cartulary.view.investigative_queries.v1`, when implemented | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request`, `create_related.finding` |
+| `cartulary.view.forensic_keywords.v1`, when implemented | `details.read`, `details.update`, `relationships.read`, `relationships.open_record`, `relationships.referenced_by`, `evidence.read`, `history.read`, `history.rollback`, `record.delete`, `record.restore`, `create_related.task_request` |
 
 A schema carries `details.update` exactly when it declares an existing-row
 writable field, so Indicators and Assessments carry none.
 
-A standardized optional surface that is not implemented must be omitted from `GET /api/v1/view-schemas`, and its feature groups must also be omitted. A required surface may not omit a declared feature group. If a feature group cannot execute because of role, state, target absence, or unsupported evidence preview, it must remain declared and use `disabled_when[]` plus server-side validation rather than disappearing.
+A standardized optional surface that is not implemented must be omitted from `GET /api/v1/view-schemas`, and its feature groups must also be omitted. A required surface may not omit a declared feature group, except a `view_row_create` group whose target is a standardized optional surface that is not implemented. Such a group must be omitted from every surface while its target surface is not implemented. If a feature group cannot execute because of role, state, target absence, or unsupported evidence preview, it must remain declared and use `disabled_when[]` plus server-side validation rather than disappearing.
 
 `create_related.note` is a linked-note record action, not an ordinary row
 create. Its route binding MUST omit `target_view_schema_id` and its
@@ -6320,14 +6342,15 @@ that source; explicit source editing preserves authored title, body and tags.
 
 | Feature key | Required seed behavior |
 | --- | --- |
-| `create_related.task_request` | Seed selected `record_id` into `task.linked_record_ids`. Seeded links do not satisfy target create minima. |
-| `create_related.decision` | Seed selected `record_id` into `decision.support_refs`. Seeded links do not satisfy target create minima. |
+| `create_related.task_request` | Seed selected `record_id` into `task.linked_record_ids`, except as Table 7.4.1A-V states. Seeded links do not satisfy target create minima. |
+| `create_related.decision` | Seed selected `record_id` into `decision.support_refs`, except as Table 7.4.1A-V states. Seeded links do not satisfy target create minima. |
 | `create_related.note` | No seed binding. The selected `record_id` is copied into editable source context for the linked-note record action above; it is not a Note field seed and does not satisfy create minima. |
-| `create_related.evidence` | No seed. The draft creates one Evidence row through ordinary row creation. The client then associates it with the selected Timeline row through a second ordinary mutation that adds the new record to `timeline.attached_evidence_ids`. The two writes are not atomic: when the second fails, the Evidence row remains and the association stays pending for explicit retry. |
+| `create_related.evidence` | Seed selected `record_id` into editable create-only input `evidence.anchor_record_id` under REQ-01-713; the Evidence minimum create signal remains required. |
 | `create_related.comm_log` | Seed selected `record_id` into editable create-only input `coordination.source_record_id` under the coordination source-context contract below; communication summary remains required. |
 | `create_related.handoff` | Seed selected `record_id` into editable create-only input `coordination.source_record_id` under the coordination source-context contract below; handoff minimum create signal remains required. |
 | `create_related.status_review` | Seed selected `record_id` into editable create-only input `coordination.source_record_id` under the coordination source-context contract below; status-review minimum create signal remains required. |
 | `create_related.lesson` | Seed selected `record_id` into editable create-only input `coordination.source_record_id` under the coordination source-context contract below; lesson summary remains required. |
+| `create_related.finding` | Seed selected `record_id` into `finding.supporting_refs`. Seeded links do not satisfy target create minima. |
 | `create_related.assessment` | As Table 7.4.1A-V states for each source surface. No other assessment field or relationship is seeded, and seeds do not satisfy create minima. |
 | Party-pair keys | No seed binding. The party text comes from the source-preserving text field of the pair; linking a `party_id` does not clear source text implicitly. |
 | `surface_pivot.*` and `assessment.prior_history` | Exactly one seed, applied with `op='eq'`, as Table 7.4.1A-P states. Visible labels, storage names, and row indexes are invalid seed sources. |
@@ -6391,7 +6414,7 @@ of `inspector_config_v1`, not a capability, not a route, and not an Extensions
 contribution. Claiming or unclaiming a profile MUST NOT change any emitted
 `inspector_config_v1`, any owner fragment, or any binding digest.
 
-Each entry is one closed `record_context_entry_v1` object:
+Each entry is one closed `record_context_entry_v2` object:
 
 | Member | Rule |
 | --- | --- |
@@ -6400,10 +6423,15 @@ Each entry is one closed `record_context_entry_v1` object:
 | `route_family` | One route family that the profile's adopted owner contract already declares. The destination issues requests only inside this family. |
 | `source_view_schema_ids[]` | Non-empty set of standardized workbook surfaces whose selected record may be handed off. |
 | `label` | Non-authoritative display hint. |
-| `seed` | Exactly `{ "kind": "selected_record_id" }`. |
-| `destination` | Exactly `{ "kind": "incident_control", "control_key": <key> }`. |
-| `minimum_incident_role` | Presentation hint only. |
+| `seed` | Exactly one of `{ "kind": "selected_record_id" }` or `{ "kind": "selected_field_value", "field_key": <key> }`. |
+| `eligibility` | Exactly one of `{ "kind": "always" }` or `{ "kind": "field_in", "field_key": <key>, "values": [1..16 tokens] }`. |
+| `destination` | Exactly one of `{ "kind": "incident_control", "control_key": <key> }` or `{ "kind": "extension_workspace", "workspace_key": <key>, "entry_target": <token> }`. |
+| `minimum_incident_role` | Presentation hint. A client MAY omit an entry that the caller's role cannot use. The destination still decides. |
 | `closed_incident` | `available` or `unavailable`. |
+
+`record_context_entry_v2` replaces `record_context_entry_v1` with no alias.
+The shape change alters no emitted `inspector_config_v1`, no owner fragment,
+and no descriptor or binding digest.
 
 The registry is Core-owned, closed, and authored with the inspector registry.
 A row MUST name a route family that its profile declares, and a generated
@@ -6411,10 +6439,47 @@ projection MUST fail when it does not. A row MUST NOT name a component, URL,
 label-derived identity, storage name, or callback. An entry never mutates
 state, never requires confirmation, and carries no executable content. The
 closed current `control_key` vocabulary is exactly `committed_sources`, the
-committed-source list and detail presentation of Core 03 REQ-03-324. A seed other than the selected record id, a
-conditional entry, and a destination inside an extension workspace are outside
-this shape; each needs its own amendment and the destination owner's adopted
-contract.
+committed-source list and detail presentation of Core 03 REQ-03-324.
+
+A new kind, seed field key, control key, or entry target needs a Core 01
+amendment. A row whose destination a profile owns additionally needs that
+owner's adopted contract for the control or entry target. `entry_target` is an
+opaque token that the destination owner declares; Core assigns it no meaning.
+
+The closed vocabularies are Core-owned:
+
+| Vocabulary | Members |
+| --- | --- |
+| Seed, eligibility, and destination kinds | As the member table states. |
+| Seed field keys | `indicator.normalized_value`. |
+| `control_key` | `committed_sources`. |
+| `(profile_id, workspace_key, entry_target)` | `(network_flow_activity, network_analysis, network_flow.endpoint_ip)`, declared by Network Flow Activity NF-REQ-054g. |
+
+A source-preserving free-text field MUST NOT be added to the seed field keys.
+
+A generated projection MUST fail when:
+
+- a kind is outside the member table;
+- `seed.field_key` is outside the seed field keys or is not a scalar string
+  field of every source schema;
+- `eligibility.field_key` is not, in every source schema, a field whose values
+  Core 01 or Core 02 limits to a closed token set, or a value is outside that
+  set;
+- `workspace_key` is not declared by an `incident_workspace` contribution of
+  `profile_id`;
+- `entry_target` is absent from the owner's typed entry-target declaration, or
+  the owner publishes none;
+- a `selected_record_id` seed names a destination whose owner contract admits
+  no Core record identifier.
+
+A field-value seed is the committed value of `field_key` in the selected
+record's current view row. A value that is absent, null, not a string, longer
+than 256 UTF-8 bytes, or contains a control character makes the entry
+ineligible. Core MUST NOT trim, normalise, defang, or refang it.
+
+The destination receives exactly `{ record_id }` or `{ entry_target, value }`.
+It MUST NOT receive the entry key, the source surface, the field key, or the
+label, and for a field-value seed it MUST NOT receive the record identifier.
 
 An entry is eligible to render for a selected record only when all of the
 following hold:
@@ -6425,10 +6490,16 @@ following hold:
 - the packaged client support registry declares support for the profile's exact
   discovered contract major,
 - the entry's `route_family` is available under the client's current local
-  extension-availability epoch and generation.
+  extension-availability epoch and generation,
+- for an `extension_workspace` destination, `(profile_id, workspace_key)` is in
+  the renderable workspace set of Core 03 REQ-03-011A,
+- the `eligibility` predicate holds on the selected record's current view row,
+- a field-value seed has a value that the rule above admits.
 
 An ineligible entry MUST be omitted, never rendered disabled, and omission MUST
-be indistinguishable from ordinary unavailability. Rendering an eligible entry
+be indistinguishable from ordinary unavailability. A client MUST omit an entry
+whose kind, control key, or entry target it does not implement. Evaluating
+eligibility MUST NOT issue any request. Rendering an eligible entry
 MUST NOT issue a request to any profile route family and MUST NOT reserve an
 availability generation. Activation hands the seed to the destination owner,
 which re-derives authorization at its own route.
@@ -6438,17 +6509,31 @@ under its own contract, and MUST NOT widen its result when the seed does not
 resolve. A profile route accepts a Core record identifier only where that
 profile's owner contract already admits one.
 
-The current-profile registry has exactly one row:
+The current-profile registry has exactly two rows:
 
-| `profile_id` | `entry_key` | `route_family` | `source_view_schema_ids[]` | `seed` | `destination` | Role hint | Closed incident |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `import` | `committed_sources_for_record` | `/api/v1/incidents/{incident_id}/committed-sources` | Every surface in the generated Import view-schema target registry | Selected record id, supplied as the `record_id` list-query member of REQ-01-685 | `incident_control` / `committed_sources` | `editor` | `available` |
+| `profile_id` | `entry_key` | `route_family` | `source_view_schema_ids[]` | `seed` | `eligibility` | `destination` | Role hint | Closed incident |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `import` | `committed_sources_for_record` | `/api/v1/incidents/{incident_id}/committed-sources` | Every surface in the generated Import view-schema target registry | Selected record id, supplied as the `record_id` list-query member of REQ-01-685 | `always` | `incident_control` / `committed_sources` | `editor` | `available` |
+| `network_flow_activity` | `flows_for_ip_indicator` | `/api/v1/incidents/{incident_id}/network-flow` | `cartulary.view.indicators.v1` | Field value `indicator.normalized_value` | `field_in` `indicator.indicator_type` `[ipv4_addr, ipv6_addr]` | `extension_workspace` / `network_analysis`, entry target `network_flow.endpoint_ip` | `viewer` | `unavailable` |
 
-No other entry is defined. A Network Flow entry, external enrichment,
-reference-pack lookup, report citation, flow-binding read-back, and graph
-exploration over workbook records are not current-profile entries.
-Profiles: base, import
-Verified by: AC-624, AC-625, AC-626
+The Network Flow row carries the label hint `Open in Network Analysis` and the
+outcome description "Flows with this address as either endpoint". The
+workspace applies the seed under Network Flow Activity NF-REQ-054g. The row is
+`unavailable` in a closed incident because every Network Flow operation
+requires an open incident.
+
+Hosts and Timeline are not sources of that row. Hosts declare no IP field, and
+`timeline.ip_address_text` is source-preserving free text, which the seed
+field rule excludes. Their path is the Indicator observed on the row, then
+this entry. `indicator.normalized_value` and `indicator.indicator_type` are
+identity-defining and immutable on an existing row, and both are in every
+full view row, so the seed needs no read and cannot go stale.
+
+No other entry is defined. External enrichment, reference-pack lookup, report
+citation, flow-binding read-back, and graph exploration over workbook records
+are not current-profile entries.
+Profiles: base, import, network_flow_activity
+Verified by: AC-624, AC-625, AC-626, AC-641, AC-642, AC-643, AC-644, AC-645, AC-646, AC-647
 
 ### Coordination source context for contextual creation
 
@@ -6470,11 +6555,11 @@ The exhaustive source/target action matrix is:
 | `cartulary.view.timeline.v2` | `comm_log`, `handoff`, `status_review`, `lesson` |
 | `cartulary.view.task_requests.v1` | `comm_log`, `status_review`, `lesson` |
 | `cartulary.view.decisions.v1` | `comm_log`, `status_review` |
-| `cartulary.view.comm_log.v1` | `status_review` |
-| `cartulary.view.handoff.v1` | `status_review` |
-| `cartulary.view.status_review.v1` | `comm_log` |
+| `cartulary.view.comm_log.v1` | `handoff`, `status_review` |
+| `cartulary.view.handoff.v1` | `status_review`, `lesson` |
+| `cartulary.view.status_review.v1` | `comm_log`, `lesson` |
 
-Each of these 12 inspector features MUST retain the ordinary view-row create
+Each of these 15 inspector features MUST retain the ordinary view-row create
 binding and MUST declare exactly one seed binding: `target_input_key` equal to
 `coordination.source_record_id` and `source.kind='selected_record_id'`. Its disabled
 conditions MUST be `no_row_selected`, `incident_closed`, `authorization_lost`,
@@ -6522,7 +6607,68 @@ source/lifecycle validation, including when a source was subsequently deleted or
 incident closed. Changed input under the same identity MUST fail with
 `client_txn_conflict`. Existing linked-Note requests and replay receipts are unchanged.
 Profiles: base
-Verified by: AC-569
+Verified by: AC-569, AC-637
+
+### Evidence anchor for contextual creation
+
+**REQ-01-713**
+
+The existing `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows`
+route MUST admit, for the Evidence target, optional and nullable create-only
+input `evidence.anchor_record_id` with
+`value_contract_id='same_incident_record_ref_v1'`. The input MUST NOT become a
+schema field, an Evidence scalar, a patch target, or generic context storage.
+Omission supplies no anchor. Explicit JSON null records an explicitly cleared
+anchor and creates no relationship. A non-null value MUST be one exact stable
+record identifier, without trimming, label resolution, or target creation.
+
+The exhaustive anchor matrix is the Timeline, Hosts, Identities, and Task
+Requests surfaces. A saved view over one of these schemas follows the same
+matrix. On each of these surfaces `create_related.evidence` MUST retain the
+ordinary view-row create binding and MUST declare exactly one seed binding:
+`target_input_key` equal to `evidence.anchor_record_id` and
+`source.kind='selected_record_id'`.
+
+A non-null anchor MUST create exactly one `attached_evidence` relationship with
+the anchor as `src_record_id` and the created Evidence as `dst_record_id`,
+`provenance='manual'` and `confidence=null`, in the same transaction as the
+Evidence record, its revision history, projection, collaboration publication
+intent, and replay result. `field_key` is `timeline.attached_evidence_ids` for
+a Timeline anchor and null for every other anchor. The client MUST NOT issue a
+second association write. No Evidence, relationship, custody event, or blob
+association may survive a rejected transaction.
+
+For a Timeline anchor the relationship is an ordinary addition to the
+collection `timeline.attached_evidence_ids`, which Timeline owns. The Timeline
+row version MUST advance exactly once in the same change set, and a
+`record_changed` MUST be published for it. The request carries no base version
+for the anchor; the addition follows the collection-addition concurrency rule
+of the owning schema. For every other anchor the anchor's row version is
+unchanged, and dependent counts and projections refresh as for any link
+change.
+
+For fresh creation the anchor MUST be validated as active, visible, unmerged,
+in the route incident, and within the matrix, inside the creation transaction.
+An invalid, foreign, deleted, merged, or unsupported anchor MUST fail with
+`400 invalid_mutation_payload` identifying `evidence.anchor_record_id`, without
+disclosing foreign protected content. Ordinary incident authorization and
+concealment checks precede this validation.
+
+Creation and replay with an anchor MUST return the ordinary mutation receipt
+plus `anchor_record_id`, `link_type='attached_evidence'`, and the nullable
+`field_key`. These members report the committed association, as the
+REQ-01-674 receipt does; REQ-01-070 names this exception. Creation without an
+anchor keeps the ordinary receipt shape.
+Request comparison MUST include the supplied anchor input, distinguishing
+omission, explicit null, and identifiers; a request that omits it keeps its
+previous hash. Replay, changed input under one identity, and replay after
+closure follow REQ-01-674.
+
+`evidence.initial_object_blob_id` MAY be supplied in the same request. The
+Evidence minimum create signal is unchanged, and an anchor does not satisfy
+it. REQ-01-328 declares the input's descriptor.
+Profiles: base
+Verified by: AC-633, AC-634
 
 **REQ-01-309**
 Each schema subsection below, together with the addenda in §19, is an exhaustive per-field registry for its `view_schema_id`, not an illustrative example. In particular, §7.4.2 through §7.4.4 close the base-profile interface contract for the built-in Hosts, Identities, and Evidence sheets, and §19 closes the Parties, coordination-artifact, and standardized optional artifact-backed surface contracts. Core 02 §10.4.4A MAY inventory the closed tagged-variant family for artifact-backed notes, coordination artifacts, and structured findings, but that registry is not a second owner for exhaustive field membership, create-time behavior, omitted-versus-`null` behavior, defaults, write targets or actions, or discovery metadata. These sections are also the sole authoritative source for populating public field and query members of `view_schema_resource_v2`, `view_field_entry_v2`, and `synthetic_filter_predicates[]` discovery output; REQ-01-615 and REQ-01-616 own the `inspector_config_v1` member and per-surface inspector matrix. Implementations MUST NOT invent alternate base-profile or standardized optional writable `field_key` strings, write targets or actions, `conflict_resolution_class` assignments, `entity_binding_mode` values, inspector feature keys, route-binding kinds, or discovery metadata that conflicts with this registry. Surface `title` and field `label` values remain non-authoritative display hints only and MAY change without changing `view_schema_id` when field semantics do not change.
@@ -7025,10 +7171,12 @@ Verified by: AC-045, AC-097, AC-231
 - surface: built-in `Evidence` sheet
 - source record types: `evidence`
 - base projection: `evidence_grid_projection`
-- `create_inputs`: exactly one optional, non-null descriptor with
+- `create_inputs`: exactly two optional descriptors. The first has
   `input_key=evidence.initial_object_blob_id`,
   `value_contract_id=object_blob_id_v1`, `required=false`, and
-  `nullable=false`
+  `nullable=false`. The second has `input_key=evidence.anchor_record_id`,
+  `value_contract_id=same_incident_record_ref_v1`, `required=false`, and
+  `nullable=true`, under REQ-01-713
 - `default_visible_fields`: `evidence.title`, `evidence.lifecycle_state`, `evidence.requested_at`, `evidence.received_at`, `evidence.storage_ref`, `evidence.blob_hash`, `evidence.collector_party_text`, `evidence.source_party_text`, `evidence.upload_state`, `evidence.linked_record_count`, `evidence.edited_at`
 - `default_hidden_fields`: `record_id`, `row_version`, `evidence.collector_party_id`, `evidence.source_party_id`, `evidence.owner_user_id`
 - these default-hidden direct-reference fields remain part of every full `view_row_v1.cells` object for this schema; default-hidden affects presentation only
@@ -7287,6 +7435,68 @@ unimplemented capabilities.
 
 Profiles: base
 Verified by: AC-068, AC-069, AC-070, AC-112, AC-118, AC-124, AC-125, AC-185, AC-231, AC-605
+
+#### 7.4.5B Record references
+
+**REQ-01-712**
+Links owns the read `GET /api/v1/records/{record_id}/references`
+(`listRecordReferences`). Workbook composes it and supplies labels. The read
+adds no field, registry, or pivot, and it persists nothing.
+
+The read lists active links (Core 02 REQ-02-169) that have the addressed
+record as one endpoint. Membership is closed:
+
+| Direction | Link condition | Included link types |
+| --- | --- | --- |
+| `incoming` | The addressed record is `dst_record_id`; any `field_key` | `references_record`, `supported_by`, `references_artifact`, `attached_evidence`, `derived_from`, `supersedes` |
+| `outgoing` | The addressed record is `src_record_id` and `field_key` is null | The same six types |
+
+A field-routed outgoing link is already a field of the row and is not listed.
+The read MUST NOT list `observed_on_host`, `observed_as_identity`,
+`references_indicator`, or `merged_into` links, entity mentions, indicator
+observations, or tombstoned links. For a Note it MUST NOT list a null-field
+binding that REQ-01-675 presents. A link type added to the closed vocabulary
+later is not listed until this membership is amended.
+
+The request accepts only optional `direction` (`incoming` or `outgoing`;
+omitted means both) and the common `limit` and `cursor_token` members. §3.3.7
+applies with default 100 and maximum 500. Query validation follows the order
+and the error table of REQ-01-675 with `direction` in the place of `kind`,
+except that an omitted `direction` is valid.
+
+Each item contains exactly: opaque `item_ref`, `direction`, `link_type`,
+nullable `field_key`, counterpart `record_id`, and the counterpart's
+`view_schema_id` and `display_text` under REQ-01-615a and REQ-01-333a. The
+response carries no row content, row version, count, or total.
+
+Order is link creation time descending, then stable link identity descending.
+Paging is live-authorized keyset. The cursor binds actor, incident, record,
+direction, ordering, and effective limit.
+
+| Counterpart state | Result |
+| --- | --- |
+| Soft-deleted | Not listed. |
+| Merged away | Its active links were repointed under Core 02 REQ-02-170, so the survivor is listed. |
+| Superseded | Listed unchanged. |
+| No canonical base surface | Listed without `view_schema_id`; the client shows it as unavailable. |
+
+An addressed record that is absent, soft-deleted, merged away, in another
+incident, or in an incident the caller cannot read MUST receive `404`
+`incident_not_found`, the concealed not-found response of §3.3.6.1 for a
+record-scoped route. These cases MUST be indistinguishable.
+
+The read is bounded by the incident and reads active links only. It reads no
+free text, history, or evidence metadata, emits no mutation, revision, or
+collaboration event, and MUST respect cancellation. It MAY add one index that
+serves incoming keyset paging and MUST NOT rewrite link data.
+
+A direct reference field that Links does not mirror as a link is outside this
+read. The surface that such a field targets MUST carry the Table 7.4.1A-P
+pivot to the referring surface. In the current profile those fields are the
+party references, reached from Parties, and `assessment.subject_ref`, reached
+from Hosts and Identities.
+Profiles: base
+Verified by: AC-630, AC-631, AC-632
 
 #### 7.4.6 `cartulary.view.indicators.v1`
 

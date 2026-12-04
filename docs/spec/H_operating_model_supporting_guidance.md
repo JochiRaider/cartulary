@@ -93,9 +93,10 @@ search or complete chronology.
 
 ## 3C. Inspector connections
 
-Core 01 and Core 03 own the behavior in this section, adopted on 2026-12-02.
-Teach it once the running application provides it; adoption alone does not
-make it available. This guidance adds no capture prerequisite.
+Core 01, Core 03 and Core 04 own the behavior in this section, adopted on
+2026-12-02 and 2026-12-03; Network Flow Activity owns what its workspace does
+on arrival. Teach it once the running application provides it; adoption
+alone does not make it available. This guidance adds no capture prerequisite.
 
 | Review situation | Inspector use | Do not use it to require |
 | --- | --- | --- |
@@ -104,6 +105,14 @@ make it available. This guidance adds no capture prerequisite.
 | Reading a handoff or status review | Read the listed tasks, decisions and evidence as fields of the row and open one when it needs attention. | Opening every listed record before acknowledging. |
 | Tracing a party's involvement | From Workflow on a Party, show the task requests, evidence, communications, hosts or identities that reference it. | A party link before a name may be typed. |
 | Checking where an imported row came from | Open its import source from Workflow when the Import profile is claimed. | Source inspection before editing an imported row. |
+| Asking what cites a record | In Relationships, expand `Referenced by` to list the tasks, decisions, findings, notes and coordination records that reference it or were created from it, and open one. | A reference check before a rough row may be saved, or reading the list as complete. |
+| Requesting evidence about a host, identity or task | From Workflow, choose `New evidence`; the new Evidence row is linked in the same save. | An evidence request for every host or task. |
+| Merging a duplicate host or identity | From Relationships, choose the merge command and search for the duplicate; it need not be in the current filter. | Clearing the working filter first, or a merge before a rough entity may be saved. |
+| Escalating a task | From Workflow on the task, choose `New decision`; the task is listed as affected. | A decision record for routine tasks. |
+| Following a decision | From Workflow on the decision, show related task requests, or create the task with the decision already filled in. | A task for every decision. |
+| Recording a finding from its support | From Workflow on a Timeline row, Evidence, Indicator, Assessment or Investigative Query, choose `New finding` when the Findings surface is in use; the record is listed as support. | A finding for every observation. |
+| Checking network activity for an address | From Workflow on an IP Indicator, choose `Open in Network Analysis` when Network Flow is in use; the address is applied as a removable filter across the imported tables. Then Return. | Network data before an indicator may be recorded, or reading an empty result as proof of no traffic. |
+| Looking an indicator up outside the tool | Copy the displayed value, the defanged one where the Indicator has it, and use the organisation's approved channel. | A lookup before capture; the workbook sends nothing to a third party. |
 
 A related-records list answers "what is connected to this record". It is not a
 complete inventory of one relationship and it is not a queue; saved views and

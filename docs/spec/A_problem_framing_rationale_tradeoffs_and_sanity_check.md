@@ -90,6 +90,106 @@ press commits it, so inspector refresh must not churn grid rows. No report
 covers docking, narrow viewports or focus return between grid and panel; those
 rules rest on `docs/design.md` §7.
 
+### Closure rationale, Units D to M
+
+This subsection explains closure Units D to M, adopted on 2026-12-03. It adds
+no requirement. The tracker is
+`docs/handoffs/inspector-workflow-connections-refactor-tracker.md`.
+
+One region instead of more pivots. A record could show what references it
+only through the pivots on Hosts, Identities, Evidence, Parties and
+Assessments. Completing that by rule would need the related-record predicate
+on ten more surfaces and up to a dozen navigation commands per record, each a
+jump to another grid that may come back empty. R05 reports that spreadsheet
+users spend about 40% of their time on information-seeking detours and
+recommends peeks over jumps (R05 L65–71; R04 L209). R04 and R05 also warn
+that always-on overlays become clutter (R04 L235; R05 L221). The Referenced
+by region is therefore one collapsed list in Relationships that is read only
+when expanded. Pivots stay for sets that need a grid: the Timeline rows on a
+host, the observations of an indicator.
+
+Links only. The region lists what Links stores. A few direct references are
+scalars with no link, such as the party references and an assessment's
+subject. Listing them would need a storage change with backfill. The
+existing pivots already reach each of them, so the region says what it omits
+and names the command that covers it.
+
+Evidence in one write. The earlier Timeline path created the Evidence row and
+then attached it with a second write, so a failed second write left an
+unlinked row and a pending retry. A create-only anchor makes the link part of
+the create, as the coordination source input already does, and lets Hosts,
+Identities and Task Requests request evidence without a new route. The anchor
+is not a field, so it adds no column, cell editor or patch target.
+
+Merge candidates from the whole incident. A duplicate is often not in view
+when a reviewer decides to merge, because the working query hides it. The
+existing entity-candidate read already applies the merge eligibility rule, so
+the candidate list uses it and no route changes.
+
+No write-back. A task created from a handoff or status review is not written
+into that record's open-task or blocked-task field. Those fields are
+checkpoint statements authored by the person who signs them, and a source
+link must not imply them. The new task appears on its source through the
+Referenced by region. Practitioner sources ask for the link between an
+action and the decision that approved it (R06 L628; R07 L420), which the
+Decision seed variant gives without writing to the source.
+
+The registry decides what can be created. Core 03 REQ-03-256 named source
+surfaces and targets that the Core 01 registry never offered, so a MUST
+promised more than any client could provide. It now defers to the registry.
+The coordination matrix gains only the three pairs that the coordination
+rhythm already draws: a call that feeds a handoff, and a handoff or status
+review that feeds a lesson. Hosts, Identities, Evidence and Notes stay
+outside it because no documented workflow starts a coordination record
+there.
+
+Findings as a create target. Findings could be created only from their own
+sheet, so the records that support a finding were linked by hand afterwards.
+The command seeds the supporting reference from Timeline, Evidence,
+Indicators, Assessments and Investigative Queries, and it is absent while
+the optional Findings surface is not implemented.
+
+What stays out. Comparable desktop tools send indicators to third parties
+through quick-link buttons, keep API keys in the case file, and freeze on
+synchronous lookups (R03 L917–930, L1022, L1036; R01 L639, L1243).
+Practitioner sources want enrichment to be optional, asynchronous and
+non-destructive (R06 L494; R07 L339). Core 04 REQ-04-173 states exactly what
+is prohibited and what an extension profile must meet first. Custody events
+stay out because the workbook holds custody state and references and is not
+the custody system (R06 L84, L129; R07 L68). A normalization command stays
+out because no behavior reads the `canonical` state, so a command would set
+a value with no consequence; Core 02 REQ-02-274 reserves the value until an
+amendment gives it a meaning. Inconsistent Evidence gets no repair command
+because the ordinary lifecycle edit and attachment already correct it, and
+Core 03 REQ-03-327 only names them. A report flag on the row stays out
+because such flags drift from the report they feed (R01 L1116; R03 L768).
+
+Core names the entry; the destination owns the meaning. A hand-off row names
+a seed, an eligibility rule and a destination. Core stores the destination's
+entry target as an opaque token, and the destination validates the value
+under its own contract. A destination profile therefore learns nothing about
+inspector keys, and with a field-value seed nothing about record identifiers,
+while Core learns none of the profile's filter grammar. Seed fields are a
+closed list of short scalar fields so that free text an analyst pasted cannot
+reach a profile. The shape was widened before any row needs it so that the
+first profile entry is one registry row and one owner declaration, with no
+new mechanism.
+
+Network activity from an Indicator. Practitioner sources expect a pivot from
+every major entity (R06 L494–500). The entry starts from an IP Indicator
+because its normalized value is canonical and immutable; a Host has no IP
+field and Timeline address text is free text an analyst typed. The workspace
+receives the address as an ordinary, removable endpoint filter and searches
+every active table, so an empty first table is not read as absence. It starts
+no graph, because a graph query is audited and an arrival is not the analyst
+asking for one. The change is a Network Flow minor version: it adds no route
+and no wire member, so discovery, the client support major and the backup
+proof stay as they are.
+
+Where the research is silent. The reports are silent on backlinks as a
+concept, bulk name resolution, graph-to-row return and a "cite in report"
+action. Those decisions rest on the Core rules.
+
 ## 1. Executive summary
 
 I recommend a **modular monolith**: a browser-based workbook UI backed by **Postgres as the source of truth** and **S3-compatible object storage** for binary evidence, packaged for three-container deployment in the smallest useful form. The core design thesis is that the spreadsheet metaphor should survive **at the view layer**, not at the storage layer: analysts work in sheet-like grids, while the system stores normalized records, typed relationships, revisions, versioned reference packs, and evidence metadata underneath. Built-in sheets should remain intentionally few, with additional tabs expressed as saved or system views over the same projections rather than new storage silos. The key mechanism is **capture first, structure later**: a timeline row can be created with partial facts and unresolved host/account strings, and those rough tokens are preserved as first-class records until another analyst resolves them into canonical hosts and identities. That preserves the low-friction spreadsheet feel without collapsing into an uncontrolled spreadsheet. The system justifies replacing Excel by adding capabilities spreadsheets handle badly: **explicit links across events/entities/evidence, reliable search/correlation, attributed edits, revision history, rollback, binary evidence attachment, and self-contained report/export snapshots**. Reports and presentation artifacts should be generated from immutable incident snapshots using the same canonical derivation layer as operator-facing views, so UI and export do not drift. If the product cannot get within one interaction of Excel for creating and editing rows, it will fail regardless of how good the schema is.

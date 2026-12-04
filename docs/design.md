@@ -1,5 +1,5 @@
 ---
-version: 0.7.1
+version: 0.7.4
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -274,7 +274,17 @@ External dependency. Core 00 §1.1 records adoption of the 0.6.0 workbench
 revision. Version 0.7.0 adds §12.7A, adopted on 2026-12-02 with the inspector
 connection amendments that the Core 00 adoption ledger records; it changes no
 token, fixture, or machine projection. Version 0.7.1 adds the command and
-commit naming contract to §12.7, adopted on 2026-12-03 under the same ledger. Typed design projections and rendered/behavioral/accessibility evidence
+commit naming contract to §12.7, adopted on 2026-12-03 under the same ledger.
+Version 0.7.2 adds the Referenced by region, the merge candidate list, and the
+evidence anchor to §12.7A, adopted on 2026-12-03 with closure Units D, E and F
+under the same ledger; it changes no token, fixture, or machine projection.
+Version 0.7.3 adds the Network Analysis entry to §12.7A, adopted on 2026-12-03
+with closure Unit K under the same ledger; it changes no token, fixture, or
+machine projection.
+Version 0.7.4 adds the create related sub-group to §12.7A, adopted on
+2026-12-03 under the same ledger; it changes no token, fixture, or machine
+projection.
+Typed design projections and rendered/behavioral/accessibility evidence
 were pending downstream implementation at adoption; document adoption establishes
 no pass. Subsequent engineering implementation and routed evidence are recorded in
 `docs/handoffs/ui-ux/workbook-workbench-implementation.md`, without establishing
@@ -2409,9 +2419,10 @@ mapping does not override these inspector-specific rows.
 
 ### 12.7A Inspector connections
 
-Core restatement. Owner: Core 01 §7.4.1A, REQ-01-615a, REQ-01-709, REQ-01-711;
-Core 03 §2.3A, REQ-03-319, REQ-03-320, REQ-03-321. Those owners define which
-commands exist, what each one does, and when a record-context entry is
+Core restatement. Owner: Core 01 §7.4.1A, REQ-01-615a, REQ-01-674, REQ-01-709,
+REQ-01-711, REQ-01-712, REQ-01-713; Core 03 §2.3A, REQ-03-319, REQ-03-320, REQ-03-321,
+REQ-03-322, REQ-03-325, REQ-03-326. Those owners define which commands and
+regions exist, what each one does, and when a record-context entry is
 eligible. This section governs only their presentation.
 
 Design contract. The Record destination keeps the five declared sections and
@@ -2424,6 +2435,32 @@ no space. Rows keep declared order inside their group, and each row states its
 outcome as open authoring, review, or navigate. The section MUST NOT become a
 dashboard, ticket queue, release-control module, or detached workflow editor.
 
+Design contract. When the create related group holds more than six rows, the
+rows whose create target is one of the four coordination targets of Core 01
+REQ-01-674 render as one sub-group at their declared position, under the
+sub-heading `Coordination`. Every other row stays at the group level, before
+and after the sub-group, in declared order. No row moves, and no other
+sub-heading is added. The sub-group ends with the same separation that begins
+it and is exposed to assistive technology as a named group nested in the
+create related group, so that a row that follows it is not presented as a
+coordination row.
+
+Design contract. The sub-group is presentation inside one group. It is not a
+fifth Workflow group and it changes no command, label, or outcome. The
+shared-explanation rule of §12.7 and the shared disabled-reason rule of §12.4
+apply to the create related group as a whole. When the coordination rows are
+not contiguous in declared order, no sub-group renders.
+
+Rationale. In the current profile only Timeline holds more than six create
+rows: note, task request, decision, and evidence; then the four coordination
+rows; then finding when the Findings surface is implemented. Every other
+surface holds five or fewer and is unchanged. Declared order gives three
+runs, and only the middle one has a name in its owner. A first candidate with
+two sub-headings, Investigation and Coordination, moved the assessment and
+finding rows ahead of the coordination rows, against declared order. Naming
+the other two runs would add vocabulary the documents do not have; `Follow
+up` is already a Commands family and `Work` is already a destination.
+
 Design contract. Each related-record reference, in any Record section, exposes
 one quiet `Open` control whose accessible name carries the item label and the
 target surface, plus a one-level `Open and inspect` alternative that adds the
@@ -2431,6 +2468,18 @@ Record destination. The reference supplies its own target surface, so no
 surface chooser appears. Neither control fetches the target before activation.
 A reference that carries no target surface shows no control and is marked
 unavailable in text.
+
+Design contract. The Referenced by region sits at the end of the Relationships
+section as one disclosure row: an ordinary button with an expanded state,
+collapsed by default, labelled `Referenced by`, with no count and no badge.
+Expanded, it shows two headings, `Referenced by` and `Linked from this
+record`. Each item is one row with the record label, its surface name, the
+citing field's label when there is one, and an `Open` action. Loading, empty,
+failure, and stale states are text. The empty state reads `No listed
+references` and is followed by the scope sentence, which names the Show
+related commands that reach what the list omits. Failure offers `Retry` and
+stale offers `Refresh`; neither runs by itself. `Show more` follows the next
+page. Results never take focus, and focus stays on the disclosure row.
 
 Design contract. A party text and reference pair renders as one region with
 its five named actions. An action that the current values make meaningless is
@@ -2443,11 +2492,29 @@ summary states that the list shows related records, not a complete inventory
 of one relationship. The existing Return control restores the origin; no
 second back control is added.
 
+Design contract. The merge counterpart list is searchable and paged with the
+same Previous, Next, and Restart controls as mention candidates. A candidate
+that cannot be chosen stays listed with its reason as text.
+
+Design contract. An evidence draft opened from a record shows its anchor as
+one labelled row above the fields, with the record label, its surface name,
+and `Clear`. Under the §12.7 naming contract the command is `New evidence`,
+and the commit is `Create evidence and link` with an anchor or `Create
+evidence` without one.
+
 Design contract. A record-context entry renders as a row in the open in group
 and names its destination. When its profile is unclaimed, unsupported by the
 packaged client, or not open to the caller, the row is absent: no disabled
 row, count, badge, or label is shown. Rendering the row shows no progress,
 because no request is made before activation.
+
+Design contract. On an IPv4 or IPv6 Indicator the open in group carries the
+row `Open in Network Analysis` with the outcome description `Flows with this
+address as either endpoint`. On arrival the workspace shows one visible,
+removable endpoint filter and states the table scope its result covers.
+
+External dependency. Network Flow Activity NF-REQ-054g owns the rest of that
+arrival state, including the seeded result and its grouping by table.
 
 Design contract. From an adjacent dock, the destination owner takes focus
 after admission. From a narrow-viewport overlay, the overlay closes before
@@ -2460,8 +2527,11 @@ Follow up family.
 Rationale. Validation covers Workflow group order and heading suppression,
 absence of hand-off rows for an unclaimed profile, item `Open` controls at 320
 CSS px and enlarged text, close-before-navigate in the overlay band, the
-query-context wording, and Return restoring the originating record. No
-measured usability claim is implied.
+query-context wording, and Return restoring the originating record. For the
+Referenced by region it covers keyboard access, the absence of counts, and
+focus staying on the disclosure row. For the create related sub-group it
+covers declared order, 320 CSS px and enlarged text, and the row after the
+sub-group being announced outside it. No measured usability claim is implied.
 
 ### 12.8 Empty states, messages, and dialogs
 
@@ -3024,6 +3094,15 @@ failure and successful states; list retained filenames, byte sizes and historica
 snapshot or release identities with download links. State that source approval
 status is historical. Clear loaded data when incident, session or role authority
 changes. This surface neither recreates source jobs nor grants destination approval.
+
+### 16.6 Inspector connection closure companion
+
+Rationale. This section holds no candidate. Every presentation companion of
+the inspector connection closure was adopted into §12.7A on 2026-12-03: the
+companions for Units D, E, F and K with their units, and the create related
+sub-group in version 0.7.4, after it was redrawn to keep declared order.
+Units G, H, J and M needed no presentation text. The tracker is
+`docs/handoffs/inspector-workflow-connections-refactor-tracker.md`.
 
 ### Orientation-aware Network Analysis
 

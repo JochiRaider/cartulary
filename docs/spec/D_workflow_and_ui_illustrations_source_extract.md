@@ -537,6 +537,110 @@ sequenceDiagram
     UI-->>A: Same surface, query, selected row and scroll position
 ```
 
+#### Inspector closure illustrations
+
+The examples below illustrate closure Units D to H and K, adopted on
+2026-12-03: Core 01 REQ-01-674, REQ-01-711, REQ-01-712, REQ-01-713 and the
+§7.4.1A registry, Core 03 REQ-03-256, REQ-03-321, REQ-03-322, REQ-03-325 and
+REQ-03-326, and Network Flow Activity NF-REQ-054g. A finding command appears
+only when the optional Findings surface is implemented, and the Network
+Analysis entry only when that profile is claimed. Appendix D creates no
+conformance obligation.
+
+What the inspector offers on pages that have no illustration above. Every
+page also carries the collapsed `Referenced by` region and, when Import is
+claimed, the import source entry.
+
+| Page | Analyst question | Inspector path |
+| --- | --- | --- |
+| Hosts | Do we need a disk image or log export for this host? | Workflow, `New evidence`, linked to the host in the same save. |
+| Identities | Which evidence do we hold for this account? | Workflow, show related evidence; or `New evidence`, linked in the same save. |
+| Task Requests | Which evidence was requested under this task? | Workflow, `New evidence`, then show related evidence. |
+| Decisions | Which tasks and coordination records cite this decision? | Relationships, expand `Referenced by`. |
+| Parties | Where is this party involved? | Workflow, show the tasks, evidence, communications, hosts or identities that reference it. |
+| Lesson | Which tasks carry this lesson forward? | Workflow, `New task`; `Referenced by` lists the tasks that cite the lesson. |
+| Findings | Which tasks and decisions cite this finding? | Relationships, expand `Referenced by`. |
+| Forensic Keywords | Is anyone acting on this keyword? | Relationships, expand `Referenced by` for tasks that cite it. |
+| Assessments | What supports a finding about this subject? | Workflow, `New finding` with the assessment as support; `Referenced by` lists findings that cite it. |
+| Indicators | Did this address talk to anything we captured? | Workflow, `Open in Network Analysis` for an IP indicator, then Return. |
+| Task Requests | Which decision does this task need? | Workflow, `New decision` with the task listed as affected. |
+| Decisions | What work followed this decision? | Workflow, show related task requests; `New task` sets the decision field. |
+| Communications Log | What must the next shift know from this call? | Workflow, `New handoff` with the communication as source. |
+| Investigative Queries | Did this query produce a finding? | Workflow, `New finding` with the query as support. |
+
+Read what references a Decision:
+
+```mermaid
+sequenceDiagram
+    participant A as Incident lead
+    participant UI as Workbook shell
+    participant API as App API
+
+    A->>UI: Select Decision row and open Relationships
+    UI-->>A: Referenced by region shown collapsed, no request made
+    A->>UI: Expand Referenced by
+    UI->>API: GET /api/v1/records/{record_id}/references with limit 25
+    API-->>UI: Items with direction, link type, field key, surface and label
+    UI-->>A: Tasks and coordination records that cite the decision, no count
+    A->>UI: Choose Open on one task
+    UI->>API: POST /api/v1/incidents/{incident_id}/views/cartulary.view.task_requests.v1/locate
+    UI-->>A: Task Requests with the task selected, one Return origin pushed
+```
+
+Request evidence from a Host in one write:
+
+```mermaid
+sequenceDiagram
+    participant A as Analyst
+    participant UI as Workbook shell
+    participant API as App API
+    participant DB as Postgres
+
+    A->>UI: Select Host row, open Workflow and choose New evidence
+    UI->>UI: Seed evidence.anchor_record_id with the host record_id
+    A->>UI: Enter evidence.title and choose Create evidence and link
+    UI->>API: POST /api/v1/incidents/{incident_id}/views/cartulary.view.evidence.v1/rows
+    API->>DB: Create Evidence and attached_evidence link in one transaction
+    API-->>UI: Receipt with anchor_record_id and link_type
+    UI-->>A: Same workbook shell, host row still selected
+```
+
+Choose a merge counterpart outside the working query:
+
+```mermaid
+sequenceDiagram
+    participant A as Reviewer
+    participant UI as Workbook shell
+    participant API as App API
+
+    A->>UI: Select survivor host and choose entity.merge
+    UI->>API: GET /api/v1/incidents/{incident_id}/entity-candidates with entity_type host
+    API-->>UI: Paged candidates, independent of the working query
+    A->>UI: Search and choose the duplicate
+    UI->>API: Locate the candidate on the Hosts base surface
+    API-->>UI: Current row, or unavailable
+    UI-->>A: Merge plan and review naming both records
+```
+
+Open Network Analysis from an IP Indicator:
+
+```mermaid
+sequenceDiagram
+    participant A as Analyst
+    participant UI as Workbook shell
+    participant NF as Network Flow owner
+
+    A->>UI: Select IP Indicator row and open Workflow
+    UI-->>A: Open in Network Analysis shown only when the workspace is renderable, no request made
+    A->>UI: Choose Open in Network Analysis
+    UI->>UI: Capture Return origin and read indicator.normalized_value once, held in memory
+    UI->>NF: POST rows query over all active tables with endpoint_ip eq value
+    NF-->>UI: Matching rows grouped by table, or the owner's empty state
+    UI-->>A: Network Analysis with one visible, removable endpoint filter
+    A->>UI: Choose Return
+    UI-->>A: Indicators with the original row selected
+```
+
 ### 1. Rapid creation of a timeline event
 
 ```mermaid

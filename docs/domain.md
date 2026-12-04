@@ -559,7 +559,7 @@ Declared scope: repository-wide terms whose misunderstanding would cause behavio
 | Lesson | Artifact-backed coordination record for debrief and improvement follow-through. | Training guide, issue tracker, or automatic postmortem. | `artifact_type='lesson'`, `cartulary.view.lesson.v1` | §11 | Core 02/Core 03 | `base-required-surface` | `current-required` |
 | Finding | Structured artifact subtype for finding or hypothesis rows when the optional surface is implemented. | First-class `record_type='finding'` or final report. | `artifact_type='finding'`, `finding.kind` | §11 | Core 02/Core 01 | `standardized-optional-surface` | `current-optional-when-implemented` |
 | Entity mention | Source-bound textual reference to a host or identity candidate. | Weak entity, alias, or auto-created canonical record. | `entity_mention_id`, `resolution_status` token family | §11 | Core 02 | `base` | `current-required` |
-| Stub entity | Real host or identity record created with incomplete information. | Unresolved mention or suggestion. | `record_id`, `entity_origin` token family | §11 | Core 02 | `base` | `current-required` |
+| Stub entity | Real host or identity record with its own `record_id` whose normalization state is `stub`; in the current profile every Host and Identity is created in that state. | Unresolved mention, suggestion, or a statement that the record's identifiers are incomplete. | `record_id`, `entity_origin` token family | §11 | Core 02 | `base` | `current-required` |
 | Indicator | Canonical incident-scoped linkable value or pattern. | Raw IOC-like string occurrence. | `record_type='indicator'`, `indicator.value_kind` token family | §11 | Core 02 | `base-required-surface` | `current-required` |
 | Indicator observation | Source-bound occurrence of an indicator value or pattern inside another record field. | Canonical indicator or lifecycle interval. | observation source record and field, `origin_kind` token family | §11 | Core 02 | `base` | `current-required` |
 | Indicator lifecycle interval | Append-only state window attached to a canonical indicator. | Observation time or overwrite of indicator state. | lifecycle interval row | §11 | Core 02 | `base` | `current-required` |
@@ -578,7 +578,9 @@ Declared scope: repository-wide terms whose misunderstanding would cause behavio
 | Related-record predicate | Filter-only synthetic predicate that matches the rows of one surface related to one record through an active typed link or a declared reference or collection field. | Complete inventory of one relationship, incident-wide search, an Indicator observation read, or a sortable or groupable field. | `<prefix>.related_record`, `filter_ops=['eq']` | §11 | Core 01 REQ-01-709; Core 04 REQ-04-127a | `base` | `current-required` |
 | Surface pivot | Inspector command that opens one target base surface with the related-record predicate seeded from the selected record. | Saved view, relationship-role filter, or a view that mixes record types. | `surface_pivot.<target>`, `route_binding.kind='surface_pivot'` | §11 | Core 01 §7.4.1A; Core 03 REQ-03-319 | `base` | `current-required` |
 | Record location binding | Inspector route binding that opens exactly one related record on its canonical base surface through the record locator, with the surface supplied by the reference. | Surface chooser, general record lookup, or a pivot. | `route_binding.kind='record_location'`, `relationships.open_record` | §11 | Core 01 REQ-01-615a; Core 03 REQ-03-319 | `base` | `current-required` |
-| Record-context entry | Core-owned registry row that hands one selected record to a claimed profile's existing route family. | Feature group, capability, route, Extensions contribution, workflow engine, or extension-injected component. | `record_context_entry_v1`, `(profile_id, entry_key)`, `committed_sources_for_record` | §11 | Core 01 REQ-01-711; Core 03 REQ-03-321; Core 04 REQ-04-171 | `base-and-extension` | `current-extension-when-claimed` |
+| Record-context entry | Core-owned registry row that hands one selected record to a claimed profile's existing route family. | Feature group, capability, route, Extensions contribution, workflow engine, or extension-injected component. | `record_context_entry_v2`, `(profile_id, entry_key)`, `committed_sources_for_record`, `flows_for_ip_indicator` | §11 | Core 01 REQ-01-711; Core 03 REQ-03-321; Core 04 REQ-04-171 | `base-and-extension` | `current-extension-when-claimed` |
+| Record-reference read | Links-owned paged read of the active typed links that have one record as an endpoint, shown in the inspector's collapsed Referenced by region and requested only when that region is expanded. | Complete inventory of what references a record, count or total, surface pivot, subscription, or a list of scalar reference fields that Links does not mirror. | `listRecordReferences`, `route_binding.kind='record_references'`, `relationships.referenced_by` | §11 | Core 01 REQ-01-712; Core 02 REQ-02-273; Core 03 REQ-03-325; Core 04 REQ-04-172 | `base` | `current-required` |
+| Evidence anchor | Create-only input that names the record a new Evidence record is associated with, so that the Evidence record and its `attached_evidence` link are created in one transaction. | Schema field, Evidence scalar, patch target, generic context storage, or a second client write. | `evidence.anchor_record_id`, `same_incident_record_ref_v1` | §11 | Core 01 REQ-01-713; Core 03 REQ-03-326 | `base` | `current-required` |
 | Workbook surface | Visible or addressable sheet-like working surface backed by a `view_schema_id` or distinct saved view over one schema. | Module, route family, projection table, or visible label. | `sheet_ref` | §11 | Core 01/Core 03 | `base` | `current-required` |
 | Built-in tab | Required primary sheet-like workbook surface in the base profile. | Every required surface or every visible shell tab. | Timeline, Hosts, Identities, Evidence, Notes | §11 | Core 03 | `base-required-surface` | `current-required` |
 | System view | Non-built-in contract-backed workbook surface with `surface_kind='system_view'`. | `scope='system'` saved view or requiredness by itself. | `surface_kind='system_view'`, `view_schema_id` | §11 | Core 01/Core 03 | `base` | `current-required` |
@@ -641,6 +643,7 @@ Declared scope: every term row in §11. Completion rule: each §11 term appears 
 | Term | Bounded context | Context role |
 | --- | --- | --- |
 | Incident | Incident Workspace | Primary language. |
+| Incident lifecycle | Incident Workspace | Public active and closed state language. |
 | Record envelope | Incident Workspace | Shared incident-record foundation. |
 | Timeline event | Capture and Timeline | Primary language. |
 | Host | Entities and Observations | Primary language. |
@@ -667,6 +670,9 @@ Declared scope: every term row in §11. Completion rule: each §11 term appears 
 | Indicator lifecycle interval | Entities and Observations | Primary language. |
 | Compromise assessment | Entities and Observations | Primary language. |
 | Evidence record | Evidence | Primary language. |
+| Evidence quarantine | Evidence | Lifecycle and access-condition language. |
+| Collaboration stream quarantine | Workbook Interaction | Internal recovery vocabulary of the Collaboration capability, which is implementation support and not a bounded context. |
+| Collaboration requeue | Workbook Interaction | Deployment-local operator recovery vocabulary of the same capability. |
 | Object blob | Evidence | Primary language. |
 | Record link | Links and Tags | Primary language. |
 | Tag | Links and Tags | Primary language. |
@@ -678,14 +684,24 @@ Declared scope: every term row in §11. Completion rule: each §11 term appears 
 | Surface pivot | Workbook Interaction | Row-context navigation language. |
 | Record location binding | Workbook Interaction | Row-context navigation language. |
 | Record-context entry | Workbook Interaction | Row-context hand-off language. |
+| Record-reference read | Links and Tags | Derived read over typed links. |
+| Evidence anchor | Evidence | Create-time association language. |
 | Workbook surface | Workbook Interaction | Primary interaction language. |
 | Built-in tab | Workbook Interaction | Primary interaction language. |
 | System view | Workbook Interaction | Primary interaction language. |
 | Required system view | Workbook Interaction | Primary interaction language. |
+| Auxiliary dock | Workbook Interaction | Session presentation language. |
+| Session working set | Workbook Interaction | Session navigation language. |
+| Return trail | Workbook Interaction | Session navigation language. |
+| Record locator | Projections and Search | View-scoped locator-read language. |
+| Window-start cursor | Projections and Search | Query-cursor language. |
+| Commands | Workbook Interaction | Action-discovery language. |
 | Saved view | Workbook Interaction | Primary interaction language. |
 | Projection | Projections and Search | Primary supporting language. |
 | Change set | Revisions | Primary language. |
 | Mutation entry | Revisions | Primary language. |
+| Target kind | Revisions | Mutation-semantics vocabulary. |
+| Canonical revision snapshot | Revisions | History and restore state language. |
 | Record revision | Revisions | Primary language. |
 | Rollback | Revisions | Primary language. |
 | Reference pack | Reference Data | Base registry and optional extension language; exact availability rules remain owner-defined. |
@@ -694,13 +710,17 @@ Declared scope: every term row in §11. Completion rule: each §11 term appears 
 | Import apply dispatcher | Imports and Tabular Ingest | Internal apply-boundary language. |
 | Import target registry | Imports and Tabular Ingest | Registry and target-ownership language. |
 | Analytical import facade binding | Imports and Tabular Ingest | Core-to-analytical-owner contract-join language. |
-| Committed source | Imports and tabular ingest | Immutable provenance independent of operational workflow lifetime. |
+| Committed source | Imports and Tabular Ingest | Immutable provenance independent of operational workflow lifetime. |
 | Selected-source binding | Network Flow Analysis | Exact retained materialization history. |
 | Refresh intent | Network Flow Analysis | Future explicit-refresh policy. |
 | Network Flow table | Network Flow Analysis | Current extension-profile analytical-resource language when the profile is claimed. |
 | Network Flow row | Network Flow Analysis | Current extension-profile normalized-row language when the profile is claimed. |
 | Network Analysis workspace | Network Flow Analysis | Current claimed extension-workspace language distinct from the Base surface registry. |
 | Network Flow saved graph | Network Flow Analysis | Current claimed-profile saved-declaration language distinct from Core saved views. |
+| Network Flow semantic graph query | Network Flow Analysis | Current claimed-profile graph-query declaration language supplied to the Graph Projection adapter. |
+| Network Flow time bucket | Network Flow Analysis | Current claimed-profile temporal-aggregation language. |
+| Bucketed flow edge | Network Flow Analysis | Current claimed-profile source-relationship language. |
+| Network Flow bucket summary | Network Flow Analysis | Current claimed-profile response-metadata language. |
 | Graph projection result | Graph Projection | Immutable derived-content language. |
 | Graph materialization job | Network Flow Analysis | Operational attempt language imported from Common Jobs. |
 | Network Flow indicator binding | Network Flow Analysis | Current claimed-profile binding language delegated to Core 02 identity and transaction owners. |
@@ -709,12 +729,16 @@ Declared scope: every term row in §11. Completion rule: each §11 term appears 
 | Release | Reporting and Snapshots | Extension-profile language. |
 | Recipient partition | Reporting and Snapshots | Extension-profile language. |
 | Report composition | Reporting and Snapshots | Extension-profile authoring-input language. |
+| Report composition resource | Reporting and Snapshots | Extension-profile authoring-resource language. |
+| Composition draft | Reporting and Snapshots | Extension-profile mutable draft language. |
 | Composition version | Reporting and Snapshots | Extension-profile authoring-input version language. |
 | Composition operation | Reporting and Snapshots | Extension-profile authoring operation language. |
 | Semantic composition anchor | Reporting and Snapshots | Extension-profile authoring target language. |
 | Authored presentation text | Reporting and Snapshots | Extension-profile presentation-text language. |
 | Composition diagram declaration | Reporting and Snapshots | Extension-profile diagram authoring language. |
 | Composition diagram layout | Reporting and Snapshots | Extension-profile diagram layout authoring language. |
+| Composition preview | Reporting and Snapshots | Extension-profile preview-attempt language. |
+| Builder boundary | Reporting and Snapshots | Extension-profile builder contract-boundary language. |
 | Report builder | Reporting and Snapshots | Extension-profile builder UI language. |
 
 ### 11.2 Network Flow endpoint and direction vocabulary

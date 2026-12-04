@@ -108,6 +108,146 @@ The same approval corrects the party-assignment citations of Reporting
 Table 5-B and removes a superseded Reference Pack restatement from Core 03;
 both are corpus maintenance and change no document version.
 
+The maintainer's 2026-12-03 instruction "F, D and E" adopts three of the ten
+inspector connection closure units, lettered D to M. Unit D adds the
+Links-owned record-reference read and the `relationships.referenced_by` key on
+every surface (REQ-00-080; Core 01 REQ-01-712, the REQ-01-032A inventory row
+and §7.4.1A; Core 02 REQ-02-273; Core 03 REQ-03-319 and REQ-03-325; Core 04
+REQ-04-172). Unit E makes contextual Evidence creation one transaction through
+the create-only input `evidence.anchor_record_id`, offered from Timeline,
+Hosts, Identities, and Task Requests (Core 01 REQ-01-328, REQ-01-713 and
+§7.4.1A; Core 03 REQ-03-323 and REQ-03-326). Unit F draws merge candidates
+from Core 01 REQ-01-676, independent of the working query (Core 03
+REQ-03-322). Core 04 AC-630 through AC-635 are the acceptance criteria, and
+Design 0.7.2 §12.7A carries the presentation companion. The record-reference
+read adds one operation to the closed Workbook inventory. No key gets an
+alias, no `view_schema_id` changes, and no Extensions or Network Flow contract
+changes. Units G through M remain proposed and unadopted. Typed projections,
+implementation, and validation are downstream work and are separate from this
+adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt G and H" adopts two more
+closure units. Unit G seeds the specific field through two binding variants,
+offers a decision from a Task Request and related task requests from a
+Decision, widens the coordination source and target matrix from 12 to 15
+pairs, and makes Core 03 REQ-03-256 defer to the Core 01 registry (Core 01
+REQ-01-674 and §7.4.1A; Core 03 REQ-03-256, REQ-03-258 and REQ-03-323). Unit H
+adds `create_related.finding`, which is omitted while the optional Findings
+surface is not implemented (Core 01 §7.4.1A). Core 04 AC-636 through AC-638
+are the acceptance criteria. No command writes a created record's identifier
+into the selected record, no key gets an alias, no `view_schema_id` changes,
+and no Extensions or Network Flow contract changes. The Design version is
+unchanged. Units I through M remain proposed and unadopted. Typed projections,
+implementation, and validation are downstream work and are separate from this
+adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt I and L" adopts two more
+closure units. Unit I states two base closures in Core. Every Host and
+Identity is created in state `stub`, `canonical` is a reserved value, and no
+rule distinguishes the two beyond showing, sorting, and filtering the state
+field (Core 02 REQ-02-274). The explicit repair of inconsistent Evidence is an
+ordinary lifecycle edit or an attachment whose resulting state satisfies the
+bridge, and the current profile defines no repair command (Core 03
+REQ-03-327). Unit L replaces the second paragraph of Core 04 REQ-04-127 with
+Core 04 REQ-04-173, which states what the Record destination, Commands, and
+every record-context destination must not send, render, dereference, or
+store, and the conditions an extension profile must meet before it may offer
+external enrichment. Core 04 AC-639, AC-640, and AC-648 are the acceptance
+criteria, and AC-453 and AC-460 also verify REQ-04-173. No key, route, field, or
+`view_schema_id` changes, and no Extensions or Network Flow contract changes.
+The Design version is unchanged. Units J, K, and M remain proposed and
+unadopted. Typed projections, implementation, and validation are downstream
+work and are separate from this adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt J" adopts closure Unit J.
+`record_context_entry_v2` replaces `record_context_entry_v1` in place, with no
+alias. An entry may seed the selected record identifier or one field value,
+may be conditional on a closed-token field of the selected row, and may open
+an incident control or a claimed profile's extension workspace through an
+opaque entry target that the destination owner declares (Core 01
+REQ-01-711). A field-value seed is held in memory only and never reaches a
+URL, storage, or telemetry (Core 03 REQ-03-321), and a destination uses it
+only as a value operand of an input its own contract validates (Core 04
+REQ-04-171). The REQ-00-079 owner row names the new shape. Core 04 AC-641 and
+AC-642 are the acceptance criteria. The unit adds no registry row: the one
+Import entry is restated with `eligibility` `always`, and the seed field keys
+and entry targets are empty. No emitted `inspector_config_v1`, Extensions
+contribution, owner fragment, or binding digest changes. The Design version
+is unchanged. Units K and M remain proposed and unadopted. Typed projections,
+implementation, and validation are downstream work and are separate from this
+adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt K" adopts closure Unit K, on
+three answers the maintainer accepted as the Network Flow owner. The Core
+record-context registry gains its second row, `flows_for_ip_indicator`: an
+IPv4 or IPv6 Indicator hands its normalized value to the Network Analysis
+workspace as an endpoint filter (Core 01 REQ-01-711; Core 03 REQ-03-321; Core
+04 REQ-04-171; Core 04 AC-643 through AC-647). Network Flow Activity `10.1.0`
+defines what the workspace does with the seed in NF-REQ-054g. Its Table 1-A
+gains the change class that makes workspace entry behavior a minor version,
+so contract major 10 and state 7 are unchanged. The entry targets are
+declared in a standalone typed file that is outside the contract index and
+the Extensions owner fragment. The row is unavailable in a closed incident,
+because every Network Flow operation requires an open incident. Extensions
+`0.14.10` is an editorial patch that names the Network Flow version. Design
+`0.7.3` adopts the entry's presentation. No route, request or response member,
+error code, closed wire token, persisted resource, Extensions contribution,
+owner fragment, descriptor, or binding digest changes, and the workspace
+never receives a record identifier. Unit M remains proposed and unadopted.
+Typed projections, implementation, and validation are downstream work and are
+separate from this adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt M" adopts closure Unit M, the
+supporting material, without the Create related grouping. Appendix A gains
+the last closure rationale paragraph. Appendix E §E.1.5 replaces its list of
+future-only entries with a table of the items that stay closed and what each
+needs first, records the verification debt of Units A to C, and names the
+archived tracker and its successor. The Create related grouping of Design
+§16.6 is not adopted: it conflicts with the declared-order rule of Design
+§12.7 and §12.7A and stays a proposed candidate. Unit M creates no
+requirement and no acceptance criterion and changes no document version. No
+closure unit remains proposed.
+
+The maintainer's 2026-12-03 instruction "Adopt it" adopts the Create related
+sub-group, the last candidate of the inspector connection closure, into
+Design §12.7A as version `0.7.4`. The candidate was redrawn first, at the
+maintainer's request, so that it keeps declared order: when the create
+related group holds more than six rows, the four coordination targets of Core
+01 REQ-01-674 render under one sub-heading, `Coordination`, at their declared
+position, and no row moves. In the current profile only Timeline is affected.
+The adoption is presentation only. It changes no Core requirement, acceptance
+criterion, registry row, key order, command, or label, and Design §16.6 holds
+no further candidate. Typed design projections, implementation, and
+validation are downstream work and are separate from this adoption.
+
+The maintainer's 2026-12-03 instruction "Yes, add them" adds acceptance
+criteria of the inspector connection records to the Base claim manifest of
+Core 04 §9.0.1: AC-619 through AC-623, AC-628, AC-630 through AC-642, and
+AC-648. Before this record no claim manifest listed any of AC-619 through
+AC-648, so a Base claim selected the inspector requirements and required
+none of their criteria to pass. The instruction named all thirty. Ten are not
+added by this record: AC-624 through AC-627, AC-629, and AC-643 through
+AC-647. Each has a statement that only a deployment with an extension profile
+claimed can exercise, and AC-629 verifies only a requirement tagged `import`.
+Their placement stays open as decision D-10 of
+`docs/handoffs/inspector-workflow-implementation-tracker.md`.
+The record changes what a Base claim requires. It changes no requirement, no
+criterion text, and no document version. Appendix F §F.6 is regenerated from
+the changed list.
+
+The maintainer's 2026-12-03 instruction "Yes, split them" places the ten
+criteria the previous record left unlisted. AC-624 joins the Base claim
+manifest of Core 04 §9.0.1, because its subject is the absence of a
+record-context entry. AC-625, AC-626, and AC-629 join the additional
+acceptance criteria of the Import claim manifest of Core 04 §9.0.2, because
+each exercises the Import record-context entry or the committed-source
+control. AC-627 and AC-643 through AC-647 stay in no manifest: AC-627 needs
+every profile claimed, AC-643 through AC-647 need the Network Flow Activity
+profile, and Core 04 §9.0 has no manifest for that profile. The record
+changes what a Base claim and an Import claim require. It changes no
+requirement, no criterion text, and no document version. Appendix F §F.6 is
+regenerated from the changed lists.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -128,7 +268,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 
 | Record | Date | Adoption decision | Scope adopted on that date | Later records that amend it |
 | --- | --- | --- | --- | --- |
-| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | None |
+| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-03-318 trailer |
 | §1.2 | 2026-10-28 | Incident hard cutover and coordinated Reporting adoption | Reporting 1.4.0 and Report Composition 1.3.0 with the reviewed incident amendments in Core 00 through Core 04. Reviewed candidate commit `6d3472ff6758100c963d8dafc20eb03189188885`. | §1.7 for the Reporting source and render boundaries |
 | §1.3 | 2026-10-29 | Network Flow bounded-import adoption | Network Flow 8.0.0 (major 8, state 5), Extensions 0.13.0, and their coordinated amendments in Core 00, Core 01, Core 03 and Core 04. Candidate prepared from commit `b6d073974802489edfeb892d39f48b128b9d00c4`. | §1.5, §1.5.1, complete incident portability |
 | §1.4 | 2026-10-29 | Target-neutral CSV source admission | Core 01 §17.2, Core 03 §11, Core 04 AC-262 through AC-264A, Network Flow §10.1, and the Extensions §1 coordination statement. | §1.5 |
@@ -144,14 +284,30 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | VERIS reference pack v2 | 2026-11-07 | Native VERIS amendment | RP-REQ-270 through RP-REQ-274. | Generic reference packs and independence |
 | Reference Pack temporary-resource completion | 2026-11-07 | Cleanup clarification | RP-REQ-094, RP-REQ-098, RP-REQ-238 and RP-REQ-239. | None |
 | Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | None |
-| Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | None |
+| Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | Inspector connection closure, Unit K, for the Network Flow document version within major 10 |
 | Links remediation | 2026-11-09 | Core 02 REQ-02-066 clarification | The record is the last paragraph of §1 above this ledger. | None |
 | Linux reference profile | 2026-11-25 | Package qualification target | Core 04 §1.3 and Testing Harness §§13.7–14, as summarised in §1 above. | None |
-| Inspector connection amendments | 2026-12-02 | Units A, B and C adopted together | Core 00 REQ-00-078 and REQ-00-079; Core 01 REQ-01-615, REQ-01-615a, REQ-01-617, REQ-01-709, REQ-01-710, REQ-01-711 and §7.4.1A; Core 02 REQ-02-272; Core 03 REQ-03-319 through REQ-03-323; Core 04 REQ-04-127a, REQ-04-171 and AC-619 through AC-628; Design 0.7.0 §12.7A. The record is the paragraph of §1 above this ledger. | Inspector connection corrections |
-| Editorial patch | 2026-12-02 | Stale parity statements corrected | The Network Flow row of the §4.2 profile table, the Core 01 REQ-01-544 Import route-family mapping, Extensions Table 6-A, and Network Flow Tables 4-A and 17-A for saved graph views. Recorded in the status headers of Extensions 0.14.9 and Network Flow 10.0.1. | None |
-| Inspector connection corrections | 2026-12-03 | Closing remediation approved | Core 01 REQ-01-615a, the `view_row_v1` cell rule and the Assessments sort fields; Core 03 REQ-03-321 step 3; Core 04 REQ-04-127a, AC-622 and AC-627 with two performance predicates; Design 0.7.1 §12.7. The record is the 2026-12-03 paragraph of §1 above this ledger. | None |
+| Inspector connection amendments | 2026-12-02 | Units A, B and C adopted together | Core 00 REQ-00-078 and REQ-00-079; Core 01 REQ-01-615, REQ-01-615a, REQ-01-617, REQ-01-709, REQ-01-710, REQ-01-711 and §7.4.1A; Core 02 REQ-02-272; Core 03 REQ-03-319 through REQ-03-323; Core 04 REQ-04-127a, REQ-04-171 and AC-619 through AC-628; Design 0.7.0 §12.7A. The record is the paragraph of §1 above this ledger. | Inspector connection corrections; Inspector connection closure; Inspector connection closure, Units G and H; Inspector connection closure, Units I and L, for the REQ-03-323 trailer; Inspector connection closure, Unit J, for REQ-00-079, REQ-01-711, REQ-03-321 and REQ-04-171; Inspector connection closure, Unit K, for the same four; Editorial patch of 2026-12-03 (normalization wording and trailers), for the first REQ-03-323 item; Editorial patch of 2026-12-03 (AC-626 `Verifies` line), for AC-626 |
+| Editorial patch | 2026-12-02 | Stale parity statements corrected | The Network Flow row of the §4.2 profile table, the Core 01 REQ-01-544 Import route-family mapping, Extensions Table 6-A, and Network Flow Tables 4-A and 17-A for saved graph views. Recorded in the status headers of Extensions 0.14.9 and Network Flow 10.0.1. | Inspector connection closure, Unit K, for the Extensions and Network Flow versions |
+| Inspector connection corrections | 2026-12-03 | Closing remediation approved | Core 01 REQ-01-615a, the `view_row_v1` cell rule and the Assessments sort fields; Core 03 REQ-03-321 step 3; Core 04 REQ-04-127a, AC-622 and AC-627 with two performance predicates; Design 0.7.1 §12.7. The record is the 2026-12-03 paragraph of §1 above this ledger. | Inspector connection closure, Unit J, for REQ-03-321 step 3 |
 | Editorial patch | 2026-12-03 | Wrong citations and a superseded restatement removed | Reporting Table 5-B party-assignment rows cite REQ-RPT-055 through REQ-RPT-061; the "Native Reference Pack coordinated amendment" section of Core 03 is deleted. No document version changes. | None |
 | Editorial patch | 2026-12-03 | Formative analyst protocol removed | The "Formative analyst protocol" section of Appendix D, the two other mentions of it in Appendix D, and the clause of the Design §12.7A rationale that cited it. All were non-normative guidance. No document version changes. | None |
+| Inspector connection closure | 2026-12-03 | Units D, E and F adopted; Units G through M remain proposed | Core 00 REQ-00-080; Core 01 REQ-01-032A, REQ-01-328, REQ-01-712, REQ-01-713 and §7.4.1A; Core 02 REQ-02-273; Core 03 REQ-03-319, REQ-03-322, REQ-03-323, REQ-03-325 and REQ-03-326; Core 04 REQ-04-172 and AC-630 through AC-635; Design 0.7.2 §12.7A. The record is the "F, D and E" paragraph of §1 above this ledger. | Inspector connection closure, Units G and H, for REQ-03-323 and §7.4.1A; Inspector connection closure, Units I and L, for the REQ-03-323 trailer |
+| Editorial patch | 2026-12-03 | Stale create-input statements corrected | The Core 01 §6 create-input rule names the four coordination views that declare `coordination.source_record_id` under REQ-01-674, and Core 01 REQ-01-070 names the association members of REQ-01-674 and REQ-01-713 as the one exception to its rule against echoing an input. Both statements lagged REQ-01-674. No discovery output, behavior, or document version changes. | None |
+| Inspector connection closure, Units G and H | 2026-12-03 | Units G and H adopted; Units I through M remain proposed | Core 01 REQ-01-674 matrix and count, Table 7.4.1A-K, V, M and S rows, the optional-surface sentence of §7.4.1A and the Table 7.4-B intent cells; Core 03 REQ-03-256, REQ-03-258 and REQ-03-323; Core 04 AC-636 through AC-638 and the count in AC-569. The record is the "Adopt G and H" paragraph of §1 above this ledger. | Finding draft rule; Inspector connection closure, Units I and L, for the REQ-03-323 trailer |
+| Finding draft rule | 2026-12-03 | Contextual draft rule extended to the Finding action | The second paragraph of Core 03 REQ-03-256 names the contextual Finding action beside Task Request and Decision, so the `create_related.finding` draft adopted with Unit H is retained, verified, and replayed under the same rule. The maintainer approved this on 2026-12-03; the record is this row. | None |
+| Inspector connection closure, Units I and L | 2026-12-03 | Units I and L adopted; Units J, K and M remain proposed | Core 02 REQ-02-274 and §6.6; Core 03 REQ-03-327 and the trailer of REQ-03-323; Core 04 REQ-04-173, the second paragraph of REQ-04-127, AC-639, AC-640 and AC-648, and the `Verifies` lines of AC-453 and AC-460. The record is the "Adopt I and L" paragraph of §1 above this ledger. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-04-127 trailer |
+| Inspector connection closure, Unit J | 2026-12-03 | Unit J adopted; Units K and M remain proposed | The REQ-00-079 owner row; Core 01 REQ-01-711 member table, vocabularies, generation rules, eligibility conditions and row table; Core 03 REQ-03-321 steps 1 and 3 and its seed paragraph; Core 04 REQ-04-171 seed-operand paragraph, AC-641 and AC-642; the `docs/domain.md` glossary token. The record is the "Adopt J" paragraph of §1 above this ledger. | Inspector connection closure, Unit K, for REQ-00-079, REQ-01-711, REQ-03-321 and REQ-04-171 |
+| Inspector connection closure, Unit K | 2026-12-03 | Unit K adopted with Network Flow 10.1.0 and Extensions 0.14.10; Unit M remains proposed | The §4.2 Network Flow profile row and the REQ-00-079 owner row; Core 01 REQ-01-711 second registry row, vocabularies and closing sentence; Core 03 REQ-03-321 step 5 and trailer; Core 04 REQ-04-171 trailer and AC-643 through AC-647; Network Flow 10.1.0 with NF-REQ-054g, NF-REQ-054b through NF-REQ-054d, Tables 1-A, 1-B, 4-A, 7-A, 7-C and 23-A, and NF-REQ-181; Extensions 0.14.10 with EXT-REQ-170; Design 0.7.3 §12.7A. The record is the "Adopt K" paragraph of §1 above this ledger. | None |
+| Inspector connection closure, Unit M | 2026-12-03 | Unit M adopted without the Create related grouping; no closure unit remains proposed | Appendix A closure rationale; Appendix E §E.1.5 table of closed items, verification-debt note and tracker reference. Supporting material only: no requirement, acceptance criterion or document version changes. The Create related grouping of Design §16.6 stays a proposed candidate. The record is the "Adopt M" paragraph of §1 above this ledger. | Inspector connection closure, Create related sub-group, for the Design §16.6 candidate |
+| Editorial patch | 2026-12-03 | Stale normalization wording and trailers corrected; two glossary rows added | Core 03 REQ-03-246 no longer words a `stub -> canonical` transition as a current permission, and the first item of REQ-03-323 no longer cites that permission; both point to Core 02 REQ-02-274. The Core 02 REQ-02-035 row says a created Host or Identity starts in `stub` whether or not its identifiers are complete. The Core 04 REQ-04-127 trailer lists AC-459 and AC-460 and the Core 03 REQ-03-318 trailer lists AC-627, matching the `Verifies` lines of those criteria. `docs/domain.md` §11 and §11.1 gain rows for the record-reference read and the evidence anchor. The maintainer approved the corrections with "Yes, fix them". The Core 00 §8.2 entry for stub entity and the `docs/domain.md` Stub entity row no longer define a stub by incomplete detail; both follow REQ-02-274, approved with "Yes, align them". The §8.2 entry for canonical entity names the reserved `canonical` state and says a requirement that names canonical entities applies to records in either state, approved with "Yes, align it". `docs/domain.md` §11.1 gains the twenty context-map rows it lacked for existing §11 terms, so that every term maps once, approved with "Yes, add them". No behavior, acceptance criterion, or document version changes. | None |
+| Inspector connection closure, Create related sub-group | 2026-12-03 | Redrawn candidate adopted; no inspector closure text remains proposed | Design 0.7.4 §12.7A: two Design contract paragraphs, one rationale paragraph and one validation sentence, with REQ-01-674 added to the §12.7A owner list; Design §16.6 holds no candidate. Presentation only: no Core requirement, acceptance criterion, registry row, or key order changes. The record is the "Adopt it" paragraph of §1 above this ledger. | None |
+| Editorial patch | 2026-12-03 | Context-name casing corrected; two traceability rows added | The `docs/domain.md` §11.1 row for Committed source names its context `Imports and Tabular Ingest`, as §10 spells it. Appendix F §F.7 gains navigation rows for Core 03 REQ-03-318 and Core 04 REQ-04-127, two earlier requirements whose trailers the inspector connection records changed. The source sentences on multi-row state changes in Appendices D and G are left as source. The maintainer approved these corrections with "Yes, accept them", as decision D-6 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. No behavior, acceptance criterion, or document version changes. | None |
+| Editorial patch | 2026-12-03 | Appendix F navigation rows filled | Appendix F §F.4 gains 173 requirement rows and §F.5 gains 101 acceptance-criterion rows, so that every requirement declared in Core 00 through Core 05 and every acceptance criterion declared in Core 04 has a navigation row. A requirement row gives the requirement's nearest numbered section and copies its `Profiles` and `Verified by` trailers. A criterion row copies the criterion's `Verifies` line; for the seven criteria that have none (AC-536, AC-537, AC-538, AC-570, AC-571, AC-601 and AC-602) it lists the requirements whose trailers name the criterion. Ten requirements carry no complete trailer, and their rows say `not stated`: REQ-01-677 has no `Verified by` line, and REQ-01-685 through REQ-01-689 and REQ-04-163 through REQ-04-166 have neither line. No existing row changes. Navigation only: no behavior, acceptance criterion, or document version changes. The maintainer approved the fill with "Yes, fill them", as decision D-8 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. | Editorial patch of 2026-12-03 (Appendix F navigation refreshed from the Core), which adds 25 requirement rows this fill did not read |
+| Editorial patch | 2026-12-03 | Appendix F navigation refreshed from the Core | Appendix F rows that disagreed with their Core source now copy it. In §F.4 and §F.7, 160 requirement rows take the requirement's `Profiles` and `Verified by` trailers; 14 of them change the profiles cell. In §F.5 and §F.7, 77 criterion rows take the criterion's `Verifies` line; the rows for AC-231 through AC-236 and PC-006 list the requirements tagged with the profile their selector names; the PC-002 row gains REQ-05-014. §F.6 is regenerated under the rule Core 04 §9.0 states: a profile row lists the requirements tagged `base` or with its profile, and the criteria of the Base manifest together with its own. A sentence in §F.6 states that rule. §F.4 gains 25 rows for requirements the earlier fill did not read, because they are declared with a titled header, with a dotted identifier, or only in a table row. Three §F.7 rows keep only the criteria the inspector connection records added (REQ-01-617, REQ-03-256 and REQ-03-258), and a sentence in §F.7 says so. Left unchanged: owner-section cells; rows whose Core source has no trailer or no `Verifies` line; nine criterion rows that write the same list in another notation. Where a requirement trailer and a criterion's `Verifies` line disagree, each row follows its own source, and the Core text is unchanged. Navigation only: no behavior, acceptance criterion, or document version changes. The maintainer approved the refresh with "Yes, refresh them", as decision D-9 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. | Editorial patch of 2026-12-03 (AC-626 `Verifies` line), for the §F.7 row of AC-626 |
+| Inspector connection closure, Base claim manifest | 2026-12-03 | Twenty inspector criteria added to the Base manifest; ten remain unlisted | Core 04 §9.0.1 required acceptance criteria gain AC-619 through AC-623, AC-628, AC-630 through AC-642, and AC-648. Appendix F §F.6 criteria cells are regenerated for the six profile rows. AC-624 through AC-627, AC-629, and AC-643 through AC-647 are in no manifest. The record is the "Yes, add them" paragraph of §1 above this ledger. | Inspector connection closure, claim manifest placement, for AC-624, AC-625, AC-626 and AC-629 |
+| Inspector connection closure, claim manifest placement | 2026-12-03 | Four held criteria placed; six remain unlisted | Core 04 §9.0.1 required acceptance criteria gain AC-624. Core 04 §9.0.2 additional acceptance criteria gain AC-625, AC-626, and AC-629. Appendix F §F.6 criteria cells are regenerated for the six profile rows. AC-627 and AC-643 through AC-647 are in no manifest. The record is the "Yes, split them" paragraph of §1 above this ledger. | None |
+| Editorial patch | 2026-12-03 | AC-626 names REQ-03-324 | The `Verifies` line of Core 04 AC-626 gains REQ-03-324. That requirement already names AC-626 in its trailer, and AC-626 tests two of its statements: imported-record provenance is reached only through the `committed_sources_for_record` entry, and dismissal leaves query, selected record, and scroll position unchanged. The Appendix F §F.7 row for AC-626 follows. No behavior, criterion statement, or document version changes. The maintainer approved the correction with "Yes, add it", recorded as feedback SF-8 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. | None |
 
 ## 2. Precedence
 
@@ -238,7 +394,7 @@ With `docs/extension-subsystem-nlspec.md` and every companion named by its coord
 | `enterprise_authentication` | `true` | `1` | Enterprise Authentication owner sections in Core 01/Core 04 | `[]` |
 | `import` | `true` | `1` | Import owner sections in Core 01 | `[]` |
 | `incident_portability` | `true` | `1` | Incident Portability owner sections in Core 01 | `[]` |
-| `network_flow_activity` | `true` | `10` | `docs/network-flow-activity-nlspec.md` version `10.0.1` | exactly `import@1` |
+| `network_flow_activity` | `true` | `10` | `docs/network-flow-activity-nlspec.md` version `10.1.0` | exactly `import@1` |
 | `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec 0.5.0 generic cutover | `[]` |
 | `snapshot_reporting` | `true` | `1` | adopted Reporting and Report Composition owner documents | `[]` |
 
@@ -594,13 +750,13 @@ Verified by: AC-596
 | Runtime extension discovery and reserved-unclaimed extension-family semantics | Core 01 §3.3.3 and §3.3.6.1 | Core 04 §2 and §9.10 | Core 01 owns `GET /api/v1/extensions`, the exact current-profile `profile_id` registry exposed by that route, the exact `profile_id -> route_families[]` mapping, reserved-family path matching, dispatch precedence, and required use of `extension_profile_not_claimed` for reserved but unclaimed extension-family paths. Core 04 owns only route authorization and conformance checks. | REQ-00-022 | base | AC-231 |
 | Inspector configuration and row-context workflow entry | Core 01 §6 and §7.4 for discovery shape, `inspector_config_v1`, route-binding vocabulary, feature-key grammar, route-owner tokens, and the exhaustive per-surface feature-group registry; Core 03 §2.3 and §2.3A for interaction behavior and deterministic inspector workflow algorithms | Core 02 §2 for source-state boundary; Core 04 §2 for authorization and egress security; appendices and guides for non-normative usage and design only; Core 05 only for claim-bearing timing if later asserted | Core 01 owns view-schema metadata shape, emitted config validity, and feature-group routing registry. Core 02 owns the statement that inspector configuration is not incident source state and introduces no record family. Core 03 owns default-closed behavior, saved-view inheritance, no-row state, stale row-bound invalidation, scroll separation, continuity, and deterministic row-context workflow execution. Core 04 owns authorization re-derivation and base-profile non-egress. Appendices and guides MAY illustrate usage but MUST NOT create required workflow cadence, per-edit rituals, authorization behavior, or route semantics. | REQ-00-061 | base | AC-453 |
 | Inspector connections: registry completeness, related-record predicate, record location, and executable pivots | Core 01 §3.3.4.1 for the related-record predicate; Core 01 §6 and §7.4.1A for the `record_location` binding, pivot bindings, the key, variant and membership tables, and registry completeness | Core 03 §2.3A and §16.2 for pivot, related-record opening, and key interaction semantics; Core 04 §2 and §9 for read authorization and conformance; appendices and guides for non-normative usage only | Core 01 owns the predicate, binding vocabulary, key table, binding variants, and per-surface membership. Core 03 owns interaction. Core 04 owns authorization, non-disclosure, and acceptance. | REQ-00-078 | base | AC-619–623, AC-628 |
-| Record-context entry: hand-off of one selected record to a claimed profile's declared entry | Core 01 §7.4.1A for the `record_context_entry_v1` shape, closed registry and its rows, admission, and rendering eligibility; each profile's primary owner for its destination behavior | Core 02 §2 for the source-state boundary; Core 03 §16.2 for interaction and Return; Core 04 §2 and §9 for authorization, egress, and conformance; appendices and guides for non-normative usage only | Core 01 owns shape, rows, and eligibility. The profile whose route family a row names owns what its destination does with the seed. No Extensions contribution, owner fragment, or binding digest changes. Core 03 owns rendering, activation, and continuity. Core 04 owns authorization and non-egress. | REQ-00-079 | base, import | AC-624–627 |
+| Record-context entry: hand-off of one selected record to a claimed profile's declared entry | Core 01 §7.4.1A for the `record_context_entry_v2` shape, closed registry and its rows, admission, and rendering eligibility; each profile's primary owner for its destination behavior | Core 02 §2 for the source-state boundary; Core 03 §16.2 for interaction and Return; Core 04 §2 and §9 for authorization, egress, and conformance; appendices and guides for non-normative usage only | Core 01 owns shape, rows, and eligibility. The profile whose route family a row names owns what its destination does with the seed. No Extensions contribution, owner fragment, or binding digest changes. Extensions typed owner fragments are read by the generator only. Core 03 owns rendering, activation, and continuity. Core 04 owns authorization and non-egress. | REQ-00-079 | base, import, network_flow_activity | AC-624–627, AC-641–647 |
+| Record-reference read: links that cite a selected record | Core 01 §7.4.1A and §7.4.5B for the read contract, item shape, membership, and the `record_references` binding | Core 02 §12.1 for derivation and the merged-endpoint rule; Core 03 §16.2 for interaction; Core 04 §2 and §9 for authorization, non-disclosure, and conformance; appendices and guides for non-normative usage only | Core 01 owns the read and its membership. Core 02 owns the derivation rule. Core 03 owns interaction. Core 04 owns authorization and acceptance. | REQ-00-080 | base | AC-630–632 |
 | Enterprise-auth route family, callback/correlation-state semantics, provider-claim mapping, and provider-to-session convergence public contract | Core 01 §20 | Core 04 §1.2 and §9.5; Appendix C; Appendix E; Appendix F | Core 01 owns exact route inventory, discovery and initiation request and response defaults, callback transport, server-side correlation-state semantics, omitted-versus-`null` behavior, explicit non-idempotency exceptions, family-specific error registries, and provider-claim mapping. Core 04 owns only security invariants and conformance. Appendix C owns only persistence minima and deployment-local auth-state notes. | REQ-00-048 | enterprise_authentication | AC-235 |
 | Enterprise-auth identity-binding lifecycle and deployment-admin binding mutation contract | Core 01 §20 | Core 01 §3.3.5.1; Core 02 §14.1; Core 04 §1.2, §2, §3, and §9.5; Appendix C; Appendix E; Appendix F | Core 01 §20 owns the deployment-admin binding route inventory, request and response defaults, enterprise-binding summary shape, route-scoped idempotency, callback interaction, and family-specific error use. Core 01 §3.3.5.1 owns only the base safe-user resource shell and local-binding summary. Core 02 owns deployment-local persistence minima and active-binding invariants only. Core 04 owns authorization, audit, session-revocation, and conformance only. Appendices MAY describe realization, roadmap notes, or traceability only. | REQ-00-021 | enterprise_authentication | AC-235 |
 | Enterprise-auth claim activation, provider manifest, startup validation, and provider-definition reconciliation | Core 04 §12.3.4 and §12.6 | Core 01 §20; Core 02 §14.1; Core 04 §1.2 and §9.5; Appendix B; Appendix C; Appendix D; Appendix E; Appendix F; implementation guides | Core 04 owns the `enterprise_authentication.claimed` and `enterprise_authentication.provider_manifest_path` deployment-configuration keys, manifest schema, defaults, omitted-versus-`null` behavior, bounds, referenced-file and `secret_ref_v1` validation, fail-closed startup diagnostics, and deterministic provider-definition reconciliation. Core 01 owns only the public route consequences, including safe provider discovery and the absence of runtime provider-definition mutation routes. Core 02 owns only deployment-local provider-definition persistence invariants. Appendices and guides MAY illustrate, trace, or support implementation but MUST NOT widen the runtime provider configuration surface. | REQ-00-055 | enterprise_authentication | AC-433..AC-436 |
 | Deployment configuration artifact, discovery and override precedence, application public origin, root-binding key registry, binding-kind model, filesystem-root path validation, disconnected-layout defaults, and startup validation contract | Core 04 §12 | Core 01 §14; Core 04 §6 and §9.12; Appendix B; Appendix E; Appendix F | Core 04 §12 owns the operator-facing config artifact, key names, browser application origin binding, binding semantics, default disconnected-layout locations, validation error family, and fail-closed startup behavior. Core 01 §14 may state only local packaging and runtime consequences. Core 04 §6 may summarize runtime-root consequences and Core 04 §9.12 may verify them, but neither may redefine the config surface. | REQ-00-049 | base | AC-231 |
 | Deployment resource-limit registry and numeric safety boundaries | Core 04 §12.3.1 Resource-limit registry | Core 01 §3.3.8; Core 01 §16; Core 01 §17.2; Core 01 §17.4; Core 01 §12.3.6; Core 04 §9.13; Appendix B; Appendix E; Appendix F | Core 04 §12.3.1 owns stable resource-limit key names, exact defaults, units, numeric domains, omitted-key semantics, per-family overrides, and computation rules for deployment-configurable resource ceilings only. This registry does not own or parameterize the fixed public-contract ceilings on `sort[]`, `filters[]`, `changes[]`, or `collection_actions_v1.actions[]`; those ceilings are owned by Core 01 owner sections and MUST remain deployment-invariant in the current profile. Core 01 MAY bind route behavior, transport status, and route-family error consequences to registry keys only where Core 04 declares such keys, and Core 04 §9.13 MAY verify both the registry keys and the exclusion of those fixed public ceilings from `limits.*`. | REQ-00-050 | base | AC-231 |
-
 
 ### 5.2 Editorial traceability and corpus-maintenance notes
 
@@ -693,8 +849,8 @@ Verified by: AC-116, AC-118, AC-123, AC-124, AC-125, AC-127, AC-128, AC-129, AC-
 - **saved view**: a user- or system-scoped workbook tab configuration over a projection or `view_schema_id`.
 - **reference pack**: a separately versioned vocabulary, framework, registry, or enrichment dataset that is not incident data.
 - **entity mention**: an observed textual reference captured inside another record before or without canonical normalization.
-- **stub entity**: a host or identity record with stable identity but incomplete or unverified canonical detail.
-- **canonical entity**: a host or identity record that has been normalized to the point required by the implementation’s entity workflow.
+- **stub entity**: a host or identity record with its own stable identity whose normalization state is `stub`. In the current profile every host and identity record is created in that state, whether or not its identifiers are complete (Core 02 REQ-02-274).
+- **canonical entity**: a host or identity record whose normalization state is `canonical`. The state is reserved in the current profile and nothing sets it (Core 02 REQ-02-274). Because no rule may distinguish it from `stub`, a requirement that names canonical entities applies to host and identity records in either state.
 - **active entity**: a host or identity record that is neither soft-deleted nor merged away.
 - **system view**: a contract-backed workbook surface whose semantics come from `view_schema_id`, not from visible labels.
 
