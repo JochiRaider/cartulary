@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -94,6 +96,91 @@ func TestTransactionLifecycle(t *testing.T) {
 	}
 }
 
+type transactionRequestValueKey struct{}
+
+// TestWithinTransactionRollbackSurvivesRequestCancellation pins how
+// withinTransaction ends a transaction: commit once only after the operation
+// succeeds; roll back without committing on an operation error; run that
+// rollback on a context that is not yet done when a cancelled request abandons
+// the transaction, keeps the request's values and is bounded; and label begin
+// and commit failures while keeping them matchable.
+func TestWithinTransactionRollbackSurvivesRequestCancellation(t *testing.T) {
+	options := pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
+
+	t.Run("success commits once", func(t *testing.T) {
+		tx := &transactionLifecycleTx{}
+		if err := withinTransaction(context.Background(), &transactionLifecycleDB{tx: tx}, options, func(pgx.Tx) error { return nil }); err != nil {
+			t.Fatalf("withinTransaction = %v, want nil", err)
+		}
+		if got := tx.count("commit"); got != 1 {
+			t.Fatalf("commits = %d, want 1", got)
+		}
+	})
+
+	t.Run("an operation error rolls back without committing", func(t *testing.T) {
+		tx := &transactionLifecycleTx{}
+		operationErr := errors.New("domain refusal")
+		err := withinTransaction(context.Background(), &transactionLifecycleDB{tx: tx}, options, func(pgx.Tx) error { return operationErr })
+		if err != operationErr {
+			t.Fatalf("withinTransaction = %v, want the operation's error unchanged", err)
+		}
+		if commits, rollbacks := tx.count("commit"), tx.count("rollback"); commits != 0 || rollbacks != 1 {
+			t.Fatalf("commits = %d, rollbacks = %d; want 0 and 1", commits, rollbacks)
+		}
+	})
+
+	t.Run("the rollback outlives request cancellation, is bounded and keeps request values", func(t *testing.T) {
+		tx := &transactionLifecycleTx{}
+		ctx, cancel := context.WithCancel(context.WithValue(context.Background(), transactionRequestValueKey{}, "request-7"))
+		defer cancel()
+		called := time.Now()
+		err := withinTransaction(ctx, &transactionLifecycleDB{tx: tx}, options, func(pgx.Tx) error {
+			cancel()
+			return ctx.Err()
+		})
+		returned := time.Now()
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("withinTransaction = %v, want the cancellation", err)
+		}
+		if tx.count("commit") != 0 || len(tx.rollbacks) != 1 {
+			t.Fatalf("commits = %d, rollbacks = %d; want 0 and 1", tx.count("commit"), len(tx.rollbacks))
+		}
+		rollback := tx.rollbacks[0]
+		if rollback.err != nil {
+			t.Fatalf("rollback started on a done context: %v", rollback.err)
+		}
+		deadline, ok := rollback.ctx.Deadline()
+		if !ok || deadline.Before(called) || deadline.After(returned.Add(transactionCleanupTimeout)) {
+			t.Fatalf("rollback deadline = %v (set %v), want within %v of the call", deadline, ok, transactionCleanupTimeout)
+		}
+		if got := rollback.ctx.Value(transactionRequestValueKey{}); got != "request-7" {
+			t.Fatalf("rollback context value = %v, want the request's", got)
+		}
+	})
+
+	t.Run("begin and commit failures are labelled", func(t *testing.T) {
+		beginErr := errors.New("pool exhausted")
+		operationCalled := false
+		err := withinTransaction(context.Background(), &transactionLifecycleDB{beginErr: beginErr}, options, func(pgx.Tx) error {
+			operationCalled = true
+			return nil
+		})
+		if !errors.Is(err, beginErr) || !strings.HasPrefix(err.Error(), "begin network flow PostgreSQL transaction: ") || operationCalled {
+			t.Fatalf("begin failure = %v (operation called %v); want a labelled error and no operation", err, operationCalled)
+		}
+
+		commitErr := errors.New("connection lost")
+		tx := &transactionLifecycleTx{commitErr: commitErr}
+		err = withinTransaction(context.Background(), &transactionLifecycleDB{tx: tx}, options, func(pgx.Tx) error { return nil })
+		if !errors.Is(err, commitErr) || !strings.HasPrefix(err.Error(), "commit network flow PostgreSQL transaction: ") {
+			t.Fatalf("commit failure = %v, want a labelled error", err)
+		}
+		if got := tx.count("commit"); got != 1 {
+			t.Fatalf("commits = %d, want 1", got)
+		}
+	})
+}
+
 type transactionLifecycleDB struct {
 	dbport.DB
 	tx       pgx.Tx
@@ -111,6 +198,24 @@ type transactionLifecycleTx struct {
 	calls       []string
 	commitErr   error
 	rollbackErr error
+	rollbacks   []transactionRollbackCall
+}
+
+// transactionRollbackCall is a rollback's context and that context's state at
+// the moment the rollback was called.
+type transactionRollbackCall struct {
+	ctx context.Context
+	err error
+}
+
+func (tx *transactionLifecycleTx) count(call string) int {
+	n := 0
+	for _, got := range tx.calls {
+		if got == call {
+			n++
+		}
+	}
+	return n
 }
 
 func (tx *transactionLifecycleTx) Commit(context.Context) error {
@@ -118,7 +223,8 @@ func (tx *transactionLifecycleTx) Commit(context.Context) error {
 	return tx.commitErr
 }
 
-func (tx *transactionLifecycleTx) Rollback(context.Context) error {
+func (tx *transactionLifecycleTx) Rollback(ctx context.Context) error {
 	tx.calls = append(tx.calls, "rollback")
+	tx.rollbacks = append(tx.rollbacks, transactionRollbackCall{ctx: ctx, err: ctx.Err()})
 	return tx.rollbackErr
 }

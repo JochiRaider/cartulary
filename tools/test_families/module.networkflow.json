@@ -4668,6 +4668,33 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.networkflow.unit.network_flow_transaction_rollback_survives_reque_07bc08cb19",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.unit",
+      "collaborator_ids": [
+        "platform.postgres"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/networkflow",
+        "tests": [
+          "TestWithinTransactionRollbackSurvivesRequestCancellation"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.networkflow.unit.ordinal_fixture_compares_source_inspection_mappi_9efd893771",
       "owner_id": "module.networkflow",
       "family_id": "module.networkflow.unit",

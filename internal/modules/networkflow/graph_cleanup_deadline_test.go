@@ -22,8 +22,8 @@ func (db stalledCleanupDatabase) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx
 
 type stalledCleanupTransaction struct {
 	pgx.Tx
-	deadline   time.Time
-	rolledBack bool
+	deadline  time.Time
+	rollbacks []transactionRollbackCall
 }
 
 func (tx *stalledCleanupTransaction) QueryRow(ctx context.Context, _ string, _ ...any) pgx.Row {
@@ -44,10 +44,16 @@ func (row stalledCleanupRow) Scan(...any) error {
 	<-row.ctx.Done()
 	return row.ctx.Err()
 }
-func (tx *stalledCleanupTransaction) Rollback(context.Context) error {
-	tx.rolledBack = true
+func (tx *stalledCleanupTransaction) Rollback(ctx context.Context) error {
+	tx.rollbacks = append(tx.rollbacks, transactionRollbackCall{ctx: ctx, err: ctx.Err()})
 	return nil
 }
+
+type cleanupRequestValueKey struct{}
+
+// assertCleanupDatabaseDeadline pins that a sweep whose deadline expires inside
+// a candidate transaction returns the deadline and still rolls the transaction
+// back on a live, bounded context that keeps the caller's values.
 
 func assertCleanupDatabaseDeadline(t *testing.T) {
 	tx := &stalledCleanupTransaction{}
@@ -58,8 +64,21 @@ func assertCleanupDatabaseDeadline(t *testing.T) {
 	}
 	service.maximumDuration = 10 * time.Millisecond
 	started := time.Now()
-	result, err := service.SweepGraphResults(context.Background(), started, nil)
-	if !errors.Is(err, context.DeadlineExceeded) || tx.deadline.IsZero() || !tx.rolledBack || result.Examined != 0 || time.Since(started) > time.Second {
+	ctx := context.WithValue(context.Background(), cleanupRequestValueKey{}, "sweep-3")
+	result, err := service.SweepGraphResults(ctx, started, nil)
+	returned := time.Now()
+	if !errors.Is(err, context.DeadlineExceeded) || tx.deadline.IsZero() || len(tx.rollbacks) != 1 || result.Examined != 0 || returned.Sub(started) > time.Second {
 		t.Fatalf("stalled cleanup escaped deadline: %#v %v %#v", result, err, tx)
+	}
+	rollback := tx.rollbacks[0]
+	if rollback.err != nil {
+		t.Fatalf("cleanup rollback started on a done context: %v", rollback.err)
+	}
+	deadline, ok := rollback.ctx.Deadline()
+	if !ok || deadline.Before(started) || deadline.After(returned.Add(transactionCleanupTimeout)) {
+		t.Fatalf("cleanup rollback deadline = %v (set %v), want within %v of the sweep", deadline, ok, transactionCleanupTimeout)
+	}
+	if got := rollback.ctx.Value(cleanupRequestValueKey{}); got != "sweep-3" {
+		t.Fatalf("cleanup rollback context value = %v, want the caller's", got)
 	}
 }

@@ -103,41 +103,35 @@ func (service *graphResultCleanupService) processNextCandidate(
 	observedAt time.Time,
 	after *graphprojection.ResultCleanupCandidateV2,
 ) (*graphprojection.ResultCleanupCandidateV2, bool, error) {
-	tx, err := service.db.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return nil, false, fmt.Errorf("begin Network Flow graph-result cleanup candidate: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	cleaner, err := postgresresult.NewCleaner(tx)
-	if err != nil {
-		return nil, false, err
-	}
-	candidate, err := cleaner.LockCleanupCandidate(ctx, ProfileID, after)
-	if err != nil {
-		return nil, false, err
-	}
-	if candidate == nil {
-		if err := tx.Commit(ctx); err != nil {
-			return nil, false, fmt.Errorf("commit empty Network Flow graph-result cleanup candidate: %w", err)
-		}
-		return nil, false, nil
-	}
-	selected, err := service.declarations.LockGraphViewDeclarationsSelectingResultTx(ctx, tx, candidate.ProjectionResultID)
-	if err != nil {
-		return nil, false, err
-	}
+	var candidate *graphprojection.ResultCleanupCandidateV2
 	deleted := false
-	if !selected {
-		deleted, err = cleaner.DeleteLockedResult(ctx, candidate.ProjectionResultID)
+	err := withinTransaction(ctx, service.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		cleaner, err := postgresresult.NewCleaner(tx)
 		if err != nil {
-			return nil, false, err
+			return err
 		}
-		if !deleted {
-			return nil, false, graphprojection.ErrResultV2IdentityConflict
+		locked, err := cleaner.LockCleanupCandidate(ctx, ProfileID, after)
+		if err != nil || locked == nil {
+			return err
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return nil, false, fmt.Errorf("commit Network Flow graph-result cleanup candidate: %w", err)
+		selected, err := service.declarations.LockGraphViewDeclarationsSelectingResultTx(ctx, tx, locked.ProjectionResultID)
+		if err != nil {
+			return err
+		}
+		if !selected {
+			deleted, err = cleaner.DeleteLockedResult(ctx, locked.ProjectionResultID)
+			if err != nil {
+				return err
+			}
+			if !deleted {
+				return graphprojection.ErrResultV2IdentityConflict
+			}
+		}
+		candidate = locked
+		return nil
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("process Network Flow graph-result cleanup candidate: %w", err)
 	}
 	return cloneCleanupCandidate(candidate), deleted, nil
 }
