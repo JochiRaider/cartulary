@@ -39,15 +39,17 @@ const (
 	StoredMutationPatch  StoredMutationKind = "patch"
 )
 
+// StoredRowMutationResult is the committed receipt of one create or patch.
+// It is the only replay authority (REQ-01-669): the incident comes from the
+// immutable Records envelope, and a replay publishes nothing, so it carries
+// no changed-field keys.
 type StoredRowMutationResult struct {
-	Outcome          MutationOutcome
-	ViewSchemaID     string
-	IncidentID       uuid.UUID
-	RecordID         uuid.UUID
-	ChangeSetID      uuid.UUID
-	RowVersion       int64
-	ChangedFieldKeys []string
-	Row              map[string]any
+	Outcome      MutationOutcome
+	ViewSchemaID string
+	RecordID     uuid.UUID
+	ChangeSetID  uuid.UUID
+	RowVersion   int64
+	Row          map[string]any
 }
 
 // StoredMutationResult is a closed operation-tagged union. Application

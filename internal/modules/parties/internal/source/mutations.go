@@ -40,7 +40,7 @@ INSERT INTO parties (
 		nullableTextValue(params.Values, "party.timezone_name"),
 		nullableTextValue(params.Values, "party.external_ref"),
 		nullableTextValue(params.Values, "party.notes"))
-	err = adaptActiveKeyClaimError(err, fieldKeysForClaims(params.Values))
+	err = adaptActiveKeyClaimError(err, claimFieldKeys(params.Values))
 	if err != nil {
 		return fmt.Errorf("insert party: %w", err)
 	}
@@ -92,7 +92,9 @@ SELECT incident_id, display_name, party_kind, organization_name, role_title,
 
 // ApplyPatchTx overlays admitted changes on one admitted source load, locks the
 // complete current/proposed claim set, and performs exactly one fixed-column
-// Party update when the effective value changes.
+// Party update when an effective value changes. Effectiveness is decided per
+// field by the registry equality value (REQ-01-668): an equality-equivalent
+// change keeps the current stored spelling even when another field changes.
 func ApplyPatchTx(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -108,13 +110,18 @@ func ApplyPatchTx(
 		return false, fmt.Errorf("parties source: Party incident does not match record envelope")
 	}
 	proposed := cloneValues(current)
+	effective := false
 	for _, change := range changes {
 		if _, ok := policy.LookupField(change.FieldKey); !ok || change.Value.FieldKey() != change.FieldKey {
 			return false, fmt.Errorf("parties source: unsupported field key %q", change.FieldKey)
 		}
+		if sameOptionalString(current[change.FieldKey].EqualityValue, change.Value.EqualityValue) {
+			continue
+		}
 		proposed[change.FieldKey] = change.Value
+		effective = true
 	}
-	if valuesEqual(current, proposed) {
+	if !effective {
 		return false, nil
 	}
 	if err := validateActiveKeyTransitionTx(ctx, tx, incidentID, recordID, current, proposed); err != nil {
@@ -142,7 +149,7 @@ UPDATE parties
 		nullableTextValue(proposed, "party.external_ref"),
 		nullableTextValue(proposed, "party.notes"),
 	)
-	err = adaptActiveKeyClaimError(err, fieldKeysForClaims(proposed))
+	err = adaptActiveKeyClaimError(err, claimFieldKeys(proposed))
 	if err != nil {
 		return false, fmt.Errorf("apply Party patch: %w", err)
 	}
@@ -164,28 +171,6 @@ func cloneValues(values map[string]policy.Value) map[string]policy.Value {
 		cloned[fieldKey] = value
 	}
 	return cloned
-}
-
-func valuesEqual(left map[string]policy.Value, right map[string]policy.Value) bool {
-	for _, fieldKey := range policy.FieldKeys() {
-		if !sameOptionalString(left[fieldKey].EqualityValue, right[fieldKey].EqualityValue) {
-			return false
-		}
-	}
-	return true
-}
-
-func fieldKeysForClaims(values map[string]policy.Value) []string {
-	fields := make([]string, 0, 2)
-	for _, field := range []string{"party.primary_email", "party.external_ref"} {
-		if value, ok := values[field]; ok {
-			if _, present := value.ExactMatchClaimValue(); !present {
-				continue
-			}
-			fields = append(fields, field)
-		}
-	}
-	return fields
 }
 
 func textValue(values map[string]policy.Value, field string) string {

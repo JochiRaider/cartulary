@@ -559,6 +559,11 @@ func requirePartyCount(t testing.TB, harness *storesupport.StoreHarness, inciden
 
 func softDeletePartyFor(t testing.TB, harness *storesupport.StoreHarness, actor authn.UserRecord, recordID uuid.UUID, clientTxnID string, deletedAt time.Time) {
 	t.Helper()
+	softDeletePartyAtVersion(t, harness, actor, recordID, 1, clientTxnID, deletedAt)
+}
+
+func softDeletePartyAtVersion(t testing.TB, harness *storesupport.StoreHarness, actor authn.UserRecord, recordID uuid.UUID, baseRowVersion int64, clientTxnID string, deletedAt time.Time) {
+	t.Helper()
 	revisionComposition := revisionsupport.MustComposition(t)
 	revisionRuntime := revisionComposition.Runtime
 	projections, err := projectionassembly.Build(harness.DB)
@@ -578,7 +583,7 @@ func softDeletePartyFor(t testing.TB, harness *storesupport.StoreHarness, actor 
 		t.Fatalf("compose revisions command service: %v", err)
 	}
 	request := revisions.DeleteRestoreRequest{
-		BaseRowVersion: 1,
+		BaseRowVersion: baseRowVersion,
 		ClientTxnID:    clientTxnID,
 	}
 	if _, err := store.SoftDeleteRecord(context.Background(), revisions.DeleteRestoreCommand{

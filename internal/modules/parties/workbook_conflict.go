@@ -74,14 +74,10 @@ func (f *MutationFacade) ResolveConflict(
 	}
 	incidentID := result.IncidentID
 	if incidentID == uuid.Nil {
-		envelope, err := f.recordStore.LoadEnvelope(ctx, result.RecordID)
+		incidentID, err = f.replayIncident(ctx, result.RecordID)
 		if err != nil {
-			return MutationResult{}, fmt.Errorf("parties: load immutable keep-saved record identity: %w", err)
+			return MutationResult{}, err
 		}
-		if envelope.RecordType != "party" {
-			return MutationResult{}, fmt.Errorf("parties: keep-saved record identity is not a Party")
-		}
-		incidentID = envelope.IncidentID
 	}
 	return MutationResult{
 		Outcome:          conflictMutationOutcome(result.Replayed),

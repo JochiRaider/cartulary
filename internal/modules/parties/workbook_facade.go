@@ -154,16 +154,12 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 			return MutationResult{}, ErrStoredMutationKindMismatch
 		}
 		stored, ok := existing.RowMutationResult()
-		if !ok || stored.ViewSchemaID != ViewSchemaID || stored.IncidentID != command.IncidentID ||
+		if !ok || stored.ViewSchemaID != ViewSchemaID ||
 			stored.RecordID == uuid.Nil || stored.ChangeSetID == uuid.Nil || stored.RowVersion < 1 ||
 			(stored.Outcome != MutationCreated && stored.Outcome != MutationReused) {
 			return MutationResult{}, ErrStoredMutationKindMismatch
 		}
-		return MutationResult{
-			Outcome: MutationReplayed, Row: stored.Row, IncidentID: command.IncidentID,
-			RecordID: stored.RecordID, ChangeSetID: uuidPointer(stored.ChangeSetID),
-			RowVersion: stored.RowVersion, ChangedFieldKeys: append([]string(nil), stored.ChangedFieldKeys...),
-		}, nil
+		return f.replayedResult(ctx, stored, command.IncidentID)
 	}
 	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -246,9 +242,8 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		return MutationResult{}, err
 	}
 	if err := f.idempotency.PutTx(ctx, tx, idempotencyKey, request.requestHash[:], NewStoredCreateResult(StoredRowMutationResult{
-		Outcome: MutationCreated, ViewSchemaID: ViewSchemaID, IncidentID: command.IncidentID,
-		RecordID: recordID, ChangeSetID: changeSetID, RowVersion: 1,
-		ChangedFieldKeys: changedFields, Row: row,
+		Outcome: MutationCreated, ViewSchemaID: ViewSchemaID,
+		RecordID: recordID, ChangeSetID: changeSetID, RowVersion: 1, Row: row,
 	})); err != nil {
 		return MutationResult{}, err
 	}
@@ -307,9 +302,8 @@ func (f *MutationFacade) reuseCreateTx(ctx context.Context, tx pgx.Tx, command C
 		return MutationResult{}, err
 	}
 	if err := f.idempotency.PutTx(ctx, tx, idempotencyKey, request.requestHash[:], NewStoredCreateResult(StoredRowMutationResult{
-		Outcome: MutationReused, ViewSchemaID: ViewSchemaID, IncidentID: command.IncidentID,
-		RecordID: recordID, ChangeSetID: changeSetID, RowVersion: rowVersion,
-		ChangedFieldKeys: []string{}, Row: row,
+		Outcome: MutationReused, ViewSchemaID: ViewSchemaID,
+		RecordID: recordID, ChangeSetID: changeSetID, RowVersion: rowVersion, Row: row,
 	})); err != nil {
 		return MutationResult{}, err
 	}
@@ -346,15 +340,11 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		}
 		stored, ok := existing.RowMutationResult()
 		if !ok || stored.ViewSchemaID != ViewSchemaID || stored.RecordID != command.RecordID ||
-			stored.IncidentID == uuid.Nil || stored.ChangeSetID == uuid.Nil || stored.RowVersion < 1 ||
+			stored.ChangeSetID == uuid.Nil || stored.RowVersion < 1 ||
 			stored.Outcome != MutationUpdated {
 			return MutationResult{}, ErrStoredMutationKindMismatch
 		}
-		return MutationResult{
-			Outcome: MutationReplayed, Row: stored.Row, IncidentID: stored.IncidentID,
-			RecordID: command.RecordID, ChangeSetID: uuidPointer(stored.ChangeSetID),
-			RowVersion: stored.RowVersion, ChangedFieldKeys: append([]string(nil), stored.ChangedFieldKeys...),
-		}, nil
+		return f.replayedResult(ctx, stored, uuid.Nil)
 	}
 
 	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
@@ -496,9 +486,8 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		return MutationResult{}, err
 	}
 	if err := f.idempotency.PutTx(ctx, tx, idempotencyKey, request.requestHash[:], NewStoredPatchResult(StoredRowMutationResult{
-		Outcome: MutationUpdated, ViewSchemaID: ViewSchemaID, IncidentID: meta.IncidentID,
-		RecordID: command.RecordID, ChangeSetID: changeSetID, RowVersion: rowVersion,
-		ChangedFieldKeys: changedFields, Row: afterRow,
+		Outcome: MutationUpdated, ViewSchemaID: ViewSchemaID,
+		RecordID: command.RecordID, ChangeSetID: changeSetID, RowVersion: rowVersion, Row: afterRow,
 	})); err != nil {
 		return MutationResult{}, err
 	}
@@ -514,6 +503,38 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		RowVersion:       rowVersion,
 		ChangedFieldKeys: changedFields,
 	}, nil
+}
+
+// replayedResult returns a committed receipt as the replayed result. When
+// expectedIncidentID is set, the receipt's scope bound it and the envelope
+// must agree.
+func (f *MutationFacade) replayedResult(ctx context.Context, stored StoredRowMutationResult, expectedIncidentID uuid.UUID) (MutationResult, error) {
+	incidentID, err := f.replayIncident(ctx, stored.RecordID)
+	if err != nil {
+		return MutationResult{}, err
+	}
+	if expectedIncidentID != uuid.Nil && incidentID != expectedIncidentID {
+		return MutationResult{}, ErrStoredMutationKindMismatch
+	}
+	return MutationResult{
+		Outcome: MutationReplayed, Row: stored.Row, IncidentID: incidentID,
+		RecordID: stored.RecordID, ChangeSetID: uuidPointer(stored.ChangeSetID),
+		RowVersion: stored.RowVersion, ChangedFieldKeys: []string{},
+	}, nil
+}
+
+// replayIncident resolves a replayed Party's incident from the immutable
+// Records envelope, which outlives soft deletion. Replay never reads revision
+// storage.
+func (f *MutationFacade) replayIncident(ctx context.Context, recordID uuid.UUID) (uuid.UUID, error) {
+	envelope, err := f.recordStore.LoadEnvelope(ctx, recordID)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("parties: load replayed record identity: %w", err)
+	}
+	if envelope.RecordType != "party" || envelope.IncidentID == uuid.Nil {
+		return uuid.Nil, ErrStoredMutationKindMismatch
+	}
+	return envelope.IncidentID, nil
 }
 
 func changedFieldKeys(before map[string]any, after map[string]any) []string {

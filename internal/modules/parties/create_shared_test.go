@@ -66,7 +66,7 @@ func TestPartyImportCreateScalarAdmissionMatrix_Unit(t *testing.T) {
 		}
 		for _, test := range []struct{ name, field, value string }{
 			{"empty required", "display_name", ""},
-			{"display spaces", "display_name", "Café  Team"},
+			{"display interior control", "display_name", "Café\tTeam"},
 			{"display NFC", "display_name", "Cafe\u0301 Team"},
 			{"unknown kind", "party_kind", "Team"},
 			{"organization trim", "organization_name", " Acme "},

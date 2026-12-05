@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,9 +23,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
+// partyIdempotency stores and replays Party receipts. The receipt is the
+// committed result (REQ-01-669): its route kind and status give the outcome,
+// so replay reads no revision storage.
 type partyIdempotency struct {
-	store    *authn.Store
-	metadata partyReplayMetadataLoader
+	store *authn.Store
 }
 
 func (a partyIdempotency) Get(
@@ -55,27 +56,14 @@ func (a partyIdempotency) Get(
 	if err != nil {
 		return parties.StoredMutationResult{}, false, fmt.Errorf("decode Parties stored mutation result: %w", err)
 	}
-	metadata, err := a.metadata.Load(ctx, stored.ChangeSetID, stored.RecordID)
-	if err != nil {
-		return parties.StoredMutationResult{}, false, fmt.Errorf("load Parties stored mutation semantics: %w", err)
-	}
-	if metadata.ActorUserID != key.ActorUserID || metadata.Source != key.RouteKey ||
-		metadata.ClientTxnID != key.ClientTxnID || metadata.IncidentID == uuid.Nil {
-		return parties.StoredMutationResult{}, false, parties.ErrStoredMutationKindMismatch
-	}
-	stored.IncidentID = metadata.IncidentID
-	stored.ChangedFieldKeys = append([]string(nil), metadata.ChangedFieldKeys...)
 	switch {
-	case kind == parties.StoredMutationCreate && record.StatusCode == http.StatusCreated &&
-		metadata.OperationKind == "create" && metadata.RowVersion != nil && *metadata.RowVersion == stored.RowVersion:
+	case kind == parties.StoredMutationCreate && record.StatusCode == http.StatusCreated && stored.RowVersion == 1:
 		stored.Outcome = parties.MutationCreated
 		return parties.NewStoredCreateResult(stored), true, nil
-	case kind == parties.StoredMutationCreate && record.StatusCode == http.StatusOK &&
-		metadata.OperationKind == "reuse" && metadata.RowVersion == nil && len(metadata.ChangedFieldKeys) == 0:
+	case kind == parties.StoredMutationCreate && record.StatusCode == http.StatusOK:
 		stored.Outcome = parties.MutationReused
 		return parties.NewStoredCreateResult(stored), true, nil
-	case kind == parties.StoredMutationPatch && record.StatusCode == http.StatusOK &&
-		metadata.OperationKind == "patch" && metadata.RowVersion != nil && *metadata.RowVersion == stored.RowVersion:
+	case kind == parties.StoredMutationPatch && record.StatusCode == http.StatusOK:
 		stored.Outcome = parties.MutationUpdated
 		return parties.NewStoredPatchResult(stored), true, nil
 	default:
@@ -189,75 +177,6 @@ func partyPayloadUUID(payload map[string]any, key string) (uuid.UUID, error) {
 	return result, nil
 }
 
-type partyReplayMetadata struct {
-	IncidentID       uuid.UUID
-	ActorUserID      uuid.UUID
-	Source           string
-	ClientTxnID      string
-	OperationKind    string
-	RowVersion       *int64
-	ChangedFieldKeys []string
-}
-
-type partyReplayMetadataLoader interface {
-	Load(context.Context, uuid.UUID, uuid.UUID) (partyReplayMetadata, error)
-}
-
-type postgresPartyReplayMetadata struct{ pool dbport.DB }
-
-func (loader postgresPartyReplayMetadata) Load(
-	ctx context.Context,
-	changeSetID uuid.UUID,
-	recordID uuid.UUID,
-) (partyReplayMetadata, error) {
-	var metadata partyReplayMetadata
-	var clientTxnID *string
-	err := loader.pool.QueryRow(ctx, `
-SELECT change_set.incident_id,
-       change_set.actor_user_id,
-       change_set.source,
-       change_set.client_txn_id,
-       mutation.operation_kind,
-       revision.row_version,
-       COALESCE(array_agg(fact.field_key ORDER BY fact.field_key)
-           FILTER (WHERE fact.field_key IS NOT NULL), '{}'::text[])
-  FROM change_sets AS change_set
-  JOIN change_set_mutations AS mutation
-    ON mutation.change_set_id = change_set.change_set_id
-   AND mutation.sequence_no = 1
-   AND mutation.target_kind = 'record'
-   AND mutation.target_id = $2
-  LEFT JOIN record_revisions AS revision
-    ON revision.change_set_id = change_set.change_set_id
-   AND revision.record_id = $3
-  LEFT JOIN record_revision_conflict_facts AS fact
-    ON fact.revision_id = revision.revision_id
- WHERE change_set.change_set_id = $1
- GROUP BY change_set.incident_id,
-          change_set.actor_user_id,
-          change_set.source,
-          change_set.client_txn_id,
-          mutation.operation_kind,
-          revision.row_version
-`, changeSetID, recordID.String(), recordID).Scan(
-		&metadata.IncidentID,
-		&metadata.ActorUserID,
-		&metadata.Source,
-		&clientTxnID,
-		&metadata.OperationKind,
-		&metadata.RowVersion,
-		&metadata.ChangedFieldKeys,
-	)
-	if err != nil {
-		return partyReplayMetadata{}, err
-	}
-	if clientTxnID == nil || strings.TrimSpace(*clientTxnID) == "" {
-		return partyReplayMetadata{}, fmt.Errorf("change set client transaction is missing")
-	}
-	metadata.ClientTxnID = *clientTxnID
-	return metadata, nil
-}
-
 type partyRevisions struct {
 	appender *revisions.Appender
 	history  conflicttokens.RevisionWindowReader
@@ -324,7 +243,7 @@ func newPartyMutationDependencies(
 	return parties.MutationDependencies{
 		IncidentState: admission.NewChecker(pool),
 		Idempotency: partyIdempotency{
-			store: authn.NewStore(pool), metadata: postgresPartyReplayMetadata{pool: pool},
+			store: authn.NewStore(pool),
 		},
 		RecordEnvelopes: records.NewStore(pool),
 		Projections:     projectionRows,

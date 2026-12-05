@@ -60,42 +60,9 @@ func (Source) ValidateStateTransitionTx(ctx context.Context, tx pgx.Tx, request 
 		return deleterestorecontract.StateTransitionPreparation{}, nil
 	}
 	var exists bool
-	if err := tx.QueryRow(ctx, `
-SELECT EXISTS (
-    SELECT 1
-      FROM evidence e
-      JOIN records r
-        ON r.incident_id = e.incident_id
-       AND r.record_id = e.record_id
-       AND r.deleted_at IS NULL
-     WHERE e.incident_id = $1
-       AND (e.collector_party_id = $2 OR e.source_party_id = $2)
-    UNION ALL
-    SELECT 1
-      FROM task_requests t
-      JOIN records r
-        ON r.incident_id = t.incident_id
-       AND r.record_id = t.record_id
-       AND r.deleted_at IS NULL
-     WHERE t.incident_id = $1
-       AND t.requester_party_id = $2
-    UNION ALL
-    SELECT 1
-      FROM active_record_links_v1 rl
-      JOIN records src
-        ON src.incident_id = rl.incident_id
-       AND src.record_id = rl.src_record_id
-       AND src.deleted_at IS NULL
-     WHERE rl.incident_id = $1
-       AND rl.dst_record_id = $2
-       AND rl.link_type = 'references_record'
-       AND rl.field_key IN (
-           'comm_log.audience_party_ids', 'comm_log.attendee_party_ids',
-           'host.subject_party_ids', 'host.responsible_party_ids', 'host.observer_party_ids',
-           'identity.subject_party_ids', 'identity.responsible_party_ids', 'identity.observer_party_ids'
-       )
-)
-`, request.IncidentID, request.RecordID).Scan(&exists); err != nil {
+	if err := tx.QueryRow(ctx, activeIncomingPartyReferenceSQL,
+		request.IncidentID, request.RecordID, collectionPartyReferenceFieldKeys(),
+	).Scan(&exists); err != nil {
 		return deleterestorecontract.StateTransitionPreparation{}, fmt.Errorf("validate party delete references: %w", err)
 	}
 	if exists {

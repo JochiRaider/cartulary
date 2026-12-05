@@ -2,6 +2,7 @@ package policy_test
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	contractparties "github.com/JochiRaider/cartulary/internal/gen/contractparties"
@@ -69,5 +70,29 @@ func requireOptional(t *testing.T, name string, getter func() (string, bool), wa
 	}
 	if !present || got != *want {
 		t.Fatalf("%s value = %q/%t, want %q", name, got, present, *want)
+	}
+}
+
+// TestClaimFieldsFollowRegistry ties the registry's claim roles to the closed
+// database key kinds of party_active_key_claims (REQ-02-271). A registry claim
+// role without a matching database key kind must fail here, not at runtime.
+func TestClaimFieldsFollowRegistry(t *testing.T) {
+	t.Parallel()
+	want := []policy.ClaimField{
+		{FieldKey: "party.external_ref", KeyKind: "external_ref"},
+		{FieldKey: "party.primary_email", KeyKind: "primary_email"},
+	}
+	if got := policy.ClaimFields(); !slices.Equal(got, want) {
+		t.Fatalf("claim fields = %#v, want %#v", got, want)
+	}
+	for _, claim := range policy.ClaimFields() {
+		raw := "Claim@Example.Test"
+		value, err := policy.Admit(claim.FieldKey, &raw)
+		if err != nil {
+			t.Fatalf("admit %s: %v", claim.FieldKey, err)
+		}
+		if _, present := value.ExactMatchClaimValue(); !present {
+			t.Fatalf("%s produced no claim value", claim.FieldKey)
+		}
 	}
 }

@@ -173,7 +173,7 @@ func ReleaseActiveKeyClaimsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.U
 func RefreshActiveKeyClaimsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
 	for _, recordID := range sortedRecordIDs(recordIDs) {
 		if _, err := tx.Exec(ctx, `SELECT public.parties_refresh_active_key_claims_v1($1)`, recordID); err != nil {
-			return adaptActiveKeyClaimError(err, []string{"party.external_ref", "party.primary_email"})
+			return adaptActiveKeyClaimError(err, allClaimFieldKeys())
 		}
 	}
 	return nil
@@ -181,14 +181,8 @@ func RefreshActiveKeyClaimsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.U
 
 func activeKeyTuples(values map[string]policy.Value) []activeKeyTuple {
 	tuples := make([]activeKeyTuple, 0, 2)
-	for _, descriptor := range []struct {
-		fieldKey string
-		keyKind  string
-	}{
-		{fieldKey: "party.primary_email", keyKind: "primary_email"},
-		{fieldKey: "party.external_ref", keyKind: "external_ref"},
-	} {
-		value, ok := values[descriptor.fieldKey]
+	for _, claim := range policy.ClaimFields() {
+		value, ok := values[claim.FieldKey]
 		if !ok {
 			continue
 		}
@@ -197,10 +191,28 @@ func activeKeyTuples(values map[string]policy.Value) []activeKeyTuple {
 			continue
 		}
 		tuples = append(tuples, activeKeyTuple{
-			keyKind: descriptor.keyKind, normalizedValue: normalized, fieldKey: descriptor.fieldKey,
+			keyKind: claim.KeyKind, normalizedValue: normalized, fieldKey: claim.FieldKey,
 		})
 	}
 	return uniqueActiveKeyTuples(tuples)
+}
+
+// claimFieldKeys lists the claim-bearing fields that hold a claim in values.
+func claimFieldKeys(values map[string]policy.Value) []string {
+	fields := make([]string, 0, 2)
+	for _, tuple := range activeKeyTuples(values) {
+		fields = append(fields, tuple.fieldKey)
+	}
+	return fields
+}
+
+func allClaimFieldKeys() []string {
+	claims := policy.ClaimFields()
+	fields := make([]string, 0, len(claims))
+	for _, claim := range claims {
+		fields = append(fields, claim.FieldKey)
+	}
+	return fields
 }
 
 func uniqueActiveKeyTuples(tuples []activeKeyTuple) []activeKeyTuple {

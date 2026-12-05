@@ -4,14 +4,14 @@
   "timezone_registry_id": "cartulary.timezone_name_registry.v1",
   "cases": [
     {
-      "case_id": "display_name_nfc_trim",
+      "case_id": "display_name_nfc_trim_preserves_interior_spacing",
       "field_key": "party.display_name",
       "input": "  Jose\u0301  Silva  ",
       "accepted": true,
-      "stored_value": "Jos\u00e9 Silva",
-      "equality_value": "Jos\u00e9 Silva",
+      "stored_value": "Jos\u00e9  Silva",
+      "equality_value": "Jos\u00e9  Silva",
       "claim_value": null,
-      "canonical_hash_value": "Jos\u00e9 Silva"
+      "canonical_hash_value": "Jos\u00e9  Silva"
     },
     {
       "case_id": "display_name_empty_rejected",
@@ -19,6 +19,30 @@
       "input": " \t ",
       "accepted": false,
       "reason_code": "field_required"
+    },
+    {
+      "case_id": "display_name_format_characters_preserved",
+      "field_key": "party.display_name",
+      "input": "Ali\u200cReza \ud83d\udc69\u200d\ud83d\udcbb",
+      "accepted": true,
+      "stored_value": "Ali\u200cReza \ud83d\udc69\u200d\ud83d\udcbb",
+      "equality_value": "Ali\u200cReza \ud83d\udc69\u200d\ud83d\udcbb",
+      "claim_value": null,
+      "canonical_hash_value": "Ali\u200cReza \ud83d\udc69\u200d\ud83d\udcbb"
+    },
+    {
+      "case_id": "display_name_c1_control_rejected",
+      "field_key": "party.display_name",
+      "input": "First\u0085Last",
+      "accepted": false,
+      "reason_code": "control_character_not_allowed"
+    },
+    {
+      "case_id": "display_name_interior_tab_rejected",
+      "field_key": "party.display_name",
+      "input": "First\tLast",
+      "accepted": false,
+      "reason_code": "control_character_not_allowed"
     },
     {
       "case_id": "party_kind_exact",
@@ -66,6 +90,26 @@
       "equality_value": "analyst@example.com",
       "claim_value": "analyst@example.com",
       "canonical_hash_value": "analyst@example.com"
+    },
+    {
+      "case_id": "email_non_ascii_case_compares_exactly",
+      "field_key": "party.primary_email",
+      "input": " \u00c9VE@Example.COM ",
+      "accepted": true,
+      "stored_value": "\u00c9VE@Example.COM",
+      "equality_value": "\u00c9ve@example.com",
+      "claim_value": "\u00c9ve@example.com",
+      "canonical_hash_value": "\u00c9ve@example.com"
+    },
+    {
+      "case_id": "email_dotted_capital_i_is_not_folded",
+      "field_key": "party.primary_email",
+      "input": "\u0130nfo@Example.Test",
+      "accepted": true,
+      "stored_value": "\u0130nfo@Example.Test",
+      "equality_value": "\u0130nfo@example.test",
+      "claim_value": "\u0130nfo@example.test",
+      "canonical_hash_value": "\u0130nfo@example.test"
     },
     {
       "case_id": "email_missing_domain_rejected",
@@ -117,6 +161,16 @@
       "equality_value": "Directory/AbC-123",
       "claim_value": "Directory/AbC-123",
       "canonical_hash_value": "Directory/AbC-123"
+    },
+    {
+      "case_id": "external_ref_format_character_preserved",
+      "field_key": "party.external_ref",
+      "input": "EXT\u200d42",
+      "accepted": true,
+      "stored_value": "EXT\u200d42",
+      "equality_value": "EXT\u200d42",
+      "claim_value": "EXT\u200d42",
+      "canonical_hash_value": "EXT\u200d42"
     },
     {
       "case_id": "notes_line_endings",

@@ -92,6 +92,35 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.parties.claims.go_admission_and_the_database_derive_identical_p_2b51132988",
+      "owner_id": "module.parties",
+      "family_id": "module.parties.claims",
+      "collaborator_ids": [
+        "module.database_migrations"
+      ],
+      "verification_ids": [
+        "module.parties.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/parties",
+        "tests": [
+          "TestPartyClaimNormalizationMatchesDatabase_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
       "row_id": "module.parties.claims.party_active_claims_are_migration_safe_concurren_9ad2db3764",
       "owner_id": "module.parties",
       "family_id": "module.parties.claims",
@@ -172,6 +201,38 @@
         "package": "./internal/app/workbookassembly",
         "tests": [
           "TestPartyIdempotencyAdapterPreservesSemanticResultsAndReplayOrder_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
+      "row_id": "module.parties.idempotency.replay_returns_the_original_committed_result_for_972717d520",
+      "owner_id": "module.parties",
+      "family_id": "module.parties.idempotency",
+      "collaborator_ids": [
+        "module.auth",
+        "module.records",
+        "module.revisions",
+        "module.workbook"
+      ],
+      "verification_ids": [
+        "module.parties.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/parties",
+        "tests": [
+          "TestPartyReplayReturnsOriginalCommittedResult_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -333,6 +394,36 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.parties.store.equality_equivalent_changes_keep_the_stored_spel_5b31e615b6",
+      "owner_id": "module.parties",
+      "family_id": "module.parties.store",
+      "collaborator_ids": [
+        "module.collaboration",
+        "module.revisions"
+      ],
+      "verification_ids": [
+        "module.parties.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/parties",
+        "tests": [
+          "TestPartyMixedPatchKeepsEqualityEquivalentSpelling_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
       "row_id": "module.parties.store.party_create_reuses_exactly_one_active_same_inci_f7f18f1c5c",
       "owner_id": "module.parties",
       "family_id": "module.parties.store",
@@ -358,6 +449,31 @@
         "postgres"
       ],
       "postgres_isolation": "shared"
+    },
+    {
+      "row_id": "module.parties.unit.delete_guard_membership_equals_the_view_referenc_21ece4c689",
+      "owner_id": "module.parties",
+      "family_id": "module.parties.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.parties.verification.source_contracts"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/parties/internal/providers/deleterestore",
+        "tests": [
+          "TestDeleteGuardMembershipFollowsViewReferenceRegistry"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
     },
     {
       "row_id": "module.parties.unit.new_contribution_requires_source_7a663ababe",
@@ -398,6 +514,7 @@
       "selector": {
         "package": "./internal/modules/parties/internal/policy",
         "tests": [
+          "TestClaimFieldsFollowRegistry",
           "TestNormalizationCorpus"
         ]
       },

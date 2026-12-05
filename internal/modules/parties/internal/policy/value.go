@@ -51,6 +51,29 @@ func LookupField(fieldKey string) (partypolicy.Field, bool) {
 	return partypolicy.LookupField(fieldKey)
 }
 
+// ClaimField binds one registry field to its exact-match claim role. The role
+// is the database claim key kind of REQ-02-271.
+type ClaimField struct {
+	FieldKey string
+	KeyKind  string
+}
+
+// ClaimFields lists the registry's claim-bearing fields in field-key order.
+// Locking, matching, refresh and safe conflict reporting derive from it.
+func ClaimFields() []ClaimField {
+	fields := make([]ClaimField, 0, 2)
+	for _, fieldKey := range partypolicy.FieldKeys() {
+		field, ok := partypolicy.LookupField(fieldKey)
+		if ok && field.ClaimRole != "" {
+			fields = append(fields, ClaimField{FieldKey: fieldKey, KeyKind: field.ClaimRole})
+		}
+	}
+	slices.SortFunc(fields, func(left, right ClaimField) int {
+		return strings.Compare(left.FieldKey, right.FieldKey)
+	})
+	return fields
+}
+
 // Admit applies the sole Party field registry. A nil raw value represents JSON
 // null. Optional normalized-empty strings produce the same authoritative-null
 // result; required fields reject both forms.
@@ -79,7 +102,7 @@ func Admit(fieldKey string, raw *string) (Value, *Error) {
 
 	equality := stored
 	if field.EqualityPosture == "locale_independent_case_insensitive" {
-		equality = strings.ToLower(stored)
+		equality = foldASCIICase(stored)
 	}
 	value := Value{
 		fieldKey:           fieldKey,
@@ -133,10 +156,9 @@ func normalize(field partypolicy.Field, raw string) (string, string) {
 		normalized = strings.ReplaceAll(normalized, "\r", "\n")
 		normalized = strings.TrimFunc(normalized, unicode.IsSpace)
 	} else {
+		// Single-line contracts preserve interior whitespace exactly, so an
+		// interior control is rejected below instead of being rewritten.
 		normalized = norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
-		if field.StringContractID == "display_name_line_v1" {
-			normalized = collapseWhitespace(normalized)
-		}
 	}
 	if normalized == "" {
 		return "", "normalized_empty"
@@ -148,7 +170,9 @@ func normalize(field partypolicy.Field, raw string) (string, string) {
 		if field.StringContractID == "multiline_body_v1" && (character == '\n' || character == '\t') {
 			continue
 		}
-		if unicode.Is(unicode.Cc, character) || unicode.Is(unicode.Cf, character) {
+		// The string contracts reject C0/C1 controls only. Format characters
+		// such as ZWNJ and ZWJ are source data (REQ-01-489..REQ-01-498).
+		if unicode.Is(unicode.Cc, character) {
 			return "", "control_character_not_allowed"
 		}
 	}
@@ -175,22 +199,17 @@ func normalize(field partypolicy.Field, raw string) (string, string) {
 	return normalized, ""
 }
 
-func collapseWhitespace(value string) string {
-	var output strings.Builder
-	output.Grow(len(value))
-	pendingSpace := false
-	for _, character := range value {
-		if unicode.IsSpace(character) {
-			pendingSpace = output.Len() > 0
-			continue
+// foldASCIICase is the locale-independent case-insensitive representation:
+// it maps only A-Z to a-z, and every other scalar compares exactly after NFC.
+// The database derives the identical claim with lower(... COLLATE "C"), so the
+// claim key never depends on a Unicode, Go, libc or PostgreSQL version.
+func foldASCIICase(value string) string {
+	return strings.Map(func(character rune) rune {
+		if 'A' <= character && character <= 'Z' {
+			return character + ('a' - 'A')
 		}
-		if pendingSpace {
-			output.WriteByte(' ')
-			pendingSpace = false
-		}
-		output.WriteRune(character)
-	}
-	return output.String()
+		return character
+	}, value)
 }
 
 func nullValue(fieldKey string) Value {
