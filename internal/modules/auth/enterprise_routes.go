@@ -160,13 +160,16 @@ func (s *service) handleBeginEnterpriseAuth(w http.ResponseWriter, r *http.Reque
 		samlRequestID = &requestID
 	}
 
+	// The redirect is built from the new transaction before it is stored, so a
+	// begin that cannot build its redirect leaves no transaction behind.
 	now := s.now()
-	transaction, err := s.enterpriseStore.CreateEnterpriseAuthTransaction(r.Context(), transactionID, provider, request.ReturnTo, state, nonce, pkceHash, pkceEnvelope, relayState, samlRequestID, browserHash, now)
+	opened := authn.NewEnterpriseAuthTransaction(transactionID, provider, request.ReturnTo, state, nonce, pkceEnvelope, relayState, samlRequestID, browserHash, now)
+	redirect, err := s.protocol.BeginRedirect(provider, s.publicOrigin, opened, pkceVerifier, now)
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-	redirect, err := s.protocol.BeginRedirect(provider, s.publicOrigin, transaction, pkceVerifier, now)
+	transaction, err := s.enterpriseStore.CreateEnterpriseAuthTransaction(r.Context(), opened, pkceHash)
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return

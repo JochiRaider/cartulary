@@ -128,7 +128,7 @@ type deploymentAuditReader interface {
 type enterpriseAuthStore interface {
 	ListEnterpriseAuthProviders(context.Context) ([]authn.EnterpriseAuthProviderRecord, error)
 	GetEnterpriseAuthProviderByKey(context.Context, string) (authn.EnterpriseAuthProviderRecord, error)
-	CreateEnterpriseAuthTransaction(context.Context, uuid.UUID, authn.EnterpriseAuthProviderRecord, string, *string, *string, []byte, []byte, *string, *string, []byte, time.Time) (authn.EnterpriseAuthTransactionRecord, error)
+	CreateEnterpriseAuthTransaction(context.Context, authn.EnterpriseAuthTransactionRecord, []byte) (authn.EnterpriseAuthTransactionRecord, error)
 	GetOIDCEnterpriseAuthTransactionForCallback(context.Context, string, string, []byte, time.Time) (authn.EnterpriseAuthTransactionRecord, error)
 	GetSAMLEnterpriseAuthTransactionForACS(context.Context, string, string, time.Time) (authn.EnterpriseAuthTransactionRecord, error)
 	CompleteOIDCEnterpriseAuthTransaction(context.Context, string, string, []byte, *string, string, authn.EnterpriseAuthSessionInput, time.Time) (authn.EnterpriseAuthCompletionResult, error)

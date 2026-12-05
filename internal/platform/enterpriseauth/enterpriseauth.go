@@ -51,8 +51,9 @@ type BeginRedirect struct {
 }
 
 // BeginRedirectBuilder builds the browser redirect that starts an enterprise
-// sign-in transaction. now is the request's time, the same instant the
-// transaction was created at.
+// sign-in transaction. It runs before the transaction is stored, so it reads
+// only the transaction's values. now is the request's time, the same instant
+// the transaction opens at.
 type BeginRedirectBuilder func(provider authn.EnterpriseAuthProviderRecord, publicOrigin string, transaction authn.EnterpriseAuthTransactionRecord, pkceVerifier string, now time.Time) (BeginRedirect, error)
 
 // errMissingClock reports a caller that supplied no request time. Each

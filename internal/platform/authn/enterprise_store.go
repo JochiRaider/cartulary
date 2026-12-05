@@ -67,20 +67,44 @@ SELECT id, provider_key, provider_type, display_name, is_enabled, is_interactive
 	return provider, err
 }
 
-func (s *Store) CreateEnterpriseAuthTransaction(
-	ctx context.Context,
+// NewEnterpriseAuthTransaction is the transaction an enterprise sign-in begin
+// opens at now: unconsumed, unstaged, and expiring EnterpriseAuthTransactionTTL
+// later. Begin builds the provider redirect from it and only then stores it
+// with CreateEnterpriseAuthTransaction, so a begin that cannot build its
+// redirect leaves no transaction behind.
+func NewEnterpriseAuthTransaction(
 	transactionID uuid.UUID,
 	provider EnterpriseAuthProviderRecord,
 	returnTo string,
 	state *string,
 	nonce *string,
-	pkceVerifierHash []byte,
 	pkceVerifierEnvelope []byte,
 	relayState *string,
 	samlRequestID *string,
 	browserBindingHash []byte,
 	now time.Time,
-) (EnterpriseAuthTransactionRecord, error) {
+) EnterpriseAuthTransactionRecord {
+	createdAt := now.UTC()
+	return EnterpriseAuthTransactionRecord{
+		ID:                   transactionID,
+		ProviderID:           provider.ID,
+		ProviderKey:          provider.ProviderKey,
+		ProviderType:         provider.ProviderType,
+		ReturnTo:             returnTo,
+		State:                state,
+		Nonce:                nonce,
+		RelayState:           relayState,
+		BrowserBindingHash:   browserBindingHash,
+		PKCEVerifierEnvelope: pkceVerifierEnvelope,
+		SAMLRequestID:        samlRequestID,
+		CreatedAt:            createdAt,
+		ExpiresAt:            createdAt.Add(EnterpriseAuthTransactionTTL),
+	}
+}
+
+// CreateEnterpriseAuthTransaction stores a transaction NewEnterpriseAuthTransaction
+// opened, with the hash of its PKCE verifier, and returns it as stored.
+func (s *Store) CreateEnterpriseAuthTransaction(ctx context.Context, transaction EnterpriseAuthTransactionRecord, pkceVerifierHash []byte) (EnterpriseAuthTransactionRecord, error) {
 	var record EnterpriseAuthTransactionRecord
 	if err := s.pool.QueryRow(ctx, `
 INSERT INTO enterprise_auth_transactions (
@@ -93,7 +117,7 @@ RETURNING id, provider_id, provider_key, provider_type, return_to, state, nonce,
           browser_binding_hash, pkce_verifier_envelope, saml_request_id,
           saml_completion_hash, saml_subject, saml_staged_at,
           created_at, expires_at, consumed_at
-`, transactionID, provider.ID, provider.ProviderKey, provider.ProviderType, returnTo, state, nonce, pkceVerifierHash, pkceVerifierEnvelope, relayState, samlRequestID, browserBindingHash, now.UTC(), now.UTC().Add(EnterpriseAuthTransactionTTL)).Scan(
+`, transaction.ID, transaction.ProviderID, transaction.ProviderKey, transaction.ProviderType, transaction.ReturnTo, transaction.State, transaction.Nonce, pkceVerifierHash, transaction.PKCEVerifierEnvelope, transaction.RelayState, transaction.SAMLRequestID, transaction.BrowserBindingHash, transaction.CreatedAt, transaction.ExpiresAt).Scan(
 		&record.ID,
 		&record.ProviderID,
 		&record.ProviderKey,

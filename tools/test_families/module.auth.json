@@ -1986,6 +1986,31 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.auth.unit.enterprise_begin_stores_its_transaction_only_aft_2e2dd5a582",
+      "owner_id": "module.auth",
+      "family_id": "module.auth.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.auth.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/auth",
+        "tests": [
+          "TestEnterpriseBeginStoresItsTransactionAfterTheRedirect_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.auth.unit.enterprise_binding_guards_return_a_failed_query_a4e6a26f2c",
       "owner_id": "module.auth",
       "family_id": "module.auth.unit",

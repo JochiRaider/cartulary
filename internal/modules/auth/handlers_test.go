@@ -1904,7 +1904,7 @@ type authStoreStub struct {
 	adminRevokeAllSessionsFunc          func(context.Context, authn.UserRecord, uuid.UUID, string, []byte, string, time.Time) (authn.AdminRevokeAllResult, error)
 	listEnterpriseAuthProvidersFunc     func(context.Context) ([]authn.EnterpriseAuthProviderRecord, error)
 	getEnterpriseAuthProviderByKeyFunc  func(context.Context, string) (authn.EnterpriseAuthProviderRecord, error)
-	createEnterpriseAuthTxnFunc         func(context.Context, uuid.UUID, authn.EnterpriseAuthProviderRecord, string, *string, *string, []byte, []byte, *string, *string, []byte, time.Time) (authn.EnterpriseAuthTransactionRecord, error)
+	createEnterpriseAuthTxnFunc         func(context.Context, authn.EnterpriseAuthTransactionRecord, []byte) (authn.EnterpriseAuthTransactionRecord, error)
 	getOIDCEnterpriseAuthTxnFunc        func(context.Context, string, string, []byte, time.Time) (authn.EnterpriseAuthTransactionRecord, error)
 	getSAMLEnterpriseAuthTxnFunc        func(context.Context, string, string, time.Time) (authn.EnterpriseAuthTransactionRecord, error)
 	completeOIDCEnterpriseAuthTxnFunc   func(context.Context, string, string, []byte, *string, string, authn.EnterpriseAuthSessionInput, time.Time) (authn.EnterpriseAuthCompletionResult, error)
@@ -2040,11 +2040,11 @@ func (s *authStoreStub) GetEnterpriseAuthProviderByKey(ctx context.Context, prov
 	return s.getEnterpriseAuthProviderByKeyFunc(ctx, providerKey)
 }
 
-func (s *authStoreStub) CreateEnterpriseAuthTransaction(ctx context.Context, transactionID uuid.UUID, provider authn.EnterpriseAuthProviderRecord, returnTo string, state *string, nonce *string, pkceVerifierHash []byte, pkceVerifierEnvelope []byte, relayState *string, samlRequestID *string, browserBindingHash []byte, now time.Time) (authn.EnterpriseAuthTransactionRecord, error) {
+func (s *authStoreStub) CreateEnterpriseAuthTransaction(ctx context.Context, transaction authn.EnterpriseAuthTransactionRecord, pkceVerifierHash []byte) (authn.EnterpriseAuthTransactionRecord, error) {
 	if s.createEnterpriseAuthTxnFunc == nil {
 		return authn.EnterpriseAuthTransactionRecord{}, nil
 	}
-	return s.createEnterpriseAuthTxnFunc(ctx, transactionID, provider, returnTo, state, nonce, pkceVerifierHash, pkceVerifierEnvelope, relayState, samlRequestID, browserBindingHash, now)
+	return s.createEnterpriseAuthTxnFunc(ctx, transaction, pkceVerifierHash)
 }
 
 func (s *authStoreStub) GetOIDCEnterpriseAuthTransactionForCallback(ctx context.Context, providerKey string, state string, browserBindingHash []byte, now time.Time) (authn.EnterpriseAuthTransactionRecord, error) {
