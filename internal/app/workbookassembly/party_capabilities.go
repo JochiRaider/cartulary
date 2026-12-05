@@ -50,7 +50,7 @@ func (a partyIdempotency) Get(
 	}
 	kind, ok := partyStoredKindForRoute(key.RouteKey)
 	if !ok {
-		return parties.StoredMutationResult{}, false, parties.ErrStoredMutationKindMismatch
+		return parties.StoredMutationResult{}, false, parties.ErrInvalidStoredReceipt
 	}
 	stored, err := decodePartyStoredRow(record.ResponseJSON)
 	if err != nil {
@@ -67,7 +67,7 @@ func (a partyIdempotency) Get(
 		stored.Outcome = parties.MutationUpdated
 		return parties.NewStoredPatchResult(stored), true, nil
 	default:
-		return parties.StoredMutationResult{}, false, parties.ErrStoredMutationKindMismatch
+		return parties.StoredMutationResult{}, false, parties.ErrInvalidStoredReceipt
 	}
 }
 
@@ -80,7 +80,7 @@ func (partyIdempotency) PutTx(
 ) error {
 	expectedKind, ok := partyStoredKindForRoute(key.RouteKey)
 	if !ok || result.Kind() != expectedKind {
-		return parties.ErrStoredMutationKindMismatch
+		return parties.ErrInvalidStoredReceipt
 	}
 	payload, status, err := encodePartyStoredResult(result)
 	if err != nil {
@@ -152,7 +152,7 @@ func decodePartyStoredRow(data []byte) (parties.StoredRowMutationResult, error) 
 func encodePartyStoredResult(result parties.StoredMutationResult) (map[string]any, int, error) {
 	stored, ok := result.RowMutationResult()
 	if !ok {
-		return nil, 0, parties.ErrStoredMutationKindMismatch
+		return nil, 0, parties.ErrInvalidStoredReceipt
 	}
 	status := http.StatusOK
 	if result.Kind() == parties.StoredMutationCreate && stored.Outcome == parties.MutationCreated {
@@ -202,8 +202,7 @@ func (a partyKeepSaved) KeepSaved(
 	}
 	return parties.KeepSavedResult{
 		Replayed: result.Replayed, IncidentID: result.IncidentID, RecordID: result.RecordID,
-		ClientTxnID: result.ClientTxnID, RowVersion: result.RowVersion,
-		ViewSchemaID: result.ViewSchemaID, Row: row,
+		RowVersion: result.RowVersion, Row: row,
 	}, nil
 }
 

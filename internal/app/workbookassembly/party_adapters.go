@@ -8,7 +8,6 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
@@ -174,7 +173,7 @@ func partyMutationFailure(err error, clientTxnID string) (*workbook.MutationFail
 	if failure, classified := recordTargetFailure(err); classified {
 		return failure, true
 	}
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, parties.ErrPartyNotFound) {
 		return workbook.TargetNotFoundFailure(), true
 	}
 	var validation *parties.ValidationError

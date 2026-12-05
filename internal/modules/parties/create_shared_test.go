@@ -15,9 +15,9 @@ import (
 func TestPartyCreateAdmissionDefaultsAreShared_Unit(t *testing.T) {
 	displayName := "Acme"
 	partyKind := "organization"
-	values, admissionErr := admitCreateValues(map[string]createValueInput{
-		"party.display_name": {present: true, text: &displayName},
-		"party.party_kind":   {present: true, text: &partyKind},
+	values, admissionErr := admitCreateValues(map[string]*string{
+		"party.display_name": &displayName,
+		"party.party_kind":   &partyKind,
 	})
 	if admissionErr != nil {
 		t.Fatalf("admit shared Party create values: %#v", admissionErr)
@@ -33,8 +33,8 @@ func TestPartyCreateAdmissionDefaultsAreShared_Unit(t *testing.T) {
 			t.Fatalf("omitted optional field %s did not default to null", optional)
 		}
 	}
-	if _, admissionErr := admitCreateValues(map[string]createValueInput{
-		"party.party_kind": {present: true, text: &partyKind},
+	if _, admissionErr := admitCreateValues(map[string]*string{
+		"party.party_kind": &partyKind,
 	}); admissionErr == nil || admissionErr.field != "party.display_name" || admissionErr.reasonCode != "missing_required_field" {
 		t.Fatalf("missing required field admission = %#v", admissionErr)
 	}

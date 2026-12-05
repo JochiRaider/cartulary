@@ -5,31 +5,20 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
-	"github.com/JochiRaider/cartulary/internal/modules/records"
-	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
-type ImportRecordEnvelopeCapability interface {
-	InsertTx(context.Context, pgx.Tx, records.InsertParams) (uuid.UUID, error)
-}
-
-type importRevisionAppender interface {
-	CaptureRecordSnapshotTx(context.Context, pgx.Tx, uuid.UUID) (revisions.RecordSnapshot, error)
-	AppendRecordMutationTx(context.Context, pgx.Tx, revisions.AppendRecordMutationParams) error
-	AppendLiveRevisionTx(context.Context, pgx.Tx, revisions.LiveRevisionInput) error
-}
-
+// ImportDependencies are the peer capabilities NewImportContribution
+// requires. Every field must be set.
 type ImportDependencies struct {
-	RecordEnvelopes ImportRecordEnvelopeCapability
+	RecordEnvelopes RecordInserter
 	Projections     partyprojection.Rows
-	Revisions       importRevisionAppender
+	Revisions       mutationRevisionRecorder
 	Collaboration   collaboration.RecordChangedAppender
 }
 
@@ -51,8 +40,12 @@ func (d ImportDependencies) validate() error {
 
 type importOwner struct {
 	dependencies ImportDependencies
+	recorder     mutationRecorder
 }
 
+// NewImportContribution builds the Imports owner facade for the Parties view.
+// Each import row creates a Party, or reuses the active Party its claims
+// match, and records the mutation in the import's change set.
 func NewImportContribution(
 	targetViewSchemaID string,
 	facadeID string,
@@ -64,7 +57,10 @@ func NewImportContribution(
 	if err := dependencies.validate(); err != nil {
 		return nil, err
 	}
-	owner := &importOwner{dependencies: dependencies}
+	owner := &importOwner{
+		dependencies: dependencies,
+		recorder:     mutationRecorder{revisions: dependencies.Revisions, publications: dependencies.Collaboration},
+	}
 	return ownerfacade.NewImportOwnerCreateFacade(
 		ownerfacade.ImportOwnerCreateBinding{
 			TargetViewSchemaID: targetViewSchemaID,
@@ -112,96 +108,49 @@ func (o *importOwner) CreateImportRowTx(
 		}
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	row, err := o.refreshImportRowTx(ctx, tx, request.TargetViewSchemaID, created.recordID)
+	if err := o.dependencies.Projections.RefreshPartyTx(ctx, tx, created.recordID); err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, err
+	}
+	row, err := o.dependencies.Projections.LoadPartyTx(ctx, tx, created.recordID)
 	if err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	operation := "reuse"
-	createdOrReused := "reused"
-	if created.created {
-		operation = "create"
-		createdOrReused = "created"
-	}
-	return o.finalizeImportRowTx(ctx, tx, command, created.recordID, operation, createdOrReused, row)
-}
-
-func (o *importOwner) finalizeImportRowTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	command ownerfacade.ImportOwnerCreateCommand,
-	recordID uuid.UUID,
-	operation string,
-	createdOrReused string,
-	row map[string]any,
-) (ownerfacade.ImportOwnerCreateResponse, error) {
 	rowVersion, err := rowVersionFromGenericRow(row)
 	if err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	afterSnapshot, err := o.dependencies.Revisions.CaptureRecordSnapshotTx(ctx, tx, recordID)
+	// The row is one member of the import's change set, which Imports owns.
+	sequenceNo, err := command.AllocateMutationSequence(1)
 	if err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	afterVersionID := workbookVersionID(recordID, rowVersion)
-	if err := o.dependencies.Revisions.AppendRecordMutationTx(ctx, tx, revisions.AppendRecordMutationParams{
-		ChangeSetID:    command.ChangeSetID,
-		SequenceNo:     command.SequenceNo,
-		TargetKind:     "record",
-		RecordID:       recordID,
-		OperationKind:  operation,
-		AfterVersionID: &afterVersionID,
-		AfterSnapshot:  &afterSnapshot,
+	if _, err := o.recorder.recordTx(ctx, tx, partyMutation{
+		operation:    created.operation,
+		incidentID:   request.IncidentID,
+		actorUserID:  request.ActorUserID,
+		clientTxnID:  request.ClientTxnID,
+		recordID:     created.recordID,
+		changeSetID:  command.ChangeSetID,
+		sequenceNo:   sequenceNo,
+		afterVersion: rowVersion,
+		afterRow:     row,
+		createdAt:    command.Now,
 	}); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	if operation == "create" {
-		changedFields := changedFieldKeys(nil, row)
-		if err := o.dependencies.Revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
-			ChangeSetID:   command.ChangeSetID,
-			RecordID:      recordID,
-			RowVersion:    rowVersion,
-			AfterSnapshot: &afterSnapshot,
-			ConflictFacts: partyRevisionFacts(nil, row, changedFields),
-		}); err != nil {
-			return ownerfacade.ImportOwnerCreateResponse{}, err
-		}
-		request := command.Request
-		if err := appendPartyRecordChangedTx(
-			ctx, tx, o.dependencies.Collaboration, request.IncidentID,
-			request.ActorUserID, request.ClientTxnID, command.ChangeSetID,
-			recordID, rowVersion, max(command.SequenceNo-1, 0), command.Now,
-			row, changedFields,
-		); err != nil {
-			return ownerfacade.ImportOwnerCreateResponse{}, err
-		}
-	}
+	outcome := string(created.operation.outcome())
 	return ownerfacade.ImportOwnerCreateResponse{
-		RecordID:             recordID,
+		RecordID:             created.recordID,
 		RowVersion:           rowVersion,
-		ChangeSetMutationRef: fmt.Sprintf("change_set_mutation:%s:%d", command.ChangeSetID, command.SequenceNo),
-		CreatedOrReused:      createdOrReused,
-		OwnerResultCode:      createdOrReused,
+		ChangeSetMutationRef: fmt.Sprintf("change_set_mutation:%s:%d", command.ChangeSetID, sequenceNo),
+		CreatedOrReused:      outcome,
+		OwnerResultCode:      outcome,
 		RowRefresh:           row,
 	}, nil
 }
 
-func (o *importOwner) refreshImportRowTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	viewSchemaID string,
-	recordID uuid.UUID,
-) (map[string]any, error) {
-	if viewSchemaID != ViewSchemaID {
-		return nil, fmt.Errorf("party import projection surface %q not mapped", viewSchemaID)
-	}
-	if err := o.dependencies.Projections.RefreshPartyTx(ctx, tx, recordID); err != nil {
-		return nil, err
-	}
-	return o.dependencies.Projections.LoadPartyTx(ctx, tx, recordID)
-}
-
 func valuesFromImport(values map[string]ownerfacade.ImportScalarValue) (map[string]policy.Value, error) {
-	inputs := make(map[string]createValueInput, len(values))
+	inputs := make(map[string]*string, len(values))
 	for fieldKey, value := range values {
 		field, known := policy.LookupField(fieldKey)
 		if !known || !value.IsValid() ||
@@ -219,7 +168,7 @@ func valuesFromImport(values map[string]ownerfacade.ImportScalarValue) (map[stri
 		if scalar, ok := value.Text(); ok {
 			text = &scalar
 		}
-		inputs[fieldKey] = createValueInput{present: true, text: text}
+		inputs[fieldKey] = text
 	}
 	result, admissionErr := admitCreateValues(inputs)
 	if admissionErr == nil {

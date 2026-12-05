@@ -2,7 +2,6 @@ package parties
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,20 +12,16 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 )
 
-type createValueInput struct {
-	present bool
-	text    *string
-}
-
 type createValueAdmissionError struct {
 	field      string
 	reasonCode string
 }
 
 // admitCreateValues is the sole Party create default/admission routine for
-// Workbook and Imports. It iterates the generated registry, supplies optional
-// null defaults, and returns one immutable value per field.
-func admitCreateValues(inputs map[string]createValueInput) (map[string]policy.Value, *createValueAdmissionError) {
+// Workbook and Imports. A field present in inputs carries its submitted text,
+// and nil means an explicit null. It iterates the generated registry, supplies
+// optional null defaults, and returns one immutable value per field.
+func admitCreateValues(inputs map[string]*string) (map[string]policy.Value, *createValueAdmissionError) {
 	for fieldKey := range inputs {
 		if _, ok := policy.LookupField(fieldKey); !ok {
 			return nil, &createValueAdmissionError{field: fieldKey, reasonCode: "unsupported_field_key"}
@@ -35,14 +30,11 @@ func admitCreateValues(inputs map[string]createValueInput) (map[string]policy.Va
 	values := make(map[string]policy.Value, len(policy.FieldKeys()))
 	for _, fieldKey := range policy.FieldKeys() {
 		field, _ := policy.LookupField(fieldKey)
-		input, present := inputs[fieldKey]
-		if !present || !input.present {
-			if field.Required {
-				return nil, &createValueAdmissionError{field: fieldKey, reasonCode: "missing_required_field"}
-			}
-			input = createValueInput{present: true}
+		text, present := inputs[fieldKey]
+		if !present && field.Required {
+			return nil, &createValueAdmissionError{field: fieldKey, reasonCode: "missing_required_field"}
 		}
-		value, admissionErr := policy.Admit(fieldKey, input.text)
+		value, admissionErr := policy.Admit(fieldKey, text)
 		if admissionErr != nil {
 			return nil, &createValueAdmissionError{field: fieldKey, reasonCode: admissionErr.ReasonCode}
 		}
@@ -51,13 +43,9 @@ func admitCreateValues(inputs map[string]createValueInput) (map[string]policy.Va
 	return values, nil
 }
 
-type partyRecordInserter interface {
-	InsertTx(context.Context, pgx.Tx, records.InsertParams) (uuid.UUID, error)
-}
-
 type createOrReuseResult struct {
-	recordID uuid.UUID
-	created  bool
+	recordID  uuid.UUID
+	operation partyOperation
 }
 
 // createOrReusePartyTx is the sole caller-transaction Party create body.
@@ -65,19 +53,18 @@ type createOrReuseResult struct {
 func createOrReusePartyTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordsStore partyRecordInserter,
+	recordsStore RecordInserter,
 	incidentID uuid.UUID,
 	actorUserID uuid.UUID,
 	values map[string]policy.Value,
 	now time.Time,
 ) (createOrReuseResult, error) {
-	params := partysource.CreateParams{Values: values}
-	recordID, found, err := partysource.FindReusablePartyTx(ctx, tx, incidentID, params)
+	recordID, found, err := partysource.FindReusablePartyTx(ctx, tx, incidentID, values)
 	if err != nil {
 		return createOrReuseResult{}, err
 	}
 	if found {
-		return createOrReuseResult{recordID: recordID}, nil
+		return createOrReuseResult{recordID: recordID, operation: partyOperationReuse}, nil
 	}
 	recordID, err = recordsStore.InsertTx(ctx, tx, records.InsertParams{
 		IncidentID:      incidentID,
@@ -91,11 +78,8 @@ func createOrReusePartyTx(
 	if err != nil {
 		return createOrReuseResult{}, err
 	}
-	if err := partysource.InsertPartyTx(ctx, tx, recordID, incidentID, params); err != nil {
+	if err := partysource.InsertPartyTx(ctx, tx, recordID, incidentID, values); err != nil {
 		return createOrReuseResult{}, err
 	}
-	if recordID == uuid.Nil {
-		return createOrReuseResult{}, fmt.Errorf("parties create: record inserter returned an empty id")
-	}
-	return createOrReuseResult{recordID: recordID, created: true}, nil
+	return createOrReuseResult{recordID: recordID, operation: partyOperationCreate}, nil
 }

@@ -3,6 +3,7 @@ package rollback
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,41 +15,10 @@ import (
 
 type Provider struct{}
 
-var _ rollbackcontract.RowSourceProvider = Provider{}
-var _ rollbackcontract.IdentifierClaimRestoreProvider = Provider{}
-
-func NewProvider() Provider { return Provider{} }
-
-func (Provider) ValidateRollbackValue(value map[string]any) error {
-	source, ok := partySourceForRollbackValue(value)
-	if !ok {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	_, err := admitRollbackSourceValues(source)
-	return err
-}
-
-func (Provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	source, ok := partySourceForRollbackValue(request.RetainedValue)
-	if !ok {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	if err := (Provider{}).ValidateRollbackValue(request.RetainedValue); err != nil {
-		return err
-	}
-	admitted, err := admitRollbackSourceValues(source)
-	if err != nil {
-		return err
-	}
-	values := make([]any, 0, 16)
-	for _, fieldKey := range []string{
-		"party.display_name", "party.party_kind", "party.organization_name", "party.role_title",
-		"party.primary_email", "party.timezone_name", "party.external_ref", "party.notes",
-	} {
-		value, present := admitted[fieldKey]
-		values = append(values, present, rollbackDBValue(value))
-	}
-	_, err = tx.Exec(ctx, `
+// restorePartySQL writes each retained field that is present and keeps each
+// absent one, in registry order: field i binds its presence flag to $(2i+2)
+// and its value to $(2i+3). TestRestoreStatementFollowsRegistry pins it.
+const restorePartySQL = `
 UPDATE parties
    SET display_name = CASE WHEN $2 THEN $3::text ELSE display_name END,
        party_kind = CASE WHEN $4 THEN $5::text ELSE party_kind END,
@@ -58,9 +28,34 @@ UPDATE parties
        timezone_name = CASE WHEN $12 THEN $13::text ELSE timezone_name END,
        external_ref = CASE WHEN $14 THEN $15::text ELSE external_ref END,
        notes = CASE WHEN $16 THEN $17::text ELSE notes END
- WHERE record_id = $1
-`, append([]any{request.RecordID}, values...)...)
+ WHERE record_id = $1`
+
+var _ rollbackcontract.RowSourceProvider = Provider{}
+var _ rollbackcontract.IdentifierClaimRestoreProvider = Provider{}
+
+func NewProvider() Provider { return Provider{} }
+
+func (Provider) ValidateRollbackValue(value map[string]any) error {
+	_, err := admitRollbackValue(value)
 	return err
+}
+
+func (Provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
+	admitted, err := admitRollbackValue(request.RetainedValue)
+	if err != nil {
+		return err
+	}
+	fields := policy.Fields()
+	args := make([]any, 0, 1+2*len(fields))
+	args = append(args, request.RecordID)
+	for _, field := range fields {
+		value, present := admitted[field.FieldKey]
+		args = append(args, present, rollbackDBValue(value))
+	}
+	if _, err := tx.Exec(ctx, restorePartySQL, args...); err != nil {
+		return fmt.Errorf("restore Party source row: %w", err)
+	}
+	return nil
 }
 
 func (Provider) PrepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.IdentifierClaimRestoreRequest) error {
@@ -136,6 +131,16 @@ func partyRollbackValuesTx(
 	return current, nil
 }
 
+// admitRollbackValue admits the retained Party source once. Absent fields stay
+// absent; present fields must already be in canonical stored form.
+func admitRollbackValue(value map[string]any) (map[string]policy.Value, error) {
+	source, ok := partySourceForRollbackValue(value)
+	if !ok {
+		return nil, rollbackcontract.ErrTargetNotReversible
+	}
+	return admitRollbackSourceValues(source)
+}
+
 func partySourceForRollbackValue(value map[string]any) (map[string]any, bool) {
 	if source, ok := objectMap(value, "source"); ok {
 		return source, len(source) > 0
@@ -154,8 +159,8 @@ func objectMap(value map[string]any, key string) (map[string]any, bool) {
 
 func admitRollbackSourceValues(source map[string]any) (map[string]policy.Value, error) {
 	admitted := make(map[string]policy.Value)
-	for _, fieldKey := range policy.FieldKeys() {
-		field, _ := policy.LookupField(fieldKey)
+	for _, field := range policy.Fields() {
+		fieldKey := field.FieldKey
 		raw, present := source[field.SourceColumn]
 		if !present {
 			continue
@@ -168,18 +173,13 @@ func admitRollbackSourceValues(source map[string]any) (map[string]policy.Value, 
 			}
 			text = &value
 		}
-		value, admissionErr := policy.AdmitStored(fieldKey, text)
-		if admissionErr != nil || !canonicalStoredValue(value, text) {
+		value, exact := policy.AdmitStoredExact(fieldKey, text)
+		if !exact {
 			return nil, rollbackcontract.ErrTargetNotReversible
 		}
 		admitted[fieldKey] = value
 	}
 	return admitted, nil
-}
-
-func canonicalStoredValue(value policy.Value, raw *string) bool {
-	stored, present := value.StoredValue()
-	return (raw != nil) == present && (!present || stored == *raw)
 }
 
 func rollbackDBValue(value policy.Value) any {

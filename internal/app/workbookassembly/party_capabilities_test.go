@@ -55,7 +55,7 @@ func TestPartyIdempotencyAdapterPreservesSemanticResultsAndReplayOrder_Integrati
 		}
 		defer func() { _ = tx.Rollback(ctx) }()
 		patchResult := parties.NewStoredPatchResult(storedRow(parties.MutationUpdated, 2))
-		if err := adapter.PutTx(ctx, tx, createKey("txn-parties-operation-mismatch"), []byte("hash"), patchResult); !errors.Is(err, parties.ErrStoredMutationKindMismatch) {
+		if err := adapter.PutTx(ctx, tx, createKey("txn-parties-operation-mismatch"), []byte("hash"), patchResult); !errors.Is(err, parties.ErrInvalidStoredReceipt) {
 			t.Fatalf("operation mismatch error = %v", err)
 		}
 	})
@@ -126,7 +126,7 @@ func TestPartyIdempotencyAdapterPreservesSemanticResultsAndReplayOrder_Integrati
 			{"patch receipt with a created status", patchKey(workbookPatchOperation, "txn-parties-patch-201"), 201, partyReceiptBody(recordID, 2)},
 		} {
 			seedPartyReceipt(t, db, receipt.key, []byte("hash"), receipt.status, []byte(receipt.body))
-			if _, found, err := adapter.Get(ctx, receipt.key, []byte("hash")); !errors.Is(err, parties.ErrStoredMutationKindMismatch) || found {
+			if _, found, err := adapter.Get(ctx, receipt.key, []byte("hash")); !errors.Is(err, parties.ErrInvalidStoredReceipt) || found {
 				t.Fatalf("%s: lookup = found %t, err %v", receipt.name, found, err)
 			}
 		}

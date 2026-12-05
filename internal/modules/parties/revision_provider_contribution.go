@@ -6,6 +6,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
+// partySnapshotSchemaID versions the retained Party source snapshot.
+const partySnapshotSchemaID = "cartulary.revisions.snapshot.party.v2"
+
+// NewRevisionContribution registers the Party history projector, snapshot
+// schema, row rollback and delete/restore source with Revisions.
 func NewRevisionContribution() revisions.ProviderContribution {
 	return revisions.ProviderContribution{
 		SourceOwnerModule: revisions.SourceOwnerParties,
@@ -13,7 +18,7 @@ func NewRevisionContribution() revisions.ProviderContribution {
 			SourceOwnerModule:      revisions.SourceOwnerParties,
 			RecordType:             "party",
 			HistoryProjector:       projectRecordHistory,
-			SnapshotSchemaID:       "cartulary.revisions.snapshot.party.v2",
+			SnapshotSchemaID:       partySnapshotSchemaID,
 			ValidateSnapshotSource: deleterestore.ValidateSnapshotSource,
 			DeleteRestoreSource:    deleterestore.NewSource(),
 			RowRollbackProvider:    partyrollback.NewProvider(),

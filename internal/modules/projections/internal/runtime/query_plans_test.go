@@ -45,10 +45,11 @@ func TestPrivateCompiledPlansExactlyMatchSemanticIntentsAndViewSchemas(t *testin
 	if err != nil {
 		t.Fatalf("Evidence semantic intent: %v", err)
 	}
-	partyIntent, err := partyprojection.SurfaceIntent()
+	partyContribution, err := partyprojection.NewContribution(catalogPartySource{})
 	if err != nil {
-		t.Fatalf("Party semantic intent: %v", err)
+		t.Fatalf("construct Party projection contribution: %v", err)
 	}
+	partyIntents := partyContribution.ProjectionContribution().SurfaceIntents()
 	artifactContribution, err := artifactprojection.NewContribution(artifactProjectionIntentSourceStub{})
 	if err != nil {
 		t.Fatalf("construct Artifact projection contribution: %v", err)
@@ -75,8 +76,8 @@ func TestPrivateCompiledPlansExactlyMatchSemanticIntentsAndViewSchemas(t *testin
 	intents := []providercontract.SurfaceIntent{
 		timelineprojection.SurfaceIntent(),
 		evidenceIntent,
-		partyIntent,
 	}
+	intents = append(intents, partyIntents...)
 	intents = append(intents, assessmentIntents...)
 	intents = append(intents, artifactIntents...)
 	intents = append(intents, indicatorIntents...)

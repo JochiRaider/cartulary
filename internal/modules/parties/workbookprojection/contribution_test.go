@@ -26,17 +26,17 @@ func (*partyProjectionSourceStub) ListProjectionInputsTx(context.Context, pgx.Tx
 }
 
 func TestPartyProjectionContractOwnsSemanticSurface(t *testing.T) {
-	descriptor := Descriptor()
-	if descriptor.ProviderID != "party" ||
-		descriptor.SourceOwnerModule != "parties" ||
-		descriptor.ProjectionStorageOwnerModule != "projections" ||
-		len(descriptor.ViewSchemaIDs) != 1 ||
-		descriptor.ViewSchemaIDs[0] != partyViewSchemaID ||
-		len(descriptor.FacadePackages) != 1 ||
-		descriptor.FacadePackages[0] != "internal/modules/parties/workbookprojection" {
-		t.Fatalf("unexpected Party descriptor: %#v", descriptor)
+	provider := descriptor()
+	if provider.ProviderID != "party" ||
+		provider.SourceOwnerModule != "parties" ||
+		provider.ProjectionStorageOwnerModule != "projections" ||
+		len(provider.ViewSchemaIDs) != 1 ||
+		provider.ViewSchemaIDs[0] != partyViewSchemaID ||
+		len(provider.FacadePackages) != 1 ||
+		provider.FacadePackages[0] != "internal/modules/parties/workbookprojection" {
+		t.Fatalf("unexpected Party descriptor: %#v", provider)
 	}
-	intent, err := SurfaceIntent()
+	intent, err := surfaceIntent(partyViewSchemaID)
 	if err != nil {
 		t.Fatalf("Party semantic intent: %v", err)
 	}

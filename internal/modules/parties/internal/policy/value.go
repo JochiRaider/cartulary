@@ -51,6 +51,33 @@ func LookupField(fieldKey string) (partypolicy.Field, bool) {
 	return partypolicy.LookupField(fieldKey)
 }
 
+// Fields returns the generated registry's fields in registry order. It is the
+// only list of Party fields, source columns, requiredness and enum values:
+// every Go-side field list derives from it, and each SQL statement that names
+// Party columns is pinned to it by a drift test.
+func Fields() []partypolicy.Field {
+	keys := partypolicy.FieldKeys()
+	fields := make([]partypolicy.Field, 0, len(keys))
+	for _, fieldKey := range keys {
+		field, ok := partypolicy.LookupField(fieldKey)
+		if !ok {
+			panic("parties policy: generated registry omits field " + fieldKey)
+		}
+		fields = append(fields, field)
+	}
+	return fields
+}
+
+// SourceColumns returns each registry field's parties column in registry order.
+func SourceColumns() []string {
+	fields := Fields()
+	columns := make([]string, 0, len(fields))
+	for _, field := range fields {
+		columns = append(columns, field.SourceColumn)
+	}
+	return columns
+}
+
 // ClaimField binds one registry field to its exact-match claim role. The role
 // is the database claim key kind of REQ-02-271.
 type ClaimField struct {
@@ -127,22 +154,29 @@ func AdmitStored(fieldKey string, stored *string) (Value, *Error) {
 	return Admit(fieldKey, stored)
 }
 
-// IsStoredExact rejects representations that admission would change, including
-// an optional empty string that would become null. It never rewrites history.
-func IsStoredExact(fieldKey string, raw *string) bool {
+// AdmitStoredExact admits a stored or portable representation only when
+// admission would not change it, including an optional empty string that
+// would become null. It never rewrites history.
+func AdmitStoredExact(fieldKey string, raw *string) (Value, bool) {
 	admitted, err := AdmitStored(fieldKey, raw)
 	if err != nil {
-		return false
+		return Value{}, false
 	}
 	stored, present := admitted.StoredValue()
 	if raw == nil {
-		return !present
+		return admitted, !present
 	}
-	return present && stored == *raw
+	return admitted, present && stored == *raw
+}
+
+// IsStoredExact reports whether AdmitStoredExact accepts raw.
+func IsStoredExact(fieldKey string, raw *string) bool {
+	_, exact := AdmitStoredExact(fieldKey, raw)
+	return exact
 }
 
 func normalize(field partypolicy.Field, raw string) (string, string) {
-	if field.FieldKey == "party.party_kind" {
+	if len(field.EnumValues) > 0 {
 		if slices.Contains(field.EnumValues, raw) {
 			return raw, ""
 		}

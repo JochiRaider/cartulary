@@ -39,9 +39,9 @@ func FindReusablePartyTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	incidentID uuid.UUID,
-	params CreateParams,
+	values map[string]policy.Value,
 ) (uuid.UUID, bool, error) {
-	tuples := activeKeyTuples(params.Values)
+	tuples := activeKeyTuples(values)
 	if err := lockActiveKeyTuplesTx(ctx, tx, incidentID, tuples); err != nil {
 		return uuid.UUID{}, false, err
 	}
@@ -173,7 +173,7 @@ func ReleaseActiveKeyClaimsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.U
 func RefreshActiveKeyClaimsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
 	for _, recordID := range sortedRecordIDs(recordIDs) {
 		if _, err := tx.Exec(ctx, `SELECT public.parties_refresh_active_key_claims_v1($1)`, recordID); err != nil {
-			return adaptActiveKeyClaimError(err, allClaimFieldKeys())
+			return fmt.Errorf("refresh Party active-key claims: %w", adaptActiveKeyClaimError(err, allClaimFieldKeys()))
 		}
 	}
 	return nil

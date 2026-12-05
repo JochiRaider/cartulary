@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -10,37 +11,53 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 )
 
-type CreateParams struct {
-	Values map[string]policy.Value
-}
-
 type PatchChange struct {
 	FieldKey string
 	Value    policy.Value
 }
+
+// The statements below name the Party source columns in registry order, and
+// sourceArgs binds them in that order. TestSourceStatementsFollowRegistry
+// pins each column list to policy.SourceColumns.
+const (
+	insertPartySQL = `
+INSERT INTO parties (
+    record_id, incident_id,
+    display_name, party_kind, organization_name, role_title,
+    primary_email, timezone_name, external_ref, notes
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+
+	selectPartyForUpdateSQL = `
+SELECT incident_id,
+       display_name, party_kind, organization_name, role_title,
+       primary_email, timezone_name, external_ref, notes
+  FROM parties
+ WHERE record_id = $1
+ FOR UPDATE`
+
+	updatePartySQL = `
+UPDATE parties
+   SET display_name = $3,
+       party_kind = $4,
+       organization_name = $5,
+       role_title = $6,
+       primary_email = $7,
+       timezone_name = $8,
+       external_ref = $9,
+       notes = $10
+ WHERE incident_id = $1
+   AND record_id = $2`
+)
 
 func InsertPartyTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	recordID uuid.UUID,
 	incidentID uuid.UUID,
-	params CreateParams,
+	values map[string]policy.Value,
 ) error {
-	_, err := tx.Exec(ctx, `
-INSERT INTO parties (
-    record_id, incident_id, display_name, party_kind, organization_name, role_title,
-    primary_email, timezone_name, external_ref, notes
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-`, recordID, incidentID,
-		textValue(params.Values, "party.display_name"),
-		textValue(params.Values, "party.party_kind"),
-		nullableTextValue(params.Values, "party.organization_name"),
-		nullableTextValue(params.Values, "party.role_title"),
-		nullableTextValue(params.Values, "party.primary_email"),
-		nullableTextValue(params.Values, "party.timezone_name"),
-		nullableTextValue(params.Values, "party.external_ref"),
-		nullableTextValue(params.Values, "party.notes"))
-	err = adaptActiveKeyClaimError(err, claimFieldKeys(params.Values))
+	_, err := tx.Exec(ctx, insertPartySQL, append([]any{recordID, incidentID}, sourceArgs(values)...)...)
+	err = adaptActiveKeyClaimError(err, claimFieldKeys(values))
 	if err != nil {
 		return fmt.Errorf("insert party: %w", err)
 	}
@@ -56,36 +73,23 @@ func LoadPartyValuesForUpdateTx(
 	recordID uuid.UUID,
 ) (uuid.UUID, map[string]policy.Value, error) {
 	var incidentID uuid.UUID
-	var displayName, partyKind, organizationName, roleTitle, primaryEmail, timezoneName, externalRef, notes *string
-	if err := tx.QueryRow(ctx, `
-SELECT incident_id, display_name, party_kind, organization_name, role_title,
-       primary_email, timezone_name, external_ref, notes
-  FROM parties
- WHERE record_id = $1
- FOR UPDATE
-`, recordID).Scan(
-		&incidentID, &displayName, &partyKind, &organizationName, &roleTitle,
-		&primaryEmail, &timezoneName, &externalRef, &notes,
-	); err != nil {
+	fields := policy.Fields()
+	raw := make([]*string, len(fields))
+	targets := make([]any, 0, len(fields)+1)
+	targets = append(targets, &incidentID)
+	for index := range raw {
+		targets = append(targets, &raw[index])
+	}
+	if err := tx.QueryRow(ctx, selectPartyForUpdateSQL, recordID).Scan(targets...); err != nil {
 		return uuid.Nil, nil, fmt.Errorf("load Party source row: %w", err)
 	}
-	raw := map[string]*string{
-		"party.display_name":      displayName,
-		"party.party_kind":        partyKind,
-		"party.organization_name": organizationName,
-		"party.role_title":        roleTitle,
-		"party.primary_email":     primaryEmail,
-		"party.timezone_name":     timezoneName,
-		"party.external_ref":      externalRef,
-		"party.notes":             notes,
-	}
-	values := make(map[string]policy.Value, len(raw))
-	for _, fieldKey := range policy.FieldKeys() {
-		value, admissionErr := policy.AdmitStored(fieldKey, raw[fieldKey])
+	values := make(map[string]policy.Value, len(fields))
+	for index, field := range fields {
+		value, admissionErr := policy.AdmitStored(field.FieldKey, raw[index])
 		if admissionErr != nil {
-			return uuid.Nil, nil, fmt.Errorf("validate stored Party field %s: %w", fieldKey, admissionErr)
+			return uuid.Nil, nil, fmt.Errorf("validate stored Party field %s: %w", field.FieldKey, admissionErr)
 		}
-		values[fieldKey] = value
+		values[field.FieldKey] = value
 	}
 	return incidentID, values, nil
 }
@@ -95,68 +99,50 @@ SELECT incident_id, display_name, party_kind, organization_name, role_title,
 // Party update when an effective value changes. Effectiveness is decided per
 // field by the registry equality value (REQ-01-668): an equality-equivalent
 // change keeps the current stored spelling even when another field changes.
+// It returns the sorted keys of the fields whose value changed, and is the
+// only authority for them; no keys means the patch changed nothing.
 func ApplyPatchTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	incidentID uuid.UUID,
 	recordID uuid.UUID,
 	changes []PatchChange,
-) (bool, error) {
+) ([]string, error) {
 	loadedIncidentID, current, err := LoadPartyValuesForUpdateTx(ctx, tx, recordID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if loadedIncidentID != incidentID {
-		return false, fmt.Errorf("parties source: Party incident does not match record envelope")
+		return nil, fmt.Errorf("parties source: Party incident does not match record envelope")
 	}
 	proposed := cloneValues(current)
-	effective := false
+	var changed []string
 	for _, change := range changes {
 		if _, ok := policy.LookupField(change.FieldKey); !ok || change.Value.FieldKey() != change.FieldKey {
-			return false, fmt.Errorf("parties source: unsupported field key %q", change.FieldKey)
+			return nil, fmt.Errorf("parties source: unsupported field key %q", change.FieldKey)
 		}
 		if sameOptionalString(current[change.FieldKey].EqualityValue, change.Value.EqualityValue) {
 			continue
 		}
 		proposed[change.FieldKey] = change.Value
-		effective = true
+		changed = append(changed, change.FieldKey)
 	}
-	if !effective {
-		return false, nil
+	if len(changed) == 0 {
+		return nil, nil
 	}
 	if err := validateActiveKeyTransitionTx(ctx, tx, incidentID, recordID, current, proposed); err != nil {
-		return false, err
+		return nil, err
 	}
-	tag, err := tx.Exec(ctx, `
-UPDATE parties
-   SET display_name = $3,
-       party_kind = $4,
-       organization_name = $5,
-       role_title = $6,
-       primary_email = $7,
-       timezone_name = $8,
-       external_ref = $9,
-       notes = $10
- WHERE incident_id = $1
-   AND record_id = $2
-`, incidentID, recordID,
-		textValue(proposed, "party.display_name"),
-		textValue(proposed, "party.party_kind"),
-		nullableTextValue(proposed, "party.organization_name"),
-		nullableTextValue(proposed, "party.role_title"),
-		nullableTextValue(proposed, "party.primary_email"),
-		nullableTextValue(proposed, "party.timezone_name"),
-		nullableTextValue(proposed, "party.external_ref"),
-		nullableTextValue(proposed, "party.notes"),
-	)
+	tag, err := tx.Exec(ctx, updatePartySQL, append([]any{incidentID, recordID}, sourceArgs(proposed)...)...)
 	err = adaptActiveKeyClaimError(err, claimFieldKeys(proposed))
 	if err != nil {
-		return false, fmt.Errorf("apply Party patch: %w", err)
+		return nil, fmt.Errorf("apply Party patch: %w", err)
 	}
 	if tag.RowsAffected() != 1 {
-		return false, fmt.Errorf("apply Party patch: source row disappeared")
+		return nil, fmt.Errorf("apply Party patch: source row disappeared")
 	}
-	return true, nil
+	slices.Sort(changed)
+	return slices.Compact(changed), nil
 }
 
 func sameOptionalString(left func() (string, bool), right func() (string, bool)) bool {
@@ -173,20 +159,17 @@ func cloneValues(values map[string]policy.Value) map[string]policy.Value {
 	return cloned
 }
 
-func textValue(values map[string]policy.Value, field string) string {
-	if value, ok := values[field]; ok {
-		if stored, present := value.StoredValue(); present {
-			return stored
+// sourceArgs returns one stored value per registry field, in registry order.
+// An absent or null value binds SQL NULL.
+func sourceArgs(values map[string]policy.Value) []any {
+	fields := policy.Fields()
+	args := make([]any, 0, len(fields))
+	for _, field := range fields {
+		var arg any
+		if stored, present := values[field.FieldKey].StoredValue(); present {
+			arg = stored
 		}
+		args = append(args, arg)
 	}
-	return ""
-}
-
-func nullableTextValue(values map[string]policy.Value, field string) any {
-	if value, ok := values[field]; ok {
-		if stored, present := value.StoredValue(); present {
-			return stored
-		}
-	}
-	return nil
+	return args
 }

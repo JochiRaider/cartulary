@@ -51,7 +51,7 @@ func (partyTestAttributionResolver) ResolveImportedSourceActorsTx(context.Contex
 	return map[string]string{}, nil
 }
 
-func TestPartyExactMatchReuseAndRawTextPreservation_Unit(t *testing.T) {
+func TestPartyExactMatchReuseAndRawTextPreservation_Integration(t *testing.T) {
 	harness := storesupport.StartStore(t, "workbook_interaction-u-9-05-parties")
 	evidenceOwner := workbooksupport.NewEvidenceMutationOwner(harness.DB, conflicttest.NewCodec("workbook"))
 	partyOwner := workbooksupport.NewPartyOwner(harness.DB, conflicttest.NewCodec("workbook"))
@@ -208,7 +208,7 @@ SELECT count(*) FROM route_idempotency
 		Now:       time.Date(2026, 5, 18, 12, 3, 20, 0, time.UTC),
 	})
 	var keyClaimed *parties.PartyMatchConflictError
-	if !errors.As(err, &keyClaimed) || keyClaimed.ReasonCode != parties.PartyMatchExactKeyClaimed || strings.Join(keyClaimed.ConflictingFieldKeys, ",") != "party.external_ref" {
+	if !errors.As(err, &keyClaimed) || keyClaimed.ReasonCode != "exact_match_key_claimed" || strings.Join(keyClaimed.ConflictingFieldKeys, ",") != "party.external_ref" {
 		t.Fatalf("expected value-free external_ref claim conflict, got %v", err)
 	}
 	requirePartyCount(t, harness, incident.ID, "p.record_id = '"+caseVariantExternalRef.RecordID.String()+"' AND external_ref = 'ext-42'", 1)
@@ -321,7 +321,7 @@ SELECT count(*) FROM route_idempotency
 		},
 	}, "req-workbook_interaction-u-9-05-party-cross-key", time.Date(2026, 5, 18, 12, 3, 59, 0, time.UTC))
 	var matchConflict *parties.PartyMatchConflictError
-	if !errors.As(err, &matchConflict) || matchConflict.ReasonCode != parties.PartyMatchCrossKeyExactMatch {
+	if !errors.As(err, &matchConflict) || matchConflict.ReasonCode != "cross_key_exact_match" {
 		t.Fatalf("expected cross-key exact-match conflict, got %v", err)
 	}
 	if got := strings.Join(matchConflict.ConflictingFieldKeys, ","); got != "party.external_ref,party.primary_email" {

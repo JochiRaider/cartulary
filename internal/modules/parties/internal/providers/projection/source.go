@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
 )
@@ -74,43 +73,22 @@ func (*Source) ListProjectionInputsTx(
 	return page, nil
 }
 
+// scanProjectionInput scans partyProjectionSourceSQL. The Party values scan in
+// registry order straight into the typed input; SQL NULL becomes nil.
+// TestProjectionSourceFollowsRegistry pins the column list and this target
+// order to the registry.
 func scanProjectionInput(scanner interface{ Scan(...any) error }) (partyprojection.ProjectionInput, error) {
-	var (
-		input            partyprojection.ProjectionInput
-		displayName      pgtype.Text
-		partyKind        pgtype.Text
-		organizationName pgtype.Text
-		roleTitle        pgtype.Text
-		primaryEmail     pgtype.Text
-		timezoneName     pgtype.Text
-		externalRef      pgtype.Text
-		notes            pgtype.Text
-	)
+	var input partyprojection.ProjectionInput
 	if err := scanner.Scan(
-		&input.RecordID, &input.IncidentID, &input.RowVersion, &displayName,
-		&partyKind, &organizationName, &roleTitle, &primaryEmail,
-		&timezoneName, &externalRef, &notes, &input.UpdatedAt,
+		&input.RecordID, &input.IncidentID, &input.RowVersion,
+		&input.DisplayName, &input.PartyKind, &input.OrganizationName, &input.RoleTitle,
+		&input.PrimaryEmail, &input.TimezoneName, &input.ExternalRef, &input.Notes,
+		&input.UpdatedAt,
 	); err != nil {
 		return partyprojection.ProjectionInput{}, err
 	}
-	input.DisplayName = partyTextPointer(displayName)
-	input.PartyKind = partyTextPointer(partyKind)
-	input.OrganizationName = partyTextPointer(organizationName)
-	input.RoleTitle = partyTextPointer(roleTitle)
-	input.PrimaryEmail = partyTextPointer(primaryEmail)
-	input.TimezoneName = partyTextPointer(timezoneName)
-	input.ExternalRef = partyTextPointer(externalRef)
-	input.Notes = partyTextPointer(notes)
 	input.UpdatedAt = input.UpdatedAt.UTC()
 	return input, nil
-}
-
-func partyTextPointer(value pgtype.Text) *string {
-	if !value.Valid {
-		return nil
-	}
-	result := value.String
-	return &result
 }
 
 const partyProjectionSourceSQL = `

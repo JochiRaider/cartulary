@@ -4,21 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	partysource "github.com/JochiRaider/cartulary/internal/modules/parties/internal/source"
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
+	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
+// MutationFacade runs Workbook Party mutations. Each call writes and records
+// one mutation in its own transaction, or replays the committed receipt of a
+// repeated client transaction.
 type MutationFacade struct {
 	pool              dbport.DB
 	idempotency       IdempotencyCapability
@@ -30,9 +31,10 @@ type MutationFacade struct {
 	conflictFields    conflicttokens.FieldResolver
 	conflictSnapshots conflicttokens.RevisionSnapshotProjector
 	keepSaved         KeepSavedCapability
-	publications      collaboration.RecordChangedAppender
+	recorder          mutationRecorder
 }
 
+// CreateCommand is one admitted Workbook Party create in an incident.
 type CreateCommand struct {
 	ActorUserID uuid.UUID
 	IncidentID  uuid.UUID
@@ -41,6 +43,7 @@ type CreateCommand struct {
 	Now         time.Time
 }
 
+// PatchCommand is one admitted Workbook Party patch of a record.
 type PatchCommand struct {
 	ActorUserID uuid.UUID
 	RecordID    uuid.UUID
@@ -49,8 +52,11 @@ type PatchCommand struct {
 	Now         time.Time
 }
 
+// MutationOutcome says what a mutation did.
 type MutationOutcome string
 
+// The mutation outcomes. A replay returns the committed result of an earlier
+// request with MutationReplayed.
 const (
 	MutationCreated   MutationOutcome = "created"
 	MutationReused    MutationOutcome = "reused"
@@ -59,6 +65,9 @@ const (
 	MutationReplayed  MutationOutcome = "replayed"
 )
 
+// MutationResult is the state a mutation committed or replayed. ChangeSetID is
+// nil for keep_saved. ChangedFieldKeys lists the changed view cells; it is
+// empty for a reuse, keep_saved or a replay.
 type MutationResult struct {
 	Outcome          MutationOutcome
 	Row              map[string]any
@@ -69,29 +78,41 @@ type MutationResult struct {
 	ChangedFieldKeys []string
 }
 
+// RowVersionConflictError reports a patch whose base row version cannot be
+// compared with the current one: a base ahead of the current version, or a
+// revision window Revisions cannot supply.
 type RowVersionConflictError struct {
 	RecordID          uuid.UUID
 	BaseRowVersion    int64
 	CurrentRowVersion int64
 }
 
+// Error returns a fixed message; the fields carry the detail.
 func (e *RowVersionConflictError) Error() string {
 	return "parties: row version conflict"
 }
 
+// SameFieldConflictError reports a stale patch that changes a field changed
+// since its base row version.
 type SameFieldConflictError struct {
 	Conflict SameFieldConflict
 }
 
+// Error returns a fixed message; Conflict carries the detail.
 func (e *SameFieldConflictError) Error() string {
 	return "parties: same field conflict"
 }
 
+// OptionalConflictValue is a conflict value that may be absent.
 type OptionalConflictValue struct {
 	Present bool
 	Value   any
 }
 
+// SameFieldConflict describes one same-field conflict: the signed token, the
+// field and its resolution class, the base and current row versions, the
+// client, server and base values, who last saved the field and when, and an
+// optional suggested merge.
 type SameFieldConflict struct {
 	ConflictToken           string
 	RecordID                uuid.UUID
@@ -107,6 +128,8 @@ type SameFieldConflict struct {
 	SuggestedMergedValue    OptionalConflictValue
 }
 
+// NewMutationContribution builds the facade. It fails when pool or any
+// dependency is missing.
 func NewMutationContribution(
 	pool dbport.DB,
 	conflictTokens conflicttokens.ConflictTokenCodec,
@@ -133,10 +156,12 @@ func NewMutationContribution(
 		conflictFields:    dependencies.ConflictFields,
 		conflictSnapshots: conflictSnapshots,
 		keepSaved:         dependencies.KeepSaved,
-		publications:      dependencies.Collaboration,
+		recorder:          mutationRecorder{revisions: dependencies.Revisions, publications: dependencies.Collaboration},
 	}, nil
 }
 
+// Create creates a Party in an open incident, or reuses the active Party its
+// claims match.
 func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (MutationResult, error) {
 	request := command.Admission
 	idempotencyKey := IdempotencyKey{
@@ -151,13 +176,13 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	}
 	if found {
 		if existing.Kind() != StoredMutationCreate {
-			return MutationResult{}, ErrStoredMutationKindMismatch
+			return MutationResult{}, ErrInvalidStoredReceipt
 		}
 		stored, ok := existing.RowMutationResult()
 		if !ok || stored.ViewSchemaID != ViewSchemaID ||
 			stored.RecordID == uuid.Nil || stored.ChangeSetID == uuid.Nil || stored.RowVersion < 1 ||
 			(stored.Outcome != MutationCreated && stored.Outcome != MutationReused) {
-			return MutationResult{}, ErrStoredMutationKindMismatch
+			return MutationResult{}, ErrInvalidStoredReceipt
 		}
 		return f.replayedResult(ctx, stored, command.IncidentID)
 	}
@@ -183,101 +208,12 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if !created.created {
-		result, err := f.reuseCreateTx(ctx, tx, command, idempotencyKey, created.recordID, now)
-		if err != nil {
-			return MutationResult{}, err
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return MutationResult{}, fmt.Errorf("commit party reuse transaction: %w", err)
-		}
-		return result, nil
-	}
-	recordID := created.recordID
-	if err := f.projectionRows.RefreshPartyTx(ctx, tx, recordID); err != nil {
+	// Create and reuse report the Party row as it now stands, at its own row
+	// version: 1 for a new Party, the current version for a reused one.
+	if err := f.projectionRows.RefreshPartyTx(ctx, tx, created.recordID); err != nil {
 		return MutationResult{}, err
 	}
-	row, err := f.projectionRows.LoadPartyTx(ctx, tx, recordID)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	changeSetID, err := f.revisions.AppendChangeSetTx(ctx, tx, revisions.AppendChangeSetParams{
-		IncidentID:  command.IncidentID,
-		ActorUserID: command.ActorUserID,
-		Source:      workbookCreateOperation,
-		ClientTxnID: &request.clientTxnID,
-		RequestID:   &command.RequestID,
-		CreatedAt:   now,
-	})
-	if err != nil {
-		return MutationResult{}, err
-	}
-	afterSnapshot, err := f.revisions.CaptureRecordSnapshotTx(ctx, tx, recordID)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	afterVersionID := workbookVersionID(recordID, 1)
-	if err := f.revisions.AppendRecordMutationTx(ctx, tx, revisions.AppendRecordMutationParams{
-		ChangeSetID:    changeSetID,
-		SequenceNo:     1,
-		TargetKind:     "record",
-		RecordID:       recordID,
-		OperationKind:  "create",
-		AfterVersionID: &afterVersionID,
-		AfterSnapshot:  &afterSnapshot,
-	}); err != nil {
-		return MutationResult{}, err
-	}
-	changedFields := changedFieldKeys(nil, row)
-	if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
-		ChangeSetID:   changeSetID,
-		RecordID:      recordID,
-		RowVersion:    1,
-		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: partyRevisionFacts(nil, row, changedFields),
-	}); err != nil {
-		return MutationResult{}, err
-	}
-	if err := f.appendPartyRecordChangedTx(ctx, tx, command.IncidentID, command.ActorUserID, request.clientTxnID, changeSetID, recordID, 1, command.Now, row, changedFields); err != nil {
-		return MutationResult{}, err
-	}
-	if err := f.idempotency.PutTx(ctx, tx, idempotencyKey, request.requestHash[:], NewStoredCreateResult(StoredRowMutationResult{
-		Outcome: MutationCreated, ViewSchemaID: ViewSchemaID,
-		RecordID: recordID, ChangeSetID: changeSetID, RowVersion: 1, Row: row,
-	})); err != nil {
-		return MutationResult{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return MutationResult{}, fmt.Errorf("commit party create transaction: %w", err)
-	}
-	return MutationResult{
-		Outcome:          MutationCreated,
-		Row:              row,
-		IncidentID:       command.IncidentID,
-		RecordID:         recordID,
-		ChangeSetID:      uuidPointer(changeSetID),
-		RowVersion:       1,
-		ChangedFieldKeys: changedFields,
-	}, nil
-}
-
-func (f *MutationFacade) reuseCreateTx(ctx context.Context, tx pgx.Tx, command CreateCommand, idempotencyKey IdempotencyKey, recordID uuid.UUID, now time.Time) (MutationResult, error) {
-	request := command.Admission
-	if err := f.projectionRows.RefreshPartyTx(ctx, tx, recordID); err != nil {
-		return MutationResult{}, err
-	}
-	row, err := f.projectionRows.LoadPartyTx(ctx, tx, recordID)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	changeSetID, err := f.revisions.AppendChangeSetTx(ctx, tx, revisions.AppendChangeSetParams{
-		IncidentID:  command.IncidentID,
-		ActorUserID: command.ActorUserID,
-		Source:      workbookCreateOperation,
-		ClientTxnID: &request.clientTxnID,
-		RequestID:   &command.RequestID,
-		CreatedAt:   now,
-	})
+	row, err := f.projectionRows.LoadPartyTx(ctx, tx, created.recordID)
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -285,39 +221,34 @@ func (f *MutationFacade) reuseCreateTx(ctx context.Context, tx pgx.Tx, command C
 	if err != nil {
 		return MutationResult{}, err
 	}
-	afterSnapshot, err := f.revisions.CaptureRecordSnapshotTx(ctx, tx, recordID)
+	result, err := f.recordWorkbookMutationTx(ctx, tx, workbookRequest{
+		key:         idempotencyKey,
+		requestHash: request.requestHash[:],
+		requestID:   command.RequestID,
+	}, partyMutation{
+		operation:    created.operation,
+		incidentID:   command.IncidentID,
+		actorUserID:  command.ActorUserID,
+		clientTxnID:  request.clientTxnID,
+		recordID:     created.recordID,
+		afterVersion: rowVersion,
+		afterRow:     row,
+		createdAt:    now,
+	})
 	if err != nil {
 		return MutationResult{}, err
 	}
-	afterVersionID := workbookVersionID(recordID, rowVersion)
-	if err := f.revisions.AppendRecordMutationTx(ctx, tx, revisions.AppendRecordMutationParams{
-		ChangeSetID:    changeSetID,
-		SequenceNo:     1,
-		TargetKind:     "record",
-		RecordID:       recordID,
-		OperationKind:  "reuse",
-		AfterVersionID: &afterVersionID,
-		AfterSnapshot:  &afterSnapshot,
-	}); err != nil {
-		return MutationResult{}, err
+	if err := tx.Commit(ctx); err != nil {
+		return MutationResult{}, fmt.Errorf("commit party create transaction: %w", err)
 	}
-	if err := f.idempotency.PutTx(ctx, tx, idempotencyKey, request.requestHash[:], NewStoredCreateResult(StoredRowMutationResult{
-		Outcome: MutationReused, ViewSchemaID: ViewSchemaID,
-		RecordID: recordID, ChangeSetID: changeSetID, RowVersion: rowVersion, Row: row,
-	})); err != nil {
-		return MutationResult{}, err
-	}
-	return MutationResult{
-		Outcome:          MutationReused,
-		Row:              row,
-		IncidentID:       command.IncidentID,
-		RecordID:         recordID,
-		ChangeSetID:      uuidPointer(changeSetID),
-		RowVersion:       rowVersion,
-		ChangedFieldKeys: []string{},
-	}, nil
+	return result, nil
 }
 
+// Patch applies an admitted patch to a Party. A patch based on an older row
+// version applies when no field it changes has changed since, and otherwise
+// fails with SameFieldConflictError. A target that is not a Party returns
+// ErrPartyNotFound, and a patch with no effective change returns a
+// ValidationError.
 func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (MutationResult, error) {
 	request := command.Admission
 	if request.operationID != workbookPatchOperation && request.operationID != workbookConflictResolveOperation {
@@ -336,13 +267,13 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	}
 	if found {
 		if existing.Kind() != StoredMutationPatch {
-			return MutationResult{}, ErrStoredMutationKindMismatch
+			return MutationResult{}, ErrInvalidStoredReceipt
 		}
 		stored, ok := existing.RowMutationResult()
 		if !ok || stored.ViewSchemaID != ViewSchemaID || stored.RecordID != command.RecordID ||
 			stored.ChangeSetID == uuid.Nil || stored.RowVersion < 1 ||
 			stored.Outcome != MutationUpdated {
-			return MutationResult{}, ErrStoredMutationKindMismatch
+			return MutationResult{}, ErrInvalidStoredReceipt
 		}
 		return f.replayedResult(ctx, stored, uuid.Nil)
 	}
@@ -353,12 +284,14 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	meta, err := f.loadPartyRecordMetaForUpdateTx(ctx, tx, command.RecordID)
+	// Records classifies the target under FOR UPDATE (REQ-01-705: missing,
+	// then deleted); type, incident lifecycle and version follow in order.
+	meta, err := f.recordStore.ClassifyTargetTx(ctx, tx, command.RecordID, records.TargetLockUpdate)
 	if err != nil {
 		return MutationResult{}, err
 	}
 	if meta.RecordType != "party" {
-		return MutationResult{}, pgx.ErrNoRows
+		return MutationResult{}, ErrPartyNotFound
 	}
 	if err := f.incidentAccess.RequireOpenTx(ctx, tx, meta.IncidentID); err != nil {
 		return MutationResult{}, err
@@ -414,7 +347,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	if err != nil {
 		return MutationResult{}, err
 	}
-	changed, err := partysource.ApplyPatchTx(
+	changedFields, err := partysource.ApplyPatchTx(
 		ctx,
 		tx,
 		meta.IncidentID,
@@ -424,7 +357,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if !changed {
+	if len(changedFields) == 0 {
 		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: "no_effective_change"}
 	}
 	rowVersion, err := f.recordStore.AdvanceVersionTx(ctx, tx, command.RecordID, command.ActorUserID, command.Now.UTC())
@@ -438,69 +371,78 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	if err != nil {
 		return MutationResult{}, err
 	}
-	afterSnapshot, err := f.revisions.CaptureRecordSnapshotTx(ctx, tx, command.RecordID)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	changeSetID, err := f.revisions.AppendChangeSetTx(ctx, tx, revisions.AppendChangeSetParams{
-		IncidentID:  meta.IncidentID,
-		ActorUserID: command.ActorUserID,
-		Source:      routeKey,
-		ClientTxnID: &request.clientTxnID,
-		RequestID:   &command.RequestID,
-		CreatedAt:   command.Now.UTC(),
+	result, err := f.recordWorkbookMutationTx(ctx, tx, workbookRequest{
+		key:         idempotencyKey,
+		requestHash: request.requestHash[:],
+		requestID:   command.RequestID,
+	}, partyMutation{
+		operation:   partyOperationPatch,
+		incidentID:  meta.IncidentID,
+		actorUserID: command.ActorUserID,
+		clientTxnID: request.clientTxnID,
+		recordID:    command.RecordID,
+		before: &partyMutationBefore{
+			version:  effectiveBeforeVersion,
+			snapshot: beforeSnapshot,
+			row:      beforeRow,
+		},
+		changedFields: changedFields,
+		afterVersion:  rowVersion,
+		afterRow:      afterRow,
+		createdAt:     command.Now.UTC(),
 	})
 	if err != nil {
-		return MutationResult{}, err
-	}
-	beforeVersionID := workbookVersionID(command.RecordID, request.baseRowVersion)
-	if effectiveBeforeVersion != request.baseRowVersion {
-		beforeVersionID = workbookVersionID(command.RecordID, effectiveBeforeVersion)
-	}
-	afterVersionID := workbookVersionID(command.RecordID, rowVersion)
-	if err := f.revisions.AppendRecordMutationTx(ctx, tx, revisions.AppendRecordMutationParams{
-		ChangeSetID:     changeSetID,
-		SequenceNo:      1,
-		TargetKind:      "record",
-		RecordID:        command.RecordID,
-		OperationKind:   "patch",
-		BeforeVersionID: &beforeVersionID,
-		AfterVersionID:  &afterVersionID,
-		BeforeSnapshot:  &beforeSnapshot,
-		AfterSnapshot:   &afterSnapshot,
-	}); err != nil {
-		return MutationResult{}, err
-	}
-	changedFields := changedFieldKeys(beforeRow, afterRow)
-	if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
-		ChangeSetID:    changeSetID,
-		RecordID:       command.RecordID,
-		RowVersion:     rowVersion,
-		BeforeSnapshot: &beforeSnapshot,
-		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  partyRevisionFacts(beforeRow, afterRow, changedFields),
-	}); err != nil {
-		return MutationResult{}, err
-	}
-	if err := f.appendPartyRecordChangedTx(ctx, tx, meta.IncidentID, command.ActorUserID, request.clientTxnID, changeSetID, command.RecordID, rowVersion, command.Now, afterRow, changedFields); err != nil {
-		return MutationResult{}, err
-	}
-	if err := f.idempotency.PutTx(ctx, tx, idempotencyKey, request.requestHash[:], NewStoredPatchResult(StoredRowMutationResult{
-		Outcome: MutationUpdated, ViewSchemaID: ViewSchemaID,
-		RecordID: command.RecordID, ChangeSetID: changeSetID, RowVersion: rowVersion, Row: afterRow,
-	})); err != nil {
 		return MutationResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return MutationResult{}, fmt.Errorf("commit party patch transaction: %w", err)
 	}
+	return result, nil
+}
+
+// workbookRequest identifies the Workbook request a mutation answers. The
+// route key in key is also the change-set source.
+type workbookRequest struct {
+	key         IdempotencyKey
+	requestHash []byte
+	requestID   string
+}
+
+// recordWorkbookMutationTx records one Workbook mutation. It opens the
+// request's change set, whose only member is the mutation, records the
+// mutation through the shared recorder, and stores the request's receipt.
+func (f *MutationFacade) recordWorkbookMutationTx(ctx context.Context, tx pgx.Tx, request workbookRequest, mutation partyMutation) (MutationResult, error) {
+	changeSetID, err := f.revisions.AppendChangeSetTx(ctx, tx, revisions.AppendChangeSetParams{
+		IncidentID:  mutation.incidentID,
+		ActorUserID: mutation.actorUserID,
+		Source:      request.key.RouteKey,
+		ClientTxnID: &mutation.clientTxnID,
+		RequestID:   &request.requestID,
+		CreatedAt:   mutation.createdAt,
+	})
+	if err != nil {
+		return MutationResult{}, err
+	}
+	mutation.changeSetID = changeSetID
+	mutation.sequenceNo = 1
+	changedFields, err := f.recorder.recordTx(ctx, tx, mutation)
+	if err != nil {
+		return MutationResult{}, err
+	}
+	outcome := mutation.operation.outcome()
+	if err := f.idempotency.PutTx(ctx, tx, request.key, request.requestHash, mutation.operation.storedResult(StoredRowMutationResult{
+		Outcome: outcome, ViewSchemaID: ViewSchemaID,
+		RecordID: mutation.recordID, ChangeSetID: changeSetID, RowVersion: mutation.afterVersion, Row: mutation.afterRow,
+	})); err != nil {
+		return MutationResult{}, err
+	}
 	return MutationResult{
-		Outcome:          MutationUpdated,
-		Row:              afterRow,
-		IncidentID:       meta.IncidentID,
-		RecordID:         command.RecordID,
+		Outcome:          outcome,
+		Row:              mutation.afterRow,
+		IncidentID:       mutation.incidentID,
+		RecordID:         mutation.recordID,
 		ChangeSetID:      uuidPointer(changeSetID),
-		RowVersion:       rowVersion,
+		RowVersion:       mutation.afterVersion,
 		ChangedFieldKeys: changedFields,
 	}, nil
 }
@@ -514,7 +456,7 @@ func (f *MutationFacade) replayedResult(ctx context.Context, stored StoredRowMut
 		return MutationResult{}, err
 	}
 	if expectedIncidentID != uuid.Nil && incidentID != expectedIncidentID {
-		return MutationResult{}, ErrStoredMutationKindMismatch
+		return MutationResult{}, ErrInvalidStoredReceipt
 	}
 	return MutationResult{
 		Outcome: MutationReplayed, Row: stored.Row, IncidentID: incidentID,
@@ -532,25 +474,9 @@ func (f *MutationFacade) replayIncident(ctx context.Context, recordID uuid.UUID)
 		return uuid.Nil, fmt.Errorf("parties: load replayed record identity: %w", err)
 	}
 	if envelope.RecordType != "party" || envelope.IncidentID == uuid.Nil {
-		return uuid.Nil, ErrStoredMutationKindMismatch
+		return uuid.Nil, ErrInvalidStoredReceipt
 	}
 	return envelope.IncidentID, nil
-}
-
-func changedFieldKeys(before map[string]any, after map[string]any) []string {
-	afterCells, _ := after["cells"].(map[string]any)
-	beforeCells := map[string]any{}
-	if before != nil {
-		beforeCells, _ = before["cells"].(map[string]any)
-	}
-	keys := make([]string, 0)
-	for fieldKey, afterValue := range afterCells {
-		if beforeValue, ok := beforeCells[fieldKey]; !ok || !reflect.DeepEqual(beforeValue, afterValue) {
-			keys = append(keys, fieldKey)
-		}
-	}
-	slices.Sort(keys)
-	return keys
 }
 
 func rowVersionFromGenericRow(row map[string]any) (int64, error) {
@@ -566,10 +492,6 @@ func rowVersionFromGenericRow(row map[string]any) (int64, error) {
 }
 
 func uuidPointer(value uuid.UUID) *uuid.UUID { return &value }
-
-func workbookVersionID(recordID uuid.UUID, rowVersion int64) string {
-	return fmt.Sprintf("record:%s:%d", recordID.String(), rowVersion)
-}
 
 func sourcePatchChanges(changes []patchChange) []partysource.PatchChange {
 	result := make([]partysource.PatchChange, 0, len(changes))

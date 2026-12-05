@@ -28,6 +28,8 @@ func NewIncidentBundleContribution() sourceport.Port {
 	return partyincidentbundle.NewContribution()
 }
 
+// IncidentBundleSubtypeContribution lists typed Party records for incident
+// portability.
 func IncidentBundleSubtypeContribution() subtypepresence.Contribution {
 	return partyincidentbundle.SubtypeContribution()
 }

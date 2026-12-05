@@ -22,6 +22,8 @@ const (
 	workbookConflictResolveOperation = "workbook.records.conflicts.resolve"
 )
 
+// ConflictClaims are the verified claims of a conflict token: the record, the
+// view and field in conflict, and the row version the conflict was raised at.
 type ConflictClaims struct {
 	RecordID          uuid.UUID
 	ViewSchemaID      string
@@ -39,8 +41,11 @@ type AdmissionError struct {
 	hasLimit       bool
 }
 
+// Error returns a fixed message; Field and ReasonCode carry the detail.
 func (e *AdmissionError) Error() string { return "parties: invalid mutation admission" }
 
+// Limit returns the requested and maximum counts of a failure over a size
+// limit, or false for any other failure.
 func (e *AdmissionError) Limit() (requestedCount int, maxCount int, ok bool) {
 	if e == nil || !e.hasLimit {
 		return 0, 0, false
@@ -57,6 +62,7 @@ type CreateAdmission struct {
 	requestHash [sha256.Size]byte
 }
 
+// ClientTransactionID returns the admitted client transaction ID.
 func (a CreateAdmission) ClientTransactionID() string { return a.clientTxnID }
 
 // PatchAdmission is an immutable field-key-sorted Party patch request.
@@ -68,8 +74,8 @@ type PatchAdmission struct {
 	requestHash    [sha256.Size]byte
 }
 
-func (a PatchAdmission) ClientTransactionID() string   { return a.clientTxnID }
-func (a PatchAdmission) AdmittedBaseRowVersion() int64 { return a.baseRowVersion }
+// ClientTransactionID returns the admitted client transaction ID.
+func (a PatchAdmission) ClientTransactionID() string { return a.clientTxnID }
 
 type patchChange struct {
 	fieldKey string
@@ -87,6 +93,7 @@ type ConflictResolveAdmission struct {
 	requestHash    [sha256.Size]byte
 }
 
+// ClientTransactionID returns the admitted client transaction ID.
 func (a ConflictResolveAdmission) ClientTransactionID() string { return a.clientTxnID }
 
 // AdmitCreateJSON admits the closed Party create surface, calculates all four
@@ -112,7 +119,7 @@ func AdmitCreateJSON(reader io.Reader) (CreateAdmission, *AdmissionError) {
 	} else if json.Unmarshal(value, &admission.clientTxnID) != nil || strings.TrimSpace(admission.clientTxnID) == "" {
 		return CreateAdmission{}, invalidMutationPayload("client_txn_id", "missing_required_field")
 	}
-	inputs := make(map[string]createValueInput, len(raw)-1)
+	inputs := make(map[string]*string, len(raw)-1)
 	for _, fieldKey := range policy.FieldKeys() {
 		rawValue, present := raw[fieldKey]
 		if !present {
@@ -122,7 +129,7 @@ func AdmitCreateJSON(reader io.Reader) (CreateAdmission, *AdmissionError) {
 		if json.Unmarshal(rawValue, &text) != nil {
 			return CreateAdmission{}, invalidMutationPayload(fieldKey, "invalid_value")
 		}
-		inputs[fieldKey] = createValueInput{present: true, text: text}
+		inputs[fieldKey] = text
 	}
 	values, valueErr := admitCreateValues(inputs)
 	if valueErr != nil {
@@ -196,6 +203,10 @@ func AdmitPatchJSON(reader io.Reader) (PatchAdmission, *AdmissionError) {
 	return admission, nil
 }
 
+// AdmitConflictResolveJSON admits the closed conflict-resolution surface for a
+// verified token and its claims, and binds the named owner request hash.
+// keep_saved forbids resolved_value. use_unsaved and merged_value require it
+// and become a patch of the claimed field at the claimed row version.
 func AdmitConflictResolveJSON(
 	reader io.Reader,
 	token string,

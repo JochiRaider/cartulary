@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
+// ConflictCommand is one admitted Workbook conflict resolution.
 type ConflictCommand struct {
 	ActorUserID uuid.UUID
 	Admission   ConflictResolveAdmission
@@ -20,6 +21,11 @@ type ConflictCommand struct {
 	Now         time.Time
 }
 
+// ResolveConflict resolves a same-field conflict. keep_saved keeps the saved
+// value through Revisions and reports MutationKeptSaved, or MutationReplayed
+// for a repeated request. use_unsaved and merged_value run as a Patch at the
+// claimed row version. Claims that do not name a writable Party field return
+// ErrPartyNotFound.
 func (f *MutationFacade) ResolveConflict(
 	ctx context.Context,
 	command ConflictCommand,
@@ -37,9 +43,6 @@ func (f *MutationFacade) ResolveConflict(
 			RequestID:   command.RequestID,
 			Now:         command.Now,
 		})
-	}
-	if f.keepSaved == nil {
-		return MutationResult{}, fmt.Errorf("parties: keep-saved idempotency is not configured")
 	}
 	mechanics := conflictresolution.Command{
 		ActorUserID: command.ActorUserID,
@@ -90,38 +93,23 @@ func (f *MutationFacade) ResolveConflict(
 	}, nil
 }
 
-type partyRecordMeta struct {
-	IncidentID uuid.UUID
-	RecordType string
-	RowVersion int64
-}
-
-// loadPartyRecordMetaForUpdateTx classifies the addressed record through
-// Records (REQ-01-705: missing, then deleted) under FOR UPDATE. Callers apply
-// the type, incident-lifecycle and version steps in that order.
-func (f *MutationFacade) loadPartyRecordMetaForUpdateTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (partyRecordMeta, error) {
-	envelope, err := f.recordStore.ClassifyTargetTx(ctx, tx, recordID, records.TargetLockUpdate)
-	if err != nil {
-		return partyRecordMeta{}, err
-	}
-	return partyRecordMeta{IncidentID: envelope.IncidentID, RecordType: envelope.RecordType, RowVersion: envelope.RowVersion}, nil
-}
-
 func (f *MutationFacade) loadConflictTarget(
 	ctx context.Context,
 	tx pgx.Tx,
 	command conflictresolution.Command,
 ) (conflictresolution.Target, error) {
-	meta, err := f.loadPartyRecordMetaForUpdateTx(ctx, tx, command.RecordID)
+	// Records classifies the target under FOR UPDATE (REQ-01-705: missing,
+	// then deleted); type, incident lifecycle and version follow in order.
+	meta, err := f.recordStore.ClassifyTargetTx(ctx, tx, command.RecordID, records.TargetLockUpdate)
 	if err != nil {
 		return conflictresolution.Target{}, err
 	}
 	if meta.RecordType != "party" || command.Claims.ViewSchemaID != ViewSchemaID {
-		return conflictresolution.Target{}, pgx.ErrNoRows
+		return conflictresolution.Target{}, ErrPartyNotFound
 	}
 	field, ok := viewschema.LookupField(command.Claims.ViewSchemaID, command.Claims.FieldKey)
 	if !ok || !field.Writable {
-		return conflictresolution.Target{}, pgx.ErrNoRows
+		return conflictresolution.Target{}, ErrPartyNotFound
 	}
 	if err := f.incidentAccess.RequireOpenTx(ctx, tx, meta.IncidentID); err != nil {
 		return conflictresolution.Target{}, err

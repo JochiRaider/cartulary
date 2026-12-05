@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"hash"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,30 +22,99 @@ import (
 
 const partyIncidentBundlePath = "data/parties.ndjson"
 
-var partyIncidentBundleMembers = []string{
-	"record_id",
-	"incident_id",
-	"display_name",
-	"party_kind",
-	"organization_name",
-	"role_title",
-	"primary_email",
-	"timezone_name",
-	"external_ref",
-	"notes",
+// partyFields is the generated Party registry in registry order. The bundle
+// members, the staged row, each invariant check and the column list of every
+// statement below derive from it. TestPartyPortableStatementsFollowRegistry
+// pins the statements to it, and TestPartyPortableMembersFollowContract pins
+// the members to cartulary.incident_bundle.parties.row.v1.
+var partyFields = policy.Fields()
+
+// partyIncidentBundleMembers are the record identity followed by one member
+// per registry field, named by its source column, in registry order.
+var partyIncidentBundleMembers = append([]string{"record_id", "incident_id"}, policy.SourceColumns()...)
+
+// partyPortableClaims are the claim-bearing registry fields in key-kind order,
+// the order in which the claim inventory query returns one record's claims.
+var partyPortableClaims = partyPortableClaimFields()
+
+type partyPortableClaim struct {
+	position int
+	fieldKey string
+	keyKind  string
 }
 
+func partyPortableClaimFields() []partyPortableClaim {
+	var claims []partyPortableClaim
+	for position, field := range partyFields {
+		if field.ClaimRole != "" {
+			claims = append(claims, partyPortableClaim{position: position, fieldKey: field.FieldKey, keyKind: field.ClaimRole})
+		}
+	}
+	slices.SortFunc(claims, func(left, right partyPortableClaim) int {
+		return strings.Compare(left.keyKind, right.keyKind)
+	})
+	return claims
+}
+
+// The statements name the Party source columns in registry order; the insert
+// and the validation scan bind them by position.
+const (
+	partyPortableExportSQL = `
+SELECT jsonb_build_object(
+           'record_id', record_id,
+           'incident_id', incident_id,
+           'display_name', display_name,
+           'party_kind', party_kind,
+           'organization_name', organization_name,
+           'role_title', role_title,
+           'primary_email', primary_email,
+           'timezone_name', timezone_name,
+           'external_ref', external_ref,
+           'notes', notes
+       )
+  FROM parties
+ WHERE incident_id = $1
+ ORDER BY record_id`
+
+	partyPortableInsertSQL = `
+INSERT INTO parties (
+    record_id, incident_id,
+    display_name, party_kind, organization_name, role_title,
+    primary_email, timezone_name, external_ref, notes
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+
+	// The required-field and enum checks bind each enum field's registry values
+	// as one text array, from $2 in registry order.
+	partyPortableLifecycleSQL = `
+SELECT EXISTS (
+    SELECT 1
+      FROM parties
+     WHERE incident_id = $1
+       AND (
+           display_name IS NULL OR display_name = '' OR
+           party_kind IS NULL OR party_kind = '' OR
+           NOT (party_kind = ANY ($2::text[]))
+       )
+)`
+
+	partyPortableValidationSQL = `
+SELECT party.record_id, party.incident_id,
+       party.display_name, party.party_kind, party.organization_name, party.role_title,
+       party.primary_email, party.timezone_name, party.external_ref, party.notes,
+       record.deleted_at IS NULL
+  FROM parties party
+  JOIN records record ON record.record_id = party.record_id
+ WHERE party.incident_id = $1
+ ORDER BY party.record_id`
+)
+
+// partyPortableRow is one bundle row after shape admission: its identity and
+// one value per registry field, in registry order. It is also the staged
+// prepared-row encoding, which never leaves one import operation.
 type partyPortableRow struct {
-	RecordID         uuid.UUID `json:"id"`
-	IncidentID       uuid.UUID `json:"incident"`
-	DisplayName      string    `json:"name"`
-	PartyKind        string    `json:"kind"`
-	OrganizationName *string   `json:"organization"`
-	RoleTitle        *string   `json:"role"`
-	PrimaryEmail     *string   `json:"email"`
-	TimezoneName     *string   `json:"timezone"`
-	ExternalRef      *string   `json:"external_ref"`
-	Notes            *string   `json:"notes"`
+	RecordID   uuid.UUID `json:"id"`
+	IncidentID uuid.UUID `json:"incident"`
+	Values     []*string `json:"values"`
 }
 
 // preparedPartyRows is the staged admitted-row stream (Core 01 REQ-01-641):
@@ -58,7 +129,13 @@ func (partyRowCodec) Encode(row partyPortableRow) ([]byte, error) {
 
 func (partyRowCodec) Decode(line []byte) (partyPortableRow, error) {
 	var row partyPortableRow
-	return row, incidentportability.DecodeJSONRow(line, &row)
+	if err := incidentportability.DecodeJSONRow(line, &row); err != nil {
+		return partyPortableRow{}, err
+	}
+	if len(row.Values) != len(partyFields) {
+		return partyPortableRow{}, incidentportability.ErrPreparedStream
+	}
+	return row, nil
 }
 
 func (partyRowCodec) Columns() []string { return nil }
@@ -82,22 +159,7 @@ func exportIncidentBundleFiles(
 	incidentID uuid.UUID,
 	members incidentportability.MemberWriter,
 ) error {
-	err := incidentportability.ExportNDJSONTo(ctx, q, incidentID, partyIncidentBundlePath, sqlshape.Literal(`
-SELECT jsonb_build_object(
-           'record_id', record_id,
-           'incident_id', incident_id,
-           'display_name', display_name,
-           'party_kind', party_kind,
-           'organization_name', organization_name,
-           'role_title', role_title,
-           'primary_email', primary_email,
-           'timezone_name', timezone_name,
-           'external_ref', external_ref,
-           'notes', notes
-       )
-  FROM parties
- WHERE incident_id = $1
- ORDER BY record_id`), members)
+	err := incidentportability.ExportNDJSONTo(ctx, q, incidentID, partyIncidentBundlePath, sqlshape.Literal(partyPortableExportSQL), members)
 	if err != nil {
 		return err
 	}
@@ -147,7 +209,7 @@ func preparePartyImport(
 		return preparedPartyImport{}, err
 	}
 	if err := walkPartyMembers(ctx, members, descriptor, func(row partyPortableRow) error {
-		if row.DisplayName == "" || !partyKindAdmitted(row.PartyKind) {
+		if !partyPortableLifecycleAdmitted(row.Values) {
 			return descriptor.DeclaredFailure("parties.identity_lifecycle")
 		}
 		return nil
@@ -156,7 +218,7 @@ func preparePartyImport(
 	}
 	prepared.rows, err = incidentportability.StagePreparedRows(ctx, importContext.Preparation, preparedPartyRows, partyRowCodec{}, func(emit func(partyPortableRow) error) error {
 		return walkPartyMembers(ctx, members, descriptor, func(row partyPortableRow) error {
-			if !partyPortableNormalizationExact(row) {
+			if !partyPortableNormalizationExact(row.Values) {
 				return descriptor.DeclaredFailure("parties.normalization_exact")
 			}
 			return emit(row)
@@ -207,22 +269,12 @@ func applyPreparedPartyImportTx(
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `
-INSERT INTO parties (
-    record_id,
-    incident_id,
-    display_name,
-    party_kind,
-    organization_name,
-    role_title,
-    primary_email,
-    timezone_name,
-    external_ref,
-    notes
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-`, row.RecordID, row.IncidentID, row.DisplayName, row.PartyKind,
-			row.OrganizationName, row.RoleTitle, row.PrimaryEmail,
-			row.TimezoneName, row.ExternalRef, row.Notes)
+		args := make([]any, 0, len(row.Values)+2)
+		args = append(args, row.RecordID, row.IncidentID)
+		for _, value := range row.Values {
+			args = append(args, value)
+		}
+		tag, err := tx.Exec(ctx, partyPortableInsertSQL, args...)
 		if err != nil {
 			return classifyPartyPortableApplyError(descriptor, err)
 		}
@@ -274,31 +326,20 @@ SELECT EXISTS (
 	}
 
 	var lifecycleInvalid bool
-	if err := tx.QueryRow(ctx, `
-SELECT EXISTS (
-    SELECT 1
-      FROM parties
-     WHERE incident_id = $1
-       AND (
-           display_name IS NULL OR display_name = '' OR
-           party_kind IS NULL OR party_kind NOT IN (
-               'person', 'team', 'organization', 'distribution_list', 'other'
-           )
-       )
-)`, importContext.IncidentID).Scan(&lifecycleInvalid); err != nil {
+	lifecycleArgs := []any{importContext.IncidentID}
+	for _, field := range partyFields {
+		if len(field.EnumValues) > 0 {
+			lifecycleArgs = append(lifecycleArgs, field.EnumValues)
+		}
+	}
+	if err := tx.QueryRow(ctx, partyPortableLifecycleSQL, lifecycleArgs...).Scan(&lifecycleInvalid); err != nil {
 		return err
 	}
 	if lifecycleInvalid {
 		return descriptor.DeclaredFailure("parties.identity_lifecycle")
 	}
 
-	actualRows, err := tx.Query(ctx, `
- SELECT party.record_id,party.incident_id,party.display_name,party.party_kind,
- party.organization_name,party.role_title,party.primary_email,party.timezone_name,
- party.external_ref,party.notes,record.deleted_at IS NULL
- FROM parties party JOIN records record ON record.record_id=party.record_id
- WHERE party.incident_id=$1 ORDER BY party.record_id
- `, importContext.IncidentID)
+	actualRows, err := tx.Query(ctx, partyPortableValidationSQL, importContext.IncidentID)
 	if err != nil {
 		return err
 	}
@@ -311,41 +352,34 @@ SELECT EXISTS (
 			}
 			return descriptor.DeclaredFailure("parties.source_identity_admitted")
 		}
-		var actual partyPortableRow
+		actual := partyPortableRow{Values: make([]*string, len(partyFields))}
 		var active bool
-		if err := actualRows.Scan(&actual.RecordID, &actual.IncidentID, &actual.DisplayName, &actual.PartyKind, &actual.OrganizationName, &actual.RoleTitle, &actual.PrimaryEmail, &actual.TimezoneName, &actual.ExternalRef, &actual.Notes, &active); err != nil {
+		targets := make([]any, 0, len(partyFields)+3)
+		targets = append(targets, &actual.RecordID, &actual.IncidentID)
+		for position := range actual.Values {
+			targets = append(targets, &actual.Values[position])
+		}
+		targets = append(targets, &active)
+		if err := actualRows.Scan(targets...); err != nil {
 			return err
 		}
 		if actual.RecordID != expected.RecordID || actual.IncidentID != expected.IncidentID {
 			return descriptor.DeclaredFailure("parties.source_identity_admitted")
 		}
-		if actual.PartyKind != expected.PartyKind {
+		if !partyPortableValuesEqual(actual.Values, expected.Values, true) {
 			return descriptor.DeclaredFailure("parties.identity_lifecycle")
 		}
-		if !partyPortableNormalizationExact(actual) ||
-			actual.DisplayName != expected.DisplayName ||
-			!optionalPartyStringEqual(actual.OrganizationName, expected.OrganizationName) ||
-			!optionalPartyStringEqual(actual.RoleTitle, expected.RoleTitle) ||
-			!optionalPartyStringEqual(actual.PrimaryEmail, expected.PrimaryEmail) ||
-			!optionalPartyStringEqual(actual.TimezoneName, expected.TimezoneName) ||
-			!optionalPartyStringEqual(actual.ExternalRef, expected.ExternalRef) ||
-			!optionalPartyStringEqual(actual.Notes, expected.Notes) {
+		if !partyPortableNormalizationExact(actual.Values) || !partyPortableValuesEqual(actual.Values, expected.Values, false) {
 			return descriptor.DeclaredFailure("parties.normalization_exact")
 		}
 		if active {
-			for _, candidate := range []struct {
-				field, key string
-				value      *string
-			}{
-				{"party.external_ref", "external_ref", actual.ExternalRef},
-				{"party.primary_email", "primary_email", actual.PrimaryEmail},
-			} {
-				admitted, err := policy.AdmitStored(candidate.field, candidate.value)
+			for _, claim := range partyPortableClaims {
+				admitted, err := policy.AdmitStored(claim.fieldKey, actual.Values[claim.position])
 				if err != nil {
 					return descriptor.DeclaredFailure("parties.normalization_exact")
 				}
 				if normalized, present := admitted.ExactMatchClaimValue(); present {
-					expectedClaims.add(importContext.IncidentID, actual.RecordID, candidate.key, normalized)
+					expectedClaims.add(importContext.IncidentID, actual.RecordID, claim.keyKind, normalized)
 				}
 			}
 		}
@@ -420,6 +454,9 @@ func canonicalPartyPortableUUID(value any) (uuid.UUID, bool) {
 	return parsed, err == nil && parsed.String() == raw
 }
 
+// partyPortableRowShape admits the exact member set: a canonical identity,
+// a string for every required field, and a string or null for every optional
+// one. Values are checked against the registry in later passes.
 func partyPortableRowShape(raw map[string]any) (partyPortableRow, bool) {
 	if len(raw) != len(partyIncidentBundleMembers) {
 		return partyPortableRow{}, false
@@ -431,25 +468,18 @@ func partyPortableRowShape(raw map[string]any) (partyPortableRow, bool) {
 	}
 	recordID, recordAdmitted := canonicalPartyPortableUUID(raw["record_id"])
 	incidentID, incidentAdmitted := canonicalPartyPortableUUID(raw["incident_id"])
-	displayName, displayAdmitted := raw["display_name"].(string)
-	partyKind, kindAdmitted := raw["party_kind"].(string)
-	organizationName, organizationAdmitted := nullablePartyPortableString(raw["organization_name"])
-	roleTitle, roleAdmitted := nullablePartyPortableString(raw["role_title"])
-	primaryEmail, emailAdmitted := nullablePartyPortableString(raw["primary_email"])
-	timezoneName, timezoneAdmitted := nullablePartyPortableString(raw["timezone_name"])
-	externalRef, externalAdmitted := nullablePartyPortableString(raw["external_ref"])
-	notes, notesAdmitted := nullablePartyPortableString(raw["notes"])
-	if !recordAdmitted || !incidentAdmitted || !displayAdmitted || !kindAdmitted ||
-		!organizationAdmitted || !roleAdmitted || !emailAdmitted ||
-		!timezoneAdmitted || !externalAdmitted || !notesAdmitted {
+	if !recordAdmitted || !incidentAdmitted {
 		return partyPortableRow{}, false
 	}
-	return partyPortableRow{
-		RecordID: recordID, IncidentID: incidentID, DisplayName: displayName,
-		PartyKind: partyKind, OrganizationName: organizationName,
-		RoleTitle: roleTitle, PrimaryEmail: primaryEmail, TimezoneName: timezoneName,
-		ExternalRef: externalRef, Notes: notes,
-	}, true
+	row := partyPortableRow{RecordID: recordID, IncidentID: incidentID, Values: make([]*string, len(partyFields))}
+	for position, field := range partyFields {
+		value, admitted := nullablePartyPortableString(raw[field.SourceColumn])
+		if !admitted || (field.Required && value == nil) {
+			return partyPortableRow{}, false
+		}
+		row.Values[position] = value
+	}
+	return row, true
 }
 
 func nullablePartyPortableString(value any) (*string, bool) {
@@ -463,25 +493,41 @@ func nullablePartyPortableString(value any) (*string, bool) {
 	return &text, true
 }
 
-func partyKindAdmitted(value string) bool {
-	return policy.IsStoredExact("party.party_kind", &value)
+// partyPortableLifecycleAdmitted is the identity_lifecycle check on one row:
+// every required field is non-empty and every enum field holds one of its
+// registry values.
+func partyPortableLifecycleAdmitted(values []*string) bool {
+	for position, field := range partyFields {
+		value := values[position]
+		if field.Required && (value == nil || *value == "") {
+			return false
+		}
+		if len(field.EnumValues) > 0 && value != nil && !slices.Contains(field.EnumValues, *value) {
+			return false
+		}
+	}
+	return true
 }
 
-func partyPortableNormalizationExact(row partyPortableRow) bool {
-	fields := []struct {
-		key   string
-		value *string
-	}{
-		{key: "party.display_name", value: &row.DisplayName},
-		{key: "party.organization_name", value: row.OrganizationName},
-		{key: "party.role_title", value: row.RoleTitle},
-		{key: "party.primary_email", value: row.PrimaryEmail},
-		{key: "party.timezone_name", value: row.TimezoneName},
-		{key: "party.external_ref", value: row.ExternalRef},
-		{key: "party.notes", value: row.Notes},
+// partyPortableNormalizationExact reports whether every value is already in
+// the form admission stores, so an import never rewrites history.
+func partyPortableNormalizationExact(values []*string) bool {
+	for position, field := range partyFields {
+		if !policy.IsStoredExact(field.FieldKey, values[position]) {
+			return false
+		}
 	}
-	for _, field := range fields {
-		if !policy.IsStoredExact(field.key, field.value) {
+	return true
+}
+
+// partyPortableValuesEqual compares the enum fields when enumOnly is set, and
+// every field otherwise.
+func partyPortableValuesEqual(left, right []*string, enumOnly bool) bool {
+	for position, field := range partyFields {
+		if enumOnly && len(field.EnumValues) == 0 {
+			continue
+		}
+		if !optionalPartyStringEqual(left[position], right[position]) {
 			return false
 		}
 	}
