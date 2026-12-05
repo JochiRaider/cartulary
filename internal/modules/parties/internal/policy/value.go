@@ -6,10 +6,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
-
 	"github.com/JochiRaider/cartulary/internal/gen/partypolicy"
 	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 type Error struct {
@@ -45,6 +44,12 @@ func (v Value) ExactMatchClaimValue() (string, bool) {
 
 func (v Value) CanonicalHashValue() any { return v.canonicalHashValue }
 
+// RecordType is the Records type of a Party.
+const RecordType = "party"
+
+// ViewSchemaID is the Workbook view schema of the Parties surface.
+const ViewSchemaID = partypolicy.ViewSchemaID
+
 func FieldKeys() []string { return partypolicy.FieldKeys() }
 
 func LookupField(fieldKey string) (partypolicy.Field, bool) {
@@ -55,7 +60,11 @@ func LookupField(fieldKey string) (partypolicy.Field, bool) {
 // only list of Party fields, source columns, requiredness and enum values:
 // every Go-side field list derives from it, and each SQL statement that names
 // Party columns is pinned to it by a drift test.
-func Fields() []partypolicy.Field {
+func Fields() []partypolicy.Field { return slices.Clone(registryFields) }
+
+// registryFields is built once, so a generated registry that omits a field
+// fails at start-up instead of on a request.
+var registryFields = func() []partypolicy.Field {
 	keys := partypolicy.FieldKeys()
 	fields := make([]partypolicy.Field, 0, len(keys))
 	for _, fieldKey := range keys {
@@ -66,6 +75,48 @@ func Fields() []partypolicy.Field {
 		fields = append(fields, field)
 	}
 	return fields
+}()
+
+// StoredField is one registry field of a retained Party source, such as a
+// revision snapshot, a rollback value or a bundle row, whose members are keyed
+// by source column.
+type StoredField struct {
+	Field   partypolicy.Field
+	Present bool    // the source has a member for the field
+	Text    *string // the member's text; nil for null or an absent member
+}
+
+// AdmitExact admits the field's stored text only when admission would store it
+// unchanged. An absent field admits as null.
+func (f StoredField) AdmitExact() (Value, bool) { return AdmitStoredExact(f.Field.FieldKey, f.Text) }
+
+// StoredSourceError names a retained source member that is neither a string
+// nor null.
+type StoredSourceError struct{ FieldKey string }
+
+func (e *StoredSourceError) Error() string {
+	return "parties: stored field " + e.FieldKey + " is neither a string nor null"
+}
+
+// ReadStoredSource is the one decoder of a retained Party source. It returns
+// every registry field in registry order, and fails on the first member, in
+// registry order, that is neither a string nor null.
+func ReadStoredSource(source map[string]any) ([]StoredField, error) {
+	fields := make([]StoredField, 0, len(registryFields))
+	for _, field := range registryFields {
+		stored := StoredField{Field: field}
+		raw, present := source[field.SourceColumn]
+		stored.Present = present
+		if present && raw != nil {
+			text, ok := raw.(string)
+			if !ok {
+				return nil, &StoredSourceError{FieldKey: field.FieldKey}
+			}
+			stored.Text = &text
+		}
+		fields = append(fields, stored)
+	}
+	return fields, nil
 }
 
 // SourceColumns returns each registry field's parties column in registry order.
@@ -147,18 +198,11 @@ func Admit(fieldKey string, raw *string) (Value, *Error) {
 	return value, nil
 }
 
-// AdmitStored verifies a stored or portable Party representation and returns
-// the same immutable value used for request admission. Callers that require
-// canonical storage can compare the returned StoredValue with their input.
-func AdmitStored(fieldKey string, stored *string) (Value, *Error) {
-	return Admit(fieldKey, stored)
-}
-
 // AdmitStoredExact admits a stored or portable representation only when
 // admission would not change it, including an optional empty string that
 // would become null. It never rewrites history.
 func AdmitStoredExact(fieldKey string, raw *string) (Value, bool) {
-	admitted, err := AdmitStored(fieldKey, raw)
+	admitted, err := Admit(fieldKey, raw)
 	if err != nil {
 		return Value{}, false
 	}
@@ -183,32 +227,29 @@ func normalize(field partypolicy.Field, raw string) (string, string) {
 		return "", "invalid_enum_value"
 	}
 
+	if !utf8.ValidString(raw) {
+		return "", "invalid_utf8"
+	}
+	// The shared string-contract rules (REQ-01-489..REQ-01-498) apply first.
+	// A multiline body rejects every C0/C1 control except LF and TAB before
+	// trimming, so trimming cannot hide a boundary control. A single line is
+	// trimmed first, and any control left in it is rejected; interior
+	// whitespace is preserved exactly. Format characters such as ZWNJ and ZWJ
+	// are source data on both.
 	var normalized string
+	var admitted bool
 	if field.StringContractID == "multiline_body_v1" {
-		normalized = norm.NFC.String(raw)
-		normalized = strings.ReplaceAll(normalized, "\r\n", "\n")
-		normalized = strings.ReplaceAll(normalized, "\r", "\n")
-		normalized = strings.TrimFunc(normalized, unicode.IsSpace)
+		normalized, admitted = fieldnorm.NormalizeMultiline(raw)
+	} else if strings.TrimFunc(raw, unicode.IsSpace) != "" {
+		normalized, admitted = fieldnorm.NormalizeLine(raw)
 	} else {
-		// Single-line contracts preserve interior whitespace exactly, so an
-		// interior control is rejected below instead of being rewritten.
-		normalized = norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
+		admitted = true
+	}
+	if !admitted {
+		return "", "control_character_not_allowed"
 	}
 	if normalized == "" {
 		return "", "normalized_empty"
-	}
-	if !utf8.ValidString(normalized) {
-		return "", "invalid_utf8"
-	}
-	for _, character := range normalized {
-		if field.StringContractID == "multiline_body_v1" && (character == '\n' || character == '\t') {
-			continue
-		}
-		// The string contracts reject C0/C1 controls only. Format characters
-		// such as ZWNJ and ZWJ are source data (REQ-01-489..REQ-01-498).
-		if unicode.Is(unicode.Cc, character) {
-			return "", "control_character_not_allowed"
-		}
 	}
 	if utf8.RuneCountInString(normalized) > field.MaxUnicodeScalars {
 		return "", "max_unicode_scalars_exceeded"

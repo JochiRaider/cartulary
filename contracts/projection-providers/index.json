@@ -319,10 +319,7 @@
       "rebuild_after": [
         "evidence"
       ],
-      "characterization_refs": [
-        "internal/modules/workbook/parties_integration_test.go",
-        "internal/modules/projections/internal/runtime/query_test.go"
-      ]
+      "characterization_refs": []
     },
     {
       "provider_id": "task_request",

@@ -15,11 +15,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
-
-const partyViewSchemaID = "cartulary.view.parties.v1"
 
 // Rows refreshes and loads one projected Party row inside the caller's
 // transaction. Projections implements it; the Party mutation and import
@@ -82,7 +81,7 @@ func NewContribution(source SourceReader) (Contribution, error) {
 	if source == nil {
 		return Contribution{}, fmt.Errorf("parties projection source is required")
 	}
-	intent, err := surfaceIntent(partyViewSchemaID)
+	intent, err := surfaceIntent(policy.ViewSchemaID)
 	if err != nil {
 		return Contribution{}, err
 	}
@@ -114,8 +113,8 @@ func descriptor() providercontract.ProviderDescriptor {
 		Status:                       providercontract.ProviderStatusActive,
 		ProviderID:                   "party",
 		SourceOwnerModule:            "parties",
-		ViewSchemaIDs:                []string{partyViewSchemaID},
-		SourceRecordTypes:            []string{"party"},
+		ViewSchemaIDs:                []string{policy.ViewSchemaID},
+		SourceRecordTypes:            []string{policy.RecordType},
 		SourceAuthorityModules:       []string{"parties", "records"},
 		ProjectionTableIDs:           []string{"party_grid_projection"},
 		ProjectionStorageOwnerModule: "projections",
@@ -128,10 +127,6 @@ func descriptor() providercontract.ProviderDescriptor {
 		RestoreRebuild: providercontract.RestoreRebuildRequired,
 		FacadePackages: []string{"internal/modules/parties/workbookprojection"},
 		RebuildAfter:   []string{"evidence"},
-		CharacterizationRefs: []string{
-			"internal/modules/workbook/parties_integration_test.go",
-			"internal/modules/projections/internal/runtime/query_test.go",
-		},
 	}
 }
 

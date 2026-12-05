@@ -32,12 +32,13 @@ func TestMutationContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 		drop func(*MutationDependencies)
 	}{
 		{name: "incident state", want: "Incident admission", drop: func(d *MutationDependencies) { d.IncidentState = nil }},
-		{name: "idempotency", want: "Route idempotency", drop: func(d *MutationDependencies) { d.Idempotency = nil }},
+		{name: "receipts", want: "Mutation receipts", drop: func(d *MutationDependencies) { d.Receipts = nil }},
 		{name: "records", want: "Record envelopes", drop: func(d *MutationDependencies) { d.RecordEnvelopes = nil }},
 		{name: "projections", want: "Projections", drop: func(d *MutationDependencies) { d.Projections = nil }},
 		{name: "revisions", want: "Revisions/history", drop: func(d *MutationDependencies) { d.Revisions = nil }},
+		{name: "revision window", want: "Revision window", drop: func(d *MutationDependencies) { d.RevisionWindow = nil }},
 		{name: "conflict fields", want: "Conflict fields", drop: func(d *MutationDependencies) { d.ConflictFields = nil }},
-		{name: "keep saved", want: "Keep-saved resolution", drop: func(d *MutationDependencies) { d.KeepSaved = nil }},
+		{name: "keep saved", want: "Keep-saved receipts", drop: func(d *MutationDependencies) { d.KeepSavedReceipts = nil }},
 		{name: "collaboration", want: "Collaboration publication", drop: func(d *MutationDependencies) { d.Collaboration = nil }},
 	}
 	for _, test := range tests {
@@ -51,8 +52,8 @@ func TestMutationContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 	}
 
 	typedNilOperations := (*compositionOperations)(nil)
-	typedNilIdempotency := (*compositionIdempotency)(nil)
-	typedNilKeepSaved := (*compositionKeepSaved)(nil)
+	typedNilReceipts := (*compositionReceipts)(nil)
+	typedNilKeepSaved := (*compositionKeepSavedReceipts)(nil)
 	var typedNilConflictFields *typedNilConflictFieldResolver
 	typedNilTests := []struct {
 		name string
@@ -60,12 +61,13 @@ func TestMutationContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 		drop func(*MutationDependencies)
 	}{
 		{name: "incident state", want: "Incident admission", drop: func(d *MutationDependencies) { d.IncidentState = typedNilOperations }},
-		{name: "idempotency", want: "Route idempotency", drop: func(d *MutationDependencies) { d.Idempotency = typedNilIdempotency }},
+		{name: "receipts", want: "Mutation receipts", drop: func(d *MutationDependencies) { d.Receipts = typedNilReceipts }},
 		{name: "records", want: "Record envelopes", drop: func(d *MutationDependencies) { d.RecordEnvelopes = typedNilOperations }},
 		{name: "projections", want: "Projections", drop: func(d *MutationDependencies) { d.Projections = typedNilOperations }},
 		{name: "revisions", want: "Revisions/history", drop: func(d *MutationDependencies) { d.Revisions = typedNilOperations }},
+		{name: "revision window", want: "Revision window", drop: func(d *MutationDependencies) { d.RevisionWindow = typedNilOperations }},
 		{name: "conflict fields", want: "Conflict fields", drop: func(d *MutationDependencies) { d.ConflictFields = typedNilConflictFields }},
-		{name: "keep saved", want: "Keep-saved resolution", drop: func(d *MutationDependencies) { d.KeepSaved = typedNilKeepSaved }},
+		{name: "keep saved", want: "Keep-saved receipts", drop: func(d *MutationDependencies) { d.KeepSavedReceipts = typedNilKeepSaved }},
 	}
 	for _, test := range typedNilTests {
 		t.Run("typed nil "+test.name, func(t *testing.T) {
@@ -80,14 +82,20 @@ func TestMutationContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 
 type typedNilConflictFieldResolver struct{ conflicttokens.FieldResolver }
 
-func TestMutationContributionSharesOneFacade_Unit(t *testing.T) {
-	facade, err := NewMutationContribution(
-		compositionDB{},
-		conflicttokens.ConflictTokenCodec{},
-		completeMutationDependencies(),
-	)
-	if err != nil || facade == nil {
+func TestMutationFacadeRejectsUnadmittedCommands_Unit(t *testing.T) {
+	facade, err := NewMutationContribution(compositionDB{}, conflicttokens.ConflictTokenCodec{}, completeMutationDependencies())
+	if err != nil {
 		t.Fatalf("construct mutation contribution: %v", err)
+	}
+	ctx := context.Background()
+	if _, err := facade.Create(ctx, CreateCommand{}); !errors.Is(err, errNotAdmitted) {
+		t.Fatalf("create with a zero admission error = %v, want %v", err, errNotAdmitted)
+	}
+	if _, err := facade.Patch(ctx, PatchCommand{}); !errors.Is(err, errNotAdmitted) {
+		t.Fatalf("patch with a zero admission error = %v, want %v", err, errNotAdmitted)
+	}
+	if _, err := facade.ResolveConflict(ctx, ConflictCommand{}); !errors.Is(err, errNotAdmitted) {
+		t.Fatalf("conflict resolution with a zero admission error = %v, want %v", err, errNotAdmitted)
 	}
 }
 
@@ -178,9 +186,9 @@ func completeMutationDependencies() MutationDependencies {
 		panic(err)
 	}
 	return MutationDependencies{
-		IncidentState: operations, Idempotency: compositionIdempotency{},
-		RecordEnvelopes: operations, Projections: operations, Revisions: operations,
-		ConflictFields: resolver, KeepSaved: compositionKeepSaved{}, Collaboration: operations,
+		IncidentState: operations, Receipts: compositionReceipts{},
+		RecordEnvelopes: operations, Projections: operations, Revisions: operations, RevisionWindow: operations,
+		ConflictFields: resolver, KeepSavedReceipts: compositionKeepSavedReceipts{}, Collaboration: operations,
 	}
 }
 
@@ -206,24 +214,22 @@ type compositionRow struct{}
 
 func (compositionRow) Scan(...any) error { return errors.New("unexpected composition row scan") }
 
-type compositionIdempotency struct{}
+type compositionReceipts struct{}
 
-func (compositionIdempotency) Get(context.Context, IdempotencyKey, []byte) (StoredMutationResult, bool, error) {
-	return StoredMutationResult{}, false, nil
+func (compositionReceipts) Get(context.Context, IdempotencyKey) (StoredReceipt, bool, error) {
+	return StoredReceipt{}, false, nil
 }
-func (compositionIdempotency) PutTx(context.Context, pgx.Tx, IdempotencyKey, []byte, StoredMutationResult) error {
+func (compositionReceipts) PutTx(context.Context, pgx.Tx, IdempotencyKey, StoredReceipt) error {
 	return nil
 }
 
-type compositionKeepSaved struct{}
+type compositionKeepSavedReceipts struct{}
 
-func (compositionKeepSaved) KeepSaved(
-	context.Context,
-	conflicttokens.TransactionRunner,
-	conflicttokens.Command,
-	conflicttokens.TargetLoader,
-) (KeepSavedResult, error) {
-	return KeepSavedResult{}, nil
+func (compositionKeepSavedReceipts) Get(context.Context, conflicttokens.IdempotencyKey, []byte) (conflicttokens.IdempotencyRecord, error) {
+	return conflicttokens.IdempotencyRecord{}, errors.New("unexpected keep-saved receipt read")
+}
+func (compositionKeepSavedReceipts) PutTx(context.Context, pgx.Tx, conflicttokens.IdempotencyKey, []byte, conflicttokens.StoredTarget) error {
+	return nil
 }
 
 type compositionOperations struct{}
@@ -263,4 +269,32 @@ func (compositionOperations) AppendRecordChangedTx(context.Context, pgx.Tx, coll
 }
 func (compositionOperations) LoadRevisionWindowTx(context.Context, pgx.Tx, uuid.UUID, int64, int64) ([]conflicttokens.RevisionWindowRow, error) {
 	return nil, nil
+}
+
+// TestConflictClassesFollowTheRegistry_Unit holds construction to the
+// registry: the Party view schema gives every registry field the registry's
+// conflict class, and a disagreement or a missing field fails construction.
+func TestConflictClassesFollowTheRegistry_Unit(t *testing.T) {
+	if err := checkConflictClasses(viewConflictClass); err != nil {
+		t.Fatalf("Party view schema disagrees with the registry: %v", err)
+	}
+	flipped := func(fieldKey string) (string, bool) {
+		class, ok := viewConflictClass(fieldKey)
+		if fieldKey == "party.notes" {
+			class = "atomic_replace"
+		}
+		return class, ok
+	}
+	if err := checkConflictClasses(flipped); err == nil || !strings.Contains(err.Error(), "party.notes") {
+		t.Fatalf("flipped class error = %v", err)
+	}
+	missing := func(fieldKey string) (string, bool) {
+		if fieldKey == "party.timezone_name" {
+			return "", false
+		}
+		return viewConflictClass(fieldKey)
+	}
+	if err := checkConflictClasses(missing); err == nil || !strings.Contains(err.Error(), "party.timezone_name") {
+		t.Fatalf("missing field error = %v", err)
+	}
 }

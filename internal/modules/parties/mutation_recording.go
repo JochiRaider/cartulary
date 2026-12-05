@@ -49,16 +49,6 @@ func (operation partyOperation) outcome() MutationOutcome {
 	}
 }
 
-// storedResult tags a Workbook receipt with the route kind that replays it:
-// create and reuse answer the create route, and patch answers the patch and
-// conflict-resolution routes.
-func (operation partyOperation) storedResult(result StoredRowMutationResult) StoredMutationResult {
-	if operation == partyOperationPatch {
-		return NewStoredPatchResult(result)
-	}
-	return NewStoredCreateResult(result)
-}
-
 // MutationRevisionRecorder is the Revisions surface a committed Party
 // mutation is recorded through, and the Revisions capability that
 // ImportDependencies requires. Opening a change set is not part of it:
@@ -119,7 +109,7 @@ func (r mutationRecorder) recordTx(ctx context.Context, tx pgx.Tx, mutation part
 	}
 	afterSnapshot, err := r.revisions.CaptureRecordSnapshotTx(ctx, tx, mutation.recordID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("capture party snapshot after %s: %w", mutation.operation, err)
 	}
 	afterVersionID := recordVersionID(mutation.recordID, mutation.afterVersion)
 	params := revisions.AppendRecordMutationParams{
@@ -141,7 +131,7 @@ func (r mutationRecorder) recordTx(ctx context.Context, tx pgx.Tx, mutation part
 		params.BeforeSnapshot = beforeSnapshot
 	}
 	if err := r.revisions.AppendRecordMutationTx(ctx, tx, params); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("append party %s mutation: %w", mutation.operation, err)
 	}
 	if !mutation.operation.changesParty() {
 		return []string{}, nil
@@ -155,7 +145,7 @@ func (r mutationRecorder) recordTx(ctx context.Context, tx pgx.Tx, mutation part
 		AfterSnapshot:  &afterSnapshot,
 		ConflictFacts:  partyRevisionFacts(beforeRow, mutation.afterRow, changed),
 	}); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("append party %s live revision: %w", mutation.operation, err)
 	}
 	patch := collabprotocol.BuildViewRowPatch(mutation.afterRow, changed)
 	changeKind := "invalidate"
@@ -177,7 +167,7 @@ func (r mutationRecorder) recordTx(ctx context.Context, tx pgx.Tx, mutation part
 			ChangeKind: changeKind, PatchCells: patch,
 		}},
 	}); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publish party %s record_changed: %w", mutation.operation, err)
 	}
 	return changed, nil
 }

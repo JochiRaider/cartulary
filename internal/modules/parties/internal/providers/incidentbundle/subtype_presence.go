@@ -30,7 +30,7 @@ func (incidentBundleSubtypeSource) VisitSubtypeBindingsTx(
 	visit func(subtypepresence.Binding) error,
 ) error {
 	rows, err := tx.Query(ctx, `
-SELECT record_id, incident_id, 'party'::text
+SELECT record_id, incident_id
   FROM parties
  WHERE incident_id = $1
  ORDER BY record_id
@@ -41,7 +41,8 @@ SELECT record_id, incident_id, 'party'::text
 	defer rows.Close()
 	for rows.Next() {
 		var binding subtypepresence.Binding
-		if err := rows.Scan(&binding.RecordID, &binding.IncidentID, &binding.RecordType); err != nil {
+		binding.RecordType = subtypepresence.RecordTypeParty
+		if err := rows.Scan(&binding.RecordID, &binding.IncidentID); err != nil {
 			return fmt.Errorf("scan Party subtype binding: %w", err)
 		}
 		if err := visit(binding); err != nil {

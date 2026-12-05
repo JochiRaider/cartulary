@@ -11,7 +11,6 @@ import (
 
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
-	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
 )
 
@@ -41,9 +40,6 @@ func newPartyProviderSet(owner *parties.MutationFacade) (partyProviderSet, error
 }
 
 func newPartyCreateProvider(owner *parties.MutationFacade) (workbook.CreateProvider, error) {
-	if owner == nil {
-		return nil, fmt.Errorf("compose Party create adapter: owner is required")
-	}
 	return workbook.NewCreateProvider(
 		func(reader io.Reader) (parties.CreateAdmission, bool, *workbook.MutationFailure, error) {
 			admission, admissionErr := parties.AdmitCreateJSON(reader)
@@ -78,9 +74,6 @@ func newPartyCreateProvider(owner *parties.MutationFacade) (workbook.CreateProvi
 }
 
 func newPartyPatchProvider(owner *parties.MutationFacade) (workbook.PatchProvider, error) {
-	if owner == nil {
-		return nil, fmt.Errorf("compose Party patch adapter: owner is required")
-	}
 	return workbook.NewPatchProvider(
 		func(reader io.Reader) (parties.PatchAdmission, bool, *workbook.MutationFailure, error) {
 			admission, admissionErr := parties.AdmitPatchJSON(reader)
@@ -91,7 +84,7 @@ func newPartyPatchProvider(owner *parties.MutationFacade) (workbook.PatchProvide
 		},
 		func(parties.PatchAdmission) string { return parties.ViewSchemaID },
 		func(ctx context.Context, command workbook.PatchCommand, admission parties.PatchAdmission) (workbook.MutationOutcome, error) {
-			if command.AuthoritativeRecordType != "party" {
+			if command.AuthoritativeRecordType != parties.RecordType {
 				return workbook.RejectedMutation(workbook.TargetNotFoundFailure()), nil
 			}
 			result, err := owner.Patch(ctx, parties.PatchCommand{
@@ -114,9 +107,6 @@ func newPartyPatchProvider(owner *parties.MutationFacade) (workbook.PatchProvide
 }
 
 func newPartyConflictProvider(owner *parties.MutationFacade) (workbook.ConflictProvider, error) {
-	if owner == nil {
-		return nil, fmt.Errorf("compose Party conflict adapter: owner is required")
-	}
 	return workbook.NewConflictProvider(
 		func(
 			reader io.Reader,
@@ -137,7 +127,7 @@ func newPartyConflictProvider(owner *parties.MutationFacade) (workbook.ConflictP
 			return admission, true, nil, nil
 		},
 		func(ctx context.Context, command workbook.ConflictCommand, admission parties.ConflictResolveAdmission) (workbook.MutationOutcome, error) {
-			if command.AuthoritativeRecordType != "party" || command.RecordID != command.Claims.RecordID ||
+			if command.AuthoritativeRecordType != parties.RecordType || command.RecordID != command.Claims.RecordID ||
 				command.Claims.RouteKey != workbookConflictResolveOperation || command.Claims.ViewSchemaID != parties.ViewSchemaID {
 				return workbook.RejectedMutation(workbook.TargetNotFoundFailure()), nil
 			}
@@ -164,7 +154,7 @@ func partyMutationFailure(err error, clientTxnID string) (*workbook.MutationFail
 	if err == nil {
 		return nil, false
 	}
-	if errors.Is(err, parties.ErrClientTxnConflict) || errors.Is(err, conflicttokens.ErrClientTxnConflict) {
+	if errors.Is(err, parties.ErrClientTxnConflict) {
 		return workbook.ClientTxnConflictFailure(clientTxnID), true
 	}
 	if incidentadmission.IsDenied(err, incidentadmission.DenialIncidentClosed) {

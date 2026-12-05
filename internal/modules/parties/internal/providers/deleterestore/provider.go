@@ -45,7 +45,7 @@ func (Source) UpdateSourceDeleteStateTx(context.Context, pgx.Tx, uuid.UUID, uuid
 }
 
 func (Source) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.parties.v1", nil
+	return policy.ViewSchemaID, nil
 }
 
 func (Source) PrepareStateTransitionTx(ctx context.Context, tx pgx.Tx, request deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {

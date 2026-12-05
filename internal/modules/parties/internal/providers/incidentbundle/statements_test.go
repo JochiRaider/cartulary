@@ -22,11 +22,9 @@ func TestPartyPortableStatementsFollowRegistry(t *testing.T) {
 		t.Fatalf("bundle members %v, want %v", partyIncidentBundleMembers, members)
 	}
 	exported := make([]string, 0, len(members))
-	placeholders := make([]string, 0, len(members))
 	validated := make([]string, 0, len(members))
-	for index, member := range members {
+	for _, member := range members {
 		exported = append(exported, fmt.Sprintf("'%s', %s", member, member))
-		placeholders = append(placeholders, fmt.Sprintf("$%d", index+1))
 		validated = append(validated, "party."+member)
 	}
 	lifecycle := []string{}
@@ -47,7 +45,6 @@ func TestPartyPortableStatementsFollowRegistry(t *testing.T) {
 		want      []string
 	}{
 		{"export", partyPortableExportSQL, []string{"SELECT jsonb_build_object( " + strings.Join(exported, ", ") + " ) FROM parties"}},
-		{"insert", partyPortableInsertSQL, []string{"INSERT INTO parties ( " + strings.Join(members, ", ") + " ) VALUES (" + strings.Join(placeholders, ", ") + ")"}},
 		{"validation", partyPortableValidationSQL, []string{"SELECT " + strings.Join(validated, ", ") + ", record.deleted_at IS NULL FROM parties party"}},
 		{"lifecycle", partyPortableLifecycleSQL, lifecycle},
 	}

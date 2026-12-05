@@ -188,6 +188,27 @@
       "input": "first\u0000second",
       "accepted": false,
       "reason_code": "control_character_not_allowed"
+    },
+    {
+      "case_id": "notes_leading_vertical_tab_rejected",
+      "field_key": "party.notes",
+      "input": "\u000bfirst",
+      "accepted": false,
+      "reason_code": "control_character_not_allowed"
+    },
+    {
+      "case_id": "notes_trailing_next_line_rejected",
+      "field_key": "party.notes",
+      "input": "first\u0085",
+      "accepted": false,
+      "reason_code": "control_character_not_allowed"
+    },
+    {
+      "case_id": "notes_form_feed_only_rejected",
+      "field_key": "party.notes",
+      "input": "\u000c",
+      "accepted": false,
+      "reason_code": "control_character_not_allowed"
     }
   ]
 }

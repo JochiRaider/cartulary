@@ -39,7 +39,7 @@ func TestConcealedTargetsReturnErrPartyNotFound_Unit(t *testing.T) {
 
 	_, err := facade("evidence").Patch(context.Background(), PatchCommand{
 		RecordID:  recordID,
-		Admission: PatchAdmission{operationID: workbookPatchOperation, baseRowVersion: 1, clientTxnID: "txn-concealed"},
+		Admission: PatchAdmission{admitted: true, operationID: workbookPatchOperation, baseRowVersion: 1, clientTxnID: "txn-concealed"},
 	})
 	requireNotFound(t, "patch of a non-Party record", err)
 

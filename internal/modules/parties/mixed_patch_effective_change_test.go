@@ -16,8 +16,9 @@ import (
 // TestPartyMixedPatchKeepsEqualityEquivalentSpelling_Integration holds the
 // per-field effective-change rule of REQ-01-668: a change whose equality value
 // equals the current one is a no-op for that field whether or not another
-// field in the same patch changes. Its stored spelling, changed keys, revision
-// conflict facts and published field keys must not move.
+// field in the same patch changes. Its stored spelling stays, and it is not
+// among the changed keys. TestPartyChangedFieldsAgreeAcrossEffects_Integration
+// holds every effect to the changed keys.
 func TestPartyMixedPatchKeepsEqualityEquivalentSpelling_Integration(t *testing.T) {
 	ctx := context.Background()
 	harness := storesupport.StartStore(t, "parties-mixed-patch")
@@ -69,31 +70,5 @@ func TestPartyMixedPatchKeepsEqualityEquivalentSpelling_Integration(t *testing.T
 	}
 	if storedEmail != "Mixed@Example.Test" || storedName != "Mixed Renamed" {
 		t.Fatalf("stored Party = (%q, %q), want the original email spelling and the new name", storedEmail, storedName)
-	}
-
-	rows, err := harness.DB.Query(ctx, `
-SELECT fact.field_key
-  FROM record_revisions AS revision
-  JOIN record_revision_conflict_facts AS fact ON fact.revision_id = revision.revision_id
- WHERE revision.record_id = $1
-   AND revision.row_version = $2
- ORDER BY fact.field_key`, created.RecordID, patched.RowVersion)
-	if err != nil {
-		t.Fatalf("load revision conflict facts: %v", err)
-	}
-	defer rows.Close()
-	var factKeys []string
-	for rows.Next() {
-		var fieldKey string
-		if err := rows.Scan(&fieldKey); err != nil {
-			t.Fatalf("scan revision conflict fact: %v", err)
-		}
-		factKeys = append(factKeys, fieldKey)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("read revision conflict facts: %v", err)
-	}
-	if !slices.Equal(factKeys, patched.ChangedFieldKeys) {
-		t.Fatalf("revision conflict facts %v differ from changed keys %v", factKeys, patched.ChangedFieldKeys)
 	}
 }

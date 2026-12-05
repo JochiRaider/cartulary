@@ -8,15 +8,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
-// TestPartySourceColumnsFollowRegistry_Integration holds the migrated
+// TestPartySourceColumnsFollowRegistry_Integration holds the current
 // parties table to the generated Party registry: its columns are the record
 // identity plus exactly one source column per registry field. Clocks and
 // actors belong to the Records envelope, so a duplicate clock column fails
 // here, as does a registry field without a column or a column outside the
 // registry.
 func TestPartySourceColumnsFollowRegistry_Integration(t *testing.T) {
-	db := pgtest.Start(t).MigrationDatabaseT(t).SQL()
-	rows, err := db.QueryContext(t.Context(), `
+	db := pgtest.Start(t).BeginRollbackDBT(t, "parties-source-columns")
+	rows, err := db.Query(t.Context(), `
 SELECT attname
   FROM pg_catalog.pg_attribute
  WHERE attrelid = 'public.parties'::regclass

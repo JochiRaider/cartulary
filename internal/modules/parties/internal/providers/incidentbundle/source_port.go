@@ -8,6 +8,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 )
 
+// The Party bundle invariants, in the order the descriptor declares them.
+const (
+	invariantSourceIdentity     = "parties.source_identity_admitted"
+	invariantVersionShape       = "parties.version_shape_exact"
+	invariantEnvelopeTypeScope  = "parties.envelope_type_scope"
+	invariantIdentityLifecycle  = "parties.identity_lifecycle"
+	invariantNormalizationExact = "parties.normalization_exact"
+)
+
 func NewContribution() sourceport.Port {
 	descriptor := sourceport.Descriptor{
 		FamilyID: "parties", ContractMajor: sourceport.ContractMajor,
@@ -17,14 +26,14 @@ func NewContribution() sourceport.Port {
 			LogicalPath: partyIncidentBundlePath, ContentRole: "source_rows",
 			SchemaID: "cartulary.incident_bundle.parties.row.v1",
 			Versions: []int{8}, StableIdentity: []string{"record_id"},
-			StableIdentityInvariantID: "parties.source_identity_admitted",
+			StableIdentityInvariantID: invariantSourceIdentity,
 		}},
 		InvariantIDs: []string{
-			"parties.source_identity_admitted",
-			"parties.version_shape_exact",
-			"parties.envelope_type_scope",
-			"parties.identity_lifecycle",
-			"parties.normalization_exact",
+			invariantSourceIdentity,
+			invariantVersionShape,
+			invariantEnvelopeTypeScope,
+			invariantIdentityLifecycle,
+			invariantNormalizationExact,
 		},
 	}
 	return sourceport.NewAdapter(sourceport.AdapterOptions{

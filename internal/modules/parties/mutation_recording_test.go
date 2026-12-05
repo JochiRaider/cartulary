@@ -150,21 +150,15 @@ func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 		}
 	})
 
-	t.Run("outcome and receipt kind follow the operation", func(t *testing.T) {
+	t.Run("outcome follows the operation", func(t *testing.T) {
 		t.Parallel()
-		for operation, want := range map[partyOperation]struct {
-			outcome MutationOutcome
-			kind    StoredMutationKind
-		}{
-			partyOperationCreate: {MutationCreated, StoredMutationCreate},
-			partyOperationReuse:  {MutationReused, StoredMutationCreate},
-			partyOperationPatch:  {MutationUpdated, StoredMutationPatch},
+		for operation, want := range map[partyOperation]MutationOutcome{
+			partyOperationCreate: MutationCreated,
+			partyOperationReuse:  MutationReused,
+			partyOperationPatch:  MutationUpdated,
 		} {
-			if got := operation.outcome(); got != want.outcome {
-				t.Errorf("%s outcome %s, want %s", operation, got, want.outcome)
-			}
-			if got := operation.storedResult(StoredRowMutationResult{}).Kind(); got != want.kind {
-				t.Errorf("%s receipt kind %s, want %s", operation, got, want.kind)
+			if got := operation.outcome(); got != want {
+				t.Errorf("%s outcome %s, want %s", operation, got, want)
 			}
 		}
 	})

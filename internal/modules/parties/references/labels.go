@@ -31,9 +31,12 @@ WHERE p.incident_id=$1 AND p.record_id=ANY($2::uuid[]) AND r.deleted_at IS NULL`
 		var id uuid.UUID
 		var label string
 		if err := rows.Scan(&id, &label); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan Party reference label: %w", err)
 		}
 		labels[id] = label
 	}
-	return labels, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read Party reference labels: %w", err)
+	}
+	return labels, nil
 }

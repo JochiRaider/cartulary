@@ -1,6 +1,7 @@
 package deleterestore
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -30,21 +31,20 @@ func ValidateSnapshotSource(record, source map[string]any) error {
 	if err := shape.ValidateSourceObject(record, source, snapshotFieldGroups...); err != nil {
 		return err
 	}
-	for _, field := range policy.Fields() {
-		raw, present := source[field.SourceColumn]
-		if !present {
-			return fmt.Errorf("missing Party snapshot field %q", field.FieldKey)
+	fields, err := policy.ReadStoredSource(source)
+	var invalid *policy.StoredSourceError
+	if errors.As(err, &invalid) {
+		return fmt.Errorf("invalid Party snapshot field %q", invalid.FieldKey)
+	}
+	if err != nil {
+		return err
+	}
+	for _, field := range fields {
+		if !field.Present {
+			return fmt.Errorf("missing Party snapshot field %q", field.Field.FieldKey)
 		}
-		var text *string
-		if raw != nil {
-			value, ok := raw.(string)
-			if !ok {
-				return fmt.Errorf("invalid Party snapshot field %q", field.FieldKey)
-			}
-			text = &value
-		}
-		if !policy.IsStoredExact(field.FieldKey, text) {
-			return fmt.Errorf("noncanonical Party snapshot field %q", field.FieldKey)
+		if _, exact := field.AdmitExact(); !exact {
+			return fmt.Errorf("noncanonical Party snapshot field %q", field.Field.FieldKey)
 		}
 	}
 	return nil

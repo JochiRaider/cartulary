@@ -10,6 +10,21 @@ import (
 	contractviewreferences "github.com/JochiRaider/cartulary/internal/gen/contractviewreferences"
 )
 
+// directPartyReference ties a direct field to the column predicate that
+// activeIncomingPartyReferenceSQL evaluates for it.
+type directPartyReference struct {
+	fieldKey string
+	column   string
+}
+
+// directPartyReferences are the delete guard's direct references, each a
+// column on the referencing source row.
+var directPartyReferences = []directPartyReference{
+	{fieldKey: "evidence.collector_party_id", column: "e.collector_party_id"},
+	{fieldKey: "evidence.source_party_id", column: "e.source_party_id"},
+	{fieldKey: "task.requester_party_id", column: "t.requester_party_id"},
+}
+
 // TestDeleteGuardMembershipFollowsViewReferenceRegistry holds REQ-02-231
 // against registry drift: the guard must check every field the view-references
 // registry declares with target_domain party, with the same kind, and nothing

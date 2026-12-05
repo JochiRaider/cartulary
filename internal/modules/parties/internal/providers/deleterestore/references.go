@@ -1,25 +1,12 @@
 package deleterestore
 
-// directPartyReference ties a direct field to the column predicate that
-// activeIncomingPartyReferenceSQL evaluates for it.
-type directPartyReference struct {
-	fieldKey string
-	column   string
-}
-
-// directPartyReferences and collectionPartyReferences are the delete guard's
-// complete membership (REQ-02-231). A direct reference is a column on the
-// referencing source row; a collection reference is a references_record link
-// carrying its field key. Together they must equal the Party-domain fields of
-// the view-references registry, kinds included. A unit test holds that
-// equality, so a new reference field fails a test instead of letting a
-// referenced Party be deleted.
-var directPartyReferences = []directPartyReference{
-	{fieldKey: "evidence.collector_party_id", column: "e.collector_party_id"},
-	{fieldKey: "evidence.source_party_id", column: "e.source_party_id"},
-	{fieldKey: "task.requester_party_id", column: "t.requester_party_id"},
-}
-
+// collectionPartyReferences are the delete guard's collection references: a
+// references_record link carrying its field key. The direct references are
+// columns on the referencing source row, which activeIncomingPartyReferenceSQL
+// names. Together they are the guard's complete membership (REQ-02-231) and
+// must equal the Party-domain fields of the view-references registry, kinds
+// included. A unit test holds that equality, so a new reference field fails a
+// test instead of letting a referenced Party be deleted.
 var collectionPartyReferences = []string{
 	"comm_log.attendee_party_ids",
 	"comm_log.audience_party_ids",

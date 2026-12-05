@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -52,16 +53,25 @@ func (Provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontra
 		value, present := admitted[field.FieldKey]
 		args = append(args, present, rollbackDBValue(value))
 	}
-	if _, err := tx.Exec(ctx, restorePartySQL, args...); err != nil {
+	tag, err := tx.Exec(ctx, restorePartySQL, args...)
+	if err != nil {
 		return fmt.Errorf("restore Party source row: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("restore Party source row: record %s has no Party source row", request.RecordID)
 	}
 	return nil
 }
 
 func (Provider) PrepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.IdentifierClaimRestoreRequest) error {
-	recordIDs := make([]uuid.UUID, 0, len(request.Records))
-	proposedValueSets := make([]map[string]policy.Value, 0, len(request.Records))
-	for _, record := range request.Records {
+	// Lock the Party rows in record ID order, as every Party path does.
+	restored := slices.Clone(request.Records)
+	slices.SortFunc(restored, func(left, right rollbackcontract.IdentifierClaimRestoreRecord) int {
+		return partysource.CompareRecordIDs(left.RecordID, right.RecordID)
+	})
+	recordIDs := make([]uuid.UUID, 0, len(restored))
+	proposedValueSets := make([]map[string]policy.Value, 0, len(restored))
+	for _, record := range restored {
 		if record.RecordID == uuid.Nil {
 			return rollbackcontract.ErrTargetNotReversible
 		}
@@ -81,7 +91,7 @@ func (Provider) PrepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, 
 		if errors.As(err, &matchConflict) {
 			return rollbackcontract.ErrPartyExactMatchKeyClaimed
 		}
-		return err
+		return fmt.Errorf("validate restored Party claims: %w", err)
 	}
 	if err := partysource.SetActiveKeyClaimsDeferredTx(ctx, tx, true); err != nil {
 		return err
@@ -98,7 +108,7 @@ func (Provider) FinalizeIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx,
 		if errors.As(err, &matchConflict) {
 			return rollbackcontract.ErrPartyExactMatchKeyClaimed
 		}
-		return err
+		return fmt.Errorf("refresh restored Party claims: %w", err)
 	}
 	return nil
 }
@@ -158,26 +168,20 @@ func objectMap(value map[string]any, key string) (map[string]any, bool) {
 }
 
 func admitRollbackSourceValues(source map[string]any) (map[string]policy.Value, error) {
+	fields, err := policy.ReadStoredSource(source)
+	if err != nil {
+		return nil, rollbackcontract.ErrTargetNotReversible
+	}
 	admitted := make(map[string]policy.Value)
-	for _, field := range policy.Fields() {
-		fieldKey := field.FieldKey
-		raw, present := source[field.SourceColumn]
-		if !present {
+	for _, field := range fields {
+		if !field.Present {
 			continue
 		}
-		var text *string
-		if raw != nil {
-			value, ok := raw.(string)
-			if !ok {
-				return nil, rollbackcontract.ErrTargetNotReversible
-			}
-			text = &value
-		}
-		value, exact := policy.AdmitStoredExact(fieldKey, text)
+		value, exact := field.AdmitExact()
 		if !exact {
 			return nil, rollbackcontract.ErrTargetNotReversible
 		}
-		admitted[fieldKey] = value
+		admitted[field.Field.FieldKey] = value
 	}
 	return admitted, nil
 }

@@ -64,6 +64,23 @@ func InsertPartyTx(
 	return nil
 }
 
+// InsertSourceRowTx inserts one Party source row whose stored values, in
+// registry order, the caller has already admitted. It returns the rows
+// affected and the driver error unchanged, so the caller classifies a
+// constraint violation itself. The incident bundle import inserts through it.
+func InsertSourceRowTx(ctx context.Context, tx pgx.Tx, recordID, incidentID uuid.UUID, stored []*string) (int64, error) {
+	if len(stored) != len(policy.Fields()) {
+		return 0, fmt.Errorf("parties source: insert binds %d values for %d registry fields", len(stored), len(policy.Fields()))
+	}
+	args := make([]any, 0, len(stored)+2)
+	args = append(args, recordID, incidentID)
+	for _, value := range stored {
+		args = append(args, value)
+	}
+	tag, err := tx.Exec(ctx, insertPartySQL, args...)
+	return tag.RowsAffected(), err
+}
+
 // LoadPartyValuesForUpdateTx loads and admits the complete Party source row
 // under the caller's transaction. Every writer uses this path before
 // overlaying trusted or public changes.
@@ -83,11 +100,14 @@ func LoadPartyValuesForUpdateTx(
 	if err := tx.QueryRow(ctx, selectPartyForUpdateSQL, recordID).Scan(targets...); err != nil {
 		return uuid.Nil, nil, fmt.Errorf("load Party source row: %w", err)
 	}
+	// Stored values are admitted exactly: a value the current rules would
+	// rewrite is an integrity failure, so a patch never rewrites a field it did
+	// not name.
 	values := make(map[string]policy.Value, len(fields))
 	for index, field := range fields {
-		value, admissionErr := policy.AdmitStored(field.FieldKey, raw[index])
-		if admissionErr != nil {
-			return uuid.Nil, nil, fmt.Errorf("validate stored Party field %s: %w", field.FieldKey, admissionErr)
+		value, exact := policy.AdmitStoredExact(field.FieldKey, raw[index])
+		if !exact {
+			return uuid.Nil, nil, fmt.Errorf("parties source: stored Party field %s is not canonical", field.FieldKey)
 		}
 		values[field.FieldKey] = value
 	}

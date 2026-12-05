@@ -6,6 +6,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 )
 
 type partyProjectionSourceStub struct{}
@@ -31,16 +33,16 @@ func TestPartyProjectionContractOwnsSemanticSurface(t *testing.T) {
 		provider.SourceOwnerModule != "parties" ||
 		provider.ProjectionStorageOwnerModule != "projections" ||
 		len(provider.ViewSchemaIDs) != 1 ||
-		provider.ViewSchemaIDs[0] != partyViewSchemaID ||
+		provider.ViewSchemaIDs[0] != policy.ViewSchemaID ||
 		len(provider.FacadePackages) != 1 ||
 		provider.FacadePackages[0] != "internal/modules/parties/workbookprojection" {
 		t.Fatalf("unexpected Party descriptor: %#v", provider)
 	}
-	intent, err := surfaceIntent(partyViewSchemaID)
+	intent, err := surfaceIntent(policy.ViewSchemaID)
 	if err != nil {
 		t.Fatalf("Party semantic intent: %v", err)
 	}
-	if intent.ViewSchemaID != partyViewSchemaID || len(intent.FieldKeys) == 0 {
+	if intent.ViewSchemaID != policy.ViewSchemaID || len(intent.FieldKeys) == 0 {
 		t.Fatalf("incomplete Party semantic intent: %#v", intent)
 	}
 }

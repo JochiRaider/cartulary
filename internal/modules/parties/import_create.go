@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -23,19 +25,12 @@ type ImportDependencies struct {
 }
 
 func (d ImportDependencies) validate() error {
-	if nilDependency(d.RecordEnvelopes) {
-		return fmt.Errorf("parties import dependencies: Records insert is required")
-	}
-	if nilDependency(d.Projections) {
-		return fmt.Errorf("parties import dependencies: Projection refresh/load is required")
-	}
-	if nilDependency(d.Revisions) {
-		return fmt.Errorf("parties import dependencies: Revision finalization is required")
-	}
-	if nilDependency(d.Collaboration) {
-		return fmt.Errorf("parties import dependencies: Collaboration publication is required")
-	}
-	return nil
+	return requireDependencies("parties import dependencies", []namedDependency{
+		{name: "Records insert", value: d.RecordEnvelopes},
+		{name: "Projection refresh/load", value: d.Projections},
+		{name: "Revision finalization", value: d.Revisions},
+		{name: "Collaboration publication", value: d.Collaboration},
+	})
 }
 
 type importOwner struct {
@@ -76,12 +71,9 @@ func (o *importOwner) CreateImportRowTx(
 	command ownerfacade.ImportOwnerCreateCommand,
 ) (ownerfacade.ImportOwnerCreateResponse, error) {
 	request := command.Request
-	if request.TargetViewSchemaID != ViewSchemaID {
-		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("party import surface %q not mapped", request.TargetViewSchemaID)
-	}
 	indexed, err := ownerfacade.IndexImportFieldValues(request.FieldValues)
 	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
+		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("index party import values: %w", err)
 	}
 	values, err := valuesFromImport(indexed)
 	if err != nil {
@@ -92,6 +84,7 @@ func (o *importOwner) CreateImportRowTx(
 		ctx,
 		tx,
 		o.dependencies.RecordEnvelopes,
+		o.dependencies.Projections,
 		request.IncidentID,
 		request.ActorUserID,
 		values,
@@ -108,21 +101,10 @@ func (o *importOwner) CreateImportRowTx(
 		}
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	if err := o.dependencies.Projections.RefreshPartyTx(ctx, tx, created.recordID); err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	row, err := o.dependencies.Projections.LoadPartyTx(ctx, tx, created.recordID)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
-	rowVersion, err := rowVersionFromGenericRow(row)
-	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
-	}
 	// The row is one member of the import's change set, which Imports owns.
 	sequenceNo, err := command.AllocateMutationSequence(1)
 	if err != nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, err
+		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("allocate party import mutation sequence: %w", err)
 	}
 	if _, err := o.recorder.recordTx(ctx, tx, partyMutation{
 		operation:    created.operation,
@@ -132,8 +114,8 @@ func (o *importOwner) CreateImportRowTx(
 		recordID:     created.recordID,
 		changeSetID:  command.ChangeSetID,
 		sequenceNo:   sequenceNo,
-		afterVersion: rowVersion,
-		afterRow:     row,
+		afterVersion: created.rowVersion,
+		afterRow:     created.row,
 		createdAt:    command.Now,
 	}); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
@@ -141,17 +123,18 @@ func (o *importOwner) CreateImportRowTx(
 	outcome := string(created.operation.outcome())
 	return ownerfacade.ImportOwnerCreateResponse{
 		RecordID:             created.recordID,
-		RowVersion:           rowVersion,
+		RowVersion:           created.rowVersion,
 		ChangeSetMutationRef: fmt.Sprintf("change_set_mutation:%s:%d", command.ChangeSetID, sequenceNo),
 		CreatedOrReused:      outcome,
 		OwnerResultCode:      outcome,
-		RowRefresh:           row,
+		RowRefresh:           created.row,
 	}, nil
 }
 
 func valuesFromImport(values map[string]ownerfacade.ImportScalarValue) (map[string]policy.Value, error) {
 	inputs := make(map[string]*string, len(values))
-	for fieldKey, value := range values {
+	for _, fieldKey := range slices.Sorted(maps.Keys(values)) {
+		value := values[fieldKey]
 		field, known := policy.LookupField(fieldKey)
 		if !known || !value.IsValid() ||
 			(value.Kind() != ownerfacade.ImportScalarText && value.Kind() != ownerfacade.ImportScalarNull) {

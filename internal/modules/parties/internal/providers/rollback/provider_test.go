@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
@@ -55,6 +56,9 @@ func TestPartyRollbackEveryPresentFieldUsesGeneratedPolicy(t *testing.T) {
 		"external_ref":      "Directory/Lead",
 		"notes":             "first\nsecond",
 	}
+	if len(valid) != len(policy.SourceColumns()) {
+		t.Fatalf("rollback fixture names %d columns, want every one of the %d registry columns", len(valid), len(policy.SourceColumns()))
+	}
 	provider := NewProvider()
 	if err := provider.ValidateRollbackValue(map[string]any{"source": valid}); err != nil {
 		t.Fatalf("valid full Party rollback value: %v", err)
@@ -68,11 +72,12 @@ func TestPartyRollbackEveryPresentFieldUsesGeneratedPolicy(t *testing.T) {
 			}
 		})
 	}
-	for _, optional := range []string{
-		"organization_name", "role_title", "primary_email", "timezone_name", "external_ref", "notes",
-	} {
-		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{optional: nil}}); err != nil {
-			t.Fatalf("nullable %s rollback value: %v", optional, err)
+	for _, field := range policy.Fields() {
+		if field.Required {
+			continue
+		}
+		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{field.SourceColumn: nil}}); err != nil {
+			t.Fatalf("nullable %s rollback value: %v", field.SourceColumn, err)
 		}
 	}
 	for _, invalid := range []map[string]any{

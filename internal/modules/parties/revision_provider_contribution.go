@@ -16,7 +16,7 @@ func NewRevisionContribution() revisions.ProviderContribution {
 		SourceOwnerModule: revisions.SourceOwnerParties,
 		Records: []revisions.RecordProviderContribution{{
 			SourceOwnerModule:      revisions.SourceOwnerParties,
-			RecordType:             "party",
+			RecordType:             RecordType,
 			HistoryProjector:       projectRecordHistory,
 			SnapshotSchemaID:       partySnapshotSchemaID,
 			ValidateSnapshotSource: deleterestore.ValidateSnapshotSource,
