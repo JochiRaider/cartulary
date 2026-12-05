@@ -2,6 +2,7 @@ package incidentbundle
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -35,17 +36,20 @@ SELECT record_id, incident_id, 'party'::text
  ORDER BY record_id
 `, incidentID)
 	if err != nil {
-		return err
+		return fmt.Errorf("query Party subtype bindings: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var binding subtypepresence.Binding
 		if err := rows.Scan(&binding.RecordID, &binding.IncidentID, &binding.RecordType); err != nil {
-			return err
+			return fmt.Errorf("scan Party subtype binding: %w", err)
 		}
 		if err := visit(binding); err != nil {
 			return err
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read Party subtype bindings: %w", err)
+	}
+	return nil
 }

@@ -24,8 +24,10 @@ type ConflictCommand struct {
 // ResolveConflict resolves a same-field conflict. keep_saved keeps the saved
 // value through Revisions and reports MutationKeptSaved, or MutationReplayed
 // for a repeated request. use_unsaved and merged_value run as a Patch at the
-// claimed row version. Claims that do not name a writable Party field return
-// ErrPartyNotFound.
+// claimed row version. For keep_saved, claims that do not name a writable
+// Party field return ErrPartyNotFound; for the other kinds,
+// AdmitConflictResolveJSON already rejected a field key outside the Party
+// registry with an AdmissionError.
 func (f *MutationFacade) ResolveConflict(
 	ctx context.Context,
 	command ConflictCommand,

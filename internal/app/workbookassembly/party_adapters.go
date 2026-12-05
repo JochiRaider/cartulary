@@ -173,7 +173,7 @@ func partyMutationFailure(err error, clientTxnID string) (*workbook.MutationFail
 	if failure, classified := recordTargetFailure(err); classified {
 		return failure, true
 	}
-	if errors.Is(err, parties.ErrPartyNotFound) {
+	if errors.Is(err, parties.ErrPartyNotFound) || incidentadmission.IsDenied(err, incidentadmission.DenialNotVisible) {
 		return workbook.TargetNotFoundFailure(), true
 	}
 	var validation *parties.ValidationError

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"hash"
 	"slices"
 	"strings"
@@ -319,7 +320,7 @@ SELECT EXISTS (
        AND record.record_type = 'party'
        AND party.record_id IS NULL
 )`, importContext.IncidentID).Scan(&envelopeInvalid); err != nil {
-		return err
+		return fmt.Errorf("validate Party bundle envelopes: %w", err)
 	}
 	if envelopeInvalid {
 		return descriptor.DeclaredFailure("parties.envelope_type_scope")
@@ -333,7 +334,7 @@ SELECT EXISTS (
 		}
 	}
 	if err := tx.QueryRow(ctx, partyPortableLifecycleSQL, lifecycleArgs...).Scan(&lifecycleInvalid); err != nil {
-		return err
+		return fmt.Errorf("validate Party bundle lifecycle: %w", err)
 	}
 	if lifecycleInvalid {
 		return descriptor.DeclaredFailure("parties.identity_lifecycle")
@@ -341,14 +342,14 @@ SELECT EXISTS (
 
 	actualRows, err := tx.Query(ctx, partyPortableValidationSQL, importContext.IncidentID)
 	if err != nil {
-		return err
+		return fmt.Errorf("query Party bundle source rows: %w", err)
 	}
 	defer actualRows.Close()
 	expectedClaims := newPartyClaimInventory()
 	err = prepared.walk(ctx, importContext, func(expected partyPortableRow) error {
 		if !actualRows.Next() {
 			if err := actualRows.Err(); err != nil {
-				return err
+				return fmt.Errorf("read Party bundle source rows: %w", err)
 			}
 			return descriptor.DeclaredFailure("parties.source_identity_admitted")
 		}
@@ -361,7 +362,7 @@ SELECT EXISTS (
 		}
 		targets = append(targets, &active)
 		if err := actualRows.Scan(targets...); err != nil {
-			return err
+			return fmt.Errorf("scan Party bundle source row: %w", err)
 		}
 		if actual.RecordID != expected.RecordID || actual.IncidentID != expected.IncidentID {
 			return descriptor.DeclaredFailure("parties.source_identity_admitted")
@@ -392,12 +393,14 @@ SELECT EXISTS (
 		return descriptor.DeclaredFailure("parties.source_identity_admitted")
 	}
 	if err := actualRows.Err(); err != nil {
-		return err
+		return fmt.Errorf("read Party bundle source rows: %w", err)
 	}
 	actualRows.Close()
-	claimRows, err := tx.Query(ctx, `SELECT party_record_id,key_kind,normalized_value FROM party_active_key_claims WHERE incident_id=$1 ORDER BY party_record_id,key_kind,normalized_value`, importContext.IncidentID)
+	// key_kind sorts bytewise to match partyPortableClaimFields, whatever the
+	// database collation.
+	claimRows, err := tx.Query(ctx, `SELECT party_record_id,key_kind,normalized_value FROM party_active_key_claims WHERE incident_id=$1 ORDER BY party_record_id,key_kind COLLATE "C",normalized_value`, importContext.IncidentID)
 	if err != nil {
-		return err
+		return fmt.Errorf("query Party bundle claims: %w", err)
 	}
 	defer claimRows.Close()
 	actualClaims := newPartyClaimInventory()
@@ -405,12 +408,12 @@ SELECT EXISTS (
 		var recordID uuid.UUID
 		var key, value string
 		if err := claimRows.Scan(&recordID, &key, &value); err != nil {
-			return err
+			return fmt.Errorf("scan Party bundle claim: %w", err)
 		}
 		actualClaims.add(importContext.IncidentID, recordID, key, value)
 	}
 	if err := claimRows.Err(); err != nil {
-		return err
+		return fmt.Errorf("read Party bundle claims: %w", err)
 	}
 	if expectedClaims.count != actualClaims.count || !bytes.Equal(expectedClaims.digest.Sum(nil), actualClaims.digest.Sum(nil)) {
 		return descriptor.DeclaredFailure("parties.identity_lifecycle")
@@ -547,7 +550,7 @@ func classifyPartyPortableApplyError(descriptor sourceport.Descriptor, err error
 	}
 	var postgresError *pgconn.PgError
 	if !errors.As(err, &postgresError) {
-		return err
+		return fmt.Errorf("insert Party bundle row: %w", err)
 	}
 	switch postgresError.ConstraintName {
 	case "parties_pkey":
@@ -560,6 +563,6 @@ func classifyPartyPortableApplyError(descriptor sourceport.Descriptor, err error
 		if postgresError.Code == "23514" || postgresError.Code == "23502" {
 			return descriptor.DeclaredFailure("parties.identity_lifecycle")
 		}
-		return err
+		return fmt.Errorf("insert Party bundle row: %w", err)
 	}
 }

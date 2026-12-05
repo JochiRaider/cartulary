@@ -18,7 +18,7 @@ import (
 type ImportDependencies struct {
 	RecordEnvelopes RecordInserter
 	Projections     partyprojection.Rows
-	Revisions       mutationRevisionRecorder
+	Revisions       MutationRevisionRecorder
 	Collaboration   collaboration.RecordChangedAppender
 }
 

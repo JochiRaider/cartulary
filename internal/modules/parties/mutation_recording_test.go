@@ -135,6 +135,21 @@ func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 		}
 	})
 
+	t.Run("rows without cells are refused", func(t *testing.T) {
+		t.Parallel()
+		create := base
+		create.operation, create.afterRow = partyOperationCreate, map[string]any{"cells": map[string]string{}}
+		patch := base
+		patch.operation, patch.afterVersion = partyOperationPatch, 2
+		patch.before = &partyMutationBefore{version: 1, row: map[string]any{}}
+		for _, mutation := range []partyMutation{create, patch} {
+			effects := &recordingEffects{}
+			if _, err := (mutationRecorder{revisions: effects, publications: effects}).recordTx(context.Background(), nil, mutation); err == nil || len(effects.calls) != 0 {
+				t.Fatalf("%s without cells recorded %v, err %v", mutation.operation, effects.calls, err)
+			}
+		}
+	})
+
 	t.Run("outcome and receipt kind follow the operation", func(t *testing.T) {
 		t.Parallel()
 		for operation, want := range map[partyOperation]struct {
