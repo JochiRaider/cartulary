@@ -254,6 +254,29 @@ The earlier draft under `docs/handoffs/ui-ux/` was superseded by the adopted
 text in the Core documents and has been removed; its findings are the gap
 register of the archived tracker.
 
+### E.1.6 Closure follow-on remediation
+
+The closure follow-on remediation of 2026-12-04 closed the five gaps that
+the inspector connection closure left. Create-path reference pickers come
+from the registry. Each requirement states its profiles and criteria once,
+each criterion carries one `Claim:` line, and Appendix F §F.4 to §F.6 is
+generated. Seeded Network Analysis groups follow workspace order (Network
+Flow contract major 11). The AC-639 and AC-646 browser rows no longer
+rewrite a server response. Core 00 records the adoptions.
+
+One traceability item remains. Before that work, the `Verifies:` line of
+Core 04 AC-553 named six Reporting requirements, REQ-RPT-025, REQ-RPT-026
+and REQ-RPT-026a to REQ-RPT-026d. Criteria no longer list the requirements
+they verify; a requirement's `Verified by:` trailer names its criteria, and
+the Reporting document has no such trailers yet. The six pairs are recorded
+in companion draft C-2 and reach the Reporting document with its next
+adopted amendment. The pairs are navigation only: no claim or behavior
+depends on them.
+
+The work, its decisions and its companion drafts are recorded in
+`closure-follow-on-remediation-tracker.md` and
+`closure-follow-on-companion-drafts.md` in `docs/handoffs/`.
+
 ## E.2 Source roadmap extract
 
 ## 15. Recommended MVP and phased roadmap

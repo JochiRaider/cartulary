@@ -342,6 +342,14 @@ mapping target `cartulary.network_flow_table.v2` in three table rows, and the
 Extensions stays at 0.14.11. Contract majors, states, identifiers and wire
 behavior are unchanged.
 
+The maintainer's further 2026-12-04 answer "Adopt it" adopts closure
+follow-on unit E1, supporting material. Appendix E gains §E.1.6, which
+records what the closure follow-on remediation closed and the one
+traceability item it leaves: the six Reporting pairs of companion draft C-2,
+which reach the Reporting document with its next adopted amendment. Unit E1
+creates no requirement and no acceptance criterion and changes no document
+version.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -406,6 +414,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Closure follow-on traceability and claims | 2026-12-04 | Units T1 to T7 adopted, with Base and Import as the Network Flow Activity prerequisites | §5.2 first paragraph and REQ-00-064; every requirement trailer and every table statement in Core 00 through Core 05; Core 04 §9.0 with §9.0.7, AC-231 through AC-236, AC-627, AC-649 through AC-659, one `Claim:` line on every criterion, the removal of every `Verifies:` line, and the §9.4 criteria moved to §9.1B, §9.2, §9.16 and §9.17; Core 05 §5 and §5.1; Appendix F §F.3, generated §F.4 to §F.6, and §F.7 removed. Follow-ups of the same date: the §5.2 rule for table rows naming several requirements, and Testing Harness TH-HARNESS-REQ-608, the §4.3 `lint-markdown` row (command ID v3) and the TH-HARNESS-REQ-811 trailer. The record is the "Yes, T1 to T7" paragraph of §1 above this ledger and the paragraph after it. | None |
 | Closure follow-on Network Flow major 11 | 2026-12-04 | Companions C-3 to C-7 adopted | Network Flow 11.0.0 (contract major 11) and its identifier corrections; Extensions 0.14.11; the §4.2 profile table; Core 01 REQ-01-267A; Core 04 AC-370, AC-568 and the complete incident portability amendment; Testing Harness TH-HARNESS-REQ-450, §12.2.10 and TH-HARNESS-AC-008. The record is the "Yes, adopt C3 to C7" paragraph of §1 above this ledger. | None |
 | Closure follow-on custody fault and identifier patch | 2026-12-04 | Companions C-7a, C-7b, C-6a and C-4a adopted | Testing Harness §12.2.10 (the custody fault refreshes the Evidence grid projection row; which tests may persist a REQ-02-190 violation; the admitted values); Network Flow 11.0.1 (`target_table_schema_id` rows, NF-REQ-181); the §4.2 profile table; Extensions 0.14.11 EXT-REQ-170 and EXT-AC-064. The record is the "All four" paragraph of §1 above this ledger. | None |
+| Closure follow-on Appendix E note | 2026-12-04 | Unit E1 adopted | Appendix E §E.1.6: what the closure follow-on remediation closed, and the six Reporting pairs of companion draft C-2 that wait for a Reporting amendment. Supporting material only: no requirement, acceptance criterion or document version changes. The record is the "Adopt it" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 
