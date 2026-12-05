@@ -45,7 +45,7 @@ func userListFilterFromScope(scope map[string]string) authn.UserListFilter {
 	return filter
 }
 
-func (s *Service) handleListUsers(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	principal, ok := admittedDeploymentAdmin(w, r)
 	if !ok {
 		return
@@ -112,17 +112,17 @@ func (s *Service) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	principal, ok := admittedDeploymentAdmin(w, r)
 	if !ok {
 		return
 	}
-	request, apiErr := DecodeUserCreateRequest(r.Body)
+	request, apiErr := decodeUserCreateRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"auth_kind":           request.AuthKind,
 		"email":               request.Email,
 		"display_name":        request.DisplayName,
@@ -130,10 +130,11 @@ func (s *Service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		"mfa_required":        request.MFARequired,
 		"is_deployment_admin": request.IsDeploymentAdmin,
 	})
-	if s.replayCredentialMutation(w, r, authn.ActorOnlyRouteIdempotencyKey("users.create", principal.User.ID, request.ClientTxnID), requestHash) {
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-	workflow := beginPasswordWorkflow(w, r)
+	workflow := s.admitCredentialMutation(w, r, authn.ActorOnlyRouteIdempotencyKey("users.create", principal.User.ID, request.ClientTxnID), requestHash)
 	if workflow == nil {
 		return
 	}
@@ -179,7 +180,7 @@ func (s *Service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 // handleGetUser reads one safe user resource. The singleton query check runs
 // after the deployment-administration gate and before the user lookup (Core 01
 // REQ-01-118, REQ-01-707 step 5).
-func (s *Service) handleGetUser(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleGetUser(w http.ResponseWriter, r *http.Request) {
 	principal, userID, ok := admittedUserTarget(w, r)
 	if !ok {
 		return
@@ -209,7 +210,7 @@ func (s *Service) handleGetUser(w http.ResponseWriter, r *http.Request) {
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, resource)
 }
 
-func (s *Service) handlePatchUser(w http.ResponseWriter, r *http.Request) {
+func (s *service) handlePatchUser(w http.ResponseWriter, r *http.Request) {
 	principal, userID, ok := admittedUserTarget(w, r)
 	if !ok {
 		return
@@ -218,7 +219,7 @@ func (s *Service) handlePatchUser(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeUserPatchRequest(r.Body)
+	request, apiErr := decodeUserPatchRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -259,7 +260,7 @@ func (s *Service) handlePatchUser(w http.ResponseWriter, r *http.Request) {
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, resource)
 }
 
-func (s *Service) handleResetUserPassword(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleResetUserPassword(w http.ResponseWriter, r *http.Request) {
 	principal, userID, ok := admittedUserTarget(w, r)
 	if !ok {
 		return
@@ -268,20 +269,21 @@ func (s *Service) handleResetUserPassword(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeAdminPasswordResetRequest(r.Body)
+	request, apiErr := decodeAdminPasswordResetRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"base_user_version": request.BaseUserVersion,
 		"new_password":      requestSecretFingerprint(s.keys, request.NewPassword),
 		"reason":            request.Reason,
 	})
-	if s.replayCredentialMutation(w, r, authn.RouteIdempotencyKey{RouteKey: "users.password.reset", ActorUserID: principal.User.ID, ScopeKey: userID.String(), ClientTxnID: request.ClientTxnID}, requestHash) {
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-	workflow := beginPasswordWorkflow(w, r)
+	workflow := s.admitCredentialMutation(w, r, authn.RouteIdempotencyKey{RouteKey: "users.password.reset", ActorUserID: principal.User.ID, ScopeKey: userID.String(), ClientTxnID: request.ClientTxnID}, requestHash)
 	if workflow == nil {
 		return
 	}
@@ -317,7 +319,7 @@ func (s *Service) handleResetUserPassword(w http.ResponseWriter, r *http.Request
 	s.writeStoredResponse(w, r, result.ResponseJSON)
 }
 
-func (s *Service) handleResetUserTOTP(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleResetUserTOTP(w http.ResponseWriter, r *http.Request) {
 	principal, userID, ok := admittedUserTarget(w, r)
 	if !ok {
 		return
@@ -326,15 +328,19 @@ func (s *Service) handleResetUserTOTP(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeAdminTOTPResetRequest(r.Body)
+	request, apiErr := decodeAdminTOTPResetRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"base_user_version": request.BaseUserVersion,
 		"reason":            request.Reason,
 	})
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
 	result, err := s.userAdminStore.AdminResetTOTP(
 		r.Context(),
 		principal.User,
@@ -360,7 +366,7 @@ func (s *Service) handleResetUserTOTP(w http.ResponseWriter, r *http.Request) {
 	s.writeStoredResponse(w, r, result.ResponseJSON)
 }
 
-func (s *Service) handleRevokeAllUserSessions(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleRevokeAllUserSessions(w http.ResponseWriter, r *http.Request) {
 	principal, userID, ok := admittedUserTarget(w, r)
 	if !ok {
 		return
@@ -369,14 +375,18 @@ func (s *Service) handleRevokeAllUserSessions(w http.ResponseWriter, r *http.Req
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeAdminRevokeAllRequest(r.Body)
+	request, apiErr := decodeAdminRevokeAllRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"reason": request.Reason,
 	})
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
 	result, err := s.userAdminStore.AdminRevokeAllSessions(
 		r.Context(),
 		principal.User,
@@ -400,7 +410,7 @@ func (s *Service) handleRevokeAllUserSessions(w http.ResponseWriter, r *http.Req
 
 // publishTargetRevocations publishes each revoked session to its sockets and
 // clears the caller's cookies when its own session was among them.
-func (s *Service) publishTargetRevocations(w http.ResponseWriter, principal httpauth.Principal, sessionIDs []uuid.UUID) {
+func (s *service) publishTargetRevocations(w http.ResponseWriter, principal httpauth.Principal, sessionIDs []uuid.UUID) {
 	for _, sessionID := range sessionIDs {
 		s.publishSessionRevocation(sessionID, sessionRevokedReasonCode)
 		if sessionID == principal.Session.ID {
@@ -409,7 +419,7 @@ func (s *Service) publishTargetRevocations(w http.ResponseWriter, principal http
 	}
 }
 
-func (s *Service) writeStoredResponse(w http.ResponseWriter, r *http.Request, responseJSON []byte) {
+func (s *service) writeStoredResponse(w http.ResponseWriter, r *http.Request, responseJSON []byte) {
 	payload, err := decodeStoredResponse(responseJSON)
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
@@ -424,7 +434,7 @@ func (s *Service) writeStoredResponse(w http.ResponseWriter, r *http.Request, re
 // user_not_found and empty details (Core 01 REQ-01-118). Callers run it after
 // the deployment-administration check and before any idempotency, mutation,
 // session or audit effect.
-func (s *Service) requireTargetUser(ctx context.Context, userID uuid.UUID) *httpapi.APIError {
+func (s *service) requireTargetUser(ctx context.Context, userID uuid.UUID) *httpapi.APIError {
 	if _, err := s.userAdminStore.GetUserByID(ctx, userID); errors.Is(err, authn.ErrNotFound) {
 		return userNotFoundError()
 	} else if err != nil {

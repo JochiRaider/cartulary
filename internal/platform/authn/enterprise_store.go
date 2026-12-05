@@ -118,63 +118,57 @@ RETURNING id, provider_id, provider_key, provider_type, return_to, state, nonce,
 }
 
 func (s *Store) ReconcileEnterpriseAuthProviders(ctx context.Context, definitions []EnterpriseAuthProviderDefinition, now time.Time) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return fmt.Errorf("begin enterprise auth provider reconciliation: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
+	return inTx(ctx, s.pool, pgx.TxOptions{}, "enterprise auth provider reconciliation", func(tx pgx.Tx) error {
 
-	existingRows, err := tx.Query(ctx, `
+		existingRows, err := tx.Query(ctx, `
 SELECT provider_key, provider_type
   FROM enterprise_auth_providers
  FOR UPDATE
 `)
-	if err != nil {
-		return fmt.Errorf("lock enterprise auth providers: %w", err)
-	}
-	existing := make(map[string]string)
-	for existingRows.Next() {
-		var providerKey, providerType string
-		if err := existingRows.Scan(&providerKey, &providerType); err != nil {
+		if err != nil {
+			return fmt.Errorf("lock enterprise auth providers: %w", err)
+		}
+		existing := make(map[string]string)
+		for existingRows.Next() {
+			var providerKey, providerType string
+			if err := existingRows.Scan(&providerKey, &providerType); err != nil {
+				existingRows.Close()
+				return fmt.Errorf("scan enterprise auth provider lock: %w", err)
+			}
+			existing[providerKey] = providerType
+		}
+		if err := existingRows.Err(); err != nil {
 			existingRows.Close()
-			return fmt.Errorf("scan enterprise auth provider lock: %w", err)
+			return fmt.Errorf("iterate enterprise auth provider locks: %w", err)
 		}
-		existing[providerKey] = providerType
-	}
-	if err := existingRows.Err(); err != nil {
 		existingRows.Close()
-		return fmt.Errorf("iterate enterprise auth provider locks: %w", err)
-	}
-	existingRows.Close()
 
-	ordered := append([]EnterpriseAuthProviderDefinition(nil), definitions...)
-	sort.Slice(ordered, func(i, j int) bool {
-		return ordered[i].ProviderKey < ordered[j].ProviderKey
-	})
+		ordered := append([]EnterpriseAuthProviderDefinition(nil), definitions...)
+		sort.Slice(ordered, func(i, j int) bool {
+			return ordered[i].ProviderKey < ordered[j].ProviderKey
+		})
 
-	manifestKeys := make(map[string]struct{}, len(ordered))
-	for _, definition := range ordered {
-		manifestKeys[definition.ProviderKey] = struct{}{}
-		if existingType, ok := existing[definition.ProviderKey]; ok && existingType != definition.ProviderType {
-			return ErrAuthProviderTypeChangeNotSupported
-		}
+		manifestKeys := make(map[string]struct{}, len(ordered))
+		for _, definition := range ordered {
+			manifestKeys[definition.ProviderKey] = struct{}{}
+			if existingType, ok := existing[definition.ProviderKey]; ok && existingType != definition.ProviderType {
+				return ErrAuthProviderTypeChangeNotSupported
+			}
 
-		additionalScopesJSON, err := encodeStringArrayJSON(definition.AdditionalScopes)
-		if err != nil {
-			return fmt.Errorf("encode enterprise auth provider additional scopes: %w", err)
-		}
-		samlSigningCertificatesJSON, err := encodeStringArrayJSON(definition.SAMLIDPSigningCertificate)
-		if err != nil {
-			return fmt.Errorf("encode enterprise auth provider SAML signing certificates: %w", err)
-		}
-		samlSubjectSourceJSON, err := encodeOptionalSAMLSubjectSourceJSON(definition.SAMLSubjectSource)
-		if err != nil {
-			return fmt.Errorf("encode enterprise auth provider SAML subject source: %w", err)
-		}
+			additionalScopesJSON, err := encodeStringArrayJSON(definition.AdditionalScopes)
+			if err != nil {
+				return fmt.Errorf("encode enterprise auth provider additional scopes: %w", err)
+			}
+			samlSigningCertificatesJSON, err := encodeStringArrayJSON(definition.SAMLIDPSigningCertificate)
+			if err != nil {
+				return fmt.Errorf("encode enterprise auth provider SAML signing certificates: %w", err)
+			}
+			samlSubjectSourceJSON, err := encodeOptionalSAMLSubjectSourceJSON(definition.SAMLSubjectSource)
+			if err != nil {
+				return fmt.Errorf("encode enterprise auth provider SAML subject source: %w", err)
+			}
 
-		if _, err := tx.Exec(ctx, `
+			if _, err := tx.Exec(ctx, `
 INSERT INTO enterprise_auth_providers (
     provider_key, provider_type, display_name, is_enabled, is_interactive,
     authorization_endpoint, issuer, audience, token_endpoint, jwks_uri, client_id,
@@ -203,37 +197,35 @@ ON CONFLICT (provider_key) DO UPDATE
        saml_subject_source = EXCLUDED.saml_subject_source,
        updated_at = EXCLUDED.updated_at
 `, definition.ProviderKey, definition.ProviderType, definition.DisplayName, definition.Enabled,
-			definition.AuthorizationEndpoint, definition.Issuer, definition.Audience, definition.TokenEndpoint, definition.JWKSURI, definition.ClientID,
-			definition.ClientSecretRefKind, definition.ClientSecretRefName, additionalScopesJSON,
-			definition.SAMLIDPEntityID, definition.SAMLSSOURL, samlSigningCertificatesJSON,
-			definition.SAMLSPHostEntityID, samlSubjectSourceJSON, now.UTC()); err != nil {
-			return fmt.Errorf("upsert enterprise auth provider %q: %w", definition.ProviderKey, err)
+				definition.AuthorizationEndpoint, definition.Issuer, definition.Audience, definition.TokenEndpoint, definition.JWKSURI, definition.ClientID,
+				definition.ClientSecretRefKind, definition.ClientSecretRefName, additionalScopesJSON,
+				definition.SAMLIDPEntityID, definition.SAMLSSOURL, samlSigningCertificatesJSON,
+				definition.SAMLSPHostEntityID, samlSubjectSourceJSON, now.UTC()); err != nil {
+				return fmt.Errorf("upsert enterprise auth provider %q: %w", definition.ProviderKey, err)
+			}
 		}
-	}
 
-	omitted := make([]string, 0)
-	for providerKey := range existing {
-		if _, ok := manifestKeys[providerKey]; !ok {
-			omitted = append(omitted, providerKey)
+		omitted := make([]string, 0)
+		for providerKey := range existing {
+			if _, ok := manifestKeys[providerKey]; !ok {
+				omitted = append(omitted, providerKey)
+			}
 		}
-	}
-	sort.Strings(omitted)
-	for _, providerKey := range omitted {
-		if _, err := tx.Exec(ctx, `
+		sort.Strings(omitted)
+		for _, providerKey := range omitted {
+			if _, err := tx.Exec(ctx, `
 UPDATE enterprise_auth_providers
    SET is_enabled = false,
        is_interactive = false,
        updated_at = $2
  WHERE provider_key = $1
 `, providerKey, now.UTC()); err != nil {
-			return fmt.Errorf("disable omitted enterprise auth provider %q: %w", providerKey, err)
+				return fmt.Errorf("disable omitted enterprise auth provider %q: %w", providerKey, err)
+			}
 		}
-	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit enterprise auth provider reconciliation: %w", err)
-	}
-	return nil
+		return nil
+	})
 }
 
 func (s *Store) GetOIDCEnterpriseAuthTransactionForCallback(ctx context.Context, providerKey string, state string, browserBindingHash []byte, now time.Time) (EnterpriseAuthTransactionRecord, error) {
@@ -352,42 +344,35 @@ func (s *Store) CompleteOIDCEnterpriseAuthTransaction(
 	sessionInput EnterpriseAuthSessionInput,
 	now time.Time,
 ) (EnterpriseAuthCompletionResult, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
-	if err != nil {
-		return EnterpriseAuthCompletionResult{}, fmt.Errorf("begin enterprise auth completion: %w", err)
-	}
-	defer func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = tx.Rollback(cleanupCtx)
-	}()
+	return inTxResult(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, "enterprise auth completion", func(tx pgx.Tx) (EnterpriseAuthCompletionResult, error) {
 
-	provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
-	if err != nil {
-		return EnterpriseAuthCompletionResult{}, err
-	}
-	if provider.ProviderType != "oidc" {
-		return EnterpriseAuthCompletionResult{}, ErrAuthProviderNotFound
-	}
-	if !provider.IsEnabled {
-		return EnterpriseAuthCompletionResult{}, ErrAuthProviderDisabled
-	}
+		provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
+		if err != nil {
+			return EnterpriseAuthCompletionResult{}, err
+		}
+		if provider.ProviderType != "oidc" {
+			return EnterpriseAuthCompletionResult{}, ErrAuthProviderNotFound
+		}
+		if !provider.IsEnabled {
+			return EnterpriseAuthCompletionResult{}, ErrAuthProviderDisabled
+		}
 
-	transaction, err := fetchEnterpriseTransactionByBrowserBindingTx(ctx, tx, "oidc", browserBindingHash)
-	if err != nil {
-		return EnterpriseAuthCompletionResult{}, err
-	}
-	if err := validateEnterpriseTransactionForProvider(provider, transaction, "oidc", now); err != nil {
-		return EnterpriseAuthCompletionResult{}, err
-	}
-	if transaction.State == nil || *transaction.State != state {
-		return EnterpriseAuthCompletionResult{}, ErrEnterpriseTransactionStateMismatch
-	}
-	if transaction.Nonce == nil || nonce == nil || *transaction.Nonce != *nonce {
-		return EnterpriseAuthCompletionResult{}, ErrSubjectMismatch
-	}
+		transaction, err := fetchEnterpriseTransactionByBrowserBindingTx(ctx, tx, "oidc", browserBindingHash)
+		if err != nil {
+			return EnterpriseAuthCompletionResult{}, err
+		}
+		if err := validateEnterpriseTransactionForProvider(provider, transaction, "oidc", now); err != nil {
+			return EnterpriseAuthCompletionResult{}, err
+		}
+		if transaction.State == nil || *transaction.State != state {
+			return EnterpriseAuthCompletionResult{}, ErrEnterpriseTransactionStateMismatch
+		}
+		if transaction.Nonce == nil || nonce == nil || *transaction.Nonce != *nonce {
+			return EnterpriseAuthCompletionResult{}, ErrSubjectMismatch
+		}
 
-	return completeEnterpriseAuthTransaction(ctx, tx, transaction, provider.ID, providerSubject, sessionInput, now)
+		return completeEnterpriseAuthTransaction(ctx, tx, transaction, provider.ID, providerSubject, sessionInput, now)
+	})
 }
 
 func (s *Store) StageSAMLEnterpriseAuthTransaction(
@@ -398,38 +383,32 @@ func (s *Store) StageSAMLEnterpriseAuthTransaction(
 	completionHash []byte,
 	now time.Time,
 ) (EnterpriseAuthTransactionRecord, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return EnterpriseAuthTransactionRecord{}, fmt.Errorf("begin enterprise auth SAML staging: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
+	return inTxResult(ctx, s.pool, pgx.TxOptions{}, "enterprise auth SAML staging", func(tx pgx.Tx) (EnterpriseAuthTransactionRecord, error) {
 
-	provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
-	if err != nil {
-		return EnterpriseAuthTransactionRecord{}, err
-	}
-	if provider.ProviderType != "saml" {
-		return EnterpriseAuthTransactionRecord{}, ErrAuthProviderNotFound
-	}
-	if !provider.IsEnabled {
-		return EnterpriseAuthTransactionRecord{}, ErrAuthProviderDisabled
-	}
+		provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
+		if err != nil {
+			return EnterpriseAuthTransactionRecord{}, err
+		}
+		if provider.ProviderType != "saml" {
+			return EnterpriseAuthTransactionRecord{}, ErrAuthProviderNotFound
+		}
+		if !provider.IsEnabled {
+			return EnterpriseAuthTransactionRecord{}, ErrAuthProviderDisabled
+		}
 
-	transaction, err := fetchEnterpriseTransactionByCorrelationTx(ctx, tx, "saml", relayState)
-	if err != nil {
-		return EnterpriseAuthTransactionRecord{}, err
-	}
-	if err := validateEnterpriseTransactionForProvider(provider, transaction, "saml", now); err != nil {
-		return EnterpriseAuthTransactionRecord{}, err
-	}
-	if transaction.SAMLCompletionHash != nil || transaction.SAMLSubject != nil || transaction.SAMLStagedAt != nil {
-		return EnterpriseAuthTransactionRecord{}, ErrEnterpriseTransactionUsed
-	}
+		transaction, err := fetchEnterpriseTransactionByCorrelationTx(ctx, tx, "saml", relayState)
+		if err != nil {
+			return EnterpriseAuthTransactionRecord{}, err
+		}
+		if err := validateEnterpriseTransactionForProvider(provider, transaction, "saml", now); err != nil {
+			return EnterpriseAuthTransactionRecord{}, err
+		}
+		if transaction.SAMLCompletionHash != nil || transaction.SAMLSubject != nil || transaction.SAMLStagedAt != nil {
+			return EnterpriseAuthTransactionRecord{}, ErrEnterpriseTransactionUsed
+		}
 
-	stagedAt := now.UTC()
-	staged, err := scanEnterpriseAuthTransaction(tx.QueryRow(ctx, `
+		stagedAt := now.UTC()
+		staged, err := scanEnterpriseAuthTransaction(tx.QueryRow(ctx, `
 UPDATE enterprise_auth_transactions
    SET saml_completion_hash = $2,
        saml_subject = $3,
@@ -440,13 +419,11 @@ RETURNING id, provider_id, provider_key, provider_type, return_to, state, nonce,
           saml_completion_hash, saml_subject, saml_staged_at,
           created_at, expires_at, consumed_at
 `, transaction.ID, completionHash, providerSubject, stagedAt))
-	if err != nil {
-		return EnterpriseAuthTransactionRecord{}, fmt.Errorf("stage enterprise auth SAML transaction: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return EnterpriseAuthTransactionRecord{}, fmt.Errorf("commit enterprise auth SAML staging: %w", err)
-	}
-	return staged, nil
+		if err != nil {
+			return EnterpriseAuthTransactionRecord{}, fmt.Errorf("stage enterprise auth SAML transaction: %w", err)
+		}
+		return staged, nil
+	})
 }
 
 func (s *Store) CompleteSAMLEnterpriseAuthTransaction(
@@ -457,42 +434,35 @@ func (s *Store) CompleteSAMLEnterpriseAuthTransaction(
 	sessionInput EnterpriseAuthSessionInput,
 	now time.Time,
 ) (EnterpriseAuthCompletionResult, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
-	if err != nil {
-		return EnterpriseAuthCompletionResult{}, fmt.Errorf("begin enterprise auth SAML completion: %w", err)
-	}
-	defer func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = tx.Rollback(cleanupCtx)
-	}()
+	return inTxResult(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, "enterprise auth SAML completion", func(tx pgx.Tx) (EnterpriseAuthCompletionResult, error) {
 
-	provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
-	if err != nil {
-		return EnterpriseAuthCompletionResult{}, err
-	}
-	if provider.ProviderType != "saml" {
-		return EnterpriseAuthCompletionResult{}, ErrAuthProviderNotFound
-	}
-	if !provider.IsEnabled {
-		return EnterpriseAuthCompletionResult{}, ErrAuthProviderDisabled
-	}
+		provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
+		if err != nil {
+			return EnterpriseAuthCompletionResult{}, err
+		}
+		if provider.ProviderType != "saml" {
+			return EnterpriseAuthCompletionResult{}, ErrAuthProviderNotFound
+		}
+		if !provider.IsEnabled {
+			return EnterpriseAuthCompletionResult{}, ErrAuthProviderDisabled
+		}
 
-	transaction, err := fetchEnterpriseTransactionByCompletionHashTx(ctx, tx, completionHash)
-	if err != nil {
-		return EnterpriseAuthCompletionResult{}, err
-	}
-	if err := validateEnterpriseTransactionForProvider(provider, transaction, "saml", now); err != nil {
-		return EnterpriseAuthCompletionResult{}, err
-	}
-	if !bytes.Equal(transaction.BrowserBindingHash, browserBindingHash) {
-		return EnterpriseAuthCompletionResult{}, ErrEnterpriseTransactionBrowserMismatch
-	}
-	if transaction.SAMLSubject == nil || *transaction.SAMLSubject == "" {
-		return EnterpriseAuthCompletionResult{}, ErrEnterpriseTransactionCompletionMismatch
-	}
+		transaction, err := fetchEnterpriseTransactionByCompletionHashTx(ctx, tx, completionHash)
+		if err != nil {
+			return EnterpriseAuthCompletionResult{}, err
+		}
+		if err := validateEnterpriseTransactionForProvider(provider, transaction, "saml", now); err != nil {
+			return EnterpriseAuthCompletionResult{}, err
+		}
+		if !bytes.Equal(transaction.BrowserBindingHash, browserBindingHash) {
+			return EnterpriseAuthCompletionResult{}, ErrEnterpriseTransactionBrowserMismatch
+		}
+		if transaction.SAMLSubject == nil || *transaction.SAMLSubject == "" {
+			return EnterpriseAuthCompletionResult{}, ErrEnterpriseTransactionCompletionMismatch
+		}
 
-	return completeEnterpriseAuthTransaction(ctx, tx, transaction, provider.ID, *transaction.SAMLSubject, sessionInput, now)
+		return completeEnterpriseAuthTransaction(ctx, tx, transaction, provider.ID, *transaction.SAMLSubject, sessionInput, now)
+	})
 }
 
 func validateEnterpriseTransactionForProvider(provider EnterpriseAuthProviderRecord, transaction EnterpriseAuthTransactionRecord, providerType string, now time.Time) error {
@@ -508,6 +478,8 @@ func validateEnterpriseTransactionForProvider(provider EnterpriseAuthProviderRec
 	return nil
 }
 
+// completeEnterpriseAuthTransaction consumes an admitted enterprise sign-in
+// and creates its session inside the caller's transaction, which commits it.
 func completeEnterpriseAuthTransaction(ctx context.Context, tx pgx.Tx, transaction EnterpriseAuthTransactionRecord, providerID uuid.UUID, providerSubject string, sessionInput EnterpriseAuthSessionInput, now time.Time) (EnterpriseAuthCompletionResult, error) {
 	binding, err := fetchActiveEnterpriseBindingBySubjectTx(ctx, tx, providerID, providerSubject)
 	if err != nil {
@@ -548,9 +520,6 @@ UPDATE enterprise_auth_bindings
 	if err != nil {
 		return EnterpriseAuthCompletionResult{}, err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return EnterpriseAuthCompletionResult{}, fmt.Errorf("commit enterprise auth completion: %w", err)
-	}
 	return EnterpriseAuthCompletionResult{ReturnTo: transaction.ReturnTo, RevokedSession: revoked}, nil
 }
 
@@ -577,108 +546,106 @@ func (s *Store) CreateEnterpriseAuthBinding(
 		ScopeKey:    targetUserID.String(),
 		ClientTxnID: clientTxnID,
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = tx.Rollback(cleanup)
-	}()
-	if err := LockRouteIdempotencyTx(ctx, tx, key); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if existing, err := GetRouteIdempotencyTx(ctx, tx, key); err == nil {
-		if !bytes.Equal(existing.RequestHash, requestHash) {
-			return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+	return inTxResult(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, "auth binding create transaction", func(tx pgx.Tx) (EnterpriseAuthBindingResult, error) {
+		if err := LockRouteIdempotencyTx(ctx, tx, key); err != nil {
+			return EnterpriseAuthBindingResult{}, err
 		}
-		return EnterpriseAuthBindingResult{ResponseJSON: existing.ResponseJSON, Replayed: true, StatusCode: http.StatusOK}, nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return EnterpriseAuthBindingResult{}, err
-	}
+		if existing, err := GetRouteIdempotencyTx(ctx, tx, key); err == nil {
+			if !bytes.Equal(existing.RequestHash, requestHash) {
+				return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+			}
+			return EnterpriseAuthBindingResult{ResponseJSON: existing.ResponseJSON, Replayed: true, StatusCode: http.StatusOK}, nil
+		} else if !errors.Is(err, ErrNotFound) {
+			return EnterpriseAuthBindingResult{}, err
+		}
 
-	target, err := fetchUserForUpdate(ctx, tx, targetUserID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if target.UserVersion != baseUserVersion {
-		return EnterpriseAuthBindingResult{}, ErrUserVersionConflict
-	}
-	provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if hasActiveEnterpriseBindingForUserProviderTx(ctx, tx, targetUserID, provider.ID) {
-		return EnterpriseAuthBindingResult{}, ErrAuthBindingProviderAlreadyLinkedForUser
-	}
-	if hasActiveEnterpriseBindingForProviderSubjectTx(ctx, tx, provider.ID, providerSubject) {
-		return EnterpriseAuthBindingResult{}, ErrAuthBindingProviderSubjectInUse
-	}
+		target, err := fetchUserForUpdate(ctx, tx, targetUserID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if target.UserVersion != baseUserVersion {
+			return EnterpriseAuthBindingResult{}, ErrUserVersionConflict
+		}
+		provider, err := fetchEnterpriseAuthProviderByKeyTx(ctx, tx, providerKey)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		linkedForUser, err := hasActiveEnterpriseBindingForUserProviderTx(ctx, tx, targetUserID, provider.ID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if linkedForUser {
+			return EnterpriseAuthBindingResult{}, ErrAuthBindingProviderAlreadyLinkedForUser
+		}
+		subjectInUse, err := hasActiveEnterpriseBindingForProviderSubjectTx(ctx, tx, provider.ID, providerSubject)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if subjectInUse {
+			return EnterpriseAuthBindingResult{}, ErrAuthBindingProviderSubjectInUse
+		}
 
-	changedAt := now.UTC()
-	var bindingID uuid.UUID
-	if err := tx.QueryRow(ctx, `
+		changedAt := now.UTC()
+		var bindingID uuid.UUID
+		if err := tx.QueryRow(ctx, `
 INSERT INTO enterprise_auth_bindings (
     user_id, provider_id, provider_key, provider_type, provider_subject, created_by_user_id, created_at
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id
 `, targetUserID, provider.ID, provider.ProviderKey, provider.ProviderType, providerSubject, actor.ID, changedAt).Scan(&bindingID); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-
-	updated, err := updateUserVersionTx(ctx, tx, actor.ID, targetUserID, changedAt)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	bindings, err := listEnterpriseAuthBindingSummaries(ctx, tx, targetUserID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(updated, bindings))
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-
-	if err := InsertRouteIdempotency(ctx, tx, key, &targetUserID, requestHash, http.StatusCreated, responseJSON); err != nil {
-		if IsUniqueViolation(err) {
-			return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+			return EnterpriseAuthBindingResult{}, err
 		}
-		return EnterpriseAuthBindingResult{}, err
-	}
-	reasonCode := "auth_binding_created"
-	if err := appendAdministrativeProjectionTx(ctx, tx, administrativeProjection{
-		ActorUserID:  &actor.ID,
-		TargetUserID: &targetUserID,
-		RawSource:    "users.auth_bindings.create",
-		RawKind:      "auth_binding_created",
-		ReasonCode:   &reasonCode,
-		ClientTxnID:  &clientTxnID,
-		RequestID:    &requestID,
-		After: map[string]any{
-			"auth_binding_id":  bindingID.String(),
-			"provider_key":     provider.ProviderKey,
-			"provider_subject": providerSubject,
-			"reason":           nullableText(reason),
-		},
-		OccurredAt: changedAt,
-		Source:     administrativeaudit.SourceAPI,
-		ActionCode: administrativeaudit.ActionAuthBindingCreated,
-		TargetKind: administrativeaudit.TargetAuthBinding,
-		TargetID:   bindingID.String(),
-		Changes: []administrativeaudit.Change{
-			administrativeaudit.Visible("auth_binding_id", nil, bindingID.String()),
-			administrativeaudit.Visible("provider_key", nil, provider.ProviderKey),
-		},
-	}); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	return EnterpriseAuthBindingResult{User: updated, ResponseJSON: responseJSON, StatusCode: http.StatusCreated}, nil
+		updated, err := updateUserVersionTx(ctx, tx, actor.ID, targetUserID, changedAt)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		bindings, err := listEnterpriseAuthBindingSummaries(ctx, tx, targetUserID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(updated, bindings))
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+
+		if err := InsertRouteIdempotency(ctx, tx, key, &targetUserID, requestHash, http.StatusCreated, responseJSON); err != nil {
+			if IsUniqueViolation(err) {
+				return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+			}
+			return EnterpriseAuthBindingResult{}, err
+		}
+		reasonCode := "auth_binding_created"
+		if err := appendAdministrativeProjectionTx(ctx, tx, administrativeProjection{
+			ActorUserID:  &actor.ID,
+			TargetUserID: &targetUserID,
+			RawSource:    "users.auth_bindings.create",
+			RawKind:      "auth_binding_created",
+			ReasonCode:   &reasonCode,
+			ClientTxnID:  &clientTxnID,
+			RequestID:    &requestID,
+			After: map[string]any{
+				"auth_binding_id":  bindingID.String(),
+				"provider_key":     provider.ProviderKey,
+				"provider_subject": providerSubject,
+				"reason":           nullableText(reason),
+			},
+			OccurredAt: changedAt,
+			Source:     administrativeaudit.SourceAPI,
+			ActionCode: administrativeaudit.ActionAuthBindingCreated,
+			TargetKind: administrativeaudit.TargetAuthBinding,
+			TargetID:   bindingID.String(),
+			Changes: []administrativeaudit.Change{
+				administrativeaudit.Visible("auth_binding_id", nil, bindingID.String()),
+				administrativeaudit.Visible("provider_key", nil, provider.ProviderKey),
+			},
+		}); err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+
+		return EnterpriseAuthBindingResult{User: updated, ResponseJSON: responseJSON, StatusCode: http.StatusCreated}, nil
+	})
 }
 
 func (s *Store) RotateEnterpriseAuthBinding(
@@ -700,49 +667,99 @@ func (s *Store) RotateEnterpriseAuthBinding(
 		ScopeKey:    authBindingID.String(),
 		ClientTxnID: clientTxnID,
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = tx.Rollback(cleanup)
-	}()
-	if err := LockRouteIdempotencyTx(ctx, tx, key); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if existing, err := GetRouteIdempotencyTx(ctx, tx, key); err == nil {
-		if !bytes.Equal(existing.RequestHash, requestHash) {
-			return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+	return inTxResult(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, "auth binding rotate transaction", func(tx pgx.Tx) (EnterpriseAuthBindingResult, error) {
+		if err := LockRouteIdempotencyTx(ctx, tx, key); err != nil {
+			return EnterpriseAuthBindingResult{}, err
 		}
-		return EnterpriseAuthBindingResult{ResponseJSON: existing.ResponseJSON, Replayed: true, StatusCode: http.StatusOK}, nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return EnterpriseAuthBindingResult{}, err
-	}
+		if existing, err := GetRouteIdempotencyTx(ctx, tx, key); err == nil {
+			if !bytes.Equal(existing.RequestHash, requestHash) {
+				return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+			}
+			return EnterpriseAuthBindingResult{ResponseJSON: existing.ResponseJSON, Replayed: true, StatusCode: http.StatusOK}, nil
+		} else if !errors.Is(err, ErrNotFound) {
+			return EnterpriseAuthBindingResult{}, err
+		}
 
-	target, err := fetchUserForUpdate(ctx, tx, targetUserID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if target.UserVersion != baseUserVersion {
-		return EnterpriseAuthBindingResult{}, ErrUserVersionConflict
-	}
-	current, err := fetchEnterpriseBindingForUpdateTx(ctx, tx, targetUserID, authBindingID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if current.RetiredAt.Valid {
-		return EnterpriseAuthBindingResult{}, ErrAuthBindingNotActive
-	}
+		target, err := fetchUserForUpdate(ctx, tx, targetUserID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if target.UserVersion != baseUserVersion {
+			return EnterpriseAuthBindingResult{}, ErrUserVersionConflict
+		}
+		current, err := fetchEnterpriseBindingForUpdateTx(ctx, tx, targetUserID, authBindingID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if current.RetiredAt.Valid {
+			return EnterpriseAuthBindingResult{}, ErrAuthBindingNotActive
+		}
 
-	changedAt := now.UTC()
-	if current.ProviderSubject == newProviderSubject {
+		changedAt := now.UTC()
+		if current.ProviderSubject == newProviderSubject {
+			bindings, err := listEnterpriseAuthBindingSummaries(ctx, tx, targetUserID)
+			if err != nil {
+				return EnterpriseAuthBindingResult{}, err
+			}
+			responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(target, bindings))
+			if err != nil {
+				return EnterpriseAuthBindingResult{}, err
+			}
+			if err := InsertRouteIdempotency(ctx, tx, key, &targetUserID, requestHash, http.StatusOK, responseJSON); err != nil {
+				if IsUniqueViolation(err) {
+					return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+				}
+				return EnterpriseAuthBindingResult{}, err
+			}
+			return EnterpriseAuthBindingResult{User: target, ResponseJSON: responseJSON, StatusCode: http.StatusOK}, nil
+		}
+		subjectInUse, err := hasActiveEnterpriseBindingForProviderSubjectTx(ctx, tx, current.ProviderID, newProviderSubject)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if subjectInUse {
+			return EnterpriseAuthBindingResult{}, ErrAuthBindingProviderSubjectInUse
+		}
+
+		if _, err := tx.Exec(ctx, `
+	UPDATE enterprise_auth_bindings
+	   SET retired_at = $2,
+	       retired_by_user_id = $3,
+	       retire_reason = $4
+	 WHERE id = $1
+	`, authBindingID, changedAt, actor.ID, nullableText(reason)); err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		var replacementID uuid.UUID
+		if err := tx.QueryRow(ctx, `
+	INSERT INTO enterprise_auth_bindings (
+	    user_id, provider_id, provider_key, provider_type, provider_subject, created_by_user_id, created_at
+	)
+	VALUES ($1, $2, $3, $4, $5, $6, $7)
+	RETURNING id
+	`, targetUserID, current.ProviderID, current.ProviderKey, current.ProviderType, newProviderSubject, actor.ID, changedAt).Scan(&replacementID); err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if _, err := tx.Exec(ctx, `
+	UPDATE enterprise_auth_bindings
+	   SET replaced_by_auth_binding_id = $2
+	 WHERE id = $1
+	`, authBindingID, replacementID); err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		updated, err := updateUserVersionTx(ctx, tx, actor.ID, targetUserID, changedAt)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		revoked, err := revokeAllSessionsTx(ctx, tx, targetUserID, changedAt)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
 		bindings, err := listEnterpriseAuthBindingSummaries(ctx, tx, targetUserID)
 		if err != nil {
 			return EnterpriseAuthBindingResult{}, err
 		}
-		responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(target, bindings))
+		responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(updated, bindings))
 		if err != nil {
 			return EnterpriseAuthBindingResult{}, err
 		}
@@ -752,99 +769,40 @@ func (s *Store) RotateEnterpriseAuthBinding(
 			}
 			return EnterpriseAuthBindingResult{}, err
 		}
-		if err := tx.Commit(ctx); err != nil {
+		reasonCode := "auth_binding_rotated"
+		if err := appendAdministrativeProjectionTx(ctx, tx, administrativeProjection{
+			ActorUserID:  &actor.ID,
+			TargetUserID: &targetUserID,
+			RawSource:    "users.auth_bindings.rotate",
+			RawKind:      "auth_binding_rotated",
+			ReasonCode:   &reasonCode,
+			ClientTxnID:  &clientTxnID,
+			RequestID:    &requestID,
+			Before: map[string]any{
+				"auth_binding_id":  authBindingID.String(),
+				"provider_key":     current.ProviderKey,
+				"provider_subject": current.ProviderSubject,
+			},
+			After: map[string]any{
+				"auth_binding_id":  replacementID.String(),
+				"provider_key":     current.ProviderKey,
+				"provider_subject": newProviderSubject,
+				"reason":           nullableText(reason),
+			},
+			OccurredAt: changedAt,
+			Source:     administrativeaudit.SourceAPI,
+			ActionCode: administrativeaudit.ActionAuthBindingRotated,
+			TargetKind: administrativeaudit.TargetAuthBinding,
+			TargetID:   authBindingID.String(),
+			Changes: []administrativeaudit.Change{
+				administrativeaudit.Visible("replacement_auth_binding_id", nil, replacementID.String()),
+				administrativeaudit.Visible("sessions_revoked", 0, len(revoked)),
+			},
+		}); err != nil {
 			return EnterpriseAuthBindingResult{}, err
 		}
-		return EnterpriseAuthBindingResult{User: target, ResponseJSON: responseJSON, StatusCode: http.StatusOK}, nil
-	}
-	if hasActiveEnterpriseBindingForProviderSubjectTx(ctx, tx, current.ProviderID, newProviderSubject) {
-		return EnterpriseAuthBindingResult{}, ErrAuthBindingProviderSubjectInUse
-	}
-
-	if _, err := tx.Exec(ctx, `
-	UPDATE enterprise_auth_bindings
-	   SET retired_at = $2,
-	       retired_by_user_id = $3,
-	       retire_reason = $4
-	 WHERE id = $1
-	`, authBindingID, changedAt, actor.ID, nullableText(reason)); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	var replacementID uuid.UUID
-	if err := tx.QueryRow(ctx, `
-	INSERT INTO enterprise_auth_bindings (
-	    user_id, provider_id, provider_key, provider_type, provider_subject, created_by_user_id, created_at
-	)
-	VALUES ($1, $2, $3, $4, $5, $6, $7)
-	RETURNING id
-	`, targetUserID, current.ProviderID, current.ProviderKey, current.ProviderType, newProviderSubject, actor.ID, changedAt).Scan(&replacementID); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if _, err := tx.Exec(ctx, `
-	UPDATE enterprise_auth_bindings
-	   SET replaced_by_auth_binding_id = $2
-	 WHERE id = $1
-	`, authBindingID, replacementID); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	updated, err := updateUserVersionTx(ctx, tx, actor.ID, targetUserID, changedAt)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	revoked, err := revokeAllSessionsTx(ctx, tx, targetUserID, changedAt)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	bindings, err := listEnterpriseAuthBindingSummaries(ctx, tx, targetUserID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(updated, bindings))
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if err := InsertRouteIdempotency(ctx, tx, key, &targetUserID, requestHash, http.StatusOK, responseJSON); err != nil {
-		if IsUniqueViolation(err) {
-			return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
-		}
-		return EnterpriseAuthBindingResult{}, err
-	}
-	reasonCode := "auth_binding_rotated"
-	if err := appendAdministrativeProjectionTx(ctx, tx, administrativeProjection{
-		ActorUserID:  &actor.ID,
-		TargetUserID: &targetUserID,
-		RawSource:    "users.auth_bindings.rotate",
-		RawKind:      "auth_binding_rotated",
-		ReasonCode:   &reasonCode,
-		ClientTxnID:  &clientTxnID,
-		RequestID:    &requestID,
-		Before: map[string]any{
-			"auth_binding_id":  authBindingID.String(),
-			"provider_key":     current.ProviderKey,
-			"provider_subject": current.ProviderSubject,
-		},
-		After: map[string]any{
-			"auth_binding_id":  replacementID.String(),
-			"provider_key":     current.ProviderKey,
-			"provider_subject": newProviderSubject,
-			"reason":           nullableText(reason),
-		},
-		OccurredAt: changedAt,
-		Source:     administrativeaudit.SourceAPI,
-		ActionCode: administrativeaudit.ActionAuthBindingRotated,
-		TargetKind: administrativeaudit.TargetAuthBinding,
-		TargetID:   authBindingID.String(),
-		Changes: []administrativeaudit.Change{
-			administrativeaudit.Visible("replacement_auth_binding_id", nil, replacementID.String()),
-			administrativeaudit.Visible("sessions_revoked", 0, len(revoked)),
-		},
-	}); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	return EnterpriseAuthBindingResult{User: updated, ResponseJSON: responseJSON, RevokedSessionIDs: revoked, StatusCode: http.StatusOK}, nil
+		return EnterpriseAuthBindingResult{User: updated, ResponseJSON: responseJSON, RevokedSessionIDs: revoked, StatusCode: http.StatusOK}, nil
+	})
 }
 
 func (s *Store) RetireEnterpriseAuthBinding(
@@ -865,108 +823,98 @@ func (s *Store) RetireEnterpriseAuthBinding(
 		ScopeKey:    authBindingID.String(),
 		ClientTxnID: clientTxnID,
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = tx.Rollback(cleanup)
-	}()
-	if err := LockRouteIdempotencyTx(ctx, tx, key); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if existing, err := GetRouteIdempotencyTx(ctx, tx, key); err == nil {
-		if !bytes.Equal(existing.RequestHash, requestHash) {
-			return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+	return inTxResult(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, "auth binding retire transaction", func(tx pgx.Tx) (EnterpriseAuthBindingResult, error) {
+		if err := LockRouteIdempotencyTx(ctx, tx, key); err != nil {
+			return EnterpriseAuthBindingResult{}, err
 		}
-		return EnterpriseAuthBindingResult{ResponseJSON: existing.ResponseJSON, Replayed: true, StatusCode: http.StatusOK}, nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return EnterpriseAuthBindingResult{}, err
-	}
+		if existing, err := GetRouteIdempotencyTx(ctx, tx, key); err == nil {
+			if !bytes.Equal(existing.RequestHash, requestHash) {
+				return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+			}
+			return EnterpriseAuthBindingResult{ResponseJSON: existing.ResponseJSON, Replayed: true, StatusCode: http.StatusOK}, nil
+		} else if !errors.Is(err, ErrNotFound) {
+			return EnterpriseAuthBindingResult{}, err
+		}
 
-	target, err := fetchUserForUpdate(ctx, tx, targetUserID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if target.UserVersion != baseUserVersion {
-		return EnterpriseAuthBindingResult{}, ErrUserVersionConflict
-	}
-	current, err := fetchEnterpriseBindingForUpdateTx(ctx, tx, targetUserID, authBindingID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if current.RetiredAt.Valid {
-		return EnterpriseAuthBindingResult{}, ErrAuthBindingNotActive
-	}
+		target, err := fetchUserForUpdate(ctx, tx, targetUserID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if target.UserVersion != baseUserVersion {
+			return EnterpriseAuthBindingResult{}, ErrUserVersionConflict
+		}
+		current, err := fetchEnterpriseBindingForUpdateTx(ctx, tx, targetUserID, authBindingID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if current.RetiredAt.Valid {
+			return EnterpriseAuthBindingResult{}, ErrAuthBindingNotActive
+		}
 
-	changedAt := now.UTC()
-	if _, err := tx.Exec(ctx, `
+		changedAt := now.UTC()
+		if _, err := tx.Exec(ctx, `
 UPDATE enterprise_auth_bindings
    SET retired_at = $2,
        retired_by_user_id = $3,
        retire_reason = $4
  WHERE id = $1
 `, authBindingID, changedAt, actor.ID, nullableText(reason)); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	updated, err := updateUserVersionTx(ctx, tx, actor.ID, targetUserID, changedAt)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	revoked, err := revokeAllSessionsTx(ctx, tx, targetUserID, changedAt)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	bindings, err := listEnterpriseAuthBindingSummaries(ctx, tx, targetUserID)
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(updated, bindings))
-	if err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if err := InsertRouteIdempotency(ctx, tx, key, &targetUserID, requestHash, http.StatusOK, responseJSON); err != nil {
-		if IsUniqueViolation(err) {
-			return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+			return EnterpriseAuthBindingResult{}, err
 		}
-		return EnterpriseAuthBindingResult{}, err
-	}
-	reasonCode := "auth_binding_retired"
-	if err := appendAdministrativeProjectionTx(ctx, tx, administrativeProjection{
-		ActorUserID:  &actor.ID,
-		TargetUserID: &targetUserID,
-		RawSource:    "users.auth_bindings.retire",
-		RawKind:      "auth_binding_retired",
-		ReasonCode:   &reasonCode,
-		ClientTxnID:  &clientTxnID,
-		RequestID:    &requestID,
-		Before: map[string]any{
-			"auth_binding_id":  authBindingID.String(),
-			"provider_key":     current.ProviderKey,
-			"provider_subject": current.ProviderSubject,
-		},
-		After: map[string]any{
-			"retired_at": changedAt,
-			"reason":     nullableText(reason),
-		},
-		OccurredAt: changedAt,
-		Source:     administrativeaudit.SourceAPI,
-		ActionCode: administrativeaudit.ActionAuthBindingRetired,
-		TargetKind: administrativeaudit.TargetAuthBinding,
-		TargetID:   authBindingID.String(),
-		Changes: []administrativeaudit.Change{
-			administrativeaudit.Visible("retired", false, true),
-			administrativeaudit.Visible("sessions_revoked", 0, len(revoked)),
-		},
-	}); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return EnterpriseAuthBindingResult{}, err
-	}
-	return EnterpriseAuthBindingResult{User: updated, ResponseJSON: responseJSON, RevokedSessionIDs: revoked, StatusCode: http.StatusOK}, nil
+		updated, err := updateUserVersionTx(ctx, tx, actor.ID, targetUserID, changedAt)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		revoked, err := revokeAllSessionsTx(ctx, tx, targetUserID, changedAt)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		bindings, err := listEnterpriseAuthBindingSummaries(ctx, tx, targetUserID)
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		responseJSON, err := json.Marshal(SafeUserResponseWithEnterpriseBindings(updated, bindings))
+		if err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		if err := InsertRouteIdempotency(ctx, tx, key, &targetUserID, requestHash, http.StatusOK, responseJSON); err != nil {
+			if IsUniqueViolation(err) {
+				return EnterpriseAuthBindingResult{}, ErrClientTxnConflict
+			}
+			return EnterpriseAuthBindingResult{}, err
+		}
+		reasonCode := "auth_binding_retired"
+		if err := appendAdministrativeProjectionTx(ctx, tx, administrativeProjection{
+			ActorUserID:  &actor.ID,
+			TargetUserID: &targetUserID,
+			RawSource:    "users.auth_bindings.retire",
+			RawKind:      "auth_binding_retired",
+			ReasonCode:   &reasonCode,
+			ClientTxnID:  &clientTxnID,
+			RequestID:    &requestID,
+			Before: map[string]any{
+				"auth_binding_id":  authBindingID.String(),
+				"provider_key":     current.ProviderKey,
+				"provider_subject": current.ProviderSubject,
+			},
+			After: map[string]any{
+				"retired_at": changedAt,
+				"reason":     nullableText(reason),
+			},
+			OccurredAt: changedAt,
+			Source:     administrativeaudit.SourceAPI,
+			ActionCode: administrativeaudit.ActionAuthBindingRetired,
+			TargetKind: administrativeaudit.TargetAuthBinding,
+			TargetID:   authBindingID.String(),
+			Changes: []administrativeaudit.Change{
+				administrativeaudit.Visible("retired", false, true),
+				administrativeaudit.Visible("sessions_revoked", 0, len(revoked)),
+			},
+		}); err != nil {
+			return EnterpriseAuthBindingResult{}, err
+		}
+		return EnterpriseAuthBindingResult{User: updated, ResponseJSON: responseJSON, RevokedSessionIDs: revoked, StatusCode: http.StatusOK}, nil
+	})
 }
 
 func SafeUserResponseWithEnterpriseBindings(user UserRecord, bindings []EnterpriseAuthBindingSummary) map[string]any {
@@ -1216,9 +1164,12 @@ SELECT id, user_id, provider_id, provider_key, provider_type, provider_subject, 
 	return binding, nil
 }
 
-func hasActiveEnterpriseBindingForUserProviderTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, providerID uuid.UUID) bool {
+// hasActiveEnterpriseBindingForUserProviderTx reports whether the user already
+// has an active binding to the provider. A failed query is an error, never a
+// "no binding" answer.
+func hasActiveEnterpriseBindingForUserProviderTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, providerID uuid.UUID) (bool, error) {
 	var exists bool
-	_ = tx.QueryRow(ctx, `
+	if err := tx.QueryRow(ctx, `
 SELECT EXISTS (
     SELECT 1
       FROM enterprise_auth_bindings
@@ -1226,13 +1177,18 @@ SELECT EXISTS (
        AND provider_id = $2
        AND retired_at IS NULL
 )
-`, userID, providerID).Scan(&exists)
-	return exists
+`, userID, providerID).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check active enterprise binding for user and provider: %w", err)
+	}
+	return exists, nil
 }
 
-func hasActiveEnterpriseBindingForProviderSubjectTx(ctx context.Context, tx pgx.Tx, providerID uuid.UUID, providerSubject string) bool {
+// hasActiveEnterpriseBindingForProviderSubjectTx reports whether a provider
+// subject is already bound to any user. A failed query is an error, never a
+// "no binding" answer.
+func hasActiveEnterpriseBindingForProviderSubjectTx(ctx context.Context, tx pgx.Tx, providerID uuid.UUID, providerSubject string) (bool, error) {
 	var exists bool
-	_ = tx.QueryRow(ctx, `
+	if err := tx.QueryRow(ctx, `
 SELECT EXISTS (
     SELECT 1
       FROM enterprise_auth_bindings
@@ -1240,8 +1196,10 @@ SELECT EXISTS (
        AND provider_subject = $2
        AND retired_at IS NULL
 )
-`, providerID, providerSubject).Scan(&exists)
-	return exists
+`, providerID, providerSubject).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check active enterprise binding for provider subject: %w", err)
+	}
+	return exists, nil
 }
 
 func decodeStringArrayJSON(raw []byte) ([]string, error) {

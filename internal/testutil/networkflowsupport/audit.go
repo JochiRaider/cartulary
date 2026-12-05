@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	hc "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -40,7 +39,7 @@ func NewAuditFixture(ctx context.Context, registry *hc.NetworkFlowAuditAssertion
 		return nil, errors.New("unresolved owned audit actor or incident")
 	}
 	selector := auditSelector(b)
-	baseline, err := authstoretest.CountAuditOccurrences(ctx, db, selector)
+	baseline, err := countAuditOccurrences(ctx, db, selector)
 	if err != nil {
 		return nil, err
 	}
@@ -53,8 +52,27 @@ func NewAuditFixture(ctx context.Context, registry *hc.NetworkFlowAuditAssertion
 	}
 	return &AuditFixture{registry: registry, db: db, binding: b, baseline: baseline}, nil
 }
-func auditSelector(b AuditBinding) authstoretest.AuditOccurrenceSelector {
-	return authstoretest.AuditOccurrenceSelector{ActorID: b.ActorID, IncidentID: b.IncidentID, EventCode: b.Scope.EventCode, ResourceID: b.ResourceID, ClientTxnID: b.ClientTxnID, RequestID: b.RequestID}
+func auditSelector(b AuditBinding) auditOccurrenceSelector {
+	return auditOccurrenceSelector{actorID: b.ActorID, incidentID: b.IncidentID, eventCode: b.Scope.EventCode, resourceID: b.ResourceID, clientTxnID: b.ClientTxnID, requestID: b.RequestID}
+}
+
+// auditOccurrenceSelector selects committed Network Flow audit records. An
+// exact operation correlation is mandatory, so a fixture cannot count a whole
+// incident or another actor's activity as evidence for its operation. The
+// resource predicate reads the Network Flow audit payload field, which is why
+// the reader lives with this fixture and not in another owner's test support.
+type auditOccurrenceSelector struct {
+	actorID, incidentID                           uuid.UUID
+	eventCode, resourceID, clientTxnID, requestID string
+}
+
+func countAuditOccurrences(ctx context.Context, db dbport.DB, s auditOccurrenceSelector) (int, error) {
+	if s.actorID == uuid.Nil || s.incidentID == uuid.Nil || s.eventCode == "" || (s.clientTxnID == "" && s.requestID == "") {
+		return 0, errors.New("audit occurrence selector requires actor, incident, event and operation correlation")
+	}
+	var count int
+	err := db.QueryRow(ctx, `SELECT count(*) FROM deployment_admin_audit_events WHERE actor_user_id=$1 AND incident_id=$2 AND event_kind=$3 AND ($4='' OR client_txn_id=$4) AND ($5='' OR request_id=$5) AND ($6='' OR after_json->>'network_flow.audit_resource_id'=$6)`, s.actorID, s.incidentID, s.eventCode, s.clientTxnID, s.requestID, s.resourceID).Scan(&count)
+	return count, err
 }
 
 // Verify runs only after the real HTTP operation or durable job completion.
@@ -88,7 +106,7 @@ func (f *AuditFixture) Verify(ctx context.Context, resourceID string, replay fun
 	if assertion.ExpectedFinalCount > 0 && b.ResourceID == "" {
 		return errors.New("positive audit assertion requires a resolved result resource")
 	}
-	observed, err := authstoretest.CountAuditOccurrences(ctx, f.db, auditSelector(b))
+	observed, err := countAuditOccurrences(ctx, f.db, auditSelector(b))
 	if err != nil {
 		return err
 	}
@@ -102,7 +120,7 @@ func (f *AuditFixture) Verify(ctx context.Context, resourceID string, replay fun
 		if err := replay(); err != nil {
 			return err
 		}
-		after, err := authstoretest.CountAuditOccurrences(ctx, f.db, auditSelector(b))
+		after, err := countAuditOccurrences(ctx, f.db, auditSelector(b))
 		if err != nil {
 			return err
 		}

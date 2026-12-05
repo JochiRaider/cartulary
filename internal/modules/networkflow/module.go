@@ -38,7 +38,6 @@ type ModuleDependencies struct {
 	EffectiveLimits      EffectiveLimits
 	Now                  func() time.Time
 	IncidentLocks        IncidentLockPort
-	AuditAppender        AdministrativeAuditPort
 	Indicators           IndicatorParticipationPort
 	ResourceIntents      ResourceIntentAppender
 	GraphViewJobs        GraphViewJobTransactions
@@ -96,7 +95,7 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
-	if dependencies.IncidentLocks == nil || dependencies.AuditAppender == nil || dependencies.Indicators == nil || dependencies.ResourceIntents == nil {
+	if dependencies.IncidentLocks == nil || dependencies.Indicators == nil || dependencies.ResourceIntents == nil {
 		return nil, errors.New("network flow owner transaction participants are required")
 	}
 	var safeDigester safeDigester
@@ -115,7 +114,7 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 	store := newStore(
 		dependencies.Postgres,
 		limits,
-		withOwnerParticipants(dependencies.IncidentLocks, dependencies.AuditAppender, dependencies.Indicators),
+		withOwnerParticipants(dependencies.IncidentLocks, dependencies.Indicators),
 		withSafeDigester(safeDigester),
 		withTableIDEntropy(dependencies.TableIDEntropy),
 		withResourceIntentAppender(dependencies.ResourceIntents),

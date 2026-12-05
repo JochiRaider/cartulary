@@ -39,11 +39,6 @@ type AuditEventRecord struct {
 	After        map[string]any
 }
 
-func SeedLocalUser(t testing.TB, db dbport.DB, email string, displayName string, password string, mfaRequired bool) string {
-	t.Helper()
-	return SeedLocalUserFlags(t, db, email, displayName, password, mfaRequired, false, true)
-}
-
 func SeedLocalUserRecord(
 	t testing.TB,
 	db dbport.DB,
@@ -112,35 +107,6 @@ RETURNING id, email, display_name, password_hash, password_changed_at, mfa_requi
 		t.Fatalf("seed local user with flags: %v", err)
 	}
 	return record
-}
-
-func SeedLocalUserFlags(
-	t testing.TB,
-	db dbport.DB,
-	email string,
-	displayName string,
-	password string,
-	mfaRequired bool,
-	isDeploymentAdmin bool,
-	isActive bool,
-) string {
-	t.Helper()
-	return SeedLocalUserRecord(t, db, email, displayName, password, mfaRequired, isDeploymentAdmin, isActive).ID.String()
-}
-
-func SeedLocalUserWithActiveTOTP(
-	t testing.TB,
-	db dbport.DB,
-	email string,
-	displayName string,
-	password string,
-	mfaRequired bool,
-	isDeploymentAdmin bool,
-	secretBase32 string,
-) string {
-	t.Helper()
-
-	return SeedLocalUserWithActiveTOTPRecord(t, db, email, displayName, password, mfaRequired, isDeploymentAdmin, secretBase32).ID.String()
 }
 
 func SeedLocalUserWithActiveTOTPRecord(
@@ -335,7 +301,7 @@ RETURNING id, user_id, auth_scope_kind, auth_scope_session_id, auth_scope_bootst
 
 func QuerySessionRow(t testing.TB, db dbport.DB, userID string) SessionRow {
 	t.Helper()
-	return QuerySingleSession(
+	return querySingleSession(
 		t,
 		db,
 		`SELECT authenticated_at, id::text, last_qualifying_activity_at, idle_expires_at, absolute_expires_at, session_expires_at, revoked_at, revoke_reason_code FROM user_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
@@ -345,7 +311,7 @@ func QuerySessionRow(t testing.TB, db dbport.DB, userID string) SessionRow {
 
 func QuerySessionByID(t testing.TB, db dbport.DB, sessionID string) SessionRow {
 	t.Helper()
-	return QuerySingleSession(
+	return querySingleSession(
 		t,
 		db,
 		`SELECT authenticated_at, id::text, last_qualifying_activity_at, idle_expires_at, absolute_expires_at, session_expires_at, revoked_at, revoke_reason_code FROM user_sessions WHERE id::text = $1`,
@@ -353,7 +319,7 @@ func QuerySessionByID(t testing.TB, db dbport.DB, sessionID string) SessionRow {
 	)
 }
 
-func QuerySingleSession(t testing.TB, db dbport.DB, query string, args ...any) SessionRow {
+func querySingleSession(t testing.TB, db dbport.DB, query string, args ...any) SessionRow {
 	t.Helper()
 
 	var row SessionRow
@@ -426,8 +392,8 @@ SELECT event_kind,
 		); err != nil {
 			t.Fatalf("scan user audit event: %v", err)
 		}
-		record.Before = DecodeJSONMap(t, beforeJSON)
-		record.After = DecodeJSONMap(t, afterJSON)
+		record.Before = decodeJSONMap(t, beforeJSON)
+		record.After = decodeJSONMap(t, afterJSON)
 		events = append(events, record)
 	}
 	if err := rows.Err(); err != nil {
@@ -436,7 +402,7 @@ SELECT event_kind,
 	return events
 }
 
-func DecodeJSONMap(t testing.TB, payload []byte) map[string]any {
+func decodeJSONMap(t testing.TB, payload []byte) map[string]any {
 	t.Helper()
 	if len(payload) == 0 {
 		return map[string]any{}

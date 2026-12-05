@@ -9,8 +9,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
-	request, apiErr := DecodeLoginRequest(r.Body)
+func (s *service) handleLogin(w http.ResponseWriter, r *http.Request) {
+	request, apiErr := decodeLoginRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -119,7 +119,7 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 // handleSession inspects the current session. It is not qualifying activity
 // and never slides idle expiry (Core 04 REQ-04-010).
-func (s *Service) handleSession(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleSession(w http.ResponseWriter, r *http.Request) {
 	principal, ok := admittedPrincipal(w, r)
 	if !ok {
 		return
@@ -137,7 +137,7 @@ func (s *Service) handleSession(w http.ResponseWriter, r *http.Request) {
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, resource)
 }
 
-func (s *Service) handleLogout(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleLogout(w http.ResponseWriter, r *http.Request) {
 	principal, ok := admittedPrincipal(w, r)
 	if !ok {
 		return

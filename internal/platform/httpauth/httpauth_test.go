@@ -23,7 +23,7 @@ var (
 )
 
 // credentialStore resolves fingerprints of the named tokens and records every
-// lookup and revocation.
+// lookup and revocation, with the context each revocation write received.
 type credentialStore struct {
 	keys           authn.MasterKeys
 	sessions       map[string]authn.SessionRecord
@@ -31,6 +31,14 @@ type credentialStore struct {
 	bootstrapErr   error
 	sessionLookups int
 	revoked        []string
+	revokeWrites   []revokeWrite
+}
+
+// revokeWrite is the context of one revocation write and its error when the
+// write began.
+type revokeWrite struct {
+	ctx context.Context
+	err error
 }
 
 func (store *credentialStore) GetSessionByFingerprint(_ context.Context, fingerprint []byte) (authn.SessionRecord, authn.UserRecord, error) {
@@ -55,7 +63,8 @@ func (store *credentialStore) GetBootstrapTokenByFingerprint(_ context.Context, 
 	return authn.BootstrapTokenRecord{}, authn.UserRecord{}, authn.ErrNotFound
 }
 
-func (store *credentialStore) RevokeSession(_ context.Context, sessionID uuid.UUID, reasonCode string, _ time.Time) error {
+func (store *credentialStore) RevokeSession(ctx context.Context, sessionID uuid.UUID, reasonCode string, _ time.Time) error {
+	store.revokeWrites = append(store.revokeWrites, revokeWrite{ctx: ctx, err: ctx.Err()})
 	store.revoked = append(store.revoked, sessionID.String()+":"+reasonCode)
 	return nil
 }
@@ -266,11 +275,6 @@ func TestCentralAuthenticatorCredentialPrecedence(t *testing.T) {
 		_, apiErr := NewAuthenticator(Options{Store: store, Keys: store.keys}).Authenticate(credentialRequest(store, "live-session", "", false), httpapi.SecurityRequirement{Public: true})
 		requireCredentialError(t, apiErr, http.StatusInternalServerError, "internal_error", "", "")
 	})
-	t.Run("AuthenticateRequest never admits a bootstrap token", func(t *testing.T) {
-		store := newCredentialStore(t)
-		_, apiErr := AuthenticateRequest(credentialRequest(store, "valid-bootstrap", "", false), Options{Store: store, Keys: store.keys, Now: func() time.Time { return credentialTestNow }})
-		requireCredentialError(t, apiErr, http.StatusConflict, "credential_bootstrap_rejected", "reason_code", "not_allowed_for_route")
-	})
 }
 
 // TestCentralAuthenticatorPublishesSessionExpiry covers Core 01 REQ-01-277 and
@@ -297,6 +301,33 @@ func TestCentralAuthenticatorPublishesSessionExpiry(t *testing.T) {
 			}
 		})
 	}
+	// The expiry write happens on the request path, so it is bounded, and it
+	// records the expiry even when the client has already gone away.
+	t.Run("the expiry write is bounded and outlives request cancellation", func(t *testing.T) {
+		type requestMarker struct{}
+		store := newCredentialStore(t)
+		ctx, cancel := context.WithCancel(context.WithValue(context.Background(), requestMarker{}, "request"))
+		cancel()
+		request := credentialRequest(store, "", "expired-session", false).WithContext(ctx)
+		before := time.Now()
+		_, apiErr := NewAuthenticator(Options{Store: store, Keys: store.keys, Now: func() time.Time { return credentialTestNow }}).Authenticate(request, httpapi.SecurityRequirement{})
+		after := time.Now()
+		requireCredentialError(t, apiErr, http.StatusUnauthorized, "session_required", "", "")
+		if len(store.revokeWrites) != 1 {
+			t.Fatalf("revocation writes = %d, want 1", len(store.revokeWrites))
+		}
+		write := store.revokeWrites[0]
+		if write.err != nil {
+			t.Fatalf("expiry write began with a cancelled context: %v", write.err)
+		}
+		deadline, ok := write.ctx.Deadline()
+		if !ok || deadline.Before(before.Add(expiredSessionRevokeTimeout)) || deadline.After(after.Add(expiredSessionRevokeTimeout)) {
+			t.Fatalf("expiry write deadline = %v (set %t), want %s after the call", deadline, ok, expiredSessionRevokeTimeout)
+		}
+		if write.ctx.Value(requestMarker{}) != "request" {
+			t.Fatal("expiry write lost the request's values")
+		}
+	})
 	t.Run("without a hub the expiry is still revoked", func(t *testing.T) {
 		store := newCredentialStore(t)
 		_, apiErr := NewAuthenticator(Options{Store: store, Keys: store.keys, Now: func() time.Time { return credentialTestNow }}).Authenticate(credentialRequest(store, "", "expired-session", false), httpapi.SecurityRequirement{})

@@ -29,15 +29,15 @@ func signedSAMLFixtureScope(t *testing.T, mutate func(*etree.Element), assertion
 		ProviderKey: "corp-saml", ProviderType: "saml",
 		SAMLIDPEntityID: strPtr("https://idp.example.test/metadata"), SAMLSSOURL: strPtr("https://idp.example.test/sso"),
 		SAMLIDPSigningCertificate: []string{base64.StdEncoding.EncodeToString(cert.Raw)},
-		SAMLSPHostEntityID:        strPtr(SAMLMetadataURL(origin, "corp-saml")), SAMLSubjectSource: &authn.EnterpriseAuthSAMLSubjectSource{Kind: "name_id"},
+		SAMLSPHostEntityID:        strPtr("https://sp.example.test/cartulary"), SAMLSubjectSource: &authn.EnterpriseAuthSAMLSubjectSource{Kind: "name_id"},
 	}
 	transaction := authn.EnterpriseAuthTransactionRecord{ProviderKey: provider.ProviderKey, ProviderType: provider.ProviderType, RelayState: &relay}
-	begin, err := BuildBeginRedirect(provider, origin, transaction, "")
+	now := time.Now().UTC().Truncate(time.Second)
+	begin, err := BuildBeginRedirect(provider, origin, transaction, "", now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	transaction.SAMLRequestID = begin.SAMLRequestID
-	now := time.Now().UTC().Truncate(time.Second)
 	stamp := func(v time.Time) string { return v.Format(time.RFC3339) }
 	acs := SAMLACSURL(origin, provider.ProviderKey)
 	doc := etree.NewDocument()

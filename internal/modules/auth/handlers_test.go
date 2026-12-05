@@ -559,7 +559,7 @@ func TestUserCreateRouteDefaults_Unit(t *testing.T) {
 		if ok, err := authn.VerifyPasswordHash(context.Background(), capturedPasswordHash, initialPassword); err != nil || !ok {
 			t.Fatalf("captured password hash must verify initial password, ok=%v err=%v", ok, err)
 		}
-		expectedHash := hashRequestPayload(map[string]any{
+		expectedHash := mustHashRequestPayload(t, map[string]any{
 			"auth_kind":           "local",
 			"email":               "authentication-create@example.test",
 			"display_name":        "Authentication Create",
@@ -567,7 +567,7 @@ func TestUserCreateRouteDefaults_Unit(t *testing.T) {
 			"mfa_required":        true,
 			"is_deployment_admin": false,
 		})
-		if !hashesEqual(capturedRequestHash, expectedHash) {
+		if !bytes.Equal(capturedRequestHash, expectedHash) {
 			t.Fatalf("unexpected create request hash: got %x want %x", capturedRequestHash, expectedHash)
 		}
 
@@ -921,15 +921,15 @@ func TestPasswordChangeRouteContracts_Unit(t *testing.T) {
 		} else if ok {
 			t.Fatal("replacement hash must not accept the current password")
 		}
-		expectedHash := hashRequestPayload(map[string]any{
+		expectedHash := mustHashRequestPayload(t, map[string]any{
 			"current_password": requestSecretFingerprint(keys, currentPassword),
 			"new_password":     requestSecretFingerprint(keys, newPassword),
-			"second_factor": requestSecondFactorHashPayload(keys, &SecondFactorAssertion{
+			"second_factor": requestSecondFactorHashPayload(keys, &secondFactorAssertion{
 				Kind: "totp",
 				Code: code,
 			}),
 		})
-		if !hashesEqual(capturedHash, expectedHash) {
+		if !bytes.Equal(capturedHash, expectedHash) {
 			t.Fatalf("unexpected password change request hash: got %x want %x", capturedHash, expectedHash)
 		}
 		requireRevocations(t, hub.revocations, []revocationCall{
@@ -962,7 +962,7 @@ func TestPasswordChangeRouteContracts_Unit(t *testing.T) {
 				"password":         map[string]any{"changed_at": now},
 				"sessions_revoked": true,
 			}
-			expectedHash := hashRequestPayload(map[string]any{
+			expectedHash := mustHashRequestPayload(t, map[string]any{
 				"current_password": requestSecretFingerprint(keys, currentPassword),
 				"new_password":     requestSecretFingerprint(keys, newPassword),
 				"second_factor":    requestSecondFactorHashPayload(keys, nil),
@@ -2123,13 +2123,13 @@ func (h *hubStub) RevokeSession(sessionID uuid.UUID, reasonCode string) {
 	h.revocations = append(h.revocations, revocationCall{sessionID: sessionID, reasonCode: reasonCode})
 }
 
-func newUnitService(t testing.TB, store authStore, revocations sessionRevocationPublisher, keys authn.MasterKeys, now time.Time) *Service {
+func newUnitService(t testing.TB, store authStore, revocations SessionRevocationPublisher, keys authn.MasterKeys, now time.Time) *service {
 	t.Helper()
 	cursorKey, err := authn.DerivePurposeKey(keys, "pagination-cursor-v2")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Service{
+	return &service{
 		loginStore:              store,
 		sessionStore:            store,
 		sessionMembershipReader: store,
@@ -2150,7 +2150,7 @@ func newUnitService(t testing.TB, store authStore, revocations sessionRevocation
 // admission as RegisterRoutes and RegisterEnterpriseRoutes bind them, with an
 // authenticator over the service's session store, keys, revocation hub and
 // clock (Core 01 REQ-01-707).
-func serveAuth(t testing.TB, service *Service, recorder http.ResponseWriter, request *http.Request) {
+func serveAuth(t testing.TB, service *service, recorder http.ResponseWriter, request *http.Request) {
 	t.Helper()
 	registry, err := httpapi.NewRouteRegistry(nil)
 	if err != nil {
@@ -2454,4 +2454,14 @@ func callStubNoResult3[Arg1 any, Arg2 any, Arg3 any](fn func(context.Context, Ar
 		return errors.New("unexpected authStoreStub call")
 	}
 	return fn(ctx, arg1, arg2, arg3)
+}
+
+// mustHashRequestPayload is the request fingerprint a handler stores for payload.
+func mustHashRequestPayload(t *testing.T, payload map[string]any) []byte {
+	t.Helper()
+	hash, err := hashRequestPayload(payload)
+	if err != nil {
+		t.Fatalf("hash request payload: %v", err)
+	}
+	return hash
 }

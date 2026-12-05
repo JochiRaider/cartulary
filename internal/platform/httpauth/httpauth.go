@@ -42,11 +42,10 @@ type SessionRevoker interface {
 }
 
 type Options struct {
-	Store         SessionStore
-	Keys          authn.MasterKeys
-	Hub           SessionRevoker
-	Now           func() time.Time
-	StateChanging bool
+	Store SessionStore
+	Keys  authn.MasterKeys
+	Hub   SessionRevoker
+	Now   func() time.Time
 }
 
 const SessionSlideWriteInterval = time.Minute
@@ -65,31 +64,18 @@ type credential struct {
 	bootstrap *BootstrapCredential
 }
 
-// AuthenticateRequest establishes the request principal from the bearer
-// session or the session cookie, verifying CSRF for a cookie when
-// StateChanging. A bootstrap token is never admitted here: it fails with
-// credential_bootstrap_rejected. Each attempt, CSRF verification and principal
-// is reported to the declared-security guard (Core 01 REQ-01-703) when one
-// observes the request.
-func AuthenticateRequest(r *http.Request, options Options) (Principal, *httpapi.APIError) {
-	admitted, apiErr := authenticate(r, options, false)
-	if apiErr != nil {
-		return Principal{}, apiErr
-	}
-	if admitted.session == nil {
-		return Principal{}, httpapi.InternalAPIError(errors.New("authentication admitted no session"))
-	}
-	return *admitted.session, nil
-}
-
 // authenticate applies the credential precedence of Core 01 REQ-01-522 and
-// Table 3.3.2.2-D. A bearer header is tried first as a session. Only when it
-// names no usable session is it tried as a bootstrap token: an invalid token is
-// rejected with its reason, then a token presented where allowBootstrap is
-// false with not_allowed_for_route, then a token presented together with a
-// session cookie as a second auth mode. Without a bearer header the session
-// cookie authenticates, with CSRF verified before the session lookup.
-func authenticate(r *http.Request, options Options, allowBootstrap bool) (credential, *httpapi.APIError) {
+// Table 3.3.2.2-D for an operation's declared security. A bearer header is
+// tried first as a session. Only when it names no usable session is it tried as
+// a bootstrap token: an invalid token is rejected with its reason, then a token
+// presented to an operation that does not declare credentialBootstrapBearer
+// with not_allowed_for_route, then a token presented together with a session
+// cookie as a second auth mode. Without a bearer header the session cookie
+// authenticates, with CSRF verified before the session lookup when the
+// operation pairs cookie CSRF. Each attempt, CSRF verification and principal is
+// reported to the declared-security guard (Core 01 REQ-01-703) when one
+// observes the request.
+func authenticate(r *http.Request, options Options, requirement httpapi.SecurityRequirement) (credential, *httpapi.APIError) {
 	httpapi.ObserveAuthenticationAttempt(r.Context())
 	now := options.Now
 	if now == nil {
@@ -102,7 +88,7 @@ func authenticate(r *http.Request, options Options, allowBootstrap bool) (creden
 		if token == "" {
 			return credential{}, httpapi.SessionRequiredError()
 		}
-		if principal, apiErr := authenticateSessionToken(r, options.Store, options.Keys, options.Hub, now, AuthSourceBearer, token, options.StateChanging); apiErr == nil {
+		if principal, apiErr := authenticateSessionToken(r, options.Store, options.Keys, options.Hub, now, AuthSourceBearer, token, requirement.CookieCSRF); apiErr == nil {
 			return credential{session: &principal}, nil
 		} else if apiErr.Code != "session_required" {
 			return credential{}, apiErr
@@ -118,7 +104,7 @@ func authenticate(r *http.Request, options Options, allowBootstrap bool) (creden
 		if reason := authn.BootstrapReasonCode(bootstrapToken, now()); reason != "" {
 			return credential{}, BootstrapRejectedError(reason)
 		}
-		if !allowBootstrap {
+		if !requirement.Bootstrap {
 			return credential{}, BootstrapRejectedError("not_allowed_for_route")
 		}
 		if cookie, _ := r.Cookie(authn.SessionCookieName); cookie != nil {
@@ -135,7 +121,7 @@ func authenticate(r *http.Request, options Options, allowBootstrap bool) (creden
 		}
 		return credential{}, httpapi.InternalAPIError(err)
 	}
-	principal, apiErr := authenticateSessionToken(r, options.Store, options.Keys, options.Hub, now, AuthSourceCookie, cookie.Value, options.StateChanging)
+	principal, apiErr := authenticateSessionToken(r, options.Store, options.Keys, options.Hub, now, AuthSourceCookie, cookie.Value, requirement.CookieCSRF)
 	if apiErr != nil {
 		return credential{}, apiErr
 	}
@@ -274,9 +260,9 @@ func authenticateSessionToken(
 	now func() time.Time,
 	authSource AuthSource,
 	sessionToken string,
-	stateChanging bool,
+	cookieCSRF bool,
 ) (Principal, *httpapi.APIError) {
-	if stateChanging && authSource == AuthSourceCookie {
+	if cookieCSRF && authSource == AuthSourceCookie {
 		httpapi.ObserveCSRFVerification(r.Context())
 		csrfCookie, _ := r.Cookie(authn.CSRFCookieName)
 		if csrfCookie == nil || csrfCookie.Value != authn.CSRFTokenForSessionToken(keys, sessionToken) {
@@ -300,14 +286,14 @@ func authenticateSessionToken(
 
 	current := now()
 	if !session.SessionExpiresAt.After(current) {
-		_ = store.RevokeSession(context.Background(), session.ID, "session_expired", current)
+		revokeExpiredSession(r.Context(), store, session.ID, current)
 		if hub != nil {
 			hub.RevokeSession(session.ID, "session_expired")
 		}
 		return Principal{}, httpapi.SessionRequiredError()
 	}
 
-	ObservePrincipal(r, authSource)
+	observePrincipal(r, authSource)
 	return Principal{
 		AuthSource:   authSource,
 		SessionToken: sessionToken,
@@ -316,10 +302,25 @@ func authenticateSessionToken(
 	}, nil
 }
 
-// ObservePrincipal reports a principal established from a session cookie or
+// expiredSessionRevokeTimeout bounds the revocation write a request makes for a
+// session it finds expired.
+const expiredSessionRevokeTimeout = 5 * time.Second
+
+// revokeExpiredSession records session_expired for a session found expired.
+// The write keeps the request's values but not its cancellation, and it is
+// bounded so that a stalled database cannot hold the request. A failed write
+// leaves the outcome unchanged: expiry is time-based, so the session is
+// rejected and its sockets are told whether or not the record lands.
+func revokeExpiredSession(ctx context.Context, store SessionStore, sessionID uuid.UUID, now time.Time) {
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), expiredSessionRevokeTimeout)
+	defer cancel()
+	_ = store.RevokeSession(writeCtx, sessionID, "session_expired", now)
+}
+
+// observePrincipal reports a principal established from a session cookie or
 // bearer session to the declared-security guard, when one observes the
-// request. Owners that authenticate without AuthenticateRequest call it.
-func ObservePrincipal(r *http.Request, authSource AuthSource) {
+// request.
+func observePrincipal(r *http.Request, authSource AuthSource) {
 	source := httpapi.AuthenticatedByBearerSession
 	if authSource == AuthSourceCookie {
 		source = httpapi.AuthenticatedBySessionCookie
@@ -328,10 +329,10 @@ func ObservePrincipal(r *http.Request, authSource AuthSource) {
 }
 
 // Authenticator is the central admission authenticator (Core 01 REQ-01-707
-// step 2). It authenticates exactly as AuthenticateRequest does, with cookie
-// CSRF required when the operation's declared security pairs it, and admits a
-// bootstrap token only for an operation whose declared security includes
-// credentialBootstrapBearer. It attaches the session principal for
+// step 2) and the only way to authenticate a request. It authenticates a bearer
+// session or the session cookie, with cookie CSRF required when the
+// operation's declared security pairs it, and admits a bootstrap token only for
+// an operation whose declared security includes credentialBootstrapBearer. It attaches the session principal for
 // AdmittedPrincipal or the bootstrap credential for
 // AdmittedBootstrapCredential. With a revocation hub, a session found expired
 // is published as session_expired to its sockets (Core 01 REQ-01-277). A
@@ -344,10 +345,9 @@ type Authenticator struct {
 var _ httpapi.Authenticator = (*Authenticator)(nil)
 
 // NewAuthenticator returns an authenticator over the session store, keys,
-// optional revocation hub and clock of options. Options.StateChanging is
-// ignored; each operation's declared security decides it.
+// optional revocation hub and clock of options. Each operation's declared
+// security decides CSRF and bootstrap admission.
 func NewAuthenticator(options Options) *Authenticator {
-	options.StateChanging = false
 	return &Authenticator{options: options}
 }
 
@@ -372,9 +372,7 @@ func (authenticator *Authenticator) Authenticate(r *http.Request, requirement ht
 	if authenticator == nil || requirement.Public {
 		return r, httpapi.InternalAPIError(errors.New("central authentication does not apply to this operation"))
 	}
-	options := authenticator.options
-	options.StateChanging = requirement.CookieCSRF
-	admitted, apiErr := authenticate(r, options, requirement.Bootstrap)
+	admitted, apiErr := authenticate(r, authenticator.options, requirement)
 	if apiErr != nil {
 		return r, apiErr
 	}

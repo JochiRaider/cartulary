@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -28,6 +29,10 @@ func NewProductionApplication(pool dbport.DB, actor authn.UserRecord) (*Producti
 	return &ProductionApplication{actor: actor, store: authn.NewStore(pool), now: time.Now}, nil
 }
 
+// CreateFixtureAnalyst creates an active local user from the same normalized
+// fields and password policy that `POST /api/v1/users` admits, under the
+// fixture's own receipt. The Auth adapter evidence row compares the result with
+// a route-created user.
 func (a *ProductionApplication) CreateFixtureAnalyst(ctx context.Context, request CreateFixtureAnalystRequest) (Account, error) {
 	email, _, ok := authn.NormalizeEmailAddress(request.Email)
 	if !ok {
@@ -37,9 +42,7 @@ func (a *ProductionApplication) CreateFixtureAnalyst(ctx context.Context, reques
 	if !ok {
 		return Account{}, fmt.Errorf("normalize fixture analyst display name")
 	}
-	if _, err := authn.ValidatePasswordProvision(request.InitialPassword); err != nil {
-		return Account{}, err
-	}
+	// HashPassword applies the password provision policy before hashing.
 	passwordHash, err := authn.HashPassword(ctx, request.InitialPassword)
 	if err != nil {
 		return Account{}, err
@@ -58,7 +61,7 @@ func (a *ProductionApplication) CreateFixtureAnalyst(ctx context.Context, reques
 		return Account{}, err
 	}
 	requestHash := sha256.Sum256(payload)
-	if _, err := a.store.CreateUser(
+	result, err := a.store.CreateUser(
 		ctx,
 		a.actor,
 		email,
@@ -70,15 +73,15 @@ func (a *ProductionApplication) CreateFixtureAnalyst(ctx context.Context, reques
 		requestHash[:],
 		"req-"+clientTxnID,
 		a.now().UTC(),
-	); err != nil {
-		return Account{}, err
+	)
+	// The request hash covers the salted password hash, so a reused receipt
+	// never replays: creating an analyst whose receipt is already committed
+	// conflicts.
+	if errors.Is(err, authn.ErrClientTxnConflict) {
+		return Account{}, fmt.Errorf("fixture analyst receipt %s was already committed: %w", clientTxnID, err)
 	}
-	created, err := a.store.GetUserByNormalizedEmail(ctx, email)
 	if err != nil {
 		return Account{}, err
 	}
-	if created.IsActive != request.Active {
-		return Account{}, fmt.Errorf("created fixture analyst active state mismatch")
-	}
-	return Account{UserID: created.ID.String()}, nil
+	return Account{UserID: result.User.ID.String()}, nil
 }

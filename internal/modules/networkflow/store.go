@@ -25,7 +25,7 @@ type store struct {
 	pool                 dbport.DB
 	limits               EffectiveLimits
 	incidentLocks        IncidentLockPort
-	auditAppender        AdministrativeAuditPort
+	audit                auditAppender
 	indicators           IndicatorParticipationPort
 	safeDigester         safeDigester
 	resourceIntents      ResourceIntentAppender
@@ -38,10 +38,9 @@ func withImportedAttributions(resolver sourceport.PortableAttributionResolver) s
 	return func(s *store) { s.importedAttributions = resolver }
 }
 
-func withOwnerParticipants(incidentLocks IncidentLockPort, auditAppender AdministrativeAuditPort, indicatorParticipant IndicatorParticipationPort) storeOption {
+func withOwnerParticipants(incidentLocks IncidentLockPort, indicatorParticipant IndicatorParticipationPort) storeOption {
 	return func(s *store) {
 		s.incidentLocks = incidentLocks
-		s.auditAppender = auditAppender
 		s.indicators = indicatorParticipant
 	}
 }
@@ -204,6 +203,7 @@ func newStore(pool dbport.DB, limits EffectiveLimits, options ...storeOption) *s
 		graphSourceReadStore: &graphSourceReadStore{reader: pool},
 		pool:                 pool,
 		limits:               limits,
+		audit:                administrativeAuditWriter{},
 		tableIDEntropy:       newEntropyReader(nil),
 	}
 	for _, option := range options {
@@ -977,21 +977,11 @@ func nullableInt32(value *int32) any {
 	return *value
 }
 
-type networkFlowAuditEvent struct {
-	ActorUserID *uuid.UUID
-	IncidentID  *uuid.UUID
-	EventKind   string
-	ClientTxnID *string
-	RequestID   *string
-	BeforeJSON  any
-	AfterJSON   any
-}
-
 func (s *store) appendAuditEventTx(ctx context.Context, tx pgx.Tx, event networkFlowAuditEvent) error {
-	if s.auditAppender == nil {
+	if s.audit == nil {
 		return fmt.Errorf("network flow administrative audit participant unavailable")
 	}
-	return s.auditAppender.AppendNetworkFlowEventTx(ctx, tx, event.ActorUserID, event.IncidentID, event.EventKind, event.ClientTxnID, event.RequestID, event.BeforeJSON, event.AfterJSON)
+	return s.audit.appendNetworkFlowAuditTx(ctx, tx, event)
 }
 
 func optionalStringPtr(value string) *string {

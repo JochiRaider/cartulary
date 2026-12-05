@@ -1822,6 +1822,37 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.networkflow.integration.import_apply_fault_controls_roll_back_or_commit_04b3b885cd",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.integration",
+      "collaborator_ids": [
+        "module.imports"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/imports",
+        "tests": [
+          "TestNetworkFlowImportFaultAndAuditControls"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 2000,
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.networkflow.integration.indicator_linking_fixture_compares_core_create_a_84092b62e9",
       "owner_id": "module.networkflow",
       "family_id": "module.networkflow.integration",

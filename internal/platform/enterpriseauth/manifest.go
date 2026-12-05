@@ -50,12 +50,6 @@ type DocumentReader interface {
 	ReadDocument(absolutePath string, maximumBytes int64) ([]byte, DocumentReadFailure)
 }
 
-type DocumentReadFunc func(absolutePath string, maximumBytes int64) ([]byte, DocumentReadFailure)
-
-func (read DocumentReadFunc) ReadDocument(absolutePath string, maximumBytes int64) ([]byte, DocumentReadFailure) {
-	return read(absolutePath, maximumBytes)
-}
-
 type providerManifestRoot struct {
 	ProviderManifestSchemaID string
 	Providers                []json.RawMessage
@@ -122,7 +116,12 @@ func RegisterProviderSecretPurposes(definitions []authn.EnterpriseAuthProviderDe
 	return nil
 }
 
-func LoadProviderManifest(configuration Configuration, env map[string]string, reader DocumentReader) ([]authn.EnterpriseAuthProviderDefinition, error) {
+// LoadProviderManifest admits the operator's provider manifest. now is the
+// runtime clock's reading at startup; signing certificates must be valid at it.
+func LoadProviderManifest(configuration Configuration, env map[string]string, reader DocumentReader, now time.Time) ([]authn.EnterpriseAuthProviderDefinition, error) {
+	if now.IsZero() {
+		return nil, errMissingClock
+	}
 	normalized, findings := NormalizeAndValidateConfiguration(configuration)
 	if len(findings) > 0 {
 		finding := findings[0]
@@ -169,7 +168,7 @@ func LoadProviderManifest(configuration Configuration, env map[string]string, re
 	definitions := make([]authn.EnterpriseAuthProviderDefinition, 0, len(root.Providers))
 	seenProviderKeys := make(map[string]struct{}, len(root.Providers))
 	for index, rawProvider := range root.Providers {
-		definition, err := parseProviderDefinition(index, rawProvider, env, reader)
+		definition, err := parseProviderDefinition(index, rawProvider, env, reader, now)
 		if err != nil {
 			return nil, err
 		}
@@ -223,7 +222,7 @@ func parseProviderManifestRoot(raw []byte) (providerManifestRoot, error) {
 	return providerManifestRoot{ProviderManifestSchemaID: schemaID, Providers: providers}, nil
 }
 
-func parseProviderDefinition(index int, raw json.RawMessage, env map[string]string, reader DocumentReader) (authn.EnterpriseAuthProviderDefinition, error) {
+func parseProviderDefinition(index int, raw json.RawMessage, env map[string]string, reader DocumentReader, now time.Time) (authn.EnterpriseAuthProviderDefinition, error) {
 	providerObject, err := decodeProviderObject(index, raw)
 	if err != nil {
 		return authn.EnterpriseAuthProviderDefinition{}, err
@@ -236,7 +235,7 @@ func parseProviderDefinition(index int, raw json.RawMessage, env map[string]stri
 	case "oidc":
 		return parseOIDCProviderDefinition(index, providerObject, env)
 	case "saml":
-		return parseSAMLProviderDefinition(index, providerObject, reader)
+		return parseSAMLProviderDefinition(index, providerObject, reader, now)
 	default:
 		return authn.EnterpriseAuthProviderDefinition{}, providerConfigError(providerPath(index, "provider_type"), "provider_manifest_schema_invalid", "provider_type must be oidc or saml")
 	}
@@ -303,7 +302,7 @@ func parseOIDCProviderDefinition(index int, provider map[string]json.RawMessage,
 	return base, nil
 }
 
-func parseSAMLProviderDefinition(index int, provider map[string]json.RawMessage, reader DocumentReader) (authn.EnterpriseAuthProviderDefinition, error) {
+func parseSAMLProviderDefinition(index int, provider map[string]json.RawMessage, reader DocumentReader, now time.Time) (authn.EnterpriseAuthProviderDefinition, error) {
 	allowed := map[string]struct{}{
 		"provider_key":                  {},
 		"provider_type":                 {},
@@ -330,7 +329,7 @@ func parseSAMLProviderDefinition(index int, provider map[string]json.RawMessage,
 	if err != nil {
 		return authn.EnterpriseAuthProviderDefinition{}, err
 	}
-	certificates, err := requiredSigningCertificates(provider, index, reader)
+	certificates, err := requiredSigningCertificates(provider, index, reader, now)
 	if err != nil {
 		return authn.EnterpriseAuthProviderDefinition{}, err
 	}
@@ -506,7 +505,7 @@ func optionalAdditionalScopes(object map[string]json.RawMessage, index int) ([]s
 	return scopes, nil
 }
 
-func requiredSigningCertificates(object map[string]json.RawMessage, index int, reader DocumentReader) ([]string, error) {
+func requiredSigningCertificates(object map[string]json.RawMessage, index int, reader DocumentReader, now time.Time) ([]string, error) {
 	raw, ok := object["idp_signing_certificate_paths"]
 	if !ok || isJSONNull(raw) {
 		return nil, providerConfigError(providerPath(index, "idp_signing_certificate_paths"), "provider_manifest_schema_invalid", "idp_signing_certificate_paths is required")
@@ -535,7 +534,7 @@ func requiredSigningCertificates(object map[string]json.RawMessage, index int, r
 			return nil, providerConfigError(fieldPath, "provider_manifest_referenced_file_invalid", message)
 		}
 		certificate, err := parseSigningCertificate(rawCert)
-		if err != nil || admitSAMLSigningCertificate(certificate) != nil {
+		if err != nil || admitSAMLSigningCertificate(certificate, now) != nil {
 			return nil, providerConfigError(fieldPath, "provider_manifest_referenced_file_invalid", "SAML signing certificate is unsupported or invalid")
 		}
 		certificates = append(certificates, base64.StdEncoding.EncodeToString(certificate.Raw))

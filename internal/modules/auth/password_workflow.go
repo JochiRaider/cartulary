@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 
@@ -8,6 +9,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
+// beginPasswordWorkflow admits bounded password work. A nil workflow means the
+// response has been written: a retryable 503 when capacity is exhausted.
 func beginPasswordWorkflow(w http.ResponseWriter, r *http.Request) *authn.PasswordWorkflow {
 	workflow, err := authn.BeginPasswordWorkflow(r.Context())
 	if errors.Is(err, authn.ErrAuthenticationCapacity) {
@@ -22,27 +25,30 @@ func beginPasswordWorkflow(w http.ResponseWriter, r *http.Request) *authn.Passwo
 	return workflow
 }
 
-// Completed mutation replay precedes capacity admission and password work.
-// The store still performs its transactional replay check for concurrent races.
-func (s *Service) replayCredentialMutation(w http.ResponseWriter, r *http.Request, key authn.RouteIdempotencyKey, requestHash []byte) bool {
+// admitCredentialMutation is the one admission step for a password-bearing
+// credential mutation that carries a client transaction. A completed receipt
+// for the key is answered before capacity admission and password work: the
+// stored response for an equal request, client_txn_conflict for a divergent
+// one. Only a request without a completed receipt acquires password work, and
+// the store still rechecks the receipt inside its transaction for concurrent
+// races. A nil workflow means the response has been written.
+func (s *service) admitCredentialMutation(w http.ResponseWriter, r *http.Request, key authn.RouteIdempotencyKey, requestHash []byte) *authn.PasswordWorkflow {
 	existing, err := s.credentialStore.GetRouteIdempotency(r.Context(), key)
-	if errors.Is(err, authn.ErrNotFound) {
-		return false
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, authn.ErrNotFound):
+		return beginPasswordWorkflow(w, r)
+	case err != nil:
 		writeAPIError(w, r, internalAPIError(err))
-		return true
-	}
-	if !hashesEqual(existing.RequestHash, requestHash) {
+	case !bytes.Equal(existing.RequestHash, requestHash):
 		writeAPIError(w, r, httpapi.ClientTxnConflictError(key.ClientTxnID))
-		return true
+	default:
+		payload, err := decodeStoredResponse(existing.ResponseJSON)
+		if err != nil {
+			writeAPIError(w, r, internalAPIError(err))
+			return nil
+		}
+		// Completed replay answers 200, including a first create that answered 201.
+		_ = httpapi.WriteSuccess(w, r, http.StatusOK, payload)
 	}
-	payload, err := decodeStoredResponse(existing.ResponseJSON)
-	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return true
-	}
-	// Existing mutation replay contracts use 200, including first-create 201.
-	_ = httpapi.WriteSuccess(w, r, http.StatusOK, payload)
-	return true
+	return nil
 }

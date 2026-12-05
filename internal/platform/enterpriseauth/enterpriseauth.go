@@ -50,6 +50,52 @@ type BeginRedirect struct {
 	SAMLRequestID *string
 }
 
+// BeginRedirectBuilder builds the browser redirect that starts an enterprise
+// sign-in transaction. now is the request's time, the same instant the
+// transaction was created at.
+type BeginRedirectBuilder func(provider authn.EnterpriseAuthProviderRecord, publicOrigin string, transaction authn.EnterpriseAuthTransactionRecord, pkceVerifier string, now time.Time) (BeginRedirect, error)
+
+// errMissingClock reports a caller that supplied no request time. Each
+// enterprise authentication step takes its time from the caller's injected
+// clock and never falls back to the wall clock, so a zero time is a binding
+// error that fails closed.
+var errMissingClock = errors.New("enterprise authentication requires the request time")
+
+func missingClock() *httpapi.APIError {
+	return httpapi.InternalAPIError(errMissingClock)
+}
+
+// Protocol is one enterprise sign-in protocol implementation: the redirect a
+// begin request issues and the verifiers that accept the provider's answers.
+// The parts are supplied and replaced together, so a runtime never pairs one
+// implementation's redirects with another implementation's verification.
+type Protocol struct {
+	BeginRedirect BeginRedirectBuilder
+	OIDC          OIDCVerifier
+	SAML          SAMLVerifier
+}
+
+// ProductionProtocol is the deployment protocol a runtime serves when it
+// admits enterprise authentication (Core 04 §1.2).
+func ProductionProtocol() Protocol {
+	return Protocol{BeginRedirect: BuildBeginRedirect, OIDC: ProductionOIDCVerifier{}, SAML: ProductionSAMLVerifier{}}
+}
+
+// UnconfiguredProtocol fails closed at every step. It backs a runtime that has
+// not admitted enterprise authentication.
+func UnconfiguredProtocol() Protocol {
+	return Protocol{BeginRedirect: unconfiguredBeginRedirect, OIDC: UnconfiguredOIDCVerifier{}, SAML: UnconfiguredSAMLVerifier{}}
+}
+
+// Complete reports whether every part of the protocol is present.
+func (protocol Protocol) Complete() bool {
+	return protocol.BeginRedirect != nil && protocol.OIDC != nil && protocol.SAML != nil
+}
+
+func unconfiguredBeginRedirect(authn.EnterpriseAuthProviderRecord, string, authn.EnterpriseAuthTransactionRecord, string, time.Time) (BeginRedirect, error) {
+	return BeginRedirect{}, errors.New("enterprise authentication is not configured")
+}
+
 type OIDCVerifier interface {
 	VerifyCallback(context.Context, OIDCCallbackVerificationRequest) (OIDCCallback, *httpapi.APIError)
 }
@@ -77,6 +123,9 @@ type ProductionOIDCVerifier struct {
 }
 
 func (verifierPolicy ProductionOIDCVerifier) VerifyCallback(ctx context.Context, request OIDCCallbackVerificationRequest) (OIDCCallback, *httpapi.APIError) {
+	if request.Now.IsZero() {
+		return OIDCCallback{}, missingClock()
+	}
 	code := strings.TrimSpace(request.Values.Get("code"))
 	state := strings.TrimSpace(request.Values.Get("state"))
 	if code == "" || state == "" {
@@ -162,9 +211,6 @@ func (verifierPolicy ProductionOIDCVerifier) VerifyCallback(ctx context.Context,
 		ClientID:             clientID,
 		SupportedSigningAlgs: []string{oidc.RS256, oidc.PS256, oidc.ES256},
 		Now: func() time.Time {
-			if request.Now.IsZero() {
-				return time.Now().UTC()
-			}
 			return request.Now.UTC()
 		},
 	})
@@ -189,11 +235,10 @@ func SAMLACSURL(publicOrigin string, providerKey string) string {
 	return strings.TrimRight(publicOrigin, "/") + "/api/v1/auth/saml/" + url.PathEscape(providerKey) + "/acs"
 }
 
-func SAMLMetadataURL(publicOrigin string, providerKey string) string {
-	return strings.TrimRight(publicOrigin, "/") + "/api/v1/auth/saml/" + url.PathEscape(providerKey) + "/metadata"
-}
-
-func BuildBeginRedirect(provider authn.EnterpriseAuthProviderRecord, publicOrigin string, transaction authn.EnterpriseAuthTransactionRecord, pkceVerifier string) (BeginRedirect, error) {
+func BuildBeginRedirect(provider authn.EnterpriseAuthProviderRecord, publicOrigin string, transaction authn.EnterpriseAuthTransactionRecord, pkceVerifier string, now time.Time) (BeginRedirect, error) {
+	if now.IsZero() {
+		return BeginRedirect{}, errMissingClock
+	}
 	switch provider.ProviderType {
 	case "oidc":
 		if transaction.State == nil || transaction.Nonce == nil {
@@ -231,7 +276,7 @@ func BuildBeginRedirect(provider authn.EnterpriseAuthProviderRecord, publicOrigi
 		if transaction.RelayState == nil {
 			return BeginRedirect{}, errors.New("enterprise auth SAML transaction missing relay state")
 		}
-		return buildSAMLRedirect(provider, publicOrigin, transaction)
+		return buildSAMLRedirect(provider, publicOrigin, transaction, now)
 	default:
 		return BeginRedirect{}, fmt.Errorf("unsupported enterprise auth provider type %q", provider.ProviderType)
 	}

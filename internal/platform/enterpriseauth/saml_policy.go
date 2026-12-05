@@ -13,12 +13,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
 )
 
-func admitSAMLSigningCertificate(certificate *x509.Certificate) error {
-	if certificate == nil {
+// admitSAMLSigningCertificate admits an identity provider signing certificate:
+// an RSA key of admitted strength, usable for signatures and valid at now, the
+// caller's injected clock reading. A zero now fails closed.
+func admitSAMLSigningCertificate(certificate *x509.Certificate, now time.Time) error {
+	if certificate == nil || now.IsZero() {
 		return errProviderPolicy
 	}
 	key, ok := certificate.PublicKey.(*rsa.PublicKey)
-	if !ok || cryptography.ValidateRSAPublicKey(key) != nil || time.Now().Before(certificate.NotBefore) || !time.Now().Before(certificate.NotAfter) || (certificate.KeyUsage != 0 && certificate.KeyUsage&x509.KeyUsageDigitalSignature == 0) {
+	if !ok || cryptography.ValidateRSAPublicKey(key) != nil || now.Before(certificate.NotBefore) || !now.Before(certificate.NotAfter) || (certificate.KeyUsage != 0 && certificate.KeyUsage&x509.KeyUsageDigitalSignature == 0) {
 		return errProviderPolicy
 	}
 	return nil
@@ -26,7 +29,7 @@ func admitSAMLSigningCertificate(certificate *x509.Certificate) error {
 
 // This is admission only. The unchanged bytes still go through the library's
 // round-trip validator, signature canonicalization, trust and assertion checks.
-func admitSAMLResponse(encoded string) ([]byte, error) {
+func admitSAMLResponse(encoded string, now time.Time) ([]byte, error) {
 	if len(encoded) == 0 || len(encoded) > base64.StdEncoding.EncodedLen(providerResponseLimit) {
 		return nil, errProviderPolicy
 	}
@@ -41,13 +44,13 @@ func admitSAMLResponse(encoded string) ([]byte, error) {
 	if document.ReadFromBytes(raw) != nil || document.Root() == nil {
 		return nil, errProviderPolicy
 	}
-	if err := admitSAMLAlgorithms(document.Root()); err != nil {
+	if err := admitSAMLAlgorithms(document.Root(), now); err != nil {
 		return nil, err
 	}
 	return raw, nil
 }
 
-func admitSAMLAlgorithms(root *etree.Element) error {
+func admitSAMLAlgorithms(root *etree.Element, now time.Time) error {
 	// Iterative traversal avoids a second recursive stack on untrusted XML.
 	pending := []*etree.Element{root}
 	for len(pending) > 0 {
@@ -71,7 +74,7 @@ func admitSAMLAlgorithms(root *etree.Element) error {
 				return errProviderPolicy
 			}
 			certificate, err := x509.ParseCertificate(raw)
-			if err != nil || admitSAMLSigningCertificate(certificate) != nil {
+			if err != nil || admitSAMLSigningCertificate(certificate, now) != nil {
 				return errProviderPolicy
 			}
 		}

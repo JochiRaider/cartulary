@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -19,11 +20,11 @@ import (
 
 const enterpriseAuthCookieName = "cartulary_enterprise_auth_txn"
 
-type EnterpriseAuthBeginRequest struct {
+type enterpriseAuthBeginRequest struct {
 	ReturnTo string
 }
 
-type EnterpriseBindingCreateRequest struct {
+type enterpriseBindingCreateRequest struct {
 	BaseUserVersion int64
 	ClientTxnID     string
 	ProviderKey     string
@@ -31,14 +32,14 @@ type EnterpriseBindingCreateRequest struct {
 	Reason          *string
 }
 
-type EnterpriseBindingRotateRequest struct {
+type enterpriseBindingRotateRequest struct {
 	BaseUserVersion    int64
 	ClientTxnID        string
 	NewProviderSubject string
 	Reason             *string
 }
 
-type EnterpriseBindingRetireRequest struct {
+type enterpriseBindingRetireRequest struct {
 	BaseUserVersion int64
 	ClientTxnID     string
 	Reason          *string
@@ -48,7 +49,7 @@ type EnterpriseBindingRetireRequest struct {
 // profile is claimed. Otherwise the unclaimed reserved-family gate answers their
 // paths with extension_profile_not_claimed before route resolution.
 
-func (s *Service) handleListEnterpriseAuthProviders(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleListEnterpriseAuthProviders(w http.ResponseWriter, r *http.Request) {
 	if apiErr := httpapi.ValidateSingletonReadQuery(r.URL.Query()); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -75,7 +76,7 @@ func (s *Service) handleListEnterpriseAuthProviders(w http.ResponseWriter, r *ht
 // 01 REQ-01-707 step 3). A provider of another type is not found for the
 // route; a disabled one, or for begin a non-interactive one, is
 // auth_provider_disabled.
-func (s *Service) admitEnterpriseProvider(ctx context.Context, providerKey, providerType string, interactive bool) (authn.EnterpriseAuthProviderRecord, *httpapi.APIError) {
+func (s *service) admitEnterpriseProvider(ctx context.Context, providerKey, providerType string, interactive bool) (authn.EnterpriseAuthProviderRecord, *httpapi.APIError) {
 	provider, err := s.enterpriseStore.GetEnterpriseAuthProviderByKey(ctx, providerKey)
 	switch {
 	case errors.Is(err, authn.ErrAuthProviderNotFound) || err == nil && providerType != "" && provider.ProviderType != providerType:
@@ -88,7 +89,7 @@ func (s *Service) admitEnterpriseProvider(ctx context.Context, providerKey, prov
 	return provider, nil
 }
 
-func (s *Service) handleBeginEnterpriseAuth(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleBeginEnterpriseAuth(w http.ResponseWriter, r *http.Request) {
 	providerKey, ok := admittedProviderKey(w, r)
 	if !ok {
 		return
@@ -98,7 +99,7 @@ func (s *Service) handleBeginEnterpriseAuth(w http.ResponseWriter, r *http.Reque
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeEnterpriseAuthBeginRequest(r.Body)
+	request, apiErr := decodeEnterpriseAuthBeginRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -159,12 +160,13 @@ func (s *Service) handleBeginEnterpriseAuth(w http.ResponseWriter, r *http.Reque
 		samlRequestID = &requestID
 	}
 
-	transaction, err := s.enterpriseStore.CreateEnterpriseAuthTransaction(r.Context(), transactionID, provider, request.ReturnTo, state, nonce, pkceHash, pkceEnvelope, relayState, samlRequestID, browserHash, s.now())
+	now := s.now()
+	transaction, err := s.enterpriseStore.CreateEnterpriseAuthTransaction(r.Context(), transactionID, provider, request.ReturnTo, state, nonce, pkceHash, pkceEnvelope, relayState, samlRequestID, browserHash, now)
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-	redirect, err := s.beginRedirect(provider, s.publicOrigin, transaction, pkceVerifier)
+	redirect, err := s.protocol.BeginRedirect(provider, s.publicOrigin, transaction, pkceVerifier, now)
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return
@@ -178,7 +180,7 @@ func (s *Service) handleBeginEnterpriseAuth(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-func (s *Service) handleEnterpriseOIDC(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleEnterpriseOIDC(w http.ResponseWriter, r *http.Request) {
 	providerKey, ok := admittedProviderKey(w, r)
 	if !ok {
 		return
@@ -209,7 +211,7 @@ func (s *Service) handleEnterpriseOIDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pkceVerifier := string(clear)
-	verified, apiErr := s.oidcVerifier.VerifyCallback(r.Context(), enterpriseauth.OIDCCallbackVerificationRequest{
+	verified, apiErr := s.protocol.OIDC.VerifyCallback(r.Context(), enterpriseauth.OIDCCallbackVerificationRequest{
 		Provider:     provider,
 		Transaction:  transaction,
 		Values:       r.URL.Query(),
@@ -235,7 +237,7 @@ func (s *Service) handleEnterpriseOIDC(w http.ResponseWriter, r *http.Request) {
 	s.finishEnterpriseLogin(w, r, result, sessionToken)
 }
 
-func (s *Service) handleEnterpriseSAMLACS(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleEnterpriseSAMLACS(w http.ResponseWriter, r *http.Request) {
 	providerKey, ok := admittedProviderKey(w, r)
 	if !ok {
 		return
@@ -263,7 +265,7 @@ func (s *Service) handleEnterpriseSAMLACS(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, s.enterpriseCompletionError(err))
 		return
 	}
-	verified, apiErr := s.samlVerifier.VerifyACS(r.Context(), enterpriseauth.SAMLACSVerificationRequest{
+	verified, apiErr := s.protocol.SAML.VerifyACS(r.Context(), enterpriseauth.SAMLACSVerificationRequest{
 		Provider:     provider,
 		Transaction:  transaction,
 		Values:       r.Form,
@@ -291,7 +293,7 @@ func (s *Service) handleEnterpriseSAMLACS(w http.ResponseWriter, r *http.Request
 	http.Redirect(w, r, enterpriseSAMLCompletionURL(providerKey, completionToken), http.StatusSeeOther)
 }
 
-func (s *Service) handleEnterpriseSAMLComplete(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleEnterpriseSAMLComplete(w http.ResponseWriter, r *http.Request) {
 	providerKey, ok := admittedProviderKey(w, r)
 	if !ok {
 		return
@@ -324,7 +326,7 @@ func (s *Service) handleEnterpriseSAMLComplete(w http.ResponseWriter, r *http.Re
 	s.finishEnterpriseLogin(w, r, result, sessionToken)
 }
 
-func (s *Service) handleCreateEnterpriseAuthBinding(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleCreateEnterpriseAuthBinding(w http.ResponseWriter, r *http.Request) {
 	principal, userID, ok := admittedUserTarget(w, r)
 	if !ok {
 		return
@@ -333,54 +335,66 @@ func (s *Service) handleCreateEnterpriseAuthBinding(w http.ResponseWriter, r *ht
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeEnterpriseBindingCreateRequest(r.Body)
+	request, apiErr := decodeEnterpriseBindingCreateRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"base_user_version": request.BaseUserVersion,
 		"provider_key":      request.ProviderKey,
 		"provider_subject":  request.ProviderSubject,
 		"reason":            request.Reason,
 	})
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
 	result, err := s.enterpriseStore.CreateEnterpriseAuthBinding(r.Context(), principal.User, userID, request.BaseUserVersion, request.ClientTxnID, request.ProviderKey, request.ProviderSubject, request.Reason, requestHash, httpapi.RequestIDFromContext(r.Context()), s.now())
 	s.writeEnterpriseBindingResult(w, r, principal.Session.ID, request.ClientTxnID, result, err)
 }
 
-func (s *Service) handleRotateEnterpriseAuthBinding(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleRotateEnterpriseAuthBinding(w http.ResponseWriter, r *http.Request) {
 	principal, userID, authBindingID, ok := admittedAuthBindingTarget(w, r)
 	if !ok {
 		return
 	}
-	request, apiErr := DecodeEnterpriseBindingRotateRequest(r.Body)
+	request, apiErr := decodeEnterpriseBindingRotateRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"base_user_version":    request.BaseUserVersion,
 		"new_provider_subject": request.NewProviderSubject,
 		"reason":               request.Reason,
 	})
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
 	result, err := s.enterpriseStore.RotateEnterpriseAuthBinding(r.Context(), principal.User, userID, authBindingID, request.BaseUserVersion, request.ClientTxnID, request.NewProviderSubject, request.Reason, requestHash, httpapi.RequestIDFromContext(r.Context()), s.now())
 	s.writeEnterpriseBindingResult(w, r, principal.Session.ID, request.ClientTxnID, result, bindingTargetError(err))
 }
 
-func (s *Service) handleRetireEnterpriseAuthBinding(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleRetireEnterpriseAuthBinding(w http.ResponseWriter, r *http.Request) {
 	principal, userID, authBindingID, ok := admittedAuthBindingTarget(w, r)
 	if !ok {
 		return
 	}
-	request, apiErr := DecodeEnterpriseBindingRetireRequest(r.Body)
+	request, apiErr := decodeEnterpriseBindingRetireRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"base_user_version": request.BaseUserVersion,
 		"reason":            request.Reason,
 	})
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
 	result, err := s.enterpriseStore.RetireEnterpriseAuthBinding(r.Context(), principal.User, userID, authBindingID, request.BaseUserVersion, request.ClientTxnID, request.Reason, requestHash, httpapi.RequestIDFromContext(r.Context()), s.now())
 	s.writeEnterpriseBindingResult(w, r, principal.Session.ID, request.ClientTxnID, result, bindingTargetError(err))
 }
@@ -421,7 +435,7 @@ func bindingTargetError(err error) error {
 	return err
 }
 
-func (s *Service) writeEnterpriseBindingResult(w http.ResponseWriter, r *http.Request, currentSessionID uuid.UUID, clientTxnID string, result authn.EnterpriseAuthBindingResult, err error) {
+func (s *service) writeEnterpriseBindingResult(w http.ResponseWriter, r *http.Request, currentSessionID uuid.UUID, clientTxnID string, result authn.EnterpriseAuthBindingResult, err error) {
 	switch {
 	case errors.Is(err, authn.ErrClientTxnConflict):
 		writeAPIError(w, r, httpapi.ClientTxnConflictError(clientTxnID))
@@ -466,7 +480,7 @@ func (s *Service) writeEnterpriseBindingResult(w http.ResponseWriter, r *http.Re
 	_ = httpapi.WriteSuccess(w, r, statusCode, payload)
 }
 
-func (s *Service) finishEnterpriseLogin(w http.ResponseWriter, r *http.Request, result authn.EnterpriseAuthCompletionResult, sessionToken string) {
+func (s *service) finishEnterpriseLogin(w http.ResponseWriter, r *http.Request, result authn.EnterpriseAuthCompletionResult, sessionToken string) {
 	if result.RevokedSession != nil {
 		s.publishSessionRevocation(result.RevokedSession.ID, authn.ConcurrencyLimitReasonCode)
 	}
@@ -475,7 +489,7 @@ func (s *Service) finishEnterpriseLogin(w http.ResponseWriter, r *http.Request, 
 	http.Redirect(w, r, result.ReturnTo, http.StatusSeeOther)
 }
 
-func (s *Service) enterpriseBrowserBindingHash(r *http.Request) ([]byte, *httpapi.APIError) {
+func (s *service) enterpriseBrowserBindingHash(r *http.Request) ([]byte, *httpapi.APIError) {
 	cookie, err := r.Cookie(enterpriseAuthCookieName)
 	if err != nil || cookie.Value == "" {
 		return nil, enterpriseTransactionRejected("browser_binding_mismatch")
@@ -483,7 +497,7 @@ func (s *Service) enterpriseBrowserBindingHash(r *http.Request) ([]byte, *httpap
 	return authn.FingerprintToken(s.keys, cookie.Value), nil
 }
 
-func (s *Service) enterpriseCompletionError(err error) *httpapi.APIError {
+func (s *service) enterpriseCompletionError(err error) *httpapi.APIError {
 	switch {
 	case errors.Is(err, authn.ErrAuthProviderNotFound):
 		return &httpapi.APIError{Status: http.StatusNotFound, Code: "auth_provider_not_found", Details: map[string]any{}}
@@ -514,12 +528,12 @@ func (s *Service) enterpriseCompletionError(err error) *httpapi.APIError {
 	}
 }
 
-func DecodeEnterpriseAuthBeginRequest(reader any) (EnterpriseAuthBeginRequest, *httpapi.APIError) {
-	raw, apiErr := decodeEnterpriseObject(reader)
+func decodeEnterpriseAuthBeginRequest(reader io.Reader) (enterpriseAuthBeginRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedEnterpriseAuthRequest)
 	if apiErr != nil {
-		return EnterpriseAuthBeginRequest{}, apiErr
+		return enterpriseAuthBeginRequest{}, apiErr
 	}
-	request := EnterpriseAuthBeginRequest{ReturnTo: "/"}
+	request := enterpriseAuthBeginRequest{ReturnTo: "/"}
 	for key, value := range raw {
 		switch key {
 		case "return_to":
@@ -528,111 +542,111 @@ func DecodeEnterpriseAuthBeginRequest(reader any) (EnterpriseAuthBeginRequest, *
 			}
 			var returnTo string
 			if err := json.Unmarshal(value, &returnTo); err != nil {
-				return EnterpriseAuthBeginRequest{}, invalidEnterpriseAuthRequest("return_to", "field_not_nullable")
+				return enterpriseAuthBeginRequest{}, invalidEnterpriseAuthRequest("return_to", "field_not_nullable")
 			}
 			normalized, ok := normalizeEnterpriseReturnTo(returnTo)
 			if !ok {
-				return EnterpriseAuthBeginRequest{}, invalidEnterpriseAuthRequest("return_to", "return_to_not_allowed")
+				return enterpriseAuthBeginRequest{}, invalidEnterpriseAuthRequest("return_to", "return_to_not_allowed")
 			}
 			request.ReturnTo = normalized
 		default:
-			return EnterpriseAuthBeginRequest{}, invalidEnterpriseAuthRequest(key, "unknown_field")
+			return enterpriseAuthBeginRequest{}, invalidEnterpriseAuthRequest(key, "unknown_field")
 		}
 	}
 	return request, nil
 }
 
-func DecodeEnterpriseBindingCreateRequest(reader any) (EnterpriseBindingCreateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeEnterpriseBindingCreateRequest(reader io.Reader) (enterpriseBindingCreateRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return EnterpriseBindingCreateRequest{}, apiErr
+		return enterpriseBindingCreateRequest{}, apiErr
 	}
-	request := EnterpriseBindingCreateRequest{}
+	request := enterpriseBindingCreateRequest{}
 	for key := range raw {
 		switch key {
 		case "base_user_version", "client_txn_id", "provider_key", "provider_subject", "reason":
 		default:
-			return EnterpriseBindingCreateRequest{}, invalidMutationPayload(key, "unknown_field")
+			return enterpriseBindingCreateRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 	if apiErr := requireInt64(raw, "base_user_version", &request.BaseUserVersion); apiErr != nil {
-		return EnterpriseBindingCreateRequest{}, apiErr
+		return enterpriseBindingCreateRequest{}, apiErr
 	}
 	if apiErr := requireNonEmptyString(raw, "client_txn_id", &request.ClientTxnID); apiErr != nil {
-		return EnterpriseBindingCreateRequest{}, apiErr
+		return enterpriseBindingCreateRequest{}, apiErr
 	}
 	if apiErr := requireNonEmptyString(raw, "provider_key", &request.ProviderKey); apiErr != nil {
-		return EnterpriseBindingCreateRequest{}, apiErr
+		return enterpriseBindingCreateRequest{}, apiErr
 	}
 	if apiErr := requireNonEmptyString(raw, "provider_subject", &request.ProviderSubject); apiErr != nil {
-		return EnterpriseBindingCreateRequest{}, apiErr
+		return enterpriseBindingCreateRequest{}, apiErr
 	}
 	reason, apiErr := decodeOptionalBindingReason(raw["reason"])
 	if apiErr != nil {
-		return EnterpriseBindingCreateRequest{}, apiErr
+		return enterpriseBindingCreateRequest{}, apiErr
 	}
 	request.Reason = reason
 	return request, nil
 }
 
-func DecodeEnterpriseBindingRotateRequest(reader any) (EnterpriseBindingRotateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeEnterpriseBindingRotateRequest(reader io.Reader) (enterpriseBindingRotateRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return EnterpriseBindingRotateRequest{}, apiErr
+		return enterpriseBindingRotateRequest{}, apiErr
 	}
-	request := EnterpriseBindingRotateRequest{}
+	request := enterpriseBindingRotateRequest{}
 	for key := range raw {
 		switch key {
 		case "base_user_version", "client_txn_id", "new_provider_subject", "reason":
 		default:
-			return EnterpriseBindingRotateRequest{}, invalidMutationPayload(key, "unknown_field")
+			return enterpriseBindingRotateRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 	if apiErr := requireInt64(raw, "base_user_version", &request.BaseUserVersion); apiErr != nil {
-		return EnterpriseBindingRotateRequest{}, apiErr
+		return enterpriseBindingRotateRequest{}, apiErr
 	}
 	if apiErr := requireNonEmptyString(raw, "client_txn_id", &request.ClientTxnID); apiErr != nil {
-		return EnterpriseBindingRotateRequest{}, apiErr
+		return enterpriseBindingRotateRequest{}, apiErr
 	}
 	if apiErr := requireNonEmptyString(raw, "new_provider_subject", &request.NewProviderSubject); apiErr != nil {
-		return EnterpriseBindingRotateRequest{}, apiErr
+		return enterpriseBindingRotateRequest{}, apiErr
 	}
 	reason, apiErr := decodeOptionalBindingReason(raw["reason"])
 	if apiErr != nil {
-		return EnterpriseBindingRotateRequest{}, apiErr
+		return enterpriseBindingRotateRequest{}, apiErr
 	}
 	request.Reason = reason
 	return request, nil
 }
 
-func DecodeEnterpriseBindingRetireRequest(reader any) (EnterpriseBindingRetireRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeEnterpriseBindingRetireRequest(reader io.Reader) (enterpriseBindingRetireRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return EnterpriseBindingRetireRequest{}, apiErr
+		return enterpriseBindingRetireRequest{}, apiErr
 	}
-	request := EnterpriseBindingRetireRequest{}
+	request := enterpriseBindingRetireRequest{}
 	for key := range raw {
 		switch key {
 		case "base_user_version", "client_txn_id", "reason":
 		default:
-			return EnterpriseBindingRetireRequest{}, invalidMutationPayload(key, "unknown_field")
+			return enterpriseBindingRetireRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 	if apiErr := requireInt64(raw, "base_user_version", &request.BaseUserVersion); apiErr != nil {
-		return EnterpriseBindingRetireRequest{}, apiErr
+		return enterpriseBindingRetireRequest{}, apiErr
 	}
 	if apiErr := requireNonEmptyString(raw, "client_txn_id", &request.ClientTxnID); apiErr != nil {
-		return EnterpriseBindingRetireRequest{}, apiErr
+		return enterpriseBindingRetireRequest{}, apiErr
 	}
 	reason, apiErr := decodeOptionalBindingReason(raw["reason"])
 	if apiErr != nil {
-		return EnterpriseBindingRetireRequest{}, apiErr
+		return enterpriseBindingRetireRequest{}, apiErr
 	}
 	request.Reason = reason
 	return request, nil
 }
 
-func (s *Service) setEnterpriseAuthCookie(w http.ResponseWriter, value string, expiresAt time.Time) {
+func (s *service) setEnterpriseAuthCookie(w http.ResponseWriter, value string, expiresAt time.Time) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     enterpriseAuthCookieName,
 		Value:    value,
@@ -644,7 +658,7 @@ func (s *Service) setEnterpriseAuthCookie(w http.ResponseWriter, value string, e
 	})
 }
 
-func (s *Service) clearEnterpriseAuthCookie(w http.ResponseWriter) {
+func (s *service) clearEnterpriseAuthCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     enterpriseAuthCookieName,
 		Value:    "",

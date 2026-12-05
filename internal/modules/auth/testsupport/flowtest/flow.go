@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base32"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -30,19 +29,6 @@ type SessionRow struct {
 	SessionExpiresAt         time.Time
 	RevokedAt                sql.NullTime
 	RevokeReasonCode         sql.NullString
-}
-
-type AuditEventRecord struct {
-	EventKind    string
-	ActorUserID  string
-	TargetUserID string
-	EventSource  string
-	ReasonCode   string
-	ClientTxnID  string
-	RequestID    string
-	CreatedAt    time.Time
-	Before       map[string]any
-	After        map[string]any
 }
 
 func ProvisionBootstrapAdmin(t testing.TB, client *http.Client, baseURL string) (authcookietest.AuthCookies, uuid.UUID) {
@@ -212,10 +198,10 @@ func SeedLocalUserWithActiveTOTP(
 ) string {
 	t.Helper()
 
-	return SeedLocalUserWithActiveTOTPRecord(t, db, email, displayName, password, mfaRequired, isDeploymentAdmin, secretBase32).ID.String()
+	return seedLocalUserWithActiveTOTPRecord(t, db, email, displayName, password, mfaRequired, isDeploymentAdmin, secretBase32).ID.String()
 }
 
-func SeedLocalUserWithActiveTOTPRecord(
+func seedLocalUserWithActiveTOTPRecord(
 	t testing.TB,
 	db *sql.DB,
 	email string,
@@ -333,78 +319,6 @@ RETURNING id, user_id, authenticated_at, last_qualifying_activity_at, idle_expir
 	return session
 }
 
-func SeedPendingTOTPEnrollment(
-	t testing.TB,
-	db *sql.DB,
-	keys authn.MasterKeys,
-	userID uuid.UUID,
-	sessionID *uuid.UUID,
-	bootstrapTokenID *uuid.UUID,
-	clientTxnID string,
-	secretBytes []byte,
-	replacesActive bool,
-	now time.Time,
-) authn.PendingTOTPEnrollmentRecord {
-	t.Helper()
-
-	enrollmentID := uuid.New()
-	envelope, err := authn.SealSecret(keys, authn.SecretBinding{Purpose: authn.PendingTOTPSecret, RecordID: enrollmentID, SubjectID: userID}, secretBytes)
-	if err != nil {
-		t.Fatalf("encrypt pending totp secret: %v", err)
-	}
-
-	authScopeKind := "bootstrap_token"
-	if sessionID != nil {
-		authScopeKind = "session"
-	}
-
-	var record authn.PendingTOTPEnrollmentRecord
-	if err := db.QueryRowContext(context.Background(), `
-INSERT INTO pending_totp_enrollments (
-    id,
-    user_id,
-    auth_scope_kind,
-    auth_scope_session_id,
-    auth_scope_bootstrap_token_id,
-    client_txn_id,
-    secret_envelope,
-
-    replaces_active,
-    created_at,
-    expires_at
-)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, user_id, auth_scope_kind, auth_scope_session_id, auth_scope_bootstrap_token_id, client_txn_id,
-          secret_envelope, replaces_active, created_at, expires_at, consumed_at
-`,
-		enrollmentID,
-		userID,
-		authScopeKind,
-		sessionID,
-		bootstrapTokenID,
-		clientTxnID,
-		envelope,
-		replacesActive,
-		now.UTC(),
-		now.UTC().Add(authn.PendingTOTPEnrollmentTTL),
-	).Scan(
-		&record.ID,
-		&record.UserID,
-		&record.AuthScopeKind,
-		&record.AuthScopeSessionID,
-		&record.AuthScopeBootstrapTokenID,
-		&record.ClientTxnID,
-		&record.SecretEnvelope,
-		&record.ReplacesActive,
-		&record.CreatedAt,
-		&record.ExpiresAt,
-		&record.ConsumedAt,
-	); err != nil {
-		t.Fatalf("seed pending totp enrollment: %v", err)
-	}
-	return record
-}
-
 func LoginLocalUser(t testing.TB, client *http.Client, baseURL string, username string, password string, headers func(*http.Request)) authcookietest.AuthCookies {
 	t.Helper()
 
@@ -518,7 +432,7 @@ func GenerateTOTPCodeAt(t testing.TB, secretBase32 string, at time.Time) string 
 
 func QuerySessionRow(t testing.TB, db *sql.DB, userID string) SessionRow {
 	t.Helper()
-	return QuerySingleSession(
+	return querySingleSession(
 		t,
 		db,
 		`SELECT authenticated_at, id::text, last_qualifying_activity_at, idle_expires_at, absolute_expires_at, session_expires_at, revoked_at, revoke_reason_code FROM user_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
@@ -526,19 +440,9 @@ func QuerySessionRow(t testing.TB, db *sql.DB, userID string) SessionRow {
 	)
 }
 
-func QueryLeastRecentlyUsedSessionRow(t testing.TB, db *sql.DB, userID string) SessionRow {
-	t.Helper()
-	return QuerySingleSession(
-		t,
-		db,
-		`SELECT authenticated_at, id::text, last_qualifying_activity_at, idle_expires_at, absolute_expires_at, session_expires_at, revoked_at, revoke_reason_code FROM user_sessions WHERE user_id = $1 ORDER BY last_qualifying_activity_at ASC, authenticated_at ASC, id ASC LIMIT 1`,
-		userID,
-	)
-}
-
 func QuerySessionByID(t testing.TB, db *sql.DB, sessionID string) SessionRow {
 	t.Helper()
-	return QuerySingleSession(
+	return querySingleSession(
 		t,
 		db,
 		`SELECT authenticated_at, id::text, last_qualifying_activity_at, idle_expires_at, absolute_expires_at, session_expires_at, revoked_at, revoke_reason_code FROM user_sessions WHERE id::text = $1`,
@@ -546,7 +450,7 @@ func QuerySessionByID(t testing.TB, db *sql.DB, sessionID string) SessionRow {
 	)
 }
 
-func QuerySingleSession(t testing.TB, db *sql.DB, query string, args ...any) SessionRow {
+func querySingleSession(t testing.TB, db *sql.DB, query string, args ...any) SessionRow {
 	t.Helper()
 
 	var row SessionRow
@@ -628,81 +532,4 @@ SELECT authenticated_at,
 		t.Fatalf("iterate user sessions: %v", err)
 	}
 	return strings.Join(summary, ", ")
-}
-
-func LookupUserAuditEvents(t testing.TB, db *sql.DB, targetUserID string) []AuditEventRecord {
-	t.Helper()
-
-	rows, err := db.QueryContext(context.Background(), `
-SELECT event_kind,
-       actor_user_id::text,
-       target_user_id::text,
-       event_source,
-       reason_code,
-       COALESCE(client_txn_id, ''),
-       COALESCE(request_id, ''),
-       created_at,
-       before_json,
-       after_json
-  FROM deployment_admin_audit_events
- WHERE target_user_id::text = $1
- ORDER BY created_at ASC
-`, targetUserID)
-	if err != nil {
-		t.Fatalf("query user audit events: %v", err)
-	}
-	defer rows.Close()
-
-	events := make([]AuditEventRecord, 0, 4)
-	for rows.Next() {
-		var (
-			record     AuditEventRecord
-			beforeJSON []byte
-			afterJSON  []byte
-		)
-		if err := rows.Scan(
-			&record.EventKind,
-			&record.ActorUserID,
-			&record.TargetUserID,
-			&record.EventSource,
-			&record.ReasonCode,
-			&record.ClientTxnID,
-			&record.RequestID,
-			&record.CreatedAt,
-			&beforeJSON,
-			&afterJSON,
-		); err != nil {
-			t.Fatalf("scan user audit event: %v", err)
-		}
-		record.Before = DecodeJSONMap(t, beforeJSON)
-		record.After = DecodeJSONMap(t, afterJSON)
-		events = append(events, record)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate user audit events: %v", err)
-	}
-	return events
-}
-
-func DecodeJSONMap(t testing.TB, payload []byte) map[string]any {
-	t.Helper()
-	if len(payload) == 0 {
-		return map[string]any{}
-	}
-	var decoded map[string]any
-	if err := json.Unmarshal(payload, &decoded); err != nil {
-		t.Fatalf("decode json map: %v", err)
-	}
-	return decoded
-}
-
-func RequireAuditEventBySource(t testing.TB, events []AuditEventRecord, source string) AuditEventRecord {
-	t.Helper()
-	for _, event := range events {
-		if event.EventSource == source {
-			return event
-		}
-	}
-	t.Fatalf("expected audit event source %q in %#v", source, events)
-	return AuditEventRecord{}
 }

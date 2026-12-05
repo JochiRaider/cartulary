@@ -130,7 +130,7 @@ func TestTestRouteGuardProtectWritesForbiddenWithoutCORS(t *testing.T) {
 }
 
 // TestTestRouteGuardProtectMethod covers the single-method form of Protect
-// used by harness touch routes: the guard still decides first, then any other
+// that BindTestRoute gives every harness test route: the guard still decides first, then any other
 // method, HEAD included, receives the enveloped 405 method_not_allowed with
 // Allow (headers only for HEAD) and never reaches the handler.
 func TestTestRouteGuardProtectMethod(t *testing.T) {
@@ -141,7 +141,7 @@ func TestTestRouteGuardProtectMethod(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	serve := func(method string, token bool) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, "/api/v1/test/auth/touch", nil)
+		req := httptest.NewRequest(method, "/api/v1/test/runtime/identity", nil)
 		if token {
 			req.Header.Set(TestRouteTokenHeader, testRouteGuardToken)
 		}

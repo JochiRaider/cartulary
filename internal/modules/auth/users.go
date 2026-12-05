@@ -10,12 +10,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-type UserCreateDefaults struct {
+type userCreateDefaults struct {
 	MFARequired       bool
 	IsDeploymentAdmin bool
 }
 
-type UserCreateRequest struct {
+type userCreateRequest struct {
 	ClientTxnID       string
 	AuthKind          string
 	Email             string
@@ -25,7 +25,7 @@ type UserCreateRequest struct {
 	IsDeploymentAdmin bool
 }
 
-type UserPatchRequest struct {
+type userPatchRequest struct {
 	BaseUserVersion   int64
 	Email             *string
 	DisplayName       *string
@@ -34,38 +34,38 @@ type UserPatchRequest struct {
 	IsDeploymentAdmin *bool
 }
 
-type AccountProfilePatchRequest struct {
+type accountProfilePatchRequest struct {
 	BaseUserVersion int64
 	ClientTxnID     string
 	DisplayName     string
 }
 
-type AccountPreferencesPutRequest struct {
+type accountPreferencesPutRequest struct {
 	BasePreferencesVersion int64
 	ClientTxnID            string
 	DensityMode            *string
 }
 
-type AdminPasswordResetRequest struct {
+type adminPasswordResetRequest struct {
 	BaseUserVersion int64
 	ClientTxnID     string
 	NewPassword     string
 	Reason          *string
 }
 
-type AdminTOTPResetRequest struct {
+type adminTOTPResetRequest struct {
 	BaseUserVersion int64
 	ClientTxnID     string
 	Reason          *string
 }
 
-type AdminRevokeAllRequest struct {
+type adminRevokeAllRequest struct {
 	ClientTxnID string
 	Reason      *string
 }
 
-func ApplyUserCreateDefaults(mfaRequired *bool, isDeploymentAdmin *bool) UserCreateDefaults {
-	defaults := UserCreateDefaults{
+func applyUserCreateDefaults(mfaRequired *bool, isDeploymentAdmin *bool) userCreateDefaults {
+	defaults := userCreateDefaults{
 		MFARequired:       true,
 		IsDeploymentAdmin: false,
 	}
@@ -78,15 +78,11 @@ func ApplyUserCreateDefaults(mfaRequired *bool, isDeploymentAdmin *bool) UserCre
 	return defaults
 }
 
-func BuildSafeUserResource(user authn.UserRecord) map[string]any {
-	return BuildSafeUserResourceWithEnterpriseBindings(user, nil)
-}
-
-func BuildSafeUserResourceWithEnterpriseBindings(user authn.UserRecord, bindings []authn.EnterpriseAuthBindingSummary) map[string]any {
+func buildSafeUserResource(user authn.UserRecord, bindings []authn.EnterpriseAuthBindingSummary) map[string]any {
 	return authn.SafeUserResponseWithEnterpriseBindings(user, bindings)
 }
 
-func BuildAccountProfileResource(user authn.UserRecord) map[string]any {
+func buildAccountProfileResource(user authn.UserRecord) map[string]any {
 	return map[string]any{
 		"user_id":      user.ID,
 		"email":        user.Email,
@@ -97,7 +93,7 @@ func BuildAccountProfileResource(user authn.UserRecord) map[string]any {
 	}
 }
 
-func BuildAccountPreferencesResource(record authn.AccountPreferencesRecord) map[string]any {
+func buildAccountPreferencesResource(record authn.AccountPreferencesRecord) map[string]any {
 	return map[string]any{
 		"user_id":             record.UserID,
 		"density_mode":        record.DensityMode,
@@ -107,10 +103,10 @@ func BuildAccountPreferencesResource(record authn.AccountPreferencesRecord) map[
 	}
 }
 
-func DecodeUserCreateRequest(reader io.Reader) (UserCreateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeUserCreateRequest(reader io.Reader) (userCreateRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return UserCreateRequest{}, apiErr
+		return userCreateRequest{}, apiErr
 	}
 
 	allowed := map[string]struct{}{
@@ -124,68 +120,68 @@ func DecodeUserCreateRequest(reader io.Reader) (UserCreateRequest, *httpapi.APIE
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return UserCreateRequest{}, invalidMutationPayload(key, "unknown_field")
+			return userCreateRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 
-	request := UserCreateRequest{}
+	request := userCreateRequest{}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return UserCreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return userCreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return UserCreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return userCreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
 	}
 
 	if value, ok := raw["auth_kind"]; !ok {
-		return UserCreateRequest{}, invalidMutationPayload("auth_kind", "missing_required_field")
+		return userCreateRequest{}, invalidMutationPayload("auth_kind", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.AuthKind); err != nil || request.AuthKind != "local" {
-		return UserCreateRequest{}, invalidMutationPayload("auth_kind", "invalid_auth_kind")
+		return userCreateRequest{}, invalidMutationPayload("auth_kind", "invalid_auth_kind")
 	}
 
 	if value, ok := raw["email"]; !ok {
-		return UserCreateRequest{}, invalidMutationPayload("email", "missing_required_field")
+		return userCreateRequest{}, invalidMutationPayload("email", "missing_required_field")
 	} else {
 		var email string
 		if err := json.Unmarshal(value, &email); err != nil {
-			return UserCreateRequest{}, invalidMutationPayload("email", "field_not_nullable")
+			return userCreateRequest{}, invalidMutationPayload("email", "field_not_nullable")
 		}
 		normalized, _, ok := authn.NormalizeEmailAddress(email)
 		if !ok {
-			return UserCreateRequest{}, invalidMutationPayload("email", "invalid_email")
+			return userCreateRequest{}, invalidMutationPayload("email", "invalid_email")
 		}
 		request.Email = normalized
 	}
 
 	if value, ok := raw["display_name"]; !ok {
-		return UserCreateRequest{}, invalidMutationPayload("display_name", "missing_required_field")
+		return userCreateRequest{}, invalidMutationPayload("display_name", "missing_required_field")
 	} else {
 		var displayName string
 		if err := json.Unmarshal(value, &displayName); err != nil {
-			return UserCreateRequest{}, invalidMutationPayload("display_name", "field_not_nullable")
+			return userCreateRequest{}, invalidMutationPayload("display_name", "field_not_nullable")
 		}
 		normalized, ok := authn.NormalizeDisplayNameLine(displayName)
 		if !ok {
-			return UserCreateRequest{}, invalidMutationPayload("display_name", "invalid_display_name")
+			return userCreateRequest{}, invalidMutationPayload("display_name", "invalid_display_name")
 		}
 		request.DisplayName = normalized
 	}
 
 	if value, ok := raw["initial_password"]; !ok {
-		return UserCreateRequest{}, invalidMutationPayload("initial_password", "missing_required_field")
+		return userCreateRequest{}, invalidMutationPayload("initial_password", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.InitialPassword); err != nil {
-		return UserCreateRequest{}, invalidMutationPayload("initial_password", "field_not_nullable")
+		return userCreateRequest{}, invalidMutationPayload("initial_password", "field_not_nullable")
 	}
 	if _, err := authn.ValidatePasswordProvision(request.InitialPassword); err != nil {
-		return UserCreateRequest{}, invalidMutationPayload("initial_password", "invalid_password")
+		return userCreateRequest{}, invalidMutationPayload("initial_password", "invalid_password")
 	}
 
 	var requestedMFARequired *bool
 	if value, ok := raw["mfa_required"]; ok {
 		var flag bool
 		if string(value) == "null" {
-			return UserCreateRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
+			return userCreateRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
 		}
 		if err := json.Unmarshal(value, &flag); err != nil {
-			return UserCreateRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
+			return userCreateRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
 		}
 		requestedMFARequired = &flag
 	}
@@ -194,24 +190,24 @@ func DecodeUserCreateRequest(reader io.Reader) (UserCreateRequest, *httpapi.APIE
 	if value, ok := raw["is_deployment_admin"]; ok {
 		var flag bool
 		if string(value) == "null" {
-			return UserCreateRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
+			return userCreateRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
 		}
 		if err := json.Unmarshal(value, &flag); err != nil {
-			return UserCreateRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
+			return userCreateRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
 		}
 		requestedIsDeploymentAdmin = &flag
 	}
 
-	defaults := ApplyUserCreateDefaults(requestedMFARequired, requestedIsDeploymentAdmin)
+	defaults := applyUserCreateDefaults(requestedMFARequired, requestedIsDeploymentAdmin)
 	request.MFARequired = defaults.MFARequired
 	request.IsDeploymentAdmin = defaults.IsDeploymentAdmin
 	return request, nil
 }
 
-func DecodeUserPatchRequest(reader io.Reader) (UserPatchRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeUserPatchRequest(reader io.Reader) (userPatchRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return UserPatchRequest{}, apiErr
+		return userPatchRequest{}, apiErr
 	}
 
 	allowed := map[string]struct{}{
@@ -224,76 +220,76 @@ func DecodeUserPatchRequest(reader io.Reader) (UserPatchRequest, *httpapi.APIErr
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return UserPatchRequest{}, invalidMutationPayload(key, "unknown_field")
+			return userPatchRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 
-	var request UserPatchRequest
+	var request userPatchRequest
 	if value, ok := raw["base_user_version"]; !ok {
-		return UserPatchRequest{}, invalidMutationPayload("base_user_version", "missing_required_field")
+		return userPatchRequest{}, invalidMutationPayload("base_user_version", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.BaseUserVersion); err != nil || request.BaseUserVersion < 1 {
-		return UserPatchRequest{}, invalidMutationPayload("base_user_version", "invalid_base_user_version")
+		return userPatchRequest{}, invalidMutationPayload("base_user_version", "invalid_base_user_version")
 	}
 
 	if value, ok := raw["email"]; ok {
 		var email string
 		if err := json.Unmarshal(value, &email); err != nil {
-			return UserPatchRequest{}, invalidMutationPayload("email", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("email", "field_not_nullable")
 		}
 		normalized, _, ok := authn.NormalizeEmailAddress(email)
 		if !ok {
-			return UserPatchRequest{}, invalidMutationPayload("email", "invalid_email")
+			return userPatchRequest{}, invalidMutationPayload("email", "invalid_email")
 		}
 		request.Email = &normalized
 	}
 	if value, ok := raw["display_name"]; ok {
 		var displayName string
 		if err := json.Unmarshal(value, &displayName); err != nil {
-			return UserPatchRequest{}, invalidMutationPayload("display_name", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("display_name", "field_not_nullable")
 		}
 		normalized, ok := authn.NormalizeDisplayNameLine(displayName)
 		if !ok {
-			return UserPatchRequest{}, invalidMutationPayload("display_name", "invalid_display_name")
+			return userPatchRequest{}, invalidMutationPayload("display_name", "invalid_display_name")
 		}
 		request.DisplayName = &normalized
 	}
 	if value, ok := raw["is_active"]; ok {
 		var flag bool
 		if string(value) == "null" {
-			return UserPatchRequest{}, invalidMutationPayload("is_active", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("is_active", "field_not_nullable")
 		}
 		if err := json.Unmarshal(value, &flag); err != nil {
-			return UserPatchRequest{}, invalidMutationPayload("is_active", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("is_active", "field_not_nullable")
 		}
 		request.IsActive = &flag
 	}
 	if value, ok := raw["mfa_required"]; ok {
 		var flag bool
 		if string(value) == "null" {
-			return UserPatchRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
 		}
 		if err := json.Unmarshal(value, &flag); err != nil {
-			return UserPatchRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("mfa_required", "field_not_nullable")
 		}
 		request.MFARequired = &flag
 	}
 	if value, ok := raw["is_deployment_admin"]; ok {
 		var flag bool
 		if string(value) == "null" {
-			return UserPatchRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
 		}
 		if err := json.Unmarshal(value, &flag); err != nil {
-			return UserPatchRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
+			return userPatchRequest{}, invalidMutationPayload("is_deployment_admin", "field_not_nullable")
 		}
 		request.IsDeploymentAdmin = &flag
 	}
 	return request, nil
 }
 
-func DecodeAccountProfilePatchRequest(reader io.Reader) (AccountProfilePatchRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeAccountProfilePatchRequest(reader io.Reader) (accountProfilePatchRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return AccountProfilePatchRequest{}, apiErr
+		return accountProfilePatchRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"base_user_version": {},
@@ -302,10 +298,10 @@ func DecodeAccountProfilePatchRequest(reader io.Reader) (AccountProfilePatchRequ
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return AccountProfilePatchRequest{}, invalidMutationPayload(key, "unknown_field")
+			return accountProfilePatchRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
-	var request AccountProfilePatchRequest
+	var request accountProfilePatchRequest
 	if value, ok := raw["base_user_version"]; !ok {
 		return request, invalidMutationPayload("base_user_version", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.BaseUserVersion); err != nil || request.BaseUserVersion < 1 {
@@ -332,10 +328,10 @@ func DecodeAccountProfilePatchRequest(reader io.Reader) (AccountProfilePatchRequ
 	return request, nil
 }
 
-func DecodeAccountPreferencesPutRequest(reader io.Reader) (AccountPreferencesPutRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeAccountPreferencesPutRequest(reader io.Reader) (accountPreferencesPutRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return AccountPreferencesPutRequest{}, apiErr
+		return accountPreferencesPutRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"base_preferences_version": {},
@@ -344,10 +340,10 @@ func DecodeAccountPreferencesPutRequest(reader io.Reader) (AccountPreferencesPut
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return AccountPreferencesPutRequest{}, invalidMutationPayload(key, "unknown_field")
+			return accountPreferencesPutRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
-	var request AccountPreferencesPutRequest
+	var request accountPreferencesPutRequest
 	if value, ok := raw["base_preferences_version"]; !ok {
 		return request, invalidMutationPayload("base_preferences_version", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.BasePreferencesVersion); err != nil || request.BasePreferencesVersion < 1 {
@@ -379,10 +375,10 @@ func DecodeAccountPreferencesPutRequest(reader io.Reader) (AccountPreferencesPut
 	}
 }
 
-func DecodeAdminPasswordResetRequest(reader io.Reader) (AdminPasswordResetRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeAdminPasswordResetRequest(reader io.Reader) (adminPasswordResetRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return AdminPasswordResetRequest{}, apiErr
+		return adminPasswordResetRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"base_user_version": {},
@@ -392,11 +388,11 @@ func DecodeAdminPasswordResetRequest(reader io.Reader) (AdminPasswordResetReques
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return AdminPasswordResetRequest{}, invalidMutationPayload(key, "unknown_field")
+			return adminPasswordResetRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 
-	var request AdminPasswordResetRequest
+	var request adminPasswordResetRequest
 	if value, ok := raw["base_user_version"]; !ok {
 		return request, invalidMutationPayload("base_user_version", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.BaseUserVersion); err != nil || request.BaseUserVersion < 1 {
@@ -425,10 +421,10 @@ func DecodeAdminPasswordResetRequest(reader io.Reader) (AdminPasswordResetReques
 	return request, nil
 }
 
-func DecodeAdminTOTPResetRequest(reader io.Reader) (AdminTOTPResetRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeAdminTOTPResetRequest(reader io.Reader) (adminTOTPResetRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return AdminTOTPResetRequest{}, apiErr
+		return adminTOTPResetRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"base_user_version": {},
@@ -437,11 +433,11 @@ func DecodeAdminTOTPResetRequest(reader io.Reader) (AdminTOTPResetRequest, *http
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return AdminTOTPResetRequest{}, invalidMutationPayload(key, "unknown_field")
+			return adminTOTPResetRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 
-	var request AdminTOTPResetRequest
+	var request adminTOTPResetRequest
 	if value, ok := raw["base_user_version"]; !ok {
 		return request, invalidMutationPayload("base_user_version", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.BaseUserVersion); err != nil || request.BaseUserVersion < 1 {
@@ -462,10 +458,10 @@ func DecodeAdminTOTPResetRequest(reader io.Reader) (AdminTOTPResetRequest, *http
 	return request, nil
 }
 
-func DecodeAdminRevokeAllRequest(reader io.Reader) (AdminRevokeAllRequest, *httpapi.APIError) {
-	raw, apiErr := decodeMutationObject(reader)
+func decodeAdminRevokeAllRequest(reader io.Reader) (adminRevokeAllRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
 	if apiErr != nil {
-		return AdminRevokeAllRequest{}, apiErr
+		return adminRevokeAllRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
@@ -473,11 +469,11 @@ func DecodeAdminRevokeAllRequest(reader io.Reader) (AdminRevokeAllRequest, *http
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return AdminRevokeAllRequest{}, invalidMutationPayload(key, "unknown_field")
+			return adminRevokeAllRequest{}, invalidMutationPayload(key, "unknown_field")
 		}
 	}
 
-	var request AdminRevokeAllRequest
+	var request adminRevokeAllRequest
 	if value, ok := raw["client_txn_id"]; !ok {
 		return request, invalidMutationPayload("client_txn_id", "missing_required_field")
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {

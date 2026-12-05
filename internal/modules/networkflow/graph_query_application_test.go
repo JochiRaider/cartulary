@@ -57,11 +57,11 @@ func (p *queryCompletionProbe) Rollback(context.Context) error {
 	p.rollbacks++
 	return nil
 }
-func (p *queryCompletionProbe) AppendNetworkFlowEventTx(_ context.Context, _ pgx.Tx, _ *uuid.UUID, _ *uuid.UUID, event string, _ *string, correlation *string, _ any, after any) error {
-	if event != "network_flow_graph_query_executed" {
+func (p *queryCompletionProbe) appendNetworkFlowAuditTx(_ context.Context, _ pgx.Tx, event networkFlowAuditEvent) error {
+	if event.EventKind != "network_flow_graph_query_executed" {
 		return errors.New("audit binding lost")
 	}
-	if after.(map[string]any)["graph_query_digest_safe"] == nil {
+	if event.AfterJSON.(map[string]any)["graph_query_digest_safe"] == nil {
 		return errors.New("digest lost")
 	}
 	p.pending = true
@@ -137,7 +137,7 @@ func TestGraphQueryCompletion_Unit(t *testing.T) {
 			case "response delivery":
 				want, status = 1, 200
 			}
-			store := &store{pool: &queryCompletionDB{probe: probe}, limits: defaultEffectiveLimits(), auditAppender: probe}
+			store := &store{pool: &queryCompletionDB{probe: probe}, limits: defaultEffectiveLimits(), audit: probe}
 			app := &graphQueryApplication{store: store, incidentAccess: probe, composer: probe, safeDigester: probe}
 			service := &routeService{limits: store.limits, incidentAccess: probe, authStore: probe, now: time.Now, graphQueries: app}
 			// The handler runs behind central admission, as the runtime binds it.

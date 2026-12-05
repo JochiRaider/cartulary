@@ -1,10 +1,15 @@
 package auth
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/enterpriseauthtest"
+	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/enterpriseauth"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
 )
@@ -58,6 +63,60 @@ func TestEnterpriseAuthBindingsUseNarrowRouteAdmission_Unit(t *testing.T) {
 	admittedMux.ServeHTTP(admittedResponse, request.Clone(request.Context()))
 	if admittedResponse.Code != http.StatusUnauthorized {
 		t.Fatalf("admitted auth bindings status = %d; want 401", admittedResponse.Code)
+	}
+}
+
+// TestEnterpriseProtocolOverrideIsOneCompleteUnit_Unit proves the protocol
+// override contract: a complete replacement registers, while a wrong type or a
+// protocol missing any part fails registration, whether or not the registrar
+// admits enterprise authentication. The harness replacement also fails closed
+// on a missing request time in every part, as the production protocol does, so
+// a handler that stops passing the time fails under the harness too.
+func TestEnterpriseProtocolOverrideIsOneCompleteUnit_Unit(t *testing.T) {
+	t.Parallel()
+
+	complete := enterpriseauthtest.DeterministicProtocol()
+	missingRedirect, missingOIDC, missingSAML := complete, complete, complete
+	missingRedirect.BeginRedirect = nil
+	missingOIDC.OIDC = nil
+	missingSAML.SAML = nil
+	registrars := map[string]httpapi.RouteRegistrar{
+		"base":       RegisterRoutes(),
+		"bindings":   RegisterRoutes(WithEnterpriseAuthBindings()),
+		"enterprise": RegisterEnterpriseRoutes(),
+	}
+	for name, registrar := range registrars {
+		deps := routeTestDependencies()
+		deps.ModuleOverrides = map[string]any{EnterpriseProtocolOverrideKey: complete}
+		if err := registrar(http.NewServeMux(), deps); err != nil {
+			t.Fatalf("%s registrar rejected a complete protocol: %v", name, err)
+		}
+		for label, override := range map[string]any{
+			"wrong type":             enterpriseauthtest.DeterministicOIDCVerifier{},
+			"missing begin redirect": missingRedirect,
+			"missing OIDC verifier":  missingOIDC,
+			"missing SAML verifier":  missingSAML,
+		} {
+			deps := routeTestDependencies()
+			deps.ModuleOverrides = map[string]any{EnterpriseProtocolOverrideKey: override}
+			if err := registrar(http.NewServeMux(), deps); err == nil {
+				t.Fatalf("%s registrar accepted an override with %s", name, label)
+			}
+		}
+	}
+
+	if !enterpriseauth.ProductionProtocol().Complete() || !enterpriseauth.UnconfiguredProtocol().Complete() {
+		t.Fatal("built-in enterprise protocols must be complete")
+	}
+
+	if _, err := complete.BeginRedirect(authn.EnterpriseAuthProviderRecord{}, "", authn.EnterpriseAuthTransactionRecord{}, "", time.Time{}); err == nil {
+		t.Fatal("harness begin redirect admitted a zero request time")
+	}
+	if _, apiErr := complete.OIDC.VerifyCallback(context.Background(), enterpriseauth.OIDCCallbackVerificationRequest{}); apiErr == nil || apiErr.Status != http.StatusInternalServerError || apiErr.Code != "internal_error" {
+		t.Fatalf("harness OIDC verifier with a zero request time = %#v, want the fail-closed internal error", apiErr)
+	}
+	if _, apiErr := complete.SAML.VerifyACS(context.Background(), enterpriseauth.SAMLACSVerificationRequest{}); apiErr == nil || apiErr.Status != http.StatusInternalServerError || apiErr.Code != "internal_error" {
+		t.Fatalf("harness SAML verifier with a zero request time = %#v, want the fail-closed internal error", apiErr)
 	}
 }
 

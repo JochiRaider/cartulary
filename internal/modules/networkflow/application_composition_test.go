@@ -19,7 +19,6 @@ type constructionPorts struct {
 	ImportSourcePort
 	sourceport.PortableAttributionResolver
 	IncidentLockPort
-	AdministrativeAuditPort
 	IndicatorParticipationPort
 	ResourceIntentAppender
 	GraphViewJobTransactions
@@ -38,7 +37,7 @@ func constructionModule(t *testing.T, active bool) (*Module, *constructionPorts)
 	t.Helper()
 	ports := &constructionPorts{}
 	deps := ModuleDependencies{Postgres: ports, ImportSources: ports, ImportedAttributions: ports, IncidentLocks: ports,
-		AuditAppender: ports, Indicators: ports, ResourceIntents: ports, EffectiveLimits: defaultEffectiveLimits(),
+		Indicators: ports, ResourceIntents: ports, EffectiveLimits: defaultEffectiveLimits(),
 		GraphViewJobs: ports, JobManager: ports, JobRunner: ports, JobFinalizer: ports, GraphStateReady: func() bool { return active },
 		Now: func() time.Time { return time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC) },
 	}

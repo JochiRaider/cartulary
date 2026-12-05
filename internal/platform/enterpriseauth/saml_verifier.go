@@ -19,6 +19,9 @@ import (
 type ProductionSAMLVerifier struct{}
 
 func (ProductionSAMLVerifier) VerifyACS(ctx context.Context, request SAMLACSVerificationRequest) (SAMLAssertionResult, *httpapi.APIError) {
+	if request.Now.IsZero() {
+		return SAMLAssertionResult{}, missingClock()
+	}
 	encoded := request.Values.Get("SAMLResponse")
 	if strings.TrimSpace(encoded) == "" {
 		return SAMLAssertionResult{}, providerResponseRejected("missing_required_field")
@@ -27,14 +30,11 @@ func (ProductionSAMLVerifier) VerifyACS(ctx context.Context, request SAMLACSVeri
 		return SAMLAssertionResult{}, providerResponseRejected("relay_state_mismatch")
 	}
 	now := request.Now.UTC()
-	if now.IsZero() {
-		now = time.Now().UTC()
-	}
 	sp, err := samlServiceProvider(request.Provider, request.PublicOrigin, now)
 	if err != nil || ctx.Err() != nil {
 		return SAMLAssertionResult{}, providerResponseRejected("signature_invalid")
 	}
-	if _, err := admitSAMLResponse(encoded); err != nil {
+	if _, err := admitSAMLResponse(encoded, now); err != nil {
 		return SAMLAssertionResult{}, providerResponseRejected("signature_invalid")
 	}
 	response, err := sp.ValidateEncodedResponse(encoded)
@@ -103,7 +103,7 @@ func samlServiceProvider(provider authn.EnterpriseAuthProviderRecord, publicOrig
 			return nil, errProviderPolicy
 		}
 		cert, err := x509.ParseCertificate(raw)
-		if err != nil || admitSAMLSigningCertificate(cert) != nil || now.Before(cert.NotBefore) || !now.Before(cert.NotAfter) {
+		if err != nil || admitSAMLSigningCertificate(cert, now) != nil {
 			return nil, errProviderPolicy
 		}
 		certs = append(certs, cert)
@@ -118,8 +118,8 @@ func samlServiceProvider(provider authn.EnterpriseAuthProviderRecord, publicOrig
 	}, nil
 }
 
-func buildSAMLRedirect(provider authn.EnterpriseAuthProviderRecord, origin string, transaction authn.EnterpriseAuthTransactionRecord) (BeginRedirect, error) {
-	sp, err := samlServiceProvider(provider, origin, time.Now().UTC())
+func buildSAMLRedirect(provider authn.EnterpriseAuthProviderRecord, origin string, transaction authn.EnterpriseAuthTransactionRecord, now time.Time) (BeginRedirect, error) {
+	sp, err := samlServiceProvider(provider, origin, now.UTC())
 	if err != nil {
 		return BeginRedirect{}, err
 	}

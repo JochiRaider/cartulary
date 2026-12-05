@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -61,7 +60,7 @@ func BeginRepeatableRouteIdempotencyTx(ctx context.Context, pool *pgxpool.Pool, 
 		return nil, nil, err
 	}
 	discard := func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cleanup, cancel := cleanupContext(ctx)
 		defer cancel()
 		_ = conn.Conn().Close(cleanup)
 		conn.Release()
@@ -85,7 +84,7 @@ func BeginRepeatableRouteIdempotencyTx(ctx context.Context, pool *pgxpool.Pool, 
 		return nil, nil, errors.Join(err, errors.New("auth: route admission lock handoff failed"))
 	}
 	release := func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cleanup, cancel := cleanupContext(ctx)
 		defer cancel()
 		if err := tx.Rollback(cleanup); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
 			_ = conn.Conn().Close(cleanup)

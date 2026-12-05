@@ -40,7 +40,7 @@ func buildAdministrativeAuditPage(
 	return administrativeaudit.BuildPage(binding, records)
 }
 
-func (s *Service) handleAdministrativeAuditEvents(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleAdministrativeAuditEvents(w http.ResponseWriter, r *http.Request) {
 	principal, ok := admittedDeploymentAdmin(w, r)
 	if !ok {
 		return

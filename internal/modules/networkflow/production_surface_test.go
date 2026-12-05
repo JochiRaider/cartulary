@@ -70,7 +70,6 @@ func assertProductionSurface(t *testing.T) {
 		"method PortabilityStateBinding.RetainedAuthoritativeStatePresentTx":   false,
 		"method ReportingGraphSource.ReadSelectedResultTx":                     false,
 		"method ReportingGraphSource.SourceOwnerID":                            false,
-		"type AdministrativeAuditPort":                                         false,
 		"type Configuration":                                                   false,
 		"type ConfigurationFinding":                                            false,
 		"type EffectiveLimits":                                                 false,

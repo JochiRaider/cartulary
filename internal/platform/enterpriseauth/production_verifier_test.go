@@ -120,7 +120,7 @@ func TestProductionOIDCVerifierAuthCodePKCEInterop(t *testing.T) {
 		Nonce:        strPtr(nonce),
 	}
 
-	begin, err := BuildBeginRedirect(provider, "https://cartulary.example.test", transaction, pkceVerifier)
+	begin, err := BuildBeginRedirect(provider, "https://cartulary.example.test", transaction, pkceVerifier, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("build OIDC begin redirect: %v", err)
 	}
@@ -344,6 +344,7 @@ func TestProductionSAMLVerifierNegativeReasonCodes(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			tc.request.Now = time.Now().UTC()
 			_, apiErr := (ProductionSAMLVerifier{}).VerifyACS(context.Background(), tc.request)
 			requireEnterpriseAuthAPIError(t, apiErr, "provider_response_rejected", tc.wantReason)
 		})
@@ -570,12 +571,11 @@ func (f *oidcVerifierFixture) close() {
 func samlVerifierFixture(t testing.TB) (authn.EnterpriseAuthProviderRecord, authn.EnterpriseAuthTransactionRecord) {
 	t.Helper()
 	_, cert := testSAMLKeyPair(t)
-	publicOrigin := "https://cartulary.example.test"
 	relayState := "saml-relay-state"
 	idpMetadataURL := url.URL{Scheme: "https", Host: "idp.example.test", Path: "/metadata"}
 	idpSSOURL := url.URL{Scheme: "https", Host: "idp.example.test", Path: "/sso"}
 	idpEntityID := idpMetadataURL.String()
-	spEntityID := SAMLMetadataURL(publicOrigin, "corp-saml")
+	spEntityID := "https://sp.example.test/cartulary"
 	provider := authn.EnterpriseAuthProviderRecord{
 		ProviderKey:               "corp-saml",
 		ProviderType:              "saml",

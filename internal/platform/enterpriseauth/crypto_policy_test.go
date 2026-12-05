@@ -178,7 +178,7 @@ func TestEnterpriseSAMLAlgorithmAdmission(t *testing.T) {
 			request.Values.Set("SAMLResponse", base64.StdEncoding.EncodeToString([]byte(changed)))
 			_, apiErr := (ProductionSAMLVerifier{}).VerifyACS(context.Background(), request)
 			requireEnterpriseAuthAPIError(t, apiErr, "provider_response_rejected", "signature_invalid")
-			if _, err := admitSAMLResponse(request.Values.Get("SAMLResponse")); err == nil {
+			if _, err := admitSAMLResponse(request.Values.Get("SAMLResponse"), request.Now); err == nil {
 				t.Fatal("excluded algorithm reached protocol verifier")
 			}
 		})

@@ -24,6 +24,7 @@ import (
 	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/auditassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
@@ -89,30 +90,27 @@ func TestLoginSessionLifecycle_Integration(t *testing.T) {
 			t.Fatalf("session inspection must not slide idle expiry: before=%s after=%s", stored.lastQualifyingActivityAt, afterInspect.lastQualifyingActivityAt)
 		}
 
-		appserver.SetClockAfter(t, server, afterInspect.lastQualifyingActivityAt, time.Second)
-		missingTokenTouchResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+"/api/v1/test/auth/touch", nil, httptestx.WithCookies(login.Session))
-		httptestx.RequireErrorEnvelope(t, missingTokenTouchResp, http.StatusForbidden, "test_route_forbidden")
-		// The touch route serves GET only: after the guard, another method
-		// receives the enveloped 405 with Allow and never slides the session.
-		for _, method := range []string{http.MethodPost, http.MethodPut} {
-			wrongMethodResp := httptestx.DoJSON(t, http.DefaultClient, method, server.HTTP.URL+"/api/v1/test/auth/touch", nil, httptestx.WithCookies(login.Session), flowtest.WithTestRouteToken())
-			if allow := wrongMethodResp.Header.Get("Allow"); allow != http.MethodGet {
-				t.Fatalf("%s touch Allow = %q, want GET", method, allow)
-			}
-			httptestx.RequireErrorEnvelope(t, wrongMethodResp, http.StatusMethodNotAllowed, "method_not_allowed")
+		// Qualifying product activity slides idle expiry (Core 04 REQ-04-010),
+		// persisted at most once per write interval (REQ-04-011): a request
+		// inside the interval leaves the stored timing and one after it slides.
+		qualifyingRead := func() {
+			t.Helper()
+			resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+"/api/v1/auth/credential-state", nil, httptestx.WithCookies(login.Session))
+			httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)
 		}
-		if afterRejected := querySessionByID(t, db, stored.sessionID); !afterRejected.lastQualifyingActivityAt.Equal(afterInspect.lastQualifyingActivityAt) {
-			t.Fatalf("a rejected touch method slid the session: before=%s after=%s", afterInspect.lastQualifyingActivityAt, afterRejected.lastQualifyingActivityAt)
+		appserver.SetClockAfter(t, server, afterInspect.lastQualifyingActivityAt, httpauth.SessionSlideWriteInterval-time.Second)
+		qualifyingRead()
+		if withinInterval := querySessionByID(t, db, stored.sessionID); !withinInterval.lastQualifyingActivityAt.Equal(afterInspect.lastQualifyingActivityAt) || !withinInterval.idleExpiresAt.Equal(afterInspect.idleExpiresAt) {
+			t.Fatalf("qualifying activity inside the write interval persisted a slide: last_qualifying %s -> %s, idle %s -> %s", afterInspect.lastQualifyingActivityAt, withinInterval.lastQualifyingActivityAt, afterInspect.idleExpiresAt, withinInterval.idleExpiresAt)
 		}
-		touchResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+"/api/v1/test/auth/touch", nil, httptestx.WithCookies(login.Session), flowtest.WithTestRouteToken())
-		httptestx.RequireSuccessEnvelope(t, touchResp, http.StatusOK)
-
-		afterTouch := querySessionByID(t, db, stored.sessionID)
-		if !afterTouch.lastQualifyingActivityAt.After(afterInspect.lastQualifyingActivityAt) {
-			t.Fatalf("expected touch route to advance last_qualifying_activity_at: before=%s after=%s", afterInspect.lastQualifyingActivityAt, afterTouch.lastQualifyingActivityAt)
+		slideAt := appserver.SetClockAfter(t, server, afterInspect.lastQualifyingActivityAt, httpauth.SessionSlideWriteInterval+time.Second)
+		qualifyingRead()
+		afterSlide := querySessionByID(t, db, stored.sessionID)
+		if !afterSlide.lastQualifyingActivityAt.Equal(slideAt) {
+			t.Fatalf("qualifying activity after the write interval: last_qualifying_activity_at=%s want %s", afterSlide.lastQualifyingActivityAt, slideAt)
 		}
-		if !afterTouch.idleExpiresAt.After(afterInspect.idleExpiresAt) {
-			t.Fatalf("expected touch route to slide idle expiry: before=%s after=%s", afterInspect.idleExpiresAt, afterTouch.idleExpiresAt)
+		if !afterSlide.idleExpiresAt.After(afterInspect.idleExpiresAt) || afterSlide.sessionExpiresAt.After(afterSlide.absoluteExpiresAt) {
+			t.Fatalf("expected idle expiry to slide within the absolute bound: idle %s -> %s, session=%s absolute=%s", afterInspect.idleExpiresAt, afterSlide.idleExpiresAt, afterSlide.sessionExpiresAt, afterSlide.absoluteExpiresAt)
 		}
 
 		requireCookieCSRFRejected(t, server, http.MethodPost, "/api/v1/auth/logout", nil, login.Session, login.CSRF)
@@ -529,7 +527,6 @@ func TestBootstrapTokenRouteBoundaries_Integration(t *testing.T) {
 		{http.MethodPost, "/api/v1/users/" + targetUserID + "/mfa/totp/reset", map[string]any{"base_user_version": 1, "client_txn_id": "bootstrap-totp-reset"}},
 		{http.MethodPost, "/api/v1/users/" + targetUserID + "/sessions/revoke-all", map[string]any{"client_txn_id": "bootstrap-revoke", "reason": "bootstrap rejected"}},
 		{http.MethodGet, "/api/v1/incidents", nil},
-		{http.MethodGet, "/api/v1/test/auth/touch", nil},
 	} {
 		resp := httptestx.DoJSON(t, http.DefaultClient, operation.method, server.HTTP.URL+operation.path, operation.body, httptestx.WithHeader("Authorization", "Bearer "+bootstrapToken), flowtest.WithTestRouteToken())
 		body := httptestx.RequireErrorEnvelope(t, resp, http.StatusConflict, "credential_bootstrap_rejected")
@@ -1822,6 +1819,12 @@ func startServerWithExtensionClaims(
 	enterpriseClaimed bool,
 ) (*appserver.Server, *sql.DB) {
 	t.Helper()
+	harness := startServerHarness(t, runtime, prefix, enterpriseClaimed)
+	return harness.Server, harness.DB
+}
+
+func startServerHarness(t testing.TB, runtime *appsupport.Runtime, prefix string, enterpriseClaimed bool) *appsupport.ServerHarness {
+	t.Helper()
 
 	env := map[string]string{}
 	if enterpriseClaimed {
@@ -1830,12 +1833,10 @@ func startServerWithExtensionClaims(
 	}
 	deps := httpapi.DependencySet{
 		ModuleOverrides: map[string]any{
-			auth.EnterpriseOIDCVerifierOverrideKey: enterpriseauthtest.DeterministicOIDCVerifier{},
-			auth.EnterpriseSAMLVerifierOverrideKey: enterpriseauthtest.DeterministicSAMLVerifier{},
+			auth.EnterpriseProtocolOverrideKey: enterpriseauthtest.DeterministicProtocol(),
 		},
 	}
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, Dependencies: deps, Env: env, AdditionalRoutes: []httpapi.RouteRegistrar{auth.RegisterTestRoutes()}, TestRouteMode: appserver.TestRouteModeHarnessOwned})
-	return harness.Server, harness.DB
+	return runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, Dependencies: deps, Env: env, TestRouteMode: appserver.TestRouteModeHarnessOwned})
 }
 
 func seedLocalUser(t testing.TB, db *sql.DB, email string, displayName string, password string, mfaRequired bool) string {

@@ -57,25 +57,6 @@ type SessionSummary struct {
 	AuthenticatedAt          time.Time
 }
 
-type RevocationScope int
-
-const (
-	RevokeCurrentSessionOnly RevocationScope = iota + 1
-	RevokeAllUserSessions
-)
-
-type RevocationAction int
-
-const (
-	RevocationActionLogout RevocationAction = iota + 1
-	RevocationActionPasswordChange
-	RevocationActionTOTPReplacement
-	RevocationActionAdminPasswordReset
-	RevocationActionAdminTOTPReset
-	RevocationActionAccountDisablement
-	RevocationActionExplicitRevokeAll
-)
-
 type MasterKeys struct {
 	tokenFingerprintKey   [32]byte
 	csrfKey               [32]byte
@@ -232,15 +213,6 @@ func SelectSessionForConcurrencyLimit(active []SessionSummary, currentSessionID 
 	return candidates[0], true
 }
 
-func RevocationScopeForAction(action RevocationAction) RevocationScope {
-	switch action {
-	case RevocationActionLogout:
-		return RevokeCurrentSessionOnly
-	default:
-		return RevokeAllUserSessions
-	}
-}
-
 func GenerateOpaqueToken() (string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -345,10 +317,6 @@ func ValidateTOTPCode(secretBase32 string, passcode string, now time.Time) bool 
 	return err == nil && ok
 }
 
-func ValidateTOTP(passcode string, secret string) bool {
-	return ValidateTOTPCode(secret, passcode, time.Now())
-}
-
 func BootstrapStatus(record BootstrapTokenRecord, now time.Time) BootstrapTokenStatus {
 	switch {
 	case record.ConsumedAt != nil:
@@ -386,19 +354,6 @@ func PendingEnrollmentStatusAt(record *PendingTOTPEnrollmentRecord, now time.Tim
 		return PendingEnrollmentExpired
 	default:
 		return PendingEnrollmentValid
-	}
-}
-
-func PendingEnrollmentReasonCode(record *PendingTOTPEnrollmentRecord, now time.Time) string {
-	switch PendingEnrollmentStatusAt(record, now) {
-	case PendingEnrollmentNotFound:
-		return "not_found"
-	case PendingEnrollmentExpired:
-		return "expired"
-	case PendingEnrollmentConsumed:
-		return "consumed"
-	default:
-		return ""
 	}
 }
 

@@ -1733,6 +1733,28 @@
       "production_only": true
     },
     {
+      "id": "networkflow-harness-controls-routed-consumers",
+      "match_kind": "subtree",
+      "imports": [
+        "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
+      ],
+      "scan_paths": [
+        "cmd/**",
+        "internal/app/**",
+        "internal/modules/**",
+        "internal/platform/**"
+      ],
+      "allowed_paths": [
+        "internal/app/server/central_admission_catalog_integration_test.go",
+        "internal/app/server/server_profile_harness.go",
+        "internal/app/serverprocess/networkflow_fault_recovery_process_test.go",
+        "internal/app/serverprocess/networkflow_runtime_routes_process_test.go",
+        "internal/modules/imports/network_flow_harness_fault_test.go",
+        "internal/modules/networkflow/**"
+      ],
+      "production_only": false
+    },
+    {
       "id": "production-no-reference-pack-fixtures",
       "match_kind": "subtree",
       "imports": [
@@ -5031,7 +5053,7 @@
     },
     {
       "package": "internal/modules/auth/testsupport/flowtest",
-      "declaration": "QuerySingleSession",
+      "declaration": "querySingleSession",
       "test_support": true
     },
     {
@@ -5041,7 +5063,7 @@
     },
     {
       "package": "internal/modules/auth/testsupport/storetest",
-      "declaration": "QuerySingleSession",
+      "declaration": "querySingleSession",
       "test_support": true
     },
     {

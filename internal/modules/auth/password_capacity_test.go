@@ -29,7 +29,7 @@ func TestLoginCapacityAdmissionDoesNotDiscloseAccountExistence_Unit(t *testing.T
 		lookups.Add(1)
 		return authn.UserRecord{}, authn.ErrNotFound
 	}}
-	service := &Service{loginStore: store}
+	service := &service{loginStore: store}
 	type result struct {
 		response *httptest.ResponseRecorder
 		elapsed  time.Duration

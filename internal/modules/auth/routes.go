@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -21,10 +22,11 @@ const (
 	sessionRevokedReasonCode = "session_revoked"
 )
 
-const (
-	EnterpriseOIDCVerifierOverrideKey = "auth.enterprise_oidc_verifier"
-	EnterpriseSAMLVerifierOverrideKey = "auth.enterprise_saml_verifier"
-)
+// EnterpriseProtocolOverrideKey names the test-composition override that
+// replaces the enterprise protocol of a runtime admitting enterprise
+// authentication. Its value must be a complete enterpriseauth.Protocol; a
+// malformed value fails registration whether or not the runtime admits it.
+const EnterpriseProtocolOverrideKey = "auth.enterprise_protocol"
 
 const (
 	ProfileID                                     = "enterprise_authentication"
@@ -45,7 +47,7 @@ func EnterpriseRouteContributionIDs() []string {
 	return append([]string(nil), enterpriseRouteContributionIDs...)
 }
 
-type Service struct {
+type service struct {
 	loginStore              localLoginStore
 	sessionStore            sessionStore
 	sessionMembershipReader sessionMembershipSummaryReader
@@ -54,15 +56,13 @@ type Service struct {
 	userAdminStore          userAdminStore
 	deploymentAuditReader   deploymentAuditReader
 	enterpriseStore         enterpriseAuthStore
-	revocations             sessionRevocationPublisher
+	revocations             SessionRevocationPublisher
 	keys                    authn.MasterKeys
 	cursorCodec             *pagination.Codec
 	env                     map[string]string
 	publicOrigin            string
 	now                     func() time.Time
-	oidcVerifier            enterpriseOIDCVerifier
-	samlVerifier            enterpriseSAMLVerifier
-	beginRedirect           enterpriseBeginRedirectBuilder
+	protocol                enterpriseauth.Protocol
 }
 
 type authStore interface {
@@ -139,7 +139,9 @@ type enterpriseAuthStore interface {
 	RetireEnterpriseAuthBinding(context.Context, authn.UserRecord, uuid.UUID, uuid.UUID, int64, string, *string, []byte, string, time.Time) (authn.EnterpriseAuthBindingResult, error)
 }
 
-type sessionRevocationPublisher interface {
+// SessionRevocationPublisher is the port through which Auth announces a
+// session it revoked, with its reason code, to live connections bound to it.
+type SessionRevocationPublisher interface {
 	RevokeSession(uuid.UUID, string)
 }
 
@@ -148,7 +150,7 @@ type RouteOption func(*routeOptions)
 type routeOptions struct {
 	enterpriseAuthBindings bool
 	publicOrigin           string
-	revocations            sessionRevocationPublisher
+	revocations            SessionRevocationPublisher
 }
 
 func WithEnterpriseAuthBindings() RouteOption {
@@ -163,7 +165,7 @@ func WithPublicOrigin(publicOrigin string) RouteOption {
 	}
 }
 
-func WithSessionRevocations(revocations sessionRevocationPublisher) RouteOption {
+func WithSessionRevocations(revocations SessionRevocationPublisher) RouteOption {
 	return func(options *routeOptions) {
 		options.revocations = revocations
 	}
@@ -188,7 +190,7 @@ func RegisterRoutes(options ...RouteOption) httpapi.RouteRegistrar {
 // operationHandlers binds one handler per base auth operation, plus the
 // enterprise binding operations when that route contribution is admitted. Each
 // is admitted centrally (Core 01 REQ-01-707).
-func (s *Service) operationHandlers(enterpriseAuthBindings bool) map[string]http.HandlerFunc {
+func (s *service) operationHandlers(enterpriseAuthBindings bool) map[string]http.HandlerFunc {
 	handlers := map[string]http.HandlerFunc{
 		"beginTOTPEnrollment":             s.handleTOTPBegin,
 		"changeCurrentPassword":           s.handlePasswordChange,
@@ -219,7 +221,7 @@ func (s *Service) operationHandlers(enterpriseAuthBindings bool) map[string]http
 }
 
 // enterpriseOperationHandlers binds the public enterprise sign-in operations.
-func (s *Service) enterpriseOperationHandlers() map[string]http.HandlerFunc {
+func (s *service) enterpriseOperationHandlers() map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"beginEnterpriseAuth":         s.handleBeginEnterpriseAuth,
 		"completeEnterpriseOIDC":      s.handleEnterpriseOIDC,
@@ -245,31 +247,7 @@ func RegisterEnterpriseRoutes(options ...RouteOption) httpapi.RouteRegistrar {
 	}
 }
 
-func RegisterTestRoutes(options ...RouteOption) httpapi.RouteRegistrar {
-	return func(mux *http.ServeMux, deps httpapi.DependencySet) error {
-		if !httpapi.TestRoutesEnabled(deps.Env) {
-			return nil
-		}
-		guard, err := httpapi.NewTestRouteGuard(deps.Env)
-		if err != nil {
-			return err
-		}
-		settings := routeOptions{}
-		for _, option := range options {
-			if option != nil {
-				option(&settings)
-			}
-		}
-		service, err := newService(deps, false, settings.publicOrigin, settings.revocations)
-		if err != nil {
-			return err
-		}
-
-		return httpapi.BindTestRoute(mux, deps, guard, http.MethodGet, "/api/v1/test/auth/touch", service.handleTouch)
-	}
-}
-
-func newService(deps httpapi.DependencySet, enterpriseAdmitted bool, publicOrigin string, revocations sessionRevocationPublisher) (*Service, error) {
+func newService(deps httpapi.DependencySet, enterpriseAdmitted bool, publicOrigin string, revocations SessionRevocationPublisher) (*service, error) {
 	keys, err := authn.LoadMasterKeys(deps.Env)
 	if err != nil {
 		return nil, fmt.Errorf("load auth master key: %w", err)
@@ -287,34 +265,13 @@ func newService(deps httpapi.DependencySet, enterpriseAdmitted bool, publicOrigi
 		cursorCodec = pagination.NewCodec(cursorKey)
 	}
 
-	oidcVerifier := enterpriseOIDCVerifier(enterpriseauth.UnconfiguredOIDCVerifier{})
-	if enterpriseAdmitted {
-		oidcVerifier = enterpriseOIDCVerifier(enterpriseauth.ProductionOIDCVerifier{})
-	}
-	beginRedirect := enterpriseBeginRedirectBuilder(enterpriseauth.BuildBeginRedirect)
-	if override, ok := deps.ModuleOverrides[EnterpriseOIDCVerifierOverrideKey]; ok && enterpriseAdmitted {
-		if verifier, ok := override.(enterpriseOIDCVerifier); ok {
-			oidcVerifier = verifier
-			beginRedirect = deterministicEnterpriseBeginRedirect
-		} else {
-			return nil, fmt.Errorf("auth enterprise OIDC verifier override has type %T", override)
-		}
-	}
-	samlVerifier := enterpriseSAMLVerifier(enterpriseauth.UnconfiguredSAMLVerifier{})
-	if enterpriseAdmitted {
-		samlVerifier = enterpriseSAMLVerifier(enterpriseauth.ProductionSAMLVerifier{})
-	}
-	if override, ok := deps.ModuleOverrides[EnterpriseSAMLVerifierOverrideKey]; ok && enterpriseAdmitted {
-		if verifier, ok := override.(enterpriseSAMLVerifier); ok {
-			samlVerifier = verifier
-			beginRedirect = deterministicEnterpriseBeginRedirect
-		} else {
-			return nil, fmt.Errorf("auth enterprise SAML verifier override has type %T", override)
-		}
+	protocol, err := enterpriseProtocol(deps.ModuleOverrides, enterpriseAdmitted)
+	if err != nil {
+		return nil, err
 	}
 
 	backingStore := authn.NewStore(deps.PostgresHandle())
-	return &Service{
+	return &service{
 		loginStore:              backingStore,
 		sessionStore:            backingStore,
 		sessionMembershipReader: backingStore,
@@ -329,8 +286,32 @@ func newService(deps httpapi.DependencySet, enterpriseAdmitted bool, publicOrigi
 		env:                     deps.Env,
 		publicOrigin:            publicOrigin,
 		now:                     now,
-		oidcVerifier:            oidcVerifier,
-		samlVerifier:            samlVerifier,
-		beginRedirect:           beginRedirect,
+		protocol:                protocol,
 	}, nil
+}
+
+// enterpriseProtocol selects the protocol a service serves: unconfigured unless
+// enterprise authentication is admitted, then the production protocol or a
+// complete test-composition replacement.
+func enterpriseProtocol(overrides map[string]any, admitted bool) (enterpriseauth.Protocol, error) {
+	override, present := overrides[EnterpriseProtocolOverrideKey]
+	var replacement enterpriseauth.Protocol
+	if present {
+		protocol, ok := override.(enterpriseauth.Protocol)
+		if !ok {
+			return enterpriseauth.Protocol{}, fmt.Errorf("auth enterprise protocol override has type %T", override)
+		}
+		if !protocol.Complete() {
+			return enterpriseauth.Protocol{}, errors.New("auth enterprise protocol override is incomplete")
+		}
+		replacement = protocol
+	}
+	switch {
+	case !admitted:
+		return enterpriseauth.UnconfiguredProtocol(), nil
+	case present:
+		return replacement, nil
+	default:
+		return enterpriseauth.ProductionProtocol(), nil
+	}
 }

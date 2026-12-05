@@ -13,10 +13,6 @@ type IncidentLockPort interface {
 	LockIncidentTx(context.Context, pgx.Tx, uuid.UUID) (bool, error)
 }
 
-type AdministrativeAuditPort interface {
-	AppendNetworkFlowEventTx(context.Context, pgx.Tx, *uuid.UUID, *uuid.UUID, string, *string, *string, any, any) error
-}
-
 type IndicatorParticipationPort interface {
 	GetActiveIndicatorParticipant(context.Context, uuid.UUID, uuid.UUID) (indicators.IndicatorReference, error)
 	GetActiveIndicatorParticipantTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID) (indicators.IndicatorReference, error)

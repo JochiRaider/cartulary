@@ -69,7 +69,6 @@ func newTestNetworkFlowStore(
 	}
 	defaults := []StoreOption{WithOwnerParticipants(
 		incidents.NewTransactionParticipant(),
-		authn.NewAdministrativeAuditAppender(),
 		indicatorOwner,
 	), WithSafeDigester(testNetworkFlowSafeDigester{}), WithResourceIntentAppender(networkflowsupport.NewResourceIntentAppender())}
 	return NewStore(db, DefaultEffectiveLimits(), append(defaults, options...)...)

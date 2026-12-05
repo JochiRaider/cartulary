@@ -190,7 +190,7 @@ func (f *fakeApplications) CreateFixtureAnalyst(_ context.Context, request authf
 	if f.failureAt == "auth" {
 		return authfixture.Account{}, errors.New("injected Auth failure")
 	}
-	if request.Email == "" || request.InitialPassword == "" || request.MFARequired || request.IsDeploymentAdmin || !request.Active {
+	if request.Email == "" || request.InitialPassword == "" || request.MFARequired || request.IsDeploymentAdmin {
 		return authfixture.Account{}, errors.New("invalid Auth fixture request")
 	}
 	f.accounts++

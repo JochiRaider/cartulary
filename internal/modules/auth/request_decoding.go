@@ -9,40 +9,33 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-func decodeObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
+// decodeStrictObject reads a request body that must be exactly one strict JSON
+// object (httpapi.DecodeStrictJSONObject). malformed builds the operation
+// family's error for a body that is not one.
+func decodeStrictObject(reader io.Reader, malformed func() *httpapi.APIError) (map[string]json.RawMessage, *httpapi.APIError) {
 	raw, err := httpapi.DecodeStrictJSONObject(reader)
 	if err != nil {
-		return nil, invalidAuthRequest("", "request body must be one JSON object")
+		return nil, malformed()
 	}
 	return raw, nil
 }
 
-func decodeEnterpriseObject(reader any) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, ok := decodeRawObject(reader)
-	if !ok {
-		return nil, invalidEnterpriseAuthRequest("", "request_not_object")
-	}
-	return raw, nil
+// malformedAuthRequest is the error of a login, password or TOTP request whose
+// body is not one JSON object.
+func malformedAuthRequest() *httpapi.APIError {
+	return invalidAuthRequest("", "request body must be one JSON object")
 }
 
-func decodeMutationObject(reader any) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, ok := decodeRawObject(reader)
-	if !ok {
-		return nil, invalidMutationPayload("", "request_not_object")
-	}
-	return raw, nil
+// malformedEnterpriseAuthRequest is the error of an enterprise sign-in begin
+// whose body is not one JSON object.
+func malformedEnterpriseAuthRequest() *httpapi.APIError {
+	return invalidEnterpriseAuthRequest("", "request_not_object")
 }
 
-func decodeRawObject(reader any) (map[string]json.RawMessage, bool) {
-	body, ok := reader.(interface{ Read([]byte) (int, error) })
-	if !ok {
-		return nil, false
-	}
-	raw, err := httpapi.DecodeStrictJSONObject(body)
-	if err != nil {
-		return nil, false
-	}
-	return raw, true
+// malformedMutationPayload is the error of an account, user-administration or
+// binding mutation whose body is not one JSON object.
+func malformedMutationPayload() *httpapi.APIError {
+	return invalidMutationPayload("", "request_not_object")
 }
 
 func requireInt64(raw map[string]json.RawMessage, field string, target *int64) *httpapi.APIError {

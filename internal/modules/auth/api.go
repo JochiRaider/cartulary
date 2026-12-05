@@ -15,43 +15,43 @@ import (
 
 var sixDigitCodePattern = regexp.MustCompile(`^[0-9]{6}$`)
 
-type LoginRequest struct {
+type loginRequest struct {
 	Username     string
 	Password     string
-	SecondFactor *SecondFactorAssertion
+	SecondFactor *secondFactorAssertion
 }
 
-type SecondFactorAssertion struct {
+type secondFactorAssertion struct {
 	Kind string
 	Code string
 }
 
-type PasswordChangeRequest struct {
+type passwordChangeRequest struct {
 	ClientTxnID     string
 	CurrentPassword string
 	NewPassword     string
-	SecondFactor    *SecondFactorAssertion
+	SecondFactor    *secondFactorAssertion
 }
 
-type TOTPBeginRequest struct {
+type totpBeginRequest struct {
 	ClientTxnID     string
 	CurrentPassword *string
-	SecondFactor    *SecondFactorAssertion
+	SecondFactor    *secondFactorAssertion
 }
 
-type TOTPCompleteRequest struct {
+type totpCompleteRequest struct {
 	ClientTxnID  string
 	EnrollmentID string
 	Code         string
 }
 
-func DecodeLoginRequest(reader io.Reader) (LoginRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
+func decodeLoginRequest(reader io.Reader) (loginRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
 	if apiErr != nil {
-		return LoginRequest{}, apiErr
+		return loginRequest{}, apiErr
 	}
 
-	request := LoginRequest{}
+	request := loginRequest{}
 	allowed := map[string]struct{}{
 		"username":      {},
 		"password":      {},
@@ -62,29 +62,29 @@ func DecodeLoginRequest(reader io.Reader) (LoginRequest, *httpapi.APIError) {
 		if _, ok := allowed[key]; ok {
 			continue
 		}
-		return LoginRequest{}, invalidAuthRequest(key, "unknown or forbidden top-level member")
+		return loginRequest{}, invalidAuthRequest(key, "unknown or forbidden top-level member")
 	}
 
 	if value, ok := raw["username"]; !ok {
-		return LoginRequest{}, invalidAuthRequest("username", "missing username")
+		return loginRequest{}, invalidAuthRequest("username", "missing username")
 	} else {
 		var username string
 		if err := json.Unmarshal(value, &username); err != nil {
-			return LoginRequest{}, invalidAuthRequest("username", "username must be a non-null string")
+			return loginRequest{}, invalidAuthRequest("username", "username must be a non-null string")
 		}
 		normalized, _, ok := authn.NormalizeEmailAddress(username)
 		if !ok {
-			return LoginRequest{}, invalidAuthRequest("username", "username must satisfy email_address_v1")
+			return loginRequest{}, invalidAuthRequest("username", "username must satisfy email_address_v1")
 		}
 		request.Username = normalized
 	}
 
 	if value, ok := raw["password"]; !ok {
-		return LoginRequest{}, invalidAuthRequest("password", "missing password")
+		return loginRequest{}, invalidAuthRequest("password", "missing password")
 	} else {
 		var password string
 		if err := json.Unmarshal(value, &password); err != nil || password == "" {
-			return LoginRequest{}, invalidAuthRequest("password", "password must be a non-empty string")
+			return loginRequest{}, invalidAuthRequest("password", "password must be a non-empty string")
 		}
 		request.Password = password
 	}
@@ -92,50 +92,50 @@ func DecodeLoginRequest(reader io.Reader) (LoginRequest, *httpapi.APIError) {
 	if value, ok := raw["second_factor"]; ok {
 		var secondFactor map[string]json.RawMessage
 		if err := json.Unmarshal(value, &secondFactor); err != nil {
-			return LoginRequest{}, invalidAuthRequest("second_factor", "second_factor must be an object")
+			return loginRequest{}, invalidAuthRequest("second_factor", "second_factor must be an object")
 		}
 		for key := range secondFactor {
 			switch key {
 			case "kind", "assertion":
 			default:
-				return LoginRequest{}, invalidAuthRequest("second_factor."+key, "unknown second_factor member")
+				return loginRequest{}, invalidAuthRequest("second_factor."+key, "unknown second_factor member")
 			}
 		}
 
 		var kind string
 		if value, ok := secondFactor["kind"]; !ok {
-			return LoginRequest{}, invalidAuthRequest("second_factor.kind", "missing second_factor.kind")
+			return loginRequest{}, invalidAuthRequest("second_factor.kind", "missing second_factor.kind")
 		} else if err := json.Unmarshal(value, &kind); err != nil {
-			return LoginRequest{}, invalidAuthRequest("second_factor.kind", "second_factor.kind must be a string")
+			return loginRequest{}, invalidAuthRequest("second_factor.kind", "second_factor.kind must be a string")
 		}
 		if kind != "totp" {
-			return LoginRequest{}, invalidAuthRequest("second_factor.kind", "unsupported second-factor kind")
+			return loginRequest{}, invalidAuthRequest("second_factor.kind", "unsupported second-factor kind")
 		}
 
 		value, ok := secondFactor["assertion"]
 		if !ok {
-			return LoginRequest{}, invalidAuthRequest("second_factor.assertion", "missing second_factor.assertion")
+			return loginRequest{}, invalidAuthRequest("second_factor.assertion", "missing second_factor.assertion")
 		}
 		var assertion map[string]json.RawMessage
 		if err := json.Unmarshal(value, &assertion); err != nil {
-			return LoginRequest{}, invalidAuthRequest("second_factor.assertion", "second_factor.assertion must be an object")
+			return loginRequest{}, invalidAuthRequest("second_factor.assertion", "second_factor.assertion must be an object")
 		}
 		for key := range assertion {
 			if key != "code" {
-				return LoginRequest{}, invalidAuthRequest("second_factor.assertion."+key, "unknown assertion member")
+				return loginRequest{}, invalidAuthRequest("second_factor.assertion."+key, "unknown assertion member")
 			}
 		}
 
 		value, ok = assertion["code"]
 		if !ok {
-			return LoginRequest{}, invalidAuthRequest("second_factor.assertion.code", "missing second_factor.assertion.code")
+			return loginRequest{}, invalidAuthRequest("second_factor.assertion.code", "missing second_factor.assertion.code")
 		}
 		var code string
 		if err := json.Unmarshal(value, &code); err != nil || !sixDigitCodePattern.MatchString(code) {
-			return LoginRequest{}, invalidAuthRequest("second_factor.assertion.code", "totp code must be exactly six ASCII decimal digits")
+			return loginRequest{}, invalidAuthRequest("second_factor.assertion.code", "totp code must be exactly six ASCII decimal digits")
 		}
 
-		request.SecondFactor = &SecondFactorAssertion{
+		request.SecondFactor = &secondFactorAssertion{
 			Kind: kind,
 			Code: code,
 		}
@@ -144,7 +144,7 @@ func DecodeLoginRequest(reader io.Reader) (LoginRequest, *httpapi.APIError) {
 	return request, nil
 }
 
-func BuildCredentialStateResource(user authn.UserRecord, pendingExpiresAt *time.Time) map[string]any {
+func buildCredentialStateResource(user authn.UserRecord, pendingExpiresAt *time.Time) map[string]any {
 	totpState := "not_enrolled"
 	if pendingExpiresAt != nil {
 		totpState = "pending"
@@ -169,7 +169,7 @@ func BuildCredentialStateResource(user authn.UserRecord, pendingExpiresAt *time.
 	}
 }
 
-func BuildTOTPSetup(secretBase32 string, username string) map[string]any {
+func buildTOTPSetup(secretBase32 string, username string) map[string]any {
 	label := "Cartulary:" + username
 	return map[string]any{
 		"secret_base32":  secretBase32,
@@ -180,11 +180,7 @@ func BuildTOTPSetup(secretBase32 string, username string) map[string]any {
 	}
 }
 
-func ShouldRevokeSessionsOnTOTPComplete(replacesActive bool) bool {
-	return replacesActive
-}
-
-func TOTPSetupNotPendingError(reasonCode string) *httpapi.APIError {
+func totpSetupNotPendingError(reasonCode string) *httpapi.APIError {
 	return &httpapi.APIError{
 		Status:  http.StatusConflict,
 		Code:    "totp_setup_not_pending",
@@ -195,13 +191,13 @@ func TOTPSetupNotPendingError(reasonCode string) *httpapi.APIError {
 	}
 }
 
-func DecodePasswordChangeRequest(reader io.Reader) (PasswordChangeRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
+func decodePasswordChangeRequest(reader io.Reader) (passwordChangeRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
 	if apiErr != nil {
-		return PasswordChangeRequest{}, apiErr
+		return passwordChangeRequest{}, apiErr
 	}
 
-	request := PasswordChangeRequest{}
+	request := passwordChangeRequest{}
 	allowed := map[string]struct{}{
 		"client_txn_id":    {},
 		"current_password": {},
@@ -212,45 +208,45 @@ func DecodePasswordChangeRequest(reader io.Reader) (PasswordChangeRequest, *http
 		if _, ok := allowed[key]; ok {
 			continue
 		}
-		return PasswordChangeRequest{}, invalidAuthRequest(key, "unknown top-level member")
+		return passwordChangeRequest{}, invalidAuthRequest(key, "unknown top-level member")
 	}
 
 	if value, ok := raw["client_txn_id"]; !ok {
-		return PasswordChangeRequest{}, invalidAuthRequest("client_txn_id", "missing client_txn_id")
+		return passwordChangeRequest{}, invalidAuthRequest("client_txn_id", "missing client_txn_id")
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return PasswordChangeRequest{}, invalidAuthRequest("client_txn_id", "client_txn_id must be a non-empty string")
+		return passwordChangeRequest{}, invalidAuthRequest("client_txn_id", "client_txn_id must be a non-empty string")
 	}
 
 	if value, ok := raw["current_password"]; !ok {
-		return PasswordChangeRequest{}, invalidAuthRequest("current_password", "missing current_password")
+		return passwordChangeRequest{}, invalidAuthRequest("current_password", "missing current_password")
 	} else if err := json.Unmarshal(value, &request.CurrentPassword); err != nil || request.CurrentPassword == "" {
-		return PasswordChangeRequest{}, invalidAuthRequest("current_password", "current_password must be a non-empty string")
+		return passwordChangeRequest{}, invalidAuthRequest("current_password", "current_password must be a non-empty string")
 	}
 
 	if value, ok := raw["new_password"]; !ok {
-		return PasswordChangeRequest{}, invalidAuthRequest("new_password", "missing new_password")
+		return passwordChangeRequest{}, invalidAuthRequest("new_password", "missing new_password")
 	} else if err := json.Unmarshal(value, &request.NewPassword); err != nil {
-		return PasswordChangeRequest{}, invalidAuthRequest("new_password", "new_password must be a string")
+		return passwordChangeRequest{}, invalidAuthRequest("new_password", "new_password must be a string")
 	}
 	if _, err := authn.ValidatePasswordProvision(request.NewPassword); err != nil {
-		return PasswordChangeRequest{}, invalidAuthRequest("new_password", err.Error())
+		return passwordChangeRequest{}, invalidAuthRequest("new_password", err.Error())
 	}
 
 	secondFactor, apiErr := decodeOptionalSecondFactor(raw["second_factor"])
 	if apiErr != nil {
-		return PasswordChangeRequest{}, apiErr
+		return passwordChangeRequest{}, apiErr
 	}
 	request.SecondFactor = secondFactor
 	return request, nil
 }
 
-func DecodeTOTPBeginRequest(reader io.Reader) (TOTPBeginRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
+func decodeTOTPBeginRequest(reader io.Reader) (totpBeginRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
 	if apiErr != nil {
-		return TOTPBeginRequest{}, apiErr
+		return totpBeginRequest{}, apiErr
 	}
 
-	request := TOTPBeginRequest{}
+	request := totpBeginRequest{}
 	allowed := map[string]struct{}{
 		"client_txn_id":    {},
 		"current_password": {},
@@ -260,38 +256,38 @@ func DecodeTOTPBeginRequest(reader io.Reader) (TOTPBeginRequest, *httpapi.APIErr
 		if _, ok := allowed[key]; ok {
 			continue
 		}
-		return TOTPBeginRequest{}, invalidAuthRequest(key, "unknown top-level member")
+		return totpBeginRequest{}, invalidAuthRequest(key, "unknown top-level member")
 	}
 
 	if value, ok := raw["client_txn_id"]; !ok {
-		return TOTPBeginRequest{}, invalidAuthRequest("client_txn_id", "missing client_txn_id")
+		return totpBeginRequest{}, invalidAuthRequest("client_txn_id", "missing client_txn_id")
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return TOTPBeginRequest{}, invalidAuthRequest("client_txn_id", "client_txn_id must be a non-empty string")
+		return totpBeginRequest{}, invalidAuthRequest("client_txn_id", "client_txn_id must be a non-empty string")
 	}
 
 	if value, ok := raw["current_password"]; ok {
 		var password string
 		if err := json.Unmarshal(value, &password); err != nil || password == "" {
-			return TOTPBeginRequest{}, invalidAuthRequest("current_password", "current_password must be a non-empty string")
+			return totpBeginRequest{}, invalidAuthRequest("current_password", "current_password must be a non-empty string")
 		}
 		request.CurrentPassword = &password
 	}
 
 	secondFactor, apiErr := decodeOptionalSecondFactor(raw["second_factor"])
 	if apiErr != nil {
-		return TOTPBeginRequest{}, apiErr
+		return totpBeginRequest{}, apiErr
 	}
 	request.SecondFactor = secondFactor
 	return request, nil
 }
 
-func DecodeTOTPCompleteRequest(reader io.Reader) (TOTPCompleteRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
+func decodeTOTPCompleteRequest(reader io.Reader) (totpCompleteRequest, *httpapi.APIError) {
+	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
 	if apiErr != nil {
-		return TOTPCompleteRequest{}, apiErr
+		return totpCompleteRequest{}, apiErr
 	}
 
-	request := TOTPCompleteRequest{}
+	request := totpCompleteRequest{}
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
 		"enrollment_id": {},
@@ -301,23 +297,23 @@ func DecodeTOTPCompleteRequest(reader io.Reader) (TOTPCompleteRequest, *httpapi.
 		if _, ok := allowed[key]; ok {
 			continue
 		}
-		return TOTPCompleteRequest{}, invalidAuthRequest(key, "unknown top-level member")
+		return totpCompleteRequest{}, invalidAuthRequest(key, "unknown top-level member")
 	}
 
 	if value, ok := raw["client_txn_id"]; !ok {
-		return TOTPCompleteRequest{}, invalidAuthRequest("client_txn_id", "missing client_txn_id")
+		return totpCompleteRequest{}, invalidAuthRequest("client_txn_id", "missing client_txn_id")
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return TOTPCompleteRequest{}, invalidAuthRequest("client_txn_id", "client_txn_id must be a non-empty string")
+		return totpCompleteRequest{}, invalidAuthRequest("client_txn_id", "client_txn_id must be a non-empty string")
 	}
 	if value, ok := raw["enrollment_id"]; !ok {
-		return TOTPCompleteRequest{}, invalidAuthRequest("enrollment_id", "missing enrollment_id")
+		return totpCompleteRequest{}, invalidAuthRequest("enrollment_id", "missing enrollment_id")
 	} else if err := json.Unmarshal(value, &request.EnrollmentID); err != nil || strings.TrimSpace(request.EnrollmentID) == "" {
-		return TOTPCompleteRequest{}, invalidAuthRequest("enrollment_id", "enrollment_id must be a non-empty string")
+		return totpCompleteRequest{}, invalidAuthRequest("enrollment_id", "enrollment_id must be a non-empty string")
 	}
 	if value, ok := raw["code"]; !ok {
-		return TOTPCompleteRequest{}, invalidAuthRequest("code", "missing code")
+		return totpCompleteRequest{}, invalidAuthRequest("code", "missing code")
 	} else if err := json.Unmarshal(value, &request.Code); err != nil || !sixDigitCodePattern.MatchString(request.Code) {
-		return TOTPCompleteRequest{}, invalidAuthRequest("code", "code must be exactly six ASCII decimal digits")
+		return totpCompleteRequest{}, invalidAuthRequest("code", "code must be exactly six ASCII decimal digits")
 	}
 
 	return request, nil
@@ -336,7 +332,7 @@ func invalidAuthRequest(field string, message string) *httpapi.APIError {
 	}
 }
 
-func decodeOptionalSecondFactor(value json.RawMessage) (*SecondFactorAssertion, *httpapi.APIError) {
+func decodeOptionalSecondFactor(value json.RawMessage) (*secondFactorAssertion, *httpapi.APIError) {
 	if len(value) == 0 {
 		return nil, nil
 	}
@@ -386,5 +382,5 @@ func decodeOptionalSecondFactor(value json.RawMessage) (*SecondFactorAssertion, 
 		return nil, invalidAuthRequest("second_factor.assertion.code", "totp code must be exactly six ASCII decimal digits")
 	}
 
-	return &SecondFactorAssertion{Kind: kind, Code: code}, nil
+	return &secondFactorAssertion{Kind: kind, Code: code}, nil
 }

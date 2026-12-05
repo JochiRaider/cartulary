@@ -12,7 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
 )
 
-func (s *Service) handleCredentialState(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleCredentialState(w http.ResponseWriter, r *http.Request) {
 	principal, ok := admittedPrincipal(w, r)
 	if !ok {
 		return
@@ -36,51 +36,38 @@ func (s *Service) handleCredentialState(w http.ResponseWriter, r *http.Request) 
 	if pending != nil {
 		pendingExpiresAt = &pending.ExpiresAt
 	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusOK, BuildCredentialStateResource(principal.User, pendingExpiresAt))
+	_ = httpapi.WriteSuccess(w, r, http.StatusOK, buildCredentialStateResource(principal.User, pendingExpiresAt))
 }
 
-func (s *Service) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
+func (s *service) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 	principal, ok := admittedPrincipal(w, r)
 	if !ok {
 		return
 	}
 
-	request, apiErr := DecodePasswordChangeRequest(r.Body)
+	request, apiErr := decodePasswordChangeRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
 
-	requestHash := hashRequestPayload(map[string]any{
+	requestHash, err := hashRequestPayload(map[string]any{
 		"current_password": requestSecretFingerprint(s.keys, request.CurrentPassword),
 		"new_password":     requestSecretFingerprint(s.keys, request.NewPassword),
 		"second_factor":    requestSecondFactorHashPayload(s.keys, request.SecondFactor),
 	})
-	key := authn.ActorOnlyRouteIdempotencyKey("auth.password.change", principal.User.ID, request.ClientTxnID)
-	if existing, err := s.credentialStore.GetRouteIdempotency(r.Context(), key); err == nil {
-		if !hashesEqual(existing.RequestHash, requestHash) {
-			writeAPIError(w, r, httpapi.ClientTxnConflictError(request.ClientTxnID))
-			return
-		}
-		payload, err := decodeStoredResponse(existing.ResponseJSON)
-		if err != nil {
-			writeAPIError(w, r, internalAPIError(err))
-			return
-		}
-		_ = httpapi.WriteSuccess(w, r, http.StatusOK, payload)
-		return
-	} else if !errors.Is(err, authn.ErrNotFound) {
+	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-
-	workflow := beginPasswordWorkflow(w, r)
+	key := authn.ActorOnlyRouteIdempotencyKey("auth.password.change", principal.User.ID, request.ClientTxnID)
+	workflow := s.admitCredentialMutation(w, r, key, requestHash)
 	if workflow == nil {
 		return
 	}
 	defer workflow.Close()
 
-	ok, err := workflow.Verify(principal.User.PasswordHash, request.CurrentPassword)
+	ok, err = workflow.Verify(principal.User.PasswordHash, request.CurrentPassword)
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return
@@ -131,13 +118,13 @@ func (s *Service) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, payload)
 }
 
-func (s *Service) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
 	authContext, ok := admittedTOTPCredential(w, r)
 	if !ok {
 		return
 	}
 
-	request, apiErr := DecodeTOTPBeginRequest(r.Body)
+	request, apiErr := decodeTOTPBeginRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -226,7 +213,7 @@ func (s *Service) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
 	s.writeTOTPBeginResponse(w, r, authContext, admitted, authn.EncodeSecretBase32(clearSecret))
 }
 
-func (s *Service) writeTOTPBeginResponse(w http.ResponseWriter, r *http.Request, authContext totpCredential, pending authn.PendingTOTPEnrollmentRecord, secretBase32 string) {
+func (s *service) writeTOTPBeginResponse(w http.ResponseWriter, r *http.Request, authContext totpCredential, pending authn.PendingTOTPEnrollmentRecord, secretBase32 string) {
 	if authContext.session != nil {
 		if err := s.slideSessionIfNeeded(r.Context(), authContext.session); err != nil {
 			writeAPIError(w, r, internalAPIError(err))
@@ -237,17 +224,17 @@ func (s *Service) writeTOTPBeginResponse(w http.ResponseWriter, r *http.Request,
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, map[string]any{
 		"enrollment_id": pending.ID,
 		"expires_at":    pending.ExpiresAt,
-		"totp_setup":    BuildTOTPSetup(secretBase32, authContext.user.Email),
+		"totp_setup":    buildTOTPSetup(secretBase32, authContext.user.Email),
 	})
 }
 
-func (s *Service) handleTOTPComplete(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleTOTPComplete(w http.ResponseWriter, r *http.Request) {
 	authContext, ok := admittedTOTPCredential(w, r)
 	if !ok {
 		return
 	}
 
-	request, apiErr := DecodeTOTPCompleteRequest(r.Body)
+	request, apiErr := decodeTOTPCompleteRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -261,7 +248,7 @@ func (s *Service) handleTOTPComplete(w http.ResponseWriter, r *http.Request) {
 
 	pending, err := s.credentialStore.GetPendingTOTPEnrollmentByID(r.Context(), enrollmentID)
 	if errors.Is(err, authn.ErrNotFound) {
-		writeAPIError(w, r, TOTPSetupNotPendingError("not_found"))
+		writeAPIError(w, r, totpSetupNotPendingError("not_found"))
 		return
 	}
 	if err != nil {
@@ -273,15 +260,15 @@ func (s *Service) handleTOTPComplete(w http.ResponseWriter, r *http.Request) {
 		if authContext.bootstrap != nil {
 			writeAPIError(w, r, httpauth.BootstrapRejectedError("subject_mismatch"))
 		} else {
-			writeAPIError(w, r, TOTPSetupNotPendingError("not_found"))
+			writeAPIError(w, r, totpSetupNotPendingError("not_found"))
 		}
 		return
 	}
 	if status := authn.PendingEnrollmentStatusAt(pending, s.now()); status == authn.PendingEnrollmentExpired {
-		writeAPIError(w, r, TOTPSetupNotPendingError("expired"))
+		writeAPIError(w, r, totpSetupNotPendingError("expired"))
 		return
 	} else if status == authn.PendingEnrollmentConsumed {
-		writeAPIError(w, r, TOTPSetupNotPendingError("consumed"))
+		writeAPIError(w, r, totpSetupNotPendingError("consumed"))
 		return
 	}
 
@@ -331,19 +318,19 @@ func (s *Service) handleTOTPComplete(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, &httpapi.APIError{Status: http.StatusUnauthorized, Code: unauthorizedCode, Details: map[string]any{}})
 		return
 	case errors.Is(err, authn.ErrNotFound):
-		writeAPIError(w, r, TOTPSetupNotPendingError("not_found"))
+		writeAPIError(w, r, totpSetupNotPendingError("not_found"))
 		return
 	case errors.Is(err, authn.ErrPendingExpired):
-		writeAPIError(w, r, TOTPSetupNotPendingError("expired"))
+		writeAPIError(w, r, totpSetupNotPendingError("expired"))
 		return
 	case errors.Is(err, authn.ErrPendingConsumed):
-		writeAPIError(w, r, TOTPSetupNotPendingError("consumed"))
+		writeAPIError(w, r, totpSetupNotPendingError("consumed"))
 		return
 	case errors.Is(err, authn.ErrSubjectMismatch):
 		if authContext.bootstrap != nil {
 			writeAPIError(w, r, httpauth.BootstrapRejectedError("subject_mismatch"))
 		} else {
-			writeAPIError(w, r, TOTPSetupNotPendingError("not_found"))
+			writeAPIError(w, r, totpSetupNotPendingError("not_found"))
 		}
 		return
 	case err != nil:
@@ -363,7 +350,7 @@ func (s *Service) handleTOTPComplete(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Service) validateActiveTOTP(user authn.UserRecord, secondFactor *SecondFactorAssertion) *httpapi.APIError {
+func (s *service) validateActiveTOTP(user authn.UserRecord, secondFactor *secondFactorAssertion) *httpapi.APIError {
 	if user.TOTPEnrolledAt == nil || len(user.TOTPSecretEnvelope) == 0 {
 		return nil
 	}

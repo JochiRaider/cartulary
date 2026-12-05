@@ -17,7 +17,6 @@ type CreateFixtureAnalystRequest struct {
 	InitialPassword   string
 	IsDeploymentAdmin bool
 	MFARequired       bool
-	Active            bool
 }
 
 type Account struct {
@@ -71,7 +70,6 @@ func (p *Provider) Apply(ctx context.Context, state *fixture.BuildState) (fixtur
 			InitialPassword:   credential.Secret,
 			IsDeploymentAdmin: false,
 			MFARequired:       false,
-			Active:            true,
 		})
 		if err != nil {
 			return fixture.Receipt{}, fmt.Errorf("create fixture analyst %d: %w", index+1, err)

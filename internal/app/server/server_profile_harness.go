@@ -10,7 +10,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/server/holdjob"
-	"github.com/JochiRaider/cartulary/internal/modules/auth"
 	evidenceharnesscontrol "github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
 	networkflowharnesscontrol "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/modules/savedviews"
@@ -80,7 +79,6 @@ func (harnessServerProfile) runtimeOptions(lookup func(string) (string, bool)) O
 			}},
 			AdditionalRoutes: append(
 				harnessruntime.RegisterRoutes(testClock, networkFlowControls.Contribution(), harnessruntime.ControlContribution{Routes: []httpapi.RouteRegistrar{holdJobs.Routes()}}),
-				auth.RegisterTestRoutes(),
 				evidenceControls.RegisterTestRoutes(),
 				savedviews.RegisterTestRoutes(),
 			),

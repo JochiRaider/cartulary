@@ -15,40 +15,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
 )
 
-// handleTouch is the harness-only session touch route. It is not a public
-// operation, so it authenticates itself and always slides idle expiry. Its
-// registration admits only GET (TestRouteGuard.ProtectMethod).
-func (s *Service) handleTouch(w http.ResponseWriter, r *http.Request) {
-	principal, apiErr := httpauth.AuthenticateRequest(r, httpauth.Options{Store: s.sessionStore, Keys: s.keys, Hub: s.revocations, Now: s.now})
-	if apiErr != nil {
-		writeAPIError(w, r, apiErr)
-		return
-	}
-
-	sliding := authn.SessionTiming{
-		AuthenticatedAt:          principal.Session.AuthenticatedAt,
-		LastQualifyingActivityAt: principal.Session.LastQualifyingActivityAt,
-		IdleExpiresAt:            principal.Session.IdleExpiresAt,
-		AbsoluteExpiresAt:        principal.Session.AbsoluteExpiresAt,
-		SessionExpiresAt:         principal.Session.SessionExpiresAt,
-	}.Slide(s.now())
-	persisted, err := s.sessionStore.SlideSession(r.Context(), principal.Session.ID, sliding)
-	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-
-	principal.Session.LastQualifyingActivityAt = persisted.LastQualifyingActivityAt
-	principal.Session.IdleExpiresAt = persisted.IdleExpiresAt
-	principal.Session.SessionExpiresAt = persisted.SessionExpiresAt
-	resource, err := s.buildSessionResource(r.Context(), principal.User, principal.Session)
-	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusOK, resource)
-}
-
 // admittedPrincipal returns the session principal central admission
 // established (Core 01 REQ-01-707 step 2). Its absence is a binding error.
 func admittedPrincipal(w http.ResponseWriter, r *http.Request) (httpauth.Principal, bool) {
@@ -121,7 +87,7 @@ func admittedTOTPCredential(w http.ResponseWriter, r *http.Request) (totpCredent
 	return totpCredential{}, false
 }
 
-func (s *Service) issueBootstrapToken(ctx context.Context, user authn.UserRecord) (string, time.Time, error) {
+func (s *service) issueBootstrapToken(ctx context.Context, user authn.UserRecord) (string, time.Time, error) {
 	token, err := authn.GenerateOpaqueToken()
 	if err != nil {
 		return "", time.Time{}, err
@@ -133,7 +99,7 @@ func (s *Service) issueBootstrapToken(ctx context.Context, user authn.UserRecord
 	return token, record.ExpiresAt, nil
 }
 
-func (s *Service) setAuthCookies(w http.ResponseWriter, sessionToken string) {
+func (s *service) setAuthCookies(w http.ResponseWriter, sessionToken string) {
 	csrfToken := authn.CSRFTokenForSessionToken(s.keys, sessionToken)
 	http.SetCookie(w, &http.Cookie{
 		Name:     authn.SessionCookieName,
@@ -153,7 +119,7 @@ func (s *Service) setAuthCookies(w http.ResponseWriter, sessionToken string) {
 	})
 }
 
-func (s *Service) clearAuthCookies(w http.ResponseWriter) {
+func (s *service) clearAuthCookies(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     authn.SessionCookieName,
 		Value:    "",
@@ -174,7 +140,7 @@ func (s *Service) clearAuthCookies(w http.ResponseWriter) {
 	})
 }
 
-func (s *Service) buildSessionResource(ctx context.Context, user authn.UserRecord, session authn.SessionRecord) (map[string]any, error) {
+func (s *service) buildSessionResource(ctx context.Context, user authn.UserRecord, session authn.SessionRecord) (map[string]any, error) {
 	memberships, err := s.sessionMembershipReader.ListIncidentMembershipSummaries(ctx, user.ID)
 	if err != nil {
 		return nil, err
@@ -214,25 +180,25 @@ func assembleSessionResource(user authn.UserRecord, session authn.SessionRecord,
 	}
 }
 
-func (s *Service) buildSafeUserResource(ctx context.Context, user authn.UserRecord) (map[string]any, error) {
+func (s *service) buildSafeUserResource(ctx context.Context, user authn.UserRecord) (map[string]any, error) {
 	bindings, err := s.userAdminStore.ListEnterpriseAuthBindingSummaries(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	return BuildSafeUserResourceWithEnterpriseBindings(user, bindings), nil
+	return buildSafeUserResource(user, bindings), nil
 }
 
-func (s *Service) slideSessionIfNeeded(ctx context.Context, principal *httpauth.Principal) error {
+func (s *service) slideSessionIfNeeded(ctx context.Context, principal *httpauth.Principal) error {
 	return httpauth.SlideSessionIfNeeded(ctx, s.sessionStore, principal, s.now)
 }
 
-func (s *Service) publishSessionRevocations(sessionIDs []uuid.UUID, reasonCode string) {
+func (s *service) publishSessionRevocations(sessionIDs []uuid.UUID, reasonCode string) {
 	for _, sessionID := range sessionIDs {
 		s.publishSessionRevocation(sessionID, reasonCode)
 	}
 }
 
-func (s *Service) publishSessionRevocation(sessionID uuid.UUID, reasonCode string) {
+func (s *service) publishSessionRevocation(sessionID uuid.UUID, reasonCode string) {
 	if s.revocations == nil {
 		return
 	}
@@ -243,7 +209,7 @@ func requestSecretFingerprint(keys authn.MasterKeys, value string) []byte {
 	return authn.FingerprintRequestValue(keys, value)
 }
 
-func requestSecondFactorHashPayload(keys authn.MasterKeys, secondFactor *SecondFactorAssertion) any {
+func requestSecondFactorHashPayload(keys authn.MasterKeys, secondFactor *secondFactorAssertion) any {
 	if secondFactor == nil {
 		return nil
 	}
@@ -253,24 +219,15 @@ func requestSecondFactorHashPayload(keys authn.MasterKeys, secondFactor *SecondF
 	}
 }
 
-func hashRequestPayload(payload any) []byte {
-	data, _ := json.Marshal(payload)
+// hashRequestPayload returns the SHA-256 of a request's canonical JSON
+// fingerprint, which a client-transaction replay must match.
+func hashRequestPayload(payload map[string]any) ([]byte, error) {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
 	sum := sha256.Sum256(data)
-	hash := make([]byte, len(sum))
-	copy(hash, sum[:])
-	return hash
-}
-
-func hashesEqual(left []byte, right []byte) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for index := range left {
-		if left[index] != right[index] {
-			return false
-		}
-	}
-	return true
+	return sum[:], nil
 }
 
 func decodeStoredResponse(data []byte) (map[string]any, error) {

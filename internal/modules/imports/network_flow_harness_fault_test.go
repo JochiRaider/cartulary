@@ -21,7 +21,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
-func assertNetworkFlowImportFaultConsumers(t *testing.T) {
+// TestNetworkFlowImportFaultAndAuditControls drives Network Flow table creation
+// through the public Import apply workflow with the v2 Network Flow fault and
+// audit-assertion controls armed. Testing Harness TH-HARNESS-REQ-658 and
+// TH-HARNESS-REQ-662 admit those controls only from a row routed through the
+// Network Flow behavior verification, so this test is cataloged under
+// module.networkflow even though it lives beside the Import helpers it uses.
+// Ordinary Imports tests never arm these controls.
+func TestNetworkFlowImportFaultAndAuditControls(t *testing.T) {
 	controls := hc.NewControls()
 	runtime := appsupport.StartRuntime(t)
 	h := runtime.StartServer(t, appsupport.ServerOptions{

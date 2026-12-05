@@ -261,6 +261,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 			enterpriseAuthenticationConfiguration,
 			options.Env,
 			dependencies.readSecureFile,
+			now(),
 		)
 		if err != nil {
 			runtime.Close()
@@ -1209,7 +1210,6 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 			EffectiveLimits:      networkFlowConfiguration.EffectiveResourceLimits(),
 			Now:                  now,
 			IncidentLocks:        incidentTransactionParticipant,
-			AuditAppender:        authn.NewAdministrativeAuditAppender(),
 			Indicators:           indicatorOwner,
 			ResourceIntents:      extensionResourceChangeIntents,
 			GraphViewJobs:        jobTransactions,
@@ -1853,8 +1853,9 @@ func loadEnterpriseProviderManifest(
 	configuration enterpriseauth.Configuration,
 	env map[string]string,
 	readDocument secureDocumentReader,
+	now time.Time,
 ) ([]authn.EnterpriseAuthProviderDefinition, error) {
-	definitions, err := enterpriseauth.LoadProviderManifest(configuration, env, enterpriseDocumentReader{readDocument: readDocument})
+	definitions, err := enterpriseauth.LoadProviderManifest(configuration, env, enterpriseDocumentReader{readDocument: readDocument}, now)
 	if err != nil {
 		return nil, deploymentEnterpriseAuthenticationError(err)
 	}

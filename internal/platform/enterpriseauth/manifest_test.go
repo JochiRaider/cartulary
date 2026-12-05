@@ -47,7 +47,7 @@ func TestProviderManifestValidMixedProviders(t *testing.T) {
 
 	definitions, err := LoadProviderManifest(providerManifestConfig(manifestPath), map[string]string{
 		"CARTULARY_SECRET_CORP_OIDC_SECRET": "client-secret",
-	}, testDocumentReader())
+	}, testDocumentReader(), time.Now())
 	if err != nil {
 		t.Fatalf("load valid provider manifest: %v", err)
 	}
@@ -68,13 +68,13 @@ func TestProviderManifestRejectsDuplicateMembers(t *testing.T) {
   "provider_manifest_schema_id": "cartulary.enterprise_auth_providers.v1",
   "providers": []
 }`)
-	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader())
+	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader(), time.Now())
 	requireProviderDiagnostic(t, err, providerManifestRootPath, "provider_manifest_schema_invalid")
 }
 
 func TestProviderManifestRejectsMalformedJSON(t *testing.T) {
 	manifestPath := writeManifest(t, `{"provider_manifest_schema_id":`)
-	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader())
+	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader(), time.Now())
 	requireProviderDiagnostic(t, err, providerManifestPathKey, "provider_manifest_parse_error")
 }
 
@@ -93,7 +93,7 @@ func TestProviderManifestRejectsMissingSecret(t *testing.T) {
     "client_secret_ref": { "kind": "env", "name": "corp-oidc-secret" }
   }]
 }`)
-	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader())
+	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader(), time.Now())
 	requireProviderDiagnostic(t, err, providerPath(0, "client_secret_ref"), "provider_manifest_secret_missing")
 }
 
@@ -115,17 +115,17 @@ func TestProviderManifestRejectsInvalidSigningCertificate(t *testing.T) {
     "subject_source": { "kind": "name_id" }
   }]
 }`)
-	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader())
+	_, err := LoadProviderManifest(providerManifestConfig(manifestPath), nil, testDocumentReader(), time.Now())
 	requireProviderDiagnostic(t, err, providerPath(0, "idp_signing_certificate_paths")+"[0]", "provider_manifest_referenced_file_invalid")
 }
 
 func TestProviderManifestDocumentPort_Unit(t *testing.T) {
 	t.Run("unclaimed configuration performs no document read", func(t *testing.T) {
 		var reads int
-		definitions, err := LoadProviderManifest(Configuration{}, nil, DocumentReadFunc(func(string, int64) ([]byte, DocumentReadFailure) {
+		definitions, err := LoadProviderManifest(Configuration{}, nil, documentReadFunc(func(string, int64) ([]byte, DocumentReadFailure) {
 			reads++
 			return nil, DocumentUnavailable
-		}))
+		}), time.Now())
 		if err != nil || definitions != nil || reads != 0 {
 			t.Fatalf("unclaimed load = definitions %#v, reads %d, error %v", definitions, reads, err)
 		}
@@ -140,12 +140,12 @@ func TestProviderManifestDocumentPort_Unit(t *testing.T) {
 		"too large":   {failure: DocumentTooLarge, reason: "provider_manifest_schema_invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := LoadProviderManifest(providerManifestConfig("/operator/private/providers.json"), nil, DocumentReadFunc(func(path string, maximumBytes int64) ([]byte, DocumentReadFailure) {
+			_, err := LoadProviderManifest(providerManifestConfig("/operator/private/providers.json"), nil, documentReadFunc(func(path string, maximumBytes int64) ([]byte, DocumentReadFailure) {
 				if path != "/operator/private/providers.json" || maximumBytes != ProviderManifestMaximumSize {
 					t.Fatalf("read request = %q / %d", path, maximumBytes)
 				}
 				return nil, testCase.failure
-			}))
+			}), time.Now())
 			requireProviderDiagnostic(t, err, providerManifestPathKey, testCase.reason)
 			if finding, ok := ConfigurationFindingFromError(err); !ok || finding.Message == "" ||
 				contains(finding.Message, "/operator/private") {
@@ -163,7 +163,7 @@ func providerManifestConfig(path string) Configuration {
 }
 
 func testDocumentReader() DocumentReader {
-	return DocumentReadFunc(func(path string, maximumBytes int64) ([]byte, DocumentReadFailure) {
+	return documentReadFunc(func(path string, maximumBytes int64) ([]byte, DocumentReadFailure) {
 		info, err := os.Lstat(path)
 		if err != nil {
 			return nil, DocumentUnavailable
@@ -243,4 +243,11 @@ func contains(value string, substring string) bool {
 		}
 	}
 	return false
+}
+
+// documentReadFunc adapts a function to DocumentReader for manifest tests.
+type documentReadFunc func(absolutePath string, maximumBytes int64) ([]byte, DocumentReadFailure)
+
+func (read documentReadFunc) ReadDocument(absolutePath string, maximumBytes int64) ([]byte, DocumentReadFailure) {
+	return read(absolutePath, maximumBytes)
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // These are admission fixtures, not trusted assertions or verified JWTs. The
@@ -34,10 +35,10 @@ func assertEnterpriseProviderBoundaries(t *testing.T) {
 	if len(raw) != limit {
 		t.Fatal("incorrect SAML byte-bound fixture")
 	}
-	if admitted, err := admitSAMLResponse(base64.StdEncoding.EncodeToString([]byte(raw))); err != nil || string(admitted) != raw {
+	if admitted, err := admitSAMLResponse(base64.StdEncoding.EncodeToString([]byte(raw)), time.Now()); err != nil || string(admitted) != raw {
 		t.Fatal("SAML admission rejected or changed exact-limit bytes")
 	}
-	if _, err := admitSAMLResponse(base64.StdEncoding.EncodeToString([]byte(raw + "\n"))); err == nil {
+	if _, err := admitSAMLResponse(base64.StdEncoding.EncodeToString([]byte(raw+"\n")), time.Now()); err == nil {
 		t.Fatal("SAML admission accepted one decoded byte over the limit")
 	}
 

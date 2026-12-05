@@ -315,7 +315,7 @@ func TestEnterpriseAuthenticationManifestPreflight_Unit(t *testing.T) {
 		}
 		definitions, err := loadEnterpriseProviderManifest(enterpriseauth.Configuration{
 			ProviderManifestPath: "/must/not/be/read",
-		}, nil, readDocument)
+		}, nil, readDocument, time.Now())
 		if err != nil || definitions != nil || reads != 0 {
 			t.Fatalf("unclaimed preflight = definitions %#v, reads %d, error %v", definitions, reads, err)
 		}
@@ -349,7 +349,7 @@ func TestEnterpriseAuthenticationManifestPreflight_Unit(t *testing.T) {
 			_, err := loadEnterpriseProviderManifest(enterpriseauth.Configuration{
 				Claimed:              true,
 				ProviderManifestPath: testCase.path,
-			}, nil, securefile.Read)
+			}, nil, securefile.Read, time.Now())
 			requireEnterpriseManifestDiagnostic(t, err, "enterprise_authentication.provider_manifest_path", testCase.wantReason)
 			if strings.Contains(err.Error(), root) || strings.Contains(err.Error(), testCase.path) {
 				t.Fatalf("manifest error disclosed host path: %v", err)
@@ -381,7 +381,7 @@ func TestEnterpriseAuthenticationManifestPreflight_Unit(t *testing.T) {
 			_, err := loadEnterpriseProviderManifest(enterpriseauth.Configuration{
 				Claimed:              true,
 				ProviderManifestPath: manifestPath,
-			}, nil, securefile.Read)
+			}, nil, securefile.Read, time.Now())
 			requireEnterpriseManifestDiagnostic(
 				t,
 				err,

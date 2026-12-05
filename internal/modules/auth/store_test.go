@@ -19,7 +19,7 @@ type StoreFixture struct {
 	harness *storetest.StoreHarness
 	store   *authn.Store
 	hub     *hubStub
-	service *Service
+	service *service
 	keys    authn.MasterKeys
 	now     time.Time
 }
@@ -42,7 +42,7 @@ func newStoreFixture(t testing.TB, prefix string, now time.Time) *StoreFixture {
 	}
 }
 
-func TestConcurrencyLimitRevokesLRUNonCurrent_Unit(t *testing.T) {
+func TestConcurrencyLimitRevokesLRUNonCurrent_Integration(t *testing.T) {
 	now := time.Date(2026, time.April, 17, 12, 18, 0, 0, time.UTC)
 	fixture := newStoreFixture(t, "authentication-u-1-05", now)
 
@@ -164,7 +164,7 @@ func TestSlideSessionDoesNotRegressPersistedTiming(t *testing.T) {
 	}
 }
 
-func TestRouteRevocationConsequences_Unit(t *testing.T) {
+func TestRouteRevocationConsequences_Integration(t *testing.T) {
 	now := time.Date(2026, time.April, 17, 12, 30, 0, 0, time.UTC)
 
 	for _, tc := range []struct {
@@ -457,7 +457,7 @@ func TestRouteRevocationConsequences_Unit(t *testing.T) {
 	}
 }
 
-func TestUserPatchAndLastAdminGuard_Unit(t *testing.T) {
+func TestUserPatchAndLastAdminGuard_Integration(t *testing.T) {
 	now := time.Date(2026, time.April, 17, 12, 35, 0, 0, time.UTC)
 
 	t.Run("rejects missing base_user_version before store mutation", func(t *testing.T) {

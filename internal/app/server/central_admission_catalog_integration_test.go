@@ -12,7 +12,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	"github.com/JochiRaider/cartulary/internal/app/server/holdjob"
 	"github.com/JochiRaider/cartulary/internal/gen/networkflowroutes"
-	"github.com/JochiRaider/cartulary/internal/modules/auth"
 	evidenceharnesscontrol "github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
 	networkflowharnesscontrol "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/modules/savedviews"
@@ -84,7 +83,6 @@ func TestEveryBoundPublicOperationIsAdmittedCentrally_Integration(t *testing.T) 
 			HarnessJobs:            []jobs.Contribution{holdJobs.Contribution()},
 			HTTP: httpapi.Options{AdditionalRoutes: append(
 				harnessruntime.RegisterRoutes(testClock, networkFlowControls.Contribution(), harnessruntime.ControlContribution{Routes: []httpapi.RouteRegistrar{holdJobs.Routes()}}),
-				auth.RegisterTestRoutes(),
 				evidenceharnesscontrol.NewControls().RegisterTestRoutes(),
 				savedviews.RegisterTestRoutes(),
 			)},
@@ -95,7 +93,6 @@ func TestEveryBoundPublicOperationIsAdmittedCentrally_Integration(t *testing.T) 
 			return httpapi.SupplementaryRoute{Kind: httpapi.SupplementaryTestRoute, Method: method, Path: path}
 		}
 		want := []httpapi.SupplementaryRoute{
-			test(http.MethodGet, "/api/v1/test/auth/touch"),
 			test(http.MethodPost, "/api/v1/test/clock/reset"),
 			test(http.MethodPost, "/api/v1/test/clock/set"),
 			test(http.MethodGet, "/api/v1/test/clock/state"),

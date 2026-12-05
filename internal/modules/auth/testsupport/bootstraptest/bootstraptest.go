@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/JochiRaider/cartulary/internal/modules/auth"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 )
@@ -105,28 +104,22 @@ func RequireBootstrapUserLocalAuthOnly(t testing.TB, dsn string, userID string, 
 	}
 	defer pool.Close()
 
-	user, err := authn.NewStore(pool).GetUserByID(context.Background(), parsedUserID)
+	store := authn.NewStore(pool)
+	user, err := store.GetUserByID(context.Background(), parsedUserID)
 	if err != nil {
 		t.Fatalf("load bootstrap user via authn store: %v", err)
 	}
-
-	resource := auth.BuildSafeUserResource(user)
-	authBindings, ok := resource["auth_bindings"].([]map[string]any)
-	if !ok {
-		t.Fatalf("expected []map[string]any auth_bindings, got %#v", resource["auth_bindings"])
+	if user.Email != wantEmail {
+		t.Fatalf("bootstrap user email = %q, want %q", user.Email, wantEmail)
 	}
-	if len(authBindings) != 1 {
-		t.Fatalf("expected exactly one local auth binding summary, got %#v", authBindings)
+	if user.PasswordHash == "" {
+		t.Fatal("bootstrap user has no local password credential")
 	}
-
-	binding := authBindings[0]
-	if got := binding["provider_type"]; got != "local" {
-		t.Fatalf("unexpected auth binding provider_type: got %v want %q", got, "local")
+	bindings, err := store.ListEnterpriseAuthBindingSummaries(context.Background(), parsedUserID)
+	if err != nil {
+		t.Fatalf("list bootstrap user enterprise auth bindings: %v", err)
 	}
-	if got := binding["provider_key"]; got != "local" {
-		t.Fatalf("unexpected auth binding provider_key: got %v want %q", got, "local")
-	}
-	if got := binding["username"]; got != wantEmail {
-		t.Fatalf("unexpected auth binding username: got %v want %q", got, wantEmail)
+	if len(bindings) != 0 {
+		t.Fatalf("bootstrap user has enterprise auth bindings: %#v", bindings)
 	}
 }

@@ -175,7 +175,7 @@ func TestLoginRequestShape_Unit(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, apiErr := DecodeLoginRequest(strings.NewReader(tc.body))
+			_, apiErr := decodeLoginRequest(strings.NewReader(tc.body))
 			requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_auth_request", tc.wantField)
 		})
 	}
