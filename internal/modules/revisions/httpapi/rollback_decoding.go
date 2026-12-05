@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -40,7 +39,7 @@ func decodeRollbackRequest(reader io.Reader) (revisions.RollbackRequest, *platfo
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
 		return revisions.RollbackRequest{}, invalidRollbackRequest("client_txn_id", "missing_required_field")
 	}
-	reason, ok := normalizeRollbackReason(raw, "reason")
+	reason, ok := normalizeOptionalReason(raw, "reason")
 	if !ok {
 		return revisions.RollbackRequest{}, invalidRollbackRequest("reason", "invalid_value")
 	}
@@ -127,25 +126,6 @@ func decodeRollbackTarget(value json.RawMessage) (revisions.RollbackTarget, *pla
 		}
 	}
 	return target, nil
-}
-
-func normalizeRollbackReason(raw map[string]json.RawMessage, field string) (*string, bool) {
-	value, ok := raw[field]
-	if !ok || string(value) == "null" {
-		return nil, true
-	}
-	var input string
-	if err := json.Unmarshal(value, &input); err != nil {
-		return nil, false
-	}
-	normalized, ok := fieldnorm.NormalizeNote(input)
-	if !ok {
-		return nil, true
-	}
-	if len([]rune(normalized)) > 4096 {
-		return nil, false
-	}
-	return &normalized, true
 }
 
 func invalidRollbackRequest(field string, reasonCode string) *platformhttpapi.APIError {

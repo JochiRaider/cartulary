@@ -99,6 +99,14 @@ func TestAssessmentIncidentBundleAdmission_Unit(t *testing.T) {
 	if err := prepare(t, deleted); err != nil {
 		t.Fatal(err)
 	}
+	// REQ-01-491: format characters are source data, not controls.
+	for _, rationale := range []string{"Reason\u200B", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason"} {
+		row := maps.Clone(base)
+		row["rationale"] = rationale
+		if err := prepare(t, row); err != nil {
+			t.Fatalf("format-character rationale %q: %v", rationale, err)
+		}
+	}
 	if err := prepare(t); err != nil {
 		t.Fatalf("empty member: %v", err)
 	}
@@ -146,7 +154,7 @@ func TestAssessmentIncidentBundleAdmission_Unit(t *testing.T) {
 		{"NFC rationale", "rationale", "Cafe\u0301", "state_confidence_rationale_legal"},
 		{"CR rationale", "rationale", "Reason\r\nmore", "state_confidence_rationale_legal"},
 		{"control rationale", "rationale", "Reason\x00", "state_confidence_rationale_legal"},
-		{"format rationale", "rationale", "Reason\u200b", "state_confidence_rationale_legal"},
+		{"C1 rationale", "rationale", "Reason\u0085more", "state_confidence_rationale_legal"},
 		{"non-UTC time", "assessed_at", "2026-01-01T01:00:00+01:00", "row_shape_exact"},
 		{"nanosecond time", "assessed_at", "2026-01-01T00:00:00.1234567Z", "row_shape_exact"},
 		{"fraction zero time", "assessed_at", "2026-01-01T00:00:00.100Z", "row_shape_exact"},

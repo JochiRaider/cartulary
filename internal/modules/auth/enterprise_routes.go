@@ -584,7 +584,7 @@ func decodeEnterpriseBindingCreateRequest(reader io.Reader) (enterpriseBindingCr
 	if apiErr := requireNonEmptyString(raw, "provider_subject", &request.ProviderSubject); apiErr != nil {
 		return enterpriseBindingCreateRequest{}, apiErr
 	}
-	reason, apiErr := decodeOptionalBindingReason(raw["reason"])
+	reason, apiErr := decodeOptionalReason(raw["reason"])
 	if apiErr != nil {
 		return enterpriseBindingCreateRequest{}, apiErr
 	}
@@ -614,7 +614,7 @@ func decodeEnterpriseBindingRotateRequest(reader io.Reader) (enterpriseBindingRo
 	if apiErr := requireNonEmptyString(raw, "new_provider_subject", &request.NewProviderSubject); apiErr != nil {
 		return enterpriseBindingRotateRequest{}, apiErr
 	}
-	reason, apiErr := decodeOptionalBindingReason(raw["reason"])
+	reason, apiErr := decodeOptionalReason(raw["reason"])
 	if apiErr != nil {
 		return enterpriseBindingRotateRequest{}, apiErr
 	}
@@ -641,7 +641,7 @@ func decodeEnterpriseBindingRetireRequest(reader io.Reader) (enterpriseBindingRe
 	if apiErr := requireNonEmptyString(raw, "client_txn_id", &request.ClientTxnID); apiErr != nil {
 		return enterpriseBindingRetireRequest{}, apiErr
 	}
-	reason, apiErr := decodeOptionalBindingReason(raw["reason"])
+	reason, apiErr := decodeOptionalReason(raw["reason"])
 	if apiErr != nil {
 		return enterpriseBindingRetireRequest{}, apiErr
 	}

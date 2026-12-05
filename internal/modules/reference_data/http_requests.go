@@ -93,13 +93,14 @@ func decodeActionRequest(reader io.Reader, requireReason bool) (ActionRequest, *
 		if err := json.Unmarshal(value, &parsed); err != nil {
 			return ActionRequest{}, invalidReferencePackRequest("reason", "invalid_reason")
 		}
-		if normalized, ok := fieldnorm.NormalizeNote(parsed); ok {
-			if utf8.RuneCountInString(normalized) > 4096 {
-				return ActionRequest{}, invalidReferencePackRequest("reason", "reason_too_long")
-			}
-			reason = &normalized
-		} else if strings.TrimSpace(parsed) != "" {
+		normalized, ok := fieldnorm.NormalizeMultiline(parsed)
+		switch {
+		case !ok:
 			return ActionRequest{}, invalidReferencePackRequest("reason", "invalid_reason")
+		case utf8.RuneCountInString(normalized) > fieldnorm.ReasonNoteMaxScalars:
+			return ActionRequest{}, invalidReferencePackRequest("reason", "reason_too_long")
+		case normalized != "":
+			reason = &normalized
 		}
 	}
 	if requireReason && reason == nil {

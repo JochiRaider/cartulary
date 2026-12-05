@@ -1682,6 +1682,7 @@
         "package": "./internal/modules/auth",
         "tests": [
           "TestAdminListQueriesUseCoreListQueryErrors",
+          "TestOptionalReasonAdmission",
           "TestStrictAuthRequestDecoding"
         ]
       },
@@ -2149,7 +2150,8 @@
         "tests": [
           "TestLoginNormalizationAndPasswordExactness",
           "TestSelectSessionForConcurrencyLimitTieBreaks",
-          "TestSessionTiming"
+          "TestSessionTiming",
+          "TestWritableStringContractsRejectOnlyC0C1Controls"
         ]
       },
       "evidence_class": "unit",

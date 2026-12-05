@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -431,12 +432,22 @@ func decodeActionRequest(reader io.Reader, allowReason bool) (actionRequest, *ht
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
 		return actionRequest{}, invalidImportRequest("client_txn_id", "missing_required_field")
 	}
+	// The optional skip reason is bound to reason_note_v1 (REQ-01-496).
+	// Omission, JSON null and normalized-empty text compare equal for
+	// idempotency (REQ-01-488); a rejected control or an over-long reason
+	// fails the request.
 	if value, ok := raw["reason"]; ok && !bytesEqualJSONNull(value) {
-		var reason string
-		if err := json.Unmarshal(value, &reason); err != nil {
+		var rawReason string
+		if err := json.Unmarshal(value, &rawReason); err != nil {
 			return actionRequest{}, invalidImportRequest("reason", "invalid_value")
 		}
-		request.Reason = &reason
+		reason, valid := fieldnorm.NormalizeReasonNote(rawReason)
+		if !valid {
+			return actionRequest{}, invalidImportRequest("reason", "invalid_value")
+		}
+		if reason != "" {
+			request.Reason = &reason
+		}
 	}
 	normalized := map[string]any{"client_txn_id": request.ClientTxnID}
 	if allowReason {

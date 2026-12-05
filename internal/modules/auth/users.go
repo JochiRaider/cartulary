@@ -411,13 +411,11 @@ func decodeAdminPasswordResetRequest(reader io.Reader) (adminPasswordResetReques
 	if _, err := authn.ValidatePasswordProvision(request.NewPassword); err != nil {
 		return request, invalidMutationPayload("new_password", "invalid_password")
 	}
-	if value, ok := raw["reason"]; ok {
-		var reason string
-		if err := json.Unmarshal(value, &reason); err != nil {
-			return request, invalidMutationPayload("reason", "field_not_nullable")
-		}
-		request.Reason = authn.NormalizeReasonNote(&reason)
+	reason, apiErr := decodeOptionalReason(raw["reason"])
+	if apiErr != nil {
+		return request, apiErr
 	}
+	request.Reason = reason
 	return request, nil
 }
 
@@ -448,13 +446,11 @@ func decodeAdminTOTPResetRequest(reader io.Reader) (adminTOTPResetRequest, *http
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
 		return request, invalidMutationPayload("client_txn_id", "missing_required_field")
 	}
-	if value, ok := raw["reason"]; ok {
-		var reason string
-		if err := json.Unmarshal(value, &reason); err != nil {
-			return request, invalidMutationPayload("reason", "field_not_nullable")
-		}
-		request.Reason = authn.NormalizeReasonNote(&reason)
+	reason, apiErr := decodeOptionalReason(raw["reason"])
+	if apiErr != nil {
+		return request, apiErr
 	}
+	request.Reason = reason
 	return request, nil
 }
 
@@ -479,13 +475,11 @@ func decodeAdminRevokeAllRequest(reader io.Reader) (adminRevokeAllRequest, *http
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
 		return request, invalidMutationPayload("client_txn_id", "missing_required_field")
 	}
-	if value, ok := raw["reason"]; ok {
-		var reason string
-		if err := json.Unmarshal(value, &reason); err != nil {
-			return request, invalidMutationPayload("reason", "field_not_nullable")
-		}
-		request.Reason = authn.NormalizeReasonNote(&reason)
+	reason, apiErr := decodeOptionalReason(raw["reason"])
+	if apiErr != nil {
+		return request, apiErr
 	}
+	request.Reason = reason
 	return request, nil
 }
 

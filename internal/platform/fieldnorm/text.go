@@ -3,6 +3,7 @@ package fieldnorm
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
@@ -40,13 +41,18 @@ func NormalizeAliasText(raw string) (string, bool) {
 	return normalized, true
 }
 
+// NormalizeLine applies the shared single-line rules of display_name_line_v1
+// and the contracts that reuse them (REQ-01-489..REQ-01-493): NFC, trimmed
+// Unicode whitespace, interior whitespace preserved, and every C0/C1 control
+// rejected. Unicode format characters such as ZWNJ and ZWJ remain source data.
+// Callers enforce their contract's length bound.
 func NormalizeLine(raw string) (string, bool) {
 	normalized := norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
 	if normalized == "" {
 		return "", false
 	}
 	for _, r := range normalized {
-		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+		if unicode.Is(unicode.Cc, r) {
 			return "", false
 		}
 	}
@@ -79,20 +85,45 @@ func countRunes(value string) int {
 	return count
 }
 
-func NormalizeNote(raw string) (string, bool) {
-	normalized := norm.NFC.String(raw)
-	normalized = strings.ReplaceAll(normalized, "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
-	normalized = strings.TrimFunc(normalized, unicode.IsSpace)
-	if normalized == "" {
-		return "", false
-	}
-	for _, r := range normalized {
-		switch {
-		case r == '\n' || r == '\t':
-		case unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r):
+// ReasonNoteMaxScalars is the reason_note_v1 length bound (REQ-01-496).
+const ReasonNoteMaxScalars = 4096
+
+// NormalizeMultiline applies the rules multiline_body_v1 and reason_note_v1
+// share (REQ-01-491, REQ-01-496). CRLF and bare CR become LF; every C0/C1
+// control other than LF and TAB is then rejected before trimming, so trimming
+// cannot hide a boundary control; the text is NFC-normalized and trimmed of
+// Unicode whitespace. Unicode format characters such as ZWNJ and ZWJ remain
+// source data. The result may be empty; callers own requiredness and their
+// contract's length bound.
+func NormalizeMultiline(raw string) (string, bool) {
+	text := strings.ReplaceAll(strings.ReplaceAll(raw, "\r\n", "\n"), "\r", "\n")
+	for _, r := range text {
+		if r != '\n' && r != '\t' && unicode.Is(unicode.Cc, r) {
 			return "", false
 		}
+	}
+	return strings.TrimFunc(norm.NFC.String(text), unicode.IsSpace), true
+}
+
+// NormalizeNote applies NormalizeMultiline to a required multiline_body_v1
+// value: normalized-empty text is rejected. Callers enforce the length bound.
+func NormalizeNote(raw string) (string, bool) {
+	normalized, ok := NormalizeMultiline(raw)
+	if !ok || normalized == "" {
+		return "", false
+	}
+	return normalized, true
+}
+
+// NormalizeReasonNote applies reason_note_v1 (REQ-01-496): NormalizeMultiline
+// and at most ReasonNoteMaxScalars. Normalized-empty text is returned as
+// valid; the binding decides between clear-to-null and rejection
+// (REQ-01-488). A rejected control or an over-long reason returns false, and
+// callers must reject the request rather than drop the reason.
+func NormalizeReasonNote(raw string) (string, bool) {
+	normalized, ok := NormalizeMultiline(raw)
+	if !ok || utf8.RuneCountInString(normalized) > ReasonNoteMaxScalars {
+		return "", false
 	}
 	return normalized, true
 }

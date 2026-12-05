@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -326,6 +328,49 @@ func TestStrictAuthRequestDecoding(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			apiErr := tc.decode(strings.NewReader(tc.body))
 			requireAPIErrorReason(t, apiErr, http.StatusBadRequest, tc.wantCode, tc.wantReason)
+		})
+	}
+}
+
+// REQ-01-488 and REQ-01-496: an optional reason that normalizes to empty is
+// absent, while a reason holding a rejected control (also at a trimmed
+// boundary) or exceeding 4096 scalars fails the request instead of being
+// dropped.
+func TestOptionalReasonAdmission(t *testing.T) {
+	decoders := map[string]func(reason string) (*string, *httpapi.APIError){
+		"auth binding": func(reason string) (*string, *httpapi.APIError) {
+			value, _ := json.Marshal(reason)
+			return decodeOptionalReason(value)
+		},
+		"password reset": func(reason string) (*string, *httpapi.APIError) {
+			body, _ := json.Marshal(map[string]any{"base_user_version": 1, "client_txn_id": "txn-reset", "new_password": "Replacement passphrase 1", "reason": reason})
+			request, apiErr := decodeAdminPasswordResetRequest(bytes.NewReader(body))
+			return request.Reason, apiErr
+		},
+		"totp reset": func(reason string) (*string, *httpapi.APIError) {
+			body, _ := json.Marshal(map[string]any{"base_user_version": 1, "client_txn_id": "txn-totp", "reason": reason})
+			request, apiErr := decodeAdminTOTPResetRequest(bytes.NewReader(body))
+			return request.Reason, apiErr
+		},
+		"revoke all": func(reason string) (*string, *httpapi.APIError) {
+			body, _ := json.Marshal(map[string]any{"client_txn_id": "txn-revoke", "reason": reason})
+			request, apiErr := decodeAdminRevokeAllRequest(bytes.NewReader(body))
+			return request.Reason, apiErr
+		},
+	}
+	for name, decode := range decoders {
+		t.Run(name, func(t *testing.T) {
+			reason, apiErr := decode(" \u2003Cafe\u0301\r\nZoe\u200Cy\tline\u2003 ")
+			if apiErr != nil || reason == nil || *reason != "Café\nZoe\u200Cy\tline" {
+				t.Fatalf("valid reason: reason=%v err=%v", reason, apiErr)
+			}
+			if reason, apiErr := decode(" \r\n\t "); apiErr != nil || reason != nil {
+				t.Fatalf("blank reason must be absent: reason=%v err=%v", reason, apiErr)
+			}
+			for _, invalid := range []string{"Ana\u0007Lyst", "Ana\u0085Lyst", "\u000BReason", "Reason\u0085", strings.Repeat("a", 4097)} {
+				_, apiErr := decode(invalid)
+				requireAPIErrorReason(t, apiErr, http.StatusBadRequest, "invalid_mutation_payload", "invalid_value")
+			}
 		})
 	}
 }

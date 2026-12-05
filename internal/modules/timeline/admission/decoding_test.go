@@ -3,12 +3,58 @@ package admission
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 )
+
+// REQ-01-084, REQ-01-086, REQ-01-488 and REQ-01-496: the optional review
+// reason treats normalized-empty text as absent, the required supersede
+// reason rejects it, and both reject a reason holding a C0/C1 control (also
+// at a trimmed boundary) or exceeding 4096 scalars.
+func TestReviewAndSupersedeReasonsFollowReasonNoteV1_Unit(t *testing.T) {
+	review := func(reason string) (*string, map[string]any) {
+		body, _ := json.Marshal(map[string]any{"base_row_version": 1, "client_txn_id": "txn-review", "reason": reason})
+		request, apiErr := DecodeTimelineActionRequest(bytes.NewReader(body))
+		if apiErr != nil {
+			return nil, apiErr.Details
+		}
+		return request.Reason, nil
+	}
+	supersede := func(reason string) (string, map[string]any) {
+		body, _ := json.Marshal(map[string]any{"base_row_version": 1, "client_txn_id": "txn-supersede", "reason": reason})
+		request, apiErr := DecodeTimelineSupersedeRequest(bytes.NewReader(body))
+		if apiErr != nil {
+			return "", apiErr.Details
+		}
+		return request.Reason, nil
+	}
+	const raw, want = " \u2003Cafe\u0301\r\nZoe\u200Cy\tline\u2003 ", "Café\nZoe\u200Cy\tline"
+	if reason, details := review(raw); details != nil || reason == nil || *reason != want {
+		t.Fatalf("valid review reason: reason=%v details=%v", reason, details)
+	}
+	if reason, details := supersede(raw); details != nil || reason != want {
+		t.Fatalf("valid supersede reason: reason=%q details=%v", reason, details)
+	}
+	if reason, details := review(" \r\n\t "); details != nil || reason != nil {
+		t.Fatalf("blank optional review reason must be absent: reason=%v details=%v", reason, details)
+	}
+	invalidReason := map[string]any{"field": "reason", "reason_code": "invalid_value"}
+	if _, details := supersede(" \r\n\t "); !reflect.DeepEqual(details, invalidReason) {
+		t.Fatalf("blank required supersede reason: details=%v", details)
+	}
+	for _, invalid := range []string{"Ana\u0007Lyst", "Ana\u0085Lyst", "\u000BReason", "Reason\u0085", strings.Repeat("a", 4097)} {
+		if _, details := review(invalid); !reflect.DeepEqual(details, invalidReason) {
+			t.Fatalf("invalid review reason %q: details=%v", invalid, details)
+		}
+		if _, details := supersede(invalid); !reflect.DeepEqual(details, invalidReason) {
+			t.Fatalf("invalid supersede reason %q: details=%v", invalid, details)
+		}
+	}
+}
 
 func TestPatchPayloadValidation_Unit(t *testing.T) {
 	t.Run("format characters survive tag patch and bulk admission", func(t *testing.T) {

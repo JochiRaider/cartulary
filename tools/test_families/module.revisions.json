@@ -2474,7 +2474,8 @@
       "selector": {
         "package": "./internal/modules/revisions/httpapi",
         "tests": [
-          "TestHistoryKeyset_Unit"
+          "TestHistoryKeyset_Unit",
+          "TestOptionalReasonFollowsReasonNoteV1_Unit"
         ]
       },
       "evidence_class": "unit",

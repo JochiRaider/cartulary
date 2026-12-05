@@ -352,7 +352,10 @@
       "selector": {
         "package": "./internal/platform/fieldnorm",
         "tests": [
-          "TestNormalizeAliasTextV1"
+          "TestNormalizeAliasTextV1",
+          "TestNormalizeLineRejectsOnlyC0C1Controls",
+          "TestNormalizeNoteRejectsOnlyC0C1Controls",
+          "TestNormalizeReasonNoteV1"
         ]
       },
       "evidence_class": "unit",

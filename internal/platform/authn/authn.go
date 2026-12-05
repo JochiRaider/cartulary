@@ -38,7 +38,6 @@ const (
 	maxPasswordScalars         = 1024
 	maxEmailScalars            = 320
 	displayNameMaxScalars      = 256
-	reasonNoteMaxScalars       = 4096
 )
 
 var base32NoPadding = base32.StdEncoding.WithPadding(base32.NoPadding)
@@ -113,13 +112,16 @@ func ValidatePasswordProvision(value string) (string, error) {
 	return value, nil
 }
 
+// NormalizeEmailAddress implements email_address_v1 (REQ-01-497). It rejects
+// C0/C1 controls and interior Unicode whitespace; Unicode format characters
+// remain source data.
 func NormalizeEmailAddress(raw string) (string, string, bool) {
 	normalized := norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
 	if normalized == "" || utf8.RuneCountInString(normalized) > maxEmailScalars {
 		return "", "", false
 	}
 	for _, r := range normalized {
-		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+		if unicode.Is(unicode.Cc, r) {
 			return "", "", false
 		}
 		if unicode.IsSpace(r) {
@@ -133,38 +135,19 @@ func NormalizeEmailAddress(raw string) (string, string, bool) {
 	return normalized, strings.ToLower(normalized), true
 }
 
+// NormalizeDisplayNameLine implements display_name_line_v1 (REQ-01-489). It
+// rejects C0/C1 controls; Unicode format characters remain source data.
 func NormalizeDisplayNameLine(raw string) (string, bool) {
 	normalized := norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
 	if normalized == "" || utf8.RuneCountInString(normalized) > displayNameMaxScalars {
 		return "", false
 	}
 	for _, r := range normalized {
-		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+		if unicode.Is(unicode.Cc, r) {
 			return "", false
 		}
 	}
 	return normalized, true
-}
-
-func NormalizeReasonNote(raw *string) *string {
-	if raw == nil {
-		return nil
-	}
-	normalized := norm.NFC.String(*raw)
-	normalized = strings.ReplaceAll(normalized, "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
-	normalized = strings.TrimFunc(normalized, unicode.IsSpace)
-	if normalized == "" || utf8.RuneCountInString(normalized) > reasonNoteMaxScalars {
-		return nil
-	}
-	for _, r := range normalized {
-		switch {
-		case r == '\n' || r == '\t':
-		case unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r):
-			return nil
-		}
-	}
-	return &normalized
 }
 
 func NewSessionTiming(now time.Time) SessionTiming {

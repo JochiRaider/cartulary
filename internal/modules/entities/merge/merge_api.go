@@ -10,7 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
-	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 const mergeRouteKey = "entities.records.merge"
@@ -118,7 +118,13 @@ func DecodeMergeRequest(reader io.Reader) (MergeRequest, *mutationadmission.Fail
 			if err := json.Unmarshal(value, &rawReason); err != nil {
 				return MergeRequest{}, invalidMutationPayload("reason", "invalid_value")
 			}
-			request.Reason = authn.NormalizeReasonNote(&rawReason)
+			reason, ok := fieldnorm.NormalizeReasonNote(rawReason)
+			if !ok {
+				return MergeRequest{}, invalidMutationPayload("reason", "invalid_value")
+			}
+			if reason != "" {
+				request.Reason = &reason
+			}
 		}
 	}
 

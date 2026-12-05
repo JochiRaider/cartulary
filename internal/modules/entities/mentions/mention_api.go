@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
-	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 const mentionActionRouteKey = "entities.entity_mentions.resolve"
@@ -109,7 +109,13 @@ func DecodeMentionActionRequest(reader io.Reader) (MentionActionRequest, *mutati
 			if err := json.Unmarshal(value, &rawReason); err != nil {
 				return MentionActionRequest{}, invalidMutationPayload("reason", "invalid_value")
 			}
-			request.Reason = authn.NormalizeReasonNote(&rawReason)
+			reason, ok := fieldnorm.NormalizeReasonNote(rawReason)
+			if !ok {
+				return MentionActionRequest{}, invalidMutationPayload("reason", "invalid_value")
+			}
+			if reason != "" {
+				request.Reason = &reason
+			}
 		}
 	}
 	return request, nil

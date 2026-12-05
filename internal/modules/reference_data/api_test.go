@@ -108,6 +108,9 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 		}{
 			{"  " + strings.Repeat("e\u0301", 4096) + "  ", ""},
 			{strings.Repeat("😀", 4096), ""}, {strings.Repeat("😀", 4097), "reason_too_long"}, {"a\x00b", "invalid_reason"},
+			// REQ-01-496: format characters are source data; controls are
+			// rejected before trimming, so boundary controls cannot be hidden.
+			{"Zoe\u200Cy \U0001F469\u200D\U0001F4BB", ""}, {"\u000Breason", "invalid_reason"}, {"reason\u0085", "invalid_reason"}, {" \u000C ", "invalid_reason"},
 		} {
 			body, _ := json.Marshal(map[string]any{"client_txn_id": "a", "reason": tc.reason})
 			_, err := decodeActionRequest(bytes.NewReader(body), false)

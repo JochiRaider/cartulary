@@ -3,6 +3,7 @@ package imports
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -14,6 +15,47 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
 )
+
+// TestUnitSkipReasonFollowsReasonNoteV1 covers the optional skip reason
+// (REQ-01-488, REQ-01-496): it is normalized, normalized-empty text compares
+// equal to omission for idempotency, and a reason holding a C0/C1 control
+// (also at a trimmed boundary) or exceeding 4096 scalars fails the request.
+func TestUnitSkipReasonFollowsReasonNoteV1(t *testing.T) {
+	t.Parallel()
+	decode := func(t *testing.T, body map[string]any) (actionRequest, *httpapi.APIError) {
+		t.Helper()
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decodeActionRequest(bytes.NewReader(raw), true)
+	}
+	omitted, apiErr := decode(t, map[string]any{"client_txn_id": "txn-skip"})
+	if apiErr != nil || omitted.Reason != nil {
+		t.Fatalf("omitted reason: request=%+v err=%v", omitted, apiErr)
+	}
+	for _, blank := range []any{nil, "", " \r\n\t "} {
+		request, apiErr := decode(t, map[string]any{"client_txn_id": "txn-skip", "reason": blank})
+		if apiErr != nil || request.Reason != nil || !bytes.Equal(request.Normalized, omitted.Normalized) {
+			t.Fatalf("blank reason %q must compare equal to omission: request=%+v err=%v", blank, request, apiErr)
+		}
+	}
+	request, apiErr := decode(t, map[string]any{"client_txn_id": "txn-skip", "reason": " \u2003Cafe\u0301\r\nZoe\u200Cy\tline\u2003 "})
+	const want = "Café\nZoe\u200Cy\tline"
+	if apiErr != nil || request.Reason == nil || *request.Reason != want {
+		t.Fatalf("valid reason: request=%+v err=%v", request, apiErr)
+	}
+	wantNormalized, _ := json.Marshal(map[string]any{"client_txn_id": "txn-skip", "reason": want})
+	if !bytes.Equal(request.Normalized, wantNormalized) {
+		t.Fatalf("idempotency input = %s, want %s", request.Normalized, wantNormalized)
+	}
+	for _, invalid := range []string{"Ana\u0007Lyst", "Ana\u0085Lyst", "\u000BReason", "Reason\u0085", " \u000C ", strings.Repeat("a", 4097)} {
+		_, apiErr := decode(t, map[string]any{"client_txn_id": "txn-skip", "reason": invalid})
+		if apiErr == nil || apiErr.Code != "invalid_import_request" || apiErr.Details["field"] != "reason" || apiErr.Details["reason_code"] != "invalid_value" {
+			t.Fatalf("invalid reason %q: err=%#v", invalid, apiErr)
+		}
+	}
+}
 
 // TestImportSessionMemberRouteContract requires one handler for each of the 15
 // generated Imports operations, each bound for central admission (Core 01

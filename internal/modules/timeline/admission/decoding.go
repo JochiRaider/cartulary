@@ -277,7 +277,7 @@ func DecodeTimelineActionRequest(reader io.Reader) (timeline.ActionRequest, *htt
 	}
 
 	var ok bool
-	if request.Reason, ok = normalizeNullableNoteField(raw, "reason"); !ok {
+	if request.Reason, ok = normalizeOptionalReasonField(raw, "reason"); !ok {
 		return timeline.ActionRequest{}, invalidMutationPayload("reason", "invalid_value")
 	}
 	return request, nil
@@ -317,8 +317,8 @@ func DecodeTimelineSupersedeRequest(reader io.Reader) (timeline.SupersedeRequest
 	if !ok {
 		return timeline.SupersedeRequest{}, invalidMutationPayload("reason", "missing_required_field")
 	}
-	reason, ok := normalizeNoteValue(value)
-	if !ok {
+	reason, ok := normalizeReasonValue(value)
+	if !ok || reason == "" {
 		return timeline.SupersedeRequest{}, invalidMutationPayload("reason", "invalid_value")
 	}
 	request.Reason = reason
@@ -795,33 +795,29 @@ func normalizeNullableTimelineVisibleTextValue(value json.RawMessage) (*string, 
 	return &rawValue, true
 }
 
-func normalizeNullableNoteField(raw map[string]json.RawMessage, field string) (*string, bool) {
+// normalizeOptionalReasonField admits an optional reason_note_v1 member.
+// Omission, JSON null and normalized-empty text are absent (REQ-01-488).
+func normalizeOptionalReasonField(raw map[string]json.RawMessage, field string) (*string, bool) {
 	value, ok := raw[field]
-	if !ok {
+	if !ok || string(value) == "null" {
 		return nil, true
 	}
-	return normalizeNullableNoteValuePointer(value)
-}
-
-func normalizeNullableNoteValuePointer(value json.RawMessage) (*string, bool) {
-	if string(value) == "null" {
-		return nil, true
-	}
-	note, ok := normalizeNoteValue(value)
+	reason, ok := normalizeReasonValue(value)
 	if !ok {
 		return nil, false
 	}
-	return &note, true
+	if reason == "" {
+		return nil, true
+	}
+	return &reason, true
 }
 
-func normalizeNoteValue(value json.RawMessage) (string, bool) {
+// normalizeReasonValue applies reason_note_v1 to a JSON string. The result
+// may be empty; a required binding rejects that itself.
+func normalizeReasonValue(value json.RawMessage) (string, bool) {
 	var rawValue string
 	if err := json.Unmarshal(value, &rawValue); err != nil {
 		return "", false
 	}
-	return normalizeNote(rawValue)
-}
-
-func normalizeNote(raw string) (string, bool) {
-	return fieldnorm.NormalizeNote(raw)
+	return fieldnorm.NormalizeReasonNote(rawValue)
 }

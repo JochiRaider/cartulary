@@ -63,7 +63,13 @@ func TestIncidentMetadataNormalizationAndFieldIntent_Unit(t *testing.T) {
 				}
 				return
 			}
-			request, err := admit(field, " \u0085\u2003 ")
+			blank := " \u0085\u2003 "
+			if field == "description" {
+				// multiline_body_v1 rejects controls before trimming, so only
+				// whitespace outside the rejected controls clears.
+				blank = " \r\n\t\u2003 "
+			}
+			request, err := admit(field, blank)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -100,6 +106,24 @@ func TestIncidentMetadataNormalizationAndFieldIntent_Unit(t *testing.T) {
 					if _, err := admit(field, value); err == nil {
 						t.Fatal("single-line interior control accepted")
 					}
+				}
+			}
+			if field == "description" {
+				// REQ-01-491: a control at a trimmed boundary is rejected, not
+				// trimmed away; Unicode format characters remain source data.
+				for _, value := range []string{" \u0085\u2003 ", "\u000Bbody", "body\u0085", " \u000C "} {
+					if _, err := admit(field, value); err == nil || err.ReasonCode() != "invalid_value" {
+						t.Fatalf("boundary control %q: err=%v", value, err)
+					}
+				}
+				formatted := "Zoe\u200Cy \U0001F469\u200D\U0001F4BB"
+				request, err = admit(field, formatted)
+				if err != nil {
+					t.Fatal(err)
+				}
+				next, _ = applyIncidentPatch(current, request, actor, time.Unix(2, 0))
+				if values(next)[field] == nil || *values(next)[field] != formatted {
+					t.Fatalf("format characters changed: %#v", values(next)[field])
 				}
 			}
 		})

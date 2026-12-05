@@ -58,6 +58,9 @@ func decodeObject(reader io.Reader) (map[string]json.RawMessage, *platformhttpap
 	return raw, nil
 }
 
+// normalizeOptionalReason admits an optional reason_note_v1 member for the
+// delete, restore and rollback routes. Omission, JSON null and normalized-empty
+// text are absent (REQ-01-488); false means the request must be rejected.
 func normalizeOptionalReason(raw map[string]json.RawMessage, field string) (*string, bool) {
 	value, ok := raw[field]
 	if !ok || string(value) == "null" {
@@ -67,12 +70,12 @@ func normalizeOptionalReason(raw map[string]json.RawMessage, field string) (*str
 	if err := json.Unmarshal(value, &input); err != nil {
 		return nil, false
 	}
-	normalized, ok := fieldnorm.NormalizeNote(input)
+	normalized, ok := fieldnorm.NormalizeReasonNote(input)
 	if !ok {
-		return nil, true
-	}
-	if len([]rune(normalized)) > 4096 {
 		return nil, false
+	}
+	if normalized == "" {
+		return nil, true
 	}
 	return &normalized, true
 }

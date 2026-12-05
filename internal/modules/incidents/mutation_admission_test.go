@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 func TestOpaqueMutationAdmissionZeroValuesFailBeforeDependencies_Unit(t *testing.T) {
@@ -126,6 +127,14 @@ func TestMutationAdmissionNormalizesAtTheOwnerBoundary_Unit(t *testing.T) {
 		create.currentPhase == nil || *create.currentPhase != "triage" ||
 		create.primaryExternalCaseRef == nil || *create.primaryExternalCaseRef != "CASE-42" {
 		t.Fatalf("unexpected normalized incident create admission: %#v", create)
+	}
+	// REQ-01-491: description controls are rejected before trimming.
+	for _, description := range []string{"\u000BFirst line", "First line\u0085", " \u000C "} {
+		body, _ := json.Marshal(map[string]any{"client_txn_id": "txn-description", "incident_key": "KEY", "title": "Title", "description": description})
+		_, admissionErr := AdmitIncidentCreateJSON(strings.NewReader(string(body)))
+		if field, _ := admissionErr.Field(); admissionErr == nil || field != "description" || admissionErr.ReasonCode() != "invalid_value" {
+			t.Fatalf("description %q: field=%q err=%v", description, field, admissionErr)
+		}
 	}
 
 	patch := mustIncidentPatchAdmission(t, `{
@@ -250,10 +259,23 @@ func testBoundedUnicodeContracts(t *testing.T) {
 	if got != want || code != "" {
 		t.Fatalf("reason profile=%q code=%s", got, code)
 	}
-	for _, limit := range []int{reasonNoteMaxRunes - 1, reasonNoteMaxRunes, reasonNoteMaxRunes + 1} {
+	for _, limit := range []int{fieldnorm.ReasonNoteMaxScalars - 1, fieldnorm.ReasonNoteMaxScalars, fieldnorm.ReasonNoteMaxScalars + 1} {
 		_, code := normalizeLifecycleReason(strings.Repeat("😀", limit))
-		if (code == "") != (limit <= reasonNoteMaxRunes) {
+		if (code == "") != (limit <= fieldnorm.ReasonNoteMaxScalars) {
 			t.Fatalf("reason bound %d code=%s", limit, code)
+		}
+	}
+	// REQ-01-496: controls are rejected before trimming, so a boundary
+	// control cannot be hidden; whitespace alone is empty after normalization.
+	for raw, wantCode := range map[string]string{
+		"\u000Breason": "control_character_not_allowed",
+		"reason\u0085": "control_character_not_allowed",
+		" \u000C ":     "control_character_not_allowed",
+		"a\x7fb":       "control_character_not_allowed",
+		" \r\n\t ":     "reason_empty_after_normalization",
+	} {
+		if _, code := normalizeLifecycleReason(raw); code != wantCode {
+			t.Fatalf("reason %q code=%s, want %s", raw, code, wantCode)
 		}
 	}
 }

@@ -154,6 +154,7 @@ func TestIncidentSourcePrepareRejectsEveryDocumentAndScalarDefect_Unit(t *testin
 		{name: "non NFC title", payload: mutateIncidentSourcePayload(t, func(row map[string]any) { row["title"] = "e\u0301" }), invariant: "incident.identity_key_lifecycle"},
 		{name: "title control", payload: mutateIncidentSourcePayload(t, func(row map[string]any) { row["title"] = "line\nbreak" }), invariant: "incident.identity_key_lifecycle"},
 		{name: "empty description", payload: mutateIncidentSourcePayload(t, func(row map[string]any) { row["description"] = "" }), invariant: "incident.identity_key_lifecycle"},
+		{name: "description boundary control", payload: mutateIncidentSourcePayload(t, func(row map[string]any) { row["description"] = "text\u0085" }), invariant: "incident.identity_key_lifecycle"},
 		{name: "description carriage return", payload: mutateIncidentSourcePayload(t, func(row map[string]any) { row["description"] = "line\rbreak" }), invariant: "incident.identity_key_lifecycle"},
 		{name: "empty metadata", payload: mutateIncidentSourcePayload(t, func(row map[string]any) { row["severity"] = "" }), invariant: "incident.identity_key_lifecycle"},
 		{name: "unknown TLP", payload: mutateIncidentSourcePayload(t, func(row map[string]any) { row["tlp"] = "TLP:BLUE" }), invariant: "incident.identity_key_lifecycle"},

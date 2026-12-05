@@ -15,6 +15,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
@@ -26,7 +27,6 @@ const (
 	singleLineTitleMaxRunes  = 512
 	incidentMetadataMaxRunes = 128
 	multilineBodyMaxRunes    = 16384
-	reasonNoteMaxRunes       = 4096
 )
 
 var (
@@ -596,22 +596,17 @@ func normalizeSingleLine(raw string, constraint singleLineConstraint) (string, b
 	return normalized, true
 }
 
+// normalizeNote applies multiline_body_v1 (REQ-01-491) through the shared
+// normalizer, so a control at a trimmed boundary is rejected rather than
+// trimmed away, and bounds the normalized text at maxRunes scalars when
+// maxRunes is positive. Normalized-empty text is valid; callers own
+// requiredness.
 func normalizeNote(raw string, maxRunes int) (string, bool) {
 	if !utf8.ValidString(raw) {
 		return "", false
 	}
-	normalized := norm.NFC.String(raw)
-	normalized = strings.ReplaceAll(normalized, "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
-	normalized = strings.TrimFunc(normalized, unicode.IsSpace)
-	for _, r := range normalized {
-		switch {
-		case r == '\n' || r == '\t':
-		case unicode.Is(unicode.Cc, r):
-			return "", false
-		}
-	}
-	if maxRunes > 0 && len([]rune(normalized)) > maxRunes {
+	normalized, ok := fieldnorm.NormalizeMultiline(raw)
+	if !ok || (maxRunes > 0 && utf8.RuneCountInString(normalized) > maxRunes) {
 		return "", false
 	}
 	return normalized, true
@@ -626,15 +621,17 @@ func normalizeTLPValue(value json.RawMessage) (string, bool) {
 	return raw, ok
 }
 
+// normalizeLifecycleReason admits the required lifecycle reason under
+// reason_note_v1 (REQ-01-496), reporting which rule failed. Controls are
+// checked before trimming, so a boundary control cannot be hidden.
 func normalizeLifecycleReason(raw string) (string, string) {
-	normalized, ok := normalizeNote(raw, 0)
-	if !ok {
+	normalized, ok := fieldnorm.NormalizeMultiline(raw)
+	switch {
+	case !ok:
 		return "", "control_character_not_allowed"
-	}
-	if normalized == "" {
+	case normalized == "":
 		return "", "reason_empty_after_normalization"
-	}
-	if utf8.RuneCountInString(normalized) > reasonNoteMaxRunes {
+	case utf8.RuneCountInString(normalized) > fieldnorm.ReasonNoteMaxScalars:
 		return "", "reason_too_long"
 	}
 	return normalized, ""

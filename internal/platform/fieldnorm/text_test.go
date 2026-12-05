@@ -28,6 +28,86 @@ func TestNormalizeAliasTextV1(t *testing.T) {
 	}
 }
 
+// REQ-01-489..REQ-01-493: the shared single-line rules reject only C0/C1
+// controls; Unicode format characters such as ZWNJ and ZWJ remain source data.
+func TestNormalizeLineRejectsOnlyC0C1Controls(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw, want string
+		ok              bool
+	}{
+		{"ZWNJ with NFC, trim and interior whitespace", " \u2003Cafe\u0301  Zoe\u200Cy\u2003 ", "Café  Zoe\u200Cy", true},
+		{"emoji ZWJ sequence", "Analyst \U0001F469\u200D\U0001F4BB", "Analyst \U0001F469\u200D\U0001F4BB", true},
+		{"C1 NEL", "Ana\u0085Lyst", "", false},
+		{"C0 BEL", "Ana\u0007Lyst", "", false},
+		{"interior LF", "Ana\nLyst", "", false},
+		{"DEL", "Ana\u007FLyst", "", false},
+		{"whitespace only", " \u2003 ", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := NormalizeLine(tc.raw)
+			if ok != tc.ok || got != tc.want {
+				t.Fatalf("NormalizeLine(%q) = %q, %v; want %q, %v", tc.raw, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
+// REQ-01-491: multiline_body_v1 rejects C0/C1 controls other than LF and TAB;
+// Unicode format characters such as ZWNJ and ZWJ remain source data.
+func TestNormalizeNoteRejectsOnlyC0C1Controls(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw, want string
+		ok              bool
+	}{
+		{"ZWNJ with NFC, line endings and trim", " \u2003Cafe\u0301\r\nZoe\u200Cy\tline\rend\u2003 ", "Café\nZoe\u200Cy\tline\nend", true},
+		{"emoji ZWJ sequence", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", true},
+		{"C1 NEL", "Ana\u0085Lyst", "", false},
+		{"C0 BEL", "Ana\u0007Lyst", "", false},
+		{"DEL", "Ana\u007FLyst", "", false},
+		{"leading VT is rejected, not trimmed", "\u000BReason", "", false},
+		{"trailing NEL is rejected, not trimmed", "Reason\u0085", "", false},
+		{"whitespace only", " \r\n\t\u2003 ", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := NormalizeNote(tc.raw)
+			if ok != tc.ok || got != tc.want {
+				t.Fatalf("NormalizeNote(%q) = %q, %v; want %q, %v", tc.raw, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
+// REQ-01-496: reason_note_v1 rejects C0/C1 controls other than LF and TAB
+// before trimming, bounds the normalized text at 4096 scalars, and returns
+// normalized-empty text as valid so the binding can clear or reject it.
+func TestNormalizeReasonNoteV1(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw, want string
+		ok              bool
+	}{
+		{"ZWNJ with NFC, line endings and trim", " \u2003Cafe\u0301\r\nZoe\u200Cy\tline\rend\u2003 ", "Café\nZoe\u200Cy\tline\nend", true},
+		{"emoji ZWJ sequence", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", true},
+		{"empty", "", "", true},
+		{"whitespace only", " \r\n\t\u2003 ", "", true},
+		{"format characters count as scalars", strings.Repeat("a\u200D", 2048), strings.Repeat("a\u200D", 2048), true},
+		{"bound applies after trimming", "  " + strings.Repeat("\U0001F600", 4096) + "\r\n", strings.Repeat("\U0001F600", 4096), true},
+		{"over the scalar bound", strings.Repeat("a\u200D", 2048) + "a", "", false},
+		{"C1 NEL", "Ana\u0085Lyst", "", false},
+		{"C0 BEL", "Ana\u0007Lyst", "", false},
+		{"DEL", "Ana\u007FLyst", "", false},
+		{"leading VT is rejected, not trimmed", "\u000BReason", "", false},
+		{"trailing NEL is rejected, not trimmed", "Reason\u0085", "", false},
+		{"whitespace control only", " \u000C ", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := NormalizeReasonNote(tc.raw)
+			if ok != tc.ok || got != tc.want {
+				t.Fatalf("NormalizeReasonNote(%q) = %q, %v; want %q, %v", tc.raw, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
 // REQ-01-488 / REQ-01-067: the label sort key is NFC then locale-independent
 // case folding, and for tags it equals the stored normalized_tag_name.
 func TestTextSortKeyFoldsNFCAndMatchesTagNormalization(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -60,13 +60,23 @@ func requireNonEmptyString(raw map[string]json.RawMessage, field string, target 
 	return nil
 }
 
-func decodeOptionalBindingReason(value json.RawMessage) (*string, *httpapi.APIError) {
+// decodeOptionalReason admits an optional reason_note_v1 member. Omission,
+// JSON null and normalized-empty text are all absent (REQ-01-488); a reason
+// holding a rejected control or exceeding the bound fails the request.
+func decodeOptionalReason(value json.RawMessage) (*string, *httpapi.APIError) {
 	if len(value) == 0 || string(value) == "null" {
 		return nil, nil
 	}
-	var reason string
-	if err := json.Unmarshal(value, &reason); err != nil {
+	var raw string
+	if err := json.Unmarshal(value, &raw); err != nil {
 		return nil, invalidMutationPayload("reason", "field_not_nullable")
 	}
-	return authn.NormalizeReasonNote(&reason), nil
+	reason, ok := fieldnorm.NormalizeReasonNote(raw)
+	if !ok {
+		return nil, invalidMutationPayload("reason", "invalid_value")
+	}
+	if reason == "" {
+		return nil, nil
+	}
+	return &reason, nil
 }

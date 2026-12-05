@@ -695,6 +695,10 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 			{name: "C0 control", reason: "a\x00b", invalid: true},
 			{name: "DEL control", reason: "a\x7fb", invalid: true},
 			{name: "C1 control", reason: "a\u0085b", invalid: true},
+			// REQ-01-496: controls are rejected before trimming.
+			{name: "leading VT", reason: "\u000Breason", invalid: true},
+			{name: "trailing NEL", reason: "reason\u0085", invalid: true},
+			{name: "whitespace control only", reason: " \u000C ", invalid: true},
 			{name: "wrong type", reason: false, invalid: true},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
