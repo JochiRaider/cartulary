@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
@@ -50,11 +49,7 @@ func NewPortable(t testing.TB) *Portable {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.Root.Close)
-	finalizer, err := extensionassembly.NewReferencePackMutationFinalizer(func(err error) { t.Errorf("unexpected fixture fatal: %v", err) })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := reference_data.ReconcileBaseRelease(ctx, pool, f.Root, reference_data.BaseReleaseOptions{Finalizer: finalizer, Limits: reference_data.DefaultLimits(), ClockTrusted: true}, f.At); err != nil {
+	if err := NewRuntime(t, reference_data.RuntimeOptions{Postgres: pool, Storage: f.Root, ClockTrusted: true}).Start(ctx, false, f.At); err != nil {
 		t.Fatal(err)
 	}
 	read := func(name string) []byte {
@@ -92,9 +87,9 @@ func NewPortable(t testing.TB) *Portable {
 
 func (f *Portable) Service(storage reference_data.ArtifactStorage, lifetime *reference_data.VerificationLifetime) reference_data.IncidentReferences {
 	f.T.Helper()
-	limits := reference_data.DefaultLimits()
+	limits := testsupport.DefaultLimits()
 	limits.ReferencePacks.MaxVerificationSeconds = 60
-	service, err := reference_data.NewIncidentReferences(reference_data.IncidentReferenceOptions{Lifetime: lifetime, Postgres: f.Pool, Storage: storage, Limits: limits, Configuration: reference_data.Configuration{ClockTrusted: true}, JobExecutions: f.Transactions, JobOperations: f.Manager, Now: func() time.Time { return f.At }})
+	service, err := NewRuntime(f.T, reference_data.RuntimeOptions{Postgres: f.Pool, Storage: storage, Lifetime: lifetime, Limits: limits, ClockTrusted: true, Now: func() time.Time { return f.At }}).IncidentReferences(f.Transactions, f.Manager)
 	if err != nil {
 		f.T.Fatal(err)
 	}

@@ -33,7 +33,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
@@ -187,7 +186,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	if err != nil {
 		t.Fatal(err)
 	}
-	sourcePacks, err := referenceassembly.NewRecoveryStorage(harness.Server.Config.Roots.TemporaryWork.Path, harness.Server.Config.Roots.ReferencePackStorage.Path, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+	sourcePacks, err := referenceassembly.NewRecoveryStorage(harness.Server.Config.Roots.TemporaryWork.Path, harness.Server.Config.Roots.ReferencePackStorage.Path, referencetest.DefaultLimits(), verificationtest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +307,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	}
 
 	targetPublishedRoot := t.TempDir()
-	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), targetPublishedRoot, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), targetPublishedRoot, referencetest.DefaultLimits(), verificationtest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}

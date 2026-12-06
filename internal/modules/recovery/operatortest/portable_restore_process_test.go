@@ -132,7 +132,7 @@ CREATE TRIGGER fail_portable_audit BEFORE INSERT ON deployment_admin_audit_event
 				t.Fatal(err)
 			}
 			defer packs.Close()
-			if err := reference_data.ValidateRequiredState(ctx, targetPool, packs, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+			if err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: targetPool, Storage: packs}).ValidateRetainedState(ctx); err != nil {
 				t.Fatal(err)
 			}
 			_, query, err := projectionassembly.NewRecoveryServices(targetPool)

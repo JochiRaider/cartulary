@@ -135,6 +135,18 @@
             "operation",
             "result"
           ]
+        },
+        {
+          "metric_name": "cartulary.reference_pack.collection.last_success.age",
+          "instrument_kind": "observable_gauge",
+          "unit": "s",
+          "attributes": []
+        },
+        {
+          "metric_name": "cartulary.reference_pack.integrity_scan.last_success.age",
+          "instrument_kind": "observable_gauge",
+          "unit": "s",
+          "attributes": []
         }
       ]
     }
@@ -153,7 +165,8 @@
       "reference_pack.collection",
       "reference_pack.remove",
       "reference_pack.invalidate",
-      "reference_pack.lookup"
+      "reference_pack.lookup",
+      "reference_pack.integrity_scan"
     ],
     "phase": [
       "source_validation",

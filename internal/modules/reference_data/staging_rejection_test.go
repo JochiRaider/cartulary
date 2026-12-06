@@ -34,10 +34,17 @@ func testStagingRejectionClassification(t *testing.T) {
 			if _, ok := ImportContentRejection(classified); ok || coordinatorAPIError(classified).Status != 500 {
 				t.Fatal("operational fault became rejection", classified)
 			}
+			// An operational staging fault is a typed storage failure that
+			// keeps its cause.
+			var storage *ImportStorageError
+			if !errors.As(classified, &storage) || !errors.Is(classified, operational) {
+				t.Fatal("operational fault is not a storage failure", classified)
+			}
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if err := importStagingError(ctx, bound); !errors.Is(err, context.Canceled) {
+		var storage *ImportStorageError
+		if err := importStagingError(ctx, bound); !errors.Is(err, context.Canceled) || errors.As(err, &storage) {
 			t.Fatal(err)
 		}
 	}

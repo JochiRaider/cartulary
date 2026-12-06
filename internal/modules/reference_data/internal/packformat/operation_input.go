@@ -29,6 +29,14 @@ type OperationInput struct {
 	ContainerBytes      *int64    `json:"container_bytes"`
 }
 
+// OperationInputKinds returns the operation kinds whose frozen input is an
+// OperationInputSchemaID object. The two other stored kinds carry their own
+// input contract: reconcile (ReconciliationSchemaID or RootBootstrapSchemaID)
+// and portable_retention (PortabilityInputSchemaID).
+func OperationInputKinds() []string {
+	return []string{"import", "reverify", "refresh", "activate", "disable", "remove", "integrity"}
+}
+
 func DecodeOperationInput(data []byte) (OperationInput, error) {
 	var value OperationInput
 	decoded, err := canonicaljson.DecodeStrict(data)
@@ -56,7 +64,7 @@ func DecodeOperationInput(data []byte) (OperationInput, error) {
 	if err := json.Unmarshal(data, &value); err != nil {
 		return value, err
 	}
-	if value.Contract != ContractID || value.SchemaID != OperationInputSchemaID || value.AdmittedAt.IsZero() || value.TimeoutSeconds < 60 || value.TimeoutSeconds > 86400 || !slices.Contains([]string{"import", "reverify", "refresh", "activate", "disable", "remove", "integrity"}, value.Kind) || (value.PackSetID == nil && value.Kind != "integrity" || value.PackSetID != nil && !validOperationSetID(*value.PackSetID)) || value.SetRevision < 1 || !validOperationDigest(value.ConfigurationSHA256) {
+	if value.Contract != ContractID || value.SchemaID != OperationInputSchemaID || value.AdmittedAt.IsZero() || value.TimeoutSeconds < 60 || value.TimeoutSeconds > 86400 || !slices.Contains(OperationInputKinds(), value.Kind) || (value.PackSetID == nil && value.Kind != "integrity" || value.PackSetID != nil && !validOperationSetID(*value.PackSetID)) || value.SetRevision < 1 || !validOperationDigest(value.ConfigurationSHA256) {
 		return value, errors.New("reference pack: invalid retained operation input")
 	}
 	if value.Kind == "import" {

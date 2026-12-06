@@ -104,12 +104,12 @@ func TestReferenceWorkspaceAutomaticRecovery_Integration(t *testing.T) {
 	}
 	ticks := make(chan time.Time, 1)
 	observed := make(chan string, 2)
-	collector := reference_data.NewTestObjectCollector(t, pool, storage, storage, maintenanceObserver{t, observed}, ticks)
+	maintenance := reference_data.NewTestCollectionMaintenance(t, pool, storage, storage, maintenanceObserver{t, observed}, ticks, func() { t.Error("collection loop lost") })
 	serving := make(chan struct{})
-	if err := collector.Prepare(ctx, serving); err != nil {
+	if err := maintenance.Prepare(ctx, serving); err != nil {
 		t.Fatal(err)
 	}
-	defer collector.Close(context.Background())
+	defer maintenance.Close(context.Background())
 	close(serving)
 	sweep := func(want string) {
 		t.Helper()

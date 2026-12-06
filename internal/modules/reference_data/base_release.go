@@ -176,9 +176,9 @@ func verifyBuiltinPack(ctx context.Context, pack builtinPack, sourceProfileSHA25
 	return &verifiedContent{Manifest: manifest, ManifestBytes: manifestBytes, ManifestSHA256: binding.ManifestSHA256, PayloadSHA256: binding.PayloadSHA256, Inventory: inventory}, rows, nil
 }
 
-// ReconcileBaseRelease runs before readiness in every deployment profile. Its
+// reconcileBaseRelease runs before readiness in every deployment profile. Its
 // input is release-bound canonical content, never runtime-generated empty packs.
-type BaseReleaseOptions struct {
+type baseReleaseOptions struct {
 	Observer       OperationObserver
 	Finalizer      ActionFinalizer
 	ProfileClaimed bool
@@ -202,7 +202,7 @@ type baseReconciliation struct {
 	leases      []io.Closer
 }
 
-func ReconcileBaseRelease(ctx context.Context, pool dbport.DB, storage ArtifactStorage, options BaseReleaseOptions, at time.Time) (resultErr error) {
+func reconcileBaseRelease(ctx context.Context, pool dbport.DB, storage ArtifactStorage, options baseReleaseOptions, at time.Time) (resultErr error) {
 	ctx, end := observeReferenceOperation(ctx, options.Observer, "reference_pack.reconcile")
 	defer func() { end(referenceOutcome(resultErr)) }()
 	if pool == nil || storage == nil || options.Finalizer == nil || at.IsZero() {
@@ -275,7 +275,7 @@ func (r *baseReconciliation) stageObjects(ctx context.Context) error {
 		}
 		if exists {
 			repository := &canonicalRepository{pool: r.pool, storage: r.storage}
-			if err := repository.requireAvailable(ctx, "", provenanceFor("", p.Content.Manifest, p.Envelope)); err != nil {
+			if err := repository.requireRetained(ctx, "", provenanceFor("", p.Content.Manifest, p.Envelope)); err != nil {
 				return err
 			}
 			continue

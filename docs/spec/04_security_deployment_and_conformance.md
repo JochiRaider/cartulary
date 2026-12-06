@@ -3354,6 +3354,8 @@ guarantees.
 
 - **AC-310**: Pending work on any version of the selected key rejects with `reference_pack_operation_rejected/verification_pending` before successful-envelope eligibility. A never-successful candidate without pending work rejects reverify with `no_successful_verification`. Disable rejects unhealthy or already disabled operator content with `not_disableable` and built-ins with `packaged_builtin`. Healthy disabled content can activate and clear disablement; activation reasons and precedence follow Reference Pack RP-REQ-217 and the closed Core registry in REQ-01-482.
   - Claim: `reference_pack`
+- **AC-660**: With `reference_pack` claimed, `operator reference-pack import` returns `operation_timed_out` with `timeout_elapsed` at its deadline and `operation_cancelled` with `caller_cancelled` on caller cancellation, each with `result='failed'` and exit code `4`; the admitted Job is neither cancelled nor replayed, and the command creates no network listener.
+  - Claim: `reference_pack`
 
 ### 9.5 Enterprise Authentication Extension Profile criteria
 
@@ -4524,6 +4526,8 @@ stopped; an unresolved live child remains owned and blocks another operation.
   - Claim: `base`
 - **AC-537**: Claimed Network Flow lifecycle fixtures prove the private cleanup dispatcher starts after readiness, executes one immediate sweep, follows the five-minute non-overlapping coalesced cadence, paces `has_more` continuation by five seconds, retries transient failure without changing product behavior, treats unexpected loop loss as fatal component loss, stops before borrowed dependencies in reverse shutdown, and exposes no public route, common Job, or operator control; the unclaimed profile starts none.
   - Claim: `base`
+- **AC-661**: A failed Reference Pack maintenance sweep after readiness leaves readiness and admission unchanged and is retried at the next cadence; a maintenance loop that returns or panics ends the process through `published_component_lost`; shutdown cancels an active sweep within the shutdown deadline.
+  - Claim: `base`
 
 - **AC-599**: Database migration conformance proves that PostgreSQL connectivity, root and service binding resolution, generic query and transaction ports, and PostgreSQL telemetry remain in the PostgreSQL adapter while immutable migration-source inspection, typed apply-to-head execution, exact migration-history and lineage classification, readiness, remediation, evidence, and migration recovery metadata exist only under the database-migrations owner; that version-targeted apply and rollback exist only behind the Testing Harness disposable migration-scratch capability; and that no compatibility alias, forwarding package, duplicate implementation, generic Goose command surface, filesystem discovery, process-global migration filesystem, process-global Goose logger, production targeted operation, legacy source or status type, or migration log-file environment path remains. Source-construction and zero-source fixtures prove rejection of nil filesystems, invalid or escaping roots, missing lineage metadata, empty or malformed catalogs, unexpected entries, invalid filenames, duplicate or non-contiguous versions, malformed markers, unsupported directives, and unbalanced statement blocks before database access, including mutation-after-construction evidence for immutable catalog bytes. Production apply fixtures prove cross-process serialization through advisory lock `4097083626`, one-second cancellation-aware acquisition intervals with a five-minute ceiling, locked initial classification, validating same-session provider classification, final locked classification, bounded detached unlock within 30 seconds on every post-acquisition exit, primary-error precedence, an invocation-local provider with discarded logging and the global Go registry disabled, and continued caller usability of the borrowed database handle. State matrices prove that malformed ledger structure precedes lineage mismatch; structurally valid nonzero histories have exactly the expected singleton lineage; pristine, behind, current, and ahead states receive their specified outcomes; nil database capabilities fail closed; and neither ledger repair nor a historical-lineage bridge occurs. Migration failures expose only the closed safe reason set, remain `errors.Is`-compatible for context cancellation, preserve the exact remediation-report-v1 JSON shape and single-object-plus-LF migrate framing, and expose no Goose or upstream error text, DSN, credential, secret reference, database root, server identity, SQL text, bind value, filesystem path, environment value, constraint, or endpoint through diagnostics, logs, telemetry, remediation, evidence, or operator output. Migration-history evidence fixtures prove that current output uses only `cartulary.migration_history_evidence.v2`, that version 1 is rejected as current evidence, that `manifest.path` and every replacement or path-derived locator are absent, and that relocating the repository or executable without changing logical inputs leaves the evidence invariant. The evidence version 2 cutover preserves the logical Operator command, authorization boundary, database resource lifecycle, every unrelated evidence member and finding rule, single-object-plus-LF stdout framing, secret-safe stderr behavior, and exit-code mapping; it provides no compatibility flag, dual emission, or version 1 translation. Recovery contribution identity, operator framing, server diagnostic mapping, and PostgreSQL telemetry privacy pass their exact owner-routed evidence.
   - Claim: `base`
@@ -5601,6 +5605,27 @@ post-readiness loop is installed leaves readiness closed. An unclaimed profile
 constructs and starts no Network Flow dispatcher.
 Profiles: base, network_flow_activity
 Verified by: AC-537
+
+**REQ-04-174**
+Application assembly MUST include the private Reference Pack maintenance
+loops that the Reference Pack NLSpec defines: the RP-REQ-200 collector and
+the RP-REQ-284 integrity scanner. A loop MUST start only after the atomic
+serving-readiness transition. The collector's
+pre-readiness sweep remains a startup step, and its failure leaves readiness
+closed. Sweeps of one loop never overlap and coalesce ticks received while a
+sweep is active. A transient sweep failure is observable through the
+Reference Pack telemetry boundary and is retried no later than the next base
+cadence; it is not publication-component loss and does not close readiness.
+Unexpected loop return or panic is `published_component_lost` and enters
+REQ-04-146.
+
+A maintenance loop MUST expose no public route, common Job, or operator
+command. Shutdown stops new ticks, cancels the active sweep, waits within the
+application shutdown deadline (REQ-04-146a), and closes the loop before the
+dependencies it borrows. The loops do not depend on the `reference_pack`
+claim, because required Base registries use the same retained storage.
+Profiles: base
+Verified by: AC-661
 
 
 ### Saved-graph cutover configuration boundary

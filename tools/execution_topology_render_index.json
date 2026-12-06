@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:007bbb39ea047b434bbc7c79a4af71c8cb2601d10be8d498cc0e0b48169b5980",
+  "input_digest": "sha256:1cb9119630ea6879f027ab45cd27ecfdadf63b7e47f951fe7f5dc62dcfa955c1",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -320,6 +320,11 @@
       "hash": "sha256:de175d4a8636455ef768190008e1f0deeeee27f6550f304537e0180fe797b68b"
     },
     {
+      "path": "contracts/verification/owners/platform.canonicaljson.json",
+      "role": "verification_owner_contract",
+      "hash": "sha256:484bdf235d8a1334ab58e57dcf42f56698aa891c91bd411ae5eea70265ec8612"
+    },
+    {
       "path": "contracts/verification/owners/platform.config.json",
       "role": "verification_owner_contract",
       "hash": "sha256:191450c077fdd1c950ea95f1db6270421aca13277fbabec539342dd634435c07"
@@ -417,7 +422,7 @@
     {
       "path": "contracts/verification/registry.json",
       "role": "verification_registry",
-      "hash": "sha256:9379b944f353b075372f8495cab8b7900c8cce96269bf7174c3176a473656ab9"
+      "hash": "sha256:011d4e6a7ce58e52518e5afde6403e5c770004504ab57b9bc90a3223fb4c51c0"
     },
     {
       "path": "contracts/view-schemas/cartulary.view.evidence.v1.json",
@@ -1382,7 +1387,7 @@
     {
       "path": "tools/test_catalog_owner.json",
       "role": "test_owner_registry",
-      "hash": "sha256:6a63cbecf664d79359546edf9269415b1cf127baa0b99b352bf361ee78a4bc71"
+      "hash": "sha256:fe42920ba87c89e3531e7dce6cae28056dba4e81ddbf80cbc620c633e3ce681e"
     },
     {
       "path": "tools/test_families/app.migrate.json",
@@ -1537,7 +1542,7 @@
     {
       "path": "tools/test_families/module.reference_data.json",
       "role": "test_family_manifest",
-      "hash": "sha256:ed4a4303b5735dfb4b772a4b31c64807f6f53c1edb3187431cf18163e67159fa"
+      "hash": "sha256:eb518758fee7a88b6919b1031201baf84f3bdb95e8bf2033ff0a1924dcb87245"
     },
     {
       "path": "tools/test_families/module.reportcomposition.json",
@@ -1618,6 +1623,11 @@
       "path": "tools/test_families/platform.bootstrap.json",
       "role": "test_family_manifest",
       "hash": "sha256:5a31ad6840f8470c382f8f0074bd2a72c27a27373a7a30db84c312fa3ace5e7e"
+    },
+    {
+      "path": "tools/test_families/platform.canonicaljson.json",
+      "role": "test_family_manifest",
+      "hash": "sha256:fa40153623eab96e6752f718b98a7c9ae964d446c79acf8c431a80ee68052b9d"
     },
     {
       "path": "tools/test_families/platform.config.json",

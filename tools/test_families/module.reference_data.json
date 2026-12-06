@@ -859,7 +859,7 @@
       "claim_posture": "implementation",
       "status": "active",
       "fixture_capability": "postgres_dedicated",
-      "aggregate_placement": "explicit_only",
+      "aggregate_placement": "full",
       "service_dependencies": [
         "object_store",
         "postgres"
@@ -1519,6 +1519,37 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.reference_data.integration.veris_canonical_lifecycle_188a8f22e6",
+      "owner_id": "module.reference_data",
+      "family_id": "module.reference_data.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reference_data.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reference_data",
+        "tests": [
+          "TestVERISCanonicalProductionLifecycle_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "postgres_heavy",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/reference-packs/dataset-v1/veris"
+      ]
+    },
+    {
       "row_id": "module.reference_data.integration.veris_real_release_import",
       "owner_id": "module.reference_data",
       "family_id": "module.reference_data.integration",
@@ -1539,7 +1570,7 @@
       "claim_posture": "implementation",
       "status": "active",
       "fixture_capability": "postgres_dedicated",
-      "aggregate_placement": "explicit_only",
+      "aggregate_placement": "full",
       "service_dependencies": [
         "object_store",
         "postgres"
@@ -1602,7 +1633,7 @@
       "claim_posture": "implementation",
       "status": "active",
       "fixture_capability": "postgres_dedicated",
-      "aggregate_placement": "explicit_only",
+      "aggregate_placement": "full",
       "service_dependencies": [
         "object_store",
         "postgres"
@@ -2408,6 +2439,31 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reference_data.unit.incident_bundle_reference_catalog_validation_c5d01bb868",
+      "owner_id": "module.reference_data",
+      "family_id": "module.reference_data.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reference_data.verification.incident_portability_refs"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reference_data",
+        "tests": [
+          "TestIncidentBundleReferenceCatalogValidation_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reference_data.unit.independent_attack_producer",
       "owner_id": "module.reference_data",
       "family_id": "module.reference_data.unit",
@@ -2852,14 +2908,12 @@
       "family_id": "module.reference_data.unit",
       "collaborator_ids": [],
       "verification_ids": [
-        "module.reference_data.verification.behavior_contract",
-        "module.reference_data.verification.incident_portability_refs"
+        "module.reference_data.verification.behavior_contract"
       ],
       "runner": "go",
       "selector": {
         "package": "./internal/modules/reference_data",
         "tests": [
-          "TestIncidentBundleReferenceCatalogValidation_Unit",
           "TestRequestValidationNormalizationAndClosedRegistries_Unit"
         ]
       },
@@ -2991,35 +3045,6 @@
         "fixtures/reference-packs/dataset-v1/entra",
         "fixtures/reference-packs/dataset-v1/veris"
       ]
-    },
-    {
-      "row_id": "module.reference_data.unit.strict_canonical_json_admission_50c576f498",
-      "owner_id": "module.reference_data",
-      "family_id": "module.reference_data.unit",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.reference_data.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/platform/canonicaljson",
-        "tests": [
-          "TestRFC8785RejectsNonFiniteValues",
-          "TestRFC8785SerializationSample",
-          "TestRFC8785UsesUTF16PropertyOrdering",
-          "TestStrictAdmissionPreservesLexicalNumbersAndUnicode_Unit",
-          "TestStrictAdmissionRejectsLossyJSON_Unit"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
     },
     {
       "row_id": "module.reference_data.unit.support_reference_pack_list_query_uses_shared_li_ccbac49024",

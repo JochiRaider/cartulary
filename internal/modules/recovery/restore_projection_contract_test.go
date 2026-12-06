@@ -14,7 +14,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/restorecontract"
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -139,7 +138,7 @@ func newRestoreTargetContractFixture(t *testing.T, ctx context.Context, postgres
 		_ = targetObjectStore.Close()
 	})
 
-	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), t.TempDir(), reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), t.TempDir(), verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}

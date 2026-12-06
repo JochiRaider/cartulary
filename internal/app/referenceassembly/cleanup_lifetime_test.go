@@ -126,7 +126,7 @@ func TestImportProbeSupervisedRootedCleanup_Unit(t *testing.T) {
 			case "write failure":
 				storage.writeErr = io.ErrClosedPipe
 			}
-			application, err := reference_data.NewImportAdmission(reference_data.ImportAdmissionOptions{Lifetime: verificationtest.Lifetime(t), Postgres: new(pgxpool.Pool), Storage: storage, Limits: reference_data.DefaultLimits(), JobAdmission: uncalledAdmission{}, Now: time.Now})
+			application, err := reference_data.NewImportAdmission(reference_data.ImportAdmissionOptions{Lifetime: verificationtest.Lifetime(t), Postgres: new(pgxpool.Pool), Storage: storage, Limits: verificationtest.DefaultLimits(), JobAdmission: uncalledAdmission{}, Now: time.Now})
 			if err != nil {
 				t.Fatal(err)
 			}

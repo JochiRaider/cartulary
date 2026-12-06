@@ -152,7 +152,7 @@ type Runtime struct {
 	immediateFatal               func(processlifecycle.FatalSignal)
 	handler                      http.Handler
 	stagedJanitor                *stagedobjects.Janitor
-	referenceCollector           *reference_data.ObjectCollector
+	referenceMaintenance         *reference_data.Maintenance
 	jobRunner                    *jobs.Runner
 	collaborationRuntime         *collaboration.Runtime
 	evidenceCleanupDispatcher    evidenceCleanupLifecycle
@@ -964,51 +964,46 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, fmt.Errorf("reconcile terminal Reference Pack jobs: %w", err)
 	}
-	collector, err := reference_data.NewObjectCollector(referenceDatabase, rootReferencePackStorage, rootReferencePackStorage, referenceObserver)
+	// Reference Pack upkeep is private: object collection and the integrity
+	// scan. A failed run is a telemetry observation and is retried at its next
+	// cadence; a loop that panics or returns unasked is component loss.
+	referenceMaintenance, err := referenceRuntime.Maintenance(reference_data.MaintenanceOptions{
+		Storage: rootReferencePackStorage, Workspaces: rootReferencePackStorage,
+		ComponentLost: func() { runtime.publication.privateComponentLost() },
+	})
 	if err != nil {
 		runtime.Close()
 		return nil, err
 	}
 	// Startup reconciles bytes after terminal Jobs are classified. Periodic
 	// maintenance consumes abandoned scratch, removal tombstones and publications.
-	cleanupCtx, cancelCollection := context.WithTimeout(ctx, reference_data.CollectionTimeout)
-	cleanupErr := collector.Sweep(cleanupCtx)
-	cancelCollection()
-	if cleanupErr != nil {
+	if err := referenceMaintenance.Sweep(ctx); err != nil {
 		runtime.Close()
-		return nil, fmt.Errorf("reconcile Reference Pack objects: %w", cleanupErr)
+		return nil, fmt.Errorf("reconcile Reference Pack objects: %w", err)
 	}
-	runtime.referenceCollector = collector
-	runtime.ownBackground("reference_collector", collector.Close)
+	runtime.referenceMaintenance = referenceMaintenance
+	runtime.ownBackground("reference_maintenance", referenceMaintenance.Close)
 	var extensionJobFinalizer *extensionstore.OwnerFinalizer
 	var networkFlowJobFinalizer *extensionstore.OwnerFinalizer
 	var reportingJobFinalizer *extensionstore.OwnerFinalizer
 	if extensionStateStore != nil {
-		extensionJobFinalizer, err = extensionstore.NewOwnerFinalizer(
-			extensionStateStore,
-			jobTransactions,
-			jobOwnerPorts,
-			now,
-			func(error) {
-				runtime.lifecycle.Fatal("indeterminate_database_commit")
-			},
-		)
+		// Every owner Job finalizer reports an indeterminate commit through the
+		// one classifier, so a classified cause maps to the same fatal reason on
+		// every path (EXT-REQ-215 Table 9-F).
+		newJobFinalizer := func(receipts extensionstore.FinalReceiptReconciliationPort) (*extensionstore.OwnerFinalizer, error) {
+			return extensionstore.NewOwnerFinalizer(extensionStateStore, jobTransactions, receipts, now, runtime.fatalIntegrity)
+		}
+		extensionJobFinalizer, err = newJobFinalizer(jobOwnerPorts)
 		if err != nil {
 			runtime.Close()
 			return nil, fmt.Errorf("compose extension job finalizer: %w", err)
 		}
-		networkFlowJobFinalizer, err = extensionstore.NewOwnerFinalizer(
-			extensionStateStore, jobTransactions, networkflow.GraphViewReceiptReconciler{}, now,
-			runtime.fatalIntegrity,
-		)
+		networkFlowJobFinalizer, err = newJobFinalizer(networkflow.GraphViewReceiptReconciler{})
 		if err != nil {
 			runtime.Close()
 			return nil, fmt.Errorf("compose saved graph receipt finalizer: %w", err)
 		}
-		reportingJobFinalizer, err = extensionstore.NewOwnerFinalizer(
-			extensionStateStore, jobTransactions, extensionassembly.ReportingReceiptReconciler{}, now,
-			runtime.fatalIntegrity,
-		)
+		reportingJobFinalizer, err = newJobFinalizer(extensionassembly.ReportingReceiptReconciler{})
 		if err != nil {
 			runtime.Close()
 			return nil, fmt.Errorf("compose Reporting receipt finalizer: %w", err)
@@ -2093,9 +2088,9 @@ func (r *Runtime) activatePreparedPublication(ctx context.Context) (resultErr er
 			return fmt.Errorf("activate Network Flow graph-result cleanup dispatcher: %w", err)
 		}
 	}
-	if r.referenceCollector != nil {
-		if err := r.referenceCollector.Prepare(ctx, r.publication.servingReady); err != nil {
-			return fmt.Errorf("activate Reference Pack collection: %w", err)
+	if r.referenceMaintenance != nil {
+		if err := r.referenceMaintenance.Prepare(ctx, r.publication.servingReady); err != nil {
+			return fmt.Errorf("activate Reference Pack maintenance: %w", err)
 		}
 	}
 	r.publicationOnce.Do(func() {

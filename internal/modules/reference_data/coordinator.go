@@ -191,7 +191,7 @@ func (c *referenceDependencies) prepareImportInputScoped(ctx context.Context, so
 	}
 	reader, actual, err := c.storage.OpenStaged(ctx, ref)
 	if err != nil {
-		return identity, input, err
+		return identity, input, &ImportStorageError{Err: err}
 	}
 	if actual != size {
 		_ = reader.Close()
@@ -200,10 +200,10 @@ func (c *referenceDependencies) prepareImportInputScoped(ctx context.Context, so
 	retained, lease, writeErr := c.storage.PublishStream(ctx, digest, size, io.NewSectionReader(reader, 0, size))
 	closeErr := reader.Close()
 	if writeErr != nil {
-		return identity, input, errors.Join(writeErr, closeErr)
+		return identity, input, &ImportStorageError{Err: errors.Join(writeErr, closeErr)}
 	}
 	if closeErr != nil {
-		return identity, input, errors.Join(closeErr, c.storage.RemovePublished(retained), lease.Close())
+		return identity, input, &ImportStorageError{Err: errors.Join(closeErr, c.storage.RemovePublished(retained), lease.Close())}
 	}
 	input = preparedObject{ID: uuid.New(), Path: "input/container", Digest: digest, Size: size, Reference: retained, publication: lease}
 	return identity, input, nil

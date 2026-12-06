@@ -32,7 +32,7 @@ func (r *constructionRunner) RegisterHandler(kind string, handler jobs.HandlerFu
 
 func TestReferencePackAdministrationConstruction_Unit(t *testing.T) {
 	validRuntime := reference_data.RuntimeOptions{
-		Postgres: &pgxpool.Pool{}, Storage: constructionStorage{}, Limits: reference_data.DefaultLimits(),
+		Postgres: &pgxpool.Pool{}, Storage: constructionStorage{}, Limits: verificationtest.DefaultLimits(),
 		Finalizer: constructionFinalizer{}, Now: time.Now, Lifetime: verificationtest.Lifetime(t),
 	}
 	validJobs := reference_data.AdministrationJobs{

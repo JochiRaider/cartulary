@@ -350,6 +350,37 @@ which reach the Reporting document with its next adopted amendment. Unit E1
 creates no requirement and no acceptance criterion and changes no document
 version.
 
+The maintainer's 2026-12-06 answer "Yes, all four" adopts the four Reference
+Data amendment units of
+`docs/handoffs/reference_data-spec-amendment-drafts-tracker.md` as drafted.
+Unit U-1 gives Reference Pack integrity one model: a consumer operation
+answered from the index opens no retained object, an operation that opens
+retained bytes verifies what it opens, and a private scanner checks every
+eligible version every 3600 seconds (RP-REQ-019, RP-REQ-092, RP-REQ-202,
+RP-REQ-205, RP-REQ-252, new RP-REQ-284 and RP-AC-055). Unit U-2 bounds the
+local operator import with `--timeout-seconds`, exit code `4` and a closed
+`internal_error` reason registry (RP-REQ-180, RP-REQ-182 and new RP-AC-056;
+Core 01 REQ-01-714; Core 04 AC-660). Unit U-3 registers the operation
+`reference_pack.integrity_scan` and two last-success-age gauges in the
+OpenTelemetry NLSpec and corrects two parity statements there (the Reference
+Pack paragraphs of OTEL-REQ-060, the OTEL-REQ-078 table and new
+OTEL-AC-026C). Unit U-4 makes a failed maintenance sweep a telemetry
+observation and loss of a maintenance loop `published_component_lost`
+(RP-REQ-200; Core 04 REQ-04-174 and AC-661). Reference Pack becomes 0.6.0.
+Contract major 4, pack contract v3, canonical bytes, identities, request and
+result shapes and errors are unchanged. The Core 04 REQ-04-028 matrix is not
+part of this adoption and is unchanged. Implementation is downstream work and
+separate from this adoption.
+
+A correction of the same day, approved by the maintainer, amends that adoption
+in one place. `LookupPackEntries` for a generic dataset profile opens the
+retained descriptor that RP-REQ-277 requires, verifies it as
+`GetPackDescriptor` does, and is a detection source for it (RP-REQ-202 and
+RP-AC-055). Unit U-1 as drafted listed that operation among those that open no
+retained object, which a generic pack cannot satisfy: the derived index does
+not hold the descriptor. Every other statement of the adoption stands, and
+Reference Pack stays 0.6.0.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -385,7 +416,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Entra reference pack v2 | 2026-11-07 | Entra content and profile v2 cutover | The Entra v2 content profile, and the clarification that offline source producers may parse pinned upstream Markdown datasets. | Generic reference packs and independence |
 | VERIS reference pack v2 | 2026-11-07 | Native VERIS amendment | RP-REQ-270 through RP-REQ-274. | Generic reference packs and independence |
 | Reference Pack temporary-resource completion | 2026-11-07 | Cleanup clarification | RP-REQ-094, RP-REQ-098, RP-REQ-238 and RP-REQ-239. | None |
-| Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | None |
+| Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | Reference Data amendment units |
 | Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | Inspector connection closure, Unit K, for the Network Flow document version within major 10; Closure follow-on Network Flow major 11, for the Network Flow major and document version |
 | Links remediation | 2026-11-09 | Core 02 REQ-02-066 clarification | The record is the last paragraph of §1 above this ledger. | None |
 | Linux reference profile | 2026-11-25 | Package qualification target | Core 04 §1.3 and Testing Harness §§13.7–14, as summarised in §1 above. | None |
@@ -415,6 +446,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Closure follow-on Network Flow major 11 | 2026-12-04 | Companions C-3 to C-7 adopted | Network Flow 11.0.0 (contract major 11) and its identifier corrections; Extensions 0.14.11; the §4.2 profile table; Core 01 REQ-01-267A; Core 04 AC-370, AC-568 and the complete incident portability amendment; Testing Harness TH-HARNESS-REQ-450, §12.2.10 and TH-HARNESS-AC-008. The record is the "Yes, adopt C3 to C7" paragraph of §1 above this ledger. | None |
 | Closure follow-on custody fault and identifier patch | 2026-12-04 | Companions C-7a, C-7b, C-6a and C-4a adopted | Testing Harness §12.2.10 (the custody fault refreshes the Evidence grid projection row; which tests may persist a REQ-02-190 violation; the admitted values); Network Flow 11.0.1 (`target_table_schema_id` rows, NF-REQ-181); the §4.2 profile table; Extensions 0.14.11 EXT-REQ-170 and EXT-AC-064. The record is the "All four" paragraph of §1 above this ledger. | None |
 | Closure follow-on Appendix E note | 2026-12-04 | Unit E1 adopted | Appendix E §E.1.6: what the closure follow-on remediation closed, and the six Reporting pairs of companion draft C-2 that wait for a Reporting amendment. Supporting material only: no requirement, acceptance criterion or document version changes. The record is the "Adopt it" paragraph of §1 above this ledger. | None |
+| Reference Data amendment units | 2026-12-06 | Units U-1 to U-4 adopted as drafted; RP-REQ-202 and RP-AC-055 corrected the same day for the generic-profile lookup | Reference Pack 0.6.0: RP-REQ-019, RP-REQ-092, RP-REQ-180, RP-REQ-182, RP-REQ-200, RP-REQ-202, RP-REQ-205, RP-REQ-252, RP-REQ-284, RP-AC-055 and RP-AC-056. OpenTelemetry: the Reference Pack paragraphs of OTEL-REQ-060, the OTEL-REQ-078 table and OTEL-AC-026C. Core 01 REQ-01-714; Core 04 REQ-04-174, AC-660 and AC-661; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged. The record is the "Yes, all four" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 
@@ -503,10 +535,10 @@ With `docs/extension-subsystem-nlspec.md` and every companion named by its coord
 | `import` | `true` | `1` | Import owner sections in Core 01 | `[]` |
 | `incident_portability` | `true` | `1` | Incident Portability owner sections in Core 01 | `[]` |
 | `network_flow_activity` | `true` | `11` | `docs/network-flow-activity-nlspec.md` version `11.0.1` | exactly `import@1` |
-| `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec 0.5.0 generic cutover | `[]` |
+| `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec, version `0.6.0` | `[]` |
 | `snapshot_reporting` | `true` | `1` | adopted Reporting and Report Composition owner documents | `[]` |
 
-The Reference Pack major-4 row is the coordinated generic pre-production cutover amendment and matches `contracts/extensions/fragments/core00.recognition.json`. The subsystem boundary in `docs/reference-pack-subsystem-nlspec.md` owns format, trust, profiles, immutable sets and consumer semantics; Core retains recognition, public transport, common Jobs and the other outer owner boundaries. The subsystem NLSpec is adopted/current at 0.5.0 within those boundaries. Adoption establishes requirements, not implementation readiness or a production profile-conformance claim; its execution and publication conditions remain explicit in that document. A second implementation or recreation/interchangeability report is not a pre-production acceptance prerequisite.
+The Reference Pack major-4 row is the coordinated generic pre-production cutover amendment and matches `contracts/extensions/fragments/core00.recognition.json`. The subsystem boundary in `docs/reference-pack-subsystem-nlspec.md` owns format, trust, profiles, immutable sets and consumer semantics; Core retains recognition, public transport, common Jobs and the other outer owner boundaries. The subsystem NLSpec is adopted/current at 0.6.0 within those boundaries; 0.6.0 amends the 0.5.0 generic cutover without changing the major. Adoption establishes requirements, not implementation readiness or a production profile-conformance claim; its execution and publication conditions remain explicit in that document. A second implementation or recreation/interchangeability report is not a pre-production acceptance prerequisite.
 
 Primary-owner references in this table are human navigation and adoption evidence. Executable dependency declarations MUST identify only imported typed schemas, algorithms, and artifacts with real executable resolvers, as required by Extensions §1.1. They MUST NOT bind document versions, document digests, owner-document manifests, or requirement-accounting metadata. Tests, generators of product contracts, runtime metadata and release evidence MUST NOT read, stat, hash or otherwise depend on Markdown. The explicit offline upstream-data producer exception in the Entra v2 adoption applies. Capability facts are prohibited in Extensions contract major `2`; every required capability array is present and empty, and attempted activation fails with `extension_capability_not_supported`. A structurally valid nonempty capability array is an activation attempt even when it contains an unknown future string; callers MUST NOT receive a token-specific classification or have any supplied token echoed. Structural array or member-type failures remain request or manifest validation failures. This requirement is current through the atomic Extensions companion adoption; no pre-adoption recognition or capability contract remains current.
 Profiles: base

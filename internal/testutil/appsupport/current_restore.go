@@ -16,7 +16,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	recoverystate "github.com/JochiRaider/cartulary/internal/platform/recoverystate"
@@ -81,7 +80,7 @@ func (runtime *Runtime) CaptureCurrent(t testing.TB, source *ServerHarness) *Cur
 		t.Fatal(err)
 	}
 	sourceRoots := source.Server.Config.Roots
-	sourcePacks, err := referenceassembly.NewRecoveryStorage(sourceRoots.TemporaryWork.Path, sourceRoots.ReferencePackStorage.Path, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+	sourcePacks, err := referenceassembly.NewRecoveryStorage(sourceRoots.TemporaryWork.Path, sourceRoots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +166,7 @@ func (capture *CurrentCapture) RestoreServer(t testing.TB, options ServerOptions
 			t.Fatalf("bind current restore target: %v", err)
 		}
 		roots := loaded.Deployment().Roots
-		targetPacks, err := referenceassembly.NewRecoveryStorage(roots.TemporaryWork.Path, roots.ReferencePackStorage.Path, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+		targetPacks, err := referenceassembly.NewRecoveryStorage(roots.TemporaryWork.Path, roots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -3,6 +3,6 @@
   "fixture_id": "rpfx_owner_veris_lifecycle",
   "scenario": "veris_lifecycle",
   "owner_id": "module.reference_data",
-  "row_id": "module.reference_data.integration.framework_veris_independently_imports_activates_8ed7f795eb",
-  "test_name": "TestVERISProfileConsumer_Integration"
+  "row_id": "module.reference_data.integration.veris_canonical_lifecycle_188a8f22e6",
+  "test_name": "TestVERISCanonicalProductionLifecycle_Integration"
 }

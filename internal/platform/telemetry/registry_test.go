@@ -82,7 +82,9 @@ func TestMetricRegistryClosed(t *testing.T) {
 		NetworkFlowCleanupExaminedMetricName,
 		NetworkFlowCleanupContinuationMetricName,
 		NetworkFlowCleanupLastSuccessAgeMetricName,
-		"cartulary.reference_pack.operation.duration",
+		ReferencePackOperationDurationMetricName,
+		ReferencePackCollectionAgeMetricName,
+		ReferencePackIntegrityScanAgeMetricName,
 		"cartulary.postgres.operation.duration",
 		"cartulary.objectstore.operation.duration",
 		"cartulary.objectstore.transfer.bytes",
@@ -152,6 +154,11 @@ func TestMetricRegistryClosed(t *testing.T) {
 	for _, name := range []string{NetworkFlowCleanupContinuationMetricName, NetworkFlowCleanupLastSuccessAgeMetricName} {
 		if row := seen[name]; row.InstrumentKind != "ObservableGauge" || len(row.AllowedAttributes) != 0 || len(row.OptionalAttributes) != 0 {
 			t.Fatalf("Network Flow cleanup gauge row mismatch for %s: %#v", name, row)
+		}
+	}
+	for _, name := range []string{ReferencePackCollectionAgeMetricName, ReferencePackIntegrityScanAgeMetricName} {
+		if row := seen[name]; row.InstrumentKind != "ObservableGauge" || row.Unit != "s" || len(row.AllowedAttributes) != 0 || len(row.OptionalAttributes) != 0 {
+			t.Fatalf("Reference Pack maintenance gauge row mismatch for %s: %#v", name, row)
 		}
 	}
 	if row := seen[NetworkFlowGraphPhaseDurationMetricName]; row.InstrumentKind != "Histogram" ||

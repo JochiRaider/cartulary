@@ -70,7 +70,7 @@ func BlockedImportCleanup(t testing.TB, lifetime *reference_data.VerificationLif
 			cancel()
 		})
 	}}
-	admission, err := reference_data.NewImportAdmission(reference_data.ImportAdmissionOptions{Lifetime: lifetime, Postgres: new(pgxpool.Pool), Storage: blocked, Limits: reference_data.DefaultLimits(), JobAdmission: noAdmission{}, Now: time.Now})
+	admission, err := reference_data.NewImportAdmission(reference_data.ImportAdmissionOptions{Lifetime: lifetime, Postgres: new(pgxpool.Pool), Storage: blocked, Limits: DefaultLimits(), JobAdmission: noAdmission{}, Now: time.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

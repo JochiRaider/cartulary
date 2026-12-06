@@ -26,11 +26,6 @@ type Limits struct {
 	ReferencePacks ReferenceLimits
 }
 
-func DefaultLimits() Limits {
-	limits := packformat.DefaultArchiveLimits()
-	return Limits{Archives: ArchiveLimits{DefaultMaxExtractedBytes: limits.ExtractedBytes, MaxCompressionRatio: limits.CompressionRatio, MaxMembers: limits.Members}, ReferencePacks: ReferenceLimits{MaxExtractedBytes: limits.ExtractedBytes, MaxContainerBytes: limits.ContainerBytes, MaxVerificationSeconds: 1800}}
-}
-
 // Validate is the one admission rule for runtime limits. Every constructor and
 // startup entry point that reads limits calls it, so no path runs under a zero
 // or out-of-range bound. Deployment configuration validation enforces the same

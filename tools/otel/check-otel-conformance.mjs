@@ -139,6 +139,9 @@ const expectedMetricNames = [
   "cartulary.network_flow.cleanup.examined",
     "cartulary.network_flow.cleanup.continuation",
   "cartulary.network_flow.cleanup.last_success.age",
+  "cartulary.reference_pack.operation.duration",
+  "cartulary.reference_pack.collection.last_success.age",
+  "cartulary.reference_pack.integrity_scan.last_success.age",
   "cartulary.postgres.operation.duration",
   "cartulary.objectstore.operation.duration",
   "cartulary.objectstore.transfer.bytes",
@@ -469,6 +472,8 @@ function validateCartularySignalRegistry(registry, checks) {
     "cartulary.network_flow.cleanup.continuation",
     "cartulary.network_flow.cleanup.last_success.age",
     "cartulary.reference_pack.operation.duration",
+    "cartulary.reference_pack.collection.last_success.age",
+    "cartulary.reference_pack.integrity_scan.last_success.age",
   ];
   assert(
     registry.schema_id === validateOtelSignalRegistry.schemaID &&
@@ -1217,7 +1222,22 @@ function emitAndCompareCorpusCaptures(manifest, cases, checks) {
   assert(statSync(rawRoot).isDirectory(), "raw captures are retained under the harness run root", checks, "golden.corpus.raw_capture_artifact");
 }
 
+// A corpus case names the job kinds it exercises. It must name every kind the
+// case is required to cover, and each one must be a kind the signal registry
+// closes over, or the bounded fallback "unknown". A corpus can then neither
+// drop a required kind nor keep a kind the registry has retired.
+function activeJobKindsAreRegistered(kinds, registeredJobKinds, requiredKinds) {
+  return (
+    Array.isArray(kinds) &&
+    kinds.includes("unknown") &&
+    new Set(kinds).size === kinds.length &&
+    requiredKinds.every((kind) => kinds.includes(kind)) &&
+    kinds.every((kind) => kind === "unknown" || registeredJobKinds.has(kind))
+  );
+}
+
 function validateGoldenCorpus(manifest, classification, checks) {
+  const registeredJobKinds = new Set(readJSON(cartularySignalRegistryPath).closed_values?.job_kind ?? []);
   assert(
     manifest.schema_id === "cartulary.otel_corpus_manifest.v2",
     "golden corpus manifest uses the adopted schema",
@@ -1492,7 +1512,7 @@ function validateGoldenCorpus(manifest, classification, checks) {
               "cartulary.jobs.expired",
               "cartulary.jobs.lease_renewal.failures",
             ]) &&
-            JSON.stringify(jobSignals.active_job_kinds ?? []) === JSON.stringify(["import.discovery_v1", "reference_pack.refresh_v1", "unknown"]) &&
+            activeJobKindsAreRegistered(jobSignals.active_job_kinds, registeredJobKinds, ["import.discovery_v1", "reference_pack.refresh_v2"]) &&
             JSON.stringify(jobSignals.terminal_results ?? []) === JSON.stringify(["success", "canceled", "failed", "conflict"]) &&
             JSON.stringify(jobSignals.terminal_statuses ?? []) === JSON.stringify(["succeeded", "canceled", "failed"]) &&
             [

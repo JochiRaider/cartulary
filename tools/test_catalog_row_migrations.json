@@ -389,6 +389,13 @@
       "reason": "Pack contract v3 assigns native source correctness to independent producers. Preserved source, command, and publication assertions run in standalone modules; generic runtime structure, reference and lookup assurance replaces profile-specific consumer semantics."
     },
     {
+      "retired_row_id": "module.reference_data.unit.strict_canonical_json_admission_50c576f498",
+      "replacement_row_ids": [
+        "platform.canonicaljson.unit.strict_canonical_json_admission_a38105e2fb"
+      ],
+      "reason": "The row selects the platform canonical-JSON package, so it reports against a platform owner. Tests and profiles are unchanged."
+    },
+    {
       "retired_row_id": "module.reference_data.unit.veris_native_content",
       "replacement_row_ids": [
         "module.reference_data.unit.generic_dataset_runtime",

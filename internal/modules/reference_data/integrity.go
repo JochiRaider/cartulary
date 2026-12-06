@@ -11,9 +11,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
-// IntegrityOptions makes consumer-detected loss an application operation even
+// integrityOptions makes consumer-detected loss an application operation even
 // when operator administration is disabled. No Job or trusted clock is needed.
-type IntegrityOptions struct {
+type integrityOptions struct {
 	Observer  OperationObserver
 	Finalizer ActionFinalizer
 	Limits    Limits
@@ -24,7 +24,7 @@ type integrityService struct {
 	actionFinalizer ActionFinalizer
 }
 
-func newIntegrityService(pool dbport.DB, storage ArtifactStorage, now func() time.Time, options IntegrityOptions) (*integrityService, error) {
+func newIntegrityService(pool dbport.DB, storage ArtifactStorage, now func() time.Time, options integrityOptions) (*integrityService, error) {
 	if pool == nil || storage == nil || now == nil || options.Finalizer == nil {
 		return nil, errors.New("reference pack: incomplete integrity dependencies")
 	}

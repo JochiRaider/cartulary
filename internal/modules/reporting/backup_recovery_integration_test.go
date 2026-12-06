@@ -38,7 +38,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	}
 	defer sourceConnection.Close()
 	sourcePool := sourceConnection.Pool()
-	sourcePacks, err := referenceassembly.NewRecoveryStorage(source.Server.Config.Roots.TemporaryWork.Path, source.Server.Config.Roots.ReferencePackStorage.Path, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+	sourcePacks, err := referenceassembly.NewRecoveryStorage(source.Server.Config.Roots.TemporaryWork.Path, source.Server.Config.Roots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	defer targetConnection.Close()
 	targetPool := targetConnection.Pool()
 	temporaryRoot, publishedRoot := t.TempDir(), t.TempDir()
-	targetPacks, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+	targetPacks, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,14 +129,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 		t.Fatal(err)
 	}
 	defer restoredStorage.Close()
-	finalizer, err := extensionassembly.NewReferencePackMutationFinalizer(func(err error) { t.Errorf("unexpected reference mutation: %v", err) })
-	if err != nil {
-		t.Fatal(err)
-	}
-	retained, err := reference_data.NewRetention(targetPool, restoredStorage, time.Now, reference_data.IntegrityOptions{Finalizer: finalizer, Limits: reference_data.DefaultLimits()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	retained := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: targetPool, Storage: restoredStorage}).Retention()
 	if err := reporting.ValidateRetainedSnapshotModels(ctx, source.Jobs, targetPool, retained); err != nil {
 		t.Fatal("restored snapshot admission invalid", err)
 	}

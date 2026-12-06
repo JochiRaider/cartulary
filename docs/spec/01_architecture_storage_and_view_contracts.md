@@ -9670,6 +9670,27 @@ appear in stdout or stderr.
 Profiles: base
 Verified by: AC-536, AC-599
 
+**REQ-01-714**
+When the `reference_pack` profile is claimed, the deployment defines exactly
+this deployment-local logical command:
+
+```text
+operator reference-pack import <bundle_name> [--timeout-seconds <seconds>]
+```
+
+The Reference Pack NLSpec (RP-REQ-180 through RP-REQ-182) owns its grammar,
+admission, error mapping and its result object
+`cartulary.reference_pack_operator_result.v1`. The command runs as a local
+process, creates no network listener, and is authorized as the recovery CLI
+is: by local operator authorization, not by `deployment_admin`. It uses the
+observation tokens of this section. Deadline expiry is `operation_timed_out`
+with `timeout_elapsed`, caller cancellation is `operation_cancelled` with
+`caller_cancelled`, and each has `result='failed'` and exit code `4`. Expiry
+and cancellation end only the command's observation; an admitted Job is
+neither cancelled nor replayed.
+Profiles: reference_pack
+Verified by: AC-660
+
 ### 12.3 Incident portability
 
 Operational backup and restore, `backup_set`, `backup_attestation`, restore anchors, and restore-verification state are deployment-local operational state. They are not incident-portability content.

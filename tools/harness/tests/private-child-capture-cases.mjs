@@ -270,17 +270,25 @@ child.on("error",()=>process.exit(12));child.on("close",()=>process.exit(12));
         return true;
       });
     } else if (scenario === "allocation") {
-      const catalog = JSON.parse(fs.readFileSync(new URL("../../test_families/module.timeline.json", import.meta.url), "utf8"));
-      const rows = catalog.rows.filter((row) => row.selector?.file === "apps/web/e2e/measurement/timeline-grid.spec.ts");
-      assert.equal(rows.length, 4);
-      const labels = rows.map((row) => row.row_id);
-      const settled = await Promise.allSettled([...labels, ...labels].map((label) => run("process.stdout.write(process.env.SEMANTIC_LABEL)", { env: { ...options.env, SEMANTIC_LABEL: label } })));
+      // Semantic names are the caller's own metadata. Allocation must not depend
+      // on their length or uniqueness, so every name runs twice at once and one
+      // is longer than an allocation name may be. The names are this case's own,
+      // so no other owner's catalog decides how many captures it allocates.
+      const names = [
+        "module.sample.measurement.grid_scroll.small",
+        "module.sample.measurement.grid_scroll.large",
+        "module.sample.measurement.window_change",
+        `module.sample.measurement.${"long_semantic_name.".repeat(8)}end`,
+      ];
+      assert.ok(names.some((name) => name.length > 128));
+      const labels = [...names, ...names];
+      const settled = await Promise.allSettled(labels.map((label) => run("process.stdout.write(process.env.SEMANTIC_LABEL)", { env: { ...options.env, SEMANTIC_LABEL: label } })));
       const failures = settled.filter((result) => result.status === "rejected").map((result) => result.reason);
       if (failures.length) throw new AggregateError(failures, "capture fixture acquisition failed");
       const results = settled.map((result) => result.value);
-      assert.equal(new Set(results.map((result) => result.stdoutPath)).size, 8);
+      assert.equal(new Set(results.map((result) => result.stdoutPath)).size, labels.length);
       for (const [index, result] of results.entries()) {
-        assert.equal(result.stdout, labels[index % 4]);
+        assert.equal(result.stdout, labels[index]);
         assert.equal(result.status, 0);
         assert.equal(result.signal, null);
         const directory = path.dirname(result.stdoutPath);

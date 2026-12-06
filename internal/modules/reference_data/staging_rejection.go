@@ -8,6 +8,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 )
 
+// ImportStorageError is an operational failure reading an import's source
+// bytes or publishing its input object. It carries no content verdict. A
+// transport adapter that names the failing step reads it with errors.As.
+type ImportStorageError struct{ Err error }
+
+func (e *ImportStorageError) Error() string { return e.Err.Error() }
+func (e *ImportStorageError) Unwrap() error { return e.Err }
+
 func importStagingError(ctx context.Context, err error) error {
 	if cause := ctx.Err(); cause != nil {
 		return cause
@@ -31,7 +39,7 @@ func importStagingError(ctx context.Context, err error) error {
 		}
 		return &ContentRejection{Code: "container_bytes_exceeded", CheckID: "container_bytes", Summary: summaryFromFormat(summary)}
 	}
-	return err
+	return &ImportStorageError{Err: err}
 }
 
 // ImportContentRejection recognizes a sole typed rejection for transport

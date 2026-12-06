@@ -950,8 +950,9 @@ The implementation MUST emit spans for the following families when tracing is en
 Reference Pack instrumentation uses exactly `reference_pack.import`,
 `reference_pack.verify`, `reference_pack.reverify`, `reference_pack.activate`,
 `reference_pack.disable`, `reference_pack.refresh`, `reference_pack.reconcile`,
-`reference_pack.remove`, `reference_pack.invalidate`, `reference_pack.collection`, and `reference_pack.lookup`
-as operation and span names. Each internal span inherits the current local
+`reference_pack.remove`, `reference_pack.invalidate`,
+`reference_pack.collection`, `reference_pack.lookup`, and
+`reference_pack.integrity_scan` as operation and span names. Each internal span inherits the current local
 context, has no links or events, and emits only `cartulary.operation` and
 `cartulary.result`. This family narrows the general error-attribute rule:
 non-success outcomes other than ordinary cancellation set status `Error` with
@@ -964,8 +965,10 @@ Import spans cover bounded upload preparation through admission or rejection.
 Verification spans cover one container. Reverify and refresh spans cover the
 whole execution attempt, including atomic finalization; a committed mixed
 refresh reports `rejected` even when finalization itself succeeds. Lifecycle
-and reconciliation spans cover their owner operation. All five consumer
-operations use `reference_pack.lookup`; an admitted invalid indicator value
+and reconciliation spans cover their owner operation. An integrity-scan span
+covers one pass; each invalidation the pass publishes is its own
+`reference_pack.invalidate` operation. All six consumer operations of
+Reference Pack Table 21-A use `reference_pack.lookup`; an admitted invalid indicator value
 is a successful evaluation, while an operation error is a rejected or failed
 lookup. Telemetry is execution observation, not idempotent audit evidence.
 
@@ -977,6 +980,16 @@ values, lookup values, source URLs, storage paths, signatures, keys, raw errors,
 or exception events may reach this observer. Instrument creation or export
 failure never changes product results. Reference Pack events that need durable
 attribution belong to administrative audit and attestations.
+
+Reference Pack maintenance also exposes
+`cartulary.reference_pack.collection.last_success.age` through the same scope
+(amended 2026-12-06). It is absent before the first successful collection
+sweep of the process, uses elapsed monotonic time since that success,
+continues aging through failed sweeps, and resets on the next success. The
+startup sweep counts. Observation performs no database or storage reads, and
+an observer or exporter failure changes no maintenance outcome.
+`cartulary.reference_pack.integrity_scan.last_success.age` has the same shape
+and semantics for integrity-scan passes.
 
 ### 9.4 HTTP server standard attribute allowlist
 
@@ -1127,6 +1140,9 @@ When metrics are enabled, the implementation MUST emit only the metric instrumen
 | `cartulary.network_flow.cleanup.examined` | Counter | `{result}` | Committed candidate examinations, including retained candidates. | No attributes. |
 | `cartulary.network_flow.cleanup.continuation` | ObservableGauge | `1` | Last successful dispatcher decision: paced continuation is 1, base cadence is 0. | No attributes. |
 | `cartulary.network_flow.cleanup.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful sweep, without database reads. | No attributes. |
+| `cartulary.reference_pack.operation.duration` | Histogram | `s` | Reference Pack operation duration by closed outcome. | `cartulary.operation`, `cartulary.result`. |
+| `cartulary.reference_pack.collection.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful collection sweep, without database reads. | No attributes. |
+| `cartulary.reference_pack.integrity_scan.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful integrity-scan pass, without database reads. | No attributes. |
 | `cartulary.postgres.operation.duration` | Histogram | `s` | Postgres dependency operation duration. | `db.system.name`, `cartulary.operation`, `cartulary.result`, optional `cartulary.error_class`. |
 | `cartulary.objectstore.operation.duration` | Histogram | `s` | Object-store dependency operation duration. | `cartulary.operation`, `cartulary.result`, optional `cartulary.error_class`. |
 | `cartulary.objectstore.transfer.bytes` | Histogram | `By` | Safe object-store transfer size. | `cartulary.operation`, `cartulary.result`; no object labels. |
@@ -1627,6 +1643,7 @@ selection; removing or deactivating a declared dependency fails validation.
 - **OTEL-AC-026:** Metric temporality is cumulative for every current-profile instrument.
 - **OTEL-AC-026A:** Metric `Bind` or pre-bound attribute paths are absent from Cartulary instrumentation or are proven unable to bypass §8 and §10.4 validation.
 - **OTEL-AC-026B:** `OTEL-CORPUS-019` proves exact Jobs queued and queue-wait measurements plus Network Flow phase, volume, cleanup progress, continuation, and last-success age semantics; disabled export, observer failure, exporter failure, cancellation, and timeout leave product state and responses unchanged, and privacy sentinels never enter signals.
+- **OTEL-AC-026C:** Reference Pack maintenance freshness gauges are absent before the first success, age through failures and reset on success, carry no attributes, and read no database or storage state when observed; observer or exporter failure changes no maintenance outcome. `reference_pack.integrity_scan` emits only `cartulary.operation` and `cartulary.result`.
 
 ### 15.6 Logs criteria
 

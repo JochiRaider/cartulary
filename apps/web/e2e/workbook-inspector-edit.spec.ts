@@ -2097,17 +2097,29 @@ test("Reference target deletion merge and membership removal preserve exact choi
   );
   await page.getByTestId(genericEditSubmitTestId(taskView)).click();
   const mergeResponse = await mergeResult;
-  expect(mergeResponse.ok()).toBe(true);
+  // The request names the exact record chosen before the merge. A fresh link
+  // to a merged Host is rejected as a link to a soft-deleted record is (Core 02
+  // REQ-02-273): the editor keeps the choice and nothing is linked.
   expect(
     mergeResponse.request().postDataJSON().changes[0].action_payload.actions,
   ).toEqual([{ op: "add_record_ref", linked_record_id: loser.record_id }]);
+  expect(mergeResponse.status()).toBe(400);
+  const rejection = (await mergeResponse.json()) as {
+    error: { code: string; details: { field: string; reason_code: string } };
+  };
+  expect(rejection.error.code).toBe("invalid_mutation_payload");
+  expect(rejection.error.details).toMatchObject({
+    field: "task.linked_record_ids",
+    reason_code: "invalid_value",
+  });
+  await expect(linked).toHaveValue(loser.record_id);
   const savedTask = (await queryViewRows(page, f.incident, taskView)).find(
     (row) => row.record_id === task.record_id,
   );
-  const links = savedTask?.cells["task.linked_record_ids"]?.value as {
-    items: { item_ref: string }[];
-  };
-  expect(links.items.map((item) => item.item_ref)).toEqual([
-    `record_ref:${loser.record_id}`,
-  ]);
+  expect(savedTask).toBeDefined();
+  const links = savedTask?.cells["task.linked_record_ids"]?.value as
+    | { items: { item_ref: string }[] }
+    | null
+    | undefined;
+  expect((links?.items ?? []).map((item) => item.item_ref)).toEqual([]);
 });

@@ -25,7 +25,7 @@
     ],
     "active_job_kinds": [
       "import.discovery_v1",
-      "reference_pack.refresh_v1",
+      "reference_pack.refresh_v2",
       "unknown"
     ],
     "terminal_results": [

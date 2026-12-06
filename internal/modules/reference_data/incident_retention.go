@@ -15,7 +15,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 // IncidentReferences retains source references as historical evidence. It does
@@ -46,18 +45,6 @@ type portableExecutionGuard interface {
 	ValidateExecutionTx(context.Context, pgx.Tx, jobs.Execution) error
 }
 
-type IncidentReferenceOptions struct {
-	Lifetime      *VerificationLifetime
-	Postgres      dbport.DB
-	Storage       ArtifactStorage
-	Configuration Configuration
-	Limits        Limits
-	JobExecutions portableExecutionGuard
-	JobOperations referenceJobOperations
-	Observer      OperationObserver
-	Now           func() time.Time
-}
-
 // incidentReferences reaches Postgres and artifact storage only through its
 // verifier's shared dependencies, so one construction owns both handles.
 type incidentReferences struct {
@@ -75,16 +62,6 @@ const incidentRetentionNamespace = "reference_pack:incident_retention"
 // operation.
 func incidentRetentionOperationID(source uuid.UUID) uuid.UUID {
 	return uuid.NewSHA1(source, []byte(incidentRetentionNamespace))
-}
-
-func NewIncidentReferences(options IncidentReferenceOptions) (IncidentReferences, error) {
-	if options.Lifetime == nil || options.Postgres == nil || options.Storage == nil || options.Now == nil {
-		return nil, errors.New("reference pack: incident retention dependencies required")
-	}
-	if err := options.Limits.Validate(); err != nil {
-		return nil, err
-	}
-	return newIncidentReferences(&referenceDependencies{lifetime: options.Lifetime, pool: options.Postgres, storage: options.Storage, clockTrusted: options.Configuration.ClockTrusted, limits: options.Limits, observer: options.Observer, now: options.Now}, options.JobExecutions, options.JobOperations)
 }
 
 func newIncidentReferences(dependencies *referenceDependencies, executions portableExecutionGuard, operations referenceJobOperations) (IncidentReferences, error) {

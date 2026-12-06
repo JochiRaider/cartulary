@@ -456,7 +456,7 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sourcePacks.Close()
-	if err := reference_data.ReconcileBaseRelease(ctx, mustOpenOperatorPool(t, sourceDB.DSN), sourcePacks, reference_data.BaseReleaseOptions{Finalizer: recoveryBaseFinalizer(t), Limits: reference_data.DefaultLimits()}, time.Now().UTC()); err != nil {
+	if err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: mustOpenOperatorPool(t, sourceDB.DSN), Storage: sourcePacks}).Start(ctx, false, time.Now().UTC()); err != nil {
 		t.Fatal("seed retained Base registries", err)
 	}
 	operatorBin := injectedOperatorBinary(t)
@@ -584,7 +584,7 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restoredPacks.Close()
-	if err := reference_data.ValidateRequiredState(ctx, mustOpenOperatorPool(t, targetDB.DSN), restoredPacks, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+	if err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: mustOpenOperatorPool(t, targetDB.DSN), Storage: restoredPacks}).ValidateRetainedState(ctx); err != nil {
 		t.Fatal("restored Reference Pack state not ready", err)
 	}
 	var restoredMembers int
@@ -877,10 +877,10 @@ func seedOperatorRecoveryBackupSet(t testing.TB, ctx context.Context, pool *pgxp
 		t.Fatal(err)
 	}
 	defer livePacks.Close()
-	if err := reference_data.ReconcileBaseRelease(ctx, pool, livePacks, reference_data.BaseReleaseOptions{Finalizer: recoveryBaseFinalizer(t), Limits: reference_data.DefaultLimits()}, consistencyPointAt.Add(-time.Hour)); err != nil {
+	if err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: pool, Storage: livePacks}).Start(ctx, false, consistencyPointAt.Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	packs, err := referenceassembly.NewRecoveryStorage(deployment.Roots.TemporaryWork.Path, deployment.Roots.ReferencePackStorage.Path, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+	packs, err := referenceassembly.NewRecoveryStorage(deployment.Roots.TemporaryWork.Path, deployment.Roots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1710,13 +1710,4 @@ func envPairs(env map[string]string) []string {
 		pairs = append(pairs, key+"="+value)
 	}
 	return pairs
-}
-
-func recoveryBaseFinalizer(t testing.TB) reference_data.ActionFinalizer {
-	t.Helper()
-	finalizer, err := extensionassembly.NewReferencePackMutationFinalizer(func(err error) { t.Errorf("indeterminate Base publication: %v", err) })
-	if err != nil {
-		t.Fatal(err)
-	}
-	return finalizer
 }

@@ -17623,8 +17623,8 @@
       "qualified_name": "public.reference_pack_operations.rp_operations_ck1",
       "management_class": "cartulary_authored",
       "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
+      "migration_version": 32,
+      "migration_file": "00032_reference_pack_operation_kinds.sql",
       "dependency_object_ids": [
         "table.public.reference-pack-operations"
       ],

@@ -1,0 +1,14 @@
+{
+  "schema_id": "cartulary.verification_contract.v3",
+  "owner_id": "platform.canonicaljson",
+  "verifications": [
+    {
+      "verification_id": "platform.canonicaljson.verification.behavior_contract",
+      "behavior_class": "architecture",
+      "profile": "base",
+      "evidence_kinds": [
+        "go_test"
+      ]
+    }
+  ]
+}

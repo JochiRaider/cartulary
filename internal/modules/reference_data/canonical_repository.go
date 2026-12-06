@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,7 +14,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/contractadmission"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 // canonicalRepository is private owner persistence behind consumer and
@@ -26,9 +24,9 @@ type canonicalRepository struct {
 	invalidate func(context.Context, string, string) error
 }
 
-// NewConsumer constructs a standalone consumer with independent owner integrity
-// publication enabled, including when operator administration is disabled.
-// Definitive retained-content loss may change health/selection and append audit
+// consumer returns the consumer with independent owner integrity publication
+// enabled, including when operator administration is disabled. Definitive
+// retained-content loss may change health/selection and append audit
 // attestations before returning pack_unavailable. Operational read failures do
 // not publish invalidation. The integrity service rechecks content and guards
 // publication against concurrent replacement; a failed read does not guarantee
@@ -37,14 +35,6 @@ type canonicalRepository struct {
 // Callers must not hold source/publication guards while using this consumer.
 // Use Runtime.RegistryAssignments for source transactions so definitive loss releases
 // the entire transaction before independent integrity publication acquires guards.
-func NewConsumer(pool dbport.DB, storage ArtifactStorage, codec *pagination.Codec, now func() time.Time, integrity IntegrityOptions) (Consumer, error) {
-	service, err := newIntegrityService(pool, storage, now, integrity)
-	if err != nil {
-		return nil, err
-	}
-	return service.consumer(codec)
-}
-
 func (c *integrityService) consumer(codec *pagination.Codec) (Consumer, error) {
 	if codec == nil {
 		return nil, errors.New("reference pack: incomplete consumer dependencies")
@@ -88,6 +78,16 @@ func decodeRetainedSet(data []byte, id, digest string) (PackSet, error) {
 	return packSetFromFormat(set), nil
 }
 func (r *canonicalRepository) Provenance(ctx context.Context, setID, key string) (PackProvenance, error) {
+	return r.provenance(ctx, setID, key, r.requireAvailable)
+}
+
+// RetainedProvenance is Provenance for a caller that vouches for every byte of
+// the version, as retention binding does.
+func (r *canonicalRepository) RetainedProvenance(ctx context.Context, setID, key string) (PackProvenance, error) {
+	return r.provenance(ctx, setID, key, r.requireRetained)
+}
+
+func (r *canonicalRepository) provenance(ctx context.Context, setID, key string, require func(context.Context, string, PackProvenance) error) (PackProvenance, error) {
 	var data, setData []byte
 	var digest string
 	err := r.pool.QueryRow(ctx, `SELECT canonical_set,canonical_provenance,pack_set_sha256 FROM reference_pack_sets WHERE pack_set_id=$1`, setID).Scan(&setData, &data, &digest)
@@ -118,13 +118,18 @@ func (r *canonicalRepository) Provenance(ctx context.Context, setID, key string)
 		if anchor.PackSetID != setID {
 			return PackProvenance{}, consumerError("pack_unavailable")
 		}
-		if err := r.requireAvailable(ctx, setID, anchor); err != nil {
+		if err := require(ctx, setID, anchor); err != nil {
 			return PackProvenance{}, err
 		}
 		return anchor, nil
 	}
 	return PackProvenance{}, consumerError("pack_unavailable")
 }
+
+// requireAvailable is the availability gate of consumer reads: the recorded
+// version condition and a complete index for the exact content. It opens no
+// retained object. An operation that needs retained bytes verifies the bytes
+// it opens, and the integrity scan checks the versions no byte read touches.
 func (r *canonicalRepository) requireAvailable(ctx context.Context, setID string, p PackProvenance) error {
 	var health string
 	var failure *string
@@ -141,6 +146,16 @@ func (r *canonicalRepository) requireAvailable(ctx context.Context, setID string
 	}
 	if !indexed || health != "verified_available" && !(health == "failed" && pinned && failure != nil && *failure == "metadata_expired") {
 		return consumerError("pack_unavailable")
+	}
+	return nil
+}
+
+// requireRetained is requireAvailable plus the complete retained-member check.
+// Retention binding and startup reconciliation use it: they vouch for every
+// byte of the version, not for one read.
+func (r *canonicalRepository) requireRetained(ctx context.Context, setID string, p PackProvenance) error {
+	if err := r.requireAvailable(ctx, setID, p); err != nil {
+		return err
 	}
 	if err := checkRetainedVersion(ctx, r.pool, r.storage, p.PackKey, p.PackVersion); err != nil {
 		var rejected *ContentRejection

@@ -14,7 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
@@ -75,11 +76,7 @@ func TestATTACKProductionPackRestoresPinnedHistory_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(storage.Close)
-		finalizer, err := extensionassembly.NewReferencePackMutationFinalizer(func(err error) { t.Error(err) })
-		if err != nil {
-			t.Fatal(err)
-		}
-		consumer, err := reference_data.NewConsumer(h.Pool, storage, pagination.NewCodec([32]byte{1}), func() time.Time { return time.Now().UTC() }, reference_data.IntegrityOptions{Finalizer: finalizer, Limits: reference_data.DefaultLimits()})
+		consumer, err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: h.Pool, Storage: storage}).Consumer(pagination.NewCodec([32]byte{1}))
 		if err != nil {
 			t.Fatal(err)
 		}

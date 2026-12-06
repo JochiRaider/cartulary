@@ -16,7 +16,7 @@ type OperationObserver interface {
 // ReferenceOperationNames is the closed operation vocabulary. Observers emit
 // no signal for any other name.
 func ReferenceOperationNames() []string {
-	return []string{"reference_pack.import", "reference_pack.verify", "reference_pack.reverify", "reference_pack.activate", "reference_pack.disable", "reference_pack.refresh", "reference_pack.reconcile", "reference_pack.remove", "reference_pack.invalidate", "reference_pack.collection", "reference_pack.lookup"}
+	return []string{"reference_pack.import", "reference_pack.verify", "reference_pack.reverify", "reference_pack.activate", "reference_pack.disable", "reference_pack.refresh", "reference_pack.reconcile", "reference_pack.remove", "reference_pack.invalidate", "reference_pack.collection", "reference_pack.lookup", "reference_pack.integrity_scan"}
 }
 
 // ReferenceOperationResults is the closed result vocabulary. Observers record

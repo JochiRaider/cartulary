@@ -13,8 +13,9 @@ import (
 )
 
 // Descriptor reads the exact signed member for this immutable logical tuple.
-// The consumer has already checked complete version availability; this read
-// additionally binds the bytes it returns, including a concurrent storage loss.
+// The consumer has already passed the availability gate, which opens no
+// retained object; this read verifies the one object it opens against its
+// recorded length and digest, and a content failure starts invalidation.
 func (r *canonicalRepository) Descriptor(ctx context.Context, member PackSetMember) (json.RawMessage, error) {
 	if member.ProfileID != dataset.ProfileID {
 		return nil, nil

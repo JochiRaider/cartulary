@@ -19,10 +19,10 @@ import (
 
 var errHistoricalIntegrity = errors.New("reference pack: retained historical integrity check failed")
 
-// ValidateRequiredState runs before serving traffic. It authenticates retained
+// validateRequiredState runs before serving traffic. It authenticates retained
 // success at its recorded verification instant, including expired historical
 // pins, without advancing trust or changing health or administrative intent.
-func ValidateRequiredState(ctx context.Context, db dbport.DB, storage ArtifactStorage, limits Limits, lifetime *VerificationLifetime) error {
+func validateRequiredState(ctx context.Context, db dbport.DB, storage ArtifactStorage, limits Limits, lifetime *VerificationLifetime) error {
 	if err := limits.Validate(); err != nil {
 		return err
 	}

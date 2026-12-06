@@ -29,11 +29,12 @@ type RuntimeOptions struct {
 	OperationClock func() time.Time
 }
 
-// Runtime is the server's single composition of Reference Data. It builds
-// each shared service once and hands out role-typed views. Processes that do
-// not run the deployment runtime (the operator command, recovery, and other
-// owners' fixtures) use the standalone constructors, which apply the same
-// validation.
+// Runtime is the single composition of Reference Data. It builds each shared
+// service once and hands out role-typed views; the server and other owners'
+// fixtures both construct it. Only the server runs its Maintenance. The
+// operator command and recovery do not run the deployment runtime: they use
+// NewImportAdmission, RestoreHistoricalState and NewObjectCollector, which
+// apply the same validation.
 type Runtime struct {
 	operations *referenceDependencies
 	integrity  *integrityService
@@ -54,7 +55,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	if options.Postgres == nil || options.Storage == nil || options.Lifetime == nil || options.Finalizer == nil || options.Now == nil {
 		return nil, errors.New("reference pack: incomplete runtime dependencies")
 	}
-	integrity, err := newIntegrityService(options.Postgres, options.Storage, options.Now, IntegrityOptions{Observer: options.Observer, Finalizer: options.Finalizer, Limits: options.Limits})
+	integrity, err := newIntegrityService(options.Postgres, options.Storage, options.Now, integrityOptions{Observer: options.Observer, Finalizer: options.Finalizer, Limits: options.Limits})
 	if err != nil {
 		return nil, err
 	}
@@ -71,13 +72,22 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 // retained state. Each failure is fatal to startup.
 func (r *Runtime) Start(ctx context.Context, profileClaimed bool, at time.Time) error {
 	d := r.operations
-	if err := ReconcileBaseRelease(ctx, d.pool, d.storage, BaseReleaseOptions{Observer: d.observer, Finalizer: r.finalizer, ProfileClaimed: profileClaimed, ClockTrusted: d.clockTrusted, Limits: d.limits}, at); err != nil {
+	if err := reconcileBaseRelease(ctx, d.pool, d.storage, baseReleaseOptions{Observer: d.observer, Finalizer: r.finalizer, ProfileClaimed: profileClaimed, ClockTrusted: d.clockTrusted, Limits: d.limits}, at); err != nil {
 		return fmt.Errorf("reconcile Base reference registries: %w", err)
 	}
-	if err := ValidateRequiredState(ctx, d.pool, d.storage, d.limits, d.lifetime); err != nil {
+	if err := r.ValidateRetainedState(ctx); err != nil {
 		return fmt.Errorf("validate retained Reference Pack state: %w", err)
 	}
 	return nil
+}
+
+// ValidateRetainedState is the read-only half of Start. It authenticates
+// retained state as startup does and reconciles nothing, so a check that must
+// not repair what it inspects, such as one over a restored target, calls it
+// alone.
+func (r *Runtime) ValidateRetainedState(ctx context.Context) error {
+	d := r.operations
+	return validateRequiredState(ctx, d.pool, d.storage, d.limits, d.lifetime)
 }
 
 // ReconcileTerminalJobs runs after the Jobs runtime has classified inactive

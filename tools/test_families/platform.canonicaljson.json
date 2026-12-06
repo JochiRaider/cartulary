@@ -1,0 +1,35 @@
+{
+  "schema_id": "cartulary.test_family_manifest.v16",
+  "owner_id": "platform.canonicaljson",
+  "rows": [
+    {
+      "row_id": "platform.canonicaljson.unit.strict_canonical_json_admission_a38105e2fb",
+      "owner_id": "platform.canonicaljson",
+      "family_id": "platform.canonicaljson.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "platform.canonicaljson.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/platform/canonicaljson",
+        "tests": [
+          "TestRFC8785RejectsNonFiniteValues",
+          "TestRFC8785SerializationSample",
+          "TestRFC8785UsesUTF16PropertyOrdering",
+          "TestStrictAdmissionPreservesLexicalNumbersAndUnicode_Unit",
+          "TestStrictAdmissionRejectsLossyJSON_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    }
+  ]
+}

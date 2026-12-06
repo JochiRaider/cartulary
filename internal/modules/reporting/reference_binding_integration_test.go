@@ -17,7 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
@@ -257,13 +258,5 @@ func reportingReadinessReferences(t *testing.T, harness *appsupport.ServerHarnes
 		t.Fatal(err)
 	}
 	t.Cleanup(storage.Close)
-	finalizer, err := extensionassembly.NewReferencePackMutationFinalizer(func(err error) { t.Errorf("unexpected integrity mutation: %v", err) })
-	if err != nil {
-		t.Fatal(err)
-	}
-	retention, err := reference_data.NewRetention(harness.Pool, storage, time.Now, reference_data.IntegrityOptions{Finalizer: finalizer, Limits: reference_data.DefaultLimits()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return retention
+	return verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: harness.Pool, Storage: storage}).Retention()
 }

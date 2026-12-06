@@ -194,6 +194,10 @@
       "contract_path": "contracts/verification/owners/platform.bootstrap.json"
     },
     {
+      "owner_id": "platform.canonicaljson",
+      "contract_path": "contracts/verification/owners/platform.canonicaljson.json"
+    },
+    {
       "owner_id": "platform.config",
       "contract_path": "contracts/verification/owners/platform.config.json"
     },

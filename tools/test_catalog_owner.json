@@ -237,6 +237,11 @@
       "status": "active"
     },
     {
+      "owner_id": "platform.canonicaljson",
+      "manifest_path": "tools/test_families/platform.canonicaljson.json",
+      "status": "active"
+    },
+    {
       "owner_id": "platform.config",
       "manifest_path": "tools/test_families/platform.config.json",
       "status": "active"

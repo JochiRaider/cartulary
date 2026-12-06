@@ -20,6 +20,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
 	"github.com/JochiRaider/cartulary/internal/platform/config"
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
+	"github.com/JochiRaider/cartulary/internal/platform/extensionstore"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpruntime"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -289,6 +290,29 @@ func TestServerRunnerFatalLossClosesAdmissionDrainsAndExitsSeventy(t *testing.T)
 		<-finished
 		if got := stderr.String(); got != "{\"code\":\"extension_integrity_failure\",\"reason_code\":\"operation_cancellation_grace_exhausted\"}\n" {
 			t.Fatalf("forced startup diagnostic = %q", got)
+		}
+	})
+	t.Run("every owner finalizer cause maps through one classifier", func(t *testing.T) {
+		// The first three are what an owner Job finalizer reports for an
+		// indeterminate commit. A classified cause keeps its registered reason,
+		// whichever finalizer delivers it.
+		for _, tc := range []struct {
+			name   string
+			cause  error
+			reason string
+		}{
+			{"indeterminate commit", errors.Join(io.ErrUnexpectedEOF, nil), "indeterminate_database_commit"},
+			{"commit wait bound elapsed", errors.Join(context.Canceled, nil), "indeterminate_database_commit"},
+			{"invalid transition", extensionstore.ErrInvalidTransition, "indeterminate_database_commit"},
+			{"state readback mismatch", errors.Join(io.ErrUnexpectedEOF, extensions.ErrStateReadbackMismatch), "migration_ledger_state_mismatch"},
+			{"classified state integrity", &extensions.FatalStateIntegrityError{Cause: extensions.ErrStateReadbackMismatch}, "migration_ledger_state_mismatch"},
+			{"grace exhausted", errors.Join(io.ErrUnexpectedEOF, extensiondeadline.ErrGraceExhausted), "operation_cancellation_grace_exhausted"},
+		} {
+			runtime := &Runtime{lifecycle: processlifecycle.New()}
+			runtime.fatalIntegrity(tc.cause)
+			if got := runtime.lifecycle.FatalReason(); got != tc.reason {
+				t.Errorf("%s: fatal reason = %q, want %q", tc.name, got, tc.reason)
+			}
 		}
 	})
 	var stderr bytes.Buffer

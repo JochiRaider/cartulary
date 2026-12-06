@@ -4,13 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 // SetBinding is retained with a consumer artifact. Provenance is the immutable
@@ -41,14 +39,6 @@ type RetainedBindingValidator interface {
 type retention struct {
 	repository *canonicalRepository
 	integrity  *integrityService
-}
-
-func NewRetention(pool dbport.DB, storage ArtifactStorage, now func() time.Time, integrity IntegrityOptions) (Retention, error) {
-	service, err := newIntegrityService(pool, storage, now, integrity)
-	if err != nil {
-		return nil, err
-	}
-	return service.retention(), nil
 }
 
 func (c *integrityService) retention() Retention {
@@ -120,7 +110,7 @@ func (r *retention) ValidateBinding(ctx context.Context, binding SetBinding) err
 		return invalid
 	}
 	for i, m := range set.Members {
-		p, err := r.repository.Provenance(ctx, set.ID, m.Key)
+		p, err := r.repository.RetainedProvenance(ctx, set.ID, m.Key)
 		if err != nil {
 			return err
 		}

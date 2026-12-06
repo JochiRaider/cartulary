@@ -63,7 +63,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	packs, err := referenceassembly.NewRecoveryStorage(cfg.Roots.TemporaryWork.Path, cfg.Roots.ReferencePackStorage.Path, reference_data.DefaultLimits(), lifetime)
+	packs, err := referenceassembly.NewRecoveryStorage(cfg.Roots.TemporaryWork.Path, cfg.Roots.ReferencePackStorage.Path, configassembly.ReferencePackLimits(cfg), lifetime)
 	if err != nil {
 		return err
 	}

@@ -50,7 +50,7 @@ var FrozenMandatoryRegistryKeys = []string{"type_registry.evidence", "type_regis
 // FrozenOperationNames and FrozenResultTokens are the closed telemetry
 // vocabularies for Reference Pack operations.
 var (
-	FrozenOperationNames = []string{"reference_pack.import", "reference_pack.verify", "reference_pack.reverify", "reference_pack.activate", "reference_pack.disable", "reference_pack.refresh", "reference_pack.reconcile", "reference_pack.remove", "reference_pack.invalidate", "reference_pack.collection", "reference_pack.lookup"}
+	FrozenOperationNames = []string{"reference_pack.import", "reference_pack.verify", "reference_pack.reverify", "reference_pack.activate", "reference_pack.disable", "reference_pack.refresh", "reference_pack.reconcile", "reference_pack.remove", "reference_pack.invalidate", "reference_pack.collection", "reference_pack.lookup", "reference_pack.integrity_scan"}
 	FrozenResultTokens   = []string{"success", "rejected", "conflict", "canceled", "failed", "timeout"}
 )
 

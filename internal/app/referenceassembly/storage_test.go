@@ -354,13 +354,13 @@ func TestReferencePackRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing.
 	}
 	t.Run("recovery preserves confined object identity", func(t *testing.T) {
 		ctx := context.Background()
-		source, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+		source, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer source.Close()
 		targetRoot := filepath.Join(t.TempDir(), "restored")
-		target, err := referenceassembly.NewRecoveryStorage(filepath.Join(t.TempDir(), "scratch"), targetRoot, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+		target, err := referenceassembly.NewRecoveryStorage(filepath.Join(t.TempDir(), "scratch"), targetRoot, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}

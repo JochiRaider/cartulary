@@ -1266,8 +1266,8 @@ var Artifacts = []Artifact{
 	},
 	{
 		Path:   "contracts/reference-pack-fixtures/fixtures/owner_veris_lifecycle.v1.json",
-		JSON:   "{\"fixture_id\":\"rpfx_owner_veris_lifecycle\",\"owner_id\":\"module.reference_data\",\"row_id\":\"module.reference_data.integration.framework_veris_independently_imports_activates_8ed7f795eb\",\"scenario\":\"veris_lifecycle\",\"schema_id\":\"cartulary.reference_pack_owner_fixture.v1\",\"test_name\":\"TestVERISProfileConsumer_Integration\"}",
-		SHA256: "4404f45076d87d7ac0e3974dff0501a59eba73c4362a5b801a231d74f54cbeb8",
+		JSON:   "{\"fixture_id\":\"rpfx_owner_veris_lifecycle\",\"owner_id\":\"module.reference_data\",\"row_id\":\"module.reference_data.integration.veris_canonical_lifecycle_188a8f22e6\",\"scenario\":\"veris_lifecycle\",\"schema_id\":\"cartulary.reference_pack_owner_fixture.v1\",\"test_name\":\"TestVERISCanonicalProductionLifecycle_Integration\"}",
+		SHA256: "cb87217ddcda882c285d4182a99b71d2aea70efd79d5bc1d9c6cc334f03219a3",
 	},
 	{
 		Path:   "contracts/reference-pack-fixtures/fixtures/owner_veris_portability.v1.json",

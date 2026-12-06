@@ -188,6 +188,12 @@
       "filename": "00031_network_flow_row_table_key.sql",
       "sha256": "1e2fa03a4e1866c85f4b492ede44c88f8355f22669f9c5230f3b0ab03fb09bcc",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 32,
+      "filename": "00032_reference_pack_operation_kinds.sql",
+      "sha256": "8e5620a76c31554cddb55b090c3b6bac1b26cb8bb51c18b2d247fc4253f9b4f7",
+      "historical_phase_shaped": false
     }
   ]
 }
