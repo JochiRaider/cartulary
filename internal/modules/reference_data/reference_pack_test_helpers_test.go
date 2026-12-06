@@ -3,7 +3,6 @@ package reference_data_test
 import (
 	"archive/zip"
 	"bytes"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -26,11 +25,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
+	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 )
 
 func consumerIntegrityOptions(t testing.TB) reference_data.IntegrityOptions {
@@ -40,6 +43,22 @@ func consumerIntegrityOptions(t testing.TB) reference_data.IntegrityOptions {
 		t.Fatal(err)
 	}
 	return reference_data.IntegrityOptions{Finalizer: finalizer, Limits: reference_data.DefaultLimits()}
+}
+
+// registryAssignments composes source-transaction registry use through the
+// server's runtime.
+func registryAssignments(t testing.TB, pool dbport.DB, storage reference_data.ArtifactStorage, codec *pagination.Codec, now func() time.Time) reference_data.RegistryAssignments {
+	t.Helper()
+	integrity := consumerIntegrityOptions(t)
+	runtime, err := reference_data.NewRuntime(reference_data.RuntimeOptions{Postgres: pool, Storage: storage, Lifetime: verificationtest.Lifetime(t), Finalizer: integrity.Finalizer, Limits: integrity.Limits, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assignments, err := runtime.RegistryAssignments(codec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return assignments
 }
 
 type bundleOptions struct {
@@ -74,38 +93,45 @@ func integrationCanonical(t testing.TB, v any) []byte {
 	return b
 }
 func integrationDigest(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToString(sum[:]) }
-func integrationSigner(t testing.TB, ordinal int) (ed25519.PrivateKey, string, map[string]any) {
-	seed := sha256.Sum256([]byte("cartulary reference pack integration test key only " + strconv.Itoa(ordinal)))
-	key := ed25519.NewKeyFromSeed(seed[:])
-	public := map[string]any{"keytype": "ed25519", "scheme": "ed25519", "keyval": map[string]any{"public": hex.EncodeToString(key.Public().(ed25519.PublicKey))}}
-	return key, integrationDigest(integrationCanonical(t, public)), public
+
+// integrationKeys are the three root keys; the first also holds every online
+// role.
+func integrationKeys(t testing.TB) []referencepackfixture.TUFKey {
+	t.Helper()
+	keys := make([]referencepackfixture.TUFKey, 3)
+	for ordinal := range keys {
+		key, err := referencepackfixture.LabelledTUFKey("cartulary reference pack integration test key only ", ordinal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys[ordinal] = key
+	}
+	return keys
 }
 func integrationSigned(t testing.TB, signed map[string]any) []byte {
-	count := 1
-	if signed["_type"] == "root" {
-		count = 3
+	t.Helper()
+	keys := integrationKeys(t)
+	if signed["_type"] != "root" {
+		keys = keys[:1]
 	}
-	signatures := []map[string]any{}
-	for i := 0; i < count; i++ {
-		key, id, _ := integrationSigner(t, i)
-		signatures = append(signatures, map[string]any{"keyid": id, "sig": hex.EncodeToString(ed25519.Sign(key, integrationCanonical(t, signed)))})
+	data, err := referencepackfixture.SignTUF(signed, keys...)
+	if err != nil {
+		t.Fatal(err)
 	}
-	slices.SortFunc(signatures, func(a, b map[string]any) int { return strings.Compare(a["keyid"].(string), b["keyid"].(string)) })
-	return integrationCanonical(t, map[string]any{"signed": signed, "signatures": signatures})
+	return data
 }
 func integrationRoot(t testing.TB) []byte {
 	keys := map[string]any{}
 	ids := []string{}
-	for i := 0; i < 3; i++ {
-		_, id, public := integrationSigner(t, i)
-		keys[id] = public
-		ids = append(ids, id)
+	signers := integrationKeys(t)
+	for _, key := range signers {
+		keys[key.ID] = key.Public
+		ids = append(ids, key.ID)
 	}
-	_, online, _ := integrationSigner(t, 0)
 	slices.Sort(ids)
 	roles := map[string]any{"root": map[string]any{"keyids": ids, "threshold": 2}}
 	for _, name := range []string{"targets", "snapshot", "timestamp"} {
-		roles[name] = map[string]any{"keyids": []string{online}, "threshold": 1}
+		roles[name] = map[string]any{"keyids": []string{signers[0].ID}, "threshold": 1}
 	}
 	return integrationSigned(t, map[string]any{"_type": "root", "spec_version": "1.0.35", "version": 1, "expires": integrationSigningDay.Add(365 * 24 * time.Hour).Format(time.RFC3339), "consistent_snapshot": false, "keys": keys, "roles": roles, "cartulary": map[string]any{"schema_id": "cartulary.reference_pack_tuf_root_binding.v1", "trust_repository_id": "integration.repo"}})
 }

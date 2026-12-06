@@ -1,7 +1,6 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/base64"
 	"errors"
 
@@ -10,7 +9,7 @@ import (
 
 var preparedShape = compileProjection("prepared.v1.schema.json")
 
-func admittedPreparedSize(size int) bool { return size > 0 && size <= 71303168 }
+const preparedMaxBytes = 71303168
 
 // ValidatePrepared admits a complete durable preparation, not a successful
 // public version. Publication must separately prove object ownership, index
@@ -19,26 +18,18 @@ func ValidatePrepared(data []byte) error {
 	invalid := errors.New("reference pack: invalid prepared result")
 	// 64 MiB envelope, base64 of a 1 MiB manifest, and at most 68 bounded
 	// object descriptors fit below 68 MiB without changing any pack limit.
-	if !admittedPreparedSize(len(data)) {
+	prepared, ok := admitDocument(data, preparedShape, preparedMaxBytes)
+	if !ok {
 		return invalid
 	}
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !preparedShape.matches(value) {
-		return invalid
-	}
-	canonical, err := canonicaljson.Marshal(value)
-	if err != nil || !bytes.Equal(canonical, data) {
-		return invalid
-	}
-	prepared := value.(map[string]any)
 	envelope := prepared["envelope"].(map[string]any)
 	encodedEnvelope, err := canonicaljson.Marshal(envelope)
-	if err != nil || envelope["distribution_kind"] != "operator_imported" || ValidateSuccessfulEnvelope(encodedEnvelope) != nil {
+	if err != nil || distributionOf(envelope["distribution_kind"]) != OperatorImported || ValidateSuccessfulEnvelope(encodedEnvelope) != nil {
 		return invalid
 	}
 	encodedManifest := prepared["manifest"].(string)
 	manifestBytes, err := base64.StdEncoding.Strict().DecodeString(encodedManifest)
-	if err != nil || len(manifestBytes) > 1048576 || base64.StdEncoding.EncodeToString(manifestBytes) != encodedManifest {
+	if err != nil || len(manifestBytes) > ManifestMaxBytes || base64.StdEncoding.EncodeToString(manifestBytes) != encodedManifest {
 		return invalid
 	}
 	manifest, err := DecodeManifest(manifestBytes, true)

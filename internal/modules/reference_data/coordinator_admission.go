@@ -64,7 +64,7 @@ func probeContainerIdentity(ctx context.Context, storage VerificationStorage, re
 		}
 		return identity, err
 	}
-	data, err := readAttemptMember(ctx, workspace, inventory, "manifest.json", 1048576)
+	data, err := readAttemptMember(ctx, workspace, inventory, "manifest.json", packformat.ManifestMaxBytes)
 	if err == nil {
 		identity.Key, identity.Version = packformat.SafeManifestIdentity(data)
 		if manifest, err := packformat.DecodeManifestSchema(data, true); err == nil {
@@ -78,7 +78,7 @@ func probeContainerIdentity(ctx context.Context, storage VerificationStorage, re
 			return identity, err
 		}
 	}
-	data, err = readAttemptMember(ctx, workspace, inventory, "bundle.json", 16384)
+	data, err = readAttemptMember(ctx, workspace, inventory, "bundle.json", packformat.BundleHintMaxBytes)
 	if err == nil {
 		identity.Repository, _ = packformat.DecodeHint(data)
 	} else {
@@ -112,7 +112,7 @@ type operationAdmission struct {
 // Jobs admission and its idempotency receipt. Locks are short and acquired in
 // repository/key/current-set/usage order; no verification runs under them.
 func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (frozenOperation, error) {
-	frozen := frozenOperation{Contract: packformat.ContractID, SchemaID: "cartulary.reference_pack_operation_input.v4", Kind: a.Kind, AdmittedAt: a.At.UTC(), ClockTrusted: a.ClockTrusted, TimeoutSeconds: a.TimeoutSeconds, ContainerSHA256: a.ContainerSHA, ContainerBytes: a.ContainerBytes}
+	frozen := frozenOperation{Contract: packformat.ContractID, SchemaID: packformat.OperationInputSchemaID, Kind: a.Kind, AdmittedAt: a.At.UTC(), ClockTrusted: a.ClockTrusted, TimeoutSeconds: a.TimeoutSeconds, ContainerSHA256: a.ContainerSHA, ContainerBytes: a.ContainerBytes}
 	if a.ID == uuid.Nil || a.At.IsZero() || a.TimeoutSeconds < 60 || a.TimeoutSeconds > 86400 {
 		return frozen, errors.New("reference pack: invalid operation admission")
 	}
@@ -162,7 +162,7 @@ func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (fro
 		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_key_state(pack_key) VALUES($1) ON CONFLICT DO NOTHING`, key); err != nil {
 			return frozen, err
 		}
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM reference_pack_key_state WHERE pack_key=$1 FOR UPDATE`, key); err != nil {
+		if err := lockKeyStateTx(ctx, tx, key); err != nil {
 			return frozen, err
 		}
 	}
@@ -202,15 +202,15 @@ func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (fro
 			return frozen, errors.New("reference pack: invalid reverify selection")
 		}
 		var envelope *string
-		var distribution string
+		var distribution packformat.DistributionKind
 		var removed bool
 		if err := tx.QueryRow(ctx, `SELECT current_envelope_id,distribution_kind,removed FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2`, keys[0], a.Version).Scan(&envelope, &distribution, &removed); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return frozen, ErrNotFound
+				return frozen, errNotFound
 			}
 			return frozen, err
 		}
-		if distribution == "packaged_builtin" {
+		if distribution == packformat.PackagedBuiltin {
 			return frozen, &OperationRejection{Reason: "packaged_builtin"}
 		}
 		if removed {
@@ -269,7 +269,7 @@ func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (fro
 		}
 	}
 	if a.Kind == "import" && a.Import != nil && a.Import.Key != "" {
-		if err := insertCandidateTx(ctx, tx, a.Import.Key, a.Import.Version, "operator_imported", a.Actor, a.At); err != nil {
+		if err := insertCandidateTx(ctx, tx, a.Import.Key, a.Import.Version, packformat.OperatorImported, a.Actor, a.At); err != nil {
 			return frozen, err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_members(operation_id,ordinal,pack_key,pack_version,envelope_id) SELECT $1,1,pack_key,pack_version,current_envelope_id FROM reference_pack_candidates WHERE pack_key=$2 AND pack_version=$3`, a.ID, a.Import.Key, a.Import.Version); err != nil {

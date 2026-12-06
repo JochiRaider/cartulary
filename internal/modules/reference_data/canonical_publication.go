@@ -15,19 +15,19 @@ import (
 )
 
 type successfulEnvelope struct {
-	SchemaID         string                    `json:"schema_id"`
-	OperationID      uuid.UUID                 `json:"operation_id"`
-	PackKey          string                    `json:"pack_key"`
-	PackVersion      string                    `json:"pack_version"`
-	DistributionKind string                    `json:"distribution_kind"`
-	ManifestSHA256   string                    `json:"manifest_sha256"`
-	PayloadSHA256    string                    `json:"payload_sha256"`
-	ContainerSHA256  *string                   `json:"container_sha256"`
-	ContainerRef     *string                   `json:"container_ref"`
-	VerifiedAt       time.Time                 `json:"verified_at"`
-	TrustValidUntil  *time.Time                `json:"trust_valid_until"`
-	TrustSnapshot    *packformat.TrustSnapshot `json:"trust_snapshot"`
-	TrustProposal    *packformat.TrustProposal `json:"trust_proposal"`
+	SchemaID         string                      `json:"schema_id"`
+	OperationID      uuid.UUID                   `json:"operation_id"`
+	PackKey          string                      `json:"pack_key"`
+	PackVersion      string                      `json:"pack_version"`
+	DistributionKind packformat.DistributionKind `json:"distribution_kind"`
+	ManifestSHA256   string                      `json:"manifest_sha256"`
+	PayloadSHA256    string                      `json:"payload_sha256"`
+	ContainerSHA256  *string                     `json:"container_sha256"`
+	ContainerRef     *string                     `json:"container_ref"`
+	VerifiedAt       time.Time                   `json:"verified_at"`
+	TrustValidUntil  *time.Time                  `json:"trust_valid_until"`
+	TrustSnapshot    *packformat.TrustSnapshot   `json:"trust_snapshot"`
+	TrustProposal    *packformat.TrustProposal   `json:"trust_proposal"`
 }
 type preparedObject struct {
 	ID           uuid.UUID
@@ -54,7 +54,7 @@ type preparedVersion struct {
 	IndexID  uuid.UUID
 }
 
-func insertCandidateTx(ctx context.Context, tx pgx.Tx, key, version, distribution string, actor *uuid.UUID, at time.Time) error {
+func insertCandidateTx(ctx context.Context, tx pgx.Tx, key, version string, distribution packformat.DistributionKind, actor *uuid.UUID, at time.Time) error {
 	if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_key_state(pack_key) VALUES($1) ON CONFLICT DO NOTHING`, key); err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func publishVersionTx(ctx context.Context, tx pgx.Tx, p preparedVersion, operati
 	if err := insertCandidateTx(ctx, tx, m.Key, m.Version, p.Envelope.DistributionKind, actor, p.Envelope.VerifiedAt); err != nil {
 		return "", err
 	}
-	var distribution string
+	var distribution packformat.DistributionKind
 	if err := tx.QueryRow(ctx, `SELECT distribution_kind FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2 FOR UPDATE`, m.Key, m.Version).Scan(&distribution); err != nil {
 		return "", err
 	}
@@ -99,7 +99,7 @@ func publishVersionTx(ctx context.Context, tx pgx.Tx, p preparedVersion, operati
 		// Operator objects must have been completed and retained during
 		// preparation. Publication cannot manufacture their storage records.
 		// Base objects are created by the separately verified release boundary.
-		if p.Envelope.DistributionKind == "packaged_builtin" {
+		if p.Envelope.DistributionKind == packformat.PackagedBuiltin {
 			if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes,generation) VALUES($1,$2,$3,$4,1) ON CONFLICT(object_id) DO NOTHING`, object.ID, object.Digest, object.Reference.String(), object.Size); err != nil {
 				return "", err
 			}
@@ -164,7 +164,7 @@ func publishVersionTx(ctx context.Context, tx pgx.Tx, p preparedVersion, operati
 	if _, err := tx.Exec(ctx, `UPDATE reference_pack_candidates SET health='verified_available',last_failure_code=NULL,missing_reason=NULL,removed=false,current_envelope_id=$3,current_index_id=$4 WHERE pack_key=$1 AND pack_version=$2`, m.Key, m.Version, id, p.IndexID); err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, `UPDATE reference_pack_key_state SET revision=revision+1 WHERE pack_key=$1`, m.Key)
+	err = bumpKeyRevisionTx(ctx, tx, m.Key)
 	return id, err
 }
 
@@ -223,7 +223,7 @@ func retainSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember, operat
 		if err != nil {
 			return PackSet{}, err
 		}
-		manifest, err := packformat.DecodeManifest(manifestBytes, envelope.DistributionKind == "operator_imported")
+		manifest, err := envelope.DistributionKind.DecodeManifest(manifestBytes)
 		if err != nil {
 			return PackSet{}, err
 		}
@@ -263,10 +263,9 @@ func retainSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember, operat
 }
 
 func provenanceFor(setID string, m packformat.Manifest, envelope successfulEnvelope) PackProvenance {
-	method := "packaged_release_manifest_v1"
+	method, _ := envelope.DistributionKind.VerificationMethod()
 	signers := []string{}
 	if envelope.TrustProposal != nil {
-		method = "tuf_1_0_35_offline_bundle_v1"
 		signers = append(signers, envelope.TrustProposal.Signers["targets"]...)
 	}
 	// All callers hold an admitted manifest. Unknown content keys do not have

@@ -89,7 +89,7 @@ func ValidateProvenance(data []byte, set Set) error {
 			}
 		}
 		signers := a["verified_signer_key_ids"].([]any)
-		if a["verification_method"] == "packaged_release_manifest_v1" {
+		if a["verification_method"] == PackagedReleaseMethod {
 			if a["trust_valid_until"] != nil || len(signers) != 0 {
 				return invalid
 			}

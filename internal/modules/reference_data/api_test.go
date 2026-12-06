@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,8 +37,8 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 			code   string
 			status int
 		}{
-			{&RequestRejection{Field: "reason", Reason: "missing_required_field"}, "invalid_reference_pack_request", http.StatusBadRequest},
-			{&ActivationRejection{Reason: "already_active"}, "reference_pack_activation_rejected", http.StatusConflict},
+			{&requestRejection{Field: "reason", Reason: "missing_required_field"}, "invalid_reference_pack_request", http.StatusBadRequest},
+			{&activationRejection{Reason: "already_active"}, "reference_pack_activation_rejected", http.StatusConflict},
 			{&OperationRejection{Reason: "stale_admission_state"}, "reference_pack_operation_rejected", http.StatusConflict},
 		} {
 			got := coordinatorAPIError(tc.err)
@@ -53,33 +54,51 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 		},
 		FileSHA256Hex: "abc123",
 	}
-	request, apiErr := DecodeImportMetadata(envelope)
-	if apiErr != nil {
-		t.Fatalf("DecodeImportMetadata: %v", apiErr)
+	// Omitted and explicit staged_only admit the same request: the policy never
+	// reaches admission, whose identity covers only the exact uploaded bytes.
+	for _, metadata := range []map[string]json.RawMessage{
+		{"client_txn_id": json.RawMessage(`"txn-import"`)},
+		{"client_txn_id": json.RawMessage(`"txn-import"`), "activation_policy": json.RawMessage(`"staged_only"`)},
+	} {
+		admitted := envelope
+		admitted.Metadata = metadata
+		clientTxnID, apiErr := decodeImportMetadata(admitted)
+		if apiErr != nil || clientTxnID != "txn-import" {
+			t.Fatalf("staged_only import metadata %v: txn=%q err=%v", metadata, clientTxnID, apiErr)
+		}
 	}
-	if request.ActivationPolicy != "staged_only" {
-		t.Fatalf("default activation policy = %q", request.ActivationPolicy)
+	for _, tc := range []struct {
+		policy, field, reason string
+	}{
+		{`"activate"`, "activation_policy", "auto_activation_not_supported"},
+		{`null`, "activation_policy", "field_not_nullable"},
+		{`true`, "activation_policy", "invalid_activation_policy"},
+	} {
+		rejected := envelope
+		rejected.Metadata = map[string]json.RawMessage{
+			"client_txn_id":     json.RawMessage(`"txn-import"`),
+			"activation_policy": json.RawMessage(tc.policy),
+		}
+		if _, apiErr := decodeImportMetadata(rejected); apiErr == nil || apiErr.Details["field"] != tc.field || apiErr.Details["reason_code"] != tc.reason {
+			t.Fatalf("activation_policy %s rejection = %#v", tc.policy, apiErr)
+		}
 	}
-	explicit := envelope
-	explicit.Metadata = map[string]json.RawMessage{
-		"client_txn_id":     json.RawMessage(`"txn-import"`),
-		"activation_policy": json.RawMessage(`"staged_only"`),
+	unknown := envelope
+	unknown.Metadata = map[string]json.RawMessage{"client_txn_id": json.RawMessage(`"txn-import"`), "file_sha256": json.RawMessage(`"abc123"`)}
+	if _, apiErr := decodeImportMetadata(unknown); apiErr == nil || apiErr.Details["reason_code"] != "unknown_field" || apiErr.Details["field"] != "request" {
+		t.Fatalf("unknown import metadata member = %#v", apiErr)
 	}
-	explicitRequest, apiErr := DecodeImportMetadata(explicit)
-	if apiErr != nil {
-		t.Fatalf("explicit staged_only: %v", apiErr)
-	}
-	if !bytes.Equal(request.Normalized, explicitRequest.Normalized) {
-		t.Fatalf("omitted and explicit staged_only must normalize equally: %s vs %s", request.Normalized, explicitRequest.Normalized)
-	}
-	auto := envelope
-	auto.Metadata = map[string]json.RawMessage{
-		"client_txn_id":     json.RawMessage(`"txn-import"`),
-		"activation_policy": json.RawMessage(`"activate"`),
-	}
-	if _, apiErr := DecodeImportMetadata(auto); apiErr == nil || apiErr.Details["reason_code"] != "auto_activation_not_supported" {
-		t.Fatalf("auto activation rejection = %#v", apiErr)
-	}
+	t.Run("import media types are an immutable route policy", func(t *testing.T) {
+		want := []string{mediaTypeZip, mediaTypeTar, mediaTypeGzip, mediaTypeXGzip, mediaTypeOctetStream}
+		first := referencePackFileContentTypes()
+		if !slices.Equal(first, want) {
+			t.Fatalf("media types = %v, want %v", first, want)
+		}
+		first[0] = "text/plain"
+		if later := referencePackFileContentTypes(); !slices.Equal(later, want) {
+			t.Fatalf("caller mutation leaked into the route policy: %v", later)
+		}
+	})
 
 	action, apiErr := decodeActionRequest(bytes.NewBufferString(`{"client_txn_id":"txn-action","reason":" \r\n "}`), false)
 	if apiErr != nil {
@@ -93,9 +112,17 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 	if apiErr != nil {
 		t.Fatalf("DecodeActionRequest omitted: %v", apiErr)
 	}
-	if !bytes.Equal(action.Normalized, nullAction.Normalized) || !bytes.Equal(action.Normalized, omittedAction.Normalized) {
-		t.Fatalf("empty, null, and omitted reason must normalize equally: %s %s %s", action.Normalized, nullAction.Normalized, omittedAction.Normalized)
+	for _, admitted := range []ActionRequest{action, nullAction, omittedAction} {
+		identity, err := actionRequestIdentity("disable", "type_registry.host", "2", admitted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := `{"kind":"disable","pack_key":"type_registry.host","pack_version":"2","request":{"client_txn_id":"txn-action","reason":null}}`; string(identity) != want {
+			t.Fatalf("empty, null, and omitted reason must share one identity: %s", identity)
+		}
 	}
+	t.Run("durable request identity is frozen", testDurableRequestIdentity)
+	t.Run("persisted identifiers are frozen", testPersistedIdentity)
 	t.Run("closed administrative JSON and reason boundaries", func(t *testing.T) {
 		for _, body := range []string{`{"client_txn_id":"a","client_txn_id":"b"}`, `{"client_txn_id":"a","reason":"\ud800"}`, `[]`, `null`, `{} {}`} {
 			if _, err := decodeActionRequest(strings.NewReader(body), false); err == nil {
@@ -130,23 +157,39 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 			t.Fatalf("unknown field leaked: %v", err)
 		}
 		body := `{"client_txn_id":"a"}`
-		if _, err := decodeActionRequest(strings.NewReader(body+strings.Repeat(" ", MaxAdministrativeRequestBytes-len(body))), false); err != nil {
+		if _, err := decodeActionRequest(strings.NewReader(body+strings.Repeat(" ", maxAdministrativeRequestBytes-len(body))), false); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := decodeActionRequest(strings.NewReader(body+strings.Repeat(" ", MaxAdministrativeRequestBytes-len(body)+1)), false); err == nil || err.Details["reason_code"] != "request_too_large" {
+		if _, err := decodeActionRequest(strings.NewReader(body+strings.Repeat(" ", maxAdministrativeRequestBytes-len(body)+1)), false); err == nil || err.Details["reason_code"] != "request_too_large" {
 			t.Fatalf("request byte bound: %v", err)
 		}
 	})
 
-	refresh, apiErr := DecodeRefreshRequest(bytes.NewBufferString(`{"client_txn_id":"txn-refresh","pack_keys":["z","a","z"]}`))
-	if apiErr != nil {
-		t.Fatalf("DecodeRefreshRequest: %v", apiErr)
+	// The decoder checks only the selector's wire type; admission normalizes it
+	// and owns the empty and key-syntax rejections (request_identity_test.go).
+	for _, tc := range []struct {
+		body     string
+		provided bool
+		keys     []string
+	}{
+		{`{"client_txn_id":"txn-refresh"}`, false, nil},
+		{`{"client_txn_id":"txn-refresh","pack_keys":["z","a","z"]}`, true, []string{"z", "a", "z"}},
+		{`{"client_txn_id":"txn-refresh","pack_keys":[]}`, true, []string{}},
+	} {
+		refresh, apiErr := decodeRefreshRequest(strings.NewReader(tc.body))
+		if apiErr != nil || refresh.ClientTxnID != "txn-refresh" || refresh.PackKeysProvided != tc.provided || !slices.Equal(refresh.PackKeys, tc.keys) {
+			t.Fatalf("refresh %s decoded as %#v, %v", tc.body, refresh, apiErr)
+		}
 	}
-	if got := refresh.PackKeys; len(got) != 2 || got[0] != "a" || got[1] != "z" {
-		t.Fatalf("pack_keys must coalesce and sort, got %#v", got)
-	}
-	if _, apiErr := DecodeRefreshRequest(bytes.NewBufferString(`{"client_txn_id":"txn-refresh","pack_keys":[]}`)); apiErr == nil || apiErr.Details["reason_code"] != "empty_pack_keys" {
-		t.Fatalf("empty pack_keys rejection = %#v", apiErr)
+	for _, tc := range []struct{ body, reason string }{
+		{`{"client_txn_id":"txn-refresh","pack_keys":null}`, "field_not_nullable"},
+		{`{"client_txn_id":"txn-refresh","pack_keys":"type_registry.host"}`, "invalid_pack_keys"},
+		{`{"client_txn_id":"txn-refresh","pack_keys":["type_registry.host",1]}`, "invalid_pack_keys"},
+		{`{"client_txn_id":"txn-refresh","pack_keys":[null]}`, "invalid_pack_keys"},
+	} {
+		if _, apiErr := decodeRefreshRequest(strings.NewReader(tc.body)); apiErr == nil || apiErr.Details["field"] != "pack_keys" || apiErr.Details["reason_code"] != tc.reason {
+			t.Fatalf("refresh %s rejection = %#v", tc.body, apiErr)
+		}
 	}
 
 }

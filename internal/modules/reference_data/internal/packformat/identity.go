@@ -2,32 +2,17 @@ package packformat
 
 import (
 	"bytes"
-	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
-func Digest(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
+func Digest(data []byte) string { return envelope.Digest(data) }
 func ValidateInventory(manifest Manifest, inventory Inventory, operator bool) error {
-	if err := ValidateInventoryLengths(manifest, inventory, operator); err != nil {
-		return err
-	}
-	return ValidateInventoryHashes(manifest, inventory)
-}
-
-// These two boundaries let the coordinator check both the admitted container
-// and retained published members before advancing to the next registry rank.
-func ValidateInventoryLengths(manifest Manifest, inventory Inventory, operator bool) error {
-	return runCheckRange(context.Background(), "member_missing", "member_length", nil, inventoryProgram(manifest, inventory, operator, "member_missing", "member_extra", "member_length"), false)
-}
-
-func ValidateInventoryHashes(manifest Manifest, inventory Inventory) error {
-	return runCheckRange(context.Background(), "member_hash", "member_hash", nil, inventoryProgram(manifest, inventory, false, "member_hash"), false)
+	return formatError(envelope.ValidateInventory(manifest, inventory, operator))
 }
 
 type SetMember struct {
@@ -60,7 +45,7 @@ func DecodeSet(data []byte) (Set, error) {
 	if err := json.Unmarshal(data, &set); err != nil {
 		return Set{}, fail("contract_incompatible")
 	}
-	if err := ValidateSet(set); err != nil {
+	if err := validateSet(set); err != nil {
 		return Set{}, err
 	}
 	canonical, err := canonicaljson.Marshal(set)
@@ -83,8 +68,8 @@ func DecodeBoundSet(data []byte, id, digest string) (Set, error) {
 	return set, nil
 }
 
-// ValidateSet is shared with closed nested portable graphs after shape admission.
-func ValidateSet(set Set) error {
+// validateSet is shared with closed nested portable graphs after shape admission.
+func validateSet(set Set) error {
 	expected, err := BuildSet(set.Members)
 	if err != nil {
 		return err

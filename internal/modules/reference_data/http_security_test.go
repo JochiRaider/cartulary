@@ -72,7 +72,7 @@ func (probe *admissionApplicationProbe) ListVersions(context.Context) ([]Adminis
 }
 func (probe *admissionApplicationProbe) GetVersion(_ context.Context, packKey, packVersion string) (AdministrativeVersion, error) {
 	probe.reads = append(probe.reads, packKey+"/"+packVersion)
-	return AdministrativeVersion{}, ErrNotFound
+	return AdministrativeVersion{}, errNotFound
 }
 
 type admissionNotifierProbe struct{}

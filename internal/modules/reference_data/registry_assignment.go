@@ -8,11 +8,26 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
-var mandatoryRegistryKeys = []string{"type_registry.evidence", "type_registry.host", "type_registry.indicator"}
+// mandatoryRegistryKeys are the Base registries every current set holds, in
+// publication order. They are the required profiles of the compiled catalog,
+// which must be exactly its type registries.
+var mandatoryRegistryKeys = checkedRegistryKeys(packformat.RequiredKeys(), packformat.Profiles())
+
+// checkedRegistryKeys binds the two registry rules at initialization: a
+// profile is required exactly when it is a type registry, so required-key
+// users and IsTypeRegistry users cannot disagree.
+func checkedRegistryKeys(required []string, profiles []packformat.Profile) []string {
+	for _, p := range profiles {
+		if slices.Contains(required, p.Key) != packformat.IsTypeRegistry(p.Key) {
+			panic("reference pack: required profiles and type registries differ: " + p.Key)
+		}
+	}
+	return required
+}
 
 // RegistryAssignments participates in a source owner's existing transaction.
 // Acquire before locking source records. A multi-owner mutation acquires all
@@ -53,15 +68,11 @@ type registryAssignment struct {
 	recorded map[string]bool
 }
 
-func NewRegistryAssignments(pool dbport.DB, storage ArtifactStorage, codec *pagination.Codec, now func() time.Time, integrity IntegrityOptions) (RegistryAssignments, error) {
-	if storage == nil || codec == nil || now == nil {
+func (c *integrityService) registryAssignments(codec *pagination.Codec) (RegistryAssignments, error) {
+	if codec == nil {
 		return nil, errors.New("reference pack: incomplete registry assignment dependencies")
 	}
-	coordinator, err := newIntegrityService(pool, storage, now, integrity)
-	if err != nil {
-		return nil, err
-	}
-	return &registryAssignments{storage: storage, codec: codec, now: now, integrity: coordinator}, nil
+	return &registryAssignments{storage: c.storage, codec: codec, now: c.now, integrity: c}, nil
 }
 
 func (r *registryAssignments) BeginTx(ctx context.Context, tx pgx.Tx) (RegistryAssignment, error) {
@@ -69,8 +80,7 @@ func (r *registryAssignments) BeginTx(ctx context.Context, tx pgx.Tx) (RegistryA
 		return nil, consumerError("pack_unavailable")
 	}
 	for _, key := range mandatoryRegistryKeys {
-		var revision int64
-		if err := tx.QueryRow(ctx, `SELECT revision FROM reference_pack_key_state WHERE pack_key=$1 FOR UPDATE`, key).Scan(&revision); err != nil {
+		if _, err := lockKeyRevisionTx(ctx, tx, key); err != nil {
 			return nil, err
 		}
 	}

@@ -71,9 +71,9 @@ func runAdmissionManifest(t *testing.T, input []byte, expected map[string]any) {
 		var admitted Manifest
 		admitted, verdict = decodeManifestWithDiagnostics(context.Background(), data, fixture.Operator, newDiagnosticTestScratch())
 		if verdict == nil && fixture.Kind == "license" {
-			verdict = runCheckRange(context.Background(), "content_semantics", "content_semantics", newDiagnosticTestScratch(), map[string]CheckFunc{
+			verdict = runDiagnosticRange(context.Background(), "content_semantics", "content_semantics", newDiagnosticTestScratch(), map[string]CheckFunc{
 				"content_semantics": func(_ context.Context, emit FindingSink) error { return ManifestLicenseFindings(admitted, emit) },
-			}, true)
+			})
 		}
 		if verdict == nil && expected["expected_manifest_sha256"] != nil {
 			payload, err := PayloadDigest(admitted.Files)

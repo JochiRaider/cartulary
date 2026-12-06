@@ -328,18 +328,14 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := packformat.AdmitBootstrap([]byte(vector.Bootstrap))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ReconcileTrustBootstrap(ctx, pool, TrustBootstrap{repositories: map[string]packformat.TrustSnapshot{vector.Repository: root}}, time.Now().UTC()); err != nil {
+	if err := ReconcileTrustBootstrap(ctx, pool, testTrustBootstrap(t, vector.Repository, []byte(vector.Bootstrap)), time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	storage := &coordinatorMemoryStorage{engineStorage: engineStorage{container: container}, objects: map[string][]byte{}}
 	if err := ReconcileBaseRelease(ctx, pool, storage, BaseReleaseOptions{Finalizer: newBaseTestFinalizer(t), ProfileClaimed: true, ClockTrusted: true, Limits: DefaultLimits()}, vector.At); err != nil {
 		t.Fatal(err)
 	}
-	c := &verificationService{referenceDependencies: &referenceDependencies{lifetime: testVerificationLifetime(t), pool: pool, storage: storage, limits: DefaultLimits(), configuration: Configuration{ClockTrusted: true}, now: func() time.Time { return vector.At }}}
+	c := &verificationService{referenceDependencies: &referenceDependencies{lifetime: testVerificationLifetime(t), pool: pool, storage: storage, limits: DefaultLimits(), clockTrusted: true, now: func() time.Time { return vector.At }}}
 	staged, _ := ParseStagingRef("staged/fixture.zip")
 	identity, err := probeContainerIdentity(testVerificationLifetime(t).track(ctx), storage, staged, packformat.DefaultArchiveLimits())
 	if err != nil {

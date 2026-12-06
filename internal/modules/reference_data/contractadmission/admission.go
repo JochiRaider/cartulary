@@ -35,7 +35,6 @@ type check struct {
 
 var checks = []check{
 	{sqlshape.Literal("SELECT v.manifest_bytes,c.distribution_kind FROM public.reference_pack_versions v JOIN public.reference_pack_candidates c USING(pack_key,pack_version)"), "manifest"},
-	{sqlshape.Literal("SELECT canonical_set,pack_set_id,pack_set_sha256 FROM public.reference_pack_sets"), "set"},
 	{sqlshape.Literal("SELECT canonical_references FROM public.reference_pack_portable_catalogs"), "references"},
 	{sqlshape.Literal("SELECT canonical_references FROM public.reference_pack_portable_preparations"), "references"},
 	{sqlshape.Literal("SELECT canonical_prepared FROM public.reference_pack_attempt_members WHERE canonical_prepared IS NOT NULL"), "prepared"},
@@ -47,8 +46,6 @@ func validate(kind string, b []byte) error {
 	switch kind {
 	case "manifest:packaged_builtin", "manifest:operator_imported":
 		_, err = packformat.DecodeManifest(b, kind == "manifest:operator_imported")
-	case "set":
-		_, err = packformat.DecodeSet(b)
 	case "references":
 		_, err = packformat.DecodeRetainedPortableReferences(b)
 	case "prepared":
@@ -76,22 +73,14 @@ func Validate(ctx context.Context, db Reader) error {
 		for rows.Next() {
 			var b []byte
 			kind := c.kind
-			if kind == "set" {
-				var id, digest string
-				err = rows.Scan(&b, &id, &digest)
-				if err == nil {
-					if _, decodeErr := packformat.DecodeBoundSet(b, id, digest); decodeErr != nil {
-						err = incompatible{}
-					}
-				}
-			} else if kind == "manifest" {
+			if kind == "manifest" {
 				var distribution string
 				err = rows.Scan(&b, &distribution)
 				kind += ":" + distribution
 			} else {
 				err = rows.Scan(&b)
 			}
-			if err == nil && kind != "set" {
+			if err == nil {
 				err = validate(kind, b)
 			}
 			if err != nil {
@@ -105,5 +94,7 @@ func Validate(ctx context.Context, db Reader) error {
 			return err
 		}
 	}
+	// Every retained set is decoded and bound to its identity once, together
+	// with its provenance.
 	return validateLocalSets(ctx, db)
 }

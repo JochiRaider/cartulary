@@ -1,11 +1,8 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-
-	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
 type PortableVerificationContext struct {
@@ -19,15 +16,7 @@ var portableContextShape = compileProjection("portable_verification_context.v1.s
 
 func DecodePortableVerificationContext(data []byte) (PortableVerificationContext, error) {
 	invalid := errors.New("reference pack: invalid frozen portable verification context")
-	if !admittedPortableContextSize(len(data)) {
-		return PortableVerificationContext{}, invalid
-	}
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !portableContextShape.matches(value) {
-		return PortableVerificationContext{}, invalid
-	}
-	canonical, err := canonicaljson.Marshal(value)
-	if err != nil || !bytes.Equal(canonical, data) {
+	if _, ok := admitDocument(data, portableContextShape, portableContextMaxBytes); !ok {
 		return PortableVerificationContext{}, invalid
 	}
 	var result PortableVerificationContext
@@ -37,4 +26,4 @@ func DecodePortableVerificationContext(data []byte) (PortableVerificationContext
 	return result, nil
 }
 
-func admittedPortableContextSize(size int) bool { return size >= 1 && size <= 4096 }
+const portableContextMaxBytes = 4096

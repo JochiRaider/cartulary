@@ -25,7 +25,7 @@ func retainAttemptObject(ctx context.Context, pool dbport.DB, storage ArtifactSt
 	if err != nil {
 		return preparedObject{}, errors.Join(err, storage.RemovePublished(ref))
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollbackTx(ctx, tx)
 	if err := lockByteRetentionTx(ctx, tx, false); err != nil {
 		return preparedObject{}, errors.Join(err, storage.RemovePublished(ref))
 	}
@@ -82,10 +82,6 @@ func prepareVerifiedObjects(ctx context.Context, pool dbport.DB, storage Artifac
 		return p, errors.New("reference pack: retained container binding mismatch")
 	}
 	p.Objects = append(p.Objects, object)
-	reference := object.Reference.String()
-	digest := content.ContainerSHA256
-	expiry := content.Trust.ValidUntil
-	snapshot := content.TrustSnapshot
-	p.Envelope = successfulEnvelope{SchemaID: "cartulary.reference_pack_successful_envelope.v1", OperationID: operationID, PackKey: content.Manifest.Key, PackVersion: content.Manifest.Version, DistributionKind: "operator_imported", ManifestSHA256: content.ManifestSHA256, PayloadSHA256: content.PayloadSHA256, ContainerSHA256: &digest, ContainerRef: &reference, VerifiedAt: content.VerifiedAt, TrustValidUntil: &expiry, TrustSnapshot: &snapshot, TrustProposal: &content.Trust}
+	p.Envelope = importedEnvelope(operationID, content, object.Reference.String())
 	return p, nil
 }

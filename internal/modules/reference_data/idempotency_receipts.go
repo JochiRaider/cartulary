@@ -6,18 +6,14 @@ import (
 	"net/http"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrClientTxnConflict = errors.New("reference_data: client transaction conflict")
+var errClientTxnConflict = errors.New("reference_data: client transaction conflict")
 
-type receiptKey struct {
-	RouteKey    string
-	ActorUserID uuid.UUID
-	ScopeKey    string
-	ClientTxnID string
-}
+// receiptKey addresses the shared Core receipt store. It is store addressing,
+// not request identity (request_identity.go).
+type receiptKey = authn.RouteIdempotencyKey
 type receiptOutcome uint8
 
 const (
@@ -39,14 +35,14 @@ type actionReceipt struct {
 // operations select a semantic outcome; only this adapter knows its persisted
 // HTTP status. All writes use the caller's publication transaction.
 func lockReceiptTx(ctx context.Context, tx pgx.Tx, key receiptKey) error {
-	return authn.LockRouteIdempotencyTx(ctx, tx, authn.RouteIdempotencyKey(key))
+	return authn.LockRouteIdempotencyTx(ctx, tx, key)
 }
 func readReceipt(ctx context.Context, reader interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, key receiptKey) (operationReceipt, error) {
-	r, err := authn.GetRouteIdempotencyTx(ctx, reader, authn.RouteIdempotencyKey(key))
+	r, err := authn.GetRouteIdempotencyTx(ctx, reader, key)
 	if errors.Is(err, authn.ErrNotFound) {
-		return operationReceipt{}, ErrNotFound
+		return operationReceipt{}, errNotFound
 	}
 	if err != nil {
 		return operationReceipt{}, err
@@ -70,5 +66,5 @@ func writeReceiptTx(ctx context.Context, tx pgx.Tx, key receiptKey, hash []byte,
 	default:
 		return errors.New("reference pack: invalid receipt outcome")
 	}
-	return authn.InsertRouteIdempotencyPayload(ctx, tx, authn.RouteIdempotencyKey(key), nil, hash, status, payload)
+	return authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, hash, status, payload)
 }

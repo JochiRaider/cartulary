@@ -12,22 +12,23 @@ import (
 
 const (
 	PortableReferenceSetLimit                   = 1024
+	portableVersionLimit                        = 16384
 	IncidentPackContentPath                     = packformat.PortableContentPath
-	IncidentBundleReferenceDegradationInvariant = "reference_pack_refs.degradation_bounded"
-	IncidentBundleReferenceExactShapeInvariant  = "reference_pack_refs.exact_shape"
-	IncidentBundleReferenceIdentityInvariant    = "reference_pack_refs.identity_exact"
+	incidentBundleReferenceDegradationInvariant = "reference_pack_refs.degradation_bounded"
+	incidentBundleReferenceExactShapeInvariant  = "reference_pack_refs.exact_shape"
+	incidentBundleReferenceIdentityInvariant    = "reference_pack_refs.identity_exact"
 )
 
-type IncidentBundleReferenceValidationError struct {
+type incidentBundleReferenceValidationError struct {
 	InvariantID string
 }
 
-func (e *IncidentBundleReferenceValidationError) Error() string {
+func (e *incidentBundleReferenceValidationError) Error() string {
 	return "incident bundle reference-pack references violate " + e.InvariantID
 }
 
 func IncidentBundleReferenceInvariant(err error) (string, bool) {
-	var validationErr *IncidentBundleReferenceValidationError
+	var validationErr *incidentBundleReferenceValidationError
 	if !errors.As(err, &validationErr) {
 		return "", false
 	}
@@ -42,7 +43,7 @@ func DecodeIncidentBundleReferences(payload []byte) (IncidentBundleReferences, e
 	if err != nil {
 		var failure *packformat.Failure
 		if errors.As(err, &failure) {
-			return IncidentBundleReferences{}, &IncidentBundleReferenceValidationError{InvariantID: failure.Code}
+			return IncidentBundleReferences{}, &incidentBundleReferenceValidationError{InvariantID: failure.Code}
 		}
 		return IncidentBundleReferences{}, err
 	}
@@ -94,9 +95,9 @@ func (r *retention) ExportReferencesTx(ctx context.Context, tx pgx.Tx, setIDs []
 			if err != nil {
 				return nil, err
 			}
-			distribution := "operator_imported"
-			if anchor.VerificationMethod == "packaged_release_manifest_v1" {
-				distribution = "packaged_builtin"
+			distribution := packformat.OperatorImported
+			if anchor.VerificationMethod == packformat.PackagedReleaseMethod {
+				distribution = packformat.PackagedBuiltin
 			}
 			versions = append(versions, IncidentBundleVersionReference{PackSetMember: member, DistributionKind: distribution, VerificationMethod: anchor.VerificationMethod, SourceProfileID: anchor.SourceProfileID, SourceProfileSHA256: anchor.SourceProfileSHA256})
 			seen[identity] = true
@@ -109,7 +110,7 @@ func (r *retention) ExportReferencesTx(ctx context.Context, tx pgx.Tx, setIDs []
 // catalog. It does not compare source verification to destination trust or grant
 // permission to read local content. Destination retention owns that decision.
 func ValidatePortableBinding(refs IncidentBundleReferences, binding SetBinding) error {
-	invalid := &IncidentBundleReferenceValidationError{InvariantID: IncidentBundleReferenceIdentityInvariant}
+	invalid := &incidentBundleReferenceValidationError{InvariantID: incidentBundleReferenceIdentityInvariant}
 	for _, set := range refs.Sets {
 		if set.ID != binding.SetID {
 			continue

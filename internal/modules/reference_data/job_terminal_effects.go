@@ -98,7 +98,7 @@ func closeUnverifiedCandidatesTx(ctx context.Context, tx pgx.Tx, operation uuid.
 		return err
 	}
 	for _, key := range keys {
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM reference_pack_key_state WHERE pack_key=$1 FOR UPDATE`, key); err != nil {
+		if err := lockKeyStateTx(ctx, tx, key); err != nil {
 			return err
 		}
 		changed, err := tx.Exec(ctx, `UPDATE reference_pack_candidates c SET health='failed',last_failure_code=NULL,missing_reason=NULL
@@ -109,7 +109,7 @@ AND EXISTS(SELECT 1 FROM reference_pack_operation_members m WHERE m.operation_id
 			return err
 		}
 		if changed.RowsAffected() > 0 {
-			if _, err := tx.Exec(ctx, `UPDATE reference_pack_key_state SET revision=revision+1 WHERE pack_key=$1`, key); err != nil {
+			if err := bumpKeyRevisionTx(ctx, tx, key); err != nil {
 				return err
 			}
 		}

@@ -211,7 +211,7 @@ func TestManifestDiagnosticEnumerationAndPrecedence_Unit(t *testing.T) {
 			{`{"x":1,"x":2,"bad":}`, 22, "manifest_json_invalid"},
 		} {
 			program, _ := ManifestChecks([]byte(tc.data), tc.size, true)
-			err := runCheckRange(context.Background(), "manifest_encoding", "manifest_canonical", nil, program, true)
+			err := runDiagnosticRange(context.Background(), "manifest_encoding", "manifest_canonical", nil, program)
 			var failure *Failure
 			if tc.code == "" {
 				if err != nil {

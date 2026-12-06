@@ -1,7 +1,6 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 
@@ -14,15 +13,7 @@ var attemptResultShape = compileProjection("attempt_result.v1.schema.json")
 // attempt ever started. The attempt table, not this result, proves execution.
 func ValidateAttemptResult(data []byte) error {
 	invalid := errors.New("reference pack: invalid retained attempt result")
-	if !admittedAttemptResultSize(len(data)) {
-		return invalid
-	}
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !attemptResultShape.matches(value) {
-		return invalid
-	}
-	canonical, err := canonicaljson.Marshal(value)
-	if err != nil || !bytes.Equal(canonical, data) {
+	if _, ok := admitDocument(data, attemptResultShape, attemptResultMaxBytes); !ok {
 		return invalid
 	}
 	var result struct {
@@ -57,4 +48,4 @@ func EncodeAttemptResult(outcome string, members, failed int64) ([]byte, error) 
 	return data, nil
 }
 
-func admittedAttemptResultSize(size int) bool { return size > 0 && size <= 4096 }
+const attemptResultMaxBytes = 4096

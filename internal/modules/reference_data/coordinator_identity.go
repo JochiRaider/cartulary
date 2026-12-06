@@ -58,12 +58,12 @@ func (c *referenceDependencies) checkReleaseSequence(ctx context.Context, m pack
 }
 
 func (c *referenceDependencies) checkLogicalVersion(ctx context.Context, m packformat.Manifest, manifestSHA, payloadSHA string) error {
-	var distribution string
+	var distribution packformat.DistributionKind
 	err := c.pool.QueryRow(ctx, `SELECT distribution_kind FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2`, m.Key, m.Version).Scan(&distribution)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	if err == nil && distribution != "operator_imported" {
+	if err == nil && distribution != packformat.OperatorImported {
 		return &ContentRejection{Code: "pack_version_collision", CheckID: "logical_collision", CandidateKey: m.Key, CandidateVersion: m.Version}
 	}
 	var manifest, payload string
@@ -91,7 +91,8 @@ func (i operationVerificationIdentity) resolveDependency(ctx context.Context, d 
 
 func resolveRetainedDependency(ctx context.Context, db retainedContentQuery, storage VerificationStorage, d packformat.Dependency, historical bool) (packformat.Manifest, bool, error) {
 	var raw []byte
-	var digest, distribution, health string
+	var digest, health string
+	var distribution packformat.DistributionKind
 	var removed, successful bool
 	err := db.QueryRow(ctx, `SELECT v.manifest_bytes,v.payload_sha256,c.distribution_kind,c.health,c.removed,c.current_envelope_id IS NOT NULL FROM reference_pack_versions v JOIN reference_pack_candidates c USING(pack_key,pack_version) WHERE v.pack_key=$1 AND v.pack_version=$2`, d.Key, d.Version).Scan(&raw, &digest, &distribution, &health, &removed, &successful)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -103,7 +104,7 @@ func resolveRetainedDependency(ctx context.Context, db retainedContentQuery, sto
 	if digest != d.SHA256 || !successful || !historical && (removed || health != "verified_available") {
 		return packformat.Manifest{}, false, nil
 	}
-	manifest, err := packformat.DecodeManifest(raw, distribution == "operator_imported")
+	manifest, err := distribution.DecodeManifest(raw)
 	if err != nil {
 		return packformat.Manifest{}, false, errHistoricalIntegrity
 	}

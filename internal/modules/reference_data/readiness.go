@@ -19,8 +19,8 @@ func CheckReadyState(ctx context.Context, db dbport.DB) error {
 	var ready bool
 	err := db.QueryRow(ctx, `SELECT
  EXISTS(SELECT 1 FROM reference_pack_current_set s WHERE s.singleton AND s.pack_set_id IS NOT NULL
- AND 3=(SELECT count(*) FROM reference_pack_set_members m WHERE m.pack_set_id=s.pack_set_id
- AND m.pack_key IN ('type_registry.host','type_registry.evidence','type_registry.indicator')))
+ AND cardinality($1::text[])=(SELECT count(*) FROM reference_pack_set_members m WHERE m.pack_set_id=s.pack_set_id
+ AND m.pack_key=ANY($1::text[])))
  AND NOT EXISTS(SELECT 1 FROM reference_pack_candidates c
  JOIN reference_pack_versions v USING(pack_key,pack_version)
  LEFT JOIN reference_pack_index_generations i ON i.index_id=c.current_index_id
@@ -33,7 +33,7 @@ func CheckReadyState(ctx context.Context, db dbport.DB) error {
  OR c.health='missing' OR c.health='staged' OR (c.health='failed' AND c.last_failure_code IS DISTINCT FROM 'metadata_expired')))
  AND NOT EXISTS(SELECT 1 FROM reference_pack_current_set s JOIN reference_pack_set_members m USING(pack_set_id)
  JOIN reference_pack_candidates c USING(pack_key,pack_version)
- WHERE c.health<>'verified_available' OR c.administratively_disabled OR c.removed)`).Scan(&ready)
+ WHERE c.health<>'verified_available' OR c.administratively_disabled OR c.removed)`, mandatoryRegistryKeys).Scan(&ready)
 	if err != nil {
 		return err
 	}

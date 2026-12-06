@@ -97,7 +97,7 @@ func publishAttemptTx(ctx context.Context, tx pgx.Tx, a executionAttempt, comple
 				return err
 			}
 			if changed.RowsAffected() > 0 {
-				if _, err := tx.Exec(ctx, `UPDATE reference_pack_key_state SET revision=revision+1 WHERE pack_key=$1`, *key); err != nil {
+				if err := bumpKeyRevisionTx(ctx, tx, *key); err != nil {
 					return err
 				}
 			}

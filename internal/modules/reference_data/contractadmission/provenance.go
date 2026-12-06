@@ -15,9 +15,15 @@ func ValidateLocalProvenance(ctx context.Context, db Reader, data []byte, set pa
 	if packformat.ValidateProvenance(data, set) != nil {
 		return incompatible{}
 	}
+	return validateMemberProvenance(ctx, db, data, set, allowAbsent)
+}
+
+// validateMemberProvenance checks admitted provenance against each member's
+// exact retained manifest bytes.
+func validateMemberProvenance(ctx context.Context, db Reader, data []byte, set packformat.Set, allowAbsent bool) error {
 	for _, member := range set.Members {
 		var raw []byte
-		var distribution string
+		var distribution packformat.DistributionKind
 		err := db.QueryRow(ctx, `SELECT v.manifest_bytes,c.distribution_kind FROM public.reference_pack_versions v JOIN public.reference_pack_candidates c USING(pack_key,pack_version) WHERE v.pack_key=$1 AND v.pack_version=$2`, member.Key, member.Version).Scan(&raw, &distribution)
 		if errors.Is(err, pgx.ErrNoRows) && allowAbsent {
 			continue
@@ -28,7 +34,7 @@ func ValidateLocalProvenance(ctx context.Context, db Reader, data []byte, set pa
 		if err != nil {
 			return err
 		}
-		if distribution != "operator_imported" && distribution != "packaged_builtin" || packformat.ValidateManifestProvenance(data, member, raw, distribution == "operator_imported") != nil {
+		if _, known := distribution.VerificationMethod(); !known || packformat.ValidateManifestProvenance(data, member, raw, distribution == packformat.OperatorImported) != nil {
 			return incompatible{}
 		}
 	}

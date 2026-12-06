@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
@@ -29,25 +29,26 @@ func testCompleteTUFByteBoundaries(t *testing.T) {
 		}
 		return data
 	}
-	keys := map[string]ed25519.PrivateKey{}
+	keys := []referencepackfixture.TUFKey{}
 	publicKeys := map[string]any{}
 	keyIDs := []string{}
 	for i := 0; i < 64; i++ {
-		key := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{byte(0x37 + i)}, ed25519.SeedSize))
-		public := map[string]any{"keytype": "ed25519", "scheme": "ed25519", "keyval": map[string]any{"public": hex.EncodeToString(key.Public().(ed25519.PublicKey))}}
-		id := Digest(canonical(public))
-		keys[id], publicKeys[id] = key, public
-		keyIDs = append(keyIDs, id)
+		key, err := referencepackfixture.DeterministicTUFKey([ed25519.SeedSize]byte(bytes.Repeat([]byte{byte(0x37 + i)}, ed25519.SeedSize)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, key)
+		publicKeys[key.ID] = key.Public
+		keyIDs = append(keyIDs, key.ID)
 	}
 	slices.Sort(keyIDs)
 	sign := func(signed map[string]any) []byte {
-		ids := keyIDs
-		payload := canonical(signed)
-		signatures := []any{}
-		for _, id := range ids {
-			signatures = append(signatures, map[string]any{"keyid": id, "sig": hex.EncodeToString(ed25519.Sign(keys[id], payload))})
+		t.Helper()
+		data, err := referencepackfixture.SignTUF(signed, keys...)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return canonical(map[string]any{"signed": signed, "signatures": signatures})
+		return data
 	}
 	signedObject := func(data []byte) map[string]any {
 		value, err := canonicaljson.DecodeStrict(data)
@@ -72,9 +73,11 @@ func testCompleteTUFByteBoundaries(t *testing.T) {
 	// The sixty-fifth independent key fails shape admission even when its
 	// key ID and public bytes agree. It must not become a trust-policy failure.
 	extraRoot := signedObject(bootstrap)
-	extraKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x90}, ed25519.SeedSize))
-	extraPublic := map[string]any{"keytype": "ed25519", "scheme": "ed25519", "keyval": map[string]any{"public": hex.EncodeToString(extraKey.Public().(ed25519.PublicKey))}}
-	extraRoot["keys"].(map[string]any)[Digest(canonical(extraPublic))] = extraPublic
+	extraKey, err := referencepackfixture.DeterministicTUFKey([ed25519.SeedSize]byte(bytes.Repeat([]byte{0x90}, ed25519.SeedSize)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extraRoot["keys"].(map[string]any)[extraKey.ID] = extraKey.Public
 	if _, err := fixtureMetadataHeader(sign(extraRoot), "root"); err == nil {
 		t.Fatal("sixty-fifth root key admitted")
 	}

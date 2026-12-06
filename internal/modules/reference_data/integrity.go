@@ -25,8 +25,11 @@ type integrityService struct {
 }
 
 func newIntegrityService(pool dbport.DB, storage ArtifactStorage, now func() time.Time, options IntegrityOptions) (*integrityService, error) {
-	if pool == nil || storage == nil || now == nil || options.Finalizer == nil || options.Limits.ReferencePacks.MaxVerificationSeconds < 60 || options.Limits.ReferencePacks.MaxVerificationSeconds > 86400 {
+	if pool == nil || storage == nil || now == nil || options.Finalizer == nil {
 		return nil, errors.New("reference pack: incomplete integrity dependencies")
+	}
+	if err := options.Limits.Validate(); err != nil {
+		return nil, err
 	}
 	return &integrityService{referenceDependencies: &referenceDependencies{observer: options.Observer, pool: pool, storage: storage, now: now, limits: options.Limits}, actionFinalizer: options.Finalizer}, nil
 }
@@ -37,7 +40,7 @@ func newIntegrityService(pool dbport.DB, storage ArtifactStorage, now func() tim
 func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, version string) (resultErr error) {
 	ctx, end := observeReferenceOperation(ctx, c.observer, "reference_pack.invalidate")
 	defer func() { end(referenceOutcome(resultErr)) }()
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.limits.ReferencePacks.MaxVerificationSeconds)*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, c.limits.verificationTimeout())
 	defer cancel()
 	if !validConsumerKey(key) || version == "" || len(version) > 128 {
 		return consumerError("invalid_pack_request")
@@ -48,7 +51,7 @@ func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, v
 	var removed bool
 	err := c.pool.QueryRow(ctx, `SELECT k.revision,c.health,c.last_failure_code,c.removed FROM reference_pack_candidates c JOIN reference_pack_key_state k USING(pack_key) WHERE c.pack_key=$1 AND c.pack_version=$2 AND c.current_envelope_id IS NOT NULL`, key, version).Scan(&revision, &health, &failure, &removed)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
+		return errNotFound
 	}
 	if err != nil {
 		return err
@@ -70,7 +73,7 @@ func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, v
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(context.WithoutCancel(ctx))
+	defer rollbackTx(ctx, tx)
 	frozen, err := admitOperationTx(ctx, tx, operationAdmission{ID: operation, Kind: "integrity", ActorKind: "system", At: at, Keys: []string{key}, Version: version, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds})
 	if err != nil {
 		return err
@@ -92,7 +95,7 @@ func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, v
 	if _, err := tx.Exec(ctx, `UPDATE reference_pack_candidates SET health=$3,last_failure_code=$4,missing_reason=$5 WHERE pack_key=$1 AND pack_version=$2`, key, version, health, rejected.Code, missing); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE reference_pack_key_state SET revision=revision+1 WHERE pack_key=$1`, key); err != nil {
+	if err := bumpKeyRevisionTx(ctx, tx, key); err != nil {
 		return err
 	}
 	if err := publishFallbackTx(ctx, tx, executionAttempt{OperationID: operation, Frozen: frozen}, at); err != nil {

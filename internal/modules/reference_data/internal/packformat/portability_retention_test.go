@@ -104,7 +104,7 @@ func TestPortableRetentionClosedShapeAndCatalogBinding_Unit(t *testing.T) {
 	if ValidatePortabilityRetention(append(in, '\n'), out, refs) == nil {
 		t.Fatal("noncanonical retained evidence admitted")
 	}
-	if !admittedPortableReferenceSize(67108864) || admittedPortableReferenceSize(67108865) || admittedPortableReferenceSize(0) {
+	if !documentSizeAdmitted(67108864, portableReferencesMaxBytes) || documentSizeAdmitted(67108865, portableReferencesMaxBytes) || documentSizeAdmitted(0, portableReferencesMaxBytes) {
 		t.Fatal("catalog byte guard boundary")
 	}
 	for _, limit := range []struct {

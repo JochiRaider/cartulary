@@ -29,7 +29,7 @@ func TestGenericDatasetRuntime_Unit(t *testing.T) {
 			m.Summary.Kind = "objects_relationships"
 			m.Summary.Objects = &objects
 			m.Summary.Relationships = &relationships
-			if err := ValidateManifestContract(m); err != nil {
+			if err := validateManifestContract(m); err != nil {
 				t.Fatal(err)
 			}
 			var rows contentRows
@@ -43,7 +43,7 @@ func TestGenericDatasetRuntime_Unit(t *testing.T) {
 				t.Fatal(err)
 			}
 			m.Contract = "cartulary.reference_pack_contract.v2"
-			if ValidateManifestContract(m) == nil {
+			if validateManifestContract(m) == nil {
 				t.Fatal("predecessor contract accepted")
 			}
 			m.Contract = ContractID
@@ -66,7 +66,7 @@ func TestGenericDatasetRuntime_Unit(t *testing.T) {
 	}
 	for _, key := range []string{"type_registry.host", "enrichment.tor", "framework.d3fend"} {
 		m := Manifest{Contract: ContractID, Key: key, Kind: "enrichment", ProfileID: "cartulary.reference_pack.dataset.v1", ProfileVersion: "1"}
-		if ValidateManifestContract(m) == nil {
+		if validateManifestContract(m) == nil {
 			t.Fatal("reserved key profile substitution accepted", key)
 		}
 	}

@@ -38,7 +38,7 @@ func TestBaseReconciliationRechecksSelectedBytesBeforePublication_Integration(t 
 			if apiErr != nil {
 				t.Fatal(apiErr)
 			}
-			if _, err := f.coordinator.Activate(ctx, ActionParams{ActorUserID: f.actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: request, Now: *f.now}); err != nil {
+			if _, err := f.coordinator.Activate(ctx, ActionParams{ActorUserID: f.actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: request}); err != nil {
 				t.Fatal(err)
 			}
 			before, err := f.coordinator.GetVersion(ctx, "type_registry.host", "signed-fixture.1")

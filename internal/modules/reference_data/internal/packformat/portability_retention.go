@@ -1,7 +1,6 @@
 package packformat
 
 import (
-	"bytes"
 	"errors"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
@@ -19,15 +18,11 @@ type PortabilityInput struct {
 }
 
 func decodePortabilityObject(data []byte, rule *shape) (map[string]any, error) {
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !rule.matches(value) {
+	document, ok := admitDocument(data, rule, unboundedDocument)
+	if !ok {
 		return nil, errPortabilityRetention
 	}
-	canonical, err := canonicaljson.Marshal(value)
-	if err != nil || !bytes.Equal(canonical, data) {
-		return nil, errPortabilityRetention
-	}
-	return value.(map[string]any), nil
+	return document, nil
 }
 
 // Admission and recovery validate frozen input without fabricating a terminal

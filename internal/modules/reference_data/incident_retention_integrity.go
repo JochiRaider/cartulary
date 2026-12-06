@@ -42,7 +42,7 @@ func validatePortableCatalogs(ctx context.Context, db interface {
 			return errHistoricalIntegrity
 		}
 		source, err := uuid.Parse(identity.SourceOperation)
-		if err != nil || uuid.NewSHA1(source, []byte("reference_pack:incident_retention")) != operation {
+		if err != nil || incidentRetentionOperationID(source) != operation {
 			return errHistoricalIntegrity
 		}
 		var result referenceImportResolution

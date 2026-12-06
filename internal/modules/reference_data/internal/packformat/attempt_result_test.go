@@ -6,7 +6,7 @@ import (
 )
 
 func testAttemptResultBoundary(t *testing.T) {
-	if !admittedAttemptResultSize(4096) || admittedAttemptResultSize(4097) || admittedAttemptResultSize(0) {
+	if !documentSizeAdmitted(4096, attemptResultMaxBytes) || documentSizeAdmitted(4097, attemptResultMaxBytes) || documentSizeAdmitted(0, attemptResultMaxBytes) {
 		t.Fatal("attempt result byte guard")
 	}
 	t.Helper()

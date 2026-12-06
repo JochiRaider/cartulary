@@ -49,3 +49,20 @@ func ReferencePackAdmissionConfiguration(c reference_data.Configuration) []Admis
 		{Key: "reference_packs.trust_bootstrap_path", Source: "explicit", Value: map[string]any{"kind": "regular_file_ref", "key": "reference_packs.trust_bootstrap_path"}},
 	}
 }
+
+// ReferencePackLimits is the one projection of deployment limits into the
+// Reference Data runtime limits. Server, operator and recovery share it.
+func ReferencePackLimits(cfg Deployment) reference_data.Limits {
+	return reference_data.Limits{
+		Archives: reference_data.ArchiveLimits{
+			DefaultMaxExtractedBytes: cfg.Limits.Archives.DefaultMaxExtractedBytes,
+			MaxCompressionRatio:      cfg.Limits.Archives.MaxCompressionRatio,
+			MaxMembers:               cfg.Limits.Archives.MaxMembers,
+		},
+		ReferencePacks: reference_data.ReferenceLimits{
+			MaxExtractedBytes:      cfg.Limits.ReferencePacks.MaxExtractedBytes,
+			MaxContainerBytes:      cfg.Limits.ReferencePacks.MaxContainerBytes,
+			MaxVerificationSeconds: cfg.Limits.ReferencePacks.MaxVerificationSeconds,
+		},
+	}
+}

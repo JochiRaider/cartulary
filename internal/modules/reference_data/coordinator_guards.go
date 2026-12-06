@@ -112,8 +112,8 @@ func lockPublicationDependenciesTx(ctx context.Context, tx pgx.Tx, operationID u
 		return nil, err
 	}
 	for _, expected := range retainedKeys {
-		var revision int64
-		if err := tx.QueryRow(ctx, `SELECT revision FROM reference_pack_key_state WHERE pack_key=$1 FOR UPDATE`, expected.key).Scan(&revision); err != nil {
+		revision, err := lockKeyRevisionTx(ctx, tx, expected.key)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, stale()
 			}

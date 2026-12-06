@@ -3,7 +3,6 @@ package reference_data
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
@@ -14,12 +13,22 @@ type OperationObserver interface {
 	BeginReferenceOperation(context.Context, string) (context.Context, func(string))
 }
 
+// ReferenceOperationNames is the closed operation vocabulary. Observers emit
+// no signal for any other name.
 func ReferenceOperationNames() []string {
 	return []string{"reference_pack.import", "reference_pack.verify", "reference_pack.reverify", "reference_pack.activate", "reference_pack.disable", "reference_pack.refresh", "reference_pack.reconcile", "reference_pack.remove", "reference_pack.invalidate", "reference_pack.collection", "reference_pack.lookup"}
 }
 
+// ReferenceOperationResults is the closed result vocabulary. Observers record
+// any other result as failed.
+func ReferenceOperationResults() []string {
+	return []string{"success", "rejected", "conflict", "canceled", "failed", "timeout"}
+}
+
+// observeReferenceOperation passes only module-owned tokens; the observer
+// validates them against the vocabularies above.
 func observeReferenceOperation(ctx context.Context, observer OperationObserver, operation string) (context.Context, func(string)) {
-	if observer == nil || !slices.Contains(ReferenceOperationNames(), operation) {
+	if observer == nil {
 		return ctx, func(string) {}
 	}
 	return observer.BeginReferenceOperation(ctx, operation)

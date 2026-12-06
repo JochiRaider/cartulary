@@ -141,7 +141,7 @@ func writeIndexBatch(ctx context.Context, database dbport.DB, batch []indexBatch
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(context.WithoutCancel(ctx))
+	defer rollbackTx(ctx, tx)
 	if err := executeIndexBatch(ctx, tx, batch); err != nil {
 		return err
 	}

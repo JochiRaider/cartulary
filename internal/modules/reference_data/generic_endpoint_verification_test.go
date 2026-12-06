@@ -116,8 +116,8 @@ func TestGenericSignedEndpointSemantics_Unit(t *testing.T) {
 				t.Fatal(err)
 			}
 			storage := &engineStorage{container: container}
-			ref, _ := ParseStagingRef("staged/endpoint.pack")
-			attempt := verificationAttempt{Staged: &ref, ContainerSHA256: packformat.Digest(container), Start: now, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: trust}
+			ref, _ := ParseStorageRef("objects/endpoint.pack")
+			attempt := verificationAttempt{Retained: &ref, ContainerSHA256: packformat.Digest(container), Start: now, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: trust}
 			indexed := false
 			result, err := verifyTestCanonicalContainer(t.Context(), storage, attempt, func(context.Context, packformat.Manifest, string, string) (packformat.ContentSink, error) {
 				indexed = true

@@ -65,11 +65,11 @@ func (i portableVerificationIdentity) checkReleaseSequence(ctx context.Context, 
 
 func (r *incidentReferences) verifyPortablePreparation(ctx context.Context, request IncidentReferenceImportRequest, p *PreparedReferenceImport, cohort *portableVerificationCohort) (executionAttempt, error) {
 	a := executionAttempt{ID: uuid.New(), OperationID: cohort.operation, Actor: &p.actor, Start: r.verifier.now().UTC(), Count: int64(len(cohort.order)), Frozen: frozenOperation{Kind: "import", ClockTrusted: cohort.context.ClockTrusted, TimeoutSeconds: cohort.context.TimeoutSeconds, ConfigurationSHA256: cohort.context.ConfigurationSHA256}}
-	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := r.verifier.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return a, err
 	}
-	defer tx.Rollback(ctx)
+	defer rollbackTx(ctx, tx)
 	if err := r.executions.ValidateExecutionTx(ctx, tx, request.Execution); err != nil {
 		return a, err
 	}
@@ -87,7 +87,7 @@ func (r *incidentReferences) verifyPortablePreparation(ctx context.Context, requ
 		return a, err
 	}
 	var configuration string
-	if err := r.pool.QueryRow(ctx, `SELECT configuration_sha256 FROM reference_pack_current_set WHERE singleton`).Scan(&configuration); err != nil {
+	if err := r.verifier.pool.QueryRow(ctx, `SELECT configuration_sha256 FROM reference_pack_current_set WHERE singleton`).Scan(&configuration); err != nil {
 		return a, err
 	}
 	if configuration != cohort.context.ConfigurationSHA256 {
@@ -114,7 +114,7 @@ func (r *incidentReferences) verifyPortablePreparation(ctx context.Context, requ
 			return a, err
 		}
 		var data []byte
-		if err := r.pool.QueryRow(ctx, `SELECT canonical_prepared FROM reference_pack_attempt_members WHERE attempt_id=$1 AND ordinal=$2`, a.ID, m.Ordinal).Scan(&data); err != nil {
+		if err := r.verifier.pool.QueryRow(ctx, `SELECT canonical_prepared FROM reference_pack_attempt_members WHERE attempt_id=$1 AND ordinal=$2`, a.ID, m.Ordinal).Scan(&data); err != nil {
 			return a, err
 		}
 		if data == nil {

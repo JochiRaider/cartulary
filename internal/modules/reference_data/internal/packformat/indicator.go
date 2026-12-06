@@ -123,7 +123,7 @@ func Evaluate(policy IndicatorPolicy, kind, raw string) (Evaluation, error) {
 	result.DedupeKey = &dedupe
 	return result, nil
 }
-func TrimIndicatorInput(value string) string {
+func trimIndicatorInput(value string) string {
 	return strings.TrimFunc(value, func(r rune) bool {
 		return r >= 9 && r <= 13 || r == 32 || r == 0x85 || r == 0xa0 || r == 0x1680 || r >= 0x2000 && r <= 0x200a || r == 0x2028 || r == 0x2029 || r == 0x202f || r == 0x205f || r == 0x3000
 	})
@@ -166,7 +166,7 @@ func noControls(value string, multiline bool) bool {
 	return true
 }
 func normalizeIndicator(family, raw string) (string, string) {
-	v := TrimIndicatorInput(raw)
+	v := trimIndicatorInput(raw)
 	switch family {
 	case "ipv4":
 		a, err := netip.ParseAddr(v)
@@ -194,7 +194,7 @@ func normalizeIndicator(family, raw string) (string, string) {
 		}
 		return "", "invalid_domain_name"
 	case "http_url":
-		if result, ok := NormalizeURL(v); ok {
+		if result, ok := normalizeURL(v); ok {
 			return result, ""
 		}
 		return "", "invalid_http_url"
@@ -361,8 +361,8 @@ func removeDotSegments(path string) string {
 	return output
 }
 
-func NormalizeURL(raw string) (string, bool) {
-	v := TrimIndicatorInput(raw)
+func normalizeURL(raw string) (string, bool) {
+	v := trimIndicatorInput(raw)
 	// Validate the enclosing URI before component helpers can trim a host.
 	// Percent escapes remain encoded here and are checked by each component.
 	for _, c := range []byte(v) {

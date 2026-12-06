@@ -96,7 +96,7 @@ func testJobTerminalOwnerRecovery(t *testing.T, c *Coordinator, pool *pgxpool.Po
 					}
 					expectedAttempts = 1
 				}
-				if _, err := manager.CompleteSucceeded(ctx, execution, jobs.SuccessCompletion{Progress: jobs.Progress{Completed: 1, Total: intPtr(1)}, ResultSummary: jobs.ResultSummary{Code: ResultReferencePackImported, Message: "Imported"}}); err == nil {
+				if _, err := manager.CompleteSucceeded(ctx, execution, jobs.SuccessCompletion{Progress: jobs.Progress{Completed: 1, Total: intPtr(1)}, ResultSummary: jobs.ResultSummary{Code: resultReferencePackImported, Message: "Imported"}}); err == nil {
 					t.Fatal("unpublished private preparation became a successful Job")
 				}
 				// Failure of an owner participant must roll back both sides, including
@@ -206,7 +206,7 @@ func testRetainedTerminalJobRepair(t *testing.T, c *Coordinator, pool *pgxpool.P
 		t.Fatal("public Job did not expire", err)
 	}
 	for range 2 {
-		if err := ReconcileTerminalJobs(ctx, c.pool, transactions, c.actionFinalizer); err != nil {
+		if err := reconcileTerminalJobs(ctx, c.pool, transactions, c.finalizer); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -221,7 +221,7 @@ func testRetainedTerminalJobRepair(t *testing.T, c *Coordinator, pool *pgxpool.P
 		t.Fatal("repaired key remained blocked", err)
 	}
 	pendingID := uuid.MustParse(pending.Job.JobID)
-	if err := ReconcileTerminalJobs(ctx, c.pool, transactions, c.actionFinalizer); err != nil {
+	if err := reconcileTerminalJobs(ctx, c.pool, transactions, c.finalizer); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.pool.QueryRow(ctx, `SELECT terminal_at IS NOT NULL FROM reference_pack_operations WHERE job_id=$1`, pendingID).Scan(&terminal); err != nil || terminal {

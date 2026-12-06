@@ -2,7 +2,7 @@ package packformat
 
 import "github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 
-func RelationshipID(profile, typ, source, target string, refs any) (string, error) {
+func relationshipID(profile, typ, source, target string, refs any) (string, error) {
 	b, err := canonicaljson.Marshal(refs)
 	if err != nil {
 		return "", err

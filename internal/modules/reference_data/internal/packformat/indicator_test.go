@@ -62,12 +62,12 @@ func TestURLNormalizationPreservesDelimitersAndIsIdempotent_Unit(t *testing.T) {
 	t.Run("raw characters rejected before components", func(t *testing.T) {
 		for _, forbidden := range []string{" ", "\t", "\r", "\n", "\x00", "\x7f", "é", "\\", "<", ">", "\"", "`", "{", "}", "|", "^"} {
 			for _, raw := range []string{"http://[" + forbidden + "::1]/", "http://[::1" + forbidden + "]/", "http://exa" + forbidden + "mple.com/", "http://example.com/a" + forbidden + "b", "http://example.com/?a" + forbidden + "b", "http://example.com/#a" + forbidden + "b"} {
-				if got, ok := NormalizeURL(raw); ok {
+				if got, ok := normalizeURL(raw); ok {
 					t.Errorf("forbidden raw URL %q normalized to %q", raw, got)
 				}
 			}
 		}
-		if got, ok := NormalizeURL(" \t\u00a0https://[::1]:0443/a%20b?x=%09#%0A\r\n"); !ok || got != "https://[::1]/a%20b?x=%09#%0A" {
+		if got, ok := normalizeURL(" \t\u00a0https://[::1]:0443/a%20b?x=%09#%0A\r\n"); !ok || got != "https://[::1]/a%20b?x=%09#%0A" {
 			t.Fatal("outer trim or encoded characters changed", got, ok)
 		}
 		if httpsReference("https://[ ::1 ]/") || !httpsReference("https://[::1]/") || httpsReference("http://[::1]/") {
@@ -85,17 +85,17 @@ func TestURLNormalizationPreservesDelimitersAndIsIdempotent_Unit(t *testing.T) {
 		"http://example.com/a/../../b":                "http://example.com/b",
 	}
 	for raw, want := range vectors {
-		got, ok := NormalizeURL(raw)
+		got, ok := normalizeURL(raw)
 		if !ok || got != want {
 			t.Fatalf("%q = %q, %v; want %q", raw, got, ok, want)
 		}
-		again, ok := NormalizeURL(got)
+		again, ok := normalizeURL(got)
 		if !ok || again != got {
 			t.Fatalf("not idempotent: %q", got)
 		}
 	}
 	for _, raw := range []string{"http://01.2.3.4.", "http://example.com..", "http://example.com/%", "http://example.com/a b", "http://user@example.com", "http://example.com:0", "http://[::ffff:c000:201]", "http://example.com/#a#b", "http://example.com/\\x"} {
-		if got, ok := NormalizeURL(raw); ok {
+		if got, ok := normalizeURL(raw); ok {
 			t.Fatalf("invalid URI admitted: %q", got)
 		}
 	}

@@ -2,9 +2,9 @@ package reference_data
 
 import (
 	"errors"
+
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
-	"time"
 )
 
 func referenceCatalogJobKind(kind string) string {
@@ -12,15 +12,15 @@ func referenceCatalogJobKind(kind string) string {
 	case "import":
 		return ImportJobKind
 	case "reverify":
-		return ReverifyJobKind
+		return reverifyJobKind
 	case "refresh":
-		return RefreshJobKind
+		return refreshJobKind
 	default:
 		return ""
 	}
 }
 
-var ErrNotFound = errors.New("reference_data: not found")
+var errNotFound = errors.New("reference_data: not found")
 
 type JobAcceptedResult struct {
 	Job      jobs.Resource
@@ -32,7 +32,6 @@ type ActionParams struct {
 	PackKey     string
 	PackVersion string
 	Request     ActionRequest
-	Now         time.Time
 }
 
 type ActionResult struct {

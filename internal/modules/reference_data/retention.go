@@ -44,17 +44,18 @@ type retention struct {
 }
 
 func NewRetention(pool dbport.DB, storage ArtifactStorage, now func() time.Time, integrity IntegrityOptions) (Retention, error) {
-	if pool == nil || storage == nil {
-		return nil, errors.New("reference pack: incomplete retention dependencies")
-	}
-	coordinator, err := newIntegrityService(pool, storage, now, integrity)
+	service, err := newIntegrityService(pool, storage, now, integrity)
 	if err != nil {
 		return nil, err
 	}
-	return &retention{repository: &canonicalRepository{pool: pool, storage: storage, invalidate: coordinator.InvalidateUnavailablePack}, integrity: coordinator}, nil
+	return service.retention(), nil
+}
+
+func (c *integrityService) retention() Retention {
+	return &retention{repository: &canonicalRepository{pool: c.pool, storage: c.storage, invalidate: c.InvalidateUnavailablePack}, integrity: c}
 }
 func (r *retention) CaptureCurrentTx(ctx context.Context, tx pgx.Tx, ownerKind, ownerID string, operationID uuid.UUID) (SetBinding, error) {
-	set, err := PinCurrentTx(ctx, tx, ownerKind, ownerID, operationID)
+	set, err := pinCurrentTx(ctx, tx, ownerKind, ownerID, operationID)
 	if err != nil {
 		return SetBinding{}, err
 	}
@@ -74,8 +75,7 @@ func (r *retention) CaptureRetainedTx(ctx context.Context, tx pgx.Tx, setID, own
 		return SetBinding{}, err
 	}
 	for _, member := range set.Members {
-		var revision int64
-		if err := tx.QueryRow(ctx, `SELECT revision FROM reference_pack_key_state WHERE pack_key=$1 FOR UPDATE`, member.Key).Scan(&revision); err != nil {
+		if _, err := lockKeyRevisionTx(ctx, tx, member.Key); err != nil {
 			return SetBinding{}, err
 		}
 	}

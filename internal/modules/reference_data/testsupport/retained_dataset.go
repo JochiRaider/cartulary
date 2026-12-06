@@ -73,7 +73,7 @@ func retainedDataset(t testing.TB, name, key, repository, class string, objects,
 	if err != nil || issued.IsZero() || report.Container != release.Container || report.Manifest != release.Manifest {
 		t.Fatal("retained envelope report issuance", err)
 	}
-	return datasetFixture{PortablePackFixture: PortablePackFixture{Bootstrap: bootstrap, Container: container, Key: key, Version: m.Version, Path: "ext/reference_packs/containers/" + release.Manifest + ".pack"}, ManifestSHA256: release.Manifest, PayloadSHA256: payload, Members: members, ReleaseIssuedAt: issued.UTC()}, m
+	return datasetFixture{PortablePackFixture: PortablePackFixture{Bootstrap: bootstrap, Container: container, Key: key, Version: m.Version, Path: portableContainerPath(t, release.Manifest)}, ManifestSHA256: release.Manifest, PayloadSHA256: payload, Members: members, ReleaseIssuedAt: issued.UTC()}, m
 }
 
 // RetainedReleaseClock is the Reference Pack trusted clock for qualifying an

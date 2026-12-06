@@ -4,6 +4,7 @@ package packstate
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -40,74 +41,61 @@ type Rejection struct{ Reason string }
 func (e *Rejection) Error() string { return "reference pack operation rejected: " + e.Reason }
 func reject(reason string) error   { return &Rejection{Reason: reason} }
 
+// cloneVersion returns a copy that shares no mutable memory with v, so an
+// effective set never aliases its input versions.
 func cloneVersion(v Version) Version {
-	if v.Envelope != nil {
-		e := *v.Envelope
-		if e.ValidUntil != nil {
-			stamp := *e.ValidUntil
-			e.ValidUntil = &stamp
-		}
-		v.Envelope = &e
-	}
-	if v.MissingReason != nil {
-		reason := *v.MissingReason
-		v.MissingReason = &reason
-	}
-	v.Manifest.Dependencies = slices.Clone(v.Manifest.Dependencies)
-	v.Manifest.Conflicts = slices.Clone(v.Manifest.Conflicts)
-	v.Manifest.Artifacts = slices.Clone(v.Manifest.Artifacts)
-	v.Manifest.Files = slices.Clone(v.Manifest.Files)
-	v.Manifest.Compatibility.Majors = slices.Clone(v.Manifest.Compatibility.Majors)
-	v.Manifest.Compatibility.Capabilities = slices.Clone(v.Manifest.Compatibility.Capabilities)
-	v.Manifest.License.Notices = slices.Clone(v.Manifest.License.Notices)
-	v.Manifest.License.Bindings = slices.Clone(v.Manifest.License.Bindings)
-	if v.Manifest.Repository != nil {
-		value := *v.Manifest.Repository
-		v.Manifest.Repository = &value
-	}
-	if v.Manifest.SourceAsOf != nil {
-		value := *v.Manifest.SourceAsOf
-		v.Manifest.SourceAsOf = &value
-	}
-	if v.Manifest.Summary.Entries != nil {
-		value := *v.Manifest.Summary.Entries
-		v.Manifest.Summary.Entries = &value
-	}
-	if v.Manifest.Summary.Objects != nil {
-		value := *v.Manifest.Summary.Objects
-		v.Manifest.Summary.Objects = &value
-	}
-	if v.Manifest.Summary.Relationships != nil {
-		value := *v.Manifest.Summary.Relationships
-		v.Manifest.Summary.Relationships = &value
-	}
-	if v.Manifest.Extensions != nil {
-		v.Manifest.Extensions = cloneJSON(v.Manifest.Extensions).(map[string]any)
-	}
-	for i, c := range v.Manifest.Conflicts {
-		if c.Version != nil {
-			version := *c.Version
-			v.Manifest.Conflicts[i].Version = &version
-		}
-	}
-	return v
+	return cloneValue(reflect.ValueOf(v)).Interface().(Version)
 }
-func cloneJSON(value any) any {
-	switch v := value.(type) {
-	case map[string]any:
-		out := map[string]any{}
-		for k, child := range v {
-			out[k] = cloneJSON(child)
+
+// cloneValue copies every exported field, element and entry, so a field added
+// to Version or Manifest is copied without an edit here. A struct's
+// unexported state is copied by value; time.Time is the only such state and
+// is immutable.
+func cloneValue(v reflect.Value) reflect.Value {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return reflect.Zero(v.Type())
+		}
+		out := reflect.New(v.Type().Elem())
+		out.Elem().Set(cloneValue(v.Elem()))
+		return out
+	case reflect.Slice:
+		if v.IsNil() {
+			return reflect.Zero(v.Type())
+		}
+		out := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		for i := range v.Len() {
+			out.Index(i).Set(cloneValue(v.Index(i)))
 		}
 		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, child := range v {
-			out[i] = cloneJSON(child)
+	case reflect.Map:
+		if v.IsNil() {
+			return reflect.Zero(v.Type())
+		}
+		out := reflect.MakeMapWithSize(v.Type(), v.Len())
+		for entries := v.MapRange(); entries.Next(); {
+			out.SetMapIndex(entries.Key(), cloneValue(entries.Value()))
+		}
+		return out
+	case reflect.Interface:
+		if v.IsNil() {
+			return reflect.Zero(v.Type())
+		}
+		out := reflect.New(v.Type()).Elem()
+		out.Set(cloneValue(v.Elem()))
+		return out
+	case reflect.Struct:
+		out := reflect.New(v.Type()).Elem()
+		out.Set(v)
+		for i := range v.NumField() {
+			if out.Field(i).CanSet() {
+				out.Field(i).Set(cloneValue(v.Field(i)))
+			}
 		}
 		return out
 	default:
-		return value
+		return v
 	}
 }
 
@@ -130,10 +118,8 @@ func ResolveEffectiveSet(selected []Version, base []Version) ([]Version, []strin
 	fallback := map[string]Version{}
 	seenBase := map[string]bool{}
 	required := map[string]bool{}
-	for _, p := range packformat.Profiles() {
-		if p.Required {
-			required[p.Key] = true
-		}
+	for _, key := range packformat.RequiredKeys() {
+		required[key] = true
 	}
 	for _, v := range base {
 		if !required[v.Member.Key] || !v.Builtin || len(v.Manifest.Dependencies) != 0 || len(v.Manifest.Conflicts) != 0 {
@@ -242,7 +228,7 @@ func ResolveEffectiveSet(selected []Version, base []Version) ([]Version, []strin
 	for _, k := range sortedKeys(active) {
 		v := active[k]
 		for _, c := range v.Manifest.Conflicts {
-			if target, exists := active[c.Key]; exists && (c.Version == nil || target.Member.Version == *c.Version) {
+			if target, exists := active[c.Key]; exists && packformat.ConflictMatches(c, target.Member.Key, target.Member.Version) {
 				return nil, nil, reject("pack_conflict")
 			}
 		}

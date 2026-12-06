@@ -6,9 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
-	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packstate"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/google/uuid"
@@ -30,7 +29,7 @@ func (c *Coordinator) Disable(ctx context.Context, p ActionParams) (ActionResult
 }
 func (c *Coordinator) Remove(ctx context.Context, p ActionParams) (ActionResult, error) {
 	if p.Request.Reason == nil || *p.Request.Reason == "" {
-		return ActionResult{}, &RequestRejection{Field: "reason", Reason: "missing_required_field"}
+		return ActionResult{}, &requestRejection{Field: "reason", Reason: "missing_required_field"}
 	}
 	return c.applyAdministrativeAction(ctx, p, "remove")
 }
@@ -38,7 +37,7 @@ func (c *Coordinator) Remove(ctx context.Context, p ActionParams) (ActionResult,
 func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionParams, kind string) (result ActionResult, resultErr error) {
 	ctx, end := observeReferenceOperation(ctx, c.observer, "reference_pack."+kind)
 	defer func() { end(referenceOutcome(resultErr)) }()
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.limits.ReferencePacks.MaxVerificationSeconds)*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, c.limits.verificationTimeout())
 	defer cancel()
 	at := c.now().UTC()
 	var activationKeyRevision, activationSetRevision int64
@@ -55,7 +54,7 @@ func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionPar
 		return ActionResult{}, errors.New("reference pack: invalid action attribution")
 	}
 	// The receipt binds the exact path and normalized request, including reason.
-	raw, err := canonicaljson.Marshal(map[string]any{"kind": kind, "pack_key": p.PackKey, "pack_version": p.PackVersion, "request": json.RawMessage(p.Request.Normalized)})
+	raw, err := actionRequestIdentity(kind, p.PackKey, p.PackVersion, p.Request)
 	if err != nil {
 		return ActionResult{}, err
 	}
@@ -64,24 +63,24 @@ func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionPar
 	if err != nil {
 		return ActionResult{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer rollbackTx(ctx, tx)
 	if err := lockReceiptTx(ctx, tx, key); err != nil {
 		return ActionResult{}, err
 	}
 	if receipt, err := readReceipt(ctx, tx, key); err == nil {
 		if !bytes.Equal(receipt.RequestHash, hashBytes(raw)) {
-			return ActionResult{}, ErrClientTxnConflict
+			return ActionResult{}, errClientTxnConflict
 		}
 		var payload actionReceipt
 		if err := json.Unmarshal(receipt.ResponseJSON, &payload); err != nil {
 			return ActionResult{}, err
 		}
 		return ActionResult{Version: payload.Version, Replayed: true}, nil
-	} else if !errors.Is(err, ErrNotFound) {
+	} else if !errors.Is(err, errNotFound) {
 		return ActionResult{}, err
 	}
 	operation := uuid.New()
-	frozen, err := admitOperationTx(ctx, tx, operationAdmission{ID: operation, Kind: kind, ActorKind: "user", Actor: &p.ActorUserID, At: at, Keys: []string{p.PackKey}, Version: p.PackVersion, ClockTrusted: c.configuration.ClockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds})
+	frozen, err := admitOperationTx(ctx, tx, operationAdmission{ID: operation, Kind: kind, ActorKind: "user", Actor: &p.ActorUserID, At: at, Keys: []string{p.PackKey}, Version: p.PackVersion, ClockTrusted: c.clockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds})
 	if err != nil {
 		return ActionResult{}, err
 	}
@@ -92,7 +91,7 @@ func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionPar
 	if v.Removed {
 		return ActionResult{}, &OperationRejection{Reason: "removed"}
 	}
-	if (kind == "disable" || kind == "remove") && v.DistributionKind == "packaged_builtin" {
+	if (kind == "disable" || kind == "remove") && v.DistributionKind == packformat.PackagedBuiltin {
 		return ActionResult{}, &OperationRejection{Reason: "packaged_builtin"}
 	}
 	var next PackSet
@@ -100,13 +99,13 @@ func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionPar
 	switch kind {
 	case "activate":
 		if v.Active {
-			return ActionResult{}, &ActivationRejection{Reason: "already_active"}
+			return ActionResult{}, &activationRejection{Reason: "already_active"}
 		}
 		if v.Health != "verified_available" || v.LastVerifiedAt == nil {
-			return ActionResult{}, &ActivationRejection{Reason: "not_verified_available"}
+			return ActionResult{}, &activationRejection{Reason: "not_verified_available"}
 		}
 		if activationIntegrity != nil {
-			return ActionResult{}, &ActivationRejection{Reason: "not_verified_available"}
+			return ActionResult{}, &activationRejection{Reason: "not_verified_available"}
 		}
 		var revision int64
 		if err := tx.QueryRow(ctx, `SELECT revision FROM reference_pack_key_state WHERE pack_key=$1`, p.PackKey).Scan(&revision); err != nil {
@@ -115,12 +114,12 @@ func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionPar
 		if revision != activationKeyRevision || frozen.SetRevision != activationSetRevision {
 			return ActionResult{}, &OperationRejection{Reason: "stale_admission_state"}
 		}
-		if v.DistributionKind == "operator_imported" {
-			if !c.configuration.ClockTrusted {
+		if v.DistributionKind == packformat.OperatorImported {
+			if !c.clockTrusted {
 				return ActionResult{}, &OperationRejection{Reason: "clock_untrusted"}
 			}
 			if v.TrustValidUntil == nil || !at.Before(*v.TrustValidUntil) {
-				return ActionResult{}, &ActivationRejection{Reason: "metadata_expired"}
+				return ActionResult{}, &activationRejection{Reason: "metadata_expired"}
 			}
 		}
 		target, err := loadStateVersionTx(ctx, tx, p.PackKey, p.PackVersion)
@@ -206,7 +205,7 @@ func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionPar
 			return ActionResult{}, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE reference_pack_key_state SET revision=revision+1 WHERE pack_key=$1`, p.PackKey); err != nil {
+	if err := bumpKeyRevisionTx(ctx, tx, p.PackKey); err != nil {
 		return ActionResult{}, err
 	}
 	if next.ID == "" {
@@ -255,7 +254,7 @@ func (c *Coordinator) applyAdministrativeAction(ctx context.Context, p ActionPar
 		}
 		return bytes.Equal(expected, actual), nil
 	}
-	if err := c.actionFinalizer.FinalizeReferencePackAction(ctx, tx, proof); err != nil {
+	if err := c.finalizer.FinalizeReferencePackAction(ctx, tx, proof); err != nil {
 		return ActionResult{}, err
 	}
 	return ActionResult{Version: payload.Version}, nil
@@ -270,7 +269,7 @@ func actionStateError(err error) error {
 }
 
 func (c *Coordinator) registryReplacementTx(ctx context.Context, tx pgx.Tx, target packstate.Version, selected, base []packstate.Version) error {
-	if !strings.HasPrefix(target.Member.Key, "type_registry.") {
+	if !packformat.IsTypeRegistry(target.Member.Key) {
 		return nil
 	}
 	used, err := c.registryUsage.ReferencedRegistryEntriesTx(ctx, tx, target.Member.Key)

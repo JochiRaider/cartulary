@@ -13,10 +13,10 @@ const PortableReferencesSchemaID = "reference_pack_refs.v3"
 
 type PortableVersion struct {
 	SetMember
-	DistributionKind    string `json:"distribution_kind"`
-	VerificationMethod  string `json:"verification_method"`
-	SourceProfileID     string `json:"source_profile_id"`
-	SourceProfileSHA256 string `json:"source_profile_sha256"`
+	DistributionKind    DistributionKind `json:"distribution_kind"`
+	VerificationMethod  string           `json:"verification_method"`
+	SourceProfileID     string           `json:"source_profile_id"`
+	SourceProfileSHA256 string           `json:"source_profile_sha256"`
 }
 
 type PortableReferences struct {
@@ -30,7 +30,7 @@ var portableReferencesShape = compileProjection("reference_pack_refs.v3.schema.j
 // DecodePortableReferences authenticates no content. It admits the complete
 // reference graph before any destination lookup or trust decision is made.
 func DecodePortableReferences(data []byte) (PortableReferences, error) {
-	if !admittedPortableReferenceSize(len(data)) {
+	if !documentSizeAdmitted(len(data), portableReferencesMaxBytes) {
 		return PortableReferences{}, fail("reference_pack_refs.exact_shape")
 	}
 	value, err := canonicaljson.DecodeStrict(data)
@@ -58,8 +58,7 @@ func DecodePortableReferences(data []byte) (PortableReferences, error) {
 		}
 		profile, ok := ProfileForKey(v.Key)
 		if !ok || v.ProfileID != profile.ID || v.ProfileVersion != profile.Version ||
-			(v.DistributionKind == "packaged_builtin" && v.VerificationMethod != "packaged_release_manifest_v1") ||
-			(v.DistributionKind == "operator_imported" && v.VerificationMethod != "tuf_1_0_35_offline_bundle_v1") {
+			!v.DistributionKind.recordedMethod(v.VerificationMethod) {
 			return bad()
 		}
 		versions[tuple] = v
@@ -71,7 +70,7 @@ func DecodePortableReferences(data []byte) (PortableReferences, error) {
 			return bad()
 		}
 		previous = set.ID
-		if err := ValidateSet(set); err != nil {
+		if err := validateSet(set); err != nil {
 			return bad()
 		}
 		for _, member := range set.Members {
@@ -103,7 +102,7 @@ func DecodeRetainedPortableReferences(data []byte) (PortableReferences, error) {
 	return refs, nil
 }
 
-func admittedPortableReferenceSize(size int) bool { return size > 0 && size <= 67108864 }
+const portableReferencesMaxBytes = 67108864
 
 // EncodePortableReferences is a producer operation. It orders supplied facts
 // but never fills in missing content identity, provenance, or trust facts.

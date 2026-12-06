@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
@@ -38,11 +40,9 @@ func TestRetainedProvenanceClosedAndBoundToExactSet_Unit(t *testing.T) {
 	anchors := []PackProvenance{}
 	for _, member := range set.Members {
 		content := contents[member.Key]
-		envelope := successfulEnvelope{ManifestSHA256: content.ManifestSHA256, PayloadSHA256: content.PayloadSHA256, VerifiedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+		envelope := builtinEnvelope(uuid.Nil, content, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 		if content == operator {
-			envelope.VerifiedAt = content.VerifiedAt
-			envelope.TrustProposal = &content.Trust
-			envelope.TrustValidUntil = &content.Trust.ValidUntil
+			envelope = importedEnvelope(uuid.Nil, content, "provenance-fixture-container")
 		}
 		anchors = append(anchors, provenanceFor(set.ID, content.Manifest, envelope))
 	}

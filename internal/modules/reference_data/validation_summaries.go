@@ -12,11 +12,11 @@ import (
 
 func (c *Coordinator) GetValidationSummary(ctx context.Context, id string) (*ValidationSummary, error) {
 	if len(id) != 69 || !strings.HasPrefix(id, "rpvs_") {
-		return nil, ErrNotFound
+		return nil, errNotFound
 	}
 	for _, ch := range id[5:] {
 		if !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f') {
-			return nil, ErrNotFound
+			return nil, errNotFound
 		}
 	}
 	var data []byte
@@ -24,7 +24,7 @@ func (c *Coordinator) GetValidationSummary(ctx context.Context, id string) (*Val
 JOIN reference_pack_attempts a USING(attempt_id) WHERE m.validation_summary_id=$1 AND a.completed_at IS NOT NULL
 AND a.outcome='content_rejected' ORDER BY m.attempt_id,m.ordinal LIMIT 1`, id).Scan(&data)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
+		return nil, errNotFound
 	}
 	if err != nil {
 		return nil, err

@@ -140,13 +140,10 @@ func TestCanonicalVerificationEngineIndependentSignedContainer_Unit(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	trust, err := packformat.AdmitBootstrap([]byte(v.Bootstrap))
-	if err != nil {
-		t.Fatal(err)
-	}
+	trust := testTrustBootstrap(t, v.Repository, []byte(v.Bootstrap))
 	storage := &engineStorage{container: container}
-	ref, _ := ParseStagingRef("staged/fixture.zip")
-	attempt := verificationAttempt{Staged: &ref, ContainerSHA256: v.ContainerSHA, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: map[string]packformat.TrustSnapshot{v.Repository: trust}}
+	ref, _ := ParseStorageRef("objects/fixture.zip")
+	attempt := verificationAttempt{Retained: &ref, ContainerSHA256: v.ContainerSHA, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: trust.repositories}
 	var rows builtinRows
 	factory := func(context.Context, packformat.Manifest, string, string) (packformat.ContentSink, error) {
 		return &rows, nil
@@ -249,12 +246,9 @@ func canonicalEngineFixture(t *testing.T) (*engineStorage, verificationAttempt) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	trust, err := packformat.AdmitBootstrap([]byte(v.Bootstrap))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ref, _ := ParseStagingRef("staged/fixture.zip")
-	return &engineStorage{container: container}, verificationAttempt{Staged: &ref, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: map[string]packformat.TrustSnapshot{v.Repository: trust}}
+	trust := testTrustBootstrap(t, v.Repository, []byte(v.Bootstrap))
+	ref, _ := ParseStorageRef("objects/fixture.zip")
+	return &engineStorage{container: container}, verificationAttempt{Retained: &ref, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: trust.repositories}
 }
 func verifyEngineFixture(storage VerificationStorage, attempt verificationAttempt) (*verifiedContent, error) {
 	return verifyTestCanonicalContainer(context.Background(), storage, attempt, func(context.Context, packformat.Manifest, string, string) (packformat.ContentSink, error) {
@@ -394,8 +388,15 @@ type engineReadFaultStorage struct {
 	at int
 }
 
+// Verification reads retained input and the import probe reads staged input,
+// so both entry points fault on the same read.
 func (s engineReadFaultStorage) OpenStaged(ctx context.Context, ref StagingRef) (ContainerReader, int64, error) {
-	r, size, err := s.engineStorage.OpenStaged(ctx, ref)
+	return s.fault(s.engineStorage.OpenStaged(ctx, ref))
+}
+func (s engineReadFaultStorage) OpenPublished(ctx context.Context, ref StorageRef) (ContainerReader, int64, error) {
+	return s.fault(s.engineStorage.OpenPublished(ctx, ref))
+}
+func (s engineReadFaultStorage) fault(r ContainerReader, size int64, err error) (ContainerReader, int64, error) {
 	if err != nil {
 		return nil, 0, err
 	}
@@ -424,7 +425,8 @@ func TestVerifierNeverTurnsOperationalReadsIntoContentVerdicts_Unit(t *testing.T
 		if content != nil || !errors.Is(err, io.ErrClosedPipe) || errors.As(err, &verdict) || !storage.closed {
 			t.Fatalf("read %d was misclassified: %v", at, err)
 		}
-		identity, err := probeContainerIdentity(testVerificationLifetime(t).track(context.Background()), faulted, *attempt.Staged, attempt.Limits)
+		staged, _ := ParseStagingRef("staged/fixture.zip")
+		identity, err := probeContainerIdentity(testVerificationLifetime(t).track(context.Background()), faulted, staged, attempt.Limits)
 		if !errors.Is(err, io.ErrClosedPipe) || !reflect.DeepEqual(identity, importIdentity{}) || !storage.closed {
 			t.Fatalf("probe read %d was misclassified: %v", at, err)
 		}

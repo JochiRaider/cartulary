@@ -474,6 +474,9 @@ export function validReferencePackJob(
       job.result_summary === null &&
       job.error_summary === null
     );
+  // Core 01 §3.3.9.1 fixes this bound for every terminal Job resource:
+  // `retained_until` is required and is at least `finished_at` + 7 days. A
+  // resource that breaks it is outside the contract, not a retention choice.
   if (
     job.finished_at === null ||
     job.retained_until === null ||

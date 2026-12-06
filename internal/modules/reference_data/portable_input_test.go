@@ -73,7 +73,7 @@ func testPortableInputAdmission(t *testing.T) {
 	body := decode(fixture.Allowed)
 	memory := &coordinatorMemoryStorage{objects: map[string][]byte{}}
 	c := &verificationService{referenceDependencies: &referenceDependencies{lifetime: testVerificationLifetime(t), storage: memory, limits: DefaultLimits()}}
-	r := &incidentReferences{storage: memory, verifier: c}
+	r := &incidentReferences{verifier: c}
 	request := func(data []byte) IncidentReferenceImportRequest {
 		return IncidentReferenceImportRequest{OpenContainer: func(_ context.Context, path string) (io.ReadCloser, error) {
 			if path != "ext/reference_packs/containers/"+fixture.Allowed.Reference.ManifestSHA256+".pack" {
@@ -115,8 +115,8 @@ func testPortableInputAdmission(t *testing.T) {
 				reference.SourceProfileSHA256 = strings.Repeat("0", 64)
 			}
 			input, err := r.preparePortableContainer(context.Background(), request(data), descriptor, reference)
-			var invalid *IncidentBundleReferenceValidationError
-			if input != nil || !errors.As(err, &invalid) || invalid.InvariantID != IncidentBundleReferenceIdentityInvariant {
+			var invalid *incidentBundleReferenceValidationError
+			if input != nil || !errors.As(err, &invalid) || invalid.InvariantID != incidentBundleReferenceIdentityInvariant {
 				t.Fatal("transport contradiction", input, err)
 			}
 			checkEmpty()
@@ -169,7 +169,7 @@ func testPortableInputAdmission(t *testing.T) {
 	sentinel := errors.New("source unavailable")
 	for _, name := range []string{"close", "read", "staged cleanup", "published cleanup"} {
 		t.Run(name, func(t *testing.T) {
-			defer func() { r.storage = memory; c.storage = memory }()
+			defer func() { c.storage = memory }()
 			reader := &portableCloseFault{Reader: bytes.NewReader(body)}
 			descriptor := fixture.Allowed.Descriptor
 			switch name {
@@ -178,16 +178,14 @@ func testPortableInputAdmission(t *testing.T) {
 			case "read":
 				reader.Reader = io.MultiReader(bytes.NewReader(body), portableReadFault{sentinel})
 			case "staged cleanup":
-				r.storage = portableCleanupFault{ArtifactStorage: memory, staged: sentinel}
-				c.storage = r.storage
+				c.storage = portableCleanupFault{ArtifactStorage: memory, staged: sentinel}
 			case "published cleanup":
-				r.storage = portableCleanupFault{ArtifactStorage: memory, published: sentinel}
-				c.storage = r.storage
+				c.storage = portableCleanupFault{ArtifactStorage: memory, published: sentinel}
 				descriptor.ContainerSHA256 = strings.Repeat("0", 64)
 			}
 			req := IncidentReferenceImportRequest{OpenContainer: func(context.Context, string) (io.ReadCloser, error) { return reader, nil }}
 			input, err := r.preparePortableContainer(context.Background(), req, descriptor, fixture.Allowed.Reference)
-			var invalid *IncidentBundleReferenceValidationError
+			var invalid *incidentBundleReferenceValidationError
 			if input != nil || !errors.Is(err, sentinel) || errors.As(err, &invalid) || !reader.closed {
 				t.Fatal("I/O failure became a transport or content verdict", input, err, reader.closed)
 			}

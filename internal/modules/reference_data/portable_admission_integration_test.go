@@ -37,7 +37,7 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &incidentReferences{pool: pool, storage: storage, executions: transactions, verifier: &verificationService{referenceDependencies: &referenceDependencies{lifetime: testVerificationLifetime(t), pool: pool, storage: storage, configuration: Configuration{ClockTrusted: true}, limits: DefaultLimits(), now: time.Now}, operations: manager}}
+	r := &incidentReferences{executions: transactions, verifier: &verificationService{referenceDependencies: &referenceDependencies{lifetime: testVerificationLifetime(t), pool: pool, storage: storage, clockTrusted: true, limits: DefaultLimits(), now: time.Now}, operations: manager}}
 	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-input.v1.json
 	raw, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-input.v1.json"))
 	if err != nil {
@@ -60,11 +60,7 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 	if err := json.Unmarshal(trustBytes, &trustVector); err != nil {
 		t.Fatal(err)
 	}
-	root, err := packformat.AdmitBootstrap([]byte(trustVector.Bootstrap))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ReconcileTrustBootstrap(ctx, pool, TrustBootstrap{repositories: map[string]packformat.TrustSnapshot{trustVector.Repository: root}}, at); err != nil {
+	if err := ReconcileTrustBootstrap(ctx, pool, testTrustBootstrap(t, trustVector.Repository, []byte(trustVector.Bootstrap)), at); err != nil {
 		t.Fatal(err)
 	}
 	r.verifier.now = func() time.Time { return at }
@@ -186,9 +182,9 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 		}
 	}
 	request, p, index := newRequest()
-	r.verifier.configuration.ClockTrusted = false
+	r.verifier.clockTrusted = false
 	reject(request, p, index, "clock_untrusted")
-	r.verifier.configuration.ClockTrusted = true
+	r.verifier.clockTrusted = true
 	request, p, index = newRequest()
 	if _, err := pool.Exec(ctx, `UPDATE reference_pack_key_state SET revision=revision+1 WHERE pack_key=$1`, vector.Reference.Key); err != nil {
 		t.Fatal(err)
@@ -332,8 +328,8 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 		if err := r.RunImportExecution(ctx, request.Execution, request.ExecutionStarted, func(ctx context.Context, scope *IncidentReferenceExecution) error {
 			request.ExecutionScope = scope
 			_, err = r.PrepareImport(ctx, request)
-			var rejected *IncidentBundleReferenceValidationError
-			if !errors.As(err, &rejected) || rejected.InvariantID != IncidentBundleReferenceDegradationInvariant {
+			var rejected *incidentBundleReferenceValidationError
+			if !errors.As(err, &rejected) || rejected.InvariantID != incidentBundleReferenceDegradationInvariant {
 				t.Fatal("required content rejection", err)
 			}
 			if outcome, _, _, classifyErr := scope.ClassifyAbsent(ctx, err); classifyErr != nil || outcome != "content_rejected" {

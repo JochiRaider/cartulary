@@ -13,11 +13,11 @@ type lifecycleRegistrar interface {
 
 // NewAdministration composes the complete owner and binds its single lifecycle
 // worker independently of HTTP. Construction errors precede route publication.
-func NewAdministration(options reference_data.CoordinatorOptions, runner lifecycleRegistrar) (reference_data.AdministrativeApplication, error) {
-	if runner == nil {
+func NewAdministration(runtime *reference_data.Runtime, jobs reference_data.AdministrationJobs, runner lifecycleRegistrar) (reference_data.AdministrativeApplication, error) {
+	if runtime == nil || runner == nil {
 		return nil, errors.New("reference pack: lifecycle runner required")
 	}
-	application, err := reference_data.NewCoordinator(options)
+	application, err := runtime.Administration(jobs)
 	if err != nil {
 		return nil, err
 	}

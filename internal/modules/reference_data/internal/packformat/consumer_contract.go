@@ -115,9 +115,12 @@ func AdmitConsumerRequest(operation string, data []byte) error {
 	return ValidateConsumerRequest(operation, value)
 }
 
-// ValidateConsumerResult checks the exact serialized projection. Indexed
-// content and provenance are already validated on publication; this validator
-// is also used by owner integration evidence against the actual consumer output.
+// ValidateConsumerResult checks the exact serialized projection against the
+// compiled result shape. Production has no caller: indexed content and
+// provenance are validated on publication. It stays in production code as a
+// documented test oracle because owner integration tests check actual
+// consumer output against the same unexported compiled shapes that admit
+// requests, and a test copy would let the two drift.
 func ValidateConsumerResult(operation string, data []byte) error {
 	contract, ok := consumerContracts[operation]
 	value, err := canonicaljson.DecodeStrict(data)

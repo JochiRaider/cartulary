@@ -148,7 +148,7 @@ func TestCanonicalLifecycleFixtureManifests_Integration(t *testing.T) {
 				if apiErr != nil {
 					t.Fatal(apiErr)
 				}
-				p := ActionParams{ActorUserID: f.actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: request, Now: *f.now}
+				p := ActionParams{ActorUserID: f.actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: request}
 				var result ActionResult
 				switch step.Operation {
 				case "activate":
@@ -271,7 +271,7 @@ func captureLifecycleFixture(t *testing.T, f canonicalCoordinatorFixture, networ
 	if err == nil {
 		s.version = &v
 		s.condition = v.Condition
-	} else if !errors.Is(err, ErrNotFound) {
+	} else if !errors.Is(err, errNotFound) {
 		t.Fatal(err)
 	}
 	return s

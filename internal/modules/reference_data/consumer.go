@@ -223,33 +223,49 @@ func (c *packConsumer) GetPackEntry(ctx context.Context, request GetPackEntryReq
 	return consumerSuccess(PackEntry{Item: item, Provenance: provenance})
 }
 func (c *packConsumer) EvaluateIndicatorValue(ctx context.Context, request EvaluateIndicatorRequest) ConsumerResult[IndicatorEvaluation] {
+	return EvaluateIndicatorEntry(request, func(typeID string) (packformat.IndicatorPolicy, PackProvenance, error) {
+		member, provenance, err := c.resolve(ctx, request.PackSetID, "type_registry.indicator")
+		if err != nil {
+			return packformat.IndicatorPolicy{}, PackProvenance{}, err
+		}
+		row, err := c.repository.Entry(ctx, member, typeID)
+		if err != nil {
+			var public *ConsumerError
+			if errors.As(err, &public) && public.Code == "entry_not_found" {
+				return packformat.IndicatorPolicy{}, PackProvenance{}, consumerError("indicator_type_unsupported")
+			}
+			return packformat.IndicatorPolicy{}, PackProvenance{}, err
+		}
+		var entry struct {
+			ID        string   `json:"entry_id"`
+			Kinds     []string `json:"allowed_value_kinds"`
+			Normalize string   `json:"normalization_algorithm_id"`
+			Validate  string   `json:"validation_algorithm_id"`
+			Defang    string   `json:"defang_algorithm_id"`
+			Dedupe    string   `json:"dedupe_algorithm_id"`
+		}
+		if err := json.Unmarshal(row, &entry); err != nil {
+			return packformat.IndicatorPolicy{}, PackProvenance{}, err
+		}
+		return packformat.IndicatorPolicy{Type: entry.ID, Kinds: entry.Kinds, Normalize: entry.Normalize, Validate: entry.Validate, Defang: entry.Defang, Dedupe: entry.Dedupe}, provenance, nil
+	})
+}
+
+// EvaluateIndicatorEntry is the EvaluateIndicatorValue contract for one
+// indicator registry entry: request validation, the entry lookup, evaluation
+// and public error mapping, in that order. The consumer looks entries up in
+// the retained registry of the requested set. The owner fixture looks them up
+// in the packaged Base registry, so callers tested against it observe the
+// production error contract.
+func EvaluateIndicatorEntry(request EvaluateIndicatorRequest, lookup func(typeID string) (packformat.IndicatorPolicy, PackProvenance, error)) ConsumerResult[IndicatorEvaluation] {
 	if err := packformat.ValidateConsumerRequest("EvaluateIndicatorValue", map[string]any{"pack_set_id": request.PackSetID, "indicator_type_id": request.IndicatorTypeID, "value_kind": request.ValueKind, "raw_value": request.RawValue}); err != nil {
 		return consumerFailure[IndicatorEvaluation](err)
 	}
-	member, provenance, err := c.resolve(ctx, request.PackSetID, "type_registry.indicator")
+	policy, provenance, err := lookup(request.IndicatorTypeID)
 	if err != nil {
 		return consumerFailure[IndicatorEvaluation](err)
 	}
-	row, err := c.repository.Entry(ctx, member, request.IndicatorTypeID)
-	if err != nil {
-		var public *ConsumerError
-		if errors.As(err, &public) && public.Code == "entry_not_found" {
-			return consumerFailure[IndicatorEvaluation](consumerError("indicator_type_unsupported"))
-		}
-		return consumerFailure[IndicatorEvaluation](err)
-	}
-	var entry struct {
-		ID        string   `json:"entry_id"`
-		Kinds     []string `json:"allowed_value_kinds"`
-		Normalize string   `json:"normalization_algorithm_id"`
-		Validate  string   `json:"validation_algorithm_id"`
-		Defang    string   `json:"defang_algorithm_id"`
-		Dedupe    string   `json:"dedupe_algorithm_id"`
-	}
-	if err := json.Unmarshal(row, &entry); err != nil {
-		return consumerFailure[IndicatorEvaluation](err)
-	}
-	evaluation, err := packformat.Evaluate(packformat.IndicatorPolicy{Type: entry.ID, Kinds: entry.Kinds, Normalize: entry.Normalize, Validate: entry.Validate, Defang: entry.Defang, Dedupe: entry.Dedupe}, request.ValueKind, request.RawValue)
+	evaluation, err := packformat.Evaluate(policy, request.ValueKind, request.RawValue)
 	if err != nil {
 		return consumerFailure[IndicatorEvaluation](err)
 	}

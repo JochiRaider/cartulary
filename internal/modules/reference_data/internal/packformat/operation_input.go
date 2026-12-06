@@ -56,7 +56,7 @@ func DecodeOperationInput(data []byte) (OperationInput, error) {
 	if err := json.Unmarshal(data, &value); err != nil {
 		return value, err
 	}
-	if value.Contract != ContractID || value.SchemaID != "cartulary.reference_pack_operation_input.v4" || value.AdmittedAt.IsZero() || value.TimeoutSeconds < 60 || value.TimeoutSeconds > 86400 || !slices.Contains([]string{"import", "reverify", "refresh", "activate", "disable", "remove", "integrity"}, value.Kind) || (value.PackSetID == nil && value.Kind != "integrity" || value.PackSetID != nil && !validOperationSetID(*value.PackSetID)) || value.SetRevision < 1 || !validOperationDigest(value.ConfigurationSHA256) {
+	if value.Contract != ContractID || value.SchemaID != OperationInputSchemaID || value.AdmittedAt.IsZero() || value.TimeoutSeconds < 60 || value.TimeoutSeconds > 86400 || !slices.Contains([]string{"import", "reverify", "refresh", "activate", "disable", "remove", "integrity"}, value.Kind) || (value.PackSetID == nil && value.Kind != "integrity" || value.PackSetID != nil && !validOperationSetID(*value.PackSetID)) || value.SetRevision < 1 || !validOperationDigest(value.ConfigurationSHA256) {
 		return value, errors.New("reference pack: invalid retained operation input")
 	}
 	if value.Kind == "import" {
@@ -84,27 +84,38 @@ func validOperationSetID(value string) bool {
 var reconciliationInputShape = compileProjection("reconciliation.v2.schema.json")
 var rootBootstrapInputShape = compileProjection("root_bootstrap.v2.schema.json")
 
+// Schema IDs of the frozen inputs that operations retain. Each is written by
+// one operation kind and read back by ValidateRetainedOperationInput.
+const (
+	OperationInputSchemaID   = "cartulary.reference_pack_operation_input.v4"
+	PortabilityInputSchemaID = "cartulary.reference_pack_portability_input.v3"
+	ReconciliationSchemaID   = "cartulary.reference_pack_reconciliation.v2"
+	RootBootstrapSchemaID    = "cartulary.reference_pack_root_bootstrap.v2"
+)
+
 // ValidateRetainedOperationInput admits every current durable operation input,
 // including completed bootstrap and Base reconciliation operations. Unknown and
 // predecessor contracts fail closed regardless of their operation's terminality.
+// It dispatches on the schema id of a strictly decoded object, so no lenient
+// decoder reads retained bytes first.
 func ValidateRetainedOperationInput(data []byte) error {
-	var header struct {
-		SchemaID string `json:"schema_id"`
+	decoded, err := canonicaljson.DecodeStrict(data)
+	if err != nil {
+		return errors.New("reference pack: invalid retained operation input")
 	}
-	if err := json.Unmarshal(data, &header); err != nil {
-		return err
-	}
-	switch header.SchemaID {
-	case "cartulary.reference_pack_operation_input.v4":
+	header, _ := decoded.(map[string]any)
+	schemaID, _ := header["schema_id"].(string)
+	switch schemaID {
+	case OperationInputSchemaID:
 		_, err := DecodeOperationInput(data)
 		return err
-	case "cartulary.reference_pack_portability_input.v3":
+	case PortabilityInputSchemaID:
 		_, err := decodePortabilityObject(data, portabilityInputShape)
 		return err
-	case "cartulary.reference_pack_reconciliation.v2":
+	case ReconciliationSchemaID:
 		_, err := decodePortabilityObject(data, reconciliationInputShape)
 		return err
-	case "cartulary.reference_pack_root_bootstrap.v2":
+	case RootBootstrapSchemaID:
 		_, err := decodePortabilityObject(data, rootBootstrapInputShape)
 		return err
 	default:

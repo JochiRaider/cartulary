@@ -36,7 +36,6 @@ func compileProjection(name string) *shape {
 }
 
 var projectionReferencePattern = regexp.MustCompile(`^(?:profiles/)?[a-z0-9_.-]+\.schema\.json$`)
-var errShapeMismatch = errors.New("reference pack schema mismatch")
 var errShapeLimit = errors.New("reference pack schema resource limit reached")
 
 func (s *shape) matches(value any) bool { return s.compiled.Matches(value) }

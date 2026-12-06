@@ -50,7 +50,7 @@ func (c *verificationService) frozenTrust(ctx context.Context, a executionAttemp
 	// Exact historical replay cannot reference more bytes than the admitted
 	// metadata inventory, plus the current root. Tiny hostile root members must
 	// not cause materialization of arbitrarily large retained trust history.
-	if retainedBytes > 8388608+2097152 {
+	if retainedBytes > packformat.MetadataTotalMaxBytes+packformat.MetadataFileMaxBytes {
 		return s, false, &ContentRejection{Code: "tuf_metadata_invalid", CheckID: "tuf_schema", CandidateKey: m.Key, CandidateVersion: m.Version}
 	}
 	rows, err := c.pool.Query(ctx, `SELECT root_version,canonical_bytes FROM reference_pack_roots WHERE repository_id=$1 AND root_version <= $2 AND root_version=ANY($3) ORDER BY root_version`, id, current, versions)

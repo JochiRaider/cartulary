@@ -34,7 +34,7 @@ func inspectReconciliation(ctx context.Context, pool dbport.DB, storage Artifact
 	if err != nil {
 		return capture, err
 	}
-	defer tx.Rollback(context.WithoutCancel(ctx))
+	defer rollbackTx(ctx, tx)
 	var setID *string
 	err = tx.QueryRow(ctx, `SELECT pack_set_id,revision FROM reference_pack_current_set WHERE singleton`).Scan(&setID, &capture.revision)
 	if errors.Is(err, pgx.ErrNoRows) {

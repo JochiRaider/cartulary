@@ -427,7 +427,7 @@ func TestArchiveExtractionRejectsChangedAdmittedSource_Unit(t *testing.T) {
 	changed := container(t, "tar", []string{"../unsafe"}, []byte("payload"))
 	destination := memoryDestination{}
 	_, err := Extract(context.Background(), &changingArchiveReader{first: bytes.NewReader(first), second: bytes.NewReader(changed)}, int64(len(first)), DefaultArchiveLimits(), destination)
-	if !errors.Is(err, ErrStorage) || len(destination) != 0 {
+	if !errors.Is(err, errStorage) || len(destination) != 0 {
 		t.Fatalf("changed source reached extraction: %v", err)
 	}
 }

@@ -9,12 +9,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
-// CollectUnreferencedObjects reclaims byte copies, never immutable logical
+// collectUnreferencedObjects reclaims byte copies, never immutable logical
 // identities, attempts, attestations, envelopes or removal history. A removal
 // tombstone is durable collection work; no in-memory scheduling is required.
 // Successful envelopes retain their exact signed containers for historical
 // authentication. Extracted copies of removed versions have no consumer use.
-func CollectUnreferencedObjects(ctx context.Context, db dbport.DB, storage CollectionStorage) error {
+func collectUnreferencedObjects(ctx context.Context, db dbport.DB, storage CollectionStorage) error {
 	if db == nil || storage == nil {
 		return errors.New("reference pack: incomplete collection dependencies")
 	}
@@ -53,7 +53,7 @@ func retireUnneededObjects(ctx context.Context, db dbport.DB) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer rollbackTx(ctx, tx)
 	// Same ordered key guards used by pin, remove and exact reimport. An import
 	// that won the guard clears removal or installs pending work before this
 	// recheck; an import that lost it writes entirely new immutable objects.

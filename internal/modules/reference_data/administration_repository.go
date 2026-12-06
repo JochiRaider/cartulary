@@ -29,7 +29,7 @@ func scanAdministrativeVersion(row pgx.Row) (AdministrativeVersion, error) {
 	var manifestBytes, envelopeBytes []byte
 	err := row.Scan(&v.PackKey, &v.PackVersion, &v.Health, &v.AdministrativelyDisabled, &v.DistributionKind, &v.Removed, &v.MissingReason, &v.LastFailureCode, &v.ImportedByUserID, &v.ImportedAt, &v.ManifestSHA256, &v.PayloadSHA256, &manifestBytes, &envelopeBytes, &v.PreviousActiveVersion, &v.ActivatedByUserID, &v.ActivatedAt, &v.Active, &v.PendingWork, &v.ReproducibilityPinned, &v.FallbackFromVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return v, ErrNotFound
+		return v, errNotFound
 	}
 	if err != nil {
 		return v, err
@@ -49,7 +49,7 @@ func scanAdministrativeVersion(row pgx.Row) (AdministrativeVersion, error) {
 	if err != nil {
 		return v, err
 	}
-	m, err := packformat.DecodeManifest(manifestBytes, v.DistributionKind == "operator_imported")
+	m, err := v.DistributionKind.DecodeManifest(manifestBytes)
 	if err != nil {
 		return v, err
 	}

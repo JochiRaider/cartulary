@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
+	"reflect"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/google/uuid"
@@ -40,7 +42,7 @@ func (r *incidentReferences) ExportContentTx(ctx context.Context, tx pgx.Tx, req
 	content.Containers = []packformat.PortableContainer{}
 	if request.Embed {
 		for _, version := range refs.Versions {
-			if version.DistributionKind != "operator_imported" {
+			if version.DistributionKind != packformat.OperatorImported {
 				continue
 			}
 			container, err := r.exportContainerTx(ctx, tx, version, request.WriteContainer)
@@ -82,7 +84,7 @@ func (r *incidentReferences) exportContainerTx(ctx context.Context, tx pgx.Tx, r
 	if err != nil {
 		return nil, errHistoricalIntegrity
 	}
-	if envelope.PackKey != reference.Key || envelope.PackVersion != reference.Version || envelope.DistributionKind != "operator_imported" || envelope.ManifestSHA256 != manifestDigest || envelope.PayloadSHA256 != payloadDigest ||
+	if envelope.PackKey != reference.Key || envelope.PackVersion != reference.Version || envelope.DistributionKind != packformat.OperatorImported || envelope.ManifestSHA256 != manifestDigest || envelope.PayloadSHA256 != payloadDigest ||
 		manifest.Key != reference.Key || manifest.Version != reference.Version || manifest.Contract != reference.Contract || manifest.ProfileID != reference.ProfileID || manifest.ProfileVersion != reference.ProfileVersion ||
 		manifest.SourceProfileID != reference.SourceProfileID || manifest.SourceProfileSHA256 != reference.SourceProfileSHA256 {
 		return nil, errHistoricalIntegrity
@@ -109,7 +111,7 @@ func (r *incidentReferences) exportContainerTx(ctx context.Context, tx pgx.Tx, r
 	if err != nil {
 		return nil, errHistoricalIntegrity
 	}
-	source, size, err := r.storage.OpenPublished(ctx, ref)
+	source, size, err := r.verifier.storage.OpenPublished(ctx, ref)
 	if ctx.Err() != nil {
 		if source != nil {
 			_ = source.Close()
@@ -166,4 +168,110 @@ func (r *incidentReferences) exportContainerTx(ctx context.Context, tx pgx.Tx, r
 
 func portableEmbeddingAllowed(manifest packformat.Manifest) bool {
 	return manifest.License.Redistribution == "allowed"
+}
+
+func (r *incidentReferences) ExportTx(ctx context.Context, tx pgx.Tx, incident uuid.UUID, bindings []SetBinding) ([]byte, error) {
+	if tx == nil || incident == uuid.Nil {
+		return nil, errors.New("reference pack: invalid incident export")
+	}
+	var data []byte
+	var digest string
+	err := tx.QueryRow(ctx, `SELECT catalog_sha256,canonical_references FROM reference_pack_portable_catalogs WHERE incident_id=$1`, incident).Scan(&digest, &data)
+	if errors.Is(err, pgx.ErrNoRows) {
+		data, err = EncodeIncidentBundleReferences(nil, nil)
+		digest = packformat.Digest(data)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if packformat.Digest(data) != digest {
+		return nil, errHistoricalIntegrity
+	}
+	refs, err := DecodeIncidentBundleReferences(data)
+	if err != nil {
+		return nil, err
+	}
+	if len(bindings) > PortableReferenceSetLimit {
+		return nil, consumerError("invalid_pack_request")
+	}
+	retained := &retention{repository: &canonicalRepository{pool: tx, storage: r.verifier.storage}}
+	ids := make([]string, 0, len(bindings))
+	for _, binding := range bindings {
+		if err := retained.ValidateBinding(ctx, binding); err != nil {
+			return nil, err
+		}
+		ids = append(ids, binding.SetID)
+	}
+	nativeBytes, err := retained.ExportReferencesTx(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	native, err := DecodeIncidentBundleReferences(nativeBytes)
+	if err != nil {
+		return nil, err
+	}
+	return mergeIncidentReferences(refs, native)
+}
+
+// The union preserves unavailable imported tuples and rejects conflicting
+// historical facts; native references never replace source evidence.
+func mergeIncidentReferences(imported, native IncidentBundleReferences) ([]byte, error) {
+	sets := map[string]PackSet{}
+	versions := map[string]IncidentBundleVersionReference{}
+	for _, catalog := range []IncidentBundleReferences{imported, native} {
+		for _, set := range catalog.Sets {
+			if previous, ok := sets[set.ID]; ok && !reflect.DeepEqual(previous, set) {
+				return nil, errHistoricalIntegrity
+			}
+			sets[set.ID] = set
+		}
+		for _, version := range catalog.Versions {
+			key := version.Key + "\x00" + version.Version
+			if previous, ok := versions[key]; ok && previous != version {
+				return nil, errHistoricalIntegrity
+			}
+			versions[key] = version
+		}
+	}
+	if len(sets) > PortableReferenceSetLimit || len(versions) > portableVersionLimit {
+		return nil, consumerError("invalid_pack_request")
+	}
+	selected := make([]PackSet, 0, len(sets))
+	for _, set := range sets {
+		selected = append(selected, set)
+	}
+	referenced := make([]IncidentBundleVersionReference, 0, len(versions))
+	for _, version := range versions {
+		referenced = append(referenced, version)
+	}
+	return EncodeIncidentBundleReferences(selected, referenced)
+}
+
+func (r *incidentReferences) retainedContentTx(ctx context.Context, tx pgx.Tx, incident uuid.UUID) (packformat.PortableContent, error) {
+	if tx == nil || incident == uuid.Nil {
+		return packformat.PortableContent{}, errors.New("reference pack: invalid content export")
+	}
+	var input, result, references []byte
+	err := tx.QueryRow(ctx, `SELECT o.frozen_input,c.canonical_resolution,c.canonical_references FROM reference_pack_portable_catalogs c JOIN reference_pack_operations o USING(operation_id) WHERE c.incident_id=$1`, incident).Scan(&input, &result, &references)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return packformat.EmptyPortableContent(), nil
+	}
+	if err != nil {
+		return packformat.PortableContent{}, err
+	}
+	refs, err := DecodeIncidentBundleReferences(references)
+	if err != nil || packformat.ValidatePortabilityRetention(input, result, refs.format()) != nil {
+		return packformat.PortableContent{}, errHistoricalIntegrity
+	}
+	var frozen struct {
+		Content packformat.PortableContent `json:"content_manifest"`
+	}
+	if err := json.Unmarshal(input, &frozen); err != nil {
+		return packformat.PortableContent{}, errHistoricalIntegrity
+	}
+	if len(frozen.Content.RequiredMembers) == 0 {
+		return packformat.EmptyPortableContent(), nil
+	}
+	frozen.Content.Containers = []packformat.PortableContainer{}
+	return frozen.Content, nil
 }

@@ -81,7 +81,7 @@ func TestBaseReconciliationAtomicPublication_Integration(t *testing.T) {
 			if err := ValidateRequiredState(t.Context(), pool, storage, DefaultLimits(), testVerificationLifetime(t)); err != nil {
 				t.Fatal("restart readiness", err)
 			}
-			if err := CollectUnreferencedObjects(t.Context(), pool, storage); err != nil {
+			if err := collectUnreferencedObjects(t.Context(), pool, storage); err != nil {
 				t.Fatal("post-recovery collection", err)
 			}
 			if err := ValidateRequiredState(t.Context(), pool, storage, DefaultLimits(), testVerificationLifetime(t)); err != nil {
@@ -110,7 +110,7 @@ func testBaseInterruptionWithPinnedState(t *testing.T) {
 							t.Fatal(err)
 						}
 						defer tx.Rollback(ctx)
-						set, err := PinCurrentTx(ctx, tx, "test_snapshot", uuid.NewString(), uuid.New())
+						set, err := pinCurrentTx(ctx, tx, "test_snapshot", uuid.NewString(), uuid.New())
 						if err != nil {
 							t.Fatal(err)
 						}
@@ -140,7 +140,7 @@ func testBaseInterruptionWithPinnedState(t *testing.T) {
 					if apiErr != nil {
 						t.Fatal(apiErr)
 					}
-					if _, err := f.coordinator.Activate(ctx, ActionParams{ActorUserID: f.actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: request, Now: *f.now}); err != nil {
+					if _, err := f.coordinator.Activate(ctx, ActionParams{ActorUserID: f.actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: request}); err != nil {
 						t.Fatal(err)
 					}
 					active := pin()
@@ -209,7 +209,7 @@ func testBaseInterruptionWithPinnedState(t *testing.T) {
 					if err := ReconcileBaseRelease(ctx, f.pool, f.storage, options, f.now.Add(2*time.Minute)); err != nil {
 						t.Fatal("fresh reconciliation", err)
 					}
-					if err := CollectUnreferencedObjects(ctx, f.pool, f.storage); err != nil {
+					if err := collectUnreferencedObjects(ctx, f.pool, f.storage); err != nil {
 						t.Fatal(err)
 					}
 					if err := ValidateRequiredState(ctx, f.pool, f.storage, DefaultLimits(), testVerificationLifetime(t)); err != nil {
@@ -391,7 +391,7 @@ func TestCurrentRetainedStructureAcrossConsumersAndRecovery_Integration(t *testi
 				func() error { _, err := reader.RetainedSet(t.Context(), originalID); return err },
 				func() error { _, err := reader.Provenance(t.Context(), originalID, "type_registry.host"); return err },
 				func() error {
-					_, err := PinCurrentTx(t.Context(), tx, "test_snapshot", uuid.NewString(), uuid.New())
+					_, err := pinCurrentTx(t.Context(), tx, "test_snapshot", uuid.NewString(), uuid.New())
 					return err
 				},
 				func() error { _, _, err := loadSelectionTx(t.Context(), tx, originalID); return err },

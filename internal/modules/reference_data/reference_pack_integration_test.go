@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -74,10 +75,30 @@ func TestImportListReadReplayAndJobSummary_Integration(t *testing.T) {
 		t.Fatalf("import job refs = %#v", refs)
 	}
 
+	// The retained receipt and the Job admission hash the frozen identity of
+	// the exact uploaded bytes; the filename and policy spelling are absent.
+	importIdentity := reference_data.FrozenImportIdentity(fmt.Sprintf("%x", sha256.Sum256(bundle)))
+	requireStoredRequestIdentity(t, harness.DB, "reference_packs.import", "deployment", "txn-reference-pack-import", importIdentity)
+	requireJobRequestIdentity(t, harness.DB, jobID, importIdentity)
+	requireFrozenVerificationMethods(t, harness.DB)
+	requireFrozenReconciliationInput(t, harness.DB)
+	durableImportState := func() [3]int {
+		return [3]int{
+			queryCount(t, harness.DB, `SELECT count(*) FROM jobs WHERE job_kind=$1`, reference_data.ImportJobKind),
+			queryCount(t, harness.DB, `SELECT count(*) FROM reference_pack_operations WHERE kind='import'`),
+			queryCount(t, harness.DB, `SELECT count(*) FROM route_idempotency WHERE route_key='reference_packs.import'`),
+		}
+	}
+	admitted := durableImportState()
+
 	replay := postReferencePackUpload(t, harness.Server.HTTP.URL, adminLogin, `{"client_txn_id":"txn-reference-pack-import","activation_policy":"staged_only"}`, bundle, "renamed.zip", reference_data.MediaTypeZip)
 	replayJob := httptestx.RequireSuccessEnvelope(t, replay, http.StatusAccepted)["data"].(map[string]any)
 	if replayJob["job_id"] != jobID {
 		t.Fatalf("exact replay returned different job: first=%q replay=%#v", jobID, replayJob)
+	}
+	omittedReplay := postReferencePackUpload(t, harness.Server.HTTP.URL, adminLogin, metadata, bundle, "omitted-policy.bin", reference_data.MediaTypeOctetStream)
+	if got := httptestx.RequireSuccessEnvelope(t, omittedReplay, http.StatusAccepted)["data"].(map[string]any)["job_id"]; got != jobID {
+		t.Fatalf("omitted-policy replay under another filename and media type returned job %#v, want %q", got, jobID)
 	}
 	divergent := postReferencePackUpload(t, harness.Server.HTTP.URL, adminLogin, metadata, referencePackBundle(t, bundleOptions{
 		PackKey:     "type_registry.host",
@@ -85,6 +106,29 @@ func TestImportListReadReplayAndJobSummary_Integration(t *testing.T) {
 		PackVersion: "2",
 	}), "process-pack.zip", reference_data.MediaTypeZip)
 	httptestx.RequireErrorEnvelope(t, divergent, http.StatusConflict, "client_txn_conflict")
+	if got := durableImportState(); got != admitted {
+		t.Fatalf("replay or conflict changed durable import state: admitted=%v after=%v", admitted, got)
+	}
+
+	// A receipt committed by an earlier build holds only the frozen hash. Seed
+	// one for a transaction this build never admitted; the same bytes must
+	// replay its Job instead of admitting another.
+	seeded, err := harness.DB.Exec(`INSERT INTO route_idempotency (route_key, scope_key, client_txn_id, actor_user_id, request_hash, status_code, response_json)
+SELECT route_key, scope_key, 'txn-reference-pack-seeded', actor_user_id, decode($1, 'hex'), status_code, response_json
+  FROM route_idempotency WHERE route_key='reference_packs.import' AND scope_key='deployment' AND client_txn_id='txn-reference-pack-import'`, reference_data.FrozenIdentityHash(importIdentity))
+	if err != nil {
+		t.Fatalf("seed retained import receipt: %v", err)
+	}
+	if rows, err := seeded.RowsAffected(); err != nil || rows != 1 {
+		t.Fatalf("seed retained import receipt: rows=%d err=%v", rows, err)
+	}
+	seededReplay := postReferencePackUpload(t, harness.Server.HTTP.URL, adminLogin, `{"client_txn_id":"txn-reference-pack-seeded"}`, bundle, "seeded.zip", reference_data.MediaTypeZip)
+	if got := httptestx.RequireSuccessEnvelope(t, seededReplay, http.StatusAccepted)["data"].(map[string]any)["job_id"]; got != jobID {
+		t.Fatalf("retained receipt replay returned job %#v, want %q", got, jobID)
+	}
+	if got, want := durableImportState(), [3]int{admitted[0], admitted[1], admitted[2] + 1}; got != want {
+		t.Fatalf("retained receipt replay changed durable import state: want=%v after=%v", want, got)
+	}
 
 	list := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+"/api/v1/reference-packs?limit=1", nil, httptestx.WithCookies(adminLogin.Session))
 	listBody := httptestx.RequireSuccessEnvelope(t, list, http.StatusOK)
@@ -134,6 +178,7 @@ func TestActivationDisableReverifyAndRefreshLifecycle_Integration(t *testing.T) 
 	activateV1 := postAction(t, harness, adminLogin, "/api/v1/reference-packs/type_registry.host/1/activate", "txn-rp-activate-v1", "initial")
 	v1 := httptestx.RequireSuccessEnvelope(t, activateV1, http.StatusOK)["data"].(map[string]any)["pack_version"].(map[string]any)
 	requireReferencePackResource(t, v1, "type_registry.host", "1", reference_data.ConditionVerifiedAvailable, true)
+	requireStoredRequestIdentity(t, harness.DB, "reference_packs.activate", "type_registry.host:1", "txn-rp-activate-v1", reference_data.FrozenActivateIdentity)
 	activateV1Replay := postAction(t, harness, adminLogin, "/api/v1/reference-packs/type_registry.host/1/activate", "txn-rp-activate-v1", "initial")
 	v1Replay := httptestx.RequireSuccessEnvelope(t, activateV1Replay, http.StatusOK)["data"].(map[string]any)["pack_version"].(map[string]any)
 	if v1Replay["active"] != true {
@@ -156,6 +201,7 @@ func TestActivationDisableReverifyAndRefreshLifecycle_Integration(t *testing.T) 
 	disableV2 := postAction(t, harness, adminLogin, "/api/v1/reference-packs/type_registry.host/2/disable", "txn-rp-disable-v2", "")
 	disabled := httptestx.RequireSuccessEnvelope(t, disableV2, http.StatusOK)["data"].(map[string]any)["pack_version"].(map[string]any)
 	requireReferencePackResource(t, disabled, "type_registry.host", "2", reference_data.ConditionDisabled, false)
+	requireStoredRequestIdentity(t, harness.DB, "reference_packs.disable", "type_registry.host:2", "txn-rp-disable-v2", reference_data.FrozenDisableIdentity)
 	requireActivationState(t, harness.DB, "type_registry.host", sql.NullString{String: "base-2026-11-08.1", Valid: true}, sql.NullString{})
 	disableAgain := postAction(t, harness, adminLogin, "/api/v1/reference-packs/type_registry.host/2/disable", "txn-rp-disable-v2-again", "")
 	requireReasonError(t, disableAgain, http.StatusConflict, "reference_pack_operation_rejected", "not_disableable")
@@ -167,6 +213,8 @@ func TestActivationDisableReverifyAndRefreshLifecycle_Integration(t *testing.T) 
 		t.Fatalf("reverify job = %#v", job)
 	}
 	requireReferencePackProof(t, harness.DB, reverifyJob["job_id"].(string), reference_data.ReverifyJobKind, reference_data.ReverifyOperation)
+	requireStoredRequestIdentity(t, harness.DB, "reference_packs.reverify", "type_registry.host:2", "txn-rp-reverify-v2", reference_data.FrozenReverifyIdentity)
+	requireJobRequestIdentity(t, harness.DB, reverifyJob["job_id"].(string), reference_data.FrozenReverifyIdentity)
 	reverified := readReferencePack(t, harness, adminLogin, "type_registry.host", "2")
 	requireReferencePackResource(t, reverified, "type_registry.host", "2", reference_data.ConditionDisabled, false)
 	requirePackMetadata(t, harness.DB, "type_registry.host", "2")
@@ -176,6 +224,8 @@ func TestActivationDisableReverifyAndRefreshLifecycle_Integration(t *testing.T) 
 		"pack_keys":     []string{"type_registry.host", "type_registry.host"},
 	}, csrfOptions(adminLogin)...)
 	refreshJob := httptestx.RequireSuccessEnvelope(t, refresh, http.StatusAccepted)["data"].(map[string]any)
+	requireStoredRequestIdentity(t, harness.DB, "reference_packs.refresh", "deployment", "txn-rp-refresh", reference_data.FrozenRefreshIdentity)
+	requireJobRequestIdentity(t, harness.DB, refreshJob["job_id"].(string), reference_data.FrozenRefreshIdentity)
 	refreshDone := requireJob(t, harness, adminLogin, refreshJob["job_id"].(string))
 	if refreshDone["status"] != "failed" || refreshDone["error_summary"].(map[string]any)["code"] != "reference_pack_verification_failed" {
 		t.Fatalf("refresh job = %#v", refreshDone)
@@ -366,6 +416,8 @@ func TestRefreshOmittedSelectorReplayUsesAdmittedSet_Integration(t *testing.T) {
 	firstJob := httptestx.RequireSuccessEnvelope(t, first, http.StatusAccepted)["data"].(map[string]any)
 	firstJobID := firstJob["job_id"].(string)
 	requireJob(t, harness, adminLogin, firstJobID)
+	requireStoredRequestIdentity(t, harness.DB, "reference_packs.refresh", "deployment", "txn-rp-refresh-omitted", reference_data.FrozenOmittedRefreshIdentity)
+	requireJobRequestIdentity(t, harness.DB, firstJobID, reference_data.FrozenOmittedRefreshIdentity)
 
 	importReferencePack(t, harness, adminLogin, "type_registry.host", "1", "txn-rp-after-refresh-import")
 
@@ -674,6 +726,92 @@ func queryCount(t testing.TB, db *sql.DB, query string, args ...any) int {
 		t.Fatalf("query count: %v", err)
 	}
 	return got
+}
+
+// requireStoredRequestIdentity asserts that exactly one retained receipt exists
+// for the route call and that it hashes the frozen identity text.
+func requireStoredRequestIdentity(t testing.TB, db *sql.DB, routeKey, scopeKey, clientTxnID, identity string) {
+	t.Helper()
+	var stored string
+	var receipts int
+	if err := db.QueryRow(`SELECT encode(request_hash, 'hex'), count(*) OVER () FROM route_idempotency WHERE route_key=$1 AND scope_key=$2 AND client_txn_id=$3`, routeKey, scopeKey, clientTxnID).Scan(&stored, &receipts); err != nil {
+		t.Fatalf("read %s receipt %q: %v", routeKey, clientTxnID, err)
+	}
+	if receipts != 1 {
+		t.Fatalf("%s receipt %q: %d rows, want 1", routeKey, clientTxnID, receipts)
+	}
+	if want := reference_data.FrozenIdentityHash(identity); stored != want {
+		t.Fatalf("%s receipt %q hash = %s, want %s for %s", routeKey, clientTxnID, stored, want, identity)
+	}
+}
+
+// requireJobRequestIdentity asserts the Job admission recorded the hash of the
+// same frozen identity as its receipt.
+func requireJobRequestIdentity(t testing.TB, db *sql.DB, jobID, identity string) {
+	t.Helper()
+	var stored sql.NullString
+	if err := db.QueryRow(`SELECT extension_normalized_request_sha256 FROM jobs WHERE job_id=$1`, jobID).Scan(&stored); err != nil {
+		t.Fatalf("read job %s request identity: %v", jobID, err)
+	}
+	if want := reference_data.FrozenIdentityHash(identity); !stored.Valid || stored.String != want {
+		t.Fatalf("job %s request hash = %#v, want %s for %s", jobID, stored, want, identity)
+	}
+}
+
+// requireFrozenVerificationMethods asserts that every stored attestation
+// records the frozen verification method for its distribution kind, and that
+// both the packaged Base kind and the operator-imported kind were observed.
+func requireFrozenVerificationMethods(t testing.TB, db *sql.DB) {
+	t.Helper()
+	rows, err := db.Query(`SELECT canonical_attestation FROM reference_pack_events`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	seen := map[string]int{}
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		var attestation struct {
+			DistributionKind   string `json:"distribution_kind"`
+			VerificationMethod string `json:"verification_method"`
+		}
+		if err := json.Unmarshal(raw, &attestation); err != nil {
+			t.Fatal(err)
+		}
+		if want, ok := reference_data.FrozenVerificationMethod(attestation.DistributionKind); !ok || attestation.VerificationMethod != want {
+			t.Fatalf("attestation for %q records method %q, want %q", attestation.DistributionKind, attestation.VerificationMethod, want)
+		}
+		seen[attestation.DistributionKind]++
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if seen[reference_data.FrozenPackagedBuiltin] == 0 || seen[reference_data.FrozenOperatorImported] == 0 {
+		t.Fatalf("attestations by distribution kind = %v, want both frozen kinds", seen)
+	}
+}
+
+// requireFrozenReconciliationInput asserts that the Base reconciliation input
+// names the frozen schema and pack contract.
+func requireFrozenReconciliationInput(t testing.TB, db *sql.DB) {
+	t.Helper()
+	var raw []byte
+	if err := db.QueryRow(`SELECT frozen_input FROM reference_pack_operations WHERE kind='reconcile' AND actor_kind='application_release' ORDER BY admitted_at LIMIT 1`).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var input struct {
+		SchemaID string `json:"schema_id"`
+		Contract string `json:"pack_contract_version"`
+	}
+	if err := json.Unmarshal(raw, &input); err != nil {
+		t.Fatal(err)
+	}
+	if input.SchemaID != reference_data.FrozenReconciliationSchemaID || input.Contract != reference_data.FrozenContractID {
+		t.Fatalf("reconciliation input names %q and %q, want %q and %q", input.SchemaID, input.Contract, reference_data.FrozenReconciliationSchemaID, reference_data.FrozenContractID)
+	}
 }
 
 func requireReferencePackProof(t testing.TB, db *sql.DB, jobID string, jobKind string, operationKind string) {

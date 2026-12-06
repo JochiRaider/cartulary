@@ -6,29 +6,26 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
-// Coordinator owns Reference Data application operations. Transport adapters
-// supply admitted requests and actors; they do not choose trust inputs, perform
-// verification, write owner rows or decide publication outcomes.
+// referenceDependencies are the handles and policy one runtime shares between
+// its admission, verification and incident-reference roles.
 type referenceDependencies struct {
-	lifetime      *VerificationLifetime
-	observer      OperationObserver
-	pool          dbport.DB
-	storage       ArtifactStorage
-	configuration Configuration
-	limits        Limits
-	now           func() time.Time
+	lifetime     *VerificationLifetime
+	observer     OperationObserver
+	pool         dbport.DB
+	storage      ArtifactStorage
+	clockTrusted bool
+	limits       Limits
+	now          func() time.Time
 }
 
 // Admission and preparation are complete components with distinct capabilities.
@@ -41,32 +38,20 @@ type verificationService struct {
 	*referenceDependencies
 	operations referenceJobOperations
 }
+
+// Coordinator owns Reference Data application operations. Transport adapters
+// supply admitted requests and actors; they do not choose trust inputs, perform
+// verification, write owner rows or decide publication outcomes.
 type Coordinator struct {
 	*verificationService
-	imports         *importAdmission
-	finalizer       JobSuccessFinalizer
-	actionFinalizer ActionFinalizer
-	executionGuard  referenceJobExecutionGuard
-	registryUsage   RegistryUsageReader
+	imports        *importAdmission
+	finalizer      JobSuccessFinalizer
+	executionGuard referenceJobExecutionGuard
+	registryUsage  RegistryUsageReader
 }
 
 type referenceJobExecutionGuard interface {
 	ExtensionCancellationContextTx(context.Context, pgx.Tx, jobs.Execution) (jobs.ExtensionFinalizationContext, error)
-}
-
-type CoordinatorOptions struct {
-	Lifetime          *VerificationLifetime
-	Observer          OperationObserver
-	Postgres          dbport.DB
-	Storage           ArtifactStorage
-	Configuration     Configuration
-	Limits            Limits
-	JobAdmission      referenceJobAdmission
-	JobOperations     referenceJobOperations
-	JobFinalizer      JobSuccessFinalizer
-	JobExecutionGuard referenceJobExecutionGuard
-	RegistryUsage     RegistryUsageReader
-	Now               func() time.Time
 }
 
 type ImportAdmission interface {
@@ -74,7 +59,6 @@ type ImportAdmission interface {
 }
 type ImportAdmissionOptions struct {
 	Lifetime      *VerificationLifetime
-	Observer      OperationObserver
 	Postgres      dbport.DB
 	Storage       ArtifactStorage
 	Configuration Configuration
@@ -87,28 +71,10 @@ func NewImportAdmission(options ImportAdmissionOptions) (ImportAdmission, error)
 	if options.Lifetime == nil || options.Postgres == nil || options.Storage == nil || options.JobAdmission == nil || options.Now == nil {
 		return nil, errors.New("reference pack: incomplete import admission dependencies")
 	}
-	if err := validateCoordinatorLimits(options.Limits); err != nil {
+	if err := options.Limits.Validate(); err != nil {
 		return nil, err
 	}
-	return &importAdmission{referenceDependencies: &referenceDependencies{lifetime: options.Lifetime, observer: options.Observer, pool: options.Postgres, storage: options.Storage, configuration: options.Configuration, limits: options.Limits, now: options.Now}, admission: options.JobAdmission}, nil
-}
-func validateCoordinatorLimits(limits Limits) error {
-	l := limits.verificationArchiveLimits()
-	if l.ContainerBytes < 1 || l.ExtractedBytes < 1 || l.CompressionRatio < 1 || l.CompressionRatio > 1000 || l.Members < 1 || limits.ReferencePacks.MaxVerificationSeconds < 60 || limits.ReferencePacks.MaxVerificationSeconds > 86400 {
-		return errors.New("reference pack: invalid coordinator limits")
-	}
-	return nil
-}
-
-func NewCoordinator(options CoordinatorOptions) (*Coordinator, error) {
-	if options.Lifetime == nil || options.Postgres == nil || options.Storage == nil || options.JobAdmission == nil || options.JobOperations == nil || options.JobFinalizer == nil || options.JobExecutionGuard == nil || options.RegistryUsage == nil || options.Now == nil {
-		return nil, errors.New("reference pack: incomplete coordinator dependencies")
-	}
-	if err := validateCoordinatorLimits(options.Limits); err != nil {
-		return nil, err
-	}
-	dependencies := &referenceDependencies{lifetime: options.Lifetime, observer: options.Observer, pool: options.Postgres, storage: options.Storage, configuration: options.Configuration, limits: options.Limits, now: options.Now}
-	return &Coordinator{verificationService: &verificationService{referenceDependencies: dependencies, operations: options.JobOperations}, imports: &importAdmission{referenceDependencies: dependencies, admission: options.JobAdmission}, finalizer: options.JobFinalizer, actionFinalizer: options.JobFinalizer, executionGuard: options.JobExecutionGuard, registryUsage: options.RegistryUsage}, nil
+	return &importAdmission{referenceDependencies: &referenceDependencies{lifetime: options.Lifetime, pool: options.Postgres, storage: options.Storage, clockTrusted: options.Configuration.ClockTrusted, limits: options.Limits, now: options.Now}, admission: options.JobAdmission}, nil
 }
 
 type VerificationRequest struct {
@@ -122,18 +88,6 @@ type VerificationRequest struct {
 	Reason              *string
 }
 
-// Import completes an immutable input object before admission. Its retained
-// operation reference is committed with the Job, so queued inputs participate
-// in backup and recovery. Replay removes only this newly prepared copy.
-func (c *importAdmission) Import(ctx context.Context, actor uuid.UUID, clientTxnID string, source io.Reader) (JobAcceptedResult, error) {
-	pending, err := c.PrepareImport(ctx, source)
-	if err != nil {
-		return JobAcceptedResult{}, err
-	}
-	defer pending.Close()
-	return pending.Accept(ctx, actor, clientTxnID)
-}
-
 // PendingImport owns a prepared immutable upload until the complete transport
 // envelope has been admitted. Its opaque state prevents an adapter from
 // changing the selected bytes between multipart parsing and Job admission.
@@ -145,6 +99,11 @@ type PendingImport struct {
 	finished       bool
 }
 
+// PrepareImport completes an immutable input object before admission. Its
+// retained operation reference is committed with the Job, so queued inputs
+// participate in backup and recovery. Replay removes only this newly prepared
+// copy. PrepareImport followed by Accept or AcceptLocalOperator is the only
+// production import path; it runs behind the upload envelope and media gates.
 func (c *importAdmission) PrepareImport(ctx context.Context, source io.Reader) (*PendingImport, error) {
 	ctx, end := observeReferenceOperation(ctx, c.observer, "reference_pack.import")
 	identity, input, err := c.prepareImportInput(ctx, source)
@@ -182,7 +141,7 @@ func (p *PendingImport) accept(ctx context.Context, actor, operatorOperation uui
 	c := p.owner
 	identity, input := p.identity, p.input
 	request := VerificationRequest{Kind: "import", ActorUserID: actor, OperatorOperationID: operatorOperation, ClientTxnID: clientTxnID}
-	a := operationAdmission{ID: uuid.New(), Kind: "import", ActorKind: "user", Actor: &actor, At: c.now().UTC(), Import: &identity, InputObject: &input, ContainerRef: &input.Reference, ContainerSHA: &input.Digest, ContainerBytes: &input.Size, ClockTrusted: c.configuration.ClockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds}
+	a := operationAdmission{ID: uuid.New(), Kind: "import", ActorKind: "user", Actor: &actor, At: c.now().UTC(), Import: &identity, InputObject: &input, ContainerRef: &input.Reference, ContainerSHA: &input.Digest, ContainerBytes: &input.Size, ClockTrusted: c.clockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds}
 	if operatorOperation != uuid.Nil {
 		a.ID = operatorOperation
 		a.ActorKind = "local_operator"
@@ -254,7 +213,7 @@ func (c *importAdmission) VerifyRetained(ctx context.Context, request Verificati
 	if request.OperatorOperationID != uuid.Nil || (request.Kind != "reverify" && request.Kind != "refresh") {
 		return JobAcceptedResult{}, errors.New("reference pack: invalid verification operation")
 	}
-	a := operationAdmission{ID: uuid.New(), Kind: request.Kind, ActorKind: "user", Actor: &request.ActorUserID, At: c.now().UTC(), Keys: request.PackKeys, Version: request.PackVersion, ClockTrusted: c.configuration.ClockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds}
+	a := operationAdmission{ID: uuid.New(), Kind: request.Kind, ActorKind: "user", Actor: &request.ActorUserID, At: c.now().UTC(), Keys: request.PackKeys, Version: request.PackVersion, ClockTrusted: c.clockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds}
 	result, _, err := c.accept(ctx, request, a)
 	return result, err
 }
@@ -267,9 +226,9 @@ func (c *importAdmission) VerifyRetained(ctx context.Context, request Verificati
 // names no pack (REQ-01-707).
 func malformedPackKeyRejection(kind string) error {
 	if kind == "refresh" {
-		return &RequestRejection{Field: "pack_keys", Reason: "invalid_pack_keys"}
+		return &requestRejection{Field: "pack_keys", Reason: "invalid_pack_keys"}
 	}
-	return ErrNotFound
+	return errNotFound
 }
 
 func (c *importAdmission) accept(ctx context.Context, request VerificationRequest, a operationAdmission) (JobAcceptedResult, bool, error) {
@@ -277,58 +236,37 @@ func (c *importAdmission) accept(ctx context.Context, request VerificationReques
 	if request.ClientTxnID == "" || (local && (request.Kind != "import" || request.ActorUserID != uuid.Nil || request.ClientTxnID != request.OperatorOperationID.String() || a.ID != request.OperatorOperationID || a.ActorKind != "local_operator" || a.Actor != nil)) || (!local && request.ActorUserID == uuid.Nil) {
 		return JobAcceptedResult{}, false, errors.New("reference pack: missing admitted actor or idempotency identity")
 	}
-	keys := slices.Clone(request.PackKeys)
-	slices.Sort(keys)
-	keys = slices.Compact(keys)
-	if request.Kind == "refresh" && request.KeysProvided && len(keys) == 0 {
-		return JobAcceptedResult{}, false, &RequestRejection{Field: "pack_keys", Reason: "empty_pack_keys"}
-	}
-	if request.Kind == "reverify" && (len(keys) != 1 || request.PackVersion == "") {
-		return JobAcceptedResult{}, false, consumerError("invalid_pack_request")
-	}
-	for _, key := range keys {
-		if !validConsumerKey(key) {
-			return JobAcceptedResult{}, false, malformedPackKeyRejection(request.Kind)
-		}
-	}
-	var selector any
-	if request.KeysProvided || request.Kind == "reverify" {
-		selector = keys
-	}
-	normalized, err := canonicaljson.Marshal(map[string]any{"schema_id": "cartulary.reference_pack_verification_request.v2", "kind": request.Kind, "pack_keys": selector, "pack_version": request.PackVersion, "container_sha256": a.ContainerSHA, "reason": request.Reason})
+	identity, err := verificationRequestIdentity(request, a.ContainerSHA)
 	if err != nil {
 		return JobAcceptedResult{}, false, err
 	}
-	key := receiptKey{RouteKey: "reference_packs." + request.Kind, ActorUserID: request.ActorUserID, ScopeKey: "deployment", ClientTxnID: request.ClientTxnID}
-	if request.Kind == "reverify" {
-		key.ScopeKey = keys[0] + ":" + request.PackVersion
-	}
+	keys, normalized, key := identity.Keys, identity.Canonical, identity.Receipt
 	tx, err := c.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return JobAcceptedResult{}, false, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollbackTx(ctx, tx)
 	if !local {
 		if err := lockReceiptTx(ctx, tx, key); err != nil {
 			return JobAcceptedResult{}, false, err
 		}
 		if prior, err := readReceipt(ctx, tx, key); err == nil {
 			if !bytes.Equal(prior.RequestHash, hashBytes(normalized)) {
-				return JobAcceptedResult{}, false, ErrClientTxnConflict
+				return JobAcceptedResult{}, false, errClientTxnConflict
 			}
 			var job jobs.Resource
 			if err := json.Unmarshal(prior.ResponseJSON, &job); err != nil {
 				return JobAcceptedResult{}, false, err
 			}
 			return JobAcceptedResult{Job: job, Replayed: true}, false, nil
-		} else if !errors.Is(err, ErrNotFound) {
+		} else if !errors.Is(err, errNotFound) {
 			return JobAcceptedResult{}, false, err
 		}
 	}
 	for _, key := range keys {
 		_, known := packformat.ProfileForKey(key)
 		if !known {
-			return JobAcceptedResult{}, false, &RequestRejection{Field: "pack_keys", Reason: "invalid_pack_keys"}
+			return JobAcceptedResult{}, false, &requestRejection{Field: "pack_keys", Reason: "invalid_pack_keys"}
 		}
 	}
 	a.Keys = keys
@@ -389,9 +327,6 @@ func (c *importAdmission) accept(ctx context.Context, request VerificationReques
 	return JobAcceptedResult{Job: job}, false, nil
 }
 
-func (c *Coordinator) Import(ctx context.Context, actor uuid.UUID, clientTxnID string, source io.Reader) (JobAcceptedResult, error) {
-	return c.imports.Import(ctx, actor, clientTxnID, source)
-}
 func (c *Coordinator) PrepareImport(ctx context.Context, source io.Reader) (*PendingImport, error) {
 	return c.imports.PrepareImport(ctx, source)
 }

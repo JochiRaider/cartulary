@@ -135,7 +135,7 @@ func testLimitDiagnostics(t *testing.T) {
 	assertLimit(summary, "max_path_bytes", "1024", "1025")
 	assertLimit(summary, "max_segment_bytes", "255", "1025")
 	summary, err = CheckSummary(ctx, "content_schema", nil, func(ctx context.Context, emit FindingSink) error {
-		_, err := enumerateContentRows(ctx, strings.NewReader(strings.Repeat("a", 1048577)), nil, "$.entries", "entry", 1, 1048576, emit)
+		_, err := scanContentRows(ctx, strings.NewReader(strings.Repeat("a", 1048577)), contentMember{contentStreams["entries"][0], nil, 1}, 1048576, emit, nil)
 		return err
 	})
 	if err != nil {
@@ -147,21 +147,14 @@ func testLimitDiagnostics(t *testing.T) {
 	}
 }
 
+// checkProgramRange reports the winning summary of one complete range.
 func checkProgramRange(ctx context.Context, first, last string, program map[string]CheckFunc) (*ValidationSummary, error) {
-	active := false
-	for _, check := range Checks() {
-		if check.ID == first {
-			active = true
-		}
-		if active {
-			summary, err := CheckSummary(ctx, check.ID, nil, program[check.ID])
-			if err != nil || summary.Result == "failed" {
-				return summary, err
-			}
-		}
-		if check.ID == last {
-			break
-		}
+	var failure *Failure
+	switch err := runDiagnosticRange(ctx, first, last, nil, program); {
+	case errors.As(err, &failure) && failure.Summary != nil:
+		return failure.Summary, nil
+	case err != nil:
+		return nil, err
 	}
 	return successSummary(), nil
 }

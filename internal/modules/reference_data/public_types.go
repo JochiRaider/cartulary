@@ -55,10 +55,10 @@ type Evaluation struct {
 }
 type IncidentBundleVersionReference struct {
 	PackSetMember
-	DistributionKind    string `json:"distribution_kind"`
-	VerificationMethod  string `json:"verification_method"`
-	SourceProfileID     string `json:"source_profile_id"`
-	SourceProfileSHA256 string `json:"source_profile_sha256"`
+	DistributionKind    packformat.DistributionKind `json:"distribution_kind"`
+	VerificationMethod  string                      `json:"verification_method"`
+	SourceProfileID     string                      `json:"source_profile_id"`
+	SourceProfileSHA256 string                      `json:"source_profile_sha256"`
 }
 type IncidentBundleReferences struct {
 	SchemaID string                           `json:"schema_id"`

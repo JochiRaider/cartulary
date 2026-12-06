@@ -174,6 +174,26 @@ func TestPortableRootedCompletion_Integration(t *testing.T) {
 					t.Fatal("failed probe admitted an operation", count, err)
 				}
 			}
+			if mode == "success" {
+				// The retained operation ID is derived from the source operation
+				// with the frozen namespace, and its input names frozen identifiers.
+				var kind string
+				var input []byte
+				operation := reference_data.FrozenIncidentRetentionOperationID(request.OperationID)
+				if err := f.Pool.QueryRow(t.Context(), `SELECT kind,frozen_input FROM reference_pack_operations WHERE operation_id=$1`, operation).Scan(&kind, &input); err != nil {
+					t.Fatal("retained operation is not at its frozen ID", operation, err)
+				}
+				var frozen struct {
+					SchemaID string `json:"schema_id"`
+					Contract string `json:"pack_contract_version"`
+				}
+				if err := json.Unmarshal(input, &frozen); err != nil {
+					t.Fatal(err)
+				}
+				if kind != reference_data.FrozenPortableRetentionKind || frozen.SchemaID != reference_data.FrozenPortabilityInputSchemaID || frozen.Contract != reference_data.FrozenContractID {
+					t.Fatal("retained operation drifted from its frozen identifiers", kind, frozen.SchemaID, frozen.Contract)
+				}
+			}
 		})
 	}
 }

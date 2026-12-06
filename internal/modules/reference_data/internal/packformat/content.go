@@ -1,18 +1,15 @@
 package packformat
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"github.com/JochiRaider/cartulary/referencepacks/format/dataset"
 	"golang.org/x/text/unicode/norm"
 )
@@ -40,15 +37,8 @@ var contentShapes = loadContentShapes()
 func loadContentShapes() map[string]*shape {
 	result := map[string]*shape{}
 	for _, p := range profiles {
-		if p.Shape == "dataset" {
-			continue
-		}
-		kinds := []string{"entry"}
-		if p.Shape == "objects_relationships" || p.Shape == "dataset" {
-			kinds = []string{"object", "relationship"}
-		}
-		for _, kind := range kinds {
-			result[p.Key+"/"+kind] = compileProjection(p.Schemas[kind])
+		for _, stream := range contentStreams[p.Shape] {
+			result[p.Key+"/"+stream.kind] = compileProjection(p.Schemas[stream.kind])
 		}
 	}
 	return result
@@ -70,13 +60,13 @@ func ValidateContent(ctx context.Context, m Manifest, source ContentSource, sink
 	if m.ProfileID == dataset.ProfileID {
 		return validateDataset(ctx, m, source, sink)
 	}
-	if err := ValidateContentSchema(ctx, m, source); err != nil {
+	if err := validateContentSchema(ctx, m, source); err != nil {
 		return err
 	}
 	if err := ValidateContentSemantics(ctx, m, source, nil); err != nil {
 		return err
 	}
-	if err := ValidateRegistryCompatibility(ctx, m, source); err != nil {
+	if err := validateRegistryCompatibility(ctx, m, source); err != nil {
 		return err
 	}
 	if sink != nil {
@@ -88,21 +78,15 @@ func ValidateContent(ctx context.Context, m Manifest, source ContentSource, sink
 type contentPhase uint8
 
 const (
-	contentSchema contentPhase = iota
-	contentSemantics
+	contentSemantics contentPhase = iota
 	contentRegistry
 )
 
-func ValidateContentSchema(ctx context.Context, m Manifest, source ContentSource) error {
-	if m.ProfileID == dataset.ProfileID {
-		expected, err := datasetExpected(m)
-		if err != nil {
-			return err
-		}
-		_, err = dataset.ValidateStructure(ctx, source, expected)
-		return datasetError(err)
-	}
-	return validateContentPhase(ctx, m, source, nil, contentSchema, nil)
+// validateContentSchema is the content_schema check stopped at its first
+// finding. Restore, reconciliation and built-in releases therefore reach the
+// same verdict as live verification by construction.
+func validateContentSchema(ctx context.Context, m Manifest, source ContentSource) error {
+	return ContentSchemaFindings(ctx, m, source, firstFinding("content_schema_invalid"))
 }
 
 func ValidateContentSemantics(ctx context.Context, m Manifest, source ContentSource, sink ContentSink) error {
@@ -112,55 +96,46 @@ func ValidateContentSemantics(ctx context.Context, m Manifest, source ContentSou
 	return validateContentPhase(ctx, m, source, sink, contentSemantics, nil)
 }
 
-func ValidateRegistryCompatibility(ctx context.Context, m Manifest, source ContentSource) error {
-	if !strings.HasPrefix(m.Key, "type_registry.") {
+func validateRegistryCompatibility(ctx context.Context, m Manifest, source ContentSource) error {
+	if !IsTypeRegistry(m.Key) {
 		return nil
 	}
 	return validateContentPhase(ctx, m, source, nil, contentRegistry, nil)
 }
 
-// Each pass streams one bounded row at a time. Schema admission completes for
-// every file before semantic traversal starts, so file or row order cannot
-// choose between failures belonging to different checks.
+// firstFinding turns a findings stream into a verdict: the first finding
+// stops the scan with code.
+func firstFinding(code string) FindingSink {
+	return func(Finding) error { return fail(code) }
+}
+
+// Each pass streams one bounded row at a time through scanContentRows. Schema
+// admission completes for every file before semantic traversal starts, so file
+// or row order cannot choose between failures belonging to different checks.
+// A later pass re-admits each row's shape before its semantic rules read it.
 func validateContentPhase(ctx context.Context, m Manifest, source ContentSource, sink ContentSink, phase contentPhase, emit FindingSink) error {
-	p, ok := profiles[m.Key]
-	if !ok || p.Shape == "dataset" {
-		return fail("contract_incompatible")
+	profile, members, err := contentMembers(m)
+	if err != nil {
+		return err
 	}
 	state := contentState{manifest: m, emit: emit, ids: map[string]bool{}, aliases: map[string]bool{}, replacements: map[string]string{}}
-	kinds := []string{"entry"}
-	if p.Shape == "objects_relationships" || p.Shape == "dataset" {
-		kinds = []string{"object", "relationship"}
-	}
-	for _, kind := range kinds {
-		path := "payload/entries.ndjson"
-		expected := m.Summary.Entries
-		if kind == "object" {
-			path = "payload/objects.ndjson"
-			expected = m.Summary.Objects
-		}
-		if kind == "relationship" {
-			path = "payload/relationships.ndjson"
-			expected = m.Summary.Relationships
-		}
-		if expected == nil || !admittedContentCount(kind, *expected) {
-			return fail("content_schema_invalid")
-		}
-		stream, err := source.Open(ctx, path)
+	for _, member := range members {
+		stream, err := source.Open(ctx, member.file)
 		if err != nil {
-			return ErrStorage
+			return errStorage
 		}
 		state.previous = ""
-		err = state.read(ctx, stream, kind, *expected, sink, phase)
-		closeErr := stream.Close()
+		_, err = scanContentRows(ctx, stream, member, profile.MaxLineBytes, firstFinding("content_schema_invalid"), func(index int64, data []byte, entry map[string]any) error {
+			return state.visit(ctx, member, index, data, entry, sink, phase)
+		})
+		if closeErr := stream.Close(); closeErr != nil {
+			return errors.Join(errStorage, closeErr)
+		}
 		if err != nil {
 			return err
 		}
-		if closeErr != nil {
-			return ErrStorage
-		}
-		if phase == contentSemantics && kind != "relationship" {
-			if err := state.validateReplacements(); err != nil {
+		if phase == contentSemantics && member.kind != "relationship" {
+			if err := state.validateReplacements(member.path); err != nil {
 				return err
 			}
 		}
@@ -169,18 +144,7 @@ func validateContentPhase(ctx context.Context, m Manifest, source ContentSource,
 		return nil
 	}
 	c := semanticChecks{path: "$.entries", emit: emit}
-	if m.Key == "type_registry.indicator" {
-		c.require(len(state.ids) == 9, "")
-		for id := range indicatorPolicies {
-			c.id = &id
-			c.require(state.ids[id], "")
-		}
-	}
-	if (m.Key == "type_registry.host" || m.Key == "type_registry.evidence") && m.Repository == nil {
-		id := "unknown"
-		c.id = &id
-		c.require(state.ids[id], "")
-	}
+	contentRules[m.Key].complete(state.ids, m.Repository == nil, &c)
 	if emit != nil {
 		return c.err
 	}
@@ -197,78 +161,35 @@ func admittedContentCount(kind string, count int64) bool {
 	return count >= 0 && count <= limit
 }
 
-func (s *contentState) read(ctx context.Context, stream io.Reader, kind string, expected int64, sink ContentSink, phase contentPhase) error {
-	reader := bufio.NewReaderSize(contextReader{ctx, stream}, profiles[s.manifest.Key].MaxLineBytes)
-	count := int64(0)
-	for {
-		line, err := reader.ReadSlice('\n')
-		if errors.Is(err, io.EOF) && len(line) == 0 {
-			break
+// visit applies one pass's rules to a schema-admitted row.
+func (s *contentState) visit(ctx context.Context, member contentMember, index int64, data []byte, entry map[string]any, sink ContentSink, phase contentPhase) error {
+	id := entry[member.idName].(string)
+	check := &semanticChecks{path: member.path + "[" + strconv.FormatInt(index, 10) + "]", id: &id, emit: s.emit}
+	if phase == contentRegistry {
+		err := validateRegistryEntry(s.manifest.Key, entry, s.manifest.Repository == nil, check)
+		s.ids[id] = true
+		if err != nil && (s.emit == nil || check.err != nil || !check.invalid) {
+			return err
 		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if errors.Is(err, bufio.ErrBufferFull) || errors.Is(err, io.EOF) || len(line) < 2 {
-			return fail("content_schema_invalid")
-		}
-		if err != nil {
-			return ErrStorage
-		}
-		count++
-		if count > expected {
-			return fail("content_schema_invalid")
-		}
-		data := line[:len(line)-1]
-		value, err := canonicaljson.DecodeStrict(data)
-		if err != nil || !validPackNumbers(value) || !contentShapes[s.manifest.Key+"/"+kind].matches(value) {
-			return fail("content_schema_invalid")
-		}
-		canonical, err := canonicaljson.Marshal(value)
-		if err != nil || !bytes.Equal(canonical, data) {
-			return fail("content_schema_invalid")
-		}
-		if phase == contentSchema {
-			continue
-		}
-		entry := value.(map[string]any)
-		idName, collection := "entry_id", "entries"
-		if kind == "object" {
-			idName, collection = "object_id", "objects"
-		}
-		if kind == "relationship" {
-			idName, collection = "relationship_id", "relationships"
-		}
-		id := entry[idName].(string)
-		check := &semanticChecks{path: "$." + collection + "[" + strconv.FormatInt(count-1, 10) + "]", id: &id, emit: s.emit}
-		if phase == contentRegistry {
-			err := validateRegistryEntry(s.manifest.Key, entry, s.manifest.Repository == nil, check)
-			s.ids[id] = true
-			if err != nil && (s.emit == nil || check.err != nil || !check.invalid) {
-				return err
-			}
-			continue
-		}
-		row, err := s.row(entry, kind, check)
-		if err != nil {
-			if s.emit == nil || check.err != nil || !check.invalid {
-				return err
-			}
-			continue
-		}
-		row.Canonical = bytes.Clone(data)
-		if sink != nil {
-			if err := sink.Append(ctx, row); err != nil {
-				return ErrStorage
-			}
-		}
+		return nil
 	}
-	if count != expected {
-		return fail("content_schema_invalid")
+	row, err := s.row(entry, member.kind, check)
+	if err != nil {
+		if s.emit == nil || check.err != nil || !check.invalid {
+			return err
+		}
+		return nil
+	}
+	row.Canonical = bytes.Clone(data)
+	if sink != nil {
+		if err := sink.Append(ctx, row); err != nil {
+			return errStorage
+		}
 	}
 	return nil
 }
 func multiline(value string) bool {
-	return value != "" && utf8.RuneCountInString(value) <= 8192 && norm.NFC.IsNormalString(value) && TrimIndicatorInput(value) == value && noControls(value, true)
+	return value != "" && utf8.RuneCountInString(value) <= 8192 && norm.NFC.IsNormalString(value) && trimIndicatorInput(value) == value && noControls(value, true)
 }
 func validExtensions(value any) bool {
 	m, ok := object(value)
@@ -286,7 +207,7 @@ func nullableText(value any, max int, multi bool) bool {
 func unchanged(v string) string { return v }
 func commonLine(v string) bool  { return singleLine(v, 256) }
 func httpsReference(v string) bool {
-	out, ok := NormalizeURL(v)
+	out, ok := normalizeURL(v)
 	return ok && out == v && strings.HasPrefix(v, "https://") && !strings.Contains(v, "#")
 }
 func dateValue(value any) (string, bool) {
@@ -296,18 +217,6 @@ func dateValue(value any) (string, bool) {
 	v := value.(string)
 	t, err := time.Parse("2006-01-02", v)
 	return v, err == nil && t.Year() >= 1 && t.Format("2006-01-02") == v
-}
-func aliasNormalizer(key string) func(string) string {
-	if key == "type_registry.host" || key == "type_registry.evidence" {
-		return unchanged
-	}
-	if key == "type_registry.indicator" {
-		return func(v string) string { return asciiLower(norm.NFC.String(TrimIndicatorInput(v))) }
-	}
-	return asciiLower
-}
-func profileAllowsAliases(key string) bool {
-	return strings.HasPrefix(key, "framework.") || strings.HasPrefix(key, "type_registry.") || slices.Contains([]string{"enrichment.ms_portals", "enrichment.lolbas", "enrichment.loldrivers", "enrichment.lolesxi", "enrichment.windows_sids"}, key)
 }
 func (s *contentState) row(m map[string]any, kind string, c *semanticChecks) (ContentRow, error) {
 	c.require(nullableText(m["description"], 8192, true), ".description")
@@ -345,15 +254,20 @@ func (s *contentState) row(m map[string]any, kind string, c *semanticChecks) (Co
 			s.replacements[id] = replacement.(string)
 		}
 	}
-	normalize := aliasNormalizer(s.manifest.Key)
-	c.require(profileAllowsAliases(s.manifest.Key) || len(m["aliases"].([]any)) == 0, ".aliases")
+	// A profile without aliases still orders a rejected alias list, so the
+	// findings name each malformed member.
+	aliases, normalize := contentRules[s.manifest.Key].aliases, asciiLower
+	if aliases != nil {
+		normalize = aliases.key
+	}
+	c.require(aliases != nil || len(m["aliases"].([]any)) == 0, ".aliases")
 	c.ordered(m["aliases"], ".aliases", normalize, commonLine)
 	row := ContentRow{ID: id, Shape: kind, Keys: []LookupKey{}}
 	for i, item := range m["aliases"].([]any) {
 		alias := item.(string)
 		key := normalize(alias)
 		path := ".aliases[" + strconv.Itoa(i) + "]"
-		if s.manifest.Key == "type_registry.host" || s.manifest.Key == "type_registry.evidence" {
+		if aliases != nil && aliases.lowerASCII {
 			c.require(key == asciiLower(key) && isASCII(key), path)
 		}
 		c.require(!s.aliases[key], path)
@@ -392,11 +306,7 @@ func (s *contentState) row(m map[string]any, kind string, c *semanticChecks) (Co
 	return row, err
 }
 
-func (s *contentState) validateReplacements() error {
-	path := "$.entries"
-	if profiles[s.manifest.Key].Shape == "objects_relationships" {
-		path = "$.objects"
-	}
+func (s *contentState) validateReplacements(path string) error {
 	for start := range s.replacements {
 		seen := map[string]bool{start: true}
 		current := start
@@ -420,7 +330,7 @@ func (s *contentState) validateReplacements() error {
 }
 func (s *contentState) relationship(m map[string]any, c *semanticChecks) (ContentRow, error) {
 	typ, source, target, id := m["relationship_type"].(string), m["source_object_id"].(string), m["target_object_id"].(string), m["relationship_id"].(string)
-	expected, err := RelationshipID(s.manifest.ProfileID, typ, source, target, m["source_refs"])
+	expected, err := relationshipID(s.manifest.ProfileID, typ, source, target, m["source_refs"])
 	if err != nil {
 		return ContentRow{}, err
 	}
@@ -433,7 +343,7 @@ func (s *contentState) relationship(m map[string]any, c *semanticChecks) (Conten
 	return ContentRow{ID: id, Shape: "relationship", Keys: []LookupKey{}}, c.finish("content_semantic_invalid")
 }
 
-func ValidSID(value string) bool {
+func validSID(value string) bool {
 	if len(value) > 184 || !strings.HasPrefix(value, "S-1-") {
 		return false
 	}
@@ -453,8 +363,8 @@ func ValidSID(value string) bool {
 	}
 	return true
 }
-func WindowsPathLookup(value string) string {
-	v := strings.ReplaceAll(norm.NFC.String(TrimIndicatorInput(value)), "/", `\`)
+func windowsPathLookup(value string) string {
+	v := strings.ReplaceAll(norm.NFC.String(trimIndicatorInput(value)), "/", `\`)
 	for strings.Contains(v, `\\`) {
 		v = strings.ReplaceAll(v, `\\`, `\`)
 	}

@@ -1,0 +1,113 @@
+package reference_data
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+)
+
+// RuntimeOptions names every dependency the deployment's Reference Data roles
+// share. NewRuntime validates them and the limits once.
+type RuntimeOptions struct {
+	Postgres  dbport.DB
+	Storage   ArtifactStorage
+	Lifetime  *VerificationLifetime
+	Finalizer ActionFinalizer
+	// Observer is optional; nil disables operation telemetry.
+	Observer     OperationObserver
+	Limits       Limits
+	ClockTrusted bool
+	// Now is the deployment clock. Consumer reads, integrity invalidation and
+	// retention use it.
+	Now func() time.Time
+	// OperationClock dates operation admission, trust verification and
+	// activation, including portable verification. Nil uses Now.
+	OperationClock func() time.Time
+}
+
+// Runtime is the server's single composition of Reference Data. It builds
+// each shared service once and hands out role-typed views. Processes that do
+// not run the deployment runtime (the operator command, recovery, and other
+// owners' fixtures) use the standalone constructors, which apply the same
+// validation.
+type Runtime struct {
+	operations *referenceDependencies
+	integrity  *integrityService
+	finalizer  ActionFinalizer
+}
+
+// AdministrationJobs are the Jobs ports the administrative application needs
+// beyond the runtime.
+type AdministrationJobs struct {
+	Admission      referenceJobAdmission
+	Operations     referenceJobOperations
+	ExecutionGuard referenceJobExecutionGuard
+	Finalizer      JobSuccessFinalizer
+	RegistryUsage  RegistryUsageReader
+}
+
+func NewRuntime(options RuntimeOptions) (*Runtime, error) {
+	if options.Postgres == nil || options.Storage == nil || options.Lifetime == nil || options.Finalizer == nil || options.Now == nil {
+		return nil, errors.New("reference pack: incomplete runtime dependencies")
+	}
+	integrity, err := newIntegrityService(options.Postgres, options.Storage, options.Now, IntegrityOptions{Observer: options.Observer, Finalizer: options.Finalizer, Limits: options.Limits})
+	if err != nil {
+		return nil, err
+	}
+	clock := options.OperationClock
+	if clock == nil {
+		clock = options.Now
+	}
+	operations := &referenceDependencies{lifetime: options.Lifetime, observer: options.Observer, pool: options.Postgres, storage: options.Storage, clockTrusted: options.ClockTrusted, limits: options.Limits, now: clock}
+	return &Runtime{operations: operations, integrity: integrity, finalizer: options.Finalizer}, nil
+}
+
+// Start runs the startup steps that precede the Jobs runtime, in order:
+// Base release reconciliation at the given instant, then validation of
+// retained state. Each failure is fatal to startup.
+func (r *Runtime) Start(ctx context.Context, profileClaimed bool, at time.Time) error {
+	d := r.operations
+	if err := ReconcileBaseRelease(ctx, d.pool, d.storage, BaseReleaseOptions{Observer: d.observer, Finalizer: r.finalizer, ProfileClaimed: profileClaimed, ClockTrusted: d.clockTrusted, Limits: d.limits}, at); err != nil {
+		return fmt.Errorf("reconcile Base reference registries: %w", err)
+	}
+	if err := ValidateRequiredState(ctx, d.pool, d.storage, d.limits, d.lifetime); err != nil {
+		return fmt.Errorf("validate retained Reference Pack state: %w", err)
+	}
+	return nil
+}
+
+// ReconcileTerminalJobs runs after the Jobs runtime has classified inactive
+// extension Jobs.
+func (r *Runtime) ReconcileTerminalJobs(ctx context.Context, reader TerminalJobReader) error {
+	return reconcileTerminalJobs(ctx, r.operations.pool, reader, r.finalizer)
+}
+
+func (r *Runtime) Consumer(codec *pagination.Codec) (Consumer, error) {
+	return r.integrity.consumer(codec)
+}
+
+func (r *Runtime) RegistryAssignments(codec *pagination.Codec) (RegistryAssignments, error) {
+	return r.integrity.registryAssignments(codec)
+}
+
+func (r *Runtime) Retention() Retention {
+	return r.integrity.retention()
+}
+
+func (r *Runtime) IncidentReferences(executions portableExecutionGuard, operations referenceJobOperations) (IncidentReferences, error) {
+	return newIncidentReferences(r.operations, executions, operations)
+}
+
+// Administration builds the administrative application. The caller registers
+// its lifecycle worker before binding routes.
+func (r *Runtime) Administration(jobs AdministrationJobs) (*Coordinator, error) {
+	if jobs.Admission == nil || jobs.Operations == nil || jobs.ExecutionGuard == nil || jobs.Finalizer == nil || jobs.RegistryUsage == nil {
+		return nil, errors.New("reference pack: incomplete coordinator dependencies")
+	}
+	d := r.operations
+	return &Coordinator{verificationService: &verificationService{referenceDependencies: d, operations: jobs.Operations}, imports: &importAdmission{referenceDependencies: d, admission: jobs.Admission}, finalizer: jobs.Finalizer, executionGuard: jobs.ExecutionGuard, registryUsage: jobs.RegistryUsage}, nil
+}

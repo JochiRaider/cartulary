@@ -71,14 +71,14 @@ func testCurrentContentProfileAdmission(t *testing.T, key, datasetName string) {
 		current []byte
 	}{{"manifest:operator_imported", manifest}, {"set", encode(set)}, {"references", refs}} {
 		t.Run(tc.kind, func(t *testing.T) {
-			if err := validate(tc.kind, tc.current); err != nil {
+			if err := admitArtifact(tc.kind, tc.current); err != nil {
 				t.Fatal("current retained state rejected", err)
 			}
 			old := bytes.ReplaceAll(tc.current, []byte("cartulary.reference_pack.dataset.v1"), []byte("cartulary.reference_pack."+key+".v2"))
 			if bytes.Equal(old, tc.current) {
 				t.Fatal("missing profile binding")
 			}
-			if err := validate(tc.kind, old); !IsIncompatible(err) {
+			if err := admitArtifact(tc.kind, old); !IsIncompatible(err) {
 				t.Fatal("unsupported predecessor profile admitted", err)
 			}
 		})

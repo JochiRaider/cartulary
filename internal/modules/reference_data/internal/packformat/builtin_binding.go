@@ -19,8 +19,8 @@ var builtinBindingShape = compileProjection("builtin_release_binding.v1.schema.j
 
 func DecodeBuiltinReleaseBinding(data []byte) (BuiltinReleaseBinding, error) {
 	var binding BuiltinReleaseBinding
-	if _, err := strictDocument(data, builtinBindingShape, "builtin_release_binding_invalid", "builtin_release_binding_invalid"); err != nil {
-		return binding, err
+	if _, ok := admitDocument(data, builtinBindingShape, unboundedDocument); !ok {
+		return binding, fail("builtin_release_binding_invalid")
 	}
 	if err := json.Unmarshal(data, &binding); err != nil {
 		return binding, err

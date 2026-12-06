@@ -101,13 +101,8 @@ func (p *containerVerificationProgram) retained(ctx context.Context, emit packfo
 	if err := emitRetainedFindings(retainedErr, "retained_payload", emit); err != nil {
 		return err
 	}
-	var source ContainerReader
-	var err error
-	if p.attempt.Staged != nil {
-		source, p.size, err = p.storage.OpenStaged(ctx, *p.attempt.Staged)
-	} else {
-		source, p.size, err = p.storage.OpenPublished(ctx, *p.attempt.Retained)
-	}
+	source, size, err := p.storage.OpenPublished(ctx, *p.attempt.Retained)
+	p.size = size
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -156,7 +151,7 @@ func (p *containerVerificationProgram) hintChecks(ctx context.Context) (map[stri
 	if err != nil {
 		return nil, err
 	}
-	p.manifestBytes, p.manifestSize, err = p.boundedMember(ctx, "manifest.json", 1048576)
+	p.manifestBytes, p.manifestSize, err = p.boundedMember(ctx, "manifest.json", packformat.ManifestMaxBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +161,7 @@ func (p *containerVerificationProgram) hintChecks(ctx context.Context) (map[stri
 			return nil, err
 		}
 	}
-	hint, size, err := p.boundedMember(ctx, "bundle.json", 16384)
+	hint, size, err := p.boundedMember(ctx, "bundle.json", packformat.BundleHintMaxBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -236,10 +231,10 @@ func (p *containerVerificationProgram) trustChecks(ctx context.Context) (map[str
 			continue
 		}
 		member := p.inventory[path]
-		if member.Size > 2097152 || member.Size > 8388608-total {
-			limit, maximum, observed := "max_metadata_total_bytes", int64(8388608), total+member.Size
-			if member.Size > 2097152 {
-				limit, maximum, observed = "max_metadata_file_bytes", 2097152, member.Size
+		if member.Size > packformat.MetadataFileMaxBytes || member.Size > packformat.MetadataTotalMaxBytes-total {
+			limit, maximum, observed := "max_metadata_total_bytes", int64(packformat.MetadataTotalMaxBytes), total+member.Size
+			if member.Size > packformat.MetadataFileMaxBytes {
+				limit, maximum, observed = "max_metadata_file_bytes", packformat.MetadataFileMaxBytes, member.Size
 			}
 			finding := packformat.LimitFinding("$.metadata["+strconv.Itoa(ordinal)+"]", limit, maximum, observed)
 			guard = &finding
@@ -247,7 +242,7 @@ func (p *containerVerificationProgram) trustChecks(ctx context.Context) (map[str
 		}
 		total += member.Size
 		var err error
-		metadata[path], err = readAttemptMember(ctx, p.workspace, p.inventory, path, 2097152)
+		metadata[path], err = readAttemptMember(ctx, p.workspace, p.inventory, path, packformat.MetadataFileMaxBytes)
 		if err != nil {
 			return nil, err
 		}

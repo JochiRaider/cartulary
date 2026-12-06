@@ -461,7 +461,6 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, fmt.Errorf("compose Reference Pack storage: %w", storageErr)
 	}
-	var referencePackStorage reference_data.ArtifactStorage = rootReferencePackStorage
 	runtime.own("reference_pack_storage", func(context.Context) error { rootReferencePackStorage.Close(); return nil })
 	if err := rootReferencePackStorage.ReconcileWorkspaces(ctx); err != nil {
 		runtime.Close()
@@ -810,13 +809,18 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		return nil, err
 	}
 	referenceObserver := referenceassembly.NewOperationObserver(normalizedCfg.Telemetry.Resource.ServiceVersion)
-	if err := reference_data.ReconcileBaseRelease(ctx, referenceDatabase, rootReferencePackStorage, reference_data.BaseReleaseOptions{Finalizer: referenceMutationFinalizer, Observer: referenceObserver, ProfileClaimed: referencePackRouteAdmitted, ClockTrusted: normalizedCfg.ReferencePacks.ClockTrusted, Limits: settingsProjection.ReferenceData()}, now()); err != nil {
+	referenceRuntime, err := reference_data.NewRuntime(reference_data.RuntimeOptions{
+		Postgres: referenceDatabase, Storage: rootReferencePackStorage, Lifetime: referenceLifetime,
+		Finalizer: referenceMutationFinalizer, Observer: referenceObserver, Limits: settingsProjection.ReferenceData(),
+		ClockTrusted: normalizedCfg.ReferencePacks.ClockTrusted, Now: now, OperationClock: referencePackNow,
+	})
+	if err != nil {
 		runtime.Close()
-		return nil, fmt.Errorf("reconcile Base reference registries: %w", err)
+		return nil, fmt.Errorf("compose Reference Pack runtime: %w", err)
 	}
-	if err := reference_data.ValidateRequiredState(ctx, postgresHandle, rootReferencePackStorage, settingsProjection.ReferenceData(), referenceLifetime); err != nil {
+	if err := referenceRuntime.Start(ctx, referencePackRouteAdmitted, now()); err != nil {
 		runtime.Close()
-		return nil, fmt.Errorf("validate retained Reference Pack state: %w", err)
+		return nil, err
 	}
 	cursorKey, err := authn.DerivePurposeKey(keys, "pagination-cursor-v2")
 	if err != nil {
@@ -824,13 +828,12 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		return nil, err
 	}
 	cursorCodec := pagination.NewCodec(cursorKey)
-	referenceIntegrity := reference_data.IntegrityOptions{Observer: referenceObserver, Finalizer: referenceMutationFinalizer, Limits: settingsProjection.ReferenceData()}
-	referenceConsumer, err := reference_data.NewConsumer(referenceDatabase, rootReferencePackStorage, cursorCodec, now, referenceIntegrity)
+	referenceConsumer, err := referenceRuntime.Consumer(cursorCodec)
 	if err != nil {
 		runtime.Close()
 		return nil, err
 	}
-	referenceAssignments, err := reference_data.NewRegistryAssignments(referenceDatabase, rootReferencePackStorage, cursorCodec, now, referenceIntegrity)
+	referenceAssignments, err := referenceRuntime.RegistryAssignments(cursorCodec)
 	if err != nil {
 		runtime.Close()
 		return nil, err
@@ -882,40 +885,21 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	jobProgressIntents := newCollaborationJobProgressTranslator(collaborationRuntime.JobProgress())
 	extensionResourceChangeIntents := newCollaborationExtensionResourceChangeTranslator(collaborationRuntime.ExtensionResourceChanges())
 	jobOwnerPorts := extensionassembly.JobOwnerTransactionAdapters{}
-	extensionJobDefinitions, err := jobassembly.SelectedDefinitions(publicationCatalog)
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("compose extension job definitions: %w", err)
-	}
-	jobCatalog, err := jobs.NewCatalog(recognizedJobDefinitions)
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("compose Jobs catalog: %w", err)
-	}
-	workerRuntimeContracts, err := jobassembly.WorkerContracts(publicationCatalog)
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("compose Jobs worker runtime contracts: %w", err)
-	}
-	selectedJobKinds := extensionassembly.JobKinds(extensionJobDefinitions)
+	harnessJobKinds := make([]string, 0, len(options.HarnessJobs))
+	harnessWorkers := make([]jobs.WorkerRuntimeContract, 0, len(options.HarnessJobs))
 	for _, contribution := range options.HarnessJobs {
-		selectedJobKinds = append(selectedJobKinds, contribution.Definition.JobKind)
-		workerRuntimeContracts = append(workerRuntimeContracts, contribution.Worker)
+		harnessJobKinds = append(harnessJobKinds, contribution.Definition.JobKind)
+		harnessWorkers = append(harnessWorkers, contribution.Worker)
 	}
-	jobSelection, err := jobs.NewRuntimeSelection(jobCatalog, selectedJobKinds, workerRuntimeContracts)
+	jobRuntime, err := jobassembly.NewRuntime(jobassembly.RuntimeOptions{
+		Recognized: recognizedJobDefinitions, Publication: publicationCatalog, Progress: jobProgressIntents,
+		TerminalEffects: reference_data.JobTerminalEffects{}, ExtraKinds: harnessJobKinds, ExtraWorkers: harnessWorkers,
+	})
 	if err != nil {
 		runtime.Close()
-		return nil, fmt.Errorf("compose Jobs runtime selection: %w", err)
+		return nil, err
 	}
-	jobTransactions, err := jobs.NewTransactionService(jobProgressIntents, jobs.OwnerTransactionPorts{
-		RouteIdempotency:      jobOwnerPorts,
-		ExtensionCancellation: jobOwnerPorts,
-		TerminalEffects:       reference_data.JobTerminalEffects{},
-	}, jobCatalog, jobSelection)
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("compose Jobs transaction service: %w", err)
-	}
+	jobCatalog, jobTransactions := jobRuntime.Catalog, jobRuntime.Transactions
 	jobPolicy := jobRuntimePolicy(options)
 	jobManager, err := dependencies.newJobsManager(jobs.ManagerOptions{
 		Postgres:                postgresPool,
@@ -976,7 +960,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 			return nil, fmt.Errorf("reconcile inactive extension jobs: %w", reconciliationErr)
 		}
 	}
-	if err := reference_data.ReconcileTerminalJobs(ctx, referenceDatabase, jobTransactions, referenceMutationFinalizer); err != nil {
+	if err := referenceRuntime.ReconcileTerminalJobs(ctx, jobTransactions); err != nil {
 		runtime.Close()
 		return nil, fmt.Errorf("reconcile terminal Reference Pack jobs: %w", err)
 	}
@@ -987,7 +971,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	}
 	// Startup reconciles bytes after terminal Jobs are classified. Periodic
 	// maintenance consumes abandoned scratch, removal tombstones and publications.
-	cleanupCtx, cancelCollection := context.WithTimeout(ctx, 30*time.Second)
+	cleanupCtx, cancelCollection := context.WithTimeout(ctx, reference_data.CollectionTimeout)
 	cleanupErr := collector.Sweep(cleanupCtx)
 	cancelCollection()
 	if cleanupErr != nil {
@@ -1258,16 +1242,12 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, fmt.Errorf("compose Incident Portability source catalog: %w", err)
 	}
-	incidentReferences, err := reference_data.NewIncidentReferences(reference_data.IncidentReferenceOptions{Lifetime: referenceLifetime, Postgres: referenceDatabase, Storage: rootReferencePackStorage, Configuration: normalizedCfg.ReferencePacks, Limits: settingsProjection.ReferenceData(), JobExecutions: jobTransactions, JobOperations: jobManager, Observer: referenceObserver, Now: referencePackNow})
+	incidentReferences, err := referenceRuntime.IncidentReferences(jobTransactions, jobManager)
 	if err != nil {
 		runtime.Close()
 		return nil, fmt.Errorf("compose Incident Portability reference retention: %w", err)
 	}
-	referenceRetention, err := reference_data.NewRetention(referenceDatabase, rootReferencePackStorage, now, referenceIntegrity)
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("compose Reference Pack retention: %w", err)
-	}
+	referenceRetention := referenceRuntime.Retention()
 	if err := reporting.ValidateRetainedSnapshotModels(ctx, jobTransactions, postgresPool, referenceRetention); err != nil {
 		runtime.Close()
 		return nil, fmt.Errorf("validate retained reporting snapshots: %w", err)
@@ -1454,12 +1434,14 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	importRoutes := importModule.RegisterRoutes()
 	var referenceAdministration reference_data.AdministrativeApplication
 	if referencePackRouteAdmitted {
-		referenceAdministration, err = referenceassembly.NewAdministration(reference_data.CoordinatorOptions{Lifetime: referenceLifetime,
-			Observer: referenceObserver, Postgres: referenceDatabase, Storage: referencePackStorage,
-			Configuration: normalizedCfg.ReferencePacks, Limits: settingsProjection.ReferenceData(),
-			JobAdmission: jobTransactions, JobOperations: jobManager, JobExecutionGuard: jobTransactions,
-			JobFinalizer:  extensionassembly.NewReferencePackJobSuccessFinalizer(extensionJobFinalizer),
-			RegistryUsage: referenceassembly.RegistryUsage{}, Now: referencePackNow,
+		referenceJobFinalizer, finalizerErr := extensionassembly.NewReferencePackJobSuccessFinalizer(extensionJobFinalizer)
+		if finalizerErr != nil {
+			runtime.Close()
+			return nil, fmt.Errorf("compose Reference Pack administration: %w", finalizerErr)
+		}
+		referenceAdministration, err = referenceassembly.NewAdministration(referenceRuntime, reference_data.AdministrationJobs{
+			Admission: jobTransactions, Operations: jobManager, ExecutionGuard: jobTransactions,
+			Finalizer: referenceJobFinalizer, RegistryUsage: referenceassembly.RegistryUsage{},
 		}, runtime.jobRunner)
 		if err != nil {
 			runtime.Close()

@@ -34,34 +34,18 @@ func NewOperatorAdmission(ctx context.Context, pool *pgxpool.Pool, storage refer
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, admitted := publication.Job("reference_pack.import_v2"); !admitted {
+	if _, admitted := publication.Job(reference_data.ImportJobKind); !admitted {
 		return nil, nil, errors.New("reference pack: operator import profile is not admitted")
 	}
-	definitions, err := jobassembly.RecognizedDefinitions(coordinator.JobKindContracts(), coordinator.WorkerRuntimeContracts())
+	recognized, err := jobassembly.RecognizedDefinitions(coordinator.JobKindContracts(), coordinator.WorkerRuntimeContracts())
 	if err != nil {
 		return nil, nil, err
 	}
-	catalog, err := jobs.NewCatalog(definitions)
+	jobRuntime, err := jobassembly.NewRuntime(jobassembly.RuntimeOptions{Recognized: recognized, Publication: publication, Progress: deploymentAdmissionProgress{}, TerminalEffects: reference_data.JobTerminalEffects{}})
 	if err != nil {
 		return nil, nil, err
 	}
-	admitted, err := jobassembly.SelectedDefinitions(publication)
-	if err != nil {
-		return nil, nil, err
-	}
-	workers, err := jobassembly.WorkerContracts(publication)
-	if err != nil {
-		return nil, nil, err
-	}
-	selection, err := jobs.NewRuntimeSelection(catalog, extensionassembly.JobKinds(admitted), workers)
-	if err != nil {
-		return nil, nil, err
-	}
-	ports := extensionassembly.JobOwnerTransactionAdapters{}
-	transactions, err := jobs.NewTransactionService(deploymentAdmissionProgress{}, jobs.OwnerTransactionPorts{RouteIdempotency: ports, ExtensionCancellation: ports, TerminalEffects: reference_data.JobTerminalEffects{}}, catalog, selection)
-	if err != nil {
-		return nil, nil, err
-	}
+	catalog, transactions := jobRuntime.Catalog, jobRuntime.Transactions
 	manager, err := jobs.NewManager(jobs.ManagerOptions{Postgres: pool, Transactions: transactions, Catalog: catalog, Policy: jobs.ProductionRuntimePolicy(), Now: now})
 	if err != nil {
 		return nil, nil, err

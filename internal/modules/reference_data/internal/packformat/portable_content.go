@@ -9,7 +9,7 @@ import (
 )
 
 const PortableContentPath = "ext/reference_packs/content.json"
-const PortableContentSchemaID = "reference_pack_content.v1"
+const portableContentSchemaID = "reference_pack_content.v1"
 
 type PortableContainer struct {
 	ManifestSHA256  string `json:"manifest_sha256"`
@@ -31,7 +31,7 @@ type PortableContent struct {
 var portableContentShape = compileProjection("reference_pack_content.v1.schema.json")
 
 func EmptyPortableContent() PortableContent {
-	return PortableContent{SchemaID: PortableContentSchemaID, Containers: []PortableContainer{}, RequiredMembers: []PortableRequiredMember{}}
+	return PortableContent{SchemaID: portableContentSchemaID, Containers: []PortableContainer{}, RequiredMembers: []PortableRequiredMember{}}
 }
 
 // DecodePortableContent admits selection metadata, never the referenced pack
@@ -62,7 +62,7 @@ func DecodePortableContent(data []byte, refs PortableReferences) (PortableConten
 	previous := ""
 	for _, container := range content.Containers {
 		v, ok := versions[container.ManifestSHA256]
-		if container.ManifestSHA256 <= previous || !ok || ambiguous[container.ManifestSHA256] || v.DistributionKind != "operator_imported" {
+		if container.ManifestSHA256 <= previous || !ok || ambiguous[container.ManifestSHA256] || v.DistributionKind != OperatorImported {
 			return bad("reference_pack_refs.identity_exact")
 		}
 		previous = container.ManifestSHA256

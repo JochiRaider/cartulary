@@ -34,7 +34,7 @@ func testContentSemanticFindings(t *testing.T) {
 	}
 	fixture.Members = map[string]string{"payload/entries.ndjson": strings.Join(lines, "\n") + "\n"}
 	m := fixtureManifest(fixture)
-	if err := ValidateContentSchema(ctx, m, contentMemory(fixture.Members)); err != nil {
+	if err := validateContentSchema(ctx, m, contentMemory(fixture.Members)); err != nil {
 		t.Fatal(err)
 	}
 	summary, err := CheckSummary(ctx, "content_semantics", newDiagnosticTestScratch(), func(ctx context.Context, emit FindingSink) error {
@@ -89,7 +89,7 @@ func testRegistrySemanticFindings(t *testing.T) {
 	}
 	fixture.Members = map[string]string{"payload/entries.ndjson": strings.Join(lines, "\n") + "\n"}
 	m := fixtureManifest(fixture)
-	if err := ValidateContentSchema(ctx, m, contentMemory(fixture.Members)); err != nil {
+	if err := validateContentSchema(ctx, m, contentMemory(fixture.Members)); err != nil {
 		t.Fatal(err)
 	}
 	if err := ValidateContentSemantics(ctx, m, contentMemory(fixture.Members), nil); err != nil {
@@ -241,7 +241,7 @@ func testValidationSummaryAdmission(t *testing.T) {
 		}
 	}
 	for _, size := range []int{0, 16777216, 16777217} {
-		if got := admittedValidationSummarySize(size); got != (size == 16777216) {
+		if got := documentSizeAdmitted(size, validationSummaryMaxBytes); got != (size == 16777216) {
 			t.Fatal("summary byte guard", size, got)
 		}
 	}

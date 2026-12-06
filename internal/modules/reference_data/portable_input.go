@@ -55,7 +55,7 @@ func (r *incidentReferences) preparePortableContainer(ctx context.Context, reque
 	keep := false
 	defer func() {
 		if !keep {
-			if err := errors.Join(r.storage.RemovePublished(object.Reference), object.releasePublication()); err != nil {
+			if err := errors.Join(r.verifier.storage.RemovePublished(object.Reference), object.releasePublication()); err != nil {
 				result = nil
 				resultErr = verificationCleanupError(resultErr, err)
 			}
@@ -76,7 +76,7 @@ func (r *incidentReferences) preparePortableContainer(ctx context.Context, reque
 	if identity.Manifest != nil {
 		m := *identity.Manifest
 		payload, err := packformat.PayloadDigest(m.Files)
-		if identity.ManifestSHA256 != reference.ManifestSHA256 || reference.DistributionKind != "operator_imported" || reference.VerificationMethod != "tuf_1_0_35_offline_bundle_v1" ||
+		if identity.ManifestSHA256 != reference.ManifestSHA256 || reference.DistributionKind != packformat.OperatorImported || reference.VerificationMethod != packformat.TUFBundleMethod ||
 			reference.Contract != m.Contract || reference.ProfileID != m.ProfileID || reference.ProfileVersion != m.ProfileVersion || reference.SourceProfileID != m.SourceProfileID || reference.SourceProfileSHA256 != m.SourceProfileSHA256 || err == nil && payload != reference.PayloadSHA256 {
 			return nil, portableIdentityError()
 		}
@@ -92,7 +92,7 @@ func (r *incidentReferences) preparePortableContainer(ctx context.Context, reque
 }
 
 func portableIdentityError() error {
-	return &IncidentBundleReferenceValidationError{InvariantID: IncidentBundleReferenceIdentityInvariant}
+	return &incidentBundleReferenceValidationError{InvariantID: incidentBundleReferenceIdentityInvariant}
 }
 
 // The descriptor is an exact transport binding, not permission to consume an

@@ -25,7 +25,7 @@ func datasetError(err error) error {
 		return f
 	}
 	if errors.Is(err, dataset.ErrStorage) {
-		return ErrStorage
+		return errStorage
 	}
 	return err
 }

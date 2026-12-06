@@ -35,17 +35,21 @@ type canonicalRepository struct {
 // that an integrity transaction committed.
 //
 // Callers must not hold source/publication guards while using this consumer.
-// Use NewRegistryAssignments for source transactions so definitive loss releases
+// Use Runtime.RegistryAssignments for source transactions so definitive loss releases
 // the entire transaction before independent integrity publication acquires guards.
 func NewConsumer(pool dbport.DB, storage ArtifactStorage, codec *pagination.Codec, now func() time.Time, integrity IntegrityOptions) (Consumer, error) {
-	if pool == nil || storage == nil || codec == nil || now == nil {
-		return nil, errors.New("reference pack: incomplete consumer dependencies")
-	}
-	coordinator, err := newIntegrityService(pool, storage, now, integrity)
+	service, err := newIntegrityService(pool, storage, now, integrity)
 	if err != nil {
 		return nil, err
 	}
-	return observeConsumer(newPackConsumer(&canonicalRepository{pool: pool, storage: storage, invalidate: coordinator.InvalidateUnavailablePack}, codec, now), integrity.Observer), nil
+	return service.consumer(codec)
+}
+
+func (c *integrityService) consumer(codec *pagination.Codec) (Consumer, error) {
+	if codec == nil {
+		return nil, errors.New("reference pack: incomplete consumer dependencies")
+	}
+	return observeConsumer(newPackConsumer(&canonicalRepository{pool: c.pool, storage: c.storage, invalidate: c.InvalidateUnavailablePack}, codec, c.now), c.observer), nil
 }
 
 func versionObjectID(key, version string) string {
@@ -222,9 +226,9 @@ func (r *canonicalRepository) Lookup(ctx context.Context, member PackSetMember, 
 	return items, rows.Err()
 }
 
-// PinCurrentTx is called inside the consuming owner's admission transaction.
+// pinCurrentTx is called inside the consuming owner's admission transaction.
 // It captures one current set and never silently rebases after locking.
-func PinCurrentTx(ctx context.Context, tx pgx.Tx, ownerKind, ownerID string, operationID uuid.UUID) (PackSet, error) {
+func pinCurrentTx(ctx context.Context, tx pgx.Tx, ownerKind, ownerID string, operationID uuid.UUID) (PackSet, error) {
 	var before, digest string
 	var data []byte
 	if err := tx.QueryRow(ctx, `SELECT s.pack_set_id,s.canonical_set,s.pack_set_sha256 FROM reference_pack_current_set c JOIN reference_pack_sets s USING(pack_set_id) WHERE singleton`).Scan(&before, &data, &digest); err != nil {
@@ -238,7 +242,7 @@ func PinCurrentTx(ctx context.Context, tx pgx.Tx, ownerKind, ownerID string, ope
 		return PackSet{}, err
 	}
 	for _, member := range set.Members {
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM reference_pack_key_state WHERE pack_key=$1 FOR UPDATE`, member.Key); err != nil {
+		if err := lockKeyStateTx(ctx, tx, member.Key); err != nil {
 			return PackSet{}, err
 		}
 	}

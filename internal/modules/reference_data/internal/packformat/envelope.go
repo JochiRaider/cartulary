@@ -13,25 +13,17 @@ import (
 
 var successfulEnvelopeShape = compileProjection("successful_envelope.v1.schema.json")
 
-func admittedSuccessfulEnvelopeSize(size int) bool { return size > 0 && size <= 67108864 }
+const successfulEnvelopeMaxBytes = 67108864
 
 // ValidateSuccessfulEnvelope admits persisted success evidence without
 // authenticating it. Restore separately verifies signatures and retained-root
 // linkage. Signed metadata remains opaque original bytes at this boundary.
 func ValidateSuccessfulEnvelope(data []byte) error {
 	invalid := errors.New("reference pack: invalid successful envelope")
-	if !admittedSuccessfulEnvelopeSize(len(data)) {
+	object, ok := admitDocument(data, successfulEnvelopeShape, successfulEnvelopeMaxBytes)
+	if !ok {
 		return invalid
 	}
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !successfulEnvelopeShape.matches(value) {
-		return invalid
-	}
-	canonical, err := canonicaljson.Marshal(value)
-	if err != nil || !bytes.Equal(canonical, data) {
-		return invalid
-	}
-	object := value.(map[string]any)
 	if _, known := ProfileForKey(object["pack_key"].(string)); !known {
 		return invalid
 	}
@@ -41,11 +33,11 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 	}
 	operatorFields := []string{"container_sha256", "container_ref", "trust_valid_until", "trust_snapshot", "trust_proposal"}
 	for _, field := range operatorFields {
-		if (object[field] != nil) != (object["distribution_kind"] == "operator_imported") {
+		if (object[field] != nil) != (distributionOf(object["distribution_kind"]) == OperatorImported) {
 			return invalid
 		}
 	}
-	if object["distribution_kind"] == "packaged_builtin" {
+	if distributionOf(object["distribution_kind"]) == PackagedBuiltin {
 		return nil
 	}
 	expires, err := time.Parse(time.RFC3339Nano, object["trust_valid_until"].(string))
@@ -91,7 +83,7 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 		}
 		// A frozen snapshot includes the admission root in addition to the
 		// container's bounded metadata; a proposal contains only new roots.
-		if historyBytes > 10485760 {
+		if historyBytes > MetadataTotalMaxBytes+MetadataFileMaxBytes {
 			return invalid
 		}
 	}
@@ -157,7 +149,7 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 
 func decodeEnvelopeBytes(value any) ([]byte, error) {
 	data, err := base64.StdEncoding.Strict().DecodeString(value.(string))
-	if err != nil || len(data) == 0 || len(data) > 2097152 || !slices.Equal([]byte(base64.StdEncoding.EncodeToString(data)), []byte(value.(string))) {
+	if err != nil || len(data) == 0 || len(data) > MetadataFileMaxBytes || !slices.Equal([]byte(base64.StdEncoding.EncodeToString(data)), []byte(value.(string))) {
 		return nil, errors.New("reference pack: invalid retained metadata bytes")
 	}
 	return data, nil

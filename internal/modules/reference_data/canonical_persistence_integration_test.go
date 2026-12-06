@@ -130,10 +130,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		}
 	})
 	t.Run("registry usage shares publication guards and transaction visibility", func(t *testing.T) {
-		assignments, err := reference_data.NewRegistryAssignments(pool, storage, pagination.NewCodec([32]byte([]byte(strings.Repeat("r", 32)))), func() time.Time { return at }, consumerIntegrityOptions(t))
-		if err != nil {
-			t.Fatal(err)
-		}
+		assignments := registryAssignments(t, pool, storage, pagination.NewCodec([32]byte([]byte(strings.Repeat("r", 32)))), func() time.Time { return at })
 		readRevision := func(key string) int64 {
 			t.Helper()
 			var revision int64

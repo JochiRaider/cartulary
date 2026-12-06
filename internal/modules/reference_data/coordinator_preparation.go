@@ -35,6 +35,10 @@ type preparedObjectRecord struct {
 	Size      int64     `json:"size"`
 	Reference string    `json:"reference"`
 }
+
+// preparedRecordSchemaID names the retained result of a successful preparation.
+const preparedRecordSchemaID = "cartulary.reference_pack_prepared.v1"
+
 type preparedRecord struct {
 	SchemaID string                 `json:"schema_id"`
 	Manifest []byte                 `json:"manifest"`
@@ -44,7 +48,7 @@ type preparedRecord struct {
 }
 
 func encodePrepared(p preparedVersion) ([]byte, error) {
-	r := preparedRecord{SchemaID: "cartulary.reference_pack_prepared.v1", Manifest: p.Content.ManifestBytes, Envelope: p.Envelope, IndexID: p.IndexID, Objects: []preparedObjectRecord{}}
+	r := preparedRecord{SchemaID: preparedRecordSchemaID, Manifest: p.Content.ManifestBytes, Envelope: p.Envelope, IndexID: p.IndexID, Objects: []preparedObjectRecord{}}
 	for _, o := range p.Objects {
 		r.Objects = append(r.Objects, preparedObjectRecord{ID: o.ID, Path: o.Path, Digest: o.Digest, Size: o.Size, Reference: o.Reference.String()})
 	}
@@ -67,7 +71,7 @@ func decodePrepared(data []byte) (preparedVersion, error) {
 		return preparedVersion{}, err
 	}
 	canonical, err := canonicaljson.Marshal(r)
-	if err != nil || !bytes.Equal(data, canonical) || r.SchemaID != "cartulary.reference_pack_prepared.v1" || r.IndexID == uuid.Nil || r.Envelope.TrustProposal == nil {
+	if err != nil || !bytes.Equal(data, canonical) || r.SchemaID != preparedRecordSchemaID || r.IndexID == uuid.Nil || r.Envelope.TrustProposal == nil {
 		return preparedVersion{}, errors.New("reference pack: corrupt prepared result")
 	}
 	envelope, err := canonicaljson.Marshal(r.Envelope)
@@ -104,7 +108,7 @@ func (c *Coordinator) beginAttempt(ctx context.Context, execution jobs.Execution
 	if err != nil {
 		return executionAttempt{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer rollbackTx(ctx, tx)
 	if _, err := c.executionGuard.ExtensionCancellationContextTx(ctx, tx, execution); err != nil {
 		return executionAttempt{}, err
 	}

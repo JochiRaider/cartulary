@@ -23,30 +23,30 @@ type attestationVersions struct {
 // This is the closed historical evidence object. Operation correlation lives
 // in its relational binding, not an extra member of the signed identity.
 type packAttestation struct {
-	SchemaID      string              `json:"schema_id"`
-	ID            string              `json:"attestation_id"`
-	Kind          string              `json:"event_kind"`
-	Key           string              `json:"pack_key"`
-	Version       string              `json:"pack_version"`
-	Distribution  string              `json:"distribution_kind"`
-	Method        string              `json:"verification_method"`
-	Result        string              `json:"result"`
-	At            time.Time           `json:"occurred_at"`
-	ActorKind     string              `json:"actor_kind"`
-	Actor         *uuid.UUID          `json:"actor_user_id"`
-	Operator      *uuid.UUID          `json:"operator_operation_id"`
-	Container     *string             `json:"container_sha256"`
-	Manifest      *string             `json:"manifest_sha256"`
-	Payload       *string             `json:"payload_sha256"`
-	SourceProfile *string             `json:"source_profile_id"`
-	SourceDigest  *string             `json:"source_profile_sha256"`
-	Repository    *string             `json:"trust_repository_id"`
-	Versions      attestationVersions `json:"trusted_metadata_versions"`
-	Signers       []string            `json:"verified_signer_key_ids"`
-	ValidUntil    *time.Time          `json:"trust_valid_until"`
-	Summary       *string             `json:"validation_summary_ref"`
-	Previous      *string             `json:"prior_active_version"`
-	Set           *string             `json:"resulting_pack_set_id"`
+	SchemaID      string                      `json:"schema_id"`
+	ID            string                      `json:"attestation_id"`
+	Kind          string                      `json:"event_kind"`
+	Key           string                      `json:"pack_key"`
+	Version       string                      `json:"pack_version"`
+	Distribution  packformat.DistributionKind `json:"distribution_kind"`
+	Method        string                      `json:"verification_method"`
+	Result        string                      `json:"result"`
+	At            time.Time                   `json:"occurred_at"`
+	ActorKind     string                      `json:"actor_kind"`
+	Actor         *uuid.UUID                  `json:"actor_user_id"`
+	Operator      *uuid.UUID                  `json:"operator_operation_id"`
+	Container     *string                     `json:"container_sha256"`
+	Manifest      *string                     `json:"manifest_sha256"`
+	Payload       *string                     `json:"payload_sha256"`
+	SourceProfile *string                     `json:"source_profile_id"`
+	SourceDigest  *string                     `json:"source_profile_sha256"`
+	Repository    *string                     `json:"trust_repository_id"`
+	Versions      attestationVersions         `json:"trusted_metadata_versions"`
+	Signers       []string                    `json:"verified_signer_key_ids"`
+	ValidUntil    *time.Time                  `json:"trust_valid_until"`
+	Summary       *string                     `json:"validation_summary_ref"`
+	Previous      *string                     `json:"prior_active_version"`
+	Set           *string                     `json:"resulting_pack_set_id"`
 }
 
 type attestationInput struct {
@@ -75,17 +75,14 @@ func appendPackAttestationTx(ctx context.Context, tx pgx.Tx, input attestationIn
 	if a.ActorKind == "local_operator" {
 		a.Operator = &input.Operation
 	}
-	a.Method = "packaged_release_manifest_v1"
-	if a.Distribution == "operator_imported" {
-		a.Method = "tuf_1_0_35_offline_bundle_v1"
-	}
+	a.Method, _ = a.Distribution.VerificationMethod()
 	if input.PreviousSet != "" {
 		if err := tx.QueryRow(ctx, `SELECT (SELECT pack_version FROM reference_pack_set_members WHERE pack_set_id=$1 AND pack_key=$2)`, input.PreviousSet, input.Key).Scan(&a.Previous); err != nil {
 			return nil, err
 		}
 	}
 	if manifest != nil {
-		m, err := packformat.DecodeManifest(manifest, a.Distribution == "operator_imported")
+		m, err := a.Distribution.DecodeManifest(manifest)
 		if err != nil {
 			return nil, err
 		}

@@ -2,12 +2,10 @@ package reference_data
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -77,6 +75,9 @@ func (s *httpAdapter) operationHandlers() map[string]http.HandlerFunc {
 }
 
 func newHTTPAdapter(deps httpapi.DependencySet, application AdministrativeApplication, notifier jobNotifier) (*httpAdapter, error) {
+	if application == nil || notifier == nil {
+		return nil, errors.New("reference pack: routes require a complete application and Jobs notifier")
+	}
 	keys, err := authn.LoadMasterKeys(deps.Env)
 	if err != nil {
 		return nil, fmt.Errorf("load auth master key: %w", err)
@@ -92,9 +93,6 @@ func newHTTPAdapter(deps httpapi.DependencySet, application AdministrativeApplic
 			return nil, err
 		}
 		cursorCodec = pagination.NewCodec(cursorKey)
-	}
-	if application == nil || notifier == nil {
-		return nil, errors.New("reference pack: routes require a complete application and Jobs notifier")
 	}
 	return &httpAdapter{coordinator: application, sessions: authn.NewStore(deps.PostgresHandle()), jobRunner: notifier, cursorCodec: cursorCodec, now: now}, nil
 }
@@ -123,7 +121,12 @@ func (s *httpAdapter) handleCollection(w http.ResponseWriter, r *http.Request) {
 	records = filterAdministrativeVersions(records, binding.Scope)
 	resources := make([]map[string]any, 0, len(records))
 	for _, record := range records {
-		resources = append(resources, record.Resource())
+		resource, err := record.Resource()
+		if err != nil {
+			writeAPIError(w, r, internalAPIError(err))
+			return
+		}
+		resources = append(resources, resource)
 	}
 	rows, nextCursor, err := pagination.PageResources(binding, cursor, resources)
 	if errors.Is(err, pagination.ErrInvalidCursorToken) {
@@ -158,7 +161,7 @@ func parseReferencePackListScope(rawQuery string) (listquery.Result, *httpapi.AP
 	result, queryErr := listquery.Parse(rawQuery, listquery.Config{
 		Search: true,
 		ExactFilters: map[string]listquery.ExactFilter{
-			"pack_version_state": {Allowed: []string{ConditionStaged, ConditionVerifiedAvailable, ConditionDisabled, ConditionFailed, ConditionMissing}},
+			"pack_version_state": {Allowed: []string{conditionStaged, conditionVerifiedAvailable, conditionDisabled, conditionFailed, conditionMissing}},
 			"active":             {Allowed: []string{"true", "false"}},
 		},
 	})
@@ -190,7 +193,7 @@ func (s *httpAdapter) handleRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record, err := s.coordinator.GetVersion(r.Context(), packKey, packVersion)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		writeAPIError(w, r, referencePackNotFound())
 		return
 	}
@@ -202,7 +205,12 @@ func (s *httpAdapter) handleRead(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusOK, record.Resource())
+	resource, err := record.Resource()
+	if err != nil {
+		writeAPIError(w, r, internalAPIError(err))
+		return
+	}
+	_ = httpapi.WriteSuccess(w, r, http.StatusOK, resource)
 }
 
 func (s *httpAdapter) handleValidationSummary(w http.ResponseWriter, r *http.Request) {
@@ -217,7 +225,7 @@ func (s *httpAdapter) handleValidationSummary(w http.ResponseWriter, r *http.Req
 		return
 	}
 	summary, err := s.coordinator.GetValidationSummary(r.Context(), summaryID)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		writeAPIError(w, r, referencePackNotFound())
 		return
 	}
@@ -238,17 +246,13 @@ func (s *httpAdapter) handleImport(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	if s.coordinator == nil {
-		writeAPIError(w, r, internalAPIError(errors.New("reference pack coordinator unavailable")))
-		return
-	}
 	var pending *PendingImport
 	defer func() {
 		if pending != nil {
 			_ = pending.Close()
 		}
 	}()
-	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r, httpapi.UploadEnvelopePolicy{FileContentTypes: ReferencePackFileContentTypes}, MaxAdministrativeRequestBytes, func(source io.Reader) (string, error) {
+	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r, httpapi.UploadEnvelopePolicy{FileContentTypes: referencePackFileContentTypes()}, maxAdministrativeRequestBytes, func(source io.Reader) (string, error) {
 		var err error
 		pending, err = s.coordinator.PrepareImport(r.Context(), source)
 		if err != nil {
@@ -264,14 +268,14 @@ func (s *httpAdapter) handleImport(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, uploadEnvelopeAPIError(envelopeErr))
 		return
 	}
-	request, apiErr := DecodeImportMetadata(envelope)
+	clientTxnID, apiErr := decodeImportMetadata(envelope)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	result, err := pending.Accept(r.Context(), principal.User.ID, request.ClientTxnID)
-	if errors.Is(err, ErrClientTxnConflict) {
-		writeAPIError(w, r, clientTxnConflict(request.ClientTxnID))
+	result, err := pending.Accept(r.Context(), principal.User.ID, clientTxnID)
+	if errors.Is(err, errClientTxnConflict) {
+		writeAPIError(w, r, clientTxnConflict(clientTxnID))
 		return
 	}
 	if err != nil {
@@ -298,7 +302,6 @@ func (s *httpAdapter) handleActivate(w http.ResponseWriter, r *http.Request) {
 		PackKey:     packKey,
 		PackVersion: packVersion,
 		Request:     request,
-		Now:         s.now(),
 	})
 	s.writeActionResult(w, r, &principal, request.ClientTxnID, result, err)
 }
@@ -313,7 +316,6 @@ func (s *httpAdapter) handleDisable(w http.ResponseWriter, r *http.Request) {
 		PackKey:     packKey,
 		PackVersion: packVersion,
 		Request:     request,
-		Now:         s.now(),
 	})
 	s.writeActionResult(w, r, &principal, request.ClientTxnID, result, err)
 }
@@ -323,7 +325,7 @@ func (s *httpAdapter) handleRemove(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	result, err := s.coordinator.Remove(r.Context(), ActionParams{ActorUserID: principal.User.ID, PackKey: key, PackVersion: version, Request: request, Now: s.now()})
+	result, err := s.coordinator.Remove(r.Context(), ActionParams{ActorUserID: principal.User.ID, PackKey: key, PackVersion: version, Request: request})
 	s.writeActionResult(w, r, &principal, request.ClientTxnID, result, err)
 }
 
@@ -333,11 +335,11 @@ func (s *httpAdapter) handleReverify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.coordinator.VerifyRetained(r.Context(), VerificationRequest{Kind: "reverify", ActorUserID: principal.User.ID, ClientTxnID: request.ClientTxnID, PackKeys: []string{packKey}, KeysProvided: true, PackVersion: packVersion, Reason: request.Reason})
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		writeAPIError(w, r, referencePackNotFound())
 		return
 	}
-	if errors.Is(err, ErrClientTxnConflict) {
+	if errors.Is(err, errClientTxnConflict) {
 		writeAPIError(w, r, clientTxnConflict(request.ClientTxnID))
 		return
 	}
@@ -361,13 +363,13 @@ func (s *httpAdapter) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeRefreshRequest(r.Body)
+	request, apiErr := decodeRefreshRequest(r.Body)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
 	result, err := s.coordinator.VerifyRetained(r.Context(), VerificationRequest{Kind: "refresh", ActorUserID: principal.User.ID, ClientTxnID: request.ClientTxnID, PackKeys: request.PackKeys, KeysProvided: request.PackKeysProvided})
-	if errors.Is(err, ErrClientTxnConflict) {
+	if errors.Is(err, errClientTxnConflict) {
 		writeAPIError(w, r, clientTxnConflict(request.ClientTxnID))
 		return
 	}
@@ -407,11 +409,11 @@ func (s *httpAdapter) decodeAdminAction(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *httpAdapter) writeActionResult(w http.ResponseWriter, r *http.Request, principal *httpauth.Principal, clientTxnID string, result ActionResult, err error) {
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		writeAPIError(w, r, referencePackNotFound())
 		return
 	}
-	if errors.Is(err, ErrClientTxnConflict) {
+	if errors.Is(err, errClientTxnConflict) {
 		writeAPIError(w, r, clientTxnConflict(clientTxnID))
 		return
 	}
@@ -429,9 +431,6 @@ func (s *httpAdapter) writeActionResult(w http.ResponseWriter, r *http.Request, 
 func (s *httpAdapter) dispatchReferencePackJob(jobID string) {
 	parsed, err := uuid.Parse(jobID)
 	if err != nil {
-		return
-	}
-	if s == nil || s.jobRunner == nil {
 		return
 	}
 	s.jobRunner.Notify(parsed)
@@ -480,30 +479,4 @@ func admittedPackVersion(r *http.Request) (string, string, *httpapi.APIError) {
 
 func (s *httpAdapter) slideSessionIfNeeded(ctx context.Context, principal *httpauth.Principal) error {
 	return httpauth.SlideSessionIfNeeded(ctx, s.sessions, principal, s.now)
-}
-
-func (v AdministrativeVersion) Resource() map[string]any {
-	// Paging consumes JSON-shaped values, including explicit nulls. This is a
-	// projection of the closed typed resource, not a second schema definition.
-	raw, _ := json.Marshal(v)
-	var resource map[string]any
-	_ = json.Unmarshal(raw, &resource)
-	return resource
-}
-
-func filterAdministrativeVersions(versions []AdministrativeVersion, scope map[string]string) []AdministrativeVersion {
-	result := versions[:0]
-	for _, v := range versions {
-		if state := scope["pack_version_state"]; state != "" && state != v.Condition {
-			continue
-		}
-		if active := scope["active"]; active != "" && v.Active != (active == "true") {
-			continue
-		}
-		if !listquery.MatchSearchTokens(strings.Fields(scope["search"]), v.PackKey, v.PackKind, v.PackVersion, searchableOptionalString(v.SourceIdentifier), searchableOptionalString(v.ManifestSHA256), searchableOptionalString(v.PayloadSHA256)) {
-			continue
-		}
-		result = append(result, v)
-	}
-	return result
 }

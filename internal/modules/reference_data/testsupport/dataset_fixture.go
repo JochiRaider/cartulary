@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
@@ -79,7 +80,7 @@ func signDataset(t testing.TB, name string, now time.Time, signer *referencepack
 		}
 	})
 	t.Logf("%s fixture %s manifest=%s payload=%s container=%s retained=%s", name, m.Version, manifestSHA, payloadSHA, envelope.Digest(container), retained)
-	return datasetFixture{PortablePackFixture: PortablePackFixture{Bootstrap: bootstrap, Container: container, Key: m.Key, Version: m.Version, Path: "ext/reference_packs/containers/" + manifestSHA + ".pack"}, ManifestSHA256: manifestSHA, PayloadSHA256: payloadSHA, Members: members}
+	return datasetFixture{PortablePackFixture: PortablePackFixture{Bootstrap: bootstrap, Container: container, Key: m.Key, Version: m.Version, Path: portableContainerPath(t, manifestSHA)}, ManifestSHA256: manifestSHA, PayloadSHA256: payloadSHA, Members: members}
 }
 
 func readDatasetMembers(t testing.TB, root string) (envelope.Manifest, map[string][]byte) {
@@ -181,4 +182,15 @@ func corpusDatasetFixture(t testing.TB, name, version string, now time.Time, key
 		m.Files[i].Size, m.Files[i].SHA256 = int64(len(b)), envelope.Digest(b)
 	}
 	return signDataset(t, name, now, keys, metadataVersion, m, members)
+}
+
+// portableContainerPath is the bundle path the format assigns to an embedded
+// container.
+func portableContainerPath(t testing.TB, manifestSHA256 string) string {
+	t.Helper()
+	path, err := packformat.PortableContainerPath(manifestSHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
 }

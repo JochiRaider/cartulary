@@ -8,7 +8,7 @@ import (
 )
 
 func testPortableVerificationContext(t *testing.T) {
-	if !admittedPortableContextSize(4096) || admittedPortableContextSize(4097) || admittedPortableContextSize(0) {
+	if !documentSizeAdmitted(4096, portableContextMaxBytes) || documentSizeAdmitted(4097, portableContextMaxBytes) || documentSizeAdmitted(0, portableContextMaxBytes) {
 		t.Fatal("context byte guard")
 	}
 	value := map[string]any{"schema_id": "cartulary.reference_pack_portable_verification_context.v1", "configuration_sha256": strings.Repeat("a", 64), "clock_trusted": false, "timeout_seconds": 1800}

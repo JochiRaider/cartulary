@@ -47,7 +47,7 @@ func validatePortablePreparations(ctx context.Context, db historicalPreparationQ
 			return errHistoricalIntegrity
 		}
 		frozen, err := packformat.DecodePortabilityInput(input, refs.format())
-		if err != nil || kind != "portable_retention" || job != frozen.SourceOperationID || operation != uuid.NewSHA1(job, []byte("reference_pack:incident_retention")) || terminal != (result != nil) || hasCatalog && !terminal {
+		if err != nil || kind != "portable_retention" || job != frozen.SourceOperationID || operation != incidentRetentionOperationID(job) || terminal != (result != nil) || hasCatalog && !terminal {
 			return errHistoricalIntegrity
 		}
 		if _, err := packformat.DecodePortableVerificationContext(contextBytes); err != nil {

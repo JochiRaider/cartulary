@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 )
@@ -77,7 +79,7 @@ func consumerFixture(t *testing.T) (*consumerMemory, Consumer, *time.Time) {
 	}
 	now := time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)
 	for _, v := range versions {
-		m.provenance[v.Content.Manifest.Key] = provenanceFor(m.set.ID, v.Content.Manifest, successfulEnvelope{ManifestSHA256: v.Content.ManifestSHA256, PayloadSHA256: v.Content.PayloadSHA256, VerifiedAt: now})
+		m.provenance[v.Content.Manifest.Key] = provenanceFor(m.set.ID, v.Content.Manifest, builtinEnvelope(uuid.Nil, v.Content, now))
 	}
 	c := newPackConsumer(m, pagination.NewCodec([32]byte([]byte(strings.Repeat("x", 32)))), func() time.Time { return now })
 	return m, c, &now

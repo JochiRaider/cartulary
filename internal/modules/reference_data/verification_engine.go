@@ -15,7 +15,6 @@ import (
 // supplies the same instant and deadline to every member of a refresh cohort.
 type verificationAttempt struct {
 	Observer         OperationObserver
-	Staged           *StagingRef
 	Retained         *StorageRef
 	ContainerSHA256  string
 	Start            time.Time
@@ -96,7 +95,7 @@ func verifyCanonicalContainer(ctx context.Context, storage VerificationStorage, 
 	if lifetime, _ := ctx.Value(verificationLifetimeKey{}).(*VerificationLifetime); lifetime == nil {
 		return nil, errors.New("reference pack: verification lifetime required")
 	}
-	if storage == nil || index == nil || attempt.Identity == nil || attempt.Start.IsZero() || (attempt.Staged == nil) == (attempt.Retained == nil) {
+	if storage == nil || index == nil || attempt.Identity == nil || attempt.Start.IsZero() || attempt.Retained == nil {
 		return nil, errors.New("reference pack: incomplete verification attempt")
 	}
 	if !attempt.ClockTrusted {

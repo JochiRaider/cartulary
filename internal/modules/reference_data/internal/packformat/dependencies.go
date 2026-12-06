@@ -156,9 +156,9 @@ func DependencyChecks(candidate Manifest, resolve DependencyResolver) (map[strin
 		},
 		"conflicts": func(_ context.Context, emit FindingSink) error {
 			for i, conflict := range candidate.Conflicts {
-				bad := profiles[conflict.Key].Required || conflictMatches(conflict, candidate.Key, candidate.Version)
+				bad := profiles[conflict.Key].Required || ConflictMatches(conflict, candidate.Key, candidate.Version)
 				for _, edge := range candidate.Dependencies {
-					bad = bad || conflictMatches(conflict, edge.Key, edge.Version)
+					bad = bad || ConflictMatches(conflict, edge.Key, edge.Version)
 				}
 				if bad {
 					if err := emit(Finding{Path: "$.conflicts[" + strconv.Itoa(i) + "]"}); err != nil {
@@ -171,7 +171,9 @@ func DependencyChecks(candidate Manifest, resolve DependencyResolver) (map[strin
 	}, nil
 }
 
-func conflictMatches(conflict Conflict, key, version string) bool {
+// ConflictMatches is the one conflict rule: an unversioned conflict names
+// every version of its key.
+func ConflictMatches(conflict Conflict, key, version string) bool {
 	return conflict.Key == key && (conflict.Version == nil || *conflict.Version == version)
 }
 

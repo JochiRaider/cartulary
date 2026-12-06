@@ -1,15 +1,12 @@
 package packformat
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 	"golang.org/x/text/unicode/norm"
 )
@@ -18,22 +15,7 @@ const ContractID = "cartulary.reference_pack_contract.v3"
 
 // SafeManifestIdentity attributes a candidate without trusting its content or
 // materializing producer defaults. Every other field remains unverified.
-func SafeManifestIdentity(data []byte) (string, string) {
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil {
-		return "", ""
-	}
-	m, ok := value.(map[string]any)
-	if !ok {
-		return "", ""
-	}
-	key, ok := m["pack_key"].(string)
-	version, versionOK := m["pack_version"].(string)
-	if !ok || !versionOK || len(key) > 128 || !keyPattern.MatchString(key) || !versionPattern.MatchString(version) {
-		return "", ""
-	}
-	return key, version
-}
+func SafeManifestIdentity(data []byte) (string, string) { return envelope.SafeManifestIdentity(data) }
 
 type Profile struct {
 	Key          string            `json:"pack_key"`
@@ -54,11 +36,12 @@ type File = envelope.File
 type License = envelope.License
 type LicenseBinding = envelope.LicenseBinding
 
-// Compiled at init so an invalid manifest projection fails fast; the value
-// itself is not consulted.
-var _ = compileProjection("manifest.v2.schema.json")
-var hintShape = compileProjection("bundle_hint.v1.schema.json")
 var profiles = loadProfiles()
+
+// keyPattern, versionPattern and singleLine repeat rules that the format
+// library keeps private. Reference Data needs them for profile lookup, set
+// members, content fields and diagnostic safety; manifest admission itself
+// runs in the library.
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,7}$`)
 var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$`)
 
@@ -92,7 +75,7 @@ func ProfileForKey(key string) (Profile, bool) {
 // ManifestAuthority resolves policy from an admitted manifest, not the name of
 // an unregistered key. A content model alone cannot supply source meaning.
 func ManifestAuthority(m Manifest) (string, error) {
-	if err := ValidateManifestContract(m); err != nil {
+	if err := validateManifestContract(m); err != nil {
 		return "", err
 	}
 	if p, standard := profiles[m.Key]; standard {
@@ -107,6 +90,20 @@ func ManifestAuthority(m Manifest) (string, error) {
 		return "", fail("contract_incompatible")
 	}
 }
+
+// RequiredKeys returns the sorted keys of the Base profiles that every set
+// must contain, derived from the compiled profile catalog.
+func RequiredKeys() []string {
+	keys := []string{}
+	for key, p := range profiles {
+		if p.Required {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	return keys
+}
+
 func Profiles() []Profile {
 	result := make([]Profile, 0, len(profiles))
 	for _, p := range profiles {
@@ -115,35 +112,9 @@ func Profiles() []Profile {
 	slices.SortFunc(result, func(a, b Profile) int { return strings.Compare(a.Key, b.Key) })
 	return result
 }
-func strictDocument(data []byte, shape *shape, invalid, noncanonical string) (map[string]any, error) {
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil {
-		return nil, fail(invalid)
-	}
-	m, ok := object(value)
-	if !ok || !validPackNumbers(value) || !shape.matches(value) {
-		return nil, fail(invalid)
-	}
-	encoded, err := canonicaljson.Marshal(value)
-	if err != nil {
-		return nil, fail(invalid)
-	}
-	if !bytes.Equal(encoded, data) {
-		return nil, fail(noncanonical)
-	}
-	return m, nil
-}
-func admittedHintSize(size int) bool { return size > 0 && size <= 16384 }
-
 func DecodeHint(data []byte) (string, error) {
-	if !admittedHintSize(len(data)) {
-		return "", fail("bundle_hint_invalid")
-	}
-	m, err := strictDocument(data, hintShape, "bundle_hint_invalid", "bundle_hint_noncanonical")
-	if err != nil {
-		return "", err
-	}
-	return m["trust_repository_id"].(string), nil
+	repository, err := envelope.DecodeHint(data)
+	return repository, formatError(err)
 }
 func singleLine(value string, max int) bool {
 	if value == "" || !utf8.ValidString(value) || !norm.NFC.IsNormalString(value) || strings.TrimSpace(value) != value || utf8.RuneCountInString(value) > max {
@@ -161,7 +132,7 @@ func DecodeManifest(data []byte, operator bool) (Manifest, error) {
 	if err != nil {
 		return m, err
 	}
-	for _, check := range []func(Manifest) error{ValidateManifestContract, ValidateManifestLicense, ValidateRuntimeCompatibility, ValidateManifestDependencies, ValidateManifestConflicts} {
+	for _, check := range []func(Manifest) error{validateManifestContract, validateManifestLicense, ValidateRuntimeCompatibility, validateManifestDependencies, validateManifestConflicts} {
 		if err := check(m); err != nil {
 			return m, err
 		}
@@ -173,24 +144,18 @@ func DecodeManifest(data []byte, operator bool) (Manifest, error) {
 // Cross-phase checks are separate so the live verifier cannot let a later
 // compatibility, license or dependency failure hide an earlier content check.
 func DecodeManifestSchema(data []byte, operator bool) (Manifest, error) {
-	program, result := ManifestChecks(data, int64(len(data)), operator)
-	if err := runCheckRange(context.Background(), "manifest_encoding", "manifest_canonical", nil, program, false); err != nil {
-		return Manifest{}, err
-	}
-	return result(), nil
+	manifest, err := envelope.DecodeManifestSchema(data, operator)
+	return manifest, formatError(err)
 }
 
-func ValidateManifestContract(m Manifest) error {
+func validateManifestContract(m Manifest) error {
 	c := &semanticChecks{}
 	manifestCompatibility(m, false, c)
 	return c.finish("contract_incompatible")
 }
 
-func ValidateManifestLicense(m Manifest) error {
-	if !validLicense(m.License) {
-		return fail("content_semantic_invalid")
-	}
-	return nil
+func validateManifestLicense(m Manifest) error {
+	return formatError(envelope.ValidateManifestLicense(m))
 }
 
 func ValidateRuntimeCompatibility(m Manifest) error {
@@ -199,14 +164,14 @@ func ValidateRuntimeCompatibility(m Manifest) error {
 	return c.finish("contract_incompatible")
 }
 
-func ValidateManifestDependencies(m Manifest) error {
+func validateManifestDependencies(m Manifest) error {
 	if profiles[m.Key].Required && (len(m.Dependencies) != 0 || len(m.Conflicts) != 0) {
 		return fail("dependency_unsatisfied")
 	}
 	return nil
 }
 
-func ValidateManifestConflicts(m Manifest) error {
+func validateManifestConflicts(m Manifest) error {
 	for _, conflict := range m.Conflicts {
 		if target, ok := profiles[conflict.Key]; ok && target.Required {
 			return fail("pack_conflict")

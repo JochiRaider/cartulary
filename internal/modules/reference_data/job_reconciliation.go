@@ -15,10 +15,10 @@ type TerminalJobReader interface {
 	ReadTerminalDispositionTx(context.Context, pgx.Tx, uuid.UUID) (jobs.TerminalDisposition, bool, error)
 }
 
-// ReconcileTerminalJobs runs before readiness, including with the profile
+// reconcileTerminalJobs runs before readiness, including with the profile
 // unclaimed. It repairs only terminal lifecycle facts proved by Jobs; queued or
 // recoverable executions retain their exact frozen input and preparation.
-func ReconcileTerminalJobs(ctx context.Context, pool dbport.DB, reader TerminalJobReader, finalizer ActionFinalizer) error {
+func reconcileTerminalJobs(ctx context.Context, pool dbport.DB, reader TerminalJobReader, finalizer ActionFinalizer) error {
 	if pool == nil || reader == nil || finalizer == nil {
 		return errors.New("reference pack: incomplete terminal reconciliation dependencies")
 	}
@@ -59,7 +59,7 @@ func reconcileTerminalJob(ctx context.Context, pool dbport.DB, reader TerminalJo
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer rollbackTx(ctx, tx)
 	disposition, terminal, err := reader.ReadTerminalDispositionTx(ctx, tx, job)
 	if err != nil {
 		return err

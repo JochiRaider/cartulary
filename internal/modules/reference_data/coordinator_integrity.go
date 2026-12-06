@@ -49,11 +49,11 @@ func inspectRetainedVersion(ctx context.Context, db retainedContentQuery, storag
 		return errors.New("reference pack: unknown retained check")
 	}
 	var manifest []byte
-	var distribution string
+	var distribution packformat.DistributionKind
 	if err := db.QueryRow(ctx, `SELECT manifest_bytes,distribution_kind FROM reference_pack_versions JOIN reference_pack_candidates USING(pack_key,pack_version) WHERE pack_key=$1 AND pack_version=$2`, key, version).Scan(&manifest, &distribution); err != nil {
 		return err
 	}
-	decoded, err := packformat.DecodeManifest(manifest, distribution == "operator_imported")
+	decoded, err := distribution.DecodeManifest(manifest)
 	if err != nil {
 		return err
 	}

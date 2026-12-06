@@ -203,60 +203,6 @@ func compareIssues(a, b Issue) int {
 	return strings.Compare(a.ID, b.ID)
 }
 
-// runCheckRange is private to the format owner. Every check in the contiguous
-// registry range must be implemented. Boolean readers and diagnostic attempts
-// execute the same program; only diagnostic retention differs.
-func runCheckRange(ctx context.Context, first, last string, scratch DiagnosticScratch, program map[string]CheckFunc, diagnostics bool) error {
-	selected := []Check{}
-	active := false
-	for _, check := range checks {
-		if check.ID == first {
-			active = true
-		}
-		if active {
-			selected = append(selected, check)
-		}
-		if check.ID == last && active {
-			active = false
-			break
-		}
-	}
-	if active || len(selected) == 0 || selected[len(selected)-1].ID != last || len(selected) != len(program) {
-		return errors.New("reference pack: incomplete check range")
-	}
-	for _, check := range selected {
-		if program[check.ID] == nil {
-			return errors.New("reference pack: missing range check")
-		}
-	}
-	for _, check := range selected {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if diagnostics {
-			summary, err := CheckSummary(ctx, check.ID, scratch, program[check.ID])
-			if err != nil {
-				return err
-			}
-			if summary.Result == "failed" {
-				return &Failure{Code: check.Code, CheckID: check.ID, Summary: summary}
-			}
-		} else {
-			err := program[check.ID](ctx, func(Finding) error { return errShapeMismatch })
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if errors.Is(err, errShapeMismatch) {
-				return &Failure{Code: check.Code, CheckID: check.ID}
-			}
-			if err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 // DeferredChecks binds a complete contiguous owner range before execution while
 // constructing its dependent state only when the first rank is reached. A
 // missing callback is an implementation failure, never an applicability rule.

@@ -62,7 +62,7 @@ func TestRetainedArtifactsClosedAdmission_Unit(t *testing.T) {
 		{"set", encode(set), "members"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
-			if err := validate(tc.kind, tc.raw); err != nil {
+			if err := admitArtifact(tc.kind, tc.raw); err != nil {
 				t.Fatal("valid current artifact", err)
 			}
 			for _, mode := range []string{"unknown", "missing", "null", "type", "duplicate JSON", "trailing", "noncanonical", "schema"} {
@@ -92,14 +92,14 @@ func TestRetainedArtifactsClosedAdmission_Unit(t *testing.T) {
 					case "noncanonical":
 						raw = append(raw, '\n')
 					}
-					if !IsIncompatible(validate(tc.kind, raw)) {
+					if !IsIncompatible(admitArtifact(tc.kind, raw)) {
 						t.Fatal("malformed artifact admitted", mode)
 					}
 				})
 			}
 		})
 	}
-	if !IsIncompatible(validate("manifest:operator_imported", []byte(release.Packs[0].Members["manifest.json"]))) {
+	if !IsIncompatible(admitArtifact("manifest:operator_imported", []byte(release.Packs[0].Members["manifest.json"]))) {
 		t.Fatal("stored distribution kind ignored")
 	}
 	for _, mode := range []string{"order", "duplicate", "required registry", "identity", "nested unknown", "nested missing", "nested null"} {
@@ -125,11 +125,25 @@ func TestRetainedArtifactsClosedAdmission_Unit(t *testing.T) {
 			case "nested null":
 				members[0].(map[string]any)["pack_version"] = nil
 			}
-			if !IsIncompatible(validate("set", encode(obj))) {
+			if !IsIncompatible(admitArtifact("set", encode(obj))) {
 				t.Fatal("malformed set admitted", mode)
 			}
 		})
 	}
+}
+
+// admitArtifact is the strict admission rule for one retained artifact kind.
+// Production admits sets in validateLocalSets, which decodes each set once
+// together with its bound identity and provenance; the oracle here is the
+// same strict set decoder.
+func admitArtifact(kind string, b []byte) error {
+	if kind != "set" {
+		return validate(kind, b)
+	}
+	if _, err := packformat.DecodeSet(b); err != nil {
+		return incompatible{}
+	}
+	return nil
 }
 
 func currentBaseMembers(t testing.TB) []packformat.SetMember {

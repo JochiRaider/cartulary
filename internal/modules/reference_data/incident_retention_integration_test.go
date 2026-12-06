@@ -207,11 +207,11 @@ func TestIncidentReferencesRetainLocalVersionsAndUnavailableHistory_Integration(
 	}
 	requiredOperation := uuid.New()
 	_, err = port.PrepareImport(ctx, IncidentReferenceImportRequest{References: partial, ContentManifest: &requiredBytes, IncidentID: partialIncident, OperationID: requiredOperation, ActorID: actor, At: at})
-	if invariant, ok := IncidentBundleReferenceInvariant(err); !ok || invariant != IncidentBundleReferenceDegradationInvariant {
+	if invariant, ok := IncidentBundleReferenceInvariant(err); !ok || invariant != incidentBundleReferenceDegradationInvariant {
 		t.Fatal("required absent member became optional", err)
 	}
 	var admitted bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reference_pack_operations WHERE operation_id=$1)`, uuid.NewSHA1(requiredOperation, []byte("reference_pack:incident_retention"))).Scan(&admitted); err != nil || admitted {
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reference_pack_operations WHERE operation_id=$1)`, FrozenIncidentRetentionOperationID(requiredOperation)).Scan(&admitted); err != nil || admitted {
 		t.Fatal("rejected required import mutated owner state", err)
 	}
 	p, err := port.PrepareImport(ctx, IncidentReferenceImportRequest{References: partial, IncidentID: partialIncident, OperationID: uuid.New(), ActorID: actor, At: at})
@@ -268,7 +268,7 @@ func TestIncidentReferencesRetainLocalVersionsAndUnavailableHistory_Integration(
 		t.Fatal(err)
 	}
 	_, err = port.PrepareImport(ctx, IncidentReferenceImportRequest{References: collision, IncidentID: uuid.New(), OperationID: uuid.New(), ActorID: actor, At: at})
-	if invariant, ok := IncidentBundleReferenceInvariant(err); !ok || invariant != IncidentBundleReferenceIdentityInvariant {
+	if invariant, ok := IncidentBundleReferenceInvariant(err); !ok || invariant != incidentBundleReferenceIdentityInvariant {
 		t.Fatal("collision became absence", err)
 	}
 	staleIncident := createIncident()

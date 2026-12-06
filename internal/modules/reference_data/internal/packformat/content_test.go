@@ -214,11 +214,11 @@ func TestContentRejectsMalformedStreamsAndSemanticAmbiguity_Unit(t *testing.T) {
 
 func TestWindowsSIDIdentityBoundaries_Unit(t *testing.T) {
 	sid := "S-1-281474976710655" + strings.Repeat("-4294967295", 15)
-	if len(sid) != 184 || !ValidSID(sid) {
+	if len(sid) != 184 || !validSID(sid) {
 		t.Fatal("SID maximum not admitted")
 	}
 	for _, bad := range []string{sid + "-1", "S-1-5", "S-1-05-1", "S-1-5-4294967296", "S-1-281474976710656-1"} {
-		if ValidSID(bad) {
+		if validSID(bad) {
 			t.Fatal("invalid SID admitted")
 		}
 	}

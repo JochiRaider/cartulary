@@ -3,14 +3,12 @@ package testsupport
 import (
 	"archive/zip"
 	"bytes"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 )
 
 type PortablePackFixture struct {
@@ -151,38 +150,40 @@ func portableFixture(t testing.TB, now time.Time, inputVector, referenceVector [
 		reference.ManifestSHA256 = digest(files["manifest.json"])
 	}
 	keys := map[string]any{}
-	privateKeys := map[string]ed25519.PrivateKey{}
+	tufKeys := []referencepackfixture.TUFKey{}
 	ids := []string{}
-	online := ""
 	for ordinal := 0; ordinal < 3; ordinal++ {
-		seed := sha256.Sum256([]byte("cartulary portable integration test key only " + strconv.Itoa(ordinal)))
-		private := ed25519.NewKeyFromSeed(seed[:])
-		public := map[string]any{"keytype": "ed25519", "scheme": "ed25519", "keyval": map[string]any{"public": hex.EncodeToString(private.Public().(ed25519.PublicKey))}}
-		id := digest(canonical(public))
-		ids = append(ids, id)
-		keys[id] = public
-		privateKeys[id] = private
-		if ordinal == 0 {
-			online = id
+		key, err := referencepackfixture.LabelledTUFKey("cartulary portable integration test key only ", ordinal)
+		if err != nil {
+			t.Fatal(err)
 		}
+		tufKeys = append(tufKeys, key)
+		ids = append(ids, key.ID)
+		keys[key.ID] = key.Public
 	}
+	online := tufKeys[0]
+	slices.SortFunc(tufKeys, func(a, b referencepackfixture.TUFKey) int { return strings.Compare(a.ID, b.ID) })
 	slices.Sort(ids)
+	// Online roles carry the first key's signature. Root carries all three,
+	// except that a rotated root keeps only the first rootSignatures by key ID.
 	sign := func(signed map[string]any) []byte {
-		signatures := []any{}
-		for _, id := range ids {
-			if signed["_type"] != "root" && id != online {
-				continue
+		t.Helper()
+		signers := []referencepackfixture.TUFKey{online}
+		if signed["_type"] == "root" {
+			signers = tufKeys
+			if signed["version"] == 2 && rootSignatures > 0 {
+				signers = tufKeys[:min(rootSignatures, len(tufKeys))]
 			}
-			if signed["_type"] == "root" && signed["version"] == 2 && rootSignatures > 0 && len(signatures) == rootSignatures {
-				break
-			}
-			signatures = append(signatures, map[string]any{"keyid": id, "sig": hex.EncodeToString(ed25519.Sign(privateKeys[id], canonical(signed)))})
 		}
-		return canonical(map[string]any{"signed": signed, "signatures": signatures})
+		data, err := referencepackfixture.SignTUF(signed, signers...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
 	}
 	roles := map[string]any{"root": map[string]any{"keyids": ids, "threshold": 2}}
 	for _, role := range []string{"targets", "snapshot", "timestamp"} {
-		roles[role] = map[string]any{"keyids": []string{online}, "threshold": 1}
+		roles[role] = map[string]any{"keyids": []string{online.ID}, "threshold": 1}
 	}
 	root := sign(map[string]any{"_type": "root", "spec_version": "1.0.35", "version": 1, "expires": now.Add(365 * 24 * time.Hour).UTC().Format(time.RFC3339), "consistent_snapshot": false, "keys": keys, "roles": roles, "cartulary": map[string]any{"schema_id": "cartulary.reference_pack_tuf_root_binding.v1", "trust_repository_id": "fixture.repo"}})
 	if rootSignatures > 0 {

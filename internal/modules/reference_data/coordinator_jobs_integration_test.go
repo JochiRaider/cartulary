@@ -15,7 +15,6 @@ import (
 	extensiondeadline "github.com/JochiRaider/cartulary/internal/modules/extensions/deadline"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs/jobcontract"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/extensionstore"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
@@ -131,7 +130,7 @@ func TestCanonicalCoordinatorLeasedJobsAndTerminalReplay_Integration(t *testing.
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
-	params := ActionParams{ActorUserID: actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: action, Now: *clock}
+	params := ActionParams{ActorUserID: actor, PackKey: "type_registry.host", PackVersion: "signed-fixture.1", Request: action}
 	disabled, err := c.Disable(ctx, params)
 	if err != nil || disabled.Version.Condition != "disabled" || disabled.Version.Health != "verified_available" {
 		t.Fatal("disable did not preserve verification health", disabled, err)
@@ -227,7 +226,7 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 		if err := pool.QueryRow(ctx, `SELECT pack_set_id=$1 AND revision=$2 FROM reference_pack_current_set WHERE singleton`, current.ID, revision).Scan(&unchanged); err != nil || !unchanged {
 			t.Fatal("retaining historical set changed activation", err)
 		}
-		integrity, err := newIntegrityService(c.pool, c.storage, c.now, IntegrityOptions{Finalizer: c.actionFinalizer, Limits: c.limits})
+		integrity, err := newIntegrityService(c.pool, c.storage, c.now, IntegrityOptions{Finalizer: c.finalizer, Limits: c.limits})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -383,7 +382,7 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := CollectUnreferencedObjects(ctx, pool, storage); err != nil {
+	if err := collectUnreferencedObjects(ctx, pool, storage); err != nil {
 		t.Fatal("pending reimport collection", err)
 	}
 	execution, claimed, err = manager.Claim(ctx, uuid.MustParse(reimport.Job.JobID))
@@ -397,7 +396,7 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 	if err != nil || version.Removed || version.MissingReason != nil || version.Condition != "disabled" {
 		t.Fatal("exact reimport changed identity or disablement", version, err)
 	}
-	if err := CollectUnreferencedObjects(ctx, pool, storage); err != nil {
+	if err := collectUnreferencedObjects(ctx, pool, storage); err != nil {
 		t.Fatal("post-reimport collection", err)
 	}
 	if err := checkRetainedVersion(ctx, pool, storage, "type_registry.host", "signed-fixture.1"); err != nil {
@@ -521,14 +520,11 @@ func newCanonicalCoordinatorFixture(t *testing.T, name string) canonicalCoordina
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := packformat.AdmitBootstrap([]byte(vector.Bootstrap))
-	if err != nil {
+	bootstrap := testTrustBootstrap(t, vector.Repository, []byte(vector.Bootstrap))
+	if err := ReconcileTrustBootstrap(ctx, pool, bootstrap, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReconcileTrustBootstrap(ctx, pool, TrustBootstrap{repositories: map[string]packformat.TrustSnapshot{vector.Repository: root}}, time.Now().UTC()); err != nil {
-		t.Fatal(err)
-	}
-	if err := ReconcileTrustBootstrap(ctx, pool, TrustBootstrap{repositories: map[string]packformat.TrustSnapshot{vector.Repository: root}}, time.Now().UTC()); err != nil {
+	if err := ReconcileTrustBootstrap(ctx, pool, bootstrap, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	var rootAudits, rootOperations int
@@ -551,7 +547,7 @@ func newCanonicalCoordinatorFixture(t *testing.T, name string) canonicalCoordina
 		if kind == "import" {
 			identitySchema = jobs.AttributedRouteIdentitySchema
 		}
-		code := map[string]string{"import": ResultReferencePackImported, "reverify": ResultReferencePackReverified, "refresh": ResultReferencePacksRefreshed}[kind]
+		code := map[string]string{"import": resultReferencePackImported, "reverify": resultReferencePackReverified, "refresh": resultReferencePacksRefreshed}[kind]
 		minimum, maximum := 1, 1
 		if kind == "refresh" {
 			minimum, maximum = 0, 1024
@@ -578,7 +574,12 @@ func newCanonicalCoordinatorFixture(t *testing.T, name string) canonicalCoordina
 		t.Fatal(err)
 	}
 	now := vector.At
-	c, err := NewCoordinator(CoordinatorOptions{Lifetime: testVerificationLifetime(t), RegistryUsage: lifecycleFixtureUsage{}, Postgres: pool, Storage: storage, Configuration: Configuration{ClockTrusted: true}, Limits: DefaultLimits(), JobAdmission: transactions, JobExecutionGuard: transactions, JobOperations: manager, JobFinalizer: coordinatorTestFinalizer{owner: finalizer}, Now: func() time.Time { return now }})
+	jobFinalizer := coordinatorTestFinalizer{owner: finalizer}
+	runtime, err := NewRuntime(RuntimeOptions{Lifetime: testVerificationLifetime(t), Postgres: pool, Storage: storage, Finalizer: jobFinalizer, ClockTrusted: true, Limits: DefaultLimits(), Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := runtime.Administration(AdministrationJobs{RegistryUsage: lifecycleFixtureUsage{}, Admission: transactions, ExecutionGuard: transactions, Operations: manager, Finalizer: jobFinalizer})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -151,7 +151,7 @@ func publishPortableRejectionsTx(ctx context.Context, tx pgx.Tx, p *PreparedRefe
 			return err
 		}
 		if changed.RowsAffected() > 0 {
-			if _, err := tx.Exec(ctx, `UPDATE reference_pack_key_state SET revision=revision+1 WHERE pack_key=$1`, v.reference.Key); err != nil {
+			if err := bumpKeyRevisionTx(ctx, tx, v.reference.Key); err != nil {
 				return err
 			}
 		}

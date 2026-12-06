@@ -2,6 +2,7 @@ package packstate
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -32,6 +33,19 @@ func TestDependencyFallbackPrunesToFixedPointAndRejectsCycles_Unit(t *testing.T)
 		v.Builtin = true
 		base = append(base, v)
 	}
+	t.Run("clone shares no memory with its source", func(t *testing.T) {
+		var original, pristine Version
+		fillValue(reflect.ValueOf(&original).Elem(), "a")
+		fillValue(reflect.ValueOf(&pristine).Elem(), "a")
+		clone := cloneVersion(original)
+		if !reflect.DeepEqual(clone, original) {
+			t.Fatal("clone changed a value")
+		}
+		fillValue(reflect.ValueOf(&clone).Elem(), "b")
+		if !reflect.DeepEqual(original, pristine) {
+			t.Fatal("clone shares memory with its source")
+		}
+	})
 	t.Run("effective set owns immutable input copies", func(t *testing.T) {
 		selected := fixtureVersion("enrichment.tor")
 		selected.Manifest.Extensions = map[string]any{"example.org.fixture": []any{"original"}}
@@ -90,5 +104,62 @@ func TestDependencyFallbackPrunesToFixedPointAndRejectsCycles_Unit(t *testing.T)
 	a.Manifest.Conflicts = []packformat.Conflict{{Key: "type_registry.host"}}
 	if _, _, err := ResolveEffectiveSet([]Version{a}, base); err == nil {
 		t.Fatal("optional conflict against mandatory registry admitted")
+	}
+}
+
+// fillValue sets every exported leaf from seed. It writes through existing
+// pointers, slice elements and map entries, so memory that a clone shares
+// with its source changes the source too.
+func fillValue(v reflect.Value, seed string) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			v.Set(reflect.New(v.Type().Elem()))
+		}
+		fillValue(v.Elem(), seed)
+	case reflect.Slice:
+		if v.IsNil() {
+			v.Set(reflect.MakeSlice(v.Type(), 2, 2))
+		}
+		for i := range v.Len() {
+			fillValue(v.Index(i), seed)
+		}
+	case reflect.Map:
+		if v.IsNil() {
+			v.Set(reflect.MakeMap(v.Type()))
+			for _, key := range []string{"list", "object"} {
+				entry := reflect.New(v.Type().Elem()).Elem()
+				if key == "list" {
+					entry.Set(reflect.ValueOf([]any{seed}))
+				} else {
+					entry.Set(reflect.ValueOf(map[string]any{"leaf": seed}))
+				}
+				v.SetMapIndex(reflect.ValueOf(key), entry)
+			}
+		}
+		for entries := v.MapRange(); entries.Next(); {
+			switch inner := entries.Value().Elem(); inner.Kind() {
+			case reflect.Slice:
+				for i := range inner.Len() {
+					inner.Index(i).Set(reflect.ValueOf(seed))
+				}
+			case reflect.Map:
+				for _, key := range inner.MapKeys() {
+					inner.SetMapIndex(key, reflect.ValueOf(seed))
+				}
+			}
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if v.Field(i).CanSet() {
+				fillValue(v.Field(i), seed)
+			}
+		}
+	case reflect.String:
+		v.SetString(seed)
+	case reflect.Int, reflect.Int64:
+		v.SetInt(int64(seed[0]))
+	case reflect.Bool:
+		v.SetBool(seed == "b")
 	}
 }

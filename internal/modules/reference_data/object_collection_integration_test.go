@@ -20,7 +20,7 @@ func testRemovedObjectCollection(t *testing.T, c *Coordinator, storage *coordina
 	}
 	// The backup guard must stop retirement itself, not just the final unlink.
 	deadline, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
-	err = CollectUnreferencedObjects(deadline, c.pool, storage)
+	err = collectUnreferencedObjects(deadline, c.pool, storage)
 	cancel()
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal("collection bypassed backup retention", err)
@@ -35,7 +35,7 @@ func testRemovedObjectCollection(t *testing.T, c *Coordinator, storage *coordina
 	if err := backup.Close(); err != nil {
 		t.Fatal("retention close not idempotent", err)
 	}
-	if err := CollectUnreferencedObjects(ctx, c.pool, storage); err != nil {
+	if err := collectUnreferencedObjects(ctx, c.pool, storage); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.pool.QueryRow(ctx, `SELECT count(*) FROM reference_pack_object_refs WHERE owner_kind='version' AND owner_id=$1`, versionObjectID(key, version)).Scan(&after); err != nil || after != 0 {
@@ -75,7 +75,7 @@ func testRemovedObjectCollection(t *testing.T, c *Coordinator, storage *coordina
 	if err := c.pool.QueryRow(ctx, `SELECT current_index_id::text FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2`, key, version).Scan(&index); err != nil || index != nil {
 		t.Fatal("restore recreated removed index", index, err)
 	}
-	if err := CollectUnreferencedObjects(ctx, c.pool, storage); err != nil {
+	if err := collectUnreferencedObjects(ctx, c.pool, storage); err != nil {
 		t.Fatal("repeat collection", err)
 	}
 }

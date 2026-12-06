@@ -100,7 +100,7 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 		if !keep {
 			var cleanup error
 			for _, input := range inputs {
-				cleanup = errors.Join(cleanup, r.storage.RemovePublished(input.object.Reference), input.object.releasePublication())
+				cleanup = errors.Join(cleanup, r.verifier.storage.RemovePublished(input.object.Reference), input.object.releasePublication())
 			}
 			if cleanup != nil {
 				resultErr = verificationCleanupError(resultErr, cleanup)
@@ -111,18 +111,18 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 	if len(inputs) == 0 || request.Execution.JobID() != p.operation {
 		return nil, errors.New("reference pack: portable verification requires its parent execution")
 	}
-	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := r.verifier.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx)
+	defer rollbackTx(ctx, tx)
 	if err := lockByteRetentionTx(ctx, tx, false); err != nil {
 		return nil, err
 	}
 	if err := r.executions.ValidateExecutionTx(ctx, tx, request.Execution); err != nil {
 		return nil, err
 	}
-	cohort = &portableVerificationCohort{operation: uuid.NewSHA1(p.operation, []byte("reference_pack:incident_retention")), inputs: inputs, order: portableVerificationOrder(p.versions, inputs)}
+	cohort = &portableVerificationCohort{operation: incidentRetentionOperationID(p.operation), inputs: inputs, order: portableVerificationOrder(p.versions, inputs)}
 	var exists bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reference_pack_operations WHERE operation_id=$1)`, cohort.operation).Scan(&exists); err != nil {
 		return nil, err
@@ -173,8 +173,8 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 		if err != nil {
 			return nil, err
 		}
-		var revision int64
-		if err := tx.QueryRow(ctx, `SELECT revision FROM reference_pack_key_state WHERE pack_key=$1 FOR UPDATE`, key).Scan(&revision); err != nil {
+		revision, err := lockKeyRevisionTx(ctx, tx, key)
+		if err != nil {
 			return nil, err
 		}
 		revisions[key] = revision
@@ -203,7 +203,7 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 	if pending {
 		return nil, &OperationRejection{Reason: "verification_pending"}
 	}
-	cohort.context = packformat.PortableVerificationContext{SchemaID: "cartulary.reference_pack_portable_verification_context.v1", ClockTrusted: r.verifier.configuration.ClockTrusted, TimeoutSeconds: r.verifier.limits.ReferencePacks.MaxVerificationSeconds}
+	cohort.context = packformat.PortableVerificationContext{SchemaID: "cartulary.reference_pack_portable_verification_context.v1", ClockTrusted: r.verifier.clockTrusted, TimeoutSeconds: r.verifier.limits.ReferencePacks.MaxVerificationSeconds}
 	if err := tx.QueryRow(ctx, `SELECT configuration_sha256 FROM reference_pack_current_set WHERE singleton FOR UPDATE`).Scan(&cohort.context.ConfigurationSHA256); err != nil {
 		return nil, err
 	}
@@ -243,7 +243,7 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 	for ordinal, index := range cohort.order {
 		input := inputs[index]
 		ordinals[index] = int64(ordinal + 1)
-		if err := insertCandidateTx(ctx, tx, input.identity.Key, input.identity.Version, "operator_imported", &p.actor, p.at); err != nil {
+		if err := insertCandidateTx(ctx, tx, input.identity.Key, input.identity.Version, packformat.OperatorImported, &p.actor, p.at); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_members(operation_id,ordinal,pack_key,pack_version,envelope_id) SELECT $1,$2,pack_key,pack_version,current_envelope_id FROM reference_pack_candidates WHERE pack_key=$3 AND pack_version=$4`, cohort.operation, ordinal+1, input.identity.Key, input.identity.Version); err != nil {
@@ -287,11 +287,11 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 // Resume consults no current availability, source reader, or newly admitted
 // versions. Frozen bytes and source selections survive a new Jobs lease.
 func (r *incidentReferences) loadPortablePreparation(ctx context.Context, request IncidentReferenceImportRequest, p *PreparedReferenceImport) (*portableVerificationCohort, bool, error) {
-	operation := uuid.NewSHA1(p.operation, []byte("reference_pack:incident_retention"))
+	operation := incidentRetentionOperationID(p.operation)
 	var input, references, contextBytes []byte
 	var actor, job uuid.UUID
 	var terminal *time.Time
-	err := r.pool.QueryRow(ctx, `SELECT o.frozen_input,o.actor_user_id,o.job_id,o.terminal_at,p.canonical_references,p.canonical_context FROM reference_pack_operations o JOIN reference_pack_portable_preparations p USING(operation_id) WHERE operation_id=$1`, operation).Scan(&input, &actor, &job, &terminal, &references, &contextBytes)
+	err := r.verifier.pool.QueryRow(ctx, `SELECT o.frozen_input,o.actor_user_id,o.job_id,o.terminal_at,p.canonical_references,p.canonical_context FROM reference_pack_operations o JOIN reference_pack_portable_preparations p USING(operation_id) WHERE operation_id=$1`, operation).Scan(&input, &actor, &job, &terminal, &references, &contextBytes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -305,11 +305,11 @@ func (r *incidentReferences) loadPortablePreparation(ctx context.Context, reques
 	if err != nil {
 		return nil, true, err
 	}
-	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := r.verifier.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return nil, true, err
 	}
-	defer tx.Rollback(ctx)
+	defer rollbackTx(ctx, tx)
 	if err := r.executions.ValidateExecutionTx(ctx, tx, request.Execution); err != nil {
 		return nil, true, err
 	}

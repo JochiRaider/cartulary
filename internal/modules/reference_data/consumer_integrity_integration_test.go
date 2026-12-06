@@ -58,10 +58,7 @@ func TestConsumerLossPublishesInvalidationAndAbortsSourceTransaction_Integration
 	if err != nil {
 		t.Fatal(err)
 	}
-	assignments, err := reference_data.NewRegistryAssignments(harness.Pool, storage, codec, time.Now, consumerIntegrityOptions(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	assignments := registryAssignments(t, harness.Pool, storage, codec, time.Now)
 	base := consumer.ResolveCurrentPackSet(ctx)
 	if base.Error != nil {
 		t.Fatal(base.Error)
@@ -257,10 +254,7 @@ func TestRequiredBaseLossClearsSelectionAndBlocksReadiness_Integration(t *testin
 		t.Fatal("startup validation accepted missing current selection")
 	}
 	requireReasonError(t, postAction(t, harness, admin, "/api/v1/reference-packs/refresh", "blocked-base-loss", ""), http.StatusConflict, "reference_pack_operation_rejected", "required_registry_gap")
-	assignments, err := reference_data.NewRegistryAssignments(harness.Pool, storage, codec, time.Now, consumerIntegrityOptions(t))
-	if err != nil {
-		t.Fatal(err)
-	}
+	assignments := registryAssignments(t, harness.Pool, storage, codec, time.Now)
 	tx, err := harness.Pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)

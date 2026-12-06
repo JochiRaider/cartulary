@@ -9,6 +9,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
+// CollectionTimeout bounds one collection pass, at startup and on each
+// periodic tick.
+const CollectionTimeout = 30 * time.Second
+
+// collectionInterval is the periodic collection cadence once serving starts.
+const collectionInterval = time.Minute
+
 // ObjectCollector retries abandoned scratch, tombstones and unreferenced objects once a
 // minute. Collection is maintenance, not part of an administrative mutation's
 // outcome. Failure retains bytes and cannot reverse an acknowledged removal.
@@ -40,7 +47,7 @@ func (c *ObjectCollector) Sweep(ctx context.Context) (resultErr error) {
 	if err := ctx.Err(); err != nil {
 		return errors.Join(scratchErr, err)
 	}
-	return errors.Join(scratchErr, CollectUnreferencedObjects(ctx, c.db, c.storage))
+	return errors.Join(scratchErr, collectUnreferencedObjects(ctx, c.db, c.storage))
 }
 
 // Prepare installs retries without starting the cadence before serving.
@@ -69,7 +76,7 @@ func (c *ObjectCollector) Prepare(ctx context.Context, serving <-chan struct{}) 
 		if run.Err() != nil {
 			return
 		}
-		ticks, stop := c.ticker(time.Minute)
+		ticks, stop := c.ticker(collectionInterval)
 		defer stop()
 		for {
 			select {
@@ -79,7 +86,7 @@ func (c *ObjectCollector) Prepare(ctx context.Context, serving <-chan struct{}) 
 				if run.Err() != nil {
 					return
 				}
-				attempt, cancel := context.WithTimeout(run, 30*time.Second)
+				attempt, cancel := context.WithTimeout(run, CollectionTimeout)
 				_ = c.Sweep(attempt)
 				cancel()
 			}

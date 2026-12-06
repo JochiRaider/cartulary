@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -15,10 +14,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-func DecodeImportMetadata(envelope httpapi.UploadEnvelope) (ImportMetadataRequest, *httpapi.APIError) {
+// decodeImportMetadata validates the import metadata part and returns its
+// client transaction ID. activation_policy admits only staged_only, which is
+// also its default; the policy never reaches admission, whose request identity
+// covers the exact uploaded bytes (see request_identity.go).
+func decodeImportMetadata(envelope httpapi.UploadEnvelope) (string, *httpapi.APIError) {
 	if len(envelope.MetadataRaw) != 0 {
 		if _, err := canonicaljson.DecodeStrict(envelope.MetadataRaw); err != nil {
-			return ImportMetadataRequest{}, invalidReferencePackRequest("metadata", "malformed_metadata_json")
+			return "", invalidReferencePackRequest("metadata", "malformed_metadata_json")
 		}
 	}
 	allowed := map[string]struct{}{
@@ -27,39 +30,26 @@ func DecodeImportMetadata(envelope httpapi.UploadEnvelope) (ImportMetadataReques
 	}
 	for key := range envelope.Metadata {
 		if _, ok := allowed[key]; !ok {
-			return ImportMetadataRequest{}, invalidReferencePackRequest(key, "unknown_field")
+			return "", invalidReferencePackRequest(key, "unknown_field")
 		}
 	}
 	clientTxnID, apiErr := requiredStringField(envelope.Metadata, "client_txn_id")
 	if apiErr != nil {
-		return ImportMetadataRequest{}, apiErr
+		return "", apiErr
 	}
-	activationPolicy := "staged_only"
 	if value, ok := envelope.Metadata["activation_policy"]; ok {
 		if bytesEqualJSONNull(value) {
-			return ImportMetadataRequest{}, invalidReferencePackRequest("activation_policy", "field_not_nullable")
+			return "", invalidReferencePackRequest("activation_policy", "field_not_nullable")
 		}
 		var parsed string
 		if err := json.Unmarshal(value, &parsed); err != nil {
-			return ImportMetadataRequest{}, invalidReferencePackRequest("activation_policy", "invalid_activation_policy")
+			return "", invalidReferencePackRequest("activation_policy", "invalid_activation_policy")
 		}
 		if parsed != "staged_only" {
-			return ImportMetadataRequest{}, invalidReferencePackRequest("activation_policy", "auto_activation_not_supported")
+			return "", invalidReferencePackRequest("activation_policy", "auto_activation_not_supported")
 		}
-		activationPolicy = parsed
 	}
-	normalized, err := json.Marshal(map[string]any{
-		"activation_policy": activationPolicy,
-		"file_sha256":       envelope.FileSHA256Hex,
-	})
-	if err != nil {
-		return ImportMetadataRequest{}, internalAPIError(err)
-	}
-	return ImportMetadataRequest{
-		ClientTxnID:      clientTxnID,
-		ActivationPolicy: activationPolicy,
-		Normalized:       normalized,
-	}, nil
+	return clientTxnID, nil
 }
 
 func decodeActionRequest(reader io.Reader, requireReason bool) (ActionRequest, *httpapi.APIError) {
@@ -106,20 +96,23 @@ func decodeActionRequest(reader io.Reader, requireReason bool) (ActionRequest, *
 	if requireReason && reason == nil {
 		return ActionRequest{}, invalidReferencePackRequest("reason", "invalid_reason")
 	}
-	normalized, err := json.Marshal(map[string]any{
-		"client_txn_id": clientTxnID,
-		"reason":        optionalString(reason),
-	})
-	if err != nil {
-		return ActionRequest{}, internalAPIError(err)
-	}
-	return ActionRequest{ClientTxnID: clientTxnID, Reason: reason, Normalized: normalized}, nil
+	return ActionRequest{ClientTxnID: clientTxnID, Reason: reason}, nil
 }
 
-func DecodeRefreshRequest(reader io.Reader) (RefreshRequest, *httpapi.APIError) {
+// refreshRequest is the decoded refresh body. PackKeys is the selector as sent;
+// admission owns its normalization and its empty and key-syntax rejections.
+type refreshRequest struct {
+	ClientTxnID      string
+	PackKeysProvided bool
+	PackKeys         []string
+}
+
+// decodeRefreshRequest checks the closed body shape and the selector's wire
+// type: when present, pack_keys is a non-null array of strings.
+func decodeRefreshRequest(reader io.Reader) (refreshRequest, *httpapi.APIError) {
 	raw, apiErr := decodeJSONObject(reader)
 	if apiErr != nil {
-		return RefreshRequest{}, apiErr
+		return refreshRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
@@ -127,64 +120,54 @@ func DecodeRefreshRequest(reader io.Reader) (RefreshRequest, *httpapi.APIError) 
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return RefreshRequest{}, invalidReferencePackRequest(key, "unknown_field")
+			return refreshRequest{}, invalidReferencePackRequest(key, "unknown_field")
 		}
 	}
 	clientTxnID, apiErr := requiredStringField(raw, "client_txn_id")
 	if apiErr != nil {
-		return RefreshRequest{}, apiErr
+		return refreshRequest{}, apiErr
 	}
-	request := RefreshRequest{ClientTxnID: clientTxnID}
+	request := refreshRequest{ClientTxnID: clientTxnID}
 	if value, ok := raw["pack_keys"]; ok {
 		request.PackKeysProvided = true
 		if bytesEqualJSONNull(value) {
-			return RefreshRequest{}, invalidReferencePackRequest("pack_keys", "field_not_nullable")
+			return refreshRequest{}, invalidReferencePackRequest("pack_keys", "field_not_nullable")
 		}
-		var values []any
-		if err := json.Unmarshal(value, &values); err != nil {
-			return RefreshRequest{}, invalidReferencePackRequest("pack_keys", "invalid_pack_keys")
+		// Decode members as JSON values: a typed []string would read a null
+		// member as an empty string instead of rejecting its wire type.
+		var members []any
+		if err := json.Unmarshal(value, &members); err != nil {
+			return refreshRequest{}, invalidReferencePackRequest("pack_keys", "invalid_pack_keys")
 		}
-		if len(values) == 0 {
-			return RefreshRequest{}, invalidReferencePackRequest("pack_keys", "empty_pack_keys")
-		}
-		seen := map[string]struct{}{}
-		for _, value := range values {
-			packKey, ok := value.(string)
-			if !ok || strings.TrimSpace(packKey) == "" {
-				return RefreshRequest{}, invalidReferencePackRequest("pack_keys", "invalid_pack_keys")
+		request.PackKeys = make([]string, 0, len(members))
+		for _, member := range members {
+			packKey, ok := member.(string)
+			if !ok {
+				return refreshRequest{}, invalidReferencePackRequest("pack_keys", "invalid_pack_keys")
 			}
-			seen[packKey] = struct{}{}
-		}
-		request.PackKeys = make([]string, 0, len(seen))
-		for packKey := range seen {
 			request.PackKeys = append(request.PackKeys, packKey)
 		}
-		sort.Strings(request.PackKeys)
 	}
 	return request, nil
 }
 
 func decodeJSONObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	data, err := io.ReadAll(io.LimitReader(reader, MaxAdministrativeRequestBytes+1))
+	data, err := io.ReadAll(io.LimitReader(reader, maxAdministrativeRequestBytes+1))
 	if err != nil {
 		return nil, invalidReferencePackRequest("request", "request_not_object")
 	}
-	if len(data) > MaxAdministrativeRequestBytes {
+	if len(data) > maxAdministrativeRequestBytes {
 		return nil, invalidReferencePackRequest("request", "request_too_large")
 	}
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil {
+	if _, err := canonicaljson.DecodeStrict(data); err != nil {
 		return nil, invalidReferencePackRequest("request", "request_not_object")
 	}
-	if _, ok := value.(map[string]any); !ok {
-		return nil, invalidReferencePackRequest("request", "request_not_object")
-	}
+	// DecodeStrict proved one well-formed JSON value. Only an object
+	// unmarshals into a non-nil member map: null leaves it nil, and arrays
+	// and scalars fail.
 	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, &httpapi.APIError{Status: http.StatusBadRequest, Code: "invalid_reference_pack_request", Details: map[string]any{"reason_code": "request_not_object"}}
-	}
-	if raw == nil {
-		return nil, &httpapi.APIError{Status: http.StatusBadRequest, Code: "invalid_reference_pack_request", Details: map[string]any{"reason_code": "request_not_object"}}
+	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
+		return nil, invalidReferencePackRequest("request", "request_not_object")
 	}
 	return raw, nil
 }
@@ -292,11 +275,11 @@ func coordinatorAPIError(err error) *httpapi.APIError {
 	if errors.As(err, &rejected) {
 		return &httpapi.APIError{Status: http.StatusConflict, Code: "reference_pack_operation_rejected", Details: map[string]any{"reason_code": rejected.Reason}}
 	}
-	var request *RequestRejection
+	var request *requestRejection
 	if errors.As(err, &request) {
 		return invalidReferencePackRequest(request.Field, request.Reason)
 	}
-	var activation *ActivationRejection
+	var activation *activationRejection
 	if errors.As(err, &activation) {
 		return referencePackActivationRejected(activation.Reason)
 	}

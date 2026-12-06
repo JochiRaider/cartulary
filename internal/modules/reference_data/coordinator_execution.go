@@ -20,7 +20,7 @@ import (
 func (c *Coordinator) Execute(ctx context.Context, execution jobs.Execution) (resultErr error) {
 	monotonicStart := time.Now()
 	start := c.now().UTC()
-	executionCtx, executionCancel := context.WithDeadline(ctx, monotonicStart.Add(time.Duration(c.limits.ReferencePacks.MaxVerificationSeconds)*time.Second))
+	executionCtx, executionCancel := context.WithDeadline(ctx, monotonicStart.Add(c.limits.verificationTimeout()))
 	defer executionCancel()
 	if _, err := c.operations.ObserveExecution(executionCtx, execution); err != nil {
 		return err
@@ -110,7 +110,7 @@ func (c *Coordinator) Execute(ctx context.Context, execution jobs.Execution) (re
 						}
 					}
 				} else {
-					code := map[string]string{"import": ResultReferencePackImported, "reverify": ResultReferencePackReverified, "refresh": ResultReferencePacksRefreshed}[a.Frozen.Kind]
+					code := map[string]string{"import": resultReferencePackImported, "reverify": resultReferencePackReverified, "refresh": resultReferencePacksRefreshed}[a.Frozen.Kind]
 					refs, refErr := c.successfulResourceRefs(budgetCtx, a)
 					err = refErr
 					if err == nil {

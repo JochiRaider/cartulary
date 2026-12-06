@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"reflect"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,7 +23,10 @@ var errHistoricalIntegrity = errors.New("reference pack: retained historical int
 // success at its recorded verification instant, including expired historical
 // pins, without advancing trust or changing health or administrative intent.
 func ValidateRequiredState(ctx context.Context, db dbport.DB, storage ArtifactStorage, limits Limits, lifetime *VerificationLifetime) error {
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(limits.ReferencePacks.MaxVerificationSeconds)*time.Second)
+	if err := limits.Validate(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, limits.verificationTimeout())
 	defer cancel()
 	return lifetime.Run(ctx, func(ctx context.Context) error { return validateHistoricalState(ctx, db, storage, limits, true, false) })
 }
@@ -34,6 +36,9 @@ func ValidateRequiredState(ctx context.Context, db dbport.DB, storage ArtifactSt
 // afresh; signatures and freshness are checked at each envelope's successful
 // instant, never at the restore clock. No success or provenance is invented.
 func RestoreHistoricalState(ctx context.Context, db dbport.DB, storage ArtifactStorage, limits Limits, lifetime *VerificationLifetime) error {
+	if err := limits.Validate(); err != nil {
+		return err
+	}
 	return lifetime.Run(ctx, func(ctx context.Context) error { return validateHistoricalState(ctx, db, storage, limits, false, true) })
 }
 
@@ -199,7 +204,7 @@ func validateHistoricalSets(ctx context.Context, db dbport.DB, requiredOnly bool
 			if err != nil {
 				return errHistoricalIntegrity
 			}
-			manifest, err := packformat.DecodeManifest(manifestBytes, envelope.DistributionKind == "operator_imported")
+			manifest, err := envelope.DistributionKind.DecodeManifest(manifestBytes)
 			if err != nil {
 				return errHistoricalIntegrity
 			}
@@ -294,7 +299,10 @@ func validateHistoricalEnvelope(ctx context.Context, db dbport.DB, storage Artif
 	var repository *string
 	var rootVersion *int64
 	if envelope.TrustProposal != nil {
-		id := envelope.TrustProposal.Binding["trust_repository_id"].(string)
+		id, ok := envelope.TrustProposal.Binding["trust_repository_id"].(string)
+		if !ok {
+			return errHistoricalIntegrity
+		}
 		repository = &id
 		version, err := packformat.RootVersion(envelope.TrustProposal.Root)
 		if err != nil {
@@ -325,7 +333,7 @@ func validateHistoricalEnvelope(ctx context.Context, db dbport.DB, storage Artif
 	if manifestSHA != envelope.ManifestSHA256 || payloadSHA != envelope.PayloadSHA256 || packformat.Digest(manifestBytes) != manifestSHA {
 		return errHistoricalIntegrity
 	}
-	manifest, err := packformat.DecodeManifest(manifestBytes, envelope.DistributionKind == "operator_imported")
+	manifest, err := envelope.DistributionKind.DecodeManifest(manifestBytes)
 	if err != nil {
 		return errHistoricalIntegrity
 	}
@@ -333,7 +341,7 @@ func validateHistoricalEnvelope(ctx context.Context, db dbport.DB, storage Artif
 	if err := db.QueryRow(ctx, `SELECT removed FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2`, envelope.PackKey, envelope.PackVersion).Scan(&removed); err != nil {
 		return err
 	}
-	if removed && envelope.DistributionKind != "operator_imported" {
+	if removed && envelope.DistributionKind != packformat.OperatorImported {
 		return errHistoricalIntegrity
 	}
 	if !removed {
@@ -350,7 +358,7 @@ func validateHistoricalEnvelope(ctx context.Context, db dbport.DB, storage Artif
 		if err != nil {
 			return err
 		}
-		defer tx.Rollback(ctx)
+		defer rollbackTx(ctx, tx)
 		builder, err = newIndexBuilderTx(ctx, tx, envelope.OperationID, manifest, manifestSHA, payloadSHA)
 		if err != nil {
 			return err
@@ -361,7 +369,7 @@ func validateHistoricalEnvelope(ctx context.Context, db dbport.DB, storage Artif
 		sink = builder
 	}
 	switch envelope.DistributionKind {
-	case "packaged_builtin":
+	case packformat.PackagedBuiltin:
 		if envelope.TrustSnapshot != nil || envelope.TrustProposal != nil || envelope.TrustValidUntil != nil || envelope.ContainerRef != nil || envelope.ContainerSHA256 != nil {
 			return errHistoricalIntegrity
 		}
@@ -376,7 +384,7 @@ func validateHistoricalEnvelope(ctx context.Context, db dbport.DB, storage Artif
 		if err := packformat.ValidateContent(ctx, manifest, retainedContentSource{db, storage, envelope.PackKey, envelope.PackVersion}, sink); err != nil {
 			return err
 		}
-	case "operator_imported":
+	case packformat.OperatorImported:
 		if manifest.Repository == nil || envelope.TrustSnapshot == nil || envelope.TrustProposal == nil || envelope.ContainerRef == nil || envelope.ContainerSHA256 == nil || envelope.TrustValidUntil == nil || !envelope.VerifiedAt.Before(*envelope.TrustValidUntil) {
 			return errHistoricalIntegrity
 		}

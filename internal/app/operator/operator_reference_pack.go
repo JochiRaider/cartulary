@@ -164,29 +164,39 @@ func openReferencePackLocalRuntime(ctx context.Context, loaded configassembly.Lo
 		return nil, nil, err
 	}
 	cleanups = append(cleanups, storage.Close)
+	// As in server startup, a scratch reconciliation failure stops before any
+	// collection deletes bytes.
 	if err := storage.ReconcileWorkspaces(operationCtx); err != nil {
 		return nil, nil, err
 	}
-	if err := reference_data.CollectUnreferencedObjects(operationCtx, pool.Pool(), storage); err != nil {
+	collector, err := reference_data.NewObjectCollector(pool.Pool(), storage, storage, nil)
+	if err != nil {
 		return nil, nil, err
 	}
-	limits := reference_data.Limits{Archives: reference_data.ArchiveLimits{DefaultMaxExtractedBytes: cfg.Limits.Archives.DefaultMaxExtractedBytes, MaxCompressionRatio: cfg.Limits.Archives.MaxCompressionRatio, MaxMembers: cfg.Limits.Archives.MaxMembers}, ReferencePacks: reference_data.ReferenceLimits{MaxExtractedBytes: cfg.Limits.ReferencePacks.MaxExtractedBytes, MaxContainerBytes: cfg.Limits.ReferencePacks.MaxContainerBytes, MaxVerificationSeconds: cfg.Limits.ReferencePacks.MaxVerificationSeconds}}
-	admission, manager, err := referenceassembly.NewOperatorAdmission(operationCtx, pool.Pool(), storage, cfg.ReferencePacks, limits, loaded.RequestedClaims().ProfileIDs(), func() time.Time { return time.Now().UTC() }, lifetime)
+	if err := collector.Sweep(operationCtx); err != nil {
+		return nil, nil, err
+	}
+	admission, manager, err := referenceassembly.NewOperatorAdmission(operationCtx, pool.Pool(), storage, cfg.ReferencePacks, configassembly.ReferencePackLimits(cfg), loaded.RequestedClaims().ProfileIDs(), func() time.Time { return time.Now().UTC() }, lifetime)
 	if err != nil {
 		return nil, nil, err
 	}
 	return &referencePackLocalRuntime{ctx: operationCtx, storage: storage, admission: admission, jobs: manager}, cleanup, nil
 }
 
-func (r *referencePackLocalRuntime) importAndObserve(_ context.Context, id uuid.UUID, name string) referencePackOperatorResult {
+// importAndObserve runs under the caller's context and also stops when the
+// runtime's serving lease is lost.
+func (r *referencePackLocalRuntime) importAndObserve(ctx context.Context, id uuid.UUID, name string) referencePackOperatorResult {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(r.ctx, cancel)()
 	result := referencePackOperatorResult{SchemaID: "cartulary.reference_pack_operator_result.v1", OperationID: id.String(), Result: "failed"}
 	internal := "internal_error"
 	result.ErrorCode = &internal
-	reader, err := r.storage.OpenIncoming(r.ctx, name)
+	reader, err := r.storage.OpenIncoming(ctx, name)
 	if err != nil {
 		return result
 	}
-	pending, err := r.admission.PrepareImport(r.ctx, reader)
+	pending, err := r.admission.PrepareImport(ctx, reader)
 	closeErr := reader.Close()
 	if pending != nil {
 		defer pending.Close()
@@ -209,7 +219,7 @@ func (r *referencePackLocalRuntime) importAndObserve(_ context.Context, id uuid.
 		result.PackKey = &key
 		result.PackVersion = &version
 	}
-	accepted, err := pending.AcceptLocalOperator(r.ctx, id)
+	accepted, err := pending.AcceptLocalOperator(ctx, id)
 	if err != nil {
 		var rejection *reference_data.OperationRejection
 		if errors.As(err, &rejection) {
@@ -227,7 +237,7 @@ func (r *referencePackLocalRuntime) importAndObserve(_ context.Context, id uuid.
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for {
-		job, err := r.jobs.Get(r.ctx, jobID)
+		job, err := r.jobs.Get(ctx, jobID)
 		if err != nil {
 			return result
 		}
@@ -250,7 +260,7 @@ func (r *referencePackLocalRuntime) importAndObserve(_ context.Context, id uuid.
 			return result
 		}
 		select {
-		case <-r.ctx.Done():
+		case <-ctx.Done():
 			return result
 		case <-tick.C:
 		}

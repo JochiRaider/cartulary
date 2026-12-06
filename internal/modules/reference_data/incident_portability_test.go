@@ -38,7 +38,7 @@ func TestIncidentBundleReferenceCatalogValidation_Unit(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := ValidateIncidentBundleReferences([]byte(payload))
-			if invariant, ok := IncidentBundleReferenceInvariant(err); !ok || invariant != IncidentBundleReferenceExactShapeInvariant {
+			if invariant, ok := IncidentBundleReferenceInvariant(err); !ok || invariant != incidentBundleReferenceExactShapeInvariant {
 				t.Fatalf("error=%v", err)
 			}
 		})

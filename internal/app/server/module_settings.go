@@ -78,19 +78,7 @@ func (projection applicationSettingsProjection) IncidentBundles() incidentbundle
 }
 
 func (projection applicationSettingsProjection) ReferenceData() reference_data.Limits {
-	cfg := projection.deployment
-	return reference_data.Limits{
-		Archives: reference_data.ArchiveLimits{
-			DefaultMaxExtractedBytes: cfg.Limits.Archives.DefaultMaxExtractedBytes,
-			MaxCompressionRatio:      cfg.Limits.Archives.MaxCompressionRatio,
-			MaxMembers:               cfg.Limits.Archives.MaxMembers,
-		},
-		ReferencePacks: reference_data.ReferenceLimits{
-			MaxExtractedBytes:      cfg.Limits.ReferencePacks.MaxExtractedBytes,
-			MaxContainerBytes:      cfg.Limits.ReferencePacks.MaxContainerBytes,
-			MaxVerificationSeconds: cfg.Limits.ReferencePacks.MaxVerificationSeconds,
-		},
-	}
+	return configassembly.ReferencePackLimits(projection.deployment)
 }
 
 func (projection applicationSettingsProjection) TestResetBootstrap() func(context.Context, pgx.Tx) error {
