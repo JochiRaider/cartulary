@@ -2,7 +2,6 @@ package testsupport
 
 import (
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
-	"github.com/JochiRaider/cartulary/referencepacks/format/dataset"
 	"testing"
 	"time"
 )
@@ -27,6 +26,6 @@ func AuthenticATTACKFixture(t testing.TB, sourceVersion string, now time.Time, k
 	repository := keys.Repository()
 	m.Repository = &repository
 	f := signDataset(t, "attack", now, keys, metadataVersion, m, members)
-	set := producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, dataset.ProfileID)
+	set := producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256)
 	return AuthenticATTACKPack{PortablePackFixture: f.PortablePackFixture, ManifestSHA256: f.ManifestSHA256, PayloadSHA256: f.PayloadSHA256, SetSHA256: set, Objects: *m.Summary.Objects, Relationships: *m.Summary.Relationships}
 }

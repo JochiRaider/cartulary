@@ -37,7 +37,7 @@ func testContentSemanticFindings(t *testing.T) {
 	if err := validateContentSchema(ctx, m, contentMemory(fixture.Members)); err != nil {
 		t.Fatal(err)
 	}
-	summary, err := CheckSummary(ctx, "content_semantics", newDiagnosticTestScratch(), func(ctx context.Context, emit FindingSink) error {
+	summary, err := checkSummary(ctx, "content_semantics", newDiagnosticTestScratch(), func(ctx context.Context, emit FindingSink) error {
 		return ContentSemanticsFindings(ctx, m, contentMemory(fixture.Members), emit)
 	})
 	if err != nil {
@@ -95,7 +95,7 @@ func testRegistrySemanticFindings(t *testing.T) {
 	if err := ValidateContentSemantics(ctx, m, contentMemory(fixture.Members), nil); err != nil {
 		t.Fatal(err)
 	}
-	summary, err := CheckSummary(ctx, "type_registry", newDiagnosticTestScratch(), func(ctx context.Context, emit FindingSink) error {
+	summary, err := checkSummary(ctx, "type_registry", newDiagnosticTestScratch(), func(ctx context.Context, emit FindingSink) error {
 		return RegistryCompatibilityFindings(ctx, m, contentMemory(fixture.Members), emit)
 	})
 	if err != nil {
@@ -165,7 +165,7 @@ func testContentSchemaFindings(t *testing.T) {
 }
 
 func testValidationSummaryAdmission(t *testing.T) {
-	summary, err := CheckSummary(context.Background(), "manifest_schema", nil, func(_ context.Context, emit FindingSink) error { return emit(Finding{Path: "$.pack_key"}) })
+	summary, err := CheckSummary(context.Background(), "manifest_schema", func(_ context.Context, emit FindingSink) error { return emit(Finding{Path: "$.pack_key"}) })
 	if err != nil {
 		t.Fatal(err)
 	}

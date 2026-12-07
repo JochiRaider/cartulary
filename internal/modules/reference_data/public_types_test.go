@@ -41,7 +41,7 @@ func testOwnerDTOCanonicalRoundTrips(t *testing.T) {
 	}
 	equalBytes(set, packSetFromFormat(set))
 	equalBytes(set, packSetFromFormat(set).format())
-	refs := packformat.PortableReferences{SchemaID: packformat.PortableReferencesSchemaID, Sets: []packformat.Set{set}, Versions: []packformat.PortableVersion{}}
+	refs := packformat.PortableReferences{SchemaID: "reference_pack_refs.v3", Sets: []packformat.Set{set}, Versions: []packformat.PortableVersion{}}
 	for _, member := range members {
 		refs.Versions = append(refs.Versions, packformat.PortableVersion{SetMember: member, DistributionKind: "packaged_builtin", VerificationMethod: "packaged_release_manifest_v1", SourceProfileID: "source", SourceProfileSHA256: member.ManifestSHA256})
 	}
@@ -54,7 +54,7 @@ func testOwnerDTOCanonicalRoundTrips(t *testing.T) {
 		}
 		equalBytes(value, Evaluation(value))
 	}
-	summary, err := packformat.CheckSummary(context.Background(), "container_bytes", nil, func(_ context.Context, emit packformat.FindingSink) error {
+	summary, err := packformat.CheckSummary(context.Background(), "container_bytes", func(_ context.Context, emit packformat.FindingSink) error {
 		return emit(packformat.LimitFinding("$", "max_container_bytes", 12, 13))
 	})
 	if err != nil {

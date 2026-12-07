@@ -1,14 +1,13 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 // OperationInput is the current closed durable operation format shared by
@@ -29,21 +28,21 @@ type OperationInput struct {
 	ContainerBytes      *int64    `json:"container_bytes"`
 }
 
-// OperationInputKinds returns the operation kinds whose frozen input is an
-// OperationInputSchemaID object. The two other stored kinds carry their own
-// input contract: reconcile (ReconciliationSchemaID or RootBootstrapSchemaID)
-// and portable_retention (PortabilityInputSchemaID).
-func OperationInputKinds() []string {
+// operationInputKinds are the operation kinds whose frozen input is an
+// OperationInputSchemaID object, as the contract's kind list declares them. The
+// two other stored kinds carry their own input contract: reconcile
+// (ReconciliationSchemaID or RootBootstrapSchemaID) and portable_retention
+// (PortabilityInputSchemaID).
+func operationInputKinds() []string {
 	return []string{"import", "reverify", "refresh", "activate", "disable", "remove", "integrity"}
 }
 
 func DecodeOperationInput(data []byte) (OperationInput, error) {
 	var value OperationInput
-	decoded, err := canonicaljson.DecodeStrict(data)
-	if err != nil {
-		return value, errors.New("reference pack: invalid retained operation input")
-	}
-	object, ok := decoded.(map[string]any)
+	// The operation-input contract states its import and integrity cases with
+	// conditional keywords, which the shape language does not compile. The
+	// shared rule admits the bytes, and the member checks follow here.
+	object, ok := admission{maxBytes: unboundedDocument}.object(data)
 	if !ok || len(object) != 12 {
 		return value, errors.New("reference pack: invalid retained operation input")
 	}
@@ -57,14 +56,10 @@ func DecodeOperationInput(data []byte) (OperationInput, error) {
 			return value, errors.New("reference pack: omitted nullable operation input")
 		}
 	}
-	canonical, err := canonicaljson.Marshal(decoded)
-	if err != nil || !bytes.Equal(canonical, data) {
-		return value, errors.New("reference pack: noncanonical operation input")
-	}
 	if err := json.Unmarshal(data, &value); err != nil {
 		return value, err
 	}
-	if value.Contract != ContractID || value.SchemaID != OperationInputSchemaID || value.AdmittedAt.IsZero() || value.TimeoutSeconds < 60 || value.TimeoutSeconds > 86400 || !slices.Contains(OperationInputKinds(), value.Kind) || (value.PackSetID == nil && value.Kind != "integrity" || value.PackSetID != nil && !validOperationSetID(*value.PackSetID)) || value.SetRevision < 1 || !validOperationDigest(value.ConfigurationSHA256) {
+	if value.Contract != ContractID || value.SchemaID != OperationInputSchemaID || value.AdmittedAt.IsZero() || !VerificationSeconds.Admits(value.TimeoutSeconds) || !slices.Contains(operationInputKinds(), value.Kind) || (value.PackSetID == nil && value.Kind != "integrity" || value.PackSetID != nil && !validOperationSetID(*value.PackSetID)) || value.SetRevision < 1 || !validOperationDigest(value.ConfigurationSHA256) {
 		return value, errors.New("reference pack: invalid retained operation input")
 	}
 	if value.Kind == "import" {
@@ -81,7 +76,7 @@ func DecodeOperationInput(data []byte) (OperationInput, error) {
 }
 
 func validOperationDigest(value string) bool {
-	_, ok := hexBytes(value, 32)
+	_, ok := formatschema.HexBytes(value, 32)
 	return ok
 }
 
@@ -104,14 +99,13 @@ const (
 // ValidateRetainedOperationInput admits every current durable operation input,
 // including completed bootstrap and Base reconciliation operations. Unknown and
 // predecessor contracts fail closed regardless of their operation's terminality.
-// It dispatches on the schema id of a strictly decoded object, so no lenient
-// decoder reads retained bytes first.
+// It dispatches on the schema id of an object that the shared rule has
+// admitted, so no lenient decoder reads retained bytes first.
 func ValidateRetainedOperationInput(data []byte) error {
-	decoded, err := canonicaljson.DecodeStrict(data)
-	if err != nil {
+	header, ok := admission{maxBytes: unboundedDocument}.object(data)
+	if !ok {
 		return errors.New("reference pack: invalid retained operation input")
 	}
-	header, _ := decoded.(map[string]any)
 	schemaID, _ := header["schema_id"].(string)
 	switch schemaID {
 	case OperationInputSchemaID:

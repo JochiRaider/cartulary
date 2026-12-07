@@ -16,7 +16,7 @@ var portableContextShape = compileProjection("portable_verification_context.v1.s
 
 func DecodePortableVerificationContext(data []byte) (PortableVerificationContext, error) {
 	invalid := errors.New("reference pack: invalid frozen portable verification context")
-	if _, ok := admitDocument(data, portableContextShape, portableContextMaxBytes); !ok {
+	if _, ok := (admission{shape: portableContextShape, maxBytes: portableContextMaxBytes}).object(data); !ok {
 		return PortableVerificationContext{}, invalid
 	}
 	var result PortableVerificationContext
@@ -25,5 +25,3 @@ func DecodePortableVerificationContext(data []byte) (PortableVerificationContext
 	}
 	return result, nil
 }
-
-const portableContextMaxBytes = 4096

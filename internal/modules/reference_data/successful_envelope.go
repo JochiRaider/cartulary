@@ -35,6 +35,11 @@ func importedEnvelope(operationID uuid.UUID, content *verifiedContent, container
 	return envelope
 }
 
+// envelopeID derives the identifier of a successful envelope from its
+// canonical bytes. The identifier is persisted (D-7), so the derivation never
+// changes.
+func envelopeID(canonical []byte) string { return "rpenv_" + packformat.Digest(canonical) }
+
 func decodeSuccessfulEnvelope(data []byte) (successfulEnvelope, error) {
 	if err := packformat.ValidateSuccessfulEnvelope(data); err != nil {
 		return successfulEnvelope{}, err

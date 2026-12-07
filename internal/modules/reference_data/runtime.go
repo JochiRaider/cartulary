@@ -27,14 +27,38 @@ type RuntimeOptions struct {
 	// OperationClock dates operation admission, trust verification and
 	// activation, including portable verification. Nil uses Now.
 	OperationClock func() time.Time
+	// Hooks holds or fails verification attempts for a harness. The
+	// deployment runtime sets none.
+	Hooks VerificationHooks
+}
+
+// VerificationHooks are the points of a lifecycle verification attempt at
+// which a harness can hold or fail the attempt. A hook runs on the attempt's
+// context. When it returns nil the attempt goes on; when it returns an error
+// the attempt fails as it would if the step that follows had failed with that
+// error. Portable verification and admission transactions have no hook.
+type VerificationHooks struct {
+	// BeforePreparation runs once an attempt is durably admitted, before
+	// preparation reads the current configuration.
+	BeforePreparation func(context.Context) error
+	// BeforeIndex runs once extraction has allocated scratch, before the
+	// attempt creates the index generation of a member.
+	BeforeIndex func(context.Context) error
+}
+
+func runVerificationHook(ctx context.Context, hook func(context.Context) error) error {
+	if hook == nil {
+		return nil
+	}
+	return hook(ctx)
 }
 
 // Runtime is the single composition of Reference Data. It builds each shared
 // service once and hands out role-typed views; the server and other owners'
 // fixtures both construct it. Only the server runs its Maintenance. The
 // operator command and recovery do not run the deployment runtime: they use
-// NewImportAdmission, RestoreHistoricalState and NewObjectCollector, which
-// apply the same validation.
+// NewImportAdmission, RestoreHistoricalState and SweepObjects, which apply the
+// same validation.
 type Runtime struct {
 	operations *referenceDependencies
 	integrity  *integrityService
@@ -63,7 +87,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	if clock == nil {
 		clock = options.Now
 	}
-	operations := &referenceDependencies{lifetime: options.Lifetime, observer: options.Observer, pool: options.Postgres, storage: options.Storage, clockTrusted: options.ClockTrusted, limits: options.Limits, now: clock}
+	operations := &referenceDependencies{lifetime: options.Lifetime, observer: options.Observer, pool: options.Postgres, storage: options.Storage, clockTrusted: options.ClockTrusted, limits: options.Limits, now: clock, hooks: options.Hooks}
 	return &Runtime{operations: operations, integrity: integrity, finalizer: options.Finalizer}, nil
 }
 
@@ -119,5 +143,5 @@ func (r *Runtime) Administration(jobs AdministrationJobs) (*Coordinator, error) 
 		return nil, errors.New("reference pack: incomplete coordinator dependencies")
 	}
 	d := r.operations
-	return &Coordinator{verificationService: &verificationService{referenceDependencies: d, operations: jobs.Operations}, imports: &importAdmission{referenceDependencies: d, admission: jobs.Admission}, finalizer: jobs.Finalizer, executionGuard: jobs.ExecutionGuard, registryUsage: jobs.RegistryUsage}, nil
+	return &Coordinator{verificationService: &verificationService{referenceDependencies: d, operations: jobs.Operations}, imports: &importAdmission{referenceDependencies: d, admission: jobs.Admission}, finalizer: jobs.Finalizer, executionGuard: jobs.ExecutionGuard, registryUsage: jobs.RegistryUsage, invalidate: r.integrity.InvalidateUnavailablePack}, nil
 }

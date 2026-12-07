@@ -60,14 +60,36 @@ export function equalJSONResource(left: unknown, right: unknown): boolean {
   );
 }
 
+/**
+ * The least time a terminal Job stays readable after it finishes (Core 01
+ * §3.3.9.1): `retained_until` is at least `finished_at` plus seven days.
+ */
+const jobRetentionFloorMs = 7 * 86_400_000;
+
+/** An incident Job that satisfies the common Job contract. */
 export function validCommonJob(
   job: CommonJobResource,
   incidentId: string,
   jobId?: string,
 ): boolean {
+  return (
+    job.scope.kind === "incident" &&
+    job.scope.incident_id === incidentId &&
+    validJobResource(job, jobId)
+  );
+}
+
+/** A deployment Job that satisfies the common Job contract. */
+export function validDeploymentJob(
+  job: CommonJobResource,
+  jobId?: string,
+): boolean {
+  return job.scope.kind === "deployment" && validJobResource(job, jobId);
+}
+
+/** The common Job contract of Core 01 §3.3.9.1, for a Job of any scope. */
+function validJobResource(job: CommonJobResource, jobId?: string): boolean {
   if (
-    job.scope.kind !== "incident" ||
-    job.scope.incident_id !== incidentId ||
     (jobId !== undefined && job.job_id !== jobId) ||
     job.status_route !== `/api/v1/jobs/${job.job_id}`
   )
@@ -114,7 +136,7 @@ export function validCommonJob(
       Date.parse(job.finished_at) < submitted ||
       !Number.isFinite(Date.parse(job.retained_until)) ||
       Date.parse(job.retained_until) <
-        Date.parse(job.finished_at) + 7 * 86_400_000
+        Date.parse(job.finished_at) + jobRetentionFloorMs
     )
       return false;
   } else if (
@@ -125,11 +147,10 @@ export function validCommonJob(
   )
     return false;
   if (job.status === "queued" && job.started_at !== null) return false;
-  if (
-    ["running", "succeeded", "failed"].includes(job.status) &&
-    job.started_at === null
-  )
-    return false;
+  // A claim commits running and started_at together. A queued Job that is
+  // cancel-requested before any claim can still end failed or succeeded
+  // without starting, so only a running Job must have started.
+  if (job.status === "running" && job.started_at === null) return false;
   if (
     job.status === "failed" &&
     (job.error_summary === null || job.result_summary !== null)

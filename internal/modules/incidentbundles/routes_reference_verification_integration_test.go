@@ -14,7 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -22,7 +22,7 @@ import (
 
 func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupport.Runtime, source *appsupport.ServerHarness) {
 	t.Helper()
-	expected := referencetest.OwnerFixture(t, "portable_destination")
+	expected := referencefixture.OwnerFixture(t, "portable_destination")
 	//cartulary:reads contracts/reference-pack-fixtures/fixtures/portable-input.v1.json
 	vector, err := os.ReadFile(checkout.Path(t, "contracts/reference-pack-fixtures/fixtures/portable-input.v1.json"))
 	if err != nil {
@@ -33,7 +33,7 @@ func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupp
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture := referencetest.PortableFixture(t, time.Now().UTC(), vector, references)
+	fixture := referencefixture.PortableFixture(t, time.Now().UTC(), vector, references)
 	bootstrap := filepath.Join(t.TempDir(), "portable-bootstrap.json")
 	if err := os.WriteFile(bootstrap, fixture.Bootstrap, 0600); err != nil {
 		t.Fatal(err)
@@ -210,7 +210,7 @@ func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupp
 		commitRollback := name == "commit-rollback"
 		commitFault := commitRollback || name == "lost-acknowledgement"
 		t.Run("fresh cohort with "+name+" valid root proposals", func(t *testing.T) {
-			bootstrapBytes, refs, content, containers := referencetest.PortableCohortFixture(t, time.Now().UTC(), vector, references, conflicting)
+			bootstrapBytes, refs, content, containers := referencefixture.PortableCohortFixture(t, time.Now().UTC(), vector, references, conflicting)
 			rootPath := filepath.Join(t.TempDir(), "cohort-bootstrap.json")
 			if err := os.WriteFile(rootPath, bootstrapBytes, 0600); err != nil {
 				t.Fatal(err)

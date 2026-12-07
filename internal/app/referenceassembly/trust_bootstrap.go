@@ -12,9 +12,6 @@ func ReadTrustBootstrap(configuration reference_data.Configuration) (reference_d
 	if configuration.TrustBootstrapPath == "" {
 		return reference_data.TrustBootstrap{}, errors.New("reference pack: trust bootstrap configuration is required")
 	}
-	if err := reference_data.ValidateReferencePackConfiguration(configuration); err != nil {
-		return reference_data.TrustBootstrap{}, err
-	}
 	root, err := rootedfs.Open(filepath.Dir(configuration.TrustBootstrapPath))
 	if err != nil {
 		return reference_data.TrustBootstrap{}, errors.New("reference pack: trust bootstrap file unavailable")
@@ -24,7 +21,7 @@ func ReadTrustBootstrap(configuration reference_data.Configuration) (reference_d
 	if err != nil {
 		return reference_data.TrustBootstrap{}, errors.New("reference pack: invalid trust bootstrap file reference")
 	}
-	data, _, err := root.ReadRegular(ref, 8388608)
+	data, _, err := root.ReadRegular(ref, reference_data.TrustBootstrapMaxBytes())
 	if err != nil {
 		return reference_data.TrustBootstrap{}, errors.New("reference pack: trust bootstrap file unavailable or exceeds byte limit")
 	}

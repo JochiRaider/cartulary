@@ -42,7 +42,7 @@ func testCurrentContentProfileAdmission(t *testing.T, key, datasetName string) {
 		t.Fatal(err)
 	}
 	manifest := read(catalog[datasetName].LogicalRoot + "/manifest.json")
-	m, err := packformat.DecodeManifest(manifest, true)
+	m, err := packformat.OperatorImported.DecodeManifest(manifest)
 	if err != nil {
 		t.Fatal(err)
 	}

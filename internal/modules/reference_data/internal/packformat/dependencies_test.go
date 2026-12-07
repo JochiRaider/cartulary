@@ -28,7 +28,7 @@ func TestDependencyVerificationGraphAndPrecedence_Unit(t *testing.T) {
 			}
 			return nil
 		}
-		var failure *Failure
+		var failure *rangeFailure
 		if !errors.As(err, &failure) || failure.CheckID != want || failure.Summary == nil || failure.Summary.Total != count {
 			t.Fatalf("check=%s count=%d: %#v, %v", want, count, failure, err)
 		}

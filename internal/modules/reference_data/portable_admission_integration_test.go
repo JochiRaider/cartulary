@@ -69,7 +69,7 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 		t.Fatal(err)
 	}
 	// Build the source catalog from the independent signed tuple and local Base.
-	repository := canonicalRepository{pool: pool, storage: storage}
+	repository := observingRepository(pool, storage)
 	current, err := repository.CurrentSet(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -78,8 +78,7 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 	if err != nil {
 		t.Fatal(err)
 	}
-	retained := retention{repository: &repository}
-	data, err := retained.ExportReferencesTx(ctx, tx, []string{current.ID})
+	data, err := exportReferences(ctx, observingRepository(tx, storage), []string{current.ID})
 	_ = tx.Rollback(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +101,7 @@ func testPortablePreparationAdmission(t *testing.T, pool *pgxpool.Pool, storage 
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err = EncodeIncidentBundleReferences(refs.Sets, refs.Versions)
+	data, err = encodeIncidentBundleReferences(refs.Sets, refs.Versions)
 	if err != nil {
 		t.Fatal(err)
 	}

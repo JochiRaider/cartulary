@@ -68,12 +68,21 @@ type OperationRejection struct{ Reason string }
 
 func (e *OperationRejection) Error() string { return "reference pack operation rejected: " + e.Reason }
 
+// ReasonStaleAdmissionState rejects an operation whose admitted state changed
+// before the operation committed. It is the one rejection reason that callers
+// branch on.
+const ReasonStaleAdmissionState = "stale_admission_state"
+
+// IsStaleAdmissionState reports whether err is that rejection.
+func IsStaleAdmissionState(err error) bool {
+	var rejected *OperationRejection
+	return errors.As(err, &rejected) && rejected.Reason == ReasonStaleAdmissionState
+}
+
 type ContentRejection struct {
-	Code             string
-	CheckID          string
-	CandidateKey     string
-	CandidateVersion string
-	Summary          *ValidationSummary
+	Code    string
+	CheckID string
+	Summary *ValidationSummary
 }
 
 func (e *ContentRejection) Error() string { return "reference pack verification failed: " + e.Code }
@@ -82,7 +91,7 @@ func (e *ContentRejection) Error() string { return "reference pack verification 
 // imports, renewal, reverify, refresh and destination portability. It performs
 // no trust mutation or consumer publication and makes no network request.
 func verifyCanonicalContainer(ctx context.Context, storage VerificationStorage, attempt verificationAttempt, index func(context.Context, packformat.Manifest, string, string) (packformat.ContentSink, error)) (result *verifiedContent, resultErr error) {
-	ctx, end := observeReferenceOperation(ctx, attempt.Observer, "reference_pack.verify")
+	ctx, end := observeReferenceOperation(ctx, attempt.Observer, operationVerify)
 	defer func() { end(referenceOutcome(resultErr)) }()
 	defer func() {
 		if resultErr != nil && result != nil {
@@ -137,7 +146,7 @@ func verifyCanonicalContainer(ctx context.Context, storage VerificationStorage, 
 	}
 	if summary.Result == "failed" {
 		issue := summary.Issues[0]
-		return nil, &ContentRejection{Code: issue.Code, CheckID: issue.CheckID, CandidateKey: p.key, CandidateVersion: p.version, Summary: summaryFromFormat(summary)}
+		return nil, &ContentRejection{Code: issue.Code, CheckID: issue.CheckID, Summary: summaryFromFormat(summary)}
 	}
 	sink, err := index(ctx, p.manifest, p.manifestSHA, p.payloadSHA)
 	if err != nil {

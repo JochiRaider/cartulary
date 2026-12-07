@@ -1,15 +1,13 @@
 package packformat
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
@@ -29,9 +27,8 @@ func loadChecks() []Check {
 		SchemaID string  `json:"schema_id"`
 		Checks   []Check `json:"checks"`
 	}
-	decoder := json.NewDecoder(bytes.NewReader(projection("checks.v1.json")))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&catalog); err != nil || catalog.SchemaID != "cartulary.reference_pack_check_registry.v1" || len(catalog.Checks) == 0 {
+	loadCatalog("checks.v1.json", "cartulary.reference_pack_check_registry.v1", &catalog)
+	if len(catalog.Checks) == 0 {
 		panic("invalid reference pack check registry")
 	}
 	seen := map[string]bool{}
@@ -51,12 +48,7 @@ type SafeDetails = formatschema.SafeDetails
 // For a streaming guard, observed is the smallest measured count proving the
 // breach; callers must not continue parsing to determine the final total.
 func LimitFinding(path, id string, maximum, observed int64) Finding {
-	return unsignedLimitFinding(path, id, uint64(maximum), uint64(observed))
-}
-
-func unsignedLimitFinding(path, id string, maximum, observed uint64) Finding {
-	expected, actual := strconv.FormatUint(maximum, 10), strconv.FormatUint(observed, 10)
-	return Finding{Path: path, Details: SafeDetails{LimitID: &id, ExpectedToken: &expected, ActualToken: &actual}}
+	return formatschema.LimitFinding(path, id, maximum, observed)
 }
 
 type Finding = formatschema.Finding
@@ -81,7 +73,7 @@ type ValidationSummary struct {
 	Issues         []Issue `json:"issues"`
 }
 type FindingSink = formatschema.FindingSink
-type CheckFunc func(context.Context, FindingSink) error
+type CheckFunc = envelope.CheckFunc
 
 // RunChecks executes a complete declared check program. Applicability belongs
 // to the check implementation, not to optional caller callbacks. Missing, nil,
@@ -97,23 +89,29 @@ func RunChecks(ctx context.Context, scratch DiagnosticScratch, program map[strin
 		}
 	}
 	for _, check := range checks {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		run := program[check.ID]
-		collector := newDiagnosticCollector(ctx, check, scratch)
-		if err := run(ctx, collector.add); err != nil && err != errShapeLimit {
-			return nil, err
-		}
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		summary, err := collector.finish()
+		summary, err := runCheck(ctx, check, scratch, program[check.ID])
 		if err != nil || summary.Result == "failed" {
 			return summary, err
 		}
 	}
 	return successSummary(), nil
+}
+
+// runCheck collects the findings of one check. A traversal that stopped at a
+// resource limit has already emitted its finding, so the limit is part of the
+// content verdict and not an operational error.
+func runCheck(ctx context.Context, check Check, scratch DiagnosticScratch, run CheckFunc) (*ValidationSummary, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	collector := newDiagnosticCollector(ctx, check, scratch)
+	if err := run(ctx, collector.add); err != nil && !formatschema.IsLimit(err) {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return collector.finish()
 }
 
 func successSummary() *ValidationSummary {
@@ -122,25 +120,20 @@ func successSummary() *ValidationSummary {
 
 // CheckSummary uses the registry's fixed mapping for one known failed check.
 // Callers supply its entire enumerable finding stream, never a retained slice.
-func CheckSummary(ctx context.Context, id string, scratch DiagnosticScratch, run CheckFunc) (*ValidationSummary, error) {
+// The summary is held in memory; only a complete program run (RunChecks) has a
+// scratch store.
+func CheckSummary(ctx context.Context, id string, run CheckFunc) (*ValidationSummary, error) {
+	return checkSummary(ctx, id, nil, run)
+}
+
+func checkSummary(ctx context.Context, id string, scratch DiagnosticScratch, run CheckFunc) (*ValidationSummary, error) {
 	if run == nil {
 		return nil, errors.New("reference pack: missing diagnostic check")
 	}
 	for _, check := range checks {
-		if check.ID != id {
-			continue
+		if check.ID == id {
+			return runCheck(ctx, check, scratch, run)
 		}
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		collector := newDiagnosticCollector(ctx, check, scratch)
-		if err := run(ctx, collector.add); err != nil && err != errShapeLimit {
-			return nil, err
-		}
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		return collector.finish()
 	}
 	return nil, errors.New("reference pack: unknown diagnostic check")
 }
@@ -210,26 +203,14 @@ func DeferredChecks(first, last string, build func(context.Context) (map[string]
 	if build == nil {
 		return nil, errors.New("reference pack: missing check builder")
 	}
-	selected := []string{}
-	active := false
-	for _, check := range checks {
-		if check.ID == first {
-			active = true
-		}
-		if active {
-			selected = append(selected, check.ID)
-		}
-		if active && check.ID == last {
-			active = false
-			break
-		}
-	}
-	if active || len(selected) == 0 || selected[len(selected)-1] != last {
+	selected, ok := envelope.CheckRange(checks, func(check Check) string { return check.ID }, first, last)
+	if !ok {
 		return nil, errors.New("reference pack: unknown deferred check range")
 	}
 	var built map[string]CheckFunc
 	program := map[string]CheckFunc{}
-	for index, id := range selected {
+	for index, check := range selected {
+		id := check.ID
 		program[id] = func(ctx context.Context, emit FindingSink) error {
 			if built == nil {
 				if index != 0 {
@@ -244,7 +225,7 @@ func DeferredChecks(first, last string, build func(context.Context) (map[string]
 					return errors.New("reference pack: incomplete deferred check range")
 				}
 				for _, required := range selected {
-					if built[required] == nil {
+					if built[required.ID] == nil {
 						return errors.New("reference pack: missing deferred check")
 					}
 				}

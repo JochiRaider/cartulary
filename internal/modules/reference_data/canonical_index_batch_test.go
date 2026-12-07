@@ -52,7 +52,7 @@ func TestIndexBatchBoundaries_Unit(t *testing.T) {
 	if tx.batch.Len() != 2 || tx.commits != 0 || tx.rollbacks != 0 {
 		t.Fatal("borrowed batch changed transaction ownership")
 	}
-	if !reflect.DeepEqual(tx.batch.QueuedQueries[0].Arguments, []any{entry.indexID, "entry", "entry", entry.row.Canonical, entry.keys}) {
+	if !reflect.DeepEqual(tx.batch.QueuedQueries[0].Arguments, []any{entry.indexID, "entry", "entry", entry.row.Canonical}) {
 		t.Fatal("index parameters changed")
 	}
 	if !reflect.DeepEqual(tx.batch.QueuedQueries[1].Arguments, []any{entry.indexID, "entry", "entry", "id", []byte("entry"), []byte("entry")}) {

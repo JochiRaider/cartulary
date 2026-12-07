@@ -15,7 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 )
 
 func TestReferenceWorkspaceOperationCleanup_Integration(t *testing.T) {
@@ -91,6 +91,21 @@ func runReferenceWorkspaceCleanup(t *testing.T, modes []string, historical bool)
 					t.Fatal("wrong owner timeout", result)
 				}
 			}
+			// Each way an attempt ends records one outcome, and an operational
+			// failure reports the generic code with no reason.
+			var outcome string
+			if err := harness.DB.QueryRow(`SELECT a.outcome FROM reference_pack_attempts a JOIN reference_pack_operations o USING(operation_id) WHERE o.job_id=$1`, id).Scan(&outcome); err != nil {
+				t.Fatal(err)
+			}
+			if want := map[string]string{"content_rejection": "content_rejected", "cancel": "canceled", "index_failure": "execution_failed", "timeout": "timed_out"}[mode]; outcome != want {
+				t.Fatalf("attempt outcome = %s, want %s", outcome, want)
+			}
+			if mode == "index_failure" {
+				summary := result["error_summary"].(map[string]any)
+				if details, _ := summary["details"].(map[string]any); summary["code"] != "internal_error" || len(details) != 0 {
+					t.Fatal("an operational failure reported a classified cause", result)
+				}
+			}
 			assertEmpty()
 			if n := queryCount(t, harness.DB, `SELECT count(*) FROM reference_pack_envelopes WHERE pack_key='type_registry.host' AND pack_version=$1`, mode); n != 0 {
 				t.Fatal("failed operation published content", n)
@@ -123,7 +138,7 @@ func runReferenceWorkspaceCleanup(t *testing.T, modes []string, historical bool)
 					<-ctx.Done()
 				}
 			}}
-			err := reference_data.RestoreHistoricalState(ctx, harness.Pool, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+			err := reference_data.RestoreHistoricalState(ctx, harness.Pool, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t))
 			if writes == 0 || (!errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)) {
 				t.Fatal("historical verification did not interrupt after extraction", writes, err)
 			}

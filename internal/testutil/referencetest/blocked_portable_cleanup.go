@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 )
@@ -38,7 +39,7 @@ func BlockedPortableCleanup(t testing.TB, lifetime *reference_data.VerificationL
 		storage = blockedStorage{ArtifactStorage: f.Root, afterWrite: func() {
 			once.Do(func() {
 				var err error
-				lease, err = root.LockDirectory(context.Background(), rootedfs.MustParseReference("reference-packs/verification"))
+				lease, err = root.LockDirectory(context.Background(), referenceassembly.WorkspaceNamespace)
 				if err != nil {
 					panic(err)
 				}

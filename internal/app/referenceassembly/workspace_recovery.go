@@ -11,14 +11,15 @@ import (
 	"github.com/google/uuid"
 )
 
-var workspaceParent = rootedfs.MustParseReference("reference-packs/verification")
+// workspaceMember is the name of a file inside a workspace: a member by its
+// digest, or a write that has not completed.
 var workspaceMember = regexp.MustCompile(`^(?:[a-f0-9]{64}|\.cartulary-tmp-[a-f0-9]{32})$`)
 
 func lockWorkspaceParent(ctx context.Context, root *rootedfs.Root) (io.Closer, error) {
-	if err := root.MakePrivateDir(workspaceParent); err != nil {
+	if err := root.MakePrivateDir(WorkspaceNamespace); err != nil {
 		return nil, err
 	}
-	return root.LockDirectory(ctx, workspaceParent)
+	return root.LockDirectory(ctx, WorkspaceNamespace)
 }
 
 // ReconcileWorkspaces collects only abandoned private verification scratch.
@@ -36,8 +37,8 @@ func (s *RootStorage) ReconcileWorkspaces(ctx context.Context) (resultErr error)
 		return err
 	}
 	defer func() { resultErr = errors.Join(resultErr, parent.Close()) }()
-	return s.temporary.VisitDirectory(ctx, workspaceParent, func(entry rootedfs.DirectoryEntry) error {
-		name := strings.TrimPrefix(entry.Reference.String(), workspaceParent.String()+"/")
+	return s.temporary.VisitDirectory(ctx, WorkspaceNamespace, func(entry rootedfs.DirectoryEntry) error {
+		name := strings.TrimPrefix(entry.Reference.String(), WorkspaceNamespace.String()+"/")
 		id, err := uuid.Parse(name)
 		if !entry.Directory || err != nil || id == uuid.Nil || id.String() != name {
 			return errors.New("reference pack: unexpected workspace inventory")

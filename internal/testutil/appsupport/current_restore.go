@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
@@ -80,7 +80,7 @@ func (runtime *Runtime) CaptureCurrent(t testing.TB, source *ServerHarness) *Cur
 		t.Fatal(err)
 	}
 	sourceRoots := source.Server.Config.Roots
-	sourcePacks, err := referenceassembly.NewRecoveryStorage(sourceRoots.TemporaryWork.Path, sourceRoots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+	sourcePacks, err := referenceassembly.NewRecoveryStorage(sourceRoots.TemporaryWork.Path, sourceRoots.ReferencePackStorage.Path, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func (capture *CurrentCapture) RestoreServer(t testing.TB, options ServerOptions
 			t.Fatalf("bind current restore target: %v", err)
 		}
 		roots := loaded.Deployment().Roots
-		targetPacks, err := referenceassembly.NewRecoveryStorage(roots.TemporaryWork.Path, roots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+		targetPacks, err := referenceassembly.NewRecoveryStorage(roots.TemporaryWork.Path, roots.ReferencePackStorage.Path, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}

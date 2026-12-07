@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
+	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"github.com/JochiRaider/cartulary/referencepacks/format/dataset"
 )
 
@@ -24,38 +25,49 @@ type ProducedWindowsPack struct {
 
 func WindowsSetDigest(t testing.TB, f ProducedWindowsPack) string {
 	t.Helper()
-	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, dataset.ProfileID)
+	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256)
 }
 
-func producedSetDigest(t testing.TB, f PortablePackFixture, manifestSHA, payloadSHA, profile string) string {
+// producedSetDigest is the digest of the set a deployment selects when the
+// fixture's pack joins the Base registries of the release. Each release
+// binding is admitted by the production decoder, the pack's profile comes
+// from the profile catalog, and BuildSet holds the members to that catalog
+// and to the mandatory registries.
+func producedSetDigest(t testing.TB, f PortablePackFixture, manifestSHA, payloadSHA string) string {
 	t.Helper()
-	repositoryRoot := checkout.Root(t)
 	//cartulary:reads contracts/reference-packs/builtins/release.v3.json
-	b, e := os.ReadFile(filepath.Join(repositoryRoot, "contracts/reference-packs/builtins/release.v3.json"))
-	if e != nil {
-		t.Fatal(e)
+	b, err := os.ReadFile(filepath.Join(checkout.Root(t), "contracts/reference-packs/builtins/release.v3.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
 	var release struct {
 		Packs []struct {
-			Binding packformat.SetMember `json:"binding"`
+			Binding json.RawMessage `json:"binding"`
 		} `json:"packs"`
 	}
-	if e = json.Unmarshal(b, &release); e != nil {
-		t.Fatal(e)
-	}
-	if len(release.Packs) != 3 {
-		t.Fatal("expected three Base registries")
+	if err := json.Unmarshal(b, &release); err != nil {
+		t.Fatal(err)
 	}
 	members := []packformat.SetMember{}
-	for _, p := range release.Packs {
-		member := p.Binding
-		member.Contract = packformat.ContractID
-		members = append(members, member)
+	for _, pack := range release.Packs {
+		canonical, err := canonicaljson.Canonicalize(pack.Binding)
+		if err != nil {
+			t.Fatal(err)
+		}
+		binding, err := packformat.DecodeBuiltinReleaseBinding(canonical)
+		if err != nil {
+			t.Fatal(err)
+		}
+		members = append(members, packformat.SetMember{Key: binding.Key, Version: binding.Version, ManifestSHA256: binding.ManifestSHA256, PayloadSHA256: binding.PayloadSHA256, Contract: packformat.ContractID, ProfileID: binding.ProfileID, ProfileVersion: binding.ProfileVersion})
 	}
-	members = append(members, packformat.SetMember{Key: f.Key, Version: f.Version, ManifestSHA256: manifestSHA, PayloadSHA256: payloadSHA, Contract: packformat.ContractID, ProfileID: profile, ProfileVersion: "1"})
-	set, e := packformat.BuildSet(members)
-	if e != nil {
-		t.Fatal(e)
+	profile, ok := packformat.ProfileForKey(f.Key)
+	if !ok {
+		t.Fatal("fixture pack key has no profile", f.Key)
+	}
+	members = append(members, packformat.SetMember{Key: f.Key, Version: f.Version, ManifestSHA256: manifestSHA, PayloadSHA256: payloadSHA, Contract: packformat.ContractID, ProfileID: profile.ID, ProfileVersion: profile.Version})
+	set, err := packformat.BuildSet(members)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return set.SHA256
 }

@@ -3,7 +3,7 @@ package recovery_test
 import (
 	"context"
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"testing"
 	"time"
 
@@ -56,10 +56,10 @@ func newCapturedBackupContractFixture(t *testing.T, ctx context.Context, postgre
 		t.Fatal(err)
 	}
 	t.Cleanup(sourceLive.Close)
-	if err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: sourcePool, Storage: sourceLive}).Start(ctx, false, time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)); err != nil {
+	if err := referencetest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: sourcePool, Storage: sourceLive}).Start(ctx, false, time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
-	sourcePacks, err := referenceassembly.NewRecoveryStorage(sourceTemporary, sourcePublished, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+	sourcePacks, err := referenceassembly.NewRecoveryStorage(sourceTemporary, sourcePublished, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}

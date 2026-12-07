@@ -154,23 +154,13 @@ func (r *incidentReferences) prepareImport(ctx context.Context, request Incident
 	required := packformat.RequiredPortableVersions(content, refs.format())
 	p := &PreparedReferenceImport{owner: r, incident: incident, operation: operation, actor: actor, at: at.UTC(), refs: refs, canonical: canonical, input: input}
 	// Proven exact replay precedes fresh availability and revision checks.
-	var previous, previousInput []byte
-	var previousOperation, previousActor uuid.UUID
-	err = r.verifier.pool.QueryRow(ctx, `SELECT c.canonical_references,c.operation_id,o.actor_user_id,o.frozen_input FROM reference_pack_portable_catalogs c JOIN reference_pack_operations o USING(operation_id) WHERE c.incident_id=$1`, incident).Scan(&previous, &previousOperation, &previousActor, &previousInput)
-	if err == nil {
-		if previousOperation != incidentRetentionOperationID(operation) || previousActor != actor || !bytes.Equal(previous, canonical) || !bytes.Equal(previousInput, input) {
-			return nil, errors.New("reference pack: incident reference replay mismatch")
-		}
-		p.replay = true
-		return p, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if p.replay, err = p.committedReplay(ctx, r.verifier.pool); err != nil {
 		return nil, err
 	}
-	scope := request.ExecutionScope
-	if scope != nil && (scope.owner != r || scope.execution != request.Execution || scope.started != request.ExecutionStarted) {
-		return nil, errors.New("reference pack: foreign parent execution scope")
+	if p.replay {
+		return p, nil
 	}
+	scope := request.ExecutionScope
 	cohort, found, err := r.loadPortablePreparation(ctx, request, p)
 	if err != nil {
 		return nil, err
@@ -336,21 +326,32 @@ func unavailableReference(v importedReferenceVersion, reason string) importedRef
 	return v
 }
 
+// committedReplay reports whether the incident already holds a committed
+// reference catalog. A committed catalog must be the exact replay of this
+// preparation: the same derived operation, actor, catalog and frozen input.
+func (p *PreparedReferenceImport) committedReplay(ctx context.Context, db identityQuery) (bool, error) {
+	var previous, previousInput []byte
+	var previousOperation, previousActor uuid.UUID
+	err := db.QueryRow(ctx, `SELECT c.canonical_references,c.operation_id,o.actor_user_id,o.frozen_input FROM reference_pack_portable_catalogs c JOIN reference_pack_operations o USING(operation_id) WHERE c.incident_id=$1`, p.incident).Scan(&previous, &previousOperation, &previousActor, &previousInput)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if previousOperation != incidentRetentionOperationID(p.operation) || previousActor != p.actor || !bytes.Equal(previous, p.canonical) || !bytes.Equal(previousInput, p.input) {
+		return false, errors.New("reference pack: incident reference replay mismatch")
+	}
+	return true, nil
+}
+
 func (r *incidentReferences) ApplyImportTx(ctx context.Context, tx pgx.Tx, p *PreparedReferenceImport) error {
 	if tx == nil || p == nil || p.owner != r {
 		return errors.New("reference pack: foreign incident preparation")
 	}
 	operation := incidentRetentionOperationID(p.operation)
-	var previous, previousInput []byte
-	var previousOperation, previousActor uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT c.canonical_references,c.operation_id,o.actor_user_id,o.frozen_input FROM reference_pack_portable_catalogs c JOIN reference_pack_operations o USING(operation_id) WHERE c.incident_id=$1`, p.incident).Scan(&previous, &previousOperation, &previousActor, &previousInput)
-	if err == nil {
-		if previousOperation != operation || previousActor != p.actor || !bytes.Equal(previous, p.canonical) || !bytes.Equal(previousInput, p.input) {
-			return errors.New("reference pack: incident reference replay mismatch")
-		}
-		return nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	committed, err := p.committedReplay(ctx, tx)
+	if err != nil || committed {
 		return err
 	}
 	if p.replay {
@@ -374,20 +375,12 @@ func (r *incidentReferences) ApplyImportTx(ctx context.Context, tx pgx.Tx, p *Pr
 			keys = append(keys, v.reference.Key)
 		}
 		slices.Sort(keys)
-		for _, key := range slices.Compact(keys) {
-			inserted, err := tx.Exec(ctx, `INSERT INTO reference_pack_key_state(pack_key,revision) VALUES($1,1) ON CONFLICT DO NOTHING`, key)
-			if err != nil {
-				return err
-			}
-			revision, err := lockKeyRevisionTx(ctx, tx, key)
-			if err != nil {
-				return err
-			}
-			for _, v := range p.versions {
-				if v.reference.Key == key && ((v.revision == 0 && inserted.RowsAffected() != 1) || (v.revision != 0 && v.revision != revision)) {
-					return &OperationRejection{Reason: "stale_admission_state"}
-				}
-			}
+		guarded, err := lockGuardKeysTx(ctx, tx, slices.Compact(keys))
+		if err != nil {
+			return err
+		}
+		if err := confirmSelectedRevisions(p.versions, guarded); err != nil {
+			return err
 		}
 	}
 	var declared struct {
@@ -448,7 +441,7 @@ func (r *incidentReferences) ApplyImportTx(ctx context.Context, tx pgx.Tx, p *Pr
 		if !complete {
 			continue
 		}
-		retained, err := retainSetTx(ctx, tx, set.Members, operation)
+		retained, err := retainSetTx(ctx, tx, set.Members)
 		if err != nil {
 			return err
 		}

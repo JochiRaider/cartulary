@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 func Digest(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
 func equalHex(left, right string) bool {
-	a, ok := hexBytes(left, 32)
-	b, other := hexBytes(right, 32)
+	a, ok := schema.HexBytes(left, 32)
+	b, other := schema.HexBytes(right, 32)
 	return ok && other && subtle.ConstantTimeCompare(a, b) == 1
 }
 func ValidateInventory(manifest Manifest, inventory Inventory, operator bool) error {

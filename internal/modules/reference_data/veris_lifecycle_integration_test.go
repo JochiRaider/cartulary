@@ -15,7 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -29,7 +29,7 @@ func TestVERISCanonicalProductionLifecycle_Integration(t *testing.T) { runVERISL
 func TestVERISRealReleaseImport_Integration(t *testing.T) { runVERISLifecycle(t, true) }
 
 func runVERISLifecycle(t *testing.T, realRelease bool) {
-	expected := referencetest.OwnerFixture(t, "veris_lifecycle")
+	expected := referencefixture.OwnerFixture(t, "veris_lifecycle")
 	if expected.Condition == nil || *expected.Condition != "verified_available" {
 		t.Fatal("VERIS fixture expectation")
 	}
@@ -37,15 +37,15 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	now := time.Now().UTC()
 	var err error
 	var keys *referencepackfixture.SigningContext
-	var a referencetest.ProducedVERISPack
+	var a referencefixture.ProducedVERISPack
 	if realRelease {
-		a = referencetest.VERISRelease(t)
+		a = referencefixture.VERISRelease(t)
 	} else {
 		keys, err = referencepackfixture.NewSigningContext("fixture.veris.dataset.v1", "framework.veris")
 		if err != nil {
 			t.Fatal(err)
 		}
-		a = referencetest.VERISFixture(t, "fixture-a", now, keys, 1)
+		a = referencefixture.VERISFixture(t, "fixture-a", now, keys, 1)
 	}
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err = os.WriteFile(bootstrap, a.Bootstrap, 0600); err != nil {
@@ -56,7 +56,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	if realRelease {
 		// The retained release verifies at its pinned trusted instant
 		// (RP-REQ-282), so the row does not expire with the release's metadata.
-		trusted := referencetest.RetainedReleaseClock(t, a.ReleaseIssuedAt)
+		trusted := referencefixture.RetainedReleaseClock(t, a.ReleaseIssuedAt)
 		options.ConfigureRuntime = func(o *server.Options) { o.ReferencePackClock = trusted }
 	}
 	harness := runtime.StartServer(t, options)
@@ -79,14 +79,14 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 			t.Fatal("unexpected Base member", m.Key)
 		}
 	}
-	upload := func(f referencetest.ProducedVERISPack, txn string) {
+	upload := func(f referencefixture.ProducedVERISPack, txn string) {
 		response := postReferencePackUpload(t, harness.Server.HTTP.URL, admin, `{"client_txn_id":"`+txn+`"}`, f.Container, "veris.tar", "application/x-tar")
 		job := httptestx.RequireSuccessEnvelope(t, response, http.StatusAccepted)["data"].(map[string]any)
 		if terminal := requireJob(t, harness, admin, job["job_id"].(string)); terminal["status"] != "succeeded" {
 			t.Fatalf("VERIS producer import: %#v", terminal)
 		}
 	}
-	activate := func(f referencetest.ProducedVERISPack, txn string) {
+	activate := func(f referencefixture.ProducedVERISPack, txn string) {
 		httptestx.RequireSuccessEnvelope(t, postAction(t, harness, admin, "/api/v1/reference-packs/"+f.Key+"/"+f.Version+"/activate", txn, ""), http.StatusOK)
 	}
 	upload(a, "veris-import-a")
@@ -107,7 +107,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	if selected.Error != nil || len(selected.Value.Members) != 4 {
 		t.Fatal("VERIS plus Base set", selected.Error)
 	}
-	if selected.Value.ID != "rpset_"+referencetest.VERISSetDigest(t, a) {
+	if selected.Value.ID != "rpset_"+referencefixture.VERISSetDigest(t, a) {
 		t.Fatal("independent exact-set identity")
 	}
 	t.Logf("VERIS A exact set=%s", selected.Value.ID)
@@ -193,11 +193,11 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	if realRelease {
 		return
 	}
-	b := referencetest.VERISFixture(t, "fixture-b", now, keys, 2)
+	b := referencefixture.VERISFixture(t, "fixture-b", now, keys, 2)
 	upload(b, "veris-import-b")
 	activate(b, "veris-activate-b")
 	current := consumer.ResolveCurrentPackSet(ctx)
-	if current.Error != nil || current.Value.ID != "rpset_"+referencetest.VERISSetDigest(t, b) || current.Value.ID == selected.Value.ID {
+	if current.Error != nil || current.Value.ID != "rpset_"+referencefixture.VERISSetDigest(t, b) || current.Value.ID == selected.Value.ID {
 		t.Fatal("synthetic B identity", current.Error)
 	}
 	oldID := ""
@@ -215,7 +215,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 	if historical.Error != nil || historical.Value.Provenance.ManifestSHA256 != a.ManifestSHA256 {
 		t.Fatal("replacement changed historical provenance")
 	}
-	renewed := referencetest.VERISFixture(t, "fixture-b", now, keys, 3)
+	renewed := referencefixture.VERISFixture(t, "fixture-b", now, keys, 3)
 	if renewed.ManifestSHA256 != b.ManifestSHA256 || renewed.PayloadSHA256 != b.PayloadSHA256 {
 		t.Fatal("renewal changed logical identity")
 	}
@@ -242,7 +242,7 @@ func runVERISLifecycle(t *testing.T, realRelease bool) {
 		codes[check.ID] = check.Code
 	}
 	for i, tc := range []struct{ version, check string }{{"negative-v1-entry", "content_schema"}, {"negative-identity", "content_semantics"}, {"negative-provenance", "content_semantics"}} {
-		negative := referencetest.VERISFixture(t, tc.version, now, keys, int64(4+i))
+		negative := referencefixture.VERISFixture(t, tc.version, now, keys, int64(4+i))
 		response := postReferencePackUpload(t, harness.Server.HTTP.URL, admin, `{"client_txn_id":"`+tc.version+`"}`, negative.Container, "negative.tar", "application/x-tar")
 		job := httptestx.RequireSuccessEnvelope(t, response, http.StatusAccepted)["data"].(map[string]any)
 		terminal := requireJob(t, harness, admin, job["job_id"].(string))

@@ -1,14 +1,21 @@
 package packformat
 
 import (
-	"encoding/json"
 	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 	"golang.org/x/text/unicode/norm"
+)
+
+// The two evaluation failures that the Indicator owner maps to a field of
+// its own request. Every other code is reported as it is.
+const (
+	IndicatorTypeUnsupported      = "indicator_type_unsupported"
+	IndicatorValueKindUnsupported = "indicator_value_kind_unsupported"
 )
 
 type IndicatorPolicy struct {
@@ -39,9 +46,11 @@ var indicatorPolicies = loadIndicatorPolicies()
 
 func loadIndicatorPolicies() map[string]IndicatorPolicy {
 	var catalog struct {
+		SchemaID string            `json:"schema_id"`
 		Policies []IndicatorPolicy `json:"policies"`
 	}
-	if err := json.Unmarshal(projection("indicator_algorithms.v1.json"), &catalog); err != nil || len(catalog.Policies) != 9 {
+	loadCatalog("indicator_algorithms.v1.json", "cartulary.reference_pack_indicator_algorithms.v1", &catalog)
+	if len(catalog.Policies) != 9 {
 		panic("invalid indicator algorithm projection")
 	}
 	result := map[string]IndicatorPolicy{}
@@ -72,10 +81,10 @@ func Evaluate(policy IndicatorPolicy, kind, raw string) (Evaluation, error) {
 	}
 	registered, ok := indicatorPolicies[policy.Type]
 	if !ok {
-		return Evaluation{}, fail("indicator_type_unsupported")
+		return Evaluation{}, fail(IndicatorTypeUnsupported)
 	}
 	if !slices.Contains(policy.Kinds, kind) {
-		return Evaluation{}, fail("indicator_value_kind_unsupported")
+		return Evaluation{}, fail(IndicatorValueKindUnsupported)
 	}
 	if policy.Normalize != registered.Normalize || policy.Validate != registered.Validate || policy.Defang != registered.Defang || policy.Dedupe != registered.Dedupe || !slices.Equal(policy.Kinds, registered.Kinds) {
 		return Evaluation{}, fail("indicator_algorithm_unsupported")
@@ -199,7 +208,7 @@ func normalizeIndicator(family, raw string) (string, string) {
 		}
 		return "", "invalid_http_url"
 	case "sha256":
-		if _, ok := hexBytes(asciiLower(v), 32); ok {
+		if _, ok := formatschema.HexBytes(asciiLower(v), 32); ok {
 			return asciiLower(v), ""
 		}
 		return "", "invalid_sha256"

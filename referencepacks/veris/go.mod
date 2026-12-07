@@ -3,7 +3,7 @@ module github.com/JochiRaider/cartulary/referencepacks/veris
 go 1.27.3
 
 require (
-	github.com/JochiRaider/cartulary/referencepacks/format v0.1.0-dev.54251c5b6c647d7a17fe9cc98d31c5a6da334d01be9a164a0ec33b994aae7aad
+	github.com/JochiRaider/cartulary/referencepacks/format v0.1.0-dev.e7980a74191d8bbd97578459f10ab209fe0d7bd4479cefa0c4a1aa51cda0cd62
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	golang.org/x/text v0.43.0
 )

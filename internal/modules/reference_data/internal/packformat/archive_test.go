@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 	"hash/crc32"
 	"io"
 	"reflect"
@@ -44,7 +45,7 @@ func TestArchiveZIPMetadataHasBoundedWorkingReads_Unit(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &countedArchiveReader{Reader: bytes.NewReader(b.Bytes())}
-	inventory, err := Extract(context.Background(), reader, int64(b.Len()), DefaultArchiveLimits(), memoryDestination{})
+	inventory, err := Extract(context.Background(), reader, int64(b.Len()), envelope.DefaultArchiveLimits(), memoryDestination{})
 	if err != nil || len(inventory) != 32 {
 		t.Fatalf("metadata fixture: %v", err)
 	}
@@ -96,7 +97,7 @@ func TestArchiveZIPChecksDecodedCRCSizeAndCompressedEnd_Unit(t *testing.T) {
 			if err := w.Close(); err != nil {
 				t.Fatal(err)
 			}
-			_, err = Extract(context.Background(), bytes.NewReader(b.Bytes()), int64(b.Len()), DefaultArchiveLimits(), memoryDestination{})
+			_, err = Extract(context.Background(), bytes.NewReader(b.Bytes()), int64(b.Len()), envelope.DefaultArchiveLimits(), memoryDestination{})
 			if (err == nil) != test.valid {
 				t.Fatalf("admission: %v", err)
 			}
@@ -120,7 +121,7 @@ func TestArchiveTARPaddingHasIndependentStructuralBound_Unit(t *testing.T) {
 				}
 				data = encoded.Bytes()
 			}
-			_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), memoryDestination{})
+			_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), memoryDestination{})
 			if blocks <= 20 && err != nil {
 				t.Fatalf("padding %d, gzip %v: %v", blocks, gzipWrapped, err)
 			}
@@ -158,7 +159,7 @@ func TestArchiveDirectoryMarkersHaveAnIndependentStructuralBound_Unit(t *testing
 		if err := writer.Close(); err != nil {
 			t.Fatal(err)
 		}
-		inventory, err := Extract(context.Background(), bytes.NewReader(b.Bytes()), int64(b.Len()), DefaultArchiveLimits(), memoryDestination{})
+		inventory, err := Extract(context.Background(), bytes.NewReader(b.Bytes()), int64(b.Len()), envelope.DefaultArchiveLimits(), memoryDestination{})
 		if count == 10000 {
 			if err != nil || len(inventory) != 1 {
 				t.Fatalf("at-limit directories: %v", err)
@@ -175,7 +176,7 @@ func TestArchiveDirectoryMarkersHaveAnIndependentStructuralBound_Unit(t *testing
 func TestArchiveRatioUsesCompleteContainerOnceAndHandlesOverflow_Unit(t *testing.T) {
 	t.Run("complete file byte boundary", testCompleteArchiveFileByteBoundary)
 	data := container(t, "gzip", []string{"payload/one", "payload/two"}, bytes.Repeat([]byte("a"), 100000))
-	limits := DefaultArchiveLimits()
+	limits := envelope.DefaultArchiveLimits()
 	limits.CompressionRatio = 150000 / int64(len(data))
 	if limits.CompressionRatio < 1 || limits.CompressionRatio > 1000 || int64(len(data))*limits.CompressionRatio >= 200000 || int64(len(data))*limits.CompressionRatio < 100000 {
 		t.Fatal("ratio fixture no longer straddles the two-member boundary")
@@ -239,7 +240,7 @@ func TestArchiveContainersHaveEquivalentLogicalBytes_Unit(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			data := container(t, kind, []string{"manifest.json", "payload/entries.ndjson"}, []byte("{}\n"))
 			destination := memoryDestination{}
-			limits := DefaultArchiveLimits()
+			limits := envelope.DefaultArchiveLimits()
 			limits.ContainerBytes = int64(len(data))
 			limits.ExtractedBytes = 6
 			limits.Members = 2
@@ -274,7 +275,7 @@ func TestArchiveAdmissionRejectsAttacksAndLimits_Unit(t *testing.T) {
 		} {
 			t.Run(kind+"/"+test.name, func(t *testing.T) {
 				data := container(t, kind, test.names, []byte("{}"))
-				_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), memoryDestination{})
+				_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), memoryDestination{})
 				var rejected *Failure
 				if !errors.As(err, &rejected) || rejected.Code != test.code {
 					t.Fatalf("error=%v, want %s", err, test.code)
@@ -282,7 +283,7 @@ func TestArchiveAdmissionRejectsAttacksAndLimits_Unit(t *testing.T) {
 			})
 		}
 		data := container(t, kind, []string{"manifest.json"}, []byte("{}"))
-		limits := DefaultArchiveLimits()
+		limits := envelope.DefaultArchiveLimits()
 		limits.ExtractedBytes = 1
 		destination := memoryDestination{}
 		_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), limits, destination)
@@ -293,7 +294,7 @@ func TestArchiveAdmissionRejectsAttacksAndLimits_Unit(t *testing.T) {
 	}
 	data := container(t, "gzip", []string{"manifest.json"}, []byte("{}"))
 	data = append(data, container(t, "gzip", []string{"other"}, []byte("{}"))...)
-	if _, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), memoryDestination{}); err == nil {
+	if _, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), memoryDestination{}); err == nil {
 		t.Fatal("accepted concatenated gzip")
 	}
 }
@@ -310,7 +311,7 @@ func TestArchivePathDirectoryExceptionAndCancellation_Unit(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	data := container(t, "tar", []string{"manifest.json"}, []byte("{}"))
-	if _, err := Extract(ctx, bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), memoryDestination{}); !errors.Is(err, context.Canceled) {
+	if _, err := Extract(ctx, bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), memoryDestination{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation=%v", err)
 	}
 }
@@ -335,8 +336,8 @@ func TestArchiveRegistryPrecedenceAndNoRejectedWrites_Unit(t *testing.T) {
 					}
 					data := container(t, kind, names, []byte("payload"))
 					destination := memoryDestination{}
-					_, err := extractWithDiagnostics(context.Background(), bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), destination, nil)
-					var f *Failure
+					_, err := extractWithDiagnostics(context.Background(), bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), destination, nil)
+					var f *rangeFailure
 					if !errors.As(err, &f) || f.CheckID != tc.check || f.Summary == nil || f.Summary.Total != tc.count {
 						t.Fatalf("%s: %#v / %v", tc.check, f, err)
 					}
@@ -364,7 +365,7 @@ func TestArchiveRegistryPrecedenceAndNoRejectedWrites_Unit(t *testing.T) {
 	}
 	t.Run("format before size", func(t *testing.T) {
 		data := bytes.Repeat([]byte("invalid"), 100)
-		limits := DefaultArchiveLimits()
+		limits := envelope.DefaultArchiveLimits()
 		limits.ContainerBytes = 4
 		_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), limits, memoryDestination{})
 		var f *Failure
@@ -376,7 +377,7 @@ func TestArchiveRegistryPrecedenceAndNoRejectedWrites_Unit(t *testing.T) {
 		data := container(t, "tar", []string{"../secret", "ok"}, []byte("x"))
 		data[len(data)-1] = 1
 		destination := memoryDestination{}
-		_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), destination)
+		_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), destination)
 		var f *Failure
 		if !errors.As(err, &f) || f.CheckID != "archive_structure" || len(destination) != 0 {
 			t.Fatal(err)
@@ -399,7 +400,7 @@ func TestArchiveRegistryPrecedenceAndNoRejectedWrites_Unit(t *testing.T) {
 				t.Fatal(err)
 			}
 			destination := memoryDestination{}
-			_, err := Extract(context.Background(), bytes.NewReader(encoded.Bytes()), int64(encoded.Len()), DefaultArchiveLimits(), destination)
+			_, err := Extract(context.Background(), bytes.NewReader(encoded.Bytes()), int64(encoded.Len()), envelope.DefaultArchiveLimits(), destination)
 			var f *Failure
 			if !errors.As(err, &f) || f.CheckID != "archive_path" || len(destination) != 0 {
 				t.Fatal(err)
@@ -426,7 +427,7 @@ func TestArchiveExtractionRejectsChangedAdmittedSource_Unit(t *testing.T) {
 	first := container(t, "tar", []string{"safe"}, []byte("payload"))
 	changed := container(t, "tar", []string{"../unsafe"}, []byte("payload"))
 	destination := memoryDestination{}
-	_, err := Extract(context.Background(), &changingArchiveReader{first: bytes.NewReader(first), second: bytes.NewReader(changed)}, int64(len(first)), DefaultArchiveLimits(), destination)
+	_, err := Extract(context.Background(), &changingArchiveReader{first: bytes.NewReader(first), second: bytes.NewReader(changed)}, int64(len(first)), envelope.DefaultArchiveLimits(), destination)
 	if !errors.Is(err, errStorage) || len(destination) != 0 {
 		t.Fatalf("changed source reached extraction: %v", err)
 	}
@@ -459,7 +460,7 @@ func TestArchiveTAROriginalNameAndChecksumAdmission_Unit(t *testing.T) {
 				copy(data[148:156], []byte(fmt.Sprintf("%06o\x00 ", checksum)))
 			}
 			destination := memoryDestination{}
-			_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), destination)
+			_, err := Extract(context.Background(), bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), destination)
 			var f *Failure
 			check := "archive_structure"
 			if field == "extension traversal" {

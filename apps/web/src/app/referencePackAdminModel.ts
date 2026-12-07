@@ -1,3 +1,7 @@
+import {
+  commonJobDoesNotRegress,
+  terminalCommonJob,
+} from "../services/commonJobContract";
 import type {
   ReferencePackAction,
   ReferencePackAttempt,
@@ -6,6 +10,7 @@ import type {
   ReferencePackPaging,
   ReferencePackProblem,
   ReferencePackQuery,
+  ReferencePackReason,
   ReferencePackValidationSummary,
   ReferencePackVersion,
 } from "../services/referencePacks";
@@ -19,9 +24,6 @@ export type ReferencePackAuthority = {
   readonly lifetime: string;
   readonly actorId: string;
 };
-export const terminalReferencePackJobStates = new Set<
-  ReferencePackJobResource["status"]
->(["succeeded", "failed", "canceled"]);
 export function referencePackJobPurpose(command: ReferencePackCommand) {
   if (command.kind === "import") return "reference_pack_import";
   if (command.kind === "reverify") return "reference_pack_reverify";
@@ -195,9 +197,7 @@ export function referencePackBusy(state: ReferencePackAdminState) {
       ["checking", "submitting", "replaying", "uncertain", "accepted"].includes(
         state.operation.phase,
       )) ||
-    Object.values(state.jobs).some(
-      (job) => !terminalReferencePackJobStates.has(job.snapshot.status),
-    )
+    Object.values(state.jobs).some((job) => !terminalCommonJob(job.snapshot))
   );
 }
 export function referencePackListStatus(state: ReferencePackAdminState) {
@@ -231,35 +231,132 @@ export function referencePackCommandLabel(command: ReferencePackCommand) {
       return `${{ activate: "Activate", disable: "Disable", reverify: "Reverify", remove: "Remove" }[command.kind]} ${command.target.pack_key}@${command.target.pack_version}`;
   }
 }
+const verificationFailed =
+  "Pack verification failed. Review the bundle and its integrity before another import or verification.";
+const sizeLimitExceeded = "The bundle exceeds a size limit of this deployment.";
+const manifestInvalid = "The bundle manifest is malformed.";
+const contentInvalid =
+  "The bundle content failed validation. Review the validation details.";
+const signedMetadataInvalid =
+  "The bundle's signed metadata could not be verified.";
+const dependencyUnsatisfied =
+  "A pack that this version depends on is missing from the resulting pack set. Import or activate the dependency first.";
+const dependencyCycle =
+  "The resulting pack set would contain a dependency cycle. Review the dependencies of the selected versions.";
+const packConflict =
+  "This version conflicts with another pack in the resulting pack set. Disable the conflicting pack or choose another version.";
+const typeRegistryIncompatible =
+  "The replacement registry is incompatible with retained records or required Base entries.";
+
+/**
+ * One text for every reason the error registry declares for an operation
+ * rejection. The key type is the registry's, so a reason the registry drops
+ * or adds is a type error here.
+ */
+const operationRejectedText: Readonly<
+  Record<ReferencePackReason<"reference_pack_operation_rejected">, string>
+> = {
+  verification_pending:
+    "A verification operation is pending for this pack key. Wait for its outcome before another action.",
+  no_successful_verification:
+    "This version has never passed verification. Import its container again explicitly.",
+  stale_admission_state:
+    "A relevant dependency changed during this operation. Review current state and submit a new request.",
+  clock_untrusted:
+    "The deployment has not asserted a trusted clock. Ask the deployment operator to configure it before verification or activation.",
+  pinned:
+    "Historical artifacts retain this version. It cannot be removed while those references exist.",
+  active:
+    "This version is active. Disable it or activate a replacement before removal.",
+  packaged_builtin:
+    "Release-provided Base registries cannot be disabled or removed.",
+  removed:
+    "This version has been removed. An explicit import is required to restore it.",
+  not_disableable:
+    "This version is not available or is already disabled, so it cannot be disabled.",
+  dependency_unsatisfied: dependencyUnsatisfied,
+  dependency_cycle: dependencyCycle,
+  pack_conflict: packConflict,
+  required_registry_gap:
+    "The pack set would lack a required Base registry. Ask the deployment operator to restore the Base registries.",
+  contract_incompatible:
+    "This version's pack contract is not supported by this deployment.",
+  type_registry_incompatible: typeRegistryIncompatible,
+};
+
+/**
+ * One text for every reason the error registry declares for a verification
+ * failure. A reason with nothing more specific to say takes the general
+ * text; the validation details name the failed check.
+ */
+const verificationFailedText: Readonly<
+  Record<ReferencePackReason<"reference_pack_verification_failed">, string>
+> = {
+  archive_compression_ratio_exceeded: sizeLimitExceeded,
+  archive_extracted_bytes_exceeded: sizeLimitExceeded,
+  archive_member_count_exceeded: sizeLimitExceeded,
+  archive_structure_invalid: verificationFailed,
+  bundle_hint_invalid: verificationFailed,
+  bundle_hint_noncanonical: verificationFailed,
+  checksum_mismatch: "The bundle checksum did not match its contents.",
+  container_bytes_exceeded: sizeLimitExceeded,
+  content_schema_invalid: contentInvalid,
+  content_semantic_invalid: contentInvalid,
+  contract_incompatible:
+    "The bundle contract version is not supported by this deployment.",
+  dependency_cycle: dependencyCycle,
+  dependency_unsatisfied: dependencyUnsatisfied,
+  disallowed_content: "The bundle contains unsupported content.",
+  disallowed_member_type: verificationFailed,
+  duplicate_object_member: verificationFailed,
+  manifest_encoding_invalid: manifestInvalid,
+  manifest_json_invalid: manifestInvalid,
+  manifest_noncanonical: manifestInvalid,
+  manifest_schema_invalid: manifestInvalid,
+  metadata_expired:
+    "The bundle's signed metadata has expired. Obtain a current release.",
+  metadata_expiry_policy_invalid: signedMetadataInvalid,
+  metadata_mix_and_match_detected: signedMetadataInvalid,
+  metadata_noncanonical: signedMetadataInvalid,
+  metadata_rollback_detected: signedMetadataInvalid,
+  missing_integrity_metadata: signedMetadataInvalid,
+  pack_conflict: packConflict,
+  pack_release_sequence_collision: verificationFailed,
+  pack_release_sequence_rollback: verificationFailed,
+  pack_version_collision: verificationFailed,
+  path_collision: verificationFailed,
+  path_traversal: "The bundle contains an unsafe archive path.",
+  payload_missing: "A required bundle payload is missing.",
+  required_member_missing: verificationFailed,
+  signature_threshold_not_met: "The bundle signature could not be verified.",
+  target_length_mismatch: signedMetadataInvalid,
+  target_not_declared: signedMetadataInvalid,
+  tuf_metadata_invalid: signedMetadataInvalid,
+  tuf_root_rotation_invalid: signedMetadataInvalid,
+  tuf_root_untrusted: signedMetadataInvalid,
+  type_registry_incompatible: typeRegistryIncompatible,
+  undeclared_member: verificationFailed,
+  unexpected_target: signedMetadataInvalid,
+  unsupported_container_format: verificationFailed,
+  verification_timeout:
+    "Verification did not finish within the deployment's time limit.",
+};
+
+/** Whether a closed reason map has a text for the reason. */
+function hasReasonText<Reason extends string>(
+  texts: Readonly<Record<Reason, string>>,
+  reason: string | undefined,
+): reason is Reason {
+  return reason !== undefined && Object.hasOwn(texts, reason);
+}
+
 export function referencePackProblemText(problem: ReferencePackProblem) {
   if (isTemporaryUnavailability(problem)) return temporaryUnavailabilityText();
   switch (problem.kind) {
     case "operation_rejected":
-      return (
-        (
-          {
-            verification_pending:
-              "A verification operation is pending for this pack key. Wait for its outcome before another action.",
-            no_successful_verification:
-              "This version has never passed verification. Import its container again explicitly.",
-            stale_admission_state:
-              "A relevant dependency changed during this operation. Review current state and submit a new request.",
-            clock_untrusted:
-              "The deployment has not asserted a trusted clock. Ask the deployment operator to configure it before verification or activation.",
-            pinned:
-              "Historical artifacts retain this version. It cannot be removed while those references exist.",
-            active:
-              "This version is active. Disable it or activate a replacement before removal.",
-            packaged_builtin:
-              "Release-provided Base registries cannot be disabled or removed.",
-            removed:
-              "This version has been removed. An explicit import is required to restore it.",
-            type_registry_incompatible:
-              "The replacement registry is incompatible with retained records or required Base entries.",
-          } as Record<string, string>
-        )[problem.reason ?? ""] ??
-        "The operation is not eligible in the current pack state. Reload the catalog and review its dependencies."
-      );
+      return hasReasonText(operationRejectedText, problem.reason)
+        ? operationRejectedText[problem.reason]
+        : "The operation is not eligible in the current pack state. Reload the catalog and review its dependencies.";
     case "state_conflict":
       return "The pack state changed. Review its current state before choosing another action.";
     case "activation_rejected":
@@ -267,21 +364,9 @@ export function referencePackProblemText(problem: ReferencePackProblem) {
         ? "This exact version is already active. Reload to review its current state."
         : "This version cannot be activated. Review its verification and availability.";
     case "verification_failed":
-      return (
-        (
-          {
-            contract_incompatible:
-              "The bundle contract version is not supported by this deployment.",
-            checksum_mismatch:
-              "The bundle checksum did not match its contents.",
-            signature_mismatch: "The bundle signature could not be verified.",
-            payload_missing: "A required bundle payload is missing.",
-            path_traversal: "The bundle contains an unsafe archive path.",
-            disallowed_content: "The bundle contains unsupported content.",
-          } as Record<string, string>
-        )[problem.reason ?? ""] ??
-        "Pack verification failed. Review the bundle and its integrity before another import or verification."
-      );
+      return hasReasonText(verificationFailedText, problem.reason)
+        ? verificationFailedText[problem.reason]
+        : verificationFailed;
     case "transaction_conflict":
       return "The transaction identifier conflicts with an existing request. Review current state; this request cannot be replayed with different content.";
     case "contract":
@@ -405,47 +490,6 @@ export function selectionChanged(
       : state.selectedKeys.filter((value) => value !== key),
   };
 }
-const reachableJobStates: Record<
-  ReferencePackJobResource["status"],
-  readonly ReferencePackJobResource["status"][]
-> = {
-  queued: [
-    "queued",
-    "running",
-    "cancel_requested",
-    "succeeded",
-    "failed",
-    "canceled",
-  ],
-  running: ["running", "cancel_requested", "succeeded", "failed", "canceled"],
-  cancel_requested: ["cancel_requested", "succeeded", "failed", "canceled"],
-  succeeded: ["succeeded"],
-  failed: ["failed"],
-  canceled: ["canceled"],
-};
-export function acceptsReferencePackJob(
-  prior: ReferencePackJobResource,
-  next: ReferencePackJobResource,
-) {
-  if (
-    prior.job_id !== next.job_id ||
-    prior.submitted_by_user_id !== next.submitted_by_user_id ||
-    prior.submitted_at !== next.submitted_at ||
-    prior.status_route !== next.status_route ||
-    JSON.stringify(prior.scope) !== JSON.stringify(next.scope) ||
-    Date.parse(next.updated_at) < Date.parse(prior.updated_at) ||
-    !reachableJobStates[prior.status].includes(next.status) ||
-    next.progress.completed < prior.progress.completed ||
-    (prior.progress.total !== null &&
-      (next.progress.total === null ||
-        next.progress.total < prior.progress.total))
-  )
-    return false;
-  if (terminalReferencePackJobStates.has(prior.status))
-    return JSON.stringify(prior) === JSON.stringify(next);
-  return true;
-}
-
 /** Accept one authoritative observation without regressing another job or operation. */
 export function jobObserved(
   state: ReferencePackAdminState,
@@ -453,8 +497,8 @@ export function jobObserved(
   snapshot: ReferencePackJobResource,
 ): ReferencePackAdminState {
   const job = state.jobs[id];
-  if (!job || !acceptsReferencePackJob(job.snapshot, snapshot)) return state;
-  const terminal = terminalReferencePackJobStates.has(snapshot.status);
+  if (!job || !commonJobDoesNotRegress(job.snapshot, snapshot)) return state;
+  const terminal = terminalCommonJob(snapshot);
   return {
     ...state,
     jobs: {

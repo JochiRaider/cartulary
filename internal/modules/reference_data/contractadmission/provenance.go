@@ -15,33 +15,69 @@ func ValidateLocalProvenance(ctx context.Context, db Reader, data []byte, set pa
 	if packformat.ValidateProvenance(data, set) != nil {
 		return incompatible{}
 	}
-	return validateMemberProvenance(ctx, db, data, set, allowAbsent)
+	return validateMemberProvenance(ctx, storedManifests(db), data, set, allowAbsent)
+}
+
+// manifestSource returns the binding of one retained version's manifest, and
+// whether the version is retained. A manifest that does not satisfy the
+// current contract is an incompatible error.
+type manifestSource func(ctx context.Context, key, version string) (packformat.ManifestBinding, bool, error)
+
+// bindManifest admits one retained manifest under its stored distribution.
+func bindManifest(raw []byte, distribution packformat.DistributionKind) (packformat.Manifest, error) {
+	m, err := distribution.DecodeManifest(raw)
+	if err != nil {
+		return packformat.Manifest{}, incompatible{}
+	}
+	return m, nil
+}
+
+// storedManifests reads and admits one manifest for each lookup.
+func storedManifests(db Reader) manifestSource {
+	return func(ctx context.Context, key, version string) (packformat.ManifestBinding, bool, error) {
+		var raw []byte
+		var distribution packformat.DistributionKind
+		err := db.QueryRow(ctx, `SELECT v.manifest_bytes,c.distribution_kind FROM public.reference_pack_versions v JOIN public.reference_pack_candidates c USING(pack_key,pack_version) WHERE v.pack_key=$1 AND v.pack_version=$2`, key, version).Scan(&raw, &distribution)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return packformat.ManifestBinding{}, false, nil
+		}
+		if err != nil {
+			return packformat.ManifestBinding{}, false, err
+		}
+		m, err := bindManifest(raw, distribution)
+		if err != nil {
+			return packformat.ManifestBinding{}, true, err
+		}
+		binding, err := packformat.BindManifest(m, raw)
+		if err != nil {
+			return packformat.ManifestBinding{}, true, incompatible{}
+		}
+		return binding, true, nil
+	}
 }
 
 // validateMemberProvenance checks admitted provenance against each member's
-// exact retained manifest bytes.
-func validateMemberProvenance(ctx context.Context, db Reader, data []byte, set packformat.Set, allowAbsent bool) error {
+// exact retained manifest.
+func validateMemberProvenance(ctx context.Context, manifests manifestSource, data []byte, set packformat.Set, allowAbsent bool) error {
 	for _, member := range set.Members {
-		var raw []byte
-		var distribution packformat.DistributionKind
-		err := db.QueryRow(ctx, `SELECT v.manifest_bytes,c.distribution_kind FROM public.reference_pack_versions v JOIN public.reference_pack_candidates c USING(pack_key,pack_version) WHERE v.pack_key=$1 AND v.pack_version=$2`, member.Key, member.Version).Scan(&raw, &distribution)
-		if errors.Is(err, pgx.ErrNoRows) && allowAbsent {
-			continue
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			return incompatible{}
-		}
+		binding, retained, err := manifests(ctx, member.Key, member.Version)
 		if err != nil {
 			return err
 		}
-		if _, known := distribution.VerificationMethod(); !known || packformat.ValidateManifestProvenance(data, member, raw, distribution == packformat.OperatorImported) != nil {
+		if !retained {
+			if allowAbsent {
+				continue
+			}
+			return incompatible{}
+		}
+		if binding.ValidateProvenance(data, member) != nil {
 			return incompatible{}
 		}
 	}
 	return nil
 }
 
-func validateLocalSets(ctx context.Context, db Reader) error {
+func validateLocalSets(ctx context.Context, db Reader, manifests manifestSource) error {
 	after := ""
 	for {
 		var id, digest string
@@ -57,7 +93,10 @@ func validateLocalSets(ctx context.Context, db Reader) error {
 		if err != nil {
 			return incompatible{}
 		}
-		if err := ValidateLocalProvenance(ctx, db, provenance, set, false); err != nil {
+		if packformat.ValidateProvenance(provenance, set) != nil {
+			return incompatible{}
+		}
+		if err := validateMemberProvenance(ctx, manifests, provenance, set, false); err != nil {
 			return err
 		}
 		after = id

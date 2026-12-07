@@ -381,6 +381,52 @@ retained object, which a generic pack cannot satisfy: the derived index does
 not hold the descriptor. Every other statement of the adoption stands, and
 Reference Pack stays 0.6.0.
 
+The maintainer's 2026-12-06 answer "Adopt U-5 and U-6" adopts two further
+units of the same drafts file as drafted. Unit U-5 gives derived index
+generations a lifecycle: a generation is current, in preparation or
+collectable, and the serving collector deletes collectable generations in
+bounded batches as the last stage of each cadence sweep after readiness (new
+RP-REQ-285 and RP-AC-057). Unit U-6 completes the reason registry of the local
+operator import: `retained_state_unavailable` and `job_execution_failed` name
+two failing steps that had no reason, and a deployment that does not claim the
+profile is answered with `extension_profile_not_claimed` and not with
+`internal_error` (RP-REQ-182 and new RP-AC-058). Reference Pack becomes 0.7.0.
+Contract major 4, pack contract v3, canonical bytes, identities, request and
+result shapes, public errors, the operator result schema and its exit codes
+are unchanged. The answer does not name the optional companion O-2 of the
+drafts, so it is not adopted: the Core 04 REQ-04-028 matrix and AC-427 are
+unchanged, and the labelled block after REQ-04-028 stays proposed.
+Implementation is downstream work and separate from this adoption.
+
+The maintainer's 2026-12-06 answer "Adopt U-7" adopts a further unit of the
+same drafts file as drafted. Unit U-7 adds one runtime access class to Core 04
+REQ-04-153: `table_read_insert_update` grants table `SELECT`, `INSERT` and
+`UPDATE`, for state that its owner changes in place and never deletes. Until
+this unit a table could receive `UPDATE` only together with `DELETE`. No other
+runtime class, no Recovery class and no runtime exclusion changes, and no
+requirement identifier, acceptance criterion or subsystem version changes.
+The adoption assigns no table to the class. An assignment changes the
+object-ownership manifest and that table's grants, so it needs a migration
+under its own authorization. The optional companion O-2 stays proposed.
+Implementation is downstream work and separate from this adoption.
+
+The maintainer's 2026-12-06 answer "I approve O-2" adopts the optional
+companion O-2 of unit U-6, as drafted in the same drafts file. Core 01
+REQ-01-714 authorizes `operator reference-pack import` as the recovery CLI is
+authorized: by local operator authorization, not by `deployment_admin`. Core
+04 REQ-04-028 calls its matrix exhaustive for the deployment-local operator
+families that reference `deployment_admin`, and the matrix had no row for that
+command. The matrix gains the row "Invoke `operator reference-pack import`
+when `reference_pack` is claimed", after "Invoke recovery CLI" and with the
+same cell. The clause of AC-427 that proves the recovery CLI
+`deployment_admin irrelevant` now also names the Reference Pack operator
+import, when `reference_pack` is claimed. The labelled block after REQ-04-028
+is removed. The adoption changes no authorization: it records in Core 04 what
+REQ-01-714 already requires. No requirement identifier, acceptance-criterion
+identifier or subsystem version changes. This paragraph supersedes the
+statements of the two paragraphs above that the companion is not adopted.
+Implementation is downstream work and separate from this adoption.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -446,7 +492,10 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Closure follow-on Network Flow major 11 | 2026-12-04 | Companions C-3 to C-7 adopted | Network Flow 11.0.0 (contract major 11) and its identifier corrections; Extensions 0.14.11; the §4.2 profile table; Core 01 REQ-01-267A; Core 04 AC-370, AC-568 and the complete incident portability amendment; Testing Harness TH-HARNESS-REQ-450, §12.2.10 and TH-HARNESS-AC-008. The record is the "Yes, adopt C3 to C7" paragraph of §1 above this ledger. | None |
 | Closure follow-on custody fault and identifier patch | 2026-12-04 | Companions C-7a, C-7b, C-6a and C-4a adopted | Testing Harness §12.2.10 (the custody fault refreshes the Evidence grid projection row; which tests may persist a REQ-02-190 violation; the admitted values); Network Flow 11.0.1 (`target_table_schema_id` rows, NF-REQ-181); the §4.2 profile table; Extensions 0.14.11 EXT-REQ-170 and EXT-AC-064. The record is the "All four" paragraph of §1 above this ledger. | None |
 | Closure follow-on Appendix E note | 2026-12-04 | Unit E1 adopted | Appendix E §E.1.6: what the closure follow-on remediation closed, and the six Reporting pairs of companion draft C-2 that wait for a Reporting amendment. Supporting material only: no requirement, acceptance criterion or document version changes. The record is the "Adopt it" paragraph of §1 above this ledger. | None |
-| Reference Data amendment units | 2026-12-06 | Units U-1 to U-4 adopted as drafted; RP-REQ-202 and RP-AC-055 corrected the same day for the generic-profile lookup | Reference Pack 0.6.0: RP-REQ-019, RP-REQ-092, RP-REQ-180, RP-REQ-182, RP-REQ-200, RP-REQ-202, RP-REQ-205, RP-REQ-252, RP-REQ-284, RP-AC-055 and RP-AC-056. OpenTelemetry: the Reference Pack paragraphs of OTEL-REQ-060, the OTEL-REQ-078 table and OTEL-AC-026C. Core 01 REQ-01-714; Core 04 REQ-04-174, AC-660 and AC-661; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged. The record is the "Yes, all four" paragraph of §1 above this ledger. | None |
+| Reference Data amendment units | 2026-12-06 | Units U-1 to U-4 adopted as drafted; RP-REQ-202 and RP-AC-055 corrected the same day for the generic-profile lookup | Reference Pack 0.6.0: RP-REQ-019, RP-REQ-092, RP-REQ-180, RP-REQ-182, RP-REQ-200, RP-REQ-202, RP-REQ-205, RP-REQ-252, RP-REQ-284, RP-AC-055 and RP-AC-056. OpenTelemetry: the Reference Pack paragraphs of OTEL-REQ-060, the OTEL-REQ-078 table and OTEL-AC-026C. Core 01 REQ-01-714; Core 04 REQ-04-174, AC-660 and AC-661; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged. The record is the "Yes, all four" paragraph of §1 above this ledger. | Reference Data amendment units U-5 and U-6 |
+| Reference Data amendment units U-5 and U-6 | 2026-12-06 | Units U-5 and U-6 adopted as drafted; the optional companion O-2 not adopted | Reference Pack 0.7.0: RP-REQ-182, new RP-REQ-285, RP-AC-057 and RP-AC-058; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged, and so are Core 04 REQ-04-028 and AC-427. The record is the "Adopt U-5 and U-6" paragraph of §1 above this ledger. | Reference Data amendment companion O-2 |
+| Reference Data amendment unit U-7 | 2026-12-06 | Unit U-7 adopted as drafted; the optional companion O-2 still not adopted | Core 04 REQ-04-153: the runtime access class `table_read_insert_update`. No table is assigned to it, and no Recovery class, requirement identifier or acceptance criterion changes. The record is the "Adopt U-7" paragraph of §1 above this ledger. | None |
+| Reference Data amendment companion O-2 | 2026-12-06 | Companion O-2 of unit U-6 adopted as drafted | Core 04 REQ-04-028: the matrix row "Invoke `operator reference-pack import` when `reference_pack` is claimed". Core 04 AC-427: the audit clause names the Reference Pack operator import beside the recovery CLI. No authorization, requirement identifier, acceptance-criterion identifier or subsystem version changes. The record is the "I approve O-2" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 
@@ -535,10 +584,10 @@ With `docs/extension-subsystem-nlspec.md` and every companion named by its coord
 | `import` | `true` | `1` | Import owner sections in Core 01 | `[]` |
 | `incident_portability` | `true` | `1` | Incident Portability owner sections in Core 01 | `[]` |
 | `network_flow_activity` | `true` | `11` | `docs/network-flow-activity-nlspec.md` version `11.0.1` | exactly `import@1` |
-| `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec, version `0.6.0` | `[]` |
+| `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec, version `0.7.0` | `[]` |
 | `snapshot_reporting` | `true` | `1` | adopted Reporting and Report Composition owner documents | `[]` |
 
-The Reference Pack major-4 row is the coordinated generic pre-production cutover amendment and matches `contracts/extensions/fragments/core00.recognition.json`. The subsystem boundary in `docs/reference-pack-subsystem-nlspec.md` owns format, trust, profiles, immutable sets and consumer semantics; Core retains recognition, public transport, common Jobs and the other outer owner boundaries. The subsystem NLSpec is adopted/current at 0.6.0 within those boundaries; 0.6.0 amends the 0.5.0 generic cutover without changing the major. Adoption establishes requirements, not implementation readiness or a production profile-conformance claim; its execution and publication conditions remain explicit in that document. A second implementation or recreation/interchangeability report is not a pre-production acceptance prerequisite.
+The Reference Pack major-4 row is the coordinated generic pre-production cutover amendment and matches `contracts/extensions/fragments/core00.recognition.json`. The subsystem boundary in `docs/reference-pack-subsystem-nlspec.md` owns format, trust, profiles, immutable sets and consumer semantics; Core retains recognition, public transport, common Jobs and the other outer owner boundaries. The subsystem NLSpec is adopted/current at 0.7.0 within those boundaries; 0.6.0 and 0.7.0 amend the 0.5.0 generic cutover without changing the major. Adoption establishes requirements, not implementation readiness or a production profile-conformance claim; its execution and publication conditions remain explicit in that document. A second implementation or recreation/interchangeability report is not a pre-production acceptance prerequisite.
 
 Primary-owner references in this table are human navigation and adoption evidence. Executable dependency declarations MUST identify only imported typed schemas, algorithms, and artifacts with real executable resolvers, as required by Extensions §1.1. They MUST NOT bind document versions, document digests, owner-document manifests, or requirement-accounting metadata. Tests, generators of product contracts, runtime metadata and release evidence MUST NOT read, stat, hash or otherwise depend on Markdown. The explicit offline upstream-data producer exception in the Entra v2 adoption applies. Capability facts are prohibited in Extensions contract major `2`; every required capability array is present and empty, and attempted activation fails with `extension_capability_not_supported`. A structurally valid nonempty capability array is an activation attempt even when it contains an unknown future string; callers MUST NOT receive a token-specific classification or have any supplied token echoed. Structural array or member-type failures remain request or manifest validation failures. This requirement is current through the atomic Extensions companion adoption; no pre-adoption recognition or capability contract remains current.
 Profiles: base

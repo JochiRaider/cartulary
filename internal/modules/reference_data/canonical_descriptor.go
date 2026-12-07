@@ -17,7 +17,7 @@ import (
 // retained object; this read verifies the one object it opens against its
 // recorded length and digest, and a content failure starts invalidation.
 func (r *canonicalRepository) Descriptor(ctx context.Context, member PackSetMember) (json.RawMessage, error) {
-	if member.ProfileID != dataset.ProfileID {
+	if !packformat.IsGenericProfile(member.ProfileID) {
 		return nil, nil
 	}
 	var manifestBytes []byte
@@ -45,7 +45,7 @@ func (r *canonicalRepository) Descriptor(ctx context.Context, member PackSetMemb
 	if packformat.Digest(manifestBytes) != member.ManifestSHA256 || size < 0 || size > dataset.MaxDescriptorBytes {
 		return unavailable()
 	}
-	m, err := packformat.DecodeManifestSchema(manifestBytes, true)
+	m, err := packformat.OperatorImported.DecodeManifestSchema(manifestBytes)
 	if err != nil {
 		return unavailable()
 	}
@@ -55,7 +55,7 @@ func (r *canonicalRepository) Descriptor(ctx context.Context, member PackSetMemb
 			bound = true
 		}
 	}
-	if !bound || m.Key != member.Key || m.Version != member.Version || m.ProfileID != dataset.ProfileID {
+	if !bound || m.Key != member.Key || m.Version != member.Version || !packformat.IsGenericProfile(m.ProfileID) {
 		return unavailable()
 	}
 	ref, err := ParseStorageRef(reference)

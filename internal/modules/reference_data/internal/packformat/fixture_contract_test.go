@@ -110,7 +110,7 @@ func TestExecutableFixtureContracts_Unit(t *testing.T) {
 				}
 			}
 		case "rpfx_manifest_identity":
-			manifest, err := DecodeManifest([]byte(vector["canonical_manifest"].(string)), true)
+			manifest, err := OperatorImported.DecodeManifest([]byte(vector["canonical_manifest"].(string)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -342,7 +342,7 @@ func runProfileManifest(t *testing.T, input []byte, manifest map[string]any) {
 	} else if failure.Code == "type_registry_incompatible" {
 		check = "type_registry"
 	}
-	summary, err := CheckSummary(context.Background(), check, newDiagnosticTestScratch(), func(ctx context.Context, emit FindingSink) error {
+	summary, err := checkSummary(context.Background(), check, newDiagnosticTestScratch(), func(ctx context.Context, emit FindingSink) error {
 		if check == "content_schema" {
 			return ContentSchemaFindings(ctx, fixtureManifest(fixture), contentMemory(fixture.Members), emit)
 		}

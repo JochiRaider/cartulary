@@ -30,7 +30,7 @@ func testDurableRequestIdentity(t *testing.T) {
 			scope     string
 		}{
 			{"user import", VerificationRequest{Kind: "import", ActorUserID: actor, ClientTxnID: "txn-import"}, &digest, FrozenImportIdentity(digest), "deployment"},
-			{"local operator import", VerificationRequest{Kind: "import", OperatorOperationID: operation, ClientTxnID: operation.String()}, &digest, FrozenImportIdentity(digest), "deployment"},
+			{"local operator import", VerificationRequest{Kind: "import", ClientTxnID: operation.String()}, &digest, FrozenImportIdentity(digest), "deployment"},
 			{"reverify", VerificationRequest{Kind: "reverify", ActorUserID: actor, ClientTxnID: "txn-rp-reverify-v2", PackKeys: []string{"type_registry.host"}, KeysProvided: true, PackVersion: "2"}, nil, FrozenReverifyIdentity, "type_registry.host:2"},
 			{"reverify with reason", VerificationRequest{Kind: "reverify", ActorUserID: actor, ClientTxnID: "txn-reason", PackKeys: []string{"type_registry.host"}, KeysProvided: true, PackVersion: "2", Reason: &reason}, nil, `{"container_sha256":null,"kind":"reverify","pack_keys":["type_registry.host"],"pack_version":"2","reason":"retire <old> & \"draft\" café\nsecond line","schema_id":"cartulary.reference_pack_verification_request.v2"}`, "type_registry.host:2"},
 			{"refresh duplicate selector", VerificationRequest{Kind: refresh, ActorUserID: actor, ClientTxnID: "txn-rp-refresh", PackKeys: []string{"type_registry.host", "type_registry.host"}, KeysProvided: true}, nil, FrozenRefreshIdentity, "deployment"},

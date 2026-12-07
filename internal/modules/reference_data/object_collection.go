@@ -34,8 +34,7 @@ func collectUnreferencedObjects(ctx context.Context, db dbport.DB, storage Colle
 			var retained bool
 			if err := db.QueryRow(ctx, `SELECT
     EXISTS(SELECT 1 FROM reference_pack_objects o WHERE o.storage_ref=$1 AND (o.available OR EXISTS(SELECT 1 FROM reference_pack_object_refs r WHERE r.object_id=o.object_id)))
-    OR EXISTS(SELECT 1 FROM reference_pack_envelopes e WHERE e.container_ref=$1)
-    OR EXISTS(SELECT 1 FROM reference_pack_operations p WHERE p.terminal_at IS NULL AND convert_from(p.frozen_input,'UTF8')::jsonb->>'container_reference'=$1)`, ref.String()).Scan(&retained); err != nil {
+    OR EXISTS(SELECT 1 FROM reference_pack_envelopes e WHERE e.container_ref=$1)`, ref.String()).Scan(&retained); err != nil {
 				return err
 			}
 			if retained {
@@ -76,7 +75,7 @@ func retireUnneededObjects(ctx context.Context, db dbport.DB) error {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM reference_pack_object_refs r USING reference_pack_candidates c
- WHERE r.owner_kind='version' AND r.owner_id='rpver_'||encode(sha256(convert_to(c.pack_key,'UTF8')||decode('00','hex')||convert_to(c.pack_version,'UTF8')),'hex')
+ WHERE r.owner_kind='version' AND r.owner_id=`+versionObjectIDSQL+`
  AND c.distribution_kind='operator_imported' AND c.removed AND c.health='missing' AND c.missing_reason='administrative_removal'
  AND NOT EXISTS(SELECT 1 FROM reference_pack_set_members m WHERE m.pack_key=c.pack_key AND m.pack_version=c.pack_version AND
   (EXISTS(SELECT 1 FROM reference_pack_current_set s WHERE s.pack_set_id=m.pack_set_id) OR EXISTS(SELECT 1 FROM reference_pack_pins p WHERE p.pack_set_id=m.pack_set_id)))
@@ -86,15 +85,16 @@ func retireUnneededObjects(ctx context.Context, db dbport.DB) error {
 	}
 	// Preparation owns bytes only while the exact operation can resume. Its
 	// immutable input descriptors and attempt evidence remain after completion.
-	// Envelope, version, release and backup references independently retain bytes.
+	// Envelope and version references independently retain bytes. The
+	// operation's own references are the retention owner of its input: admission
+	// writes them with the frozen input, and only this statement deletes them.
 	if _, err := tx.Exec(ctx, `DELETE FROM reference_pack_object_refs r USING reference_pack_operations p
  WHERE r.owner_kind='operation' AND r.owner_id=p.operation_id::text AND p.terminal_at IS NOT NULL`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE reference_pack_objects o SET available=false,generation=generation+1 WHERE o.available
+	if _, err := tx.Exec(ctx, `UPDATE reference_pack_objects o SET available=false WHERE o.available
  AND NOT EXISTS(SELECT 1 FROM reference_pack_object_refs r WHERE r.object_id=o.object_id)
  AND NOT EXISTS(SELECT 1 FROM reference_pack_envelopes e WHERE e.container_ref=o.storage_ref)
- AND NOT EXISTS(SELECT 1 FROM reference_pack_operations p WHERE p.terminal_at IS NULL AND convert_from(p.frozen_input,'UTF8')::jsonb->>'container_reference'=o.storage_ref)
  AND NOT EXISTS(SELECT 1 FROM reference_pack_portable_selections s JOIN reference_pack_operations p USING(operation_id) WHERE s.input_object_id=o.object_id AND p.terminal_at IS NULL)`); err != nil {
 		return err
 	}

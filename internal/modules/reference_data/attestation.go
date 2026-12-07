@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
@@ -61,7 +60,7 @@ type attestationInput struct {
 }
 
 func appendPackAttestationTx(ctx context.Context, tx pgx.Tx, input attestationInput) ([]byte, error) {
-	if !slices.Contains([]string{"import_verification", "reverification", "refresh_verification", "activation", "rollback_activation", "safety_fallback", "profile_reconciliation", "dependency_invalidation", "disablement", "removal", "exact_reimport", "payload_invalidation", "trust_root_update"}, input.Kind) || !slices.Contains([]string{"succeeded", "failed", "rejected"}, input.Result) || input.At.IsZero() {
+	if !packformat.AttestationEventDefined(input.Kind, input.Result) || input.At.IsZero() {
 		return nil, errors.New("reference pack: invalid attestation event")
 	}
 	a := packAttestation{SchemaID: "cartulary.reference_pack_attestation.v1", Kind: input.Kind, Key: input.Key, Version: input.Version, Result: input.Result, At: input.At.UTC(), Set: input.ResultingSet, Container: input.Container, Signers: []string{}, Summary: input.Summary}

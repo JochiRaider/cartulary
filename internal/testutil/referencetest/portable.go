@@ -10,7 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs/jobcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
@@ -28,7 +28,7 @@ type Portable struct {
 	Root                 *referenceassembly.RootStorage
 	Temporary, Published string
 	Actor                uuid.UUID
-	Pack                 testsupport.PortablePackFixture
+	Pack                 referencefixture.PortablePackFixture
 	At                   time.Time
 	Transactions         *jobs.TransactionService
 	Manager              *jobs.Manager
@@ -61,7 +61,7 @@ func NewPortable(t testing.TB) *Portable {
 		}
 		return data
 	}
-	f.Pack = testsupport.PortableFixture(t, f.At, read("portable-input.v1.json"), read("portable-references.v1.json"))
+	f.Pack = referencefixture.PortableFixture(t, f.At, read("portable-input.v1.json"), read("portable-references.v1.json"))
 	bootstrap, err := reference_data.AdmitTrustBootstrap(f.Pack.Bootstrap)
 	if err != nil {
 		t.Fatal(err)
@@ -72,6 +72,9 @@ func NewPortable(t testing.TB) *Portable {
 	if _, err := pool.Exec(ctx, `INSERT INTO users(id,email,display_name,password_hash,mfa_required,is_active,is_deployment_admin) VALUES($1,$2,'Portable completion fixture','hash',false,true,true)`, f.Actor, f.Actor.String()+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
+	// The parent Job of a portable import belongs to another owner. Reference
+	// Data reads only its execution, so the fixture admits a synthetic kind
+	// and does not depend on that owner's catalog.
 	definitions := []jobs.Definition{{JobKind: "test.portable", ProgressUnitID: "reference_pack.import.request.v1", HandlerName: "test_portable", Terminal: jobcontract.TerminalContract{SchemaID: jobcontract.TerminalSuccessSchema, SuccessCodes: []string{"incident_bundle_imported"}}}}
 	catalog, err := jobs.NewCatalog(definitions)
 	if err != nil {
@@ -87,7 +90,7 @@ func NewPortable(t testing.TB) *Portable {
 
 func (f *Portable) Service(storage reference_data.ArtifactStorage, lifetime *reference_data.VerificationLifetime) reference_data.IncidentReferences {
 	f.T.Helper()
-	limits := testsupport.DefaultLimits()
+	limits := referencefixture.DefaultLimits()
 	limits.ReferencePacks.MaxVerificationSeconds = 60
 	service, err := NewRuntime(f.T, reference_data.RuntimeOptions{Postgres: f.Pool, Storage: storage, Lifetime: lifetime, Limits: limits, ClockTrusted: true, Now: func() time.Time { return f.At }}).IncidentReferences(f.Transactions, f.Manager)
 	if err != nil {
@@ -140,7 +143,7 @@ func (f *Portable) CohortRequest() reference_data.IncidentReferenceImportRequest
 		}
 		return data
 	}
-	bootstrap, refs, content, containers := testsupport.PortableCohortFixture(f.T, f.At, read("portable-input.v1.json"), read("portable-references.v1.json"), false)
+	bootstrap, refs, content, containers := referencefixture.PortableCohortFixture(f.T, f.At, read("portable-input.v1.json"), read("portable-references.v1.json"), false)
 	if !bytes.Equal(bootstrap, f.Pack.Bootstrap) {
 		f.T.Fatal("cohort trust differs from fixture")
 	}

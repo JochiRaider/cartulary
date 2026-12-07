@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 // InventoryFindings uses only admitted manifest ordinals and virtual sorted
@@ -97,7 +99,7 @@ func TrustBindingFindings(m Manifest, manifestSHA, payloadSHA string, proposal T
 		return errors.New("reference pack: binding finding sink required")
 	}
 	b := proposal.Binding
-	sequence, valid := integer(b["pack_release_sequence"], 1, 9007199254740991)
+	sequence, valid := schema.Integer(b["pack_release_sequence"], 1, schema.MaxSafeInteger)
 	for _, test := range []struct {
 		field   string
 		matches bool

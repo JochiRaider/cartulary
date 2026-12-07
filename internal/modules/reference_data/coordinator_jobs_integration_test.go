@@ -59,6 +59,7 @@ func (f coordinatorTestFinalizer) FinalizeReferencePackJobCancellation(ctx conte
 
 func TestCanonicalCoordinatorLeasedJobsAndTerminalReplay_Integration(t *testing.T) {
 	t.Run("cleanup failure cannot publish a successful preparation", testPreparationCleanupFailure)
+	t.Run("activation replays before it inspects and classifies what it finds", testActivationObservation)
 	f := newCanonicalCoordinatorFixture(t, "reference-pack-coordinator-jobs")
 	ctx := context.Background()
 	c, pool, manager, storage, actor := f.coordinator, f.pool, f.manager, f.storage, f.actor
@@ -184,7 +185,7 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 		}
 	})
 	t.Run("historical retention preserves activation and serializes removal", func(t *testing.T) {
-		repository := canonicalRepository{pool: pool, storage: storage}
+		repository := observingRepository(pool, storage)
 		current, err := repository.CurrentSet(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -215,7 +216,7 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 				t.Fatal(err)
 			}
 		}
-		historical, err := retainSetTx(ctx, tx, members, operation)
+		historical, err := retainSetTx(ctx, tx, members)
 		if err != nil || historical.ID == current.ID {
 			t.Fatal("retain disabled historical set", err)
 		}
@@ -230,7 +231,7 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 		if err != nil {
 			t.Fatal(err)
 		}
-		retained := &retention{repository: &repository, integrity: integrity}
+		retained := integrity.retention()
 		tx, err = pool.Begin(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -385,6 +386,20 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 	if err := collectUnreferencedObjects(ctx, pool, storage); err != nil {
 		t.Fatal("pending reimport collection", err)
 	}
+	// Every class at once: the restore above rebuilt each current index and so
+	// superseded the earlier ones, and a generation of the pending operation is
+	// in preparation. Collection deletes the superseded ones only.
+	seedPartialGeneration(t, pool, uuid.MustParse(reimport.Job.JobID), "type_registry.host", "signed-fixture.1", 5)
+	mixed := readIndexGenerations(t, pool)
+	if mixed.current == 0 || mixed.preparing != 1 || mixed.collectable == 0 {
+		t.Fatal("fixture lacks a current, a preparing or a superseded generation", mixed)
+	}
+	if err := collectIndexGenerations(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readIndexGenerations(t, pool), (indexGenerations{current: mixed.current, preparing: 1, unservedRows: 10, served: mixed.served}); got != want {
+		t.Fatal("collection kept a superseded generation or deleted one in use", got, want)
+	}
 	execution, claimed, err = manager.Claim(ctx, uuid.MustParse(reimport.Job.JobID))
 	if err != nil || !claimed {
 		t.Fatal("claim reimport", claimed, err)
@@ -399,8 +414,19 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 	if err := collectUnreferencedObjects(ctx, pool, storage); err != nil {
 		t.Fatal("post-reimport collection", err)
 	}
+	testGenerationCollectionBudget(t, pool)
+	opened := storage.opened.Load()
 	if err := checkRetainedVersion(ctx, pool, storage, "type_registry.host", "signed-fixture.1"); err != nil {
 		t.Fatal("stale collection deleted restored content", err)
+	}
+	// The three ranks share one read of the inventory and one open of each
+	// object.
+	var versionObjects int64
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM reference_pack_object_refs WHERE owner_kind='version' AND owner_id=$1`, versionObjectID("type_registry.host", "signed-fixture.1")).Scan(&versionObjects); err != nil {
+		t.Fatal(err)
+	}
+	if got := storage.opened.Load() - opened; versionObjects == 0 || got != versionObjects {
+		t.Fatal("a retained inspection did not open each object once", got, versionObjects)
 	}
 	var removalCount int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM reference_pack_events WHERE event_kind='removal' AND pack_key='type_registry.host' AND pack_version='signed-fixture.1'`).Scan(&removalCount); err != nil || removalCount != 1 {
@@ -496,6 +522,101 @@ type canonicalCoordinatorFixture struct {
 	vector       signedCoordinatorVector
 	container    []byte
 	now          *time.Time
+}
+
+// testActivationObservation covers what an activation does before its
+// transaction (RP-REQ-217). An exact replay returns before any retained read.
+// A failure to read is operational and says nothing about the pack. A content
+// finding is published once, and the action is rejected.
+func testActivationObservation(t *testing.T) {
+	ctx := context.Background()
+	f := newCanonicalCoordinatorFixture(t, "reference-pack-activation-observation")
+	const key, version = "type_registry.host", "signed-fixture.1"
+	accepted, err := f.coordinator.Import(ctx, f.actor, "observation-import", bytes.NewReader(f.container))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse(accepted.Job.JobID)
+	execution, claimed, err := f.manager.Claim(ctx, id)
+	if err != nil || !claimed {
+		t.Fatal("claim", err)
+	}
+	if err := f.coordinator.Execute(ctx, execution); err != nil {
+		t.Fatal(err)
+	}
+	if job, err := f.manager.Get(ctx, id); err != nil || job.Status != jobs.StatusSucceeded {
+		t.Fatal("import", job.Status, err)
+	}
+	action := func(transaction string) ActionParams {
+		request, apiErr := decodeActionRequest(strings.NewReader(`{"client_txn_id":"`+transaction+`"}`), false)
+		if apiErr != nil {
+			t.Fatal(apiErr)
+		}
+		return ActionParams{ActorUserID: f.actor, PackKey: key, PackVersion: version, Request: request}
+	}
+	current := func() AdministrativeVersion {
+		v, err := f.coordinator.GetVersion(ctx, key, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	count := func(query string, args ...any) int {
+		var n int
+		if err := f.pool.QueryRow(ctx, query, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	var rejection *activationRejection
+
+	fault := errors.New("injected operational storage failure")
+	f.storage.openFault = fault
+	if _, err := f.coordinator.Activate(ctx, action("activate-during-fault")); !errors.Is(err, fault) || errors.As(err, &rejection) {
+		t.Fatal("a storage fault was reported as a property of the pack", err)
+	}
+	if v := current(); v.Active || v.Health != "verified_available" {
+		t.Fatal("a storage fault changed the version", v)
+	}
+	if n := count(`SELECT count(*) FROM reference_pack_operations WHERE kind='activate'`); n != 0 {
+		t.Fatal("a failed observation admitted an operation", n)
+	}
+	f.storage.openFault = nil
+
+	opened := f.storage.opened.Load()
+	first, err := f.coordinator.Activate(ctx, action("activate"))
+	if err != nil || first.Replayed || !first.Version.Active || f.storage.opened.Load() == opened {
+		t.Fatal("activation", first, err)
+	}
+	// The replay answers from its receipt, so it succeeds while storage is
+	// down and opens nothing.
+	f.storage.openFault = fault
+	opened = f.storage.opened.Load()
+	replay, err := f.coordinator.Activate(ctx, action("activate"))
+	if err != nil || !replay.Replayed || !replay.Version.Active || f.storage.opened.Load() != opened {
+		t.Fatal("a replayed activation read retained content", replay, err)
+	}
+	f.storage.openFault = nil
+
+	if _, err := f.coordinator.Disable(ctx, action("disable")); err != nil {
+		t.Fatal(err)
+	}
+	var reference string
+	if err := f.pool.QueryRow(ctx, `SELECT o.storage_ref FROM reference_pack_objects o JOIN reference_pack_object_refs r USING(object_id) WHERE r.owner_kind='version' AND r.owner_id=$1 AND r.logical_path='payload/entries.ndjson'`, versionObjectID(key, version)).Scan(&reference); err != nil {
+		t.Fatal(err)
+	}
+	delete(f.storage.objects, reference)
+	for _, transaction := range []string{"activate-lost", "activate-lost-again"} {
+		if _, err := f.coordinator.Activate(ctx, action(transaction)); !errors.As(err, &rejection) || rejection.Reason != "not_verified_available" {
+			t.Fatal("lost content was activated or misreported", err)
+		}
+		if v := current(); v.Active || v.Health != "missing" {
+			t.Fatal("activation did not publish the loss it found", v)
+		}
+		if n := count(`SELECT count(*) FROM reference_pack_events WHERE event_kind='payload_invalidation' AND pack_key=$1 AND pack_version=$2`, key, version); n != 1 {
+			t.Fatal("the loss was not published exactly once", n)
+		}
+	}
 }
 
 func newCanonicalCoordinatorFixture(t *testing.T, name string) canonicalCoordinatorFixture {

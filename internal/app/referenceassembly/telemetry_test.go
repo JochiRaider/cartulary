@@ -2,6 +2,7 @@ package referenceassembly_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -12,7 +13,23 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/telemetry"
 	"github.com/JochiRaider/cartulary/internal/platform/telemetry/testsupport"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 )
+
+// failingGaugeMeter refuses its first gauge registrations.
+type failingGaugeMeter struct {
+	noop.Meter
+	failures, calls int
+}
+
+func (m *failingGaugeMeter) Float64ObservableGauge(name string, options ...metric.Float64ObservableGaugeOption) (metric.Float64ObservableGauge, error) {
+	m.calls++
+	if m.calls <= m.failures {
+		return nil, errors.New("registration refused")
+	}
+	return m.Meter.Float64ObservableGauge(name, options...)
+}
 
 func TestReferencePackObserverEmitsOnlyClosedTokens_Unit(t *testing.T) {
 	t.Run("closed tokens", func(t *testing.T) {
@@ -120,5 +137,15 @@ func TestReferencePackObserverEmitsOnlyClosedTokens_Unit(t *testing.T) {
 
 		run("reference_pack.collection", "success")
 		expect("reset on success", map[string]float64{collection: 0, scan: 30})
+	})
+
+	// A registration that fails is tried again at the next success, and a
+	// registered gauge is registered once.
+	t.Run("freshness registration is retried", func(t *testing.T) {
+		meter := &failingGaugeMeter{failures: 2}
+		got := referenceassembly.FreshnessRegistered(meter, 5)
+		if want := []bool{false, false, true, true, true}; !slices.Equal(got, want) || meter.calls != 3 {
+			t.Fatalf("registered = %v after %d registrations, want %v after 3", got, meter.calls, want)
+		}
 	})
 }

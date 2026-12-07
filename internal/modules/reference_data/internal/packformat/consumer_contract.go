@@ -1,7 +1,6 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"unicode/utf8"
@@ -28,16 +27,12 @@ func loadConsumerContracts() map[string]consumerContract {
 			Order     []string `json:"field_order"`
 		} `json:"operations"`
 	}
-	decoder := json.NewDecoder(bytes.NewReader(projection("consumer_operations.v3.json")))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&catalog); err != nil || catalog.Schema != "cartulary.reference_pack_consumer_operations.v3" || len(catalog.Operations) != 6 {
+	loadCatalog("consumer_operations.v3.json", "cartulary.reference_pack_consumer_operations.v3", &catalog)
+	if len(catalog.Operations) != 6 {
 		panic("invalid consumer operation projection")
 	}
 	contracts := map[string]consumerContract{}
 	for _, op := range catalog.Operations {
-		if !projectionReferencePattern.MatchString(op.Request) || !projectionReferencePattern.MatchString(op.Result) {
-			panic("invalid consumer schema reference")
-		}
 		request, result := compileProjection(op.Request), compileProjection(op.Result)
 		var declaration struct {
 			Type                 string                     `json:"type"`
@@ -141,12 +136,9 @@ func ValidateConsumerResult(operation string, data []byte) error {
 		if !found {
 			return errors.New("reference pack: invalid consumer result")
 		}
-		kind := "entry"
-		if profile.Shape == "objects_relationships" || profile.Shape == "dataset" {
-			kind = "object"
-		}
+		kind := payloadShapes[profile.Shape].item
 		check := func(item any) bool {
-			if profile.Shape == "dataset" {
+			if profile.Shape == genericShape {
 				return genericConsumerShape.matches(item)
 			}
 			return contentShapes[profile.Key+"/"+kind].matches(item)
@@ -164,7 +156,7 @@ func ValidateConsumerResult(operation string, data []byte) error {
 		}
 	case "EvaluateIndicatorValue":
 		success := envelope["value"].(map[string]any)
-		if success["provenance"].(map[string]any)["pack_key"] != "type_registry.indicator" {
+		if success["provenance"].(map[string]any)["pack_key"] != IndicatorRegistryKey {
 			return errors.New("reference pack: invalid consumer result")
 		}
 	}

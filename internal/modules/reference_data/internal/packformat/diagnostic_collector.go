@@ -23,7 +23,6 @@ type DiagnosticScratch interface {
 }
 
 const diagnosticChunk = 4096
-const diagnosticRetained = 1000
 
 type diagnosticRun struct {
 	name   string

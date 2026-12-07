@@ -40,6 +40,14 @@ func Marshal(value any) ([]byte, error) {
 	return output.Bytes(), nil
 }
 
+// Equal reports whether two values have the same canonical encoding. A value
+// that has no canonical encoding equals nothing.
+func Equal(a, b any) bool {
+	left, leftErr := Marshal(a)
+	right, rightErr := Marshal(b)
+	return leftErr == nil && rightErr == nil && bytes.Equal(left, right)
+}
+
 // Canonicalize validates one complete JSON document and returns its RFC-8785
 // representation.
 func Canonicalize(document []byte) ([]byte, error) {

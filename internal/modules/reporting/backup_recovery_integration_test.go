@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"strings"
 	"testing"
 	"time"
@@ -38,7 +38,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	}
 	defer sourceConnection.Close()
 	sourcePool := sourceConnection.Pool()
-	sourcePacks, err := referenceassembly.NewRecoveryStorage(source.Server.Config.Roots.TemporaryWork.Path, source.Server.Config.Roots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+	sourcePacks, err := referenceassembly.NewRecoveryStorage(source.Server.Config.Roots.TemporaryWork.Path, source.Server.Config.Roots.ReferencePackStorage.Path, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	defer targetConnection.Close()
 	targetPool := targetConnection.Pool()
 	temporaryRoot, publishedRoot := t.TempDir(), t.TempDir()
-	targetPacks, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+	targetPacks, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 		t.Fatal(err)
 	}
 	defer restoredStorage.Close()
-	retained := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: targetPool, Storage: restoredStorage}).Retention()
+	retained := referencetest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: targetPool, Storage: restoredStorage}).Retention()
 	if err := reporting.ValidateRetainedSnapshotModels(ctx, source.Jobs, targetPool, retained); err != nil {
 		t.Fatal("restored snapshot admission invalid", err)
 	}

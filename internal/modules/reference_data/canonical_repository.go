@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -24,13 +25,41 @@ type canonicalRepository struct {
 	invalidate func(context.Context, string, string) error
 }
 
+// A repository is built by one of the three constructors below and nowhere
+// else, so each site names what a read does when it finds retained bytes
+// definitively lost.
+
+// repository reads through the pool. Loss is published before the read fails.
+func (c *integrityService) repository() *canonicalRepository {
+	return &canonicalRepository{pool: c.pool, storage: c.storage, invalidate: c.InvalidateUnavailablePack}
+}
+
+// sourceRepository reads inside a source owner's transaction. Loss rolls that
+// transaction back and is then published: the integrity mutation cannot take
+// its guards while the source transaction holds them, and the source
+// operation cannot commit after its read failed.
+func (c *integrityService) sourceRepository(tx pgx.Tx) *canonicalRepository {
+	return &canonicalRepository{pool: tx, storage: c.storage, invalidate: c.invalidateAfterRollback(tx)}
+}
+
+// observingRepository reads without publishing. It serves a caller's
+// consistent read, which a read must not roll back, and startup
+// reconciliation. Loss fails the read; the integrity scan, or the next
+// publishing read, records it.
+func observingRepository(db retainedContentQuery, storage ArtifactStorage) *canonicalRepository {
+	return &canonicalRepository{pool: db, storage: storage}
+}
+
 // consumer returns the consumer with independent owner integrity publication
-// enabled, including when operator administration is disabled. Definitive
-// retained-content loss may change health/selection and append audit
-// attestations before returning pack_unavailable. Operational read failures do
-// not publish invalidation. The integrity service rechecks content and guards
-// publication against concurrent replacement; a failed read does not guarantee
-// that an integrity transaction committed.
+// enabled, including when operator administration is disabled. Every read
+// passes the availability gate, and entries are answered from the index: that
+// path opens no retained object and detects no loss. A read of a dataset
+// descriptor, by GetPackDescriptor or by a lookup in a dataset pack, verifies
+// the object it opens. Definitive loss found there may change health/selection
+// and append audit attestations before the read returns pack_unavailable.
+// Operational read failures do not publish invalidation. The integrity service
+// rechecks content and guards publication against concurrent replacement; a
+// failed read does not guarantee that an integrity transaction committed.
 //
 // Callers must not hold source/publication guards while using this consumer.
 // Use Runtime.RegistryAssignments for source transactions so definitive loss releases
@@ -39,12 +68,20 @@ func (c *integrityService) consumer(codec *pagination.Codec) (Consumer, error) {
 	if codec == nil {
 		return nil, errors.New("reference pack: incomplete consumer dependencies")
 	}
-	return observeConsumer(newPackConsumer(&canonicalRepository{pool: c.pool, storage: c.storage, invalidate: c.InvalidateUnavailablePack}, codec, c.now), c.observer), nil
+	return observeConsumer(newPackConsumer(c.repository(), codec, c.now), c.observer), nil
 }
 
+// versionObjectID derives the owner identifier under which the objects of a
+// version are referenced. The identifier is persisted (D-7), so the
+// derivation never changes.
 func versionObjectID(key, version string) string {
 	return "rpver_" + packformat.Digest([]byte(key+"\x00"+version))
 }
+
+// versionObjectIDSQL is the same derivation over a reference_pack_candidates
+// row aliased c, for a statement that selects the object references of many
+// versions at once. The availability truth table compares the two forms.
+const versionObjectIDSQL = `'rpver_'||encode(sha256(convert_to(c.pack_key,'UTF8')||decode('00','hex')||convert_to(c.pack_version,'UTF8')),'hex')`
 
 func (r *canonicalRepository) CurrentSet(ctx context.Context) (PackSet, error) {
 	var data []byte
@@ -59,16 +96,24 @@ func (r *canonicalRepository) CurrentSet(ctx context.Context) (PackSet, error) {
 	return decodeRetainedSet(data, id, digest)
 }
 func (r *canonicalRepository) RetainedSet(ctx context.Context, id string) (PackSet, error) {
+	set, _, err := r.readSet(ctx, id)
+	return set, err
+}
+
+// readSet reads one retained set and the provenance document recorded with
+// it. The one statement serves every reader of a retained set.
+func (r *canonicalRepository) readSet(ctx context.Context, id string) (set PackSet, provenance []byte, err error) {
 	var data []byte
 	var digest string
-	err := r.pool.QueryRow(ctx, `SELECT canonical_set,pack_set_sha256 FROM reference_pack_sets WHERE pack_set_id=$1`, id).Scan(&data, &digest)
+	err = r.pool.QueryRow(ctx, `SELECT canonical_set,canonical_provenance,pack_set_sha256 FROM reference_pack_sets WHERE pack_set_id=$1`, id).Scan(&data, &provenance, &digest)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return PackSet{}, consumerError("pack_set_not_found")
+		return PackSet{}, nil, consumerError("pack_set_not_found")
 	}
 	if err != nil {
-		return PackSet{}, err
+		return PackSet{}, nil, err
 	}
-	return decodeRetainedSet(data, id, digest)
+	set, err = decodeRetainedSet(data, id, digest)
+	return set, provenance, err
 }
 func decodeRetainedSet(data []byte, id, digest string) (PackSet, error) {
 	set, err := packformat.DecodeBoundSet(data, id, digest)
@@ -77,53 +122,45 @@ func decodeRetainedSet(data []byte, id, digest string) (PackSet, error) {
 	}
 	return packSetFromFormat(set), nil
 }
-func (r *canonicalRepository) Provenance(ctx context.Context, setID, key string) (PackProvenance, error) {
-	return r.provenance(ctx, setID, key, r.requireAvailable)
-}
 
-// RetainedProvenance is Provenance for a caller that vouches for every byte of
-// the version, as retention binding does.
-func (r *canonicalRepository) RetainedProvenance(ctx context.Context, setID, key string) (PackProvenance, error) {
-	return r.provenance(ctx, setID, key, r.requireRetained)
-}
-
-func (r *canonicalRepository) provenance(ctx context.Context, setID, key string, require func(context.Context, string, PackProvenance) error) (PackProvenance, error) {
-	var data, setData []byte
-	var digest string
-	err := r.pool.QueryRow(ctx, `SELECT canonical_set,canonical_provenance,pack_set_sha256 FROM reference_pack_sets WHERE pack_set_id=$1`, setID).Scan(&setData, &data, &digest)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return PackProvenance{}, consumerError("pack_set_not_found")
-	}
+// anchors decodes the provenance document of a set and authenticates it
+// against the retained manifests of the members. anchors[i] is the anchor of
+// set.Members[i]: admission of the document requires that correspondence, so
+// one call serves every member, and no caller searches the result.
+func (r *canonicalRepository) anchors(ctx context.Context, set PackSet, provenance []byte) ([]PackProvenance, error) {
+	anchors, err := decodeRetainedProvenance(provenance, set)
 	if err != nil {
-		return PackProvenance{}, err
+		return nil, err
 	}
-	set, err := decodeRetainedSet(setData, setID, digest)
-	if err != nil {
-		return PackProvenance{}, consumerError("pack_unavailable")
-	}
-	anchors, err := decodeRetainedProvenance(data, set)
-	if err != nil {
-		return PackProvenance{}, err
-	}
-	if err := contractadmission.ValidateLocalProvenance(ctx, r.pool, data, set.format(), false); err != nil {
+	if err := contractadmission.ValidateLocalProvenance(ctx, r.pool, provenance, set.format(), false); err != nil {
 		if contractadmission.IsIncompatible(err) {
-			return PackProvenance{}, consumerError("pack_unavailable")
+			return nil, consumerError("pack_unavailable")
 		}
-		return PackProvenance{}, err
+		return nil, err
 	}
-	for _, anchor := range anchors {
-		if anchor.PackKey != key {
-			continue
-		}
-		if anchor.PackSetID != setID {
-			return PackProvenance{}, consumerError("pack_unavailable")
-		}
-		if err := require(ctx, setID, anchor); err != nil {
-			return PackProvenance{}, err
-		}
-		return anchor, nil
+	return anchors, nil
+}
+
+// Member resolves one member of a retained set for a consumer read: the
+// member, its anchor, and the availability gate. It reads and decodes the set
+// once. A key that the set does not hold is unavailable.
+func (r *canonicalRepository) Member(ctx context.Context, setID, key string) (PackSetMember, PackProvenance, error) {
+	set, provenance, err := r.readSet(ctx, setID)
+	if err != nil {
+		return PackSetMember{}, PackProvenance{}, err
 	}
-	return PackProvenance{}, consumerError("pack_unavailable")
+	index := slices.IndexFunc(set.Members, func(m PackSetMember) bool { return m.Key == key })
+	if index < 0 {
+		return PackSetMember{}, PackProvenance{}, consumerError("pack_unavailable")
+	}
+	anchors, err := r.anchors(ctx, set, provenance)
+	if err != nil {
+		return PackSetMember{}, PackProvenance{}, err
+	}
+	if err := r.requireAvailable(ctx, setID, anchors[index]); err != nil {
+		return PackSetMember{}, PackProvenance{}, err
+	}
+	return set.Members[index], anchors[index], nil
 }
 
 // requireAvailable is the availability gate of consumer reads: the recorded
@@ -133,18 +170,18 @@ func (r *canonicalRepository) provenance(ctx context.Context, setID, key string,
 func (r *canonicalRepository) requireAvailable(ctx context.Context, setID string, p PackProvenance) error {
 	var health string
 	var failure *string
-	var pinned, indexed bool
-	err := r.pool.QueryRow(ctx, `SELECT c.health,c.last_failure_code,EXISTS(SELECT 1 FROM reference_pack_pins WHERE pack_set_id=$1),
+	var removed, pinned, indexed bool
+	err := r.pool.QueryRow(ctx, `SELECT c.health,c.last_failure_code,c.removed,EXISTS(SELECT 1 FROM reference_pack_pins WHERE pack_set_id=$1),
  EXISTS(SELECT 1 FROM reference_pack_index_generations i WHERE i.index_id=c.current_index_id AND i.complete AND i.manifest_sha256=v.manifest_sha256 AND i.payload_sha256=v.payload_sha256)
  FROM reference_pack_candidates c JOIN reference_pack_versions v USING(pack_key,pack_version)
- WHERE c.pack_key=$2 AND c.pack_version=$3 AND v.manifest_sha256=$4 AND v.payload_sha256=$5 AND NOT c.removed`, setID, p.PackKey, p.PackVersion, p.ManifestSHA256, p.PayloadSHA256).Scan(&health, &failure, &pinned, &indexed)
+ WHERE c.pack_key=$2 AND c.pack_version=$3 AND v.manifest_sha256=$4 AND v.payload_sha256=$5`, setID, p.PackKey, p.PackVersion, p.ManifestSHA256, p.PayloadSHA256).Scan(&health, &failure, &removed, &pinned, &indexed)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return consumerError("pack_unavailable")
 		}
 		return err
 	}
-	if !indexed || health != "verified_available" && !(health == "failed" && pinned && failure != nil && *failure == "metadata_expired") {
+	if !indexed || !versionReadable(health, failure, removed, pinned) {
 		return consumerError("pack_unavailable")
 	}
 	return nil
@@ -266,7 +303,7 @@ func pinCurrentTx(ctx context.Context, tx pgx.Tx, ownerKind, ownerID string, ope
 		return PackSet{}, err
 	}
 	if current == nil || before != *current {
-		return PackSet{}, &OperationRejection{Reason: "stale_admission_state"}
+		return PackSet{}, &OperationRejection{Reason: ReasonStaleAdmissionState}
 	}
 	err = insertPinTx(ctx, tx, set.ID, ownerKind, ownerID, operationID)
 	return set, err

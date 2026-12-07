@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+
 	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
@@ -37,24 +39,26 @@ var checks = func() []check {
 	return registry.Checks
 }()
 
+// CheckRange returns the run of an ordered check registry from the entry that
+// id names first to the entry it names last. It reports false when the
+// registry has no such run. The result shares the registry's storage.
+func CheckRange[T any](registry []T, id func(T) string, first, last string) ([]T, bool) {
+	start := slices.IndexFunc(registry, func(entry T) bool { return id(entry) == first })
+	if start < 0 {
+		return nil, false
+	}
+	length := slices.IndexFunc(registry[start:], func(entry T) bool { return id(entry) == last })
+	if length < 0 {
+		return nil, false
+	}
+	return registry[start : start+length+1], true
+}
+
 // Boolean convenience admission and enumerating adapters run identical checks
 // in the same order. Application retention/publication is not part of this API.
 func runCheckRange(ctx context.Context, first, last string, program map[string]CheckFunc) error {
-	var selected []check
-	active := false
-	for _, c := range checks {
-		if c.ID == first {
-			active = true
-		}
-		if active {
-			selected = append(selected, c)
-		}
-		if active && c.ID == last {
-			active = false
-			break
-		}
-	}
-	if active || len(selected) == 0 || selected[len(selected)-1].ID != last || len(selected) != len(program) {
+	selected, ok := CheckRange(checks, func(c check) string { return c.ID }, first, last)
+	if !ok || len(selected) != len(program) {
 		return errors.New("reference format: incomplete check range")
 	}
 	for _, c := range selected {

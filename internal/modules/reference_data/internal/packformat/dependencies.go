@@ -27,7 +27,7 @@ func DependencyChecks(candidate Manifest, resolve DependencyResolver) (map[strin
 	nodes := map[string]dependencyNode{root: {candidate.Key, candidate.Version, candidate.Dependencies}}
 	return map[string]CheckFunc{
 		"dependencies": func(ctx context.Context, emit FindingSink) error {
-			if profiles[candidate.Key].Required {
+			if BreaksRegistryIsolation(candidate.Key, candidate) {
 				for i := range candidate.Dependencies {
 					if err := emit(Finding{Path: "$.dependencies[" + strconv.Itoa(i) + "]"}); err != nil {
 						return err
@@ -156,7 +156,7 @@ func DependencyChecks(candidate Manifest, resolve DependencyResolver) (map[strin
 		},
 		"conflicts": func(_ context.Context, emit FindingSink) error {
 			for i, conflict := range candidate.Conflicts {
-				bad := profiles[conflict.Key].Required || ConflictMatches(conflict, candidate.Key, candidate.Version)
+				bad := TargetsRequiredRegistry(conflict) || ConflictMatches(conflict, candidate.Key, candidate.Version)
 				for _, edge := range candidate.Dependencies {
 					bad = bad || ConflictMatches(conflict, edge.Key, edge.Version)
 				}

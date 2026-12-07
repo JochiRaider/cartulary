@@ -43,17 +43,16 @@ func TestIncidentReferencesRetainLocalVersionsAndUnavailableHistory_Integration(
 		}
 		return id
 	}
-	repository := canonicalRepository{pool: pool, storage: storage}
+	repository := observingRepository(pool, storage)
 	current, err := repository.CurrentSet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	retained := retention{repository: &repository}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog, err := retained.ExportReferencesTx(ctx, tx, []string{current.ID})
+	catalog, err := exportReferences(ctx, observingRepository(tx, storage), []string{current.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +63,7 @@ func TestIncidentReferencesRetainLocalVersionsAndUnavailableHistory_Integration(
 	}
 	binding := SetBinding{SetID: current.ID, SHA256: current.SHA256, Provenance: []PackProvenance{}}
 	for _, member := range current.Members {
-		provenance, err := repository.Provenance(ctx, current.ID, member.Key)
+		_, provenance, err := repository.Member(ctx, current.ID, member.Key)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -194,7 +193,7 @@ func TestIncidentReferencesRetainLocalVersionsAndUnavailableHistory_Integration(
 	if err != nil {
 		t.Fatal(err)
 	}
-	partial, err := EncodeIncidentBundleReferences(refs.Sets, refs.Versions)
+	partial, err := encodeIncidentBundleReferences(refs.Sets, refs.Versions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +262,7 @@ func TestIncidentReferencesRetainLocalVersionsAndUnavailableHistory_Integration(
 	if err != nil {
 		t.Fatal(err)
 	}
-	collision, err := EncodeIncidentBundleReferences(refs.Sets, refs.Versions)
+	collision, err := encodeIncidentBundleReferences(refs.Sets, refs.Versions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,5 +317,9 @@ func newTestIncidentReferences(t testing.TB, pool *pgxpool.Pool, storage Artifac
 	if err != nil {
 		return nil, err
 	}
-	return NewIncidentReferences(IncidentReferenceOptions{Lifetime: testVerificationLifetime(t), Postgres: pool, Storage: storage, Limits: DefaultLimits(), JobExecutions: transactions, JobOperations: manager, Now: time.Now})
+	runtime, err := NewRuntime(RuntimeOptions{Lifetime: testVerificationLifetime(t), Postgres: pool, Storage: storage, Finalizer: newBaseTestFinalizer(t), Limits: DefaultLimits(), Now: time.Now})
+	if err != nil {
+		return nil, err
+	}
+	return runtime.IncidentReferences(transactions, manager)
 }

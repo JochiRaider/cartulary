@@ -13,7 +13,7 @@ var attemptResultShape = compileProjection("attempt_result.v1.schema.json")
 // attempt ever started. The attempt table, not this result, proves execution.
 func ValidateAttemptResult(data []byte) error {
 	invalid := errors.New("reference pack: invalid retained attempt result")
-	if _, ok := admitDocument(data, attemptResultShape, attemptResultMaxBytes); !ok {
+	if _, ok := (admission{shape: attemptResultShape, maxBytes: attemptResultMaxBytes}).object(data); !ok {
 		return invalid
 	}
 	var result struct {
@@ -47,5 +47,3 @@ func EncodeAttemptResult(outcome string, members, failed int64) ([]byte, error) 
 	}
 	return data, nil
 }
-
-const attemptResultMaxBytes = 4096

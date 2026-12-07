@@ -10,11 +10,13 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 func TestDiagnosticRegistrySelectsOneCheckAndStableDeduplicatedPrefix_Unit(t *testing.T) {
 	for _, count := range []int{1000, 1001} {
-		summary, err := CheckSummary(context.Background(), "content_schema", newDiagnosticTestScratch(), func(_ context.Context, emit FindingSink) error {
+		summary, err := checkSummary(context.Background(), "content_schema", newDiagnosticTestScratch(), func(_ context.Context, emit FindingSink) error {
 			for i := 0; i < count; i++ {
 				if err := emit(Finding{Path: fmt.Sprintf("$.entries[%d]", i)}); err != nil {
 					return err
@@ -261,8 +263,21 @@ func testDeferredCheckPrograms(t *testing.T) {
 }
 
 func TestResourceLimitDoesNotHideOperationalFailure_Unit(t *testing.T) {
-	if summary, err := CheckSummary(t.Context(), "content_schema", nil, func(context.Context, FindingSink) error {
-		return errors.Join(errShapeLimit, io.ErrClosedPipe)
+	// The limit error is the library's own: a bounded array one item too long.
+	bounded := compileShape(map[string]any{"type": "array", "maxItems": fixedShapeLimits["max_dataset_components"], "x-limitId": "max_dataset_components"}, map[string]bool{})
+	oversized := make([]any, fixedShapeLimits["max_dataset_components"]+1)
+	limit := bounded.walk(oversized, "$", func(Finding) error { return nil })
+	if !formatschema.IsLimit(limit) {
+		t.Fatal("the oversized array must stop at its resource limit", limit)
+	}
+	summary, err := CheckSummary(t.Context(), "content_schema", func(_ context.Context, emit FindingSink) error {
+		return bounded.walk(oversized, "$", emit)
+	})
+	if err != nil || summary.Result != "failed" || summary.Total != 1 || summary.Issues[0].Details.LimitID == nil || *summary.Issues[0].Details.LimitID != "max_dataset_components" {
+		t.Fatal("a resource limit must be a content verdict", summary, err)
+	}
+	if summary, err := CheckSummary(t.Context(), "content_schema", func(context.Context, FindingSink) error {
+		return errors.Join(limit, io.ErrClosedPipe)
 	}); summary != nil || !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatal("resource abort concealed operational failure", summary, err)
 	}

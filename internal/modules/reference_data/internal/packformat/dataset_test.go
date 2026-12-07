@@ -3,6 +3,7 @@ package packformat
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
@@ -29,7 +30,7 @@ func TestGenericDatasetRuntime_Unit(t *testing.T) {
 			m.Summary.Kind = "objects_relationships"
 			m.Summary.Objects = &objects
 			m.Summary.Relationships = &relationships
-			if err := validateManifestContract(m); err != nil {
+			if err := validateProfileContract(m); err != nil {
 				t.Fatal(err)
 			}
 			var rows contentRows
@@ -43,7 +44,7 @@ func TestGenericDatasetRuntime_Unit(t *testing.T) {
 				t.Fatal(err)
 			}
 			m.Contract = "cartulary.reference_pack_contract.v2"
-			if validateManifestContract(m) == nil {
+			if validateProfileContract(m) == nil {
 				t.Fatal("predecessor contract accepted")
 			}
 			m.Contract = ContractID
@@ -58,7 +59,7 @@ func TestGenericDatasetRuntime_Unit(t *testing.T) {
 				t.Fatal(err)
 			}
 			bad := contentMemory{"payload/descriptor.json": descriptor, "payload/objects.ndjson": string(raw) + "\n", "payload/relationships.ndjson": ""}
-			summary, err := CheckSummary(ctx, "content_semantics", nil, func(ctx context.Context, emit FindingSink) error { return ContentSemanticsFindings(ctx, m, bad, emit) })
+			summary, err := CheckSummary(ctx, "content_semantics", func(ctx context.Context, emit FindingSink) error { return ContentSemanticsFindings(ctx, m, bad, emit) })
 			if err != nil || summary.Total != 2 || summary.Result != "failed" {
 				t.Fatal("generic diagnostics lost", summary, err)
 			}
@@ -66,9 +67,25 @@ func TestGenericDatasetRuntime_Unit(t *testing.T) {
 	}
 	for _, key := range []string{"type_registry.host", "enrichment.tor", "framework.d3fend"} {
 		m := Manifest{Contract: ContractID, Key: key, Kind: "enrichment", ProfileID: "cartulary.reference_pack.dataset.v1", ProfileVersion: "1"}
-		if validateManifestContract(m) == nil {
+		if validateProfileContract(m) == nil {
 			t.Fatal("reserved key profile substitution accepted", key)
 		}
+	}
+	// The verifier runs the library's compatibility rule before its own. A
+	// reserved key that claims the dataset profile is held to that profile's
+	// rule as well, and a place that both rules report is one issue.
+	substituted := Manifest{Contract: "cartulary.reference_pack_contract.v2", Key: "enrichment.tor", Kind: "enrichment", ProfileID: "cartulary.reference_pack.dataset.v1", ProfileVersion: "2"}
+	substituted.Summary.Kind = "entries"
+	summary, err := CheckSummary(ctx, "contract", func(_ context.Context, emit FindingSink) error { return ProfileContractFindings(substituted, emit) })
+	if err != nil || summary.Result != "failed" {
+		t.Fatal("substituted profile not reported", summary, err)
+	}
+	paths := []string{}
+	for _, issue := range summary.Issues {
+		paths = append(paths, issue.Path)
+	}
+	if want := []string{"$.content_profile_id", "$.content_profile_version", "$.content_summary.kind", "$.pack_contract_version"}; summary.Total != len(want) || !slices.Equal(paths, want) {
+		t.Fatal("library and profile rules did not combine", summary.Total, paths)
 	}
 	if _, ok := ProfileForKey("type_registry.unregistered"); ok {
 		t.Fatal("unknown registry granted authority")

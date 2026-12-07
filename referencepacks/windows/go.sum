@@ -1,5 +1,5 @@
-github.com/JochiRaider/cartulary/referencepacks/format v0.1.0-dev.54251c5b6c647d7a17fe9cc98d31c5a6da334d01be9a164a0ec33b994aae7aad h1:oCu+Kuf8LB4dapyhI2V/oa1CfE7fwjojQisA2aw1SE0=
-github.com/JochiRaider/cartulary/referencepacks/format v0.1.0-dev.54251c5b6c647d7a17fe9cc98d31c5a6da334d01be9a164a0ec33b994aae7aad/go.mod h1:ahtzic4YbsoU46i/YZDMDA9WaptoGu06RML0cRU0sLI=
+github.com/JochiRaider/cartulary/referencepacks/format v0.1.0-dev.e7980a74191d8bbd97578459f10ab209fe0d7bd4479cefa0c4a1aa51cda0cd62 h1:r6DVjL6tgfOUgDfP3DVWPbczqybLRrKScNBWQ3yLcYg=
+github.com/JochiRaider/cartulary/referencepacks/format v0.1.0-dev.e7980a74191d8bbd97578459f10ab209fe0d7bd4479cefa0c4a1aa51cda0cd62/go.mod h1:ahtzic4YbsoU46i/YZDMDA9WaptoGu06RML0cRU0sLI=
 github.com/dlclark/regexp2 v1.11.0 h1:G/nrcoOa7ZXlpoa/91N3X7mM3r8eIlMBBJZvsz/mxKI=
 github.com/dlclark/regexp2 v1.11.0/go.mod h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=

@@ -2,7 +2,7 @@
 title: Cartulary Reference Pack Subsystem NLSpec
 status: adopted/current
 document_class: nlspec
-document_version: 0.6.0
+document_version: 0.7.0
 contract_major: 4
 profile_id: reference_pack
 schema_id: cartulary.reference_pack_subsystem_nlspec.v1
@@ -37,6 +37,15 @@ deadline and gives every `internal_error` a closed reason (RP-REQ-180,
 RP-REQ-182). Contract major 4, pack contract v3, canonical bytes, identities,
 request and result shapes, errors and every consumer answer for a recorded
 condition are unchanged, which is why RP-REQ-019 permits a minor version.
+
+Version 0.7.0, adopted 2026-12-06, changes runtime maintenance and the reasons
+of the deployment-local operator result, and nothing else. The collector
+deletes derived index generations that are neither current nor in preparation
+(RP-REQ-285). The local operator import names two more failing steps and
+answers a deployment that does not claim the profile with a typed code
+(RP-REQ-182). Contract major 4, pack contract v3, canonical bytes, identities,
+request and result shapes, public errors and every consumer answer are
+unchanged, which is why RP-REQ-019 permits a minor version.
 
 Current admission MUST validate the declared current artifact structure rather
 than recursively blacklist predecessor schema identifiers inside arbitrary JSON.
@@ -3222,22 +3231,24 @@ The command MUST observe the admitted background job until it reaches a terminal
 
 Exit code is `0` for `succeeded`, `2` for invalid command use, `3` for an admitted or pre-admission operation failure, and `4` when the command deadline expires or the caller cancels the command.
 
-The command loads the deployment configuration through the normal configuration mechanism and requires the Reference Pack profile to be admitted. Read-only cryptographic-state admission MUST precede schema readiness, which MUST precede Reference Data and Reporting retained-content inspection. Schema readiness retains the Core 01 lineage and migration-head diagnostics. Required-table failures after schema readiness remain operational errors; they MUST NOT be skipped. Before acquiring a process or serving lease, reconciling workspaces, collecting objects, publishing input bytes or admitting a Job, application assembly MUST coordinate read-only retained-state checks from Reference Data and Reporting, including delegated Composition bindings. Runtime checks share one read-only database snapshot. Incompatible retained state returns `reference_pack_operation_rejected/contract_incompatible` with exit 3 and null Job and pack attribution; rejection changes no retained state. Server checks precede readiness and startup mutation. Database migration owns schema lifecycle and does not run a Reference Pack content-compatibility scan; content admission belongs to runtime and recovery. The deployment's admitted lifecycle worker owns execution; the command MUST NOT create another worker or listener. If that worker is stopped, the Job remains queued until normal worker recovery starts execution.
+The command loads the deployment configuration through the normal configuration mechanism and requires the Reference Pack profile to be admitted. A deployment whose resolved claims do not admit the profile returns `error_code='extension_profile_not_claimed'` with a null `reason_code`, exit `3` and null Job and pack attribution. The command decides this from the configuration and the claim contracts alone, before it reaches the database, takes a lease or touches storage; it is a typed refusal and not an `internal_error`. Read-only cryptographic-state admission MUST precede schema readiness, which MUST precede Reference Data and Reporting retained-content inspection. Schema readiness retains the Core 01 lineage and migration-head diagnostics. Required-table failures after schema readiness remain operational errors; they MUST NOT be skipped. Before acquiring a process or serving lease, reconciling workspaces, collecting objects, publishing input bytes or admitting a Job, application assembly MUST coordinate read-only retained-state checks from Reference Data and Reporting, including delegated Composition bindings. Runtime checks share one read-only database snapshot. Incompatible retained state returns `reference_pack_operation_rejected/contract_incompatible` with exit 3 and null Job and pack attribution; rejection changes no retained state. Server checks precede readiness and startup mutation. Database migration owns schema lifecycle and does not run a Reference Pack content-compatibility scan; content admission belongs to runtime and recovery. The deployment's admitted lifecycle worker owns execution; the command MUST NOT create another worker or listener. If that worker is stopped, the Job remains queued until normal worker recovery starts execution.
 
 The command deadline is monotonic. It starts when argument parsing succeeds and covers configuration load, retained-state checks, lease acquisition, admission and Job observation; Jobs queue time counts against it. Deadline expiry returns `error_code='operation_timed_out'` with `reason_code='timeout_elapsed'`. Caller cancellation returns `error_code='operation_cancelled'` with `reason_code='caller_cancelled'` and remains distinct from deadline expiry. Both use `result='failed'` and exit `4`, the Core 01 §12.2 convention. Neither cancels nor replays an admitted Job. The failed command result retains any known `job_id`, `container_sha256` and pack identity; the operator inspects that Job before deliberately admitting another import.
 
-Configuration, storage, schema-readiness, admission, observation, and process-lease failures map to `internal_error` without raw error text. Every `internal_error` carries exactly one reason from this closed registry:
+Configuration, schema-readiness, retained-state, process-lease, storage, admission, observation and Job-execution failures map to `internal_error` without raw error text. Every `internal_error` carries exactly one reason from this closed registry:
 
 | `reason_code` | Failing step |
 | --- | --- |
 | `configuration_unavailable` | Loading or validating the deployment configuration. |
 | `schema_not_ready` | Reaching the database, or its cryptographic-state, lineage or migration-head admission. |
+| `retained_state_unavailable` | An operational failure of the read-only retained-state checks that follow schema readiness. |
 | `process_lease_unavailable` | Acquiring the process or serving lease, or losing it before the command ends. |
 | `storage_unavailable` | Opening the reference-pack storage root, scratch reconciliation, object collection, or an operational failure reading the incoming file or publishing its input bytes. |
 | `admission_failed` | An operational failure of import preparation or Job admission that is not a typed rejection. |
 | `observation_failed` | Reading the admitted Job. |
+| `job_execution_failed` | The admitted Job ended `failed` with the error code `internal_error`. |
 
-Classification uses the failing step and typed errors only. The command MUST NOT inspect, tokenize or pattern-match error message text. A canceled terminal Job maps to `job_canceled`. Typed admission rejections and terminal verification failures retain their declared code and reason. Invalid syntax maps to `invalid_operator_request`.
+Classification uses the failing step and typed errors only. The command MUST NOT inspect, tokenize or pattern-match error message text. A canceled terminal Job maps to `job_canceled`. A terminal `failed` Job whose error code is `internal_error` maps to `internal_error` with `job_execution_failed`; the result keeps its `job_id`, and it is the Job, not the command's observation of it, that failed. Typed admission rejections and terminal verification failures retain their declared code and reason. Invalid syntax maps to `invalid_operator_request`.
 
 The command allocates one nonzero operation UUID before input admission. The Reference Data operation, Jobs' durable local submitter identity and the `.v2` private route identity MUST agree on that UUID. No human submitter or human route receipt is invented. Jobs retain the local UUID after ordinary private-request compaction. The public `submitted_by_user_id` is explicitly null for this branch. A new command invocation allocates a new operation; it is an explicit new verification request.
 
@@ -3348,6 +3359,19 @@ A publisher holds a shared confined-storage namespace lease from immutable-byte 
 
 Backup capture acquires its shared byte-retention guard **before** opening the repeatable-read database snapshot, and holds it through completion of object streaming. Acquiring this guard as a statement inside that snapshot is insufficient: the snapshot might have been established before a waiting collector finished. A backup may therefore retain pre-removal copies even when removal completes while capture is streaming.
 
+
+**RP-REQ-285**
+Every derived index generation belongs to the operation that built it. A generation is *current* while a candidate version names it as its current index, and *in preparation* while its operation is nonterminal. A generation that is neither is *collectable*: a later verification of the same version superseded it, its version was removed, or its operation ended without publishing it. No consumer operation, readiness check, retention proof or restore admission reads a collectable generation.
+
+A generation MUST become current only in the transaction that makes its operation terminal, or in the transaction that creates the generation. A collectable generation therefore never becomes current again; a later verification builds a new one. A generation MUST stop being current only under the ordered guard of its pack key, and a transaction that reads the rows of a current generation in a later statement than the one that resolved it MUST hold that guard.
+
+The RP-REQ-200 collector of the serving runtime MUST delete collectable generations with their index rows and lookup keys. It MUST NOT delete a current generation or a generation in preparation. Each deleting transaction MUST itself prove that the generation's operation is terminal and that no candidate names the generation.
+
+Index-generation collection is the last stage of each cadence sweep after serving readiness. It follows scratch reconciliation and published-object collection, takes what remains of the shared per-sweep budget, and is not skipped for an error in an earlier stage when budget remains. The pre-readiness sweep and the deployment-local operator command do not perform it: neither needs the space, and neither startup nor an import may wait on, or fail for, the deletion of derived rows.
+
+Deletion is bounded work. The collector deletes a generation's rows in bounded batches, each in its own transaction, and the generation itself last, so that no statement's duration grows with the size of a generation. A sweep that spends its budget stops. That is not a failed sweep; the next sweep continues, including with a generation whose rows are partly deleted. A database failure in this stage fails the sweep under RP-REQ-200: every current generation is preserved, no health or administrative outcome changes, and the next cadence retries.
+
+Deleting a generation changes no version, envelope, attestation, attempt, operation or validation-summary record and releases no retained byte. A retained prepared record keeps the identifier of a deleted generation as history, and its absence is not an integrity finding. A sweep remains one `reference_pack.collection` operation, and its result covers this stage.
 
 **RP-REQ-201**
 An administratively removed version may return only through exact reimport of the same logical bytes. Reverify alone cannot recreate absent bytes. Removal history remains append-only after reimport.
@@ -4318,6 +4342,8 @@ A conforming implementation and an adopted document set MUST satisfy every crite
 | `RP-AC-054` | The administration UI represents every durable and derived state, disabled health, historical provenance versus current verification, fallback degradation, pending work, removal blockers, mixed refresh, uncertain outcomes, and replay without offering ineligible actions. |
 | `RP-AC-055` | An index-served consumer operation opens no retained object, except that a generic-profile `LookupPackEntries` opens and verifies only the retained descriptor. Seeded loss or alteration of an eligible version is published once by the next integrity scan with the RP-REQ-202 classification and its active-set effects. A consumer byte read of a lost or altered object fails with `pack_unavailable`, aborts the source transaction and starts the same invalidation at once. An operational read fault changes no health on either path. |
 | `RP-AC-056` | The local operator import returns `operation_timed_out/timeout_elapsed` at its deadline and `operation_cancelled/caller_cancelled` on caller cancellation, each with exit `4` and every known `job_id`, digest and pack identity; the admitted Job is neither cancelled nor replayed. Every `internal_error` carries its closed step reason, and no result or stderr byte carries raw error text. |
+| `RP-AC-057` | After a cadence sweep with budget to spare, no index generation remains that is neither current nor in preparation: a superseded generation, the generation of a removed version, and a complete or partial generation that a terminal operation did not publish are deleted with their index rows and lookup keys. Every current generation and every generation of a nonterminal operation is intact, and every consumer answer is unchanged. A sweep that stops for its budget is not a failed sweep, and the next sweep continues it. |
+| `RP-AC-058` | The local operator import returns `internal_error/retained_state_unavailable` for an operational failure of the retained-state checks and `internal_error/job_execution_failed`, with the `job_id`, for an admitted Job that ends `failed` with `internal_error`. On a deployment that does not claim the profile it returns `extension_profile_not_claimed` with a null reason and exit `3` before it reaches the database, takes a lease or touches storage. |
 
 Count-ceiling reachability under the current closed payload schemas is constrained by the 268435456-byte per-file ceiling. Every entry requires at least 270 JSON bytes, every framework object at least 277, and every relationship at least 246, before its required NDJSON LF. Consequently 2000000 entries require at least 542000000 bytes, 2000000 objects at least 556000000 bytes, and 5000000 relationships at least 1235000000 bytes. Each profile uses one corresponding payload file, so no complete admissible container can reach these count ceilings. Acceptance retains isolated equality/one-over counter tests and an executable conservative lower-bound proof over the typed row schemas. Schema expansion that makes equality reachable requires a complete accepted fixture; it does not justify raising file limits.
 

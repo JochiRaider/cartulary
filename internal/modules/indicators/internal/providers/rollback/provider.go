@@ -109,7 +109,7 @@ UPDATE indicators
 		return rollbackcontract.ErrStaleTarget
 	}
 	if previousType != state.indicatorType {
-		return assignment.RecordUsage(ctx, "type_registry.indicator")
+		return assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey)
 	}
 	return nil
 }

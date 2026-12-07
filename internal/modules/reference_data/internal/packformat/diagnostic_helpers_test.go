@@ -9,6 +9,15 @@ import (
 	"time"
 )
 
+// rangeFailure is the verdict of runDiagnosticRange: the failure of the winning
+// check together with that check's complete diagnostic summary.
+type rangeFailure struct {
+	*Failure
+	Summary *ValidationSummary
+}
+
+func (e *rangeFailure) Unwrap() error { return e.Failure }
+
 // runDiagnosticRange runs one complete contiguous registry range and keeps the
 // winning check's full diagnostic summary. Production admission reaches the
 // same programs through the format library's boolean runner or RunChecks;
@@ -40,12 +49,12 @@ func runDiagnosticRange(ctx context.Context, first, last string, scratch Diagnos
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		summary, err := CheckSummary(ctx, check.ID, scratch, program[check.ID])
+		summary, err := checkSummary(ctx, check.ID, scratch, program[check.ID])
 		if err != nil {
 			return err
 		}
 		if summary.Result == "failed" {
-			return &Failure{Code: check.Code, CheckID: check.ID, Summary: summary}
+			return &rangeFailure{Failure: &Failure{Code: check.Code, CheckID: check.ID}, Summary: summary}
 		}
 	}
 	return nil
@@ -87,7 +96,7 @@ func decodeHintWithDiagnostics(ctx context.Context, data []byte, scratch Diagnos
 // Schema evaluation and ordinary admission share shape.walk. No semantic,
 // licensing, dependency or compatibility check executes in this pass.
 func contentSchemaSummary(ctx context.Context, m Manifest, source ContentSource, scratch DiagnosticScratch) (*ValidationSummary, error) {
-	return CheckSummary(ctx, "content_schema", scratch, func(ctx context.Context, emit FindingSink) error {
+	return checkSummary(ctx, "content_schema", scratch, func(ctx context.Context, emit FindingSink) error {
 		return ContentSchemaFindings(ctx, m, source, emit)
 	})
 }
@@ -107,7 +116,7 @@ func verifyDependencies(ctx context.Context, candidate Manifest, resolve Depende
 // names are always represented by the declared unknown-member segment; the
 // metadata ordinal names the bounded sorted input without echoing hostile paths.
 func trustSchemaSummary(ctx context.Context, files map[string][]byte, scratch DiagnosticScratch) (*ValidationSummary, error) {
-	return CheckSummary(ctx, "tuf_schema", scratch, func(ctx context.Context, emit FindingSink) error {
+	return checkSummary(ctx, "tuf_schema", scratch, func(ctx context.Context, emit FindingSink) error {
 		return fixtureTrustSchemaFindings(ctx, files, emit)
 	})
 }

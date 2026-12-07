@@ -12,7 +12,15 @@ type ArchiveLimits = archivepolicy.Limits
 
 // maxAdministrativeRequestBytes bounds JSON bodies and upload metadata before
 // parsing. It is fixed independently of the container's streaming byte limit.
-const maxAdministrativeRequestBytes = 65536
+var maxAdministrativeRequestBytes = packformat.AdministrativeRequestMaxBytes
+
+// TrustBootstrapMaxBytes bounds the trust bootstrap file that application
+// assembly reads for AdmitTrustBootstrap.
+func TrustBootstrapMaxBytes() int64 { return int64(packformat.TrustBootstrapMaxBytes) }
+
+// VerificationSecondsCeiling is the greatest verification bound that a
+// deployment may configure.
+func VerificationSecondsCeiling() int64 { return packformat.VerificationSeconds.Max }
 
 // ReferenceLimits contains Reference Pack-specific extraction ceilings.
 type ReferenceLimits struct {
@@ -32,7 +40,7 @@ type Limits struct {
 // ranges before a runtime exists.
 func (l Limits) Validate() error {
 	a := l.verificationArchiveLimits()
-	if a.ContainerBytes < 1 || a.ExtractedBytes < 1 || a.CompressionRatio < 1 || a.CompressionRatio > 1000 || a.Members < 1 || l.ReferencePacks.MaxVerificationSeconds < 60 || l.ReferencePacks.MaxVerificationSeconds > 86400 {
+	if a.ContainerBytes < 1 || a.ExtractedBytes < 1 || !packformat.CompressionRatio.Admits(int64(a.CompressionRatio)) || a.Members < 1 || !packformat.VerificationSeconds.Admits(l.ReferencePacks.MaxVerificationSeconds) {
 		return errors.New("reference pack: invalid runtime limits")
 	}
 	return nil

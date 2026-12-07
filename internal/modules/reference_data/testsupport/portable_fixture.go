@@ -3,9 +3,7 @@ package testsupport
 import (
 	"archive/zip"
 	"bytes"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"slices"
@@ -13,10 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
+	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
 type PortablePackFixture struct {
@@ -46,11 +43,11 @@ func PortableCohortFixture(t testing.TB, now time.Time, inputVector, referenceVe
 	if !bytes.Equal(first.Bootstrap, second.Bootstrap) {
 		t.Fatal("cohort bootstrap mismatch")
 	}
-	refs, err := reference_data.DecodeIncidentBundleReferences(first.References)
+	refs, err := packformat.DecodePortableReferences(first.References)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := reference_data.DecodeIncidentBundleReferences(second.References)
+	other, err := packformat.DecodePortableReferences(second.References)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,17 +57,7 @@ func PortableCohortFixture(t testing.TB, now time.Time, inputVector, referenceVe
 			refs.Versions = append(refs.Versions, v)
 		}
 	}
-	slices.SortFunc(refs.Sets, func(a, b reference_data.PackSet) int { return strings.Compare(a.ID, b.ID) })
-	slices.SortFunc(refs.Versions, func(a, b reference_data.IncidentBundleVersionReference) int {
-		if c := strings.Compare(a.Key, b.Key); c != 0 {
-			return c
-		}
-		return strings.Compare(a.Version, b.Version)
-	})
-	references, err := reference_data.EncodeIncidentBundleReferences(refs.Sets, refs.Versions)
-	if err != nil {
-		t.Fatal(err)
-	}
+	references, admitted := encodeFixtureReferences(t, refs)
 	content := packformat.EmptyPortableContent()
 	for _, fixture := range []PortablePackFixture{first, second} {
 		var partial packformat.PortableContent
@@ -80,16 +67,7 @@ func PortableCohortFixture(t testing.TB, now time.Time, inputVector, referenceVe
 		content.Containers = append(content.Containers, partial.Containers...)
 		content.RequiredMembers = append(content.RequiredMembers, partial.RequiredMembers...)
 	}
-	slices.SortFunc(content.Containers, func(a, b packformat.PortableContainer) int {
-		return strings.Compare(a.ManifestSHA256, b.ManifestSHA256)
-	})
-	slices.SortFunc(content.RequiredMembers, func(a, b packformat.PortableRequiredMember) int {
-		if c := strings.Compare(a.SetID, b.SetID); c != 0 {
-			return c
-		}
-		return strings.Compare(a.Key, b.Key)
-	})
-	encoded, err := packformat.EncodePortableContent(content, fixtureFormatReferences(t, refs))
+	encoded, err := packformat.EncodePortableContent(content, admitted)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,11 +84,11 @@ func portableFixture(t testing.TB, now time.Time, inputVector, referenceVector [
 		}
 		return data
 	}
-	digest := func(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
+	digest := packformat.Digest
 	var vector struct {
 		Allowed struct {
-			Container string                                        `json:"container_base64"`
-			Reference reference_data.IncidentBundleVersionReference `json:"reference"`
+			Container string                     `json:"container_base64"`
+			Reference packformat.PortableVersion `json:"reference"`
 		}
 	}
 	if err := json.Unmarshal(inputVector, &vector); err != nil {
@@ -241,7 +219,7 @@ func portableFixture(t testing.TB, now time.Time, inputVector, referenceVector [
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	refs, err := reference_data.DecodeIncidentBundleReferences(referenceVector)
+	refs, err := packformat.DecodePortableReferences(referenceVector)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,28 +230,17 @@ func portableFixture(t testing.TB, now time.Time, inputVector, referenceVector [
 	}
 	for index := range refs.Sets[0].Members {
 		if refs.Sets[0].Members[index].Key == reference.Key {
-			refs.Sets[0].Members[index] = reference.PackSetMember
+			refs.Sets[0].Members[index] = reference.SetMember
 		}
 	}
-	set, err := packformat.BuildSet(fixtureFormatMembers(refs.Sets[0].Members))
-	if err == nil {
-		encodedSet, marshalErr := json.Marshal(set)
-		if marshalErr != nil {
-			t.Fatal(marshalErr)
-		}
-		err = json.Unmarshal(encodedSet, &refs.Sets[0])
-	}
-	if err != nil {
+	if refs.Sets[0], err = packformat.BuildSet(refs.Sets[0].Members); err != nil {
 		t.Fatal(err)
 	}
-	references, err := reference_data.EncodeIncidentBundleReferences(refs.Sets, refs.Versions)
-	if err != nil {
-		t.Fatal(err)
-	}
+	references, admitted := encodeFixtureReferences(t, refs)
 	content := packformat.EmptyPortableContent()
 	content.Containers = []packformat.PortableContainer{{ManifestSHA256: reference.ManifestSHA256, ContainerSHA256: digest(out.Bytes()), SizeBytes: int64(out.Len())}}
 	content.RequiredMembers = []packformat.PortableRequiredMember{{SetID: refs.Sets[0].ID, Key: reference.Key}}
-	encoded, err := packformat.EncodePortableContent(content, fixtureFormatReferences(t, refs))
+	encoded, err := packformat.EncodePortableContent(content, admitted)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,24 +252,23 @@ func portableFixture(t testing.TB, now time.Time, inputVector, referenceVector [
 	return PortablePackFixture{Bootstrap: bootstrap, Container: out.Bytes(), References: references, Content: encoded, Path: path, Key: reference.Key, Version: reference.Version}
 }
 
-// Fixture producers use private format algorithms while exposing owner DTOs.
-func fixtureFormatReferences(t testing.TB, refs reference_data.IncidentBundleReferences) packformat.PortableReferences {
+// encodeFixtureReferences encodes a reference catalog with the production
+// encoder and returns the document together with its admitted form.
+func encodeFixtureReferences(t testing.TB, refs packformat.PortableReferences) ([]byte, packformat.PortableReferences) {
 	t.Helper()
-	data, err := reference_data.EncodeIncidentBundleReferences(refs.Sets, refs.Versions)
+	data, err := packformat.EncodePortableReferences(refs.Sets, refs.Versions)
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := packformat.DecodePortableReferences(data)
+	admitted, err := packformat.DecodePortableReferences(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return value
+	return data, admitted
 }
 
-func fixtureFormatMembers(members []reference_data.PackSetMember) []packformat.SetMember {
-	result := make([]packformat.SetMember, len(members))
-	for i, member := range members {
-		result[i] = packformat.SetMember(member)
-	}
-	return result
+// EmptyPortableReferences returns the reference document of an export that
+// selects no pack set.
+func EmptyPortableReferences() ([]byte, error) {
+	return packformat.EncodePortableReferences(nil, nil)
 }

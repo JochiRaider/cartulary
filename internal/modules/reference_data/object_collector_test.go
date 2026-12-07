@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -16,7 +17,7 @@ import (
 // Production always uses one minute.
 func NewTestCollectionMaintenance(t testing.TB, db dbport.DB, storage CollectionStorage, workspaces WorkspaceReconciler, observer OperationObserver, ticks <-chan time.Time, lost func()) *Maintenance {
 	t.Helper()
-	c, err := NewObjectCollector(db, storage, workspaces, observer)
+	c, err := newObjectCollector(db, storage, workspaces, observer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +46,45 @@ func (s collectorPublishedFunc) WithPublishedCollection(ctx context.Context, _ f
 	return s.run(ctx)
 }
 
+// collectorGenerations stands for the database in the index-generation stage.
+// It answers the stage's first statement, the search for a collectable
+// generation, and no other.
+type collectorGenerations struct {
+	dbport.DB
+	next func(context.Context) error
+}
+
+func (d collectorGenerations) QueryRow(ctx context.Context, _ string, _ ...any) pgx.Row {
+	return collectorGenerationRow{d.next(ctx)}
+}
+
+type collectorGenerationRow struct{ err error }
+
+func (r collectorGenerationRow) Scan(...any) error { return r.err }
+
+var noCollectableGenerations = collectorGenerations{next: func(context.Context) error { return pgx.ErrNoRows }}
+
+// collectionBudget is a sweep budget that runs out when the test spends it.
+type collectionBudget struct {
+	context.Context
+	spent chan struct{}
+}
+
+func newCollectionBudget(ctx context.Context) collectionBudget {
+	return collectionBudget{Context: ctx, spent: make(chan struct{})}
+}
+
+func (b collectionBudget) spend()                { close(b.spent) }
+func (b collectionBudget) Done() <-chan struct{} { return b.spent }
+func (b collectionBudget) Err() error {
+	select {
+	case <-b.spent:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+
 func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 	notLost := func(t *testing.T) func() {
 		return func() { t.Error("maintenance reported component loss") }
@@ -58,7 +98,7 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
 		deadline, _ := ctx.Deadline()
-		c, err := NewObjectCollector(new(pgxpool.Pool), published(func(ctx context.Context) error {
+		c, err := newObjectCollector(new(pgxpool.Pool), published(func(ctx context.Context) error {
 			order += "published"
 			if got, _ := ctx.Deadline(); got != deadline {
 				t.Error("phase budget reset")
@@ -68,19 +108,66 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := c.Sweep(ctx); !errors.Is(err, scratchErr) || !errors.Is(err, publishedErr) || order != "scratch,published" {
+		if err := c.sweep(ctx); !errors.Is(err, scratchErr) || !errors.Is(err, publishedErr) || order != "scratch,published" {
 			t.Fatal(order, err)
 		}
 		order = ""
 		c.workspaces = collectorScratchFunc(func(context.Context) error { cancel(); return scratchErr })
-		if err := c.Sweep(ctx); !errors.Is(err, context.Canceled) || !errors.Is(err, scratchErr) || order != "" {
+		if err := c.sweep(ctx); !errors.Is(err, context.Canceled) || !errors.Is(err, scratchErr) || order != "" {
 			t.Fatal("published phase ran after budget", order, err)
+		}
+	})
+	// The serving sweep ends with index-generation collection (RP-REQ-285).
+	// Earlier failures do not skip it, its database failure fails the sweep,
+	// and a budget that runs out in it only stops it.
+	t.Run("index generations are the last stage of the serving sweep only", func(t *testing.T) {
+		scratchErr, publishedErr, databaseErr := errors.New("scratch"), errors.New("published"), errors.New("database")
+		order := ""
+		stage := func(result error) collectorGenerations {
+			return collectorGenerations{next: func(context.Context) error { order += ",generations"; return result }}
+		}
+		build := func(db dbport.DB, scratch, publish error) *objectCollector {
+			t.Helper()
+			c, err := newObjectCollector(db, published(func(context.Context) error { order += ",published"; return publish }), collectorScratchFunc(func(context.Context) error { order += "scratch"; return scratch }), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return c
+		}
+		if err := build(stage(pgx.ErrNoRows), nil, nil).sweep(t.Context()); err != nil || order != "scratch,published" {
+			t.Fatal("a start sweep collected index generations", order, err)
+		}
+		order = ""
+		if err := build(stage(pgx.ErrNoRows), nil, nil).servingSweep(t.Context()); err != nil || order != "scratch,published,generations" {
+			t.Fatal("serving sweep stages", order, err)
+		}
+		order = ""
+		err := build(stage(databaseErr), scratchErr, publishedErr).servingSweep(t.Context())
+		if !errors.Is(err, scratchErr) || !errors.Is(err, publishedErr) || !errors.Is(err, databaseErr) || order != "scratch,published,generations" {
+			t.Fatal("earlier failures skipped the stage, or its failure was dropped", order, err)
+		}
+		// The budget runs out as the published stage returns.
+		budget := newCollectionBudget(t.Context())
+		c, err := newObjectCollector(stage(databaseErr), published(func(ctx context.Context) error { budget.spend(); <-ctx.Done(); return nil }), collectorScratchFunc(func(context.Context) error { return nil }), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		order = ""
+		if err := c.servingSweep(budget); err != nil || order != "" {
+			t.Fatal("a spent budget failed the sweep or ran the stage", order, err)
+		}
+		// Cancellation is not a spent budget.
+		canceled, stop := context.WithCancel(t.Context())
+		c.db = collectorGenerations{next: func(ctx context.Context) error { stop(); return ctx.Err() }}
+		c.storage = published(func(context.Context) error { return nil })
+		if err := c.servingSweep(canceled); !errors.Is(err, context.Canceled) {
+			t.Fatal("a canceled stage reported success", err)
 		}
 	})
 	t.Run("serving gate serial work and joined shutdown", func(t *testing.T) {
 		ticks := make(chan time.Time, 2)
 		entered, interrupted, release := make(chan struct{}, 2), make(chan struct{}), make(chan struct{})
-		m := NewTestCollectionMaintenance(t, new(pgxpool.Pool), published(func(context.Context) error { t.Error("published collection after shutdown"); return nil }), collectorScratchFunc(func(ctx context.Context) error {
+		m := NewTestCollectionMaintenance(t, noCollectableGenerations, published(func(context.Context) error { t.Error("published collection after shutdown"); return nil }), collectorScratchFunc(func(ctx context.Context) error {
 			deadline, ok := ctx.Deadline()
 			if !ok || time.Until(deadline) > 30*time.Second {
 				t.Error("missing shared sweep budget")
@@ -144,7 +231,7 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 		ticks := make(chan time.Time)
 		swept := make(chan struct{})
 		failure := errors.New("scratch")
-		m := NewTestCollectionMaintenance(t, new(pgxpool.Pool), published(func(context.Context) error { return nil }), collectorScratchFunc(func(context.Context) error {
+		m := NewTestCollectionMaintenance(t, noCollectableGenerations, published(func(context.Context) error { return nil }), collectorScratchFunc(func(context.Context) error {
 			swept <- struct{}{}
 			return failure
 		}), nil, ticks, notLost(t))
@@ -174,7 +261,7 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ticks := make(chan time.Time)
 			lost := make(chan struct{}, 2)
-			m := NewTestCollectionMaintenance(t, new(pgxpool.Pool), published(func(context.Context) error { return nil }), collectorScratchFunc(func(context.Context) error {
+			m := NewTestCollectionMaintenance(t, noCollectableGenerations, published(func(context.Context) error { return nil }), collectorScratchFunc(func(context.Context) error {
 				panic("sweep defect")
 			}), nil, ticks, func() { lost <- struct{}{} })
 			serving := make(chan struct{})
@@ -200,7 +287,7 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 	}
 	// Shutdown before the serving gate opens is not loss.
 	t.Run("close before serving reports no loss", func(t *testing.T) {
-		m := NewTestCollectionMaintenance(t, new(pgxpool.Pool), published(func(context.Context) error { return nil }), collectorScratchFunc(func(context.Context) error {
+		m := NewTestCollectionMaintenance(t, noCollectableGenerations, published(func(context.Context) error { return nil }), collectorScratchFunc(func(context.Context) error {
 			t.Error("sweep before serving")
 			return nil
 		}), nil, make(chan time.Time), notLost(t))

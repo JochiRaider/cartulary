@@ -15,6 +15,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 // The complete fixture has a valid Base manifest, payload, original license,
@@ -40,7 +41,7 @@ func testCompleteArchiveFileByteBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	members := release.Packs[0].Members
-	_, err = DecodeManifest([]byte(members["manifest.json"]), false)
+	_, err = PackagedBuiltin.DecodeManifest([]byte(members["manifest.json"]))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func testCompleteArchiveFileByteBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := DecodeManifest(manifest, false)
+	m, err := PackagedBuiltin.DecodeManifest(manifest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +101,7 @@ func testCompleteArchiveFileByteBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		destination := &countingDestination{}
-		inventory, err := Extract(context.Background(), archive, info.Size(), DefaultArchiveLimits(), destination)
+		inventory, err := Extract(context.Background(), archive, info.Size(), envelope.DefaultArchiveLimits(), destination)
 		if size > limit {
 			var failure *Failure
 			if !errors.As(err, &failure) || failure.Code != "archive_structure_invalid" || destination.members != 0 {

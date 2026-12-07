@@ -3,7 +3,7 @@ package recovery_test
 import (
 	"context"
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"strings"
 	"testing"
 
@@ -138,7 +138,7 @@ func newRestoreTargetContractFixture(t *testing.T, ctx context.Context, postgres
 		_ = targetObjectStore.Close()
 	})
 
-	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), t.TempDir(), verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), t.TempDir(), referencetest.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}

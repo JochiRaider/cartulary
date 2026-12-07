@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -132,7 +132,7 @@ CREATE TRIGGER fail_portable_audit BEFORE INSERT ON deployment_admin_audit_event
 				t.Fatal(err)
 			}
 			defer packs.Close()
-			if err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: targetPool, Storage: packs}).ValidateRetainedState(ctx); err != nil {
+			if err := referencetest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: targetPool, Storage: packs}).ValidateRetainedState(ctx); err != nil {
 				t.Fatal(err)
 			}
 			_, query, err := projectionassembly.NewRecoveryServices(targetPool)

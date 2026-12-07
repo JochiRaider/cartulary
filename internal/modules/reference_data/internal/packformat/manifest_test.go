@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 type manifestVector struct {
@@ -34,7 +35,7 @@ func manifestFixture(t *testing.T) manifestVector {
 }
 func TestManifestIndependentIdentityVector_Unit(t *testing.T) {
 	v := manifestFixture(t)
-	m, err := DecodeManifest([]byte(v.Canonical), true)
+	m, err := OperatorImported.DecodeManifest([]byte(v.Canonical))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestManifestIndependentIdentityVector_Unit(t *testing.T) {
 	if err != nil || payload != v.PayloadSHA {
 		t.Fatalf("payload digest=%s err=%v", payload, err)
 	}
-	if _, err := DecodeManifest([]byte(v.Canonical+"\n"), true); err == nil {
+	if _, err := OperatorImported.DecodeManifest([]byte(v.Canonical + "\n")); err == nil {
 		t.Fatal("accepted noncanonical manifest")
 	}
 	value, err := canonicaljson.DecodeStrict([]byte(v.Canonical))
@@ -57,7 +58,7 @@ func TestManifestIndependentIdentityVector_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = DecodeManifest(append(invalid, '\n'), true)
+	_, err = OperatorImported.DecodeManifest(append(invalid, '\n'))
 	var failure *Failure
 	if !errors.As(err, &failure) || failure.Code != "manifest_schema_invalid" {
 		t.Fatalf("canonicality masked invalid manifest schema: %v", err)
@@ -98,7 +99,7 @@ func TestManifestClosesNestedOmissionsAndNulls_Unit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := DecodeManifest(data, true); err == nil {
+			if _, err := OperatorImported.DecodeManifest(data); err == nil {
 				t.Fatal("accepted invalid manifest")
 			}
 		})
@@ -122,27 +123,28 @@ func TestLicenseGrammarAndNoticeBindings_Unit(t *testing.T) {
 		}
 	}
 	for _, expression := range []string{"MIT", "mIt", "MIT OR Apache-2.0 AND BSD-3-Clause", "(MIT or Apache-2.0) AND GPL-2.0+", "GPL-2.0-only WITH Classpath-exception-2.0"} {
-		if !validLicense(License{Expression: expression}) {
+		if !envelope.ValidLicense(License{Expression: expression}) {
 			t.Fatalf("rejected %s", expression)
 		}
 	}
 	for _, expression := range []string{"", "MIT OR", "MIT And Apache-2.0", "(MIT) WITH Classpath-exception-2.0", "MIT+ +", "MIT WITH AdditionRef-extra", "LicenseRef-unbound", "DocumentRef-x:LicenseRef-y", "MIT OR( )"} {
-		if validLicense(License{Expression: expression}) {
+		if envelope.ValidLicense(License{Expression: expression}) {
 			t.Fatalf("accepted %s", expression)
 		}
 	}
 	license := License{Expression: "LicenseRef-local", Notices: []string{"notices/license.txt"}, Bindings: []LicenseBinding{{Ref: "LicenseRef-local", Path: "notices/license.txt"}}}
-	if !validLicense(license) {
+	if !envelope.ValidLicense(license) {
 		t.Fatal("valid bound license rejected")
 	}
 	license.Expression = "LicenseRef-local OR LicenseRef-LOCAL"
-	if validLicense(license) {
+	if envelope.ValidLicense(license) {
 		t.Fatal("ambiguous spelling accepted")
 	}
 }
 
 func TestPackSetIdentityIsContentOnlyAndRequiresBase_Unit(t *testing.T) {
 	testContentCountReachability(t)
+	t.Run("document admission", testDocumentAdmission)
 	if !admittedSetCardinality(64) || admittedSetCardinality(65) || admittedSetCardinality(2) {
 		t.Fatal("set cardinality guard drifted")
 	}
@@ -212,7 +214,7 @@ func TestManifestDiagnosticEnumerationAndPrecedence_Unit(t *testing.T) {
 		} {
 			program, _ := ManifestChecks([]byte(tc.data), tc.size, true)
 			err := runDiagnosticRange(context.Background(), "manifest_encoding", "manifest_canonical", nil, program)
-			var failure *Failure
+			var failure *rangeFailure
 			if tc.code == "" {
 				if err != nil {
 					t.Fatal(err)
@@ -227,7 +229,7 @@ func TestManifestDiagnosticEnumerationAndPrecedence_Unit(t *testing.T) {
 	t.Run("complete duplicate findings and syntax precedence", func(t *testing.T) {
 		input := []byte(`{"pack_key":"secret","pack_key":"other","builder":{"builder_id":"secret","builder_id":"secret"},"source_artifacts":[{"sha256":"secret","sha256":"secret"}],"secret":{"a":{"deep_secret":1,"deep_secret":2},"a":false}}`)
 		_, err := decodeManifestWithDiagnostics(context.Background(), input, true, newDiagnosticTestScratch())
-		var failure *Failure
+		var failure *rangeFailure
 		if !errors.As(err, &failure) || failure.Code != "duplicate_object_member" || failure.Summary == nil || failure.Summary.Total != 4 {
 			t.Fatalf("duplicate findings: %#v %v", failure, err)
 		}
@@ -245,7 +247,7 @@ func TestManifestDiagnosticEnumerationAndPrecedence_Unit(t *testing.T) {
 		}
 	})
 	v := manifestFixture(t)
-	decode := func(mutate func(map[string]any)) *Failure {
+	decode := func(mutate func(map[string]any)) *rangeFailure {
 		t.Helper()
 		value, err := canonicaljson.DecodeStrict([]byte(v.Canonical))
 		if err != nil {
@@ -259,16 +261,16 @@ func TestManifestDiagnosticEnumerationAndPrecedence_Unit(t *testing.T) {
 		// A later noncanonical fault must not suppress enumerable schema faults.
 		data = append(data, '\n')
 		_, err = decodeManifestWithDiagnostics(context.Background(), data, true, newDiagnosticTestScratch())
-		var failure *Failure
+		var failure *rangeFailure
 		if !errors.As(err, &failure) || failure.Code != "manifest_schema_invalid" || failure.Summary == nil {
 			t.Fatalf("missing complete schema verdict: %v", err)
 		}
-		if _, binaryErr := DecodeManifestSchema(data, true); binaryErr == nil {
+		if _, binaryErr := OperatorImported.DecodeManifestSchema(data); binaryErr == nil {
 			t.Fatal("binary reader disagreed with diagnostics")
 		}
 		return failure
 	}
-	check := func(f *Failure, paths []string) {
+	check := func(f *rangeFailure, paths []string) {
 		t.Helper()
 		if f.Summary.Total != len(paths) || f.Summary.Retained != len(paths) {
 			t.Fatalf("findings: %#v", f.Summary)
@@ -307,7 +309,7 @@ func TestManifestDiagnosticEnumerationAndPrecedence_Unit(t *testing.T) {
 		t.Fatal("cancellation became content rejection", err)
 	}
 	_, err := decodeHintWithDiagnostics(context.Background(), []byte(`{"schema_id":null,"trust_repository_id":null,"private_secret":false}`), nil)
-	var failure *Failure
+	var failure *rangeFailure
 	if !errors.As(err, &failure) || failure.Summary == nil || failure.Summary.Total != 3 {
 		t.Fatal("hint schema lost enumerable findings", err)
 	}

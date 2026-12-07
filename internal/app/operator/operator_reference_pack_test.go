@@ -42,6 +42,9 @@ func TestOperatorReferencePackClosedTransport_Unit(t *testing.T) {
 	id := uuid.MustParse("60000000-0000-4000-8000-000000000001")
 	command := func(args ...string) []string { return append([]string{"reference-pack", "import"}, args...) }
 	longest := strings.Repeat("a", 128)
+	jobID, digest, key, version := uuid.NewString(), strings.Repeat("a", 64), "type_registry.host", "1"
+	// Every reason of the closed registry has a case below.
+	reasons := map[string]bool{}
 	for _, tc := range []struct {
 		name   string
 		args   []string
@@ -73,10 +76,13 @@ func TestOperatorReferencePackClosedTransport_Unit(t *testing.T) {
 		{"config failure", command("pack.zip"), "config", "", 3, "internal_error", referencePackConfigurationUnavailable},
 		{"open failure in configuration", command("pack.zip"), "open", "", 3, "internal_error", referencePackConfigurationUnavailable},
 		{"open failure in schema", command("pack.zip"), "open", "", 3, "internal_error", referencePackSchemaNotReady},
+		{"open failure in retained state", command("pack.zip"), "open", "", 3, "internal_error", referencePackRetainedStateUnavailable},
 		{"open failure in lease", command("pack.zip"), "open", "", 3, "internal_error", referencePackProcessLeaseUnavailable},
 		{"open failure in storage", command("pack.zip"), "open", "", 3, "internal_error", referencePackStorageUnavailable},
 		{"open failure in admission", command("pack.zip"), "open", "", 3, "internal_error", referencePackAdmissionFailed},
+		{"profile not claimed", command("pack.zip"), "unclaimed", "", 3, "extension_profile_not_claimed", "<null>"},
 		{"import step failure", command("pack.zip"), "step", "pack.zip", 3, "internal_error", referencePackObservationFailed},
+		{"failed Job with an internal error", command("pack.zip"), "job", "pack.zip", 3, "internal_error", referencePackJobExecutionFailed},
 		{"rejection", command("pack.zip"), "rejected", "pack.zip", 3, "reference_pack_operation_rejected", "clock_untrusted"},
 		{"success", command(longest), "success", longest, 0, "<null>", "<null>"},
 		{"success with flag first", command("--timeout-seconds=45", "pack.zip"), "success", "pack.zip", 0, "<null>", "<null>"},
@@ -97,6 +103,10 @@ func TestOperatorReferencePackClosedTransport_Unit(t *testing.T) {
 				if tc.phase == "open" {
 					return nil, nil, &referencePackOpenFailure{step: tc.reason, err: errors.New("SECRET database credential")}
 				}
+				if tc.phase == "unclaimed" {
+					// The typed refusal wins over the step it was found in.
+					return nil, nil, &referencePackOpenFailure{step: referencePackAdmissionFailed, err: fmt.Errorf("SECRET claims: %w", referenceassembly.ErrImportNotAdmitted)}
+				}
 				return referencePackImportFunc(func(_ context.Context, got uuid.UUID, name string) (referencePackOperatorResult, string) {
 					imports++
 					if got != id || name != tc.bundle {
@@ -109,7 +119,12 @@ func TestOperatorReferencePackClosedTransport_Unit(t *testing.T) {
 					case "step":
 						r.fail("internal_error", tc.reason)
 						return r, tc.reason
+					case "job":
+						// A terminal Job is an outcome, not a failed step.
+						r.ContainerSHA256, r.PackKey, r.PackVersion, r.JobID = &digest, &key, &version, &jobID
+						r.fail("internal_error", tc.reason)
 					default:
+						r.ContainerSHA256, r.PackKey, r.PackVersion, r.JobID = &digest, &key, &version, &jobID
 						r.Result = "succeeded"
 					}
 					return r, ""
@@ -130,12 +145,18 @@ func TestOperatorReferencePackClosedTransport_Unit(t *testing.T) {
 					t.Fatal("nullable member omitted", field)
 				}
 			}
-			if !strings.HasPrefix(stdout.String(), `{"container_sha256":null,"error_code":`) {
+			if !strings.HasPrefix(stdout.String(), `{"container_sha256":`) {
 				t.Fatal("noncanonical member ordering")
 			}
-			var typed referencePackOperatorResult
-			if err := json.Unmarshal(stdout.Bytes(), &typed); err != nil || referencePackTestCode(typed.ErrorCode) != tc.code || referencePackTestCode(typed.ReasonCode) != tc.reason || (typed.Result == "succeeded") != (tc.exit == 0) {
-				t.Fatal("wrong code, reason or result", stdout.String(), err)
+			typed := requireReferencePackResult(t, stdout.Bytes())
+			if referencePackTestCode(typed.ErrorCode) != tc.code || referencePackTestCode(typed.ReasonCode) != tc.reason || (typed.Result == "succeeded") != (tc.exit == 0) {
+				t.Fatal("wrong code, reason or result", stdout.String())
+			}
+			if tc.code == "internal_error" {
+				reasons[tc.reason] = true
+			}
+			if admitted := tc.phase == "job" || tc.phase == "success"; (typed.JobID != nil) != admitted {
+				t.Fatal("a terminal Job lost its attribution, or another result invented one", stdout.String())
 			}
 			if tc.phase == "syntax" {
 				if loads != 0 || opens != 0 || imports != 0 || closes != 0 || stderr.String() != "usage: "+referencePackImportUsage+"\n" {
@@ -144,12 +165,23 @@ func TestOperatorReferencePackClosedTransport_Unit(t *testing.T) {
 			} else if stderr.Len() != 0 {
 				t.Fatal("ordinary result leaked stderr")
 			}
-			if tc.phase == "success" || tc.phase == "rejected" || tc.phase == "step" {
+			if tc.phase == "success" || tc.phase == "rejected" || tc.phase == "step" || tc.phase == "job" {
 				if loads != 1 || opens != 1 || imports != 1 || closes != 1 {
 					t.Fatal("operation or ownership repeated")
 				}
 			}
+			if tc.phase == "unclaimed" && (loads != 1 || opens != 1 || imports != 0 || closes != 0) {
+				t.Fatal("an unclaimed profile reached the import")
+			}
 		})
+	}
+	for _, reason := range referencePackInternalReasons {
+		if !reasons[reason] {
+			t.Error("registry reason has no case", reason)
+		}
+	}
+	if len(reasons) != len(referencePackInternalReasons) {
+		t.Error("a case uses a reason outside the registry", reasons)
 	}
 }
 
@@ -216,7 +248,9 @@ func testOperatorReferencePackDeadline(t *testing.T) {
 		return r
 	}
 	live := time.Now
-	expired := func() time.Time { return time.Now().Add(-2 * referencePackMaxTimeoutSeconds * time.Second) }
+	expired := func() time.Time {
+		return time.Now().Add(-2 * time.Duration(referencePackMaxTimeoutSeconds()) * time.Second)
+	}
 	for _, tc := range []struct {
 		name       string
 		now        func() time.Time
@@ -303,9 +337,9 @@ func testOperatorReferencePackDeadline(t *testing.T) {
 			if exit := e.runCommand(caller, []string{"reference-pack", "import", "pack.zip"}); exit != tc.exit {
 				t.Fatalf("exit=%d output=%s", exit, stdout.String())
 			}
-			var result referencePackOperatorResult
-			if err := json.Unmarshal(stdout.Bytes(), &result); err != nil || stderr.Len() != 0 || strings.Count(stdout.String(), "\n") != 1 || strings.Contains(stdout.String(), "SECRET") {
-				t.Fatal(stdout.String(), stderr.String(), err)
+			result := requireReferencePackResult(t, stdout.Bytes())
+			if stderr.Len() != 0 || strings.Count(stdout.String(), "\n") != 1 || strings.Contains(stdout.String(), "SECRET") {
+				t.Fatal(stdout.String(), stderr.String())
 			}
 			if referencePackTestCode(result.ErrorCode) != tc.code || referencePackTestCode(result.ReasonCode) != tc.reason || (result.Result == "succeeded") != (tc.exit == 0) || result.OperationID != id.String() {
 				t.Fatal("wrong outcome", stdout.String())
@@ -355,8 +389,8 @@ func testOperatorReferencePackObservation(t *testing.T) {
 		{"succeeded", jobs.Resource{Status: jobs.StatusSucceeded}, "succeeded", "<null>", "<null>"},
 		{"failed with a reason", jobs.Resource{Status: jobs.StatusFailed, ErrorSummary: failure("reference_pack_verification_failed", map[string]any{"reason_code": "signature_invalid"})}, "failed", "reference_pack_verification_failed", "signature_invalid"},
 		{"failed without a reason", jobs.Resource{Status: jobs.StatusFailed, ErrorSummary: failure("job_lease_lost", nil)}, "failed", "job_lease_lost", "<null>"},
-		{"failed with an internal error and no reason", jobs.Resource{Status: jobs.StatusFailed, ErrorSummary: failure("internal_error", map[string]any{})}, "failed", "internal_error", referencePackObservationFailed},
-		{"failed with an internal error and an unregistered reason", jobs.Resource{Status: jobs.StatusFailed, ErrorSummary: failure("internal_error", map[string]any{"reason_code": "worker_defect"})}, "failed", "internal_error", referencePackObservationFailed},
+		{"failed with an internal error and no reason", jobs.Resource{Status: jobs.StatusFailed, ErrorSummary: failure("internal_error", map[string]any{})}, "failed", "internal_error", referencePackJobExecutionFailed},
+		{"failed with an internal error and an unregistered reason", jobs.Resource{Status: jobs.StatusFailed, ErrorSummary: failure("internal_error", map[string]any{"reason_code": "worker_defect"})}, "failed", "internal_error", referencePackJobExecutionFailed},
 		{"failed without a summary", jobs.Resource{Status: jobs.StatusFailed}, "failed", "internal_error", referencePackObservationFailed},
 		{"canceled", jobs.Resource{Status: jobs.StatusCanceled}, "failed", "job_canceled", "<null>"},
 	} {

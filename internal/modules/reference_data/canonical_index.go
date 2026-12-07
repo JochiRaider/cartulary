@@ -12,14 +12,15 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 // indexBuilder writes a private generation in bounded batches. Only a complete
 // generation can be attached to a successful version by publication. A failed
 // attempt leaves no index visible to consumers, even when earlier batches have
-// committed. The operation reference protects unfinished generations from GC.
+// committed. The generation belongs to its operation: it is in preparation
+// until that operation ends and current once a candidate names it. One that is
+// neither is deleted by the serving collection sweep (collectIndexGenerations).
 type indexBuilder struct {
 	pool       indexDatabase
 	writeBatch func(context.Context, []indexBatchEntry) error
@@ -71,20 +72,22 @@ func (b *indexBuilder) Append(ctx context.Context, row packformat.ContentRow) er
 	if kind < 0 {
 		return errors.New("reference pack: invalid index row kind")
 	}
-	keys, err := canonicaljson.Marshal(row.Keys)
-	if err != nil {
-		return err
+	// The batch target counts the bytes the batch sends: the canonical item and
+	// each lookup key of the row.
+	size := len(row.Canonical)
+	for _, key := range row.Keys {
+		size += len(key.Kind) + len(key.Value) + len(key.Order)
 	}
 	// Flush before retaining another row; at most one admitted row may exceed
 	// the one-MiB batch target. Row and alias bounds belong to profile admission.
-	if b.batchRows > 0 && (b.batchRows+len(row.Keys)+1 > 128 || b.bytes+len(keys)+len(row.Canonical) > 1048576) {
+	if b.batchRows > 0 && (b.batchRows+len(row.Keys)+1 > 128 || b.bytes+size > 1048576) {
 		if err := b.flush(ctx); err != nil {
 			return err
 		}
 	}
-	b.batch = append(b.batch, indexBatchEntry{indexID: b.id, row: packformat.ContentRow{ID: row.ID, Shape: row.Shape, Canonical: append([]byte(nil), row.Canonical...), Keys: append([]packformat.LookupKey(nil), row.Keys...)}, keys: keys})
+	b.batch = append(b.batch, indexBatchEntry{indexID: b.id, row: packformat.ContentRow{ID: row.ID, Shape: row.Shape, Canonical: append([]byte(nil), row.Canonical...), Keys: append([]packformat.LookupKey(nil), row.Keys...)}})
 	b.batchRows += len(row.Keys) + 1
-	b.bytes += len(keys) + len(row.Canonical)
+	b.bytes += size
 	b.counts[kind]++
 	_, _ = b.hashes[kind].Write(row.Canonical)
 	_, _ = b.hashes[kind].Write([]byte{'\n'})
@@ -129,7 +132,7 @@ func (b *indexBuilder) Complete(ctx context.Context) (uuid.UUID, error) {
 	if err := b.flush(ctx); err != nil {
 		return uuid.Nil, err
 	}
-	_, err := b.pool.Exec(ctx, `UPDATE reference_pack_index_generations SET entry_count=$2,object_count=$3,relationship_count=$4,complete=true WHERE index_id=$1 AND NOT complete`, b.id, b.counts[0], b.counts[1], b.counts[2])
+	_, err := b.pool.Exec(ctx, `UPDATE reference_pack_index_generations SET complete=true WHERE index_id=$1 AND NOT complete`, b.id)
 	return b.id, err
 }
 
@@ -153,14 +156,13 @@ func writeIndexBatch(ctx context.Context, database dbport.DB, batch []indexBatch
 type indexBatchEntry struct {
 	indexID uuid.UUID
 	row     packformat.ContentRow
-	keys    []byte
 }
 
 func executeIndexBatch(ctx context.Context, tx pgx.Tx, entries []indexBatchEntry) error {
 	var batch pgx.Batch
 	for _, entry := range entries {
 		row := entry.row
-		batch.Queue(`INSERT INTO reference_pack_indexes(index_id,entry_kind,entry_id,canonical_item,lookup_keys) VALUES($1,$2,$3,$4,$5)`, entry.indexID, row.Shape, row.ID, row.Canonical, entry.keys)
+		batch.Queue(`INSERT INTO reference_pack_indexes(index_id,entry_kind,entry_id,canonical_item) VALUES($1,$2,$3,$4)`, entry.indexID, row.Shape, row.ID, row.Canonical)
 		for _, key := range row.Keys {
 			batch.Queue(`INSERT INTO reference_pack_lookup_keys(index_id,entry_kind,entry_id,lookup_kind,lookup_value,sort_key) VALUES($1,$2,$3,$4,$5,$6)`, entry.indexID, row.Shape, row.ID, key.Kind, []byte(key.Value), []byte(key.Order))
 		}

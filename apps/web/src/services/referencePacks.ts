@@ -1,3 +1,4 @@
+import type { errorRegistry } from "@cartulary/protocol-ts/errors";
 import {
   type ActivateReferencePackVersionResponse,
   buildHTTPOperationPath,
@@ -6,6 +7,7 @@ import {
   type GetReferencePackValidationSummaryResponse,
   type ImportReferencePackResponse,
   type ListReferencePacksResponse,
+  validateHTTPOperationResponse,
 } from "@cartulary/protocol-ts/http";
 import {
   type ClientErrorCode,
@@ -18,8 +20,19 @@ import {
   type HTTPOperationFailureCode,
   type HTTPOperationResult,
 } from "./browserApi";
-import { jobResultSummaryCode } from "./commonJobContract";
-import { validatedPublicErrorReason } from "./publicErrorIdentity";
+import { validDeploymentJob } from "./commonJobContract";
+import {
+  type PublicErrorReasonCode,
+  validatedPublicErrorReason,
+} from "./publicErrorIdentity";
+
+type ReasonRegistry = (typeof errorRegistry)["reason_registries"][number];
+/** The reasons the error registry declares for one error code. */
+export type ReferencePackReason<Code extends ReasonRegistry["error_code"]> =
+  Extract<
+    ReasonRegistry,
+    { readonly error_code: Code }
+  >["reason_codes"][number]["code"];
 
 export type ReferencePackAction =
   | "activate"
@@ -94,7 +107,12 @@ export type ReferencePackProblem = {
     | "unavailable";
   readonly status: number;
   readonly code: ReferencePackProblemCode;
-  readonly reason?: string;
+  readonly reason?: PublicErrorReasonCode;
+  /**
+   * The validation summary of an import the server refused before it admitted
+   * a Job. No Job retains that summary, so the refusal carries it.
+   */
+  readonly validation?: ReferencePackValidationSummary;
 };
 type AccessFailure = {
   readonly kind: "access_failed";
@@ -206,12 +224,59 @@ function problem(
                 error.code === "reference_pack_not_found"
               ? "unavailable"
               : "rejected";
+  const validation =
+    kind === "verification_failed"
+      ? inlineValidationSummary(error.details, error.request_id)
+      : undefined;
   return {
     kind,
     status: error.status,
     code: error.code,
     ...(reason === undefined ? {} : { reason }),
+    ...(validation === undefined ? {} : { validation }),
   };
+}
+/**
+ * The validation summary in the details of a refused import, when it is one
+ * the contract admits and it reports the check the refusal names. Error
+ * details are an open object, so anything else there is not shown.
+ */
+function inlineValidationSummary(
+  details: Readonly<Record<string, unknown>>,
+  requestId: string,
+): ReferencePackValidationSummary | undefined {
+  if (details.validation_summary === undefined) return undefined;
+  const envelope = {
+    data: details.validation_summary,
+    meta: { request_id: requestId },
+  };
+  if (
+    !validateHTTPOperationResponse(
+      "getReferencePackValidationSummary",
+      envelope,
+      200,
+    ).ok
+  )
+    return undefined;
+  // The generated validator has admitted the envelope.
+  const summary = (envelope as GetReferencePackValidationSummaryResponse).data;
+  return consistentValidationSummary(summary) &&
+    summary.issues.every((issue) => issue.check_id === details.check_id)
+    ? summary
+    : undefined;
+}
+/** A failed summary whose counts, order and identifiers agree with each other. */
+function consistentValidationSummary(summary: ReferencePackValidationSummary) {
+  const count = summary.issues.length;
+  return (
+    summary.result === "failed" &&
+    count !== 0 &&
+    summary.primary_issue_id === summary.issues[0]?.issue_id &&
+    summary.retained_issue_count === count &&
+    count === Math.min(1000, summary.total_issue_count) &&
+    summary.issues_truncated === summary.total_issue_count > count &&
+    new Set(summary.issues.map((issue) => issue.issue_id)).size === count
+  );
 }
 /** A failed job's error summary is job payload, not an operation error response. */
 export function referencePackJobProblem(
@@ -427,77 +492,25 @@ export async function readReferencePackValidationSummary(
   );
   if (result.kind === "failure") return failure(result);
   const summary = result.value.data;
-  const count = summary.issues.length;
-  if (
-    summary.result !== "failed" ||
-    count === 0 ||
-    summary.primary_issue_id !== summary.issues[0]?.issue_id ||
-    summary.retained_issue_count !== count ||
-    count !== Math.min(1000, summary.total_issue_count) ||
-    summary.issues_truncated !== summary.total_issue_count > count ||
-    new Set(summary.issues.map((issue) => issue.issue_id)).size !== count
-  )
-    return { kind: "failed", problem: referencePackContractProblem };
-  return { kind: "read", value: summary };
+  return consistentValidationSummary(summary)
+    ? { kind: "read", value: summary }
+    : { kind: "failed", problem: referencePackContractProblem };
 }
-const terminal = (job: ReferencePackJobResource) =>
-  ["succeeded", "failed", "canceled"].includes(job.status);
+/**
+ * A deployment Job that satisfies the common Job contract and whose Reference
+ * Pack result references name a version route exactly.
+ */
 export function validReferencePackJob(
   job: ReferencePackJobResource,
   expectedId?: string,
 ) {
-  if (
-    job.scope.kind !== "deployment" ||
-    (expectedId !== undefined && job.job_id !== expectedId) ||
-    job.status_route !==
-      buildHTTPOperationPath("getJob", { job_id: job.job_id })
-  )
-    return false;
-  if (
-    job.progress.total !== null &&
-    job.progress.completed > job.progress.total
-  )
-    return false;
-  if (job.status === "queued" && job.started_at !== null) return false;
-  if (job.status === "running" && job.started_at === null) return false;
-  if (
-    ["cancel_requested", "succeeded", "failed", "canceled"].includes(
-      job.status,
-    ) &&
-    job.cancelable
-  )
-    return false;
-  if (!terminal(job))
-    return (
-      job.finished_at === null &&
-      job.retained_until === null &&
-      job.result_summary === null &&
-      job.error_summary === null
-    );
-  // Core 01 §3.3.9.1 fixes this bound for every terminal Job resource:
-  // `retained_until` is required and is at least `finished_at` + 7 days. A
-  // resource that breaks it is outside the contract, not a retention choice.
-  if (
-    job.finished_at === null ||
-    job.retained_until === null ||
-    Date.parse(job.retained_until) <
-      Date.parse(job.finished_at) + 7 * 24 * 60 * 60 * 1000
-  )
-    return false;
-  if (job.status === "failed")
-    return job.error_summary !== null && job.result_summary === null;
-  if (job.result_summary === null || job.error_summary !== null) return false;
-  if (job.status === "canceled")
-    return jobResultSummaryCode(job) === "job_canceled";
-  if (
-    job.progress.total !== null &&
-    job.progress.completed !== job.progress.total
-  )
-    return false;
-  return (job.result_summary.resource_refs ?? []).every(
-    (ref) =>
-      ref.kind !== "reference_pack_version" ||
-      referencePackResultTarget(ref) !== null,
+  return (
+    validDeploymentJob(job, expectedId) &&
+    (job.result_summary?.resource_refs ?? []).every(
+      (ref) =>
+        ref.kind !== "reference_pack_version" ||
+        referencePackResultTarget(ref) !== null,
+    )
   );
 }
 export async function loadReferencePackJob(

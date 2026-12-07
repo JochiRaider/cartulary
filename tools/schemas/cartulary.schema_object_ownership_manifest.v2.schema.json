@@ -70,6 +70,7 @@
       "enum": [
         "schema_usage",
         "table_read_write",
+        "table_read_insert_update",
         "table_append_only",
         "table_immutable",
         "table_read_only",

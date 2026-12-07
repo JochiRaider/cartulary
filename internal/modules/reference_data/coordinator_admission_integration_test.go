@@ -10,12 +10,14 @@ import (
 	"io/fs"
 	"os"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -24,6 +26,10 @@ type coordinatorMemoryStorage struct {
 	engineStorage
 	objects map[string][]byte
 	staged  map[string][]byte
+	// opened counts the published objects that were opened, and openFault,
+	// when set, fails every such open.
+	opened    atomic.Int64
+	openFault error
 }
 
 func (s *coordinatorMemoryStorage) PublishStream(_ context.Context, digest string, size int64, r io.Reader) (StorageRef, io.Closer, error) {
@@ -39,6 +45,10 @@ func (s *coordinatorMemoryStorage) PublishStream(_ context.Context, digest strin
 	return ref, io.NopCloser(bytes.NewReader(nil)), nil
 }
 func (s *coordinatorMemoryStorage) OpenPublished(_ context.Context, ref StorageRef) (ContainerReader, int64, error) {
+	s.opened.Add(1)
+	if s.openFault != nil {
+		return nil, 0, s.openFault
+	}
 	data, ok := s.objects[ref.String()]
 	if !ok {
 		return nil, 0, fs.ErrNotExist
@@ -337,7 +347,7 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 	}
 	c := &verificationService{referenceDependencies: &referenceDependencies{lifetime: testVerificationLifetime(t), pool: pool, storage: storage, limits: DefaultLimits(), clockTrusted: true, now: func() time.Time { return vector.At }}}
 	staged, _ := ParseStagingRef("staged/fixture.zip")
-	identity, err := probeContainerIdentity(testVerificationLifetime(t).track(ctx), storage, staged, packformat.DefaultArchiveLimits())
+	identity, err := probeContainerIdentity(testVerificationLifetime(t).track(ctx), storage, staged, envelope.DefaultArchiveLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +471,7 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 			object.ID = uuid.New()
 			object.Reference, _ = ParseStorageRef("objects/" + uuid.NewString())
 			if existing {
-				if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes,generation) VALUES($1,$2,$3,$4,1)`, object.ID, object.Digest, object.Reference.String(), object.Size); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes) VALUES($1,$2,$3,$4)`, object.ID, object.Digest, object.Reference.String(), object.Size); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -482,6 +492,25 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 		t.Fatal("signed import unavailable", health, err)
 	}
 	firstEnvelope := *envelope
+	t.Run("identity verdicts at verification and at publication", func(t *testing.T) {
+		testIdentityVerdictCopies(t, pool, c, prepared, first.OperationID)
+	})
+	t.Run("reverification of a packaged version is refused", func(t *testing.T) {
+		var builtin string
+		if err := pool.QueryRow(ctx, `SELECT pack_version FROM reference_pack_candidates WHERE pack_key=$1 AND distribution_kind='packaged_builtin' ORDER BY pack_version COLLATE "C" LIMIT 1`, identity.Key).Scan(&builtin); err != nil {
+			t.Fatal(err)
+		}
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		_, err = admitOperationTx(ctx, tx, operationAdmission{ID: uuid.New(), Kind: "reverify", ActorKind: "system", At: vector.At, Keys: []string{identity.Key}, Version: builtin, ClockTrusted: true, TimeoutSeconds: 1800})
+		var rejected *OperationRejection
+		if !errors.As(err, &rejected) || rejected.Reason != "packaged_builtin" {
+			t.Fatal("a packaged version was admitted to reverification", err)
+		}
+	})
 	if _, err := pool.Exec(ctx, `UPDATE reference_pack_candidates SET administratively_disabled=true WHERE pack_key=$1 AND pack_version=$2`, identity.Key, identity.Version); err != nil {
 		t.Fatal(err)
 	}
@@ -514,7 +543,7 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 	if _, err := tx.Exec(ctx, `UPDATE reference_pack_candidates SET administratively_disabled=false WHERE pack_key=$1 AND pack_version=$2`, identity.Key, identity.Version); err != nil {
 		t.Fatal(err)
 	}
-	base, err := (&canonicalRepository{pool: tx}).CurrentSet(ctx)
+	base, err := observingRepository(tx, nil).CurrentSet(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -527,7 +556,7 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 			base.Members[i] = PackSetMember(v.Member)
 		}
 	}
-	active, err := publishSetTx(ctx, tx, base.Members, a.OperationID)
+	active, err := publishSetTx(ctx, tx, base.Members)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -609,15 +638,21 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 	// inventory comes from a successful immutable manifest, not input names.
 	storage.objects[retainedManifest] = append(bytes.Clone(originalManifest), 'x')
 	storage.objects[otherRef] = append(bytes.Clone(originalOther), 'x')
+	// One rank of one inspection, as live verification runs it.
+	inspectRetainedVersion := func(check retainedCheck) error {
+		inspection := newRetainedInspection(pool, storage, identity.Key, identity.Version)
+		defer inspection.Close()
+		return inspection.check(ctx, check)
+	}
 	var complete *ContentRejection
-	if err := inspectRetainedVersion(ctx, pool, storage, identity.Key, identity.Version, retainedLengths); !errors.As(err, &complete) || complete.CheckID != "member_length" || complete.Summary == nil || complete.Summary.Total != 2 {
+	if err := inspectRetainedVersion(retainedLengths); !errors.As(err, &complete) || complete.CheckID != "member_length" || complete.Summary == nil || complete.Summary.Total != 2 {
 		t.Fatalf("incomplete retained lengths: %#v / %v", complete, err)
 	}
 	storage.objects[retainedManifest] = bytes.Clone(originalManifest)
 	storage.objects[retainedManifest][0] ^= 1
 	storage.objects[otherRef] = bytes.Clone(originalOther)
 	storage.objects[otherRef][0] ^= 1
-	if err := inspectRetainedVersion(ctx, pool, storage, identity.Key, identity.Version, retainedHashes); !errors.As(err, &complete) || complete.CheckID != "member_hash" || complete.Summary == nil || complete.Summary.Total != 2 {
+	if err := inspectRetainedVersion(retainedHashes); !errors.As(err, &complete) || complete.CheckID != "member_hash" || complete.Summary == nil || complete.Summary.Total != 2 {
 		t.Fatalf("incomplete retained hashes: %#v / %v", complete, err)
 	}
 	storage.objects[retainedManifest] = []byte("altered retained manifest")
@@ -648,4 +683,7 @@ func TestCanonicalCoordinatorPublishesSignedContentAndAtomicInvalidation_Integra
 	publish(lost)
 	storage.objects[retainedManifest] = originalManifest
 	storage.objects[otherRef] = originalOther
+	t.Run("availability truth table", func(t *testing.T) {
+		testAvailabilityTruthTable(t, pool, c, storage, identity.Key, identity.Version, active.ID, a.OperationID, vector.Expiry.Add(time.Minute))
+	})
 }

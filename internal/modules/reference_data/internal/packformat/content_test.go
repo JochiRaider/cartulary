@@ -82,7 +82,7 @@ func testCanonicalProfileContent(t *testing.T, f contentFixture) {
 		t.Fatal("empty profile fixture")
 	}
 	for _, check := range []string{"content_semantics", "type_registry"} {
-		summary, err := CheckSummary(context.Background(), check, nil, func(ctx context.Context, emit FindingSink) error {
+		summary, err := CheckSummary(context.Background(), check, func(ctx context.Context, emit FindingSink) error {
 			if check == "type_registry" {
 				return RegistryCompatibilityFindings(ctx, fixtureManifest(f), contentMemory(f.Members), emit)
 			}

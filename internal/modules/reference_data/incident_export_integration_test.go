@@ -20,8 +20,7 @@ func testPortableContainerExport(t *testing.T, ctx context.Context, pool *pgxpoo
 		t.Fatal(err)
 	}
 	defer tx.Rollback(ctx)
-	retained := retention{repository: &canonicalRepository{pool: pool, storage: storage}}
-	refs, err := retained.ExportReferencesTx(ctx, tx, []string{setID})
+	refs, err := exportReferences(ctx, observingRepository(tx, storage), []string{setID})
 	if err != nil {
 		t.Fatal(err)
 	}

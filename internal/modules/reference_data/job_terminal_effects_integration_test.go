@@ -127,6 +127,11 @@ func testJobTerminalOwnerRecovery(t *testing.T, c *Coordinator, pool *pgxpool.Po
 			if err := c.pool.QueryRow(ctx, `SELECT convert_from(final_outcome,'UTF8')::jsonb->>'outcome' FROM reference_pack_operations WHERE operation_id=$1 AND terminal_at IS NOT NULL`, operation).Scan(&resultOutcome); err != nil || resultOutcome != expectedOutcome {
 				t.Fatal("owner outcome", resultOutcome, err)
 			}
+			// An aborted import records one member, whether or not it froze one.
+			var members, failed int
+			if err := c.pool.QueryRow(ctx, `SELECT (convert_from(final_outcome,'UTF8')::jsonb->>'member_count')::int,(convert_from(final_outcome,'UTF8')::jsonb->>'failed_count')::int FROM reference_pack_operations WHERE operation_id=$1`, operation).Scan(&members, &failed); err != nil || members != 1 || failed != 0 {
+				t.Fatal("owner outcome counts", members, failed, err)
+			}
 			if err := c.pool.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE completed_at IS NULL OR outcome<>$2) FROM reference_pack_attempts WHERE operation_id=$1`, operation, expectedOutcome).Scan(&count, &unfinished); err != nil || count != expectedAttempts || unfinished != 0 {
 				t.Fatal("synthetic or unfinished attempts", count, unfinished, err)
 			}

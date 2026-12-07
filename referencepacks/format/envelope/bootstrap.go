@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 // DecodeBootstrap admits the complete deployment file before any repository is
@@ -19,7 +20,7 @@ func DecodeBootstrap(data []byte) (map[string]TrustSnapshot, error) {
 	if err != nil {
 		return nil, invalid
 	}
-	m, ok := exact(value, "schema_id", "repositories")
+	m, ok := schema.Exact(value, "schema_id", "repositories")
 	if !ok || m["schema_id"] != "cartulary.reference_pack_trust_bootstrap.v1" {
 		return nil, invalid
 	}
@@ -34,12 +35,12 @@ func DecodeBootstrap(data []byte) (map[string]TrustSnapshot, error) {
 	out := make(map[string]TrustSnapshot, len(items))
 	previous := ""
 	for _, item := range items {
-		repository, ok := exact(item, "repository_id", "trusted_root", "trusted_root_sha256")
+		repository, ok := schema.Exact(item, "repository_id", "trusted_root", "trusted_root_sha256")
 		if !ok {
 			return nil, invalid
 		}
 		id, ok := repository["repository_id"].(string)
-		if !ok || len(id) > 128 || !keyPattern.MatchString(id) || id <= previous {
+		if !ok || !ValidKey(id) || id <= previous {
 			return nil, invalid
 		}
 		rootBytes, err := canonicaljson.Marshal(repository["trusted_root"])

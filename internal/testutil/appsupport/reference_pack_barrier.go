@@ -2,99 +2,77 @@ package appsupport
 
 import (
 	"context"
-	"strings"
 	"sync"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 )
 
-// ReferencePackVerificationBarrier blocks the next preparation configuration
-// read after durable attempt admission. It belongs to one server's dependency
-// graph and never intercepts another runtime or an admission transaction.
+// ReferencePackVerificationBarrier holds the next verification attempt of one
+// server at one of the hook points that Reference Data names. It belongs to
+// one server's dependency graph: its hooks are that server's options, so it
+// never holds another runtime, a portable verification or an admission
+// transaction.
 type ReferencePackVerificationBarrier struct {
 	mu   sync.Mutex
-	next *referencePackBlockedRead
+	next *referencePackHold
 }
-type referencePackBlockedRead struct {
-	query   string
+
+type referencePackHold struct {
+	index   bool
 	failure error
 	entered chan<- struct{}
 	release <-chan struct{}
 }
 
+// Hooks returns the hooks for server.Options.ReferencePackVerificationHooks.
+func (b *ReferencePackVerificationBarrier) Hooks() reference_data.VerificationHooks {
+	return reference_data.VerificationHooks{
+		BeforePreparation: func(ctx context.Context) error { return b.hold(ctx, false) },
+		BeforeIndex:       func(ctx context.Context) error { return b.hold(ctx, true) },
+	}
+}
+
+// BlockNext holds the next attempt after its durable admission, before
+// preparation reads the configuration.
 func (b *ReferencePackVerificationBarrier) BlockNext(entered chan<- struct{}, release <-chan struct{}) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.next != nil {
-		panic("reference pack barrier already armed")
-	}
-	b.next = &referencePackBlockedRead{query: "SELECT configuration_sha256 FROM reference_pack_current_set WHERE singleton", entered: entered, release: release}
-}
-func (b *ReferencePackVerificationBarrier) WrapDatabase(db dbport.DB) dbport.DB {
-	return referencePackBarrierDB{DB: db, barrier: b}
+	b.arm(&referencePackHold{entered: entered, release: release})
 }
 
-type referencePackBarrierDB struct {
-	dbport.DB
-	barrier *ReferencePackVerificationBarrier
-}
-type referencePackCanceledRead struct{ err error }
-
-func (r referencePackCanceledRead) Scan(...any) error { return r.err }
-
-func (db referencePackBarrierDB) QueryRow(ctx context.Context, query string, args ...any) pgx.Row {
-	if query == "SELECT configuration_sha256 FROM reference_pack_current_set WHERE singleton" {
-		db.barrier.mu.Lock()
-		next := db.barrier.next
-		if next != nil && next.query == query {
-			db.barrier.next = nil
-		} else {
-			next = nil
-		}
-		db.barrier.mu.Unlock()
-		if next != nil {
-			close(next.entered)
-			select {
-			case <-next.release:
-			case <-ctx.Done():
-				return referencePackCanceledRead{ctx.Err()}
-			}
-		}
-	}
-	return db.DB.QueryRow(ctx, query, args...)
-}
-
-// BlockNextIndex interrupts private indexing after extraction has allocated real scratch.
+// BlockNextIndex holds the next attempt before private indexing, after
+// extraction has allocated real scratch. A failure, if given, fails the
+// attempt there once it is released.
 func (b *ReferencePackVerificationBarrier) BlockNextIndex(entered chan<- struct{}, release <-chan struct{}, failure error) {
+	b.arm(&referencePackHold{index: true, entered: entered, release: release, failure: failure})
+}
+
+func (b *ReferencePackVerificationBarrier) arm(next *referencePackHold) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.next != nil {
 		panic("reference pack barrier already armed")
 	}
-	b.next = &referencePackBlockedRead{query: "INSERT INTO reference_pack_index_generations", entered: entered, release: release, failure: failure}
+	b.next = next
 }
-func (db referencePackBarrierDB) Exec(ctx context.Context, query string, args ...any) (pgconn.CommandTag, error) {
-	db.barrier.mu.Lock()
-	next := db.barrier.next
-	if next != nil && strings.HasPrefix(query, next.query) {
-		db.barrier.next = nil
+
+// hold waits at one hook point when the barrier is armed for it. A context
+// that ends first fails the attempt with the context's error.
+func (b *ReferencePackVerificationBarrier) hold(ctx context.Context, index bool) error {
+	b.mu.Lock()
+	next := b.next
+	if next != nil && next.index == index {
+		b.next = nil
 	} else {
 		next = nil
 	}
-	db.barrier.mu.Unlock()
-	if next != nil {
-		close(next.entered)
-		select {
-		case <-next.release:
-		case <-ctx.Done():
-			return pgconn.CommandTag{}, ctx.Err()
-		}
-		if next.failure != nil {
-			return pgconn.CommandTag{}, next.failure
-		}
+	b.mu.Unlock()
+	if next == nil {
+		return nil
 	}
-	return db.DB.Exec(ctx, query, args...)
+	close(next.entered)
+	select {
+	case <-next.release:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	return next.failure
 }

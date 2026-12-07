@@ -2,9 +2,10 @@ package publication
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 	"time"
+
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 type AuthorityClass string
@@ -18,8 +19,6 @@ type Scope struct {
 	repository, key string
 	class           AuthorityClass
 }
-
-var repositoryPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,7}$`)
 
 func ReleaseScope(repository, key string) (Scope, error) {
 	return scope(repository, key, ReleaseAuthority)
@@ -35,7 +34,7 @@ func scope(repository, key string, class AuthorityClass) (Scope, error) {
 	return s, nil
 }
 func (s Scope) valid() bool {
-	return repositoryPattern.MatchString(s.repository) && repositoryPattern.MatchString(s.key) && len(s.repository) <= 128 && len(s.key) <= 128 && ((s.class == FixtureAuthority && strings.HasPrefix(s.repository, "fixture.")) || (s.class == ReleaseAuthority && !strings.HasPrefix(s.repository, "fixture.")))
+	return envelope.ValidKey(s.repository) && envelope.ValidKey(s.key) && ((s.class == FixtureAuthority && strings.HasPrefix(s.repository, "fixture.")) || (s.class == ReleaseAuthority && !strings.HasPrefix(s.repository, "fixture.")))
 }
 func (s Scope) Repository() string    { return s.repository }
 func (s Scope) PackKey() string       { return s.key }

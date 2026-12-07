@@ -89,7 +89,7 @@ func readDatasetMembers(t testing.TB, root string) (envelope.Manifest, map[strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := envelope.DecodeManifest(b, true)
+	m, err := packformat.OperatorImported.DecodeManifest(b)
 	if err != nil {
 		t.Fatal(err)
 	}

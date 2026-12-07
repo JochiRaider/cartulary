@@ -4,12 +4,11 @@ import (
 	"context"
 	"io"
 
-	"errors"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 	"github.com/google/uuid"
 )
 
@@ -73,34 +72,12 @@ func NewRetention(pool dbport.DB, storage ArtifactStorage, now func() time.Time,
 	return service.retention(), nil
 }
 
-type IncidentReferenceOptions struct {
-	Lifetime      *VerificationLifetime
-	Postgres      dbport.DB
-	Storage       ArtifactStorage
-	Configuration Configuration
-	Limits        Limits
-	JobExecutions portableExecutionGuard
-	JobOperations referenceJobOperations
-	Observer      OperationObserver
-	Now           func() time.Time
-}
-
-func NewIncidentReferences(options IncidentReferenceOptions) (IncidentReferences, error) {
-	if options.Lifetime == nil || options.Postgres == nil || options.Storage == nil || options.Now == nil {
-		return nil, errors.New("reference pack: incident retention dependencies required")
-	}
-	if err := options.Limits.Validate(); err != nil {
-		return nil, err
-	}
-	return newIncidentReferences(&referenceDependencies{lifetime: options.Lifetime, pool: options.Postgres, storage: options.Storage, clockTrusted: options.Configuration.ClockTrusted, limits: options.Limits, observer: options.Observer, now: options.Now}, options.JobExecutions, options.JobOperations)
-}
-
 // DefaultLimits returns the limits of an unconfigured deployment for this
 // directory's tests. Production code has no default: every runtime takes its
 // limits from the deployment configuration. Tests of other packages use
 // testsupport.DefaultLimits, which holds the same values.
 func DefaultLimits() Limits {
-	limits := packformat.DefaultArchiveLimits()
+	limits := envelope.DefaultArchiveLimits()
 	return Limits{Archives: ArchiveLimits{DefaultMaxExtractedBytes: limits.ExtractedBytes, MaxCompressionRatio: limits.CompressionRatio, MaxMembers: limits.Members}, ReferencePacks: ReferenceLimits{MaxExtractedBytes: limits.ExtractedBytes, MaxContainerBytes: limits.ContainerBytes, MaxVerificationSeconds: 1800}}
 }
 
@@ -118,7 +95,7 @@ func (c *Coordinator) Import(ctx context.Context, actor uuid.UUID, clientTxnID s
 }
 
 // CollectUnreferencedObjects runs one collection pass without the workspace
-// reconciliation that ObjectCollector.Sweep performs first.
+// reconciliation that SweepObjects performs first.
 var CollectUnreferencedObjects = collectUnreferencedObjects
 
 // Names below are unexported in production; only this package's external tests
@@ -128,13 +105,11 @@ const (
 	ConditionFailed               = conditionFailed
 	ConditionMissing              = conditionMissing
 	ConditionVerifiedAvailable    = conditionVerifiedAvailable
-	ImportOperation               = importOperation
 	MediaTypeOctetStream          = mediaTypeOctetStream
 	MediaTypeZip                  = mediaTypeZip
 	ResultReferencePackImported   = resultReferencePackImported
 	ResultReferencePackReverified = resultReferencePackReverified
 	ReverifyJobKind               = reverifyJobKind
-	ReverifyOperation             = reverifyOperation
 )
 
 type IncidentBundleReferenceValidationError = incidentBundleReferenceValidationError

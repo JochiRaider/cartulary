@@ -1,9 +1,7 @@
 package contractadmission
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
@@ -63,36 +61,26 @@ func ValidateBinding(ctx context.Context, db Reader, binding []byte) error {
 	if err != nil {
 		return err
 	}
-	return validateMemberProvenance(ctx, db, provenance, set, true)
+	return validateMemberProvenance(ctx, storedManifests(db), provenance, set, true)
 }
 
 // validateBinding decodes the binding, its retained set and its provenance
 // once, and returns the bound set with its canonical provenance.
 func validateBinding(b []byte, load func(string) (retainedSet, error)) (packformat.Set, []byte, error) {
-	var binding struct {
-		ID         string          `json:"pack_set_id"`
-		SHA        string          `json:"pack_set_sha256"`
-		Provenance json.RawMessage `json:"provenance"`
-	}
-	decoder := json.NewDecoder(bytes.NewReader(b))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&binding) != nil || binding.ID != "rpset_"+binding.SHA {
+	binding, err := packformat.DecodeSetBinding(b)
+	if err != nil {
 		return packformat.Set{}, nil, incompatible{}
 	}
 	retained, err := load(binding.ID)
 	if err != nil {
 		return packformat.Set{}, nil, err
 	}
-	if retained.digest != nil && *retained.digest != binding.SHA {
+	if retained.digest != nil && *retained.digest != binding.SHA256 {
 		return packformat.Set{}, nil, incompatible{}
 	}
-	set, err := packformat.DecodeBoundSet(retained.canonical, binding.ID, binding.SHA)
-	if err != nil {
+	set, err := packformat.DecodeBoundSet(retained.canonical, binding.ID, binding.SHA256)
+	if err != nil || packformat.ValidateProvenance(binding.Provenance, set) != nil {
 		return packformat.Set{}, nil, incompatible{}
 	}
-	provenance, err := canonicaljson.Canonicalize(binding.Provenance)
-	if err != nil || packformat.ValidateProvenance(provenance, set) != nil {
-		return packformat.Set{}, nil, incompatible{}
-	}
-	return set, provenance, nil
+	return set, binding.Provenance, nil
 }

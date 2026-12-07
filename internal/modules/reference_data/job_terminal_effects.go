@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -47,15 +46,8 @@ func (JobTerminalEffects) ApplyJobTerminalEffectsTx(ctx context.Context, tx pgx.
 }
 
 func abortReferenceOperationTx(ctx context.Context, tx pgx.Tx, operation uuid.UUID, kind, outcome string, completed time.Time) error {
-	var count int64
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM reference_pack_operation_members WHERE operation_id=$1`, operation).Scan(&count); err != nil {
-		return err
-	}
-	if kind == "import" && count == 0 {
-		count = 1
-	}
-	result, err := packformat.EncodeAttemptResult(outcome, count, 0)
-	if err != nil {
+	var selected int64
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM reference_pack_operation_members WHERE operation_id=$1`, operation).Scan(&selected); err != nil {
 		return err
 	}
 	if kind == "import" || kind == "portable_retention" {
@@ -66,13 +58,8 @@ func abortReferenceOperationTx(ctx context.Context, tx pgx.Tx, operation uuid.UU
 	// Preserve prior interrupted attempts and any private findings; only the
 	// existing unfinished attempt receives this operational outcome. A queued
 	// cancellation creates no synthetic start instant or attempt row.
-	if _, err := tx.Exec(ctx, `UPDATE reference_pack_attempts SET completed_at=$2,outcome=$3,canonical_result=$4 WHERE operation_id=$1 AND completed_at IS NULL`, operation, completed, outcome, result); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `UPDATE reference_pack_operations SET terminal_at=$2,final_outcome=$3 WHERE operation_id=$1 AND terminal_at IS NULL`, operation, completed, result); err != nil {
-		return err
-	}
-	return appendPackAuditTx(ctx, tx, operation, "verification_completed", outcome, completed, "", "", nil)
+	_, _, err := recordTerminalResultTx(ctx, tx, operation, nil, completed, outcome, attemptMemberCount(kind, selected), 0)
+	return err
 }
 
 // Failed candidate health is separate from successful retained health. Clear

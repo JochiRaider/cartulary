@@ -15,7 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -29,7 +29,7 @@ func TestEntraCanonicalProductionLifecycle_Integration(t *testing.T) { runEntraL
 func TestEntraRealReleaseImport_Integration(t *testing.T) { runEntraLifecycle(t, true) }
 
 func runEntraLifecycle(t *testing.T, realRelease bool) {
-	expected := referencetest.OwnerFixture(t, "entra_lifecycle")
+	expected := referencefixture.OwnerFixture(t, "entra_lifecycle")
 	if expected.Condition == nil || *expected.Condition != "verified_available" {
 		t.Fatal("Entra fixture expectation")
 	}
@@ -37,15 +37,15 @@ func runEntraLifecycle(t *testing.T, realRelease bool) {
 	now := time.Now().UTC()
 	var err error
 	var keys *referencepackfixture.SigningContext
-	var a referencetest.ProducedEntraPack
+	var a referencefixture.ProducedEntraPack
 	if realRelease {
-		a = referencetest.EntraRelease(t)
+		a = referencefixture.EntraRelease(t)
 	} else {
 		keys, err = referencepackfixture.NewSigningContext("fixture.entra.dataset.v1", "enrichment.entra_app_ids")
 		if err != nil {
 			t.Fatal(err)
 		}
-		a = referencetest.EntraFixture(t, "fixture-a", now, keys, 1)
+		a = referencefixture.EntraFixture(t, "fixture-a", now, keys, 1)
 	}
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err = os.WriteFile(bootstrap, a.Bootstrap, 0600); err != nil {
@@ -56,7 +56,7 @@ func runEntraLifecycle(t *testing.T, realRelease bool) {
 	if realRelease {
 		// The retained release verifies at its pinned trusted instant
 		// (RP-REQ-282), so the row does not expire with the release's metadata.
-		trusted := referencetest.RetainedReleaseClock(t, a.ReleaseIssuedAt)
+		trusted := referencefixture.RetainedReleaseClock(t, a.ReleaseIssuedAt)
 		options.ConfigureRuntime = func(o *server.Options) { o.ReferencePackClock = trusted }
 	}
 	harness := runtime.StartServer(t, options)
@@ -79,14 +79,14 @@ func runEntraLifecycle(t *testing.T, realRelease bool) {
 			t.Fatal("unexpected Base member", m.Key)
 		}
 	}
-	upload := func(f referencetest.ProducedEntraPack, txn string) {
+	upload := func(f referencefixture.ProducedEntraPack, txn string) {
 		response := postReferencePackUpload(t, harness.Server.HTTP.URL, admin, `{"client_txn_id":"`+txn+`"}`, f.Container, "entra.tar", "application/x-tar")
 		job := httptestx.RequireSuccessEnvelope(t, response, http.StatusAccepted)["data"].(map[string]any)
 		if terminal := requireJob(t, harness, admin, job["job_id"].(string)); terminal["status"] != "succeeded" {
 			t.Fatalf("Entra producer import: %#v", terminal)
 		}
 	}
-	activate := func(f referencetest.ProducedEntraPack, txn string) {
+	activate := func(f referencefixture.ProducedEntraPack, txn string) {
 		httptestx.RequireSuccessEnvelope(t, postAction(t, harness, admin, "/api/v1/reference-packs/"+f.Key+"/"+f.Version+"/activate", txn, ""), http.StatusOK)
 	}
 	upload(a, "entra-import-a")
@@ -107,7 +107,7 @@ func runEntraLifecycle(t *testing.T, realRelease bool) {
 	if selected.Error != nil || len(selected.Value.Members) != 4 {
 		t.Fatal("Entra plus Base set", selected.Error)
 	}
-	if selected.Value.ID != "rpset_"+referencetest.EntraSetDigest(t, a) {
+	if selected.Value.ID != "rpset_"+referencefixture.EntraSetDigest(t, a) {
 		t.Fatal("independent exact-set identity")
 	}
 	t.Logf("Entra A exact set=%s", selected.Value.ID)
@@ -187,14 +187,14 @@ func runEntraLifecycle(t *testing.T, realRelease bool) {
 	if realRelease {
 		return
 	}
-	b := referencetest.EntraFixture(t, "fixture-b", now, keys, 2)
+	b := referencefixture.EntraFixture(t, "fixture-b", now, keys, 2)
 	upload(b, "entra-import-b")
 	activate(b, "entra-activate-b")
 	current := consumer.ResolveCurrentPackSet(ctx)
-	if current.Error != nil || current.Value.ID != "rpset_"+referencetest.EntraSetDigest(t, b) || current.Value.ID == selected.Value.ID {
+	if current.Error != nil || current.Value.ID != "rpset_"+referencefixture.EntraSetDigest(t, b) || current.Value.ID == selected.Value.ID {
 		t.Fatal("synthetic B identity", current.Error)
 	}
-	renewed := referencetest.EntraFixture(t, "fixture-b", now, keys, 3)
+	renewed := referencefixture.EntraFixture(t, "fixture-b", now, keys, 3)
 	if renewed.ManifestSHA256 != b.ManifestSHA256 || renewed.PayloadSHA256 != b.PayloadSHA256 {
 		t.Fatal("renewal changed logical identity")
 	}
@@ -221,7 +221,7 @@ func runEntraLifecycle(t *testing.T, realRelease bool) {
 		codes[check.ID] = check.Code
 	}
 	for i, tc := range []struct{ version, check string }{{"negative-v1-entry", "content_schema"}, {"negative-identity", "content_semantics"}, {"negative-provenance", "content_semantics"}} {
-		negative := referencetest.EntraFixture(t, tc.version, now, keys, int64(4+i))
+		negative := referencefixture.EntraFixture(t, tc.version, now, keys, int64(4+i))
 		response := postReferencePackUpload(t, harness.Server.HTTP.URL, admin, `{"client_txn_id":"`+tc.version+`"}`, negative.Container, "negative.tar", "application/x-tar")
 		job := httptestx.RequireSuccessEnvelope(t, response, http.StatusAccepted)["data"].(map[string]any)
 		terminal := requireJob(t, harness, admin, job["job_id"].(string))

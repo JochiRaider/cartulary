@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
 func seedMalformedCurrent(t testing.TB, db *sql.DB, kind string) {

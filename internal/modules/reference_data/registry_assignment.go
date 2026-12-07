@@ -56,7 +56,6 @@ type RegistryAssignment interface {
 }
 
 type registryAssignments struct {
-	storage   ArtifactStorage
 	codec     *pagination.Codec
 	now       func() time.Time
 	integrity *integrityService
@@ -72,7 +71,7 @@ func (c *integrityService) registryAssignments(codec *pagination.Codec) (Registr
 	if codec == nil {
 		return nil, errors.New("reference pack: incomplete registry assignment dependencies")
 	}
-	return &registryAssignments{storage: c.storage, codec: codec, now: c.now, integrity: c}, nil
+	return &registryAssignments{codec: codec, now: c.now, integrity: c}, nil
 }
 
 func (r *registryAssignments) BeginTx(ctx context.Context, tx pgx.Tx) (RegistryAssignment, error) {
@@ -98,7 +97,7 @@ func (r *registryAssignments) BeginTx(ctx context.Context, tx pgx.Tx) (RegistryA
 		}
 	}
 	return &registryAssignment{
-		Consumer: observeConsumer(newPackConsumer(&canonicalRepository{pool: tx, storage: r.storage, invalidate: r.integrity.invalidateAfterRollback(tx)}, r.codec, r.now), r.integrity.observer),
+		Consumer: observeConsumer(newPackConsumer(r.integrity.sourceRepository(tx), r.codec, r.now), r.integrity.observer),
 		tx:       tx, recorded: map[string]bool{},
 	}, nil
 }

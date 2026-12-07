@@ -31,7 +31,7 @@ func importStagingError(ctx context.Context, err error) error {
 			return errors.New("reference pack: invalid staging limit measurement")
 		}
 		id, expected, actual := "max_container_bytes", strconv.FormatInt(bound.Maximum, 10), strconv.FormatUint(bound.Observed, 10)
-		summary, buildErr := packformat.CheckSummary(ctx, "container_bytes", nil, func(_ context.Context, emit packformat.FindingSink) error {
+		summary, buildErr := packformat.CheckSummary(ctx, "container_bytes", func(_ context.Context, emit packformat.FindingSink) error {
 			return emit(packformat.Finding{Path: "$", Details: packformat.SafeDetails{LimitID: &id, ExpectedToken: &expected, ActualToken: &actual}})
 		})
 		if buildErr != nil {

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	"github.com/google/uuid"
@@ -391,7 +391,7 @@ func prepareRestoreTarget(t testing.TB, prefix string) processRestoreTarget {
 func openRecoveryPackStorage(t testing.TB, env map[string]string) *referenceassembly.RecoveryStorage {
 	t.Helper()
 	cfg := configtest.LoadFixture(t, []string{"config", "valid.toml"}, env).Deployment()
-	packs, err := referenceassembly.NewRecoveryStorage(cfg.Roots.TemporaryWork.Path, cfg.Roots.ReferencePackStorage.Path, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+	packs, err := referenceassembly.NewRecoveryStorage(cfg.Roots.TemporaryWork.Path, cfg.Roots.ReferencePackStorage.Path, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}

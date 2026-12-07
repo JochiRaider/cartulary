@@ -60,7 +60,7 @@ func NewSourcePort(paths []sourceport.Path, consumer reference_data.Consumer, as
 				if err := applyPreparedIndicatorImportTx(ctx, tx, prepared, importContext); err != nil {
 					return err
 				}
-				return assignment.RecordUsage(ctx, "type_registry.indicator")
+				return assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey)
 			}
 			prepared.evaluate = evaluate
 			if err := prepared.indicators(ctx, importContext, func(row portableIndicatorRow) error {
@@ -84,7 +84,7 @@ func NewSourcePort(paths []sourceport.Path, consumer reference_data.Consumer, as
 			if err := applyPreparedIndicatorImportTx(ctx, tx, prepared, importContext); err != nil {
 				return err
 			}
-			return assignment.RecordUsage(ctx, "type_registry.indicator")
+			return assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey)
 		},
 		Validate: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
 			prepared, ok := value.(preparedIndicatorImport)

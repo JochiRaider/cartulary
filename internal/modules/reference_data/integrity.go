@@ -38,7 +38,7 @@ func newIntegrityService(pool dbport.DB, storage ArtifactStorage, now func() tim
 // locks. A stale observation cannot condemn a version restored concurrently.
 // The first committed detection owns the attestation; later reads are no-ops.
 func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, version string) (resultErr error) {
-	ctx, end := observeReferenceOperation(ctx, c.observer, "reference_pack.invalidate")
+	ctx, end := observeReferenceOperation(ctx, c.observer, operationInvalidate)
 	defer func() { end(referenceOutcome(resultErr)) }()
 	ctx, cancel := context.WithTimeout(ctx, c.limits.verificationTimeout())
 	defer cancel()
@@ -56,7 +56,8 @@ func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, v
 	if err != nil {
 		return err
 	}
-	if removed || health == "missing" || health == "failed" && (failure == nil || *failure != "metadata_expired") {
+	// A pinned read is the widest read, so the entry covers what it can serve.
+	if !versionReadable(health, failure, removed, true) {
 		return nil
 	}
 	err = c.checkRetainedMembers(ctx, frozenMember{Key: key, Version: version})
@@ -83,7 +84,7 @@ func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, v
 		return err
 	}
 	if revision != current {
-		return &OperationRejection{Reason: "stale_admission_state"}
+		return &OperationRejection{Reason: ReasonStaleAdmissionState}
 	}
 	health = "failed"
 	var missing *string
@@ -125,7 +126,7 @@ func (c *integrityService) InvalidateUnavailablePack(ctx context.Context, key, v
 // the consumer returns failure. No source-owner changes are committed here.
 func (c *integrityService) invalidateAfterRollback(tx pgx.Tx) func(context.Context, string, string) error {
 	return func(ctx context.Context, key, version string) error {
-		if err := tx.Rollback(context.WithoutCancel(ctx)); err != nil {
+		if err := rollback(ctx, tx); err != nil {
 			return err
 		}
 		return c.InvalidateUnavailablePack(ctx, key, version)

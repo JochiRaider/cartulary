@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"sync"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,23 +20,23 @@ func AcquireBackupRetention(ctx context.Context, db dbport.DB) (io.Closer, error
 	return acquireByteRetention(ctx, db, false)
 }
 
+// byteRetentionLease holds the byte-retention guard in an open transaction
+// until it is closed.
 type byteRetentionLease struct {
+	// ctx carries the values of the request that acquired the lease. Close
+	// does not observe its cancellation.
+	ctx  context.Context
 	tx   pgx.Tx
 	once sync.Once
 	err  error
 }
 
+// Close releases the guard. It is idempotent and returns the first result.
 func (l *byteRetentionLease) Close() error {
-	l.once.Do(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		l.err = l.tx.Rollback(ctx)
-		if errors.Is(l.err, pgx.ErrTxClosed) {
-			l.err = nil
-		}
-	})
+	l.once.Do(func() { l.err = rollback(l.ctx, l.tx) })
 	return l.err
 }
+
 func acquireByteRetention(ctx context.Context, db dbport.DB, exclusive bool) (io.Closer, error) {
 	if db == nil {
 		return nil, errors.New("reference pack: retention database required")
@@ -46,7 +45,7 @@ func acquireByteRetention(ctx context.Context, db dbport.DB, exclusive bool) (io
 	if err != nil {
 		return nil, err
 	}
-	lease := &byteRetentionLease{tx: tx}
+	lease := &byteRetentionLease{ctx: ctx, tx: tx}
 	if err := lockByteRetentionTx(ctx, tx, exclusive); err != nil {
 		return nil, errors.Join(err, lease.Close())
 	}

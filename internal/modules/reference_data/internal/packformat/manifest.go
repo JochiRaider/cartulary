@@ -1,17 +1,13 @@
 package packformat
 
 import (
-	"encoding/json"
-	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
-	"golang.org/x/text/unicode/norm"
 )
 
-const ContractID = "cartulary.reference_pack_contract.v3"
+const ContractID = envelope.ContractID
 
 // SafeManifestIdentity attributes a candidate without trusting its content or
 // materializing producer defaults. Every other field remains unverified.
@@ -36,22 +32,14 @@ type File = envelope.File
 type License = envelope.License
 type LicenseBinding = envelope.LicenseBinding
 
-var profiles = loadProfiles()
-
-// keyPattern, versionPattern and singleLine repeat rules that the format
-// library keeps private. Reference Data needs them for profile lookup, set
-// members, content fields and diagnostic safety; manifest admission itself
-// runs in the library.
-var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,7}$`)
-var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$`)
+var profiles = checkedProfiles(loadProfiles())
 
 func loadProfiles() map[string]Profile {
 	var catalog struct {
+		SchemaID string    `json:"schema_id"`
 		Profiles []Profile `json:"profiles"`
 	}
-	if err := json.Unmarshal(projection("profiles.v3.json"), &catalog); err != nil {
-		panic("invalid reference pack profile projection")
-	}
+	loadCatalog("profiles.v3.json", "cartulary.reference_pack_profile_registry.v3", &catalog)
 	result := map[string]Profile{}
 	for _, profile := range catalog.Profiles {
 		result[profile.Key] = profile
@@ -66,37 +54,35 @@ func ProfileForKey(key string) (Profile, bool) {
 	if p, ok := profiles[key]; ok {
 		return p, true
 	}
-	if len(key) > 128 || !keyPattern.MatchString(key) || strings.HasPrefix(key, "type_registry.") {
+	if !envelope.ValidKey(key) || strings.HasPrefix(key, "type_registry.") {
 		return Profile{}, false
 	}
-	return Profile{Key: key, ID: "cartulary.reference_pack.dataset.v1", Version: "1", Shape: "dataset", Schemas: map[string]string{"descriptor": "profiles/dataset.descriptor.v1.schema.json", "object": "profiles/dataset.object.v1.schema.json", "relationship": "profiles/dataset.relationship.v1.schema.json"}, MaxLineBytes: 4194304}, true
+	p := genericModel.profile
+	p.Key = key
+	return p, true
 }
 
 // ManifestAuthority resolves policy from an admitted manifest, not the name of
 // an unregistered key. A content model alone cannot supply source meaning.
 func ManifestAuthority(m Manifest) (string, error) {
-	if err := validateManifestContract(m); err != nil {
+	if err := validateProfileContract(m); err != nil {
 		return "", err
 	}
 	if p, standard := profiles[m.Key]; standard {
 		return p.Authority, nil
 	}
-	switch m.Kind {
-	case "framework":
-		return "framework_reference", nil
-	case "enrichment":
-		return "advisory_enrichment", nil
-	default:
-		return "", fail("contract_incompatible")
+	if authority, admitted := genericModel.authority[m.Kind]; admitted {
+		return authority, nil
 	}
+	return "", fail("contract_incompatible")
 }
 
 // RequiredKeys returns the sorted keys of the Base profiles that every set
 // must contain, derived from the compiled profile catalog.
 func RequiredKeys() []string {
 	keys := []string{}
-	for key, p := range profiles {
-		if p.Required {
+	for key := range profiles {
+		if IsRequiredRegistry(key) {
 			keys = append(keys, key)
 		}
 	}
@@ -113,59 +99,25 @@ func Profiles() []Profile {
 	return result
 }
 func DecodeHint(data []byte) (string, error) {
-	repository, err := envelope.DecodeHint(data)
-	return repository, formatError(err)
+	return envelope.DecodeHint(data)
 }
-func singleLine(value string, max int) bool {
-	if value == "" || !utf8.ValidString(value) || !norm.NFC.IsNormalString(value) || strings.TrimSpace(value) != value || utf8.RuneCountInString(value) > max {
-		return false
+func validateProfileContract(m Manifest) error {
+	if err := envelope.ValidateManifestContract(m); err != nil {
+		return err
 	}
-	for _, r := range value {
-		if r < 32 || (r >= 127 && r <= 159) || r == 0x2028 || r == 0x2029 {
-			return false
-		}
-	}
-	return true
-}
-func DecodeManifest(data []byte, operator bool) (Manifest, error) {
-	m, err := DecodeManifestSchema(data, operator)
-	if err != nil {
-		return m, err
-	}
-	for _, check := range []func(Manifest) error{validateManifestContract, validateManifestLicense, ValidateRuntimeCompatibility, validateManifestDependencies, validateManifestConflicts} {
-		if err := check(m); err != nil {
-			return m, err
-		}
-	}
-	return m, nil
-}
-
-// DecodeManifestSchema admits syntax and the closed manifest shape only.
-// Cross-phase checks are separate so the live verifier cannot let a later
-// compatibility, license or dependency failure hide an earlier content check.
-func DecodeManifestSchema(data []byte, operator bool) (Manifest, error) {
-	manifest, err := envelope.DecodeManifestSchema(data, operator)
-	return manifest, formatError(err)
-}
-
-func validateManifestContract(m Manifest) error {
 	c := &semanticChecks{}
-	manifestCompatibility(m, false, c)
+	profileContract(m, c)
 	return c.finish("contract_incompatible")
-}
-
-func validateManifestLicense(m Manifest) error {
-	return formatError(envelope.ValidateManifestLicense(m))
 }
 
 func ValidateRuntimeCompatibility(m Manifest) error {
 	c := &semanticChecks{}
-	manifestCompatibility(m, true, c)
+	runtimeCompatibility(m, c)
 	return c.finish("contract_incompatible")
 }
 
 func validateManifestDependencies(m Manifest) error {
-	if profiles[m.Key].Required && (len(m.Dependencies) != 0 || len(m.Conflicts) != 0) {
+	if BreaksRegistryIsolation(m.Key, m) {
 		return fail("dependency_unsatisfied")
 	}
 	return nil
@@ -173,7 +125,7 @@ func validateManifestDependencies(m Manifest) error {
 
 func validateManifestConflicts(m Manifest) error {
 	for _, conflict := range m.Conflicts {
-		if target, ok := profiles[conflict.Key]; ok && target.Required {
+		if TargetsRequiredRegistry(conflict) {
 			return fail("pack_conflict")
 		}
 	}
@@ -181,7 +133,6 @@ func validateManifestConflicts(m Manifest) error {
 }
 
 func PayloadDigest(files []File) (string, error) {
-	value, err := envelope.PayloadDigest(files)
-	return value, formatError(err)
+	return envelope.PayloadDigest(files)
 }
-func ValidateNotice(data []byte) error { return formatError(envelope.ValidateNotice(data)) }
+func ValidateNotice(data []byte) error { return envelope.ValidateNotice(data) }

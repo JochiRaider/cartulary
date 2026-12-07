@@ -42,14 +42,14 @@ type retention struct {
 }
 
 func (c *integrityService) retention() Retention {
-	return &retention{repository: &canonicalRepository{pool: c.pool, storage: c.storage, invalidate: c.InvalidateUnavailablePack}, integrity: c}
+	return &retention{repository: c.repository(), integrity: c}
 }
 func (r *retention) CaptureCurrentTx(ctx context.Context, tx pgx.Tx, ownerKind, ownerID string, operationID uuid.UUID) (SetBinding, error) {
 	set, err := pinCurrentTx(ctx, tx, ownerKind, ownerID, operationID)
 	if err != nil {
 		return SetBinding{}, err
 	}
-	return r.bindingTx(ctx, tx, set)
+	return r.bindingTx(ctx, tx, set.ID)
 }
 
 // CaptureRetainedTx pins an exact historical set. It does not resolve the
@@ -59,8 +59,7 @@ func (r *retention) CaptureRetainedTx(ctx context.Context, tx pgx.Tx, setID, own
 	if tx == nil || !setIDPattern.MatchString(setID) {
 		return SetBinding{}, consumerError("invalid_pack_request")
 	}
-	repository := canonicalRepository{pool: tx}
-	set, err := repository.RetainedSet(ctx, setID)
+	set, err := observingRepository(tx, r.integrity.storage).RetainedSet(ctx, setID)
 	if err != nil {
 		return SetBinding{}, err
 	}
@@ -71,7 +70,7 @@ func (r *retention) CaptureRetainedTx(ctx context.Context, tx pgx.Tx, setID, own
 	}
 	// Check availability before adding the new pin, so that the new pin cannot
 	// itself authorize a previously unpinned invalid version.
-	binding, err := r.bindingTx(ctx, tx, set)
+	binding, err := r.bindingTx(ctx, tx, set.ID)
 	if err != nil {
 		return SetBinding{}, err
 	}
@@ -81,40 +80,54 @@ func (r *retention) CaptureRetainedTx(ctx context.Context, tx pgx.Tx, setID, own
 	return binding, nil
 }
 
-func (r *retention) bindingTx(ctx context.Context, tx pgx.Tx, set PackSet) (SetBinding, error) {
-	var data []byte
-	if err := tx.QueryRow(ctx, `SELECT canonical_provenance FROM reference_pack_sets WHERE pack_set_id=$1`, set.ID).Scan(&data); err != nil {
+// bindingTx returns the binding of a retained set after the full retained
+// check of every member. Loss rolls the caller's transaction back and is then
+// published.
+func (r *retention) bindingTx(ctx context.Context, tx pgx.Tx, setID string) (SetBinding, error) {
+	repository := r.integrity.sourceRepository(tx)
+	set, provenance, err := repository.readSet(ctx, setID)
+	if err != nil {
 		return SetBinding{}, err
 	}
-	binding := SetBinding{SetID: set.ID, SHA256: set.SHA256}
-	var err error
-	if binding.Provenance, err = decodeRetainedProvenance(data, set); err != nil {
+	anchors, err := repository.anchors(ctx, set, provenance)
+	if err != nil {
 		return SetBinding{}, err
 	}
-	validator := retention{repository: &canonicalRepository{pool: tx, storage: r.repository.storage, invalidate: r.integrity.invalidateAfterRollback(tx)}}
-	if err := validator.ValidateBinding(ctx, binding); err != nil {
-		return SetBinding{}, err
+	for _, anchor := range anchors {
+		if err := repository.requireRetained(ctx, set.ID, anchor); err != nil {
+			return SetBinding{}, err
+		}
 	}
-	return binding, nil
+	return SetBinding{SetID: set.ID, SHA256: set.SHA256, Provenance: anchors}, nil
 }
 func (r *retention) ValidateBinding(ctx context.Context, binding SetBinding) error {
+	return validateBinding(ctx, r.repository, binding)
+}
+
+// validateBinding checks a binding against the retained set and the full
+// retained content of every member, through the repository whose loss policy
+// the caller chose.
+func validateBinding(ctx context.Context, repository *canonicalRepository, binding SetBinding) error {
 	invalid := consumerError("pack_unavailable")
 	if !setIDPattern.MatchString(binding.SetID) || binding.Provenance == nil {
 		return invalid
 	}
-	set, err := r.repository.RetainedSet(ctx, binding.SetID)
+	set, provenance, err := repository.readSet(ctx, binding.SetID)
 	if err != nil {
 		return err
 	}
 	if set.SHA256 != binding.SHA256 || len(set.Members) != len(binding.Provenance) {
 		return invalid
 	}
-	for i, m := range set.Members {
-		p, err := r.repository.RetainedProvenance(ctx, set.ID, m.Key)
-		if err != nil {
+	anchors, err := repository.anchors(ctx, set, provenance)
+	if err != nil {
+		return err
+	}
+	for i, anchor := range anchors {
+		if err := repository.requireRetained(ctx, set.ID, anchor); err != nil {
 			return err
 		}
-		expected, err := canonicaljson.Marshal(p)
+		expected, err := canonicaljson.Marshal(anchor)
 		if err != nil {
 			return err
 		}
@@ -133,6 +146,5 @@ func (r *retention) ValidateBindingTx(ctx context.Context, tx pgx.Tx, binding Se
 	if tx == nil {
 		return errors.New("reference pack: retained binding transaction required")
 	}
-	validator := retention{repository: &canonicalRepository{pool: tx, storage: r.repository.storage}}
-	return validator.ValidateBinding(ctx, binding)
+	return validateBinding(ctx, observingRepository(tx, r.integrity.storage), binding)
 }

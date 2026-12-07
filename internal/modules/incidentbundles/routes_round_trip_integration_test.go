@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 
 	"github.com/google/uuid"
@@ -69,7 +69,7 @@ func TestIncidentReferenceCatalogSurvivesUnavailablePackRoundTrip_Integration(t 
 }
 
 type roundTripPackFixture struct {
-	referencetest.PortablePackFixture
+	referencefixture.PortablePackFixture
 	SetSHA256 string
 }
 

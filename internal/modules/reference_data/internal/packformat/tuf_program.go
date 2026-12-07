@@ -7,6 +7,5 @@ import (
 )
 
 func TrustChecks(files map[string][]byte, inventory Inventory, repository string, at time.Time, snapshot TrustSnapshot) (map[string]CheckFunc, func() TrustProposal) {
-	p, r := envelope.TrustChecks(files, inventory, repository, at, snapshot)
-	return formatChecks(p), r
+	return envelope.TrustChecks(files, inventory, repository, at, snapshot)
 }

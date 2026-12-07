@@ -34,7 +34,7 @@ func builtinIndicatorPolicy(typeID string) (packformat.IndicatorPolicy, referenc
 			return policy, reference_data.PackProvenance{}, nil
 		}
 	}
-	return packformat.IndicatorPolicy{}, reference_data.PackProvenance{}, &reference_data.ConsumerError{Code: "indicator_type_unsupported"}
+	return packformat.IndicatorPolicy{}, reference_data.PackProvenance{}, &reference_data.ConsumerError{Code: reference_data.ConsumerIndicatorTypeUnsupported}
 }
 
 // IndicatorRegistry is an in-memory fixture for caller tests which do not

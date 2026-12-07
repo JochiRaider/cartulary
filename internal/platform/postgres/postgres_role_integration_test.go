@@ -333,6 +333,8 @@ func assertTableAccessClass(t testing.TB, db *sql.DB, objectName string, class s
 	switch class {
 	case "table_read_write":
 		want = truePrivileges("SELECT", "INSERT", "UPDATE", "DELETE")
+	case "table_read_insert_update":
+		want = truePrivileges("SELECT", "INSERT", "UPDATE")
 	case "table_immutable":
 		want = truePrivileges("SELECT", "INSERT", "DELETE")
 	case "table_append_only":

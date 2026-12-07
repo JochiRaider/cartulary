@@ -14,7 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -23,7 +23,7 @@ import (
 )
 
 func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
-	expected := referencetest.OwnerFixture(t, "windows_online")
+	expected := referencefixture.OwnerFixture(t, "windows_online")
 	if expected.Condition == nil || *expected.Condition != "verified_available" {
 		t.Fatal("Windows fixture expectation")
 	}
@@ -33,8 +33,8 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := referencetest.WindowsFixture(t, "fixture-a", now, keys, 1)
-	b := referencetest.WindowsFixture(t, "fixture-b", now, keys, 2)
+	a := referencefixture.WindowsFixture(t, "fixture-a", now, keys, 1)
+	b := referencefixture.WindowsFixture(t, "fixture-b", now, keys, 2)
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err = os.WriteFile(bootstrap, a.Bootstrap, 0600); err != nil {
 		t.Fatal(err)
@@ -60,14 +60,14 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 			t.Fatal("unexpected Base member", m.Key)
 		}
 	}
-	upload := func(f referencetest.ProducedWindowsPack, txn string) {
+	upload := func(f referencefixture.ProducedWindowsPack, txn string) {
 		response := postReferencePackUpload(t, harness.Server.HTTP.URL, admin, `{"client_txn_id":"`+txn+`"}`, f.Container, "windows.tar", "application/x-tar")
 		job := httptestx.RequireSuccessEnvelope(t, response, http.StatusAccepted)["data"].(map[string]any)
 		if terminal := requireJob(t, harness, admin, job["job_id"].(string)); terminal["status"] != "succeeded" {
 			t.Fatalf("Windows producer import: %#v", terminal)
 		}
 	}
-	activate := func(f referencetest.ProducedWindowsPack, txn string) {
+	activate := func(f referencefixture.ProducedWindowsPack, txn string) {
 		httptestx.RequireSuccessEnvelope(t, postAction(t, harness, admin, "/api/v1/reference-packs/"+f.Key+"/"+f.Version+"/activate", txn, ""), http.StatusOK)
 	}
 	upload(a, "windows-import-a")
@@ -79,7 +79,7 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 	if selected.Error != nil || len(selected.Value.Members) != 4 {
 		t.Fatal("Windows plus Base set", selected.Error)
 	}
-	if selected.Value.ID != "rpset_"+referencetest.WindowsSetDigest(t, a) {
+	if selected.Value.ID != "rpset_"+referencefixture.WindowsSetDigest(t, a) {
 		t.Fatal("independent exact-set identity")
 	}
 	t.Logf("Windows A exact set=%s", selected.Value.ID)
@@ -120,7 +120,7 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 	upload(b, "windows-import-b")
 	activate(b, "windows-activate-b")
 	current := consumer.ResolveCurrentPackSet(ctx)
-	if current.Error != nil || current.Value.ID != "rpset_"+referencetest.WindowsSetDigest(t, b) || current.Value.ID == selected.Value.ID {
+	if current.Error != nil || current.Value.ID != "rpset_"+referencefixture.WindowsSetDigest(t, b) || current.Value.ID == selected.Value.ID {
 		t.Fatal("derivative B set", current.Error)
 	}
 	t.Logf("Windows B exact set=%s", current.Value.ID)
@@ -129,7 +129,7 @@ func TestWindowsOnlineProductionLifecycle_Integration(t *testing.T) {
 	if retained.Error != nil || retained.Value.Provenance.ManifestSHA256 != a.ManifestSHA256 || retained.Value.Provenance.PackVersion != a.Version {
 		t.Fatal("retained A provenance", retained.Error)
 	}
-	renewed := referencetest.WindowsFixture(t, "fixture-b", now, keys, 3)
+	renewed := referencefixture.WindowsFixture(t, "fixture-b", now, keys, 3)
 	if renewed.ManifestSHA256 != b.ManifestSHA256 || renewed.PayloadSHA256 != b.PayloadSHA256 {
 		t.Fatal("renewal changed logical content")
 	}

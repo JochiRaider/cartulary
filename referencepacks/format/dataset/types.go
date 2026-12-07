@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 const (
@@ -28,7 +30,7 @@ const (
 	MaxRowBytes        = 4194304
 	MaxObjects         = 2000000
 	MaxRelationships   = 5000000
-	MaxSafeInteger     = 9007199254740991
+	MaxSafeInteger     = schema.MaxSafeInteger
 )
 
 // Failure contains only engine-owned tokens and bounded numeric diagnostics.

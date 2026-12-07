@@ -164,7 +164,7 @@ func currentBaseMembers(t testing.TB) []packformat.SetMember {
 	members := []packformat.SetMember{}
 	for _, p := range release.Packs {
 		raw := []byte(p.Members["manifest.json"])
-		m, err := packformat.DecodeManifest(raw, false)
+		m, err := packformat.PackagedBuiltin.DecodeManifest(raw)
 		if err != nil {
 			t.Fatal(err)
 		}

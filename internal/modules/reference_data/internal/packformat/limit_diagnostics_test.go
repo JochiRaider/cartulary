@@ -35,7 +35,7 @@ func testLimitDiagnostics(t *testing.T) {
 		if tc.check == "bundle_shape" {
 			program, _ = HintChecks(nil, tc.size)
 		}
-		summary, err := CheckSummary(ctx, tc.check, nil, program[tc.check])
+		summary, err := CheckSummary(ctx, tc.check, program[tc.check])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func testLimitDiagnostics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		summary, err := CheckSummary(ctx, "tuf_schema", nil, func(_ context.Context, emit FindingSink) error {
+		summary, err := CheckSummary(ctx, "tuf_schema", func(_ context.Context, emit FindingSink) error {
 			maxSignatures := 64
 			if tc.kind == "root" {
 				maxSignatures = 128
@@ -118,15 +118,15 @@ func testLimitDiagnostics(t *testing.T) {
 		assertLimit(summary, tc.id, tc.maximum, tc.actual)
 	}
 	archive := bytes.NewReader(make([]byte, 2048)) // A complete empty ustar stream.
-	limits := DefaultArchiveLimits()
+	limits := envelope.DefaultArchiveLimits()
 	limits.ContainerBytes = 1024
 	_, err = extractWithDiagnostics(ctx, archive, archive.Size(), limits, memoryDestination{}, nil)
-	var failure *Failure
+	var failure *rangeFailure
 	if !errors.As(err, &failure) || failure.Summary == nil {
 		t.Fatal(err)
 	}
 	assertLimit(failure.Summary, "max_container_bytes", "1024", "2048")
-	summary, err := CheckSummary(ctx, "archive_structure", nil, func(_ context.Context, emit FindingSink) error {
+	summary, err := CheckSummary(ctx, "archive_structure", func(_ context.Context, emit FindingSink) error {
 		return envelope.PathFindings(strings.Repeat("a", 1025), false, "$.archive_members[0]", emit)
 	})
 	if err != nil {
@@ -134,8 +134,8 @@ func testLimitDiagnostics(t *testing.T) {
 	}
 	assertLimit(summary, "max_path_bytes", "1024", "1025")
 	assertLimit(summary, "max_segment_bytes", "255", "1025")
-	summary, err = CheckSummary(ctx, "content_schema", nil, func(ctx context.Context, emit FindingSink) error {
-		_, err := scanContentRows(ctx, strings.NewReader(strings.Repeat("a", 1048577)), contentMember{contentStreams["entries"][0], nil, 1}, 1048576, emit, nil)
+	summary, err = CheckSummary(ctx, "content_schema", func(ctx context.Context, emit FindingSink) error {
+		_, err := scanContentRows(ctx, strings.NewReader(strings.Repeat("a", 1048577)), contentMember{payloadShapes["entries"].streams[0], nil, 1}, 1048576, emit, nil)
 		return err
 	})
 	if err != nil {
@@ -149,7 +149,7 @@ func testLimitDiagnostics(t *testing.T) {
 
 // checkProgramRange reports the winning summary of one complete range.
 func checkProgramRange(ctx context.Context, first, last string, program map[string]CheckFunc) (*ValidationSummary, error) {
-	var failure *Failure
+	var failure *rangeFailure
 	switch err := runDiagnosticRange(ctx, first, last, nil, program); {
 	case errors.As(err, &failure) && failure.Summary != nil:
 		return failure.Summary, nil

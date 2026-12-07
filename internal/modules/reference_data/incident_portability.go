@@ -10,9 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// The set and version bounds of one portable catalog, as the limits catalog
+// fixes them.
+var (
+	PortableReferenceSetLimit = packformat.PortableSetLimit
+	portableVersionLimit      = packformat.PortableVersionLimit
+)
+
 const (
-	PortableReferenceSetLimit                   = 1024
-	portableVersionLimit                        = 16384
 	IncidentPackContentPath                     = packformat.PortableContentPath
 	incidentBundleReferenceDegradationInvariant = "reference_pack_refs.degradation_bounded"
 	incidentBundleReferenceExactShapeInvariant  = "reference_pack_refs.exact_shape"
@@ -55,7 +60,7 @@ func ValidateIncidentBundleReferences(payload []byte) error {
 	return err
 }
 
-func EncodeIncidentBundleReferences(sets []PackSet, versions []IncidentBundleVersionReference) ([]byte, error) {
+func encodeIncidentBundleReferences(sets []PackSet, versions []IncidentBundleVersionReference) ([]byte, error) {
 	refs := (IncidentBundleReferences{Sets: sets, Versions: versions}).format()
 	return packformat.EncodePortableReferences(refs.Sets, refs.Versions)
 }
@@ -68,6 +73,10 @@ func (r *retention) ExportReferencesTx(ctx context.Context, tx pgx.Tx, setIDs []
 	if tx == nil {
 		return nil, consumerError("invalid_pack_request")
 	}
+	return exportReferences(ctx, observingRepository(tx, r.integrity.storage), setIDs)
+}
+
+func exportReferences(ctx context.Context, repository *canonicalRepository, setIDs []string) ([]byte, error) {
 	ids := slices.Clone(setIDs)
 	for _, id := range ids {
 		if !setIDPattern.MatchString(id) {
@@ -76,34 +85,41 @@ func (r *retention) ExportReferencesTx(ctx context.Context, tx pgx.Tx, setIDs []
 	}
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
-	repository := canonicalRepository{pool: tx, storage: r.repository.storage}
 	sets := make([]PackSet, 0, len(ids))
 	versions := []IncidentBundleVersionReference{}
 	seen := map[string]bool{}
 	for _, id := range ids {
-		set, err := repository.RetainedSet(ctx, id)
+		set, provenance, err := repository.readSet(ctx, id)
 		if err != nil {
 			return nil, err
 		}
 		sets = append(sets, set)
-		for _, member := range set.Members {
+		// The anchors of a set are decoded on the first member that needs one.
+		// A set whose versions an earlier set already exported needs none.
+		var anchors []PackProvenance
+		for index, member := range set.Members {
 			identity := member.Key + "\x00" + member.Version
 			if seen[identity] {
 				continue
 			}
-			anchor, err := repository.Provenance(ctx, set.ID, member.Key)
-			if err != nil {
+			if anchors == nil {
+				if anchors, err = repository.anchors(ctx, set, provenance); err != nil {
+					return nil, err
+				}
+			}
+			anchor := anchors[index]
+			if err := repository.requireAvailable(ctx, set.ID, anchor); err != nil {
 				return nil, err
 			}
-			distribution := packformat.OperatorImported
-			if anchor.VerificationMethod == packformat.PackagedReleaseMethod {
-				distribution = packformat.PackagedBuiltin
+			distribution, known := packformat.DistributionOfMethod(anchor.VerificationMethod)
+			if !known {
+				return nil, consumerError("pack_unavailable")
 			}
 			versions = append(versions, IncidentBundleVersionReference{PackSetMember: member, DistributionKind: distribution, VerificationMethod: anchor.VerificationMethod, SourceProfileID: anchor.SourceProfileID, SourceProfileSHA256: anchor.SourceProfileSHA256})
 			seen[identity] = true
 		}
 	}
-	return EncodeIncidentBundleReferences(sets, versions)
+	return encodeIncidentBundleReferences(sets, versions)
 }
 
 // ValidatePortableBinding checks historical source evidence against an admitted

@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
@@ -102,7 +103,7 @@ func (s *Application) CreateIndicatorRow(ctx context.Context, actorUserID uuid.U
 		return CreateResult{}, err
 	}
 	if beforeRow == nil {
-		if err := assignment.RecordUsage(ctx, "type_registry.indicator"); err != nil {
+		if err := assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey); err != nil {
 			return CreateResult{}, err
 		}
 	}
@@ -244,7 +245,7 @@ func (s *Application) FindOrCreateIndicatorParticipantTx(ctx context.Context, tx
 	}
 	status := "reused"
 	if operationKind == "create" {
-		if err := assignment.RecordUsage(ctx, "type_registry.indicator"); err != nil {
+		if err := assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey); err != nil {
 			return IndicatorFindOrCreateParticipantResult{}, err
 		}
 		status = "created"

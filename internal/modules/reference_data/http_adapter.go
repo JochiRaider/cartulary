@@ -115,7 +115,7 @@ func (s *httpAdapter) handleCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	records, err := s.coordinator.ListVersions(r.Context())
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	records = filterAdministrativeVersions(records, binding.Scope)
@@ -123,7 +123,7 @@ func (s *httpAdapter) handleCollection(w http.ResponseWriter, r *http.Request) {
 	for _, record := range records {
 		resource, err := record.Resource()
 		if err != nil {
-			writeAPIError(w, r, internalAPIError(err))
+			writeAPIError(w, r, internalAPIError())
 			return
 		}
 		resources = append(resources, resource)
@@ -134,18 +134,18 @@ func (s *httpAdapter) handleCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	var nextCursorToken *string
 	if nextCursor != nil {
 		token, err := s.cursorCodec.Encode(*nextCursor)
 		if err != nil {
-			writeAPIError(w, r, internalAPIError(err))
+			writeAPIError(w, r, internalAPIError())
 			return
 		}
 		nextCursorToken = &token
@@ -198,16 +198,16 @@ func (s *httpAdapter) handleRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	resource, err := record.Resource()
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, resource)
@@ -221,7 +221,7 @@ func (s *httpAdapter) handleValidationSummary(w http.ResponseWriter, r *http.Req
 	}
 	summaryID, ok := httpapi.PathString(r, "summary_id")
 	if !ok {
-		writeAPIError(w, r, internalAPIError(errors.New("reference pack: missing path admission")))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	summary, err := s.coordinator.GetValidationSummary(r.Context(), summaryID)
@@ -230,11 +230,11 @@ func (s *httpAdapter) handleValidationSummary(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, internalAPIError())
 		return
 	}
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, summary)
@@ -252,7 +252,7 @@ func (s *httpAdapter) handleImport(w http.ResponseWriter, r *http.Request) {
 			_ = pending.Close()
 		}
 	}()
-	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r, httpapi.UploadEnvelopePolicy{FileContentTypes: referencePackFileContentTypes()}, maxAdministrativeRequestBytes, func(source io.Reader) (string, error) {
+	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r, httpapi.UploadEnvelopePolicy{FileContentTypes: referencePackFileContentTypes()}, int64(maxAdministrativeRequestBytes), func(source io.Reader) (string, error) {
 		var err error
 		pending, err = s.coordinator.PrepareImport(r.Context(), source)
 		if err != nil {
@@ -274,22 +274,7 @@ func (s *httpAdapter) handleImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := pending.Accept(r.Context(), principal.User.ID, clientTxnID)
-	if errors.Is(err, errClientTxnConflict) {
-		writeAPIError(w, r, clientTxnConflict(clientTxnID))
-		return
-	}
-	if err != nil {
-		writeAPIError(w, r, coordinatorAPIError(err))
-		return
-	}
-	if !result.Replayed {
-		s.dispatchReferencePackJob(result.Job.JobID)
-	}
-	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusAccepted, result.Job)
+	s.writeAcceptedJob(w, r, &principal, clientTxnID, result, err)
 }
 
 func (s *httpAdapter) handleActivate(w http.ResponseWriter, r *http.Request) {
@@ -335,26 +320,7 @@ func (s *httpAdapter) handleReverify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.coordinator.VerifyRetained(r.Context(), VerificationRequest{Kind: "reverify", ActorUserID: principal.User.ID, ClientTxnID: request.ClientTxnID, PackKeys: []string{packKey}, KeysProvided: true, PackVersion: packVersion, Reason: request.Reason})
-	if errors.Is(err, errNotFound) {
-		writeAPIError(w, r, referencePackNotFound())
-		return
-	}
-	if errors.Is(err, errClientTxnConflict) {
-		writeAPIError(w, r, clientTxnConflict(request.ClientTxnID))
-		return
-	}
-	if err != nil {
-		writeAPIError(w, r, coordinatorAPIError(err))
-		return
-	}
-	if !result.Replayed {
-		s.dispatchReferencePackJob(result.Job.JobID)
-	}
-	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, coordinatorAPIError(err))
-		return
-	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusAccepted, result.Job)
+	s.writeAcceptedJob(w, r, &principal, request.ClientTxnID, result, err)
 }
 
 func (s *httpAdapter) handleRefresh(w http.ResponseWriter, r *http.Request) {
@@ -369,22 +335,7 @@ func (s *httpAdapter) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.coordinator.VerifyRetained(r.Context(), VerificationRequest{Kind: "refresh", ActorUserID: principal.User.ID, ClientTxnID: request.ClientTxnID, PackKeys: request.PackKeys, KeysProvided: request.PackKeysProvided})
-	if errors.Is(err, errClientTxnConflict) {
-		writeAPIError(w, r, clientTxnConflict(request.ClientTxnID))
-		return
-	}
-	if err != nil {
-		writeAPIError(w, r, coordinatorAPIError(err))
-		return
-	}
-	if !result.Replayed {
-		s.dispatchReferencePackJob(result.Job.JobID)
-	}
-	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, coordinatorAPIError(err))
-		return
-	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusAccepted, result.Job)
+	s.writeAcceptedJob(w, r, &principal, request.ClientTxnID, result, err)
 }
 
 // decodeAdminAction reads the admitted pack version and principal, then
@@ -408,24 +359,40 @@ func (s *httpAdapter) decodeAdminAction(w http.ResponseWriter, r *http.Request, 
 	return packKey, packVersion, principal, request, true
 }
 
+// writeActionResult ends an immediate action. Its success is the changed
+// version.
 func (s *httpAdapter) writeActionResult(w http.ResponseWriter, r *http.Request, principal *httpauth.Principal, clientTxnID string, result ActionResult, err error) {
-	if errors.Is(err, errNotFound) {
+	s.writeMutationResult(w, r, principal, clientTxnID, err, http.StatusOK, actionReceipt{Version: result.Version})
+}
+
+// writeAcceptedJob ends an operation that admits a Job. Its success is the
+// accepted Job. A newly admitted Job is handed to the runner; a replayed
+// admission is not.
+func (s *httpAdapter) writeAcceptedJob(w http.ResponseWriter, r *http.Request, principal *httpauth.Principal, clientTxnID string, result JobAcceptedResult, err error) {
+	if err == nil && !result.Replayed {
+		s.dispatchReferencePackJob(result.Job.JobID)
+	}
+	s.writeMutationResult(w, r, principal, clientTxnID, err, http.StatusAccepted, result.Job)
+}
+
+// writeMutationResult is the one tail of every mutating operation. It maps a
+// failure to its response. On success it slides the session and then writes
+// the result; a session that cannot slide is an internal error.
+func (s *httpAdapter) writeMutationResult(w http.ResponseWriter, r *http.Request, principal *httpauth.Principal, clientTxnID string, err error, status int, data any) {
+	switch {
+	case errors.Is(err, errNotFound):
 		writeAPIError(w, r, referencePackNotFound())
-		return
-	}
-	if errors.Is(err, errClientTxnConflict) {
+	case errors.Is(err, errClientTxnConflict):
 		writeAPIError(w, r, clientTxnConflict(clientTxnID))
-		return
-	}
-	if err != nil {
+	case err != nil:
 		writeAPIError(w, r, coordinatorAPIError(err))
-		return
+	default:
+		if err := s.slideSessionIfNeeded(r.Context(), principal); err != nil {
+			writeAPIError(w, r, internalAPIError())
+			return
+		}
+		_ = httpapi.WriteSuccess(w, r, status, data)
 	}
-	if err := s.slideSessionIfNeeded(r.Context(), principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusOK, actionReceipt{Version: result.Version})
 }
 
 func (s *httpAdapter) dispatchReferencePackJob(jobID string) {
@@ -443,7 +410,7 @@ func (s *httpAdapter) dispatchReferencePackJob(jobID string) {
 func authorizeFamily(r *http.Request) *httpapi.APIError {
 	principal, ok := httpauth.AdmittedPrincipal(r)
 	if !ok {
-		return internalAPIError(errors.New("reference pack: missing family authentication"))
+		return internalAPIError()
 	}
 	return httpauth.RequireDeploymentAdmin(principal.User)
 }
@@ -461,7 +428,7 @@ func admitOperationQuery(r *http.Request, operationID string) *httpapi.APIError 
 func (s *httpAdapter) authorizedPrincipal(r *http.Request) (httpauth.Principal, *httpapi.APIError) {
 	principal, ok := httpauth.AdmittedPrincipal(r)
 	if !ok || !principal.User.IsDeploymentAdmin {
-		return httpauth.Principal{}, internalAPIError(errors.New("reference pack: missing family admission"))
+		return httpauth.Principal{}, internalAPIError()
 	}
 	return principal, nil
 }
@@ -472,7 +439,7 @@ func admittedPackVersion(r *http.Request) (string, string, *httpapi.APIError) {
 	packKey, keyAdmitted := httpapi.PathString(r, "pack_key")
 	packVersion, versionAdmitted := httpapi.PathString(r, "pack_version")
 	if !keyAdmitted || !versionAdmitted {
-		return "", "", internalAPIError(errors.New("reference pack: missing path admission"))
+		return "", "", internalAPIError()
 	}
 	return packKey, packVersion, nil
 }

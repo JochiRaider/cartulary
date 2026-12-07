@@ -15,7 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -179,7 +179,7 @@ func TestReferenceWorkspaceAutomaticRecovery_Integration(t *testing.T) {
 		t.Fatal("input namespace changed", err)
 	}
 	_ = input.Close()
-	if err := reference_data.ValidateRequiredState(ctx, pool, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+	if err := reference_data.ValidateRequiredState(ctx, pool, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t)); err != nil {
 		t.Fatal("authoritative Base bytes changed", err)
 	}
 }

@@ -119,7 +119,10 @@ export function referencePackJobFixture(
     started_at: status === "queued" ? null : "2026-01-01T00:00:01Z",
     finished_at: terminal ? "2026-01-01T00:00:03Z" : null,
     retained_until: terminal ? "2026-01-09T00:00:03Z" : null,
-    progress: { completed: status === "succeeded" ? 1 : 0, total: 1 },
+    progress: {
+      completed: status === "succeeded" || status === "failed" ? 1 : 0,
+      total: 1,
+    },
     result_summary:
       status === "succeeded"
         ? {
@@ -130,12 +133,16 @@ export function referencePackJobFixture(
         : status === "canceled"
           ? { code: "job_canceled", message: "Canceled" }
           : null,
+    // The server fails a Job in two shapes. This is the abort: a code, the
+    // code again as the message, and the reason. The content rejection, which
+    // also names its validation summary, is referencePackRejectedJobFixture.
     error_summary:
       status === "failed"
         ? {
             code: "reference_pack_verification_failed",
-            message: "Verification failed",
+            message: "reference_pack_verification_failed",
             retryable: false,
+            details: { reason_code: "verification_timeout" },
           }
         : null,
     ...overrides,
@@ -177,7 +184,7 @@ export function referencePackRejectedJobFixture(
   return referencePackJobFixture("failed", {
     error_summary: {
       code: "reference_pack_verification_failed",
-      message: "Verification failed",
+      message: "reference_pack_verification_failed",
       retryable: false,
       details: {
         reason_code: "content_schema_invalid",

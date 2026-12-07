@@ -22,7 +22,7 @@ var errIntegrityScanIncomplete = errors.New("reference pack: integrity scan inco
 // publication locks and keeps the first attestation. An operational fault
 // changes no health and does not stop the pass.
 func (c *integrityService) scanRetainedVersions(ctx context.Context) (resultErr error) {
-	ctx, end := observeReferenceOperation(ctx, c.observer, "reference_pack.integrity_scan")
+	ctx, end := observeReferenceOperation(ctx, c.observer, operationIntegrityScan)
 	defer func() { end(integrityScanOutcome(resultErr)) }()
 	key, version := "", ""
 	incomplete := false
@@ -32,8 +32,7 @@ func (c *integrityService) scanRetainedVersions(ctx context.Context) (resultErr 
 		}
 		err := c.pool.QueryRow(ctx, `SELECT c.pack_key,c.pack_version FROM reference_pack_candidates c
  WHERE (c.pack_key COLLATE "C",c.pack_version COLLATE "C")>($1::text COLLATE "C",$2::text COLLATE "C")
- AND NOT c.removed AND c.current_envelope_id IS NOT NULL
- AND (c.health='verified_available' OR (c.health='failed' AND c.last_failure_code='metadata_expired'))
+ AND `+readableCandidateSQL+`
  AND EXISTS(SELECT 1 FROM reference_pack_set_members m WHERE m.pack_key=c.pack_key AND m.pack_version=c.pack_version
  AND (EXISTS(SELECT 1 FROM reference_pack_current_set s WHERE s.pack_set_id=m.pack_set_id)
  OR EXISTS(SELECT 1 FROM reference_pack_pins p WHERE p.pack_set_id=m.pack_set_id)))
@@ -72,8 +71,7 @@ func (c *integrityService) scanVersion(ctx context.Context, key, version string)
 	err = c.InvalidateUnavailablePack(ctx, key, version)
 	// A stale observation, or a candidate that is gone, is no operational
 	// abort: a concurrent mutation of the key owns the version's outcome.
-	var stale *OperationRejection
-	if errors.Is(err, errNotFound) || errors.As(err, &stale) && stale.Reason == "stale_admission_state" {
+	if errors.Is(err, errNotFound) || IsStaleAdmissionState(err) {
 		return nil
 	}
 	return err

@@ -272,9 +272,9 @@ func TestReferencePackGenericIndexStorageBound_Integration(t *testing.T) {
 	}
 	for _, size := range []int{0, 1, 1048577, 4194303, 4194304} {
 		_, err := db.ExecContext(t.Context(), `INSERT INTO generic_index_bound_probe
-            (index_id, entry_kind, entry_id, canonical_item, lookup_keys)
+            (index_id, entry_kind, entry_id, canonical_item)
             VALUES ('00000000-0000-0000-0000-000000000001', 'object', 'object:1',
-                    decode(repeat('78', $1), 'hex'), '{}'::bytea)`, size)
+                    decode(repeat('78', $1), 'hex'))`, size)
 		admitted := size >= 1 && size <= 4194303
 		if (err == nil) != admitted {
 			t.Fatalf("stored row bytes %d: admitted=%t, error=%v", size, admitted, err)

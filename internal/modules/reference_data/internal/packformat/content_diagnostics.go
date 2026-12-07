@@ -10,12 +10,14 @@ import (
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"github.com/JochiRaider/cartulary/referencepacks/format/dataset"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 // ContentSemanticsFindings visits every admitted row even after a semantic
 // failure. It emits no source values and never starts index construction.
 func ContentSemanticsFindings(ctx context.Context, m Manifest, source ContentSource, emit FindingSink) error {
-	if m.ProfileID == dataset.ProfileID {
+	if IsGenericProfile(m.ProfileID) {
 		expected, err := datasetExpected(m)
 		if err != nil {
 			return err
@@ -39,7 +41,7 @@ func RegistryCompatibilityFindings(ctx context.Context, m Manifest, source Conte
 }
 
 func ContentSchemaFindings(ctx context.Context, m Manifest, source ContentSource, emit FindingSink) error {
-	if m.ProfileID == dataset.ProfileID {
+	if IsGenericProfile(m.ProfileID) {
 		expected, err := datasetExpected(m)
 		if err != nil {
 			return err
@@ -72,21 +74,6 @@ func ContentSchemaFindings(ctx context.Context, m Manifest, source ContentSource
 	return nil
 }
 
-// contentStream is one payload member of a content shape, in the order every
-// pass reads it. findingID names the row field that findings report as the
-// entry ID; relationship findings carry none.
-type contentStream struct {
-	kind, file, path, idName, findingID string
-}
-
-var contentStreams = map[string][]contentStream{
-	"entries": {{kind: "entry", file: "payload/entries.ndjson", path: "$.entries", idName: "entry_id", findingID: "entry_id"}},
-	"objects_relationships": {
-		{kind: "object", file: "payload/objects.ndjson", path: "$.objects", idName: "object_id", findingID: "object_id"},
-		{kind: "relationship", file: "payload/relationships.ndjson", path: "$.relationships", idName: "relationship_id"},
-	},
-}
-
 type contentMember struct {
 	contentStream
 	shape    *shape
@@ -100,12 +87,12 @@ type contentMember struct {
 // faults, never content verdicts.
 func contentMembers(m Manifest) (Profile, []contentMember, error) {
 	profile, ok := profiles[m.Key]
-	if !ok || profile.Shape == "dataset" {
+	if !ok || profile.Shape == genericShape {
 		return Profile{}, nil, errors.New("reference pack: content check lacks an admitted profile")
 	}
 	counts := map[string]*int64{"entry": m.Summary.Entries, "object": m.Summary.Objects, "relationship": m.Summary.Relationships}
 	members := []contentMember{}
-	for _, stream := range contentStreams[profile.Shape] {
+	for _, stream := range payloadShapes[profile.Shape].streams {
 		expected := counts[stream.kind]
 		if expected == nil || !admittedContentCount(stream.kind, *expected) {
 			return Profile{}, nil, errors.New("reference pack: content check lacks an admitted count")
@@ -160,14 +147,14 @@ func scanContentRows(ctx context.Context, source io.Reader, member contentMember
 		} else {
 			var entryID *string
 			if object, ok := value.(map[string]any); ok && member.findingID != "" {
-				if id, ok := object[member.findingID].(string); ok && len(id) <= 512 && singleLine(id, 512) {
+				if id, ok := object[member.findingID].(string); ok && len(id) <= 512 && envelope.SingleLine(id, 512) {
 					if rule := member.shape.property(member.findingID); rule != nil && rule.matches(id) {
 						entryID = &id
 					}
 				}
 			}
 			rowEmit := func(f Finding) error { admitted = false; f.EntryID = entryID; return emit(f) }
-			if !validPackNumbers(value) {
+			if !formatschema.SafeNumbers(value) {
 				if err := rowEmit(Finding{Path: rowPath}); err != nil {
 					return false, err
 				}

@@ -81,7 +81,7 @@ func decodePrepared(data []byte) (preparedVersion, error) {
 	if r.Envelope, err = decodeSuccessfulEnvelope(envelope); err != nil {
 		return preparedVersion{}, err
 	}
-	m, err := packformat.DecodeManifest(r.Manifest, true)
+	m, err := packformat.OperatorImported.DecodeManifest(r.Manifest)
 	if err != nil {
 		return preparedVersion{}, err
 	}
@@ -137,9 +137,7 @@ func beginAttemptTx(ctx context.Context, tx pgx.Tx, operationID uuid.UUID, start
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM reference_pack_operation_members WHERE operation_id=$1`, operationID).Scan(&a.Count); err != nil {
 		return a, err
 	}
-	if a.Frozen.Kind == "import" && a.Count == 0 {
-		a.Count = 1
-	}
+	a.Count = attemptMemberCount(a.Frozen.Kind, a.Count)
 	return a, retainAttemptStartTx(ctx, tx, a)
 }
 
@@ -159,10 +157,11 @@ func retainAttemptStartTx(ctx context.Context, tx pgx.Tx, a executionAttempt) er
 	return nil
 }
 
-func (c *verificationService) prepareMember(ctx context.Context, a executionAttempt, m frozenMember) error {
+func (c *verificationService) prepareMember(ctx context.Context, a executionAttempt, m frozenMember) (resultErr error) {
 	identity := operationVerificationIdentity{referenceDependencies: c.referenceDependencies, operationID: a.OperationID}
 	if a.Frozen.Kind != "import" {
-		identity.retained = &m
+		identity.retained = newRetainedInspection(c.pool, c.storage, m.Key, m.Version)
+		defer func() { resultErr = verificationCleanupError(resultErr, identity.retained.Close()) }()
 	}
 	input := verificationAttempt{Observer: c.observer, Start: a.Start, ClockTrusted: a.Frozen.ClockTrusted, Limits: c.limits.verificationArchiveLimits(), Identity: identity}
 	input.ResolveTrust = func(ctx context.Context, id string, versions []int64) (packformat.TrustSnapshot, bool, error) {
@@ -170,7 +169,7 @@ func (c *verificationService) prepareMember(ctx context.Context, a executionAtte
 	}
 	input.IdentityAdmitted = func(_ context.Context, key, version string) error {
 		if key != m.Key || version != m.Version {
-			return &OperationRejection{Reason: "stale_admission_state"}
+			return &OperationRejection{Reason: ReasonStaleAdmissionState}
 		}
 		return nil
 	}
@@ -205,6 +204,9 @@ func (c *verificationService) prepareVerificationMember(ctx context.Context, a e
 func (c *verificationService) prepareVerificationMemberScoped(ctx context.Context, a executionAttempt, m frozenMember, input verificationAttempt) (resultErr error) {
 	var index *indexBuilder
 	content, err := verifyCanonicalContainer(ctx, c.storage, input, func(ctx context.Context, manifest packformat.Manifest, manifestSHA, payloadSHA string) (packformat.ContentSink, error) {
+		if err := runVerificationHook(ctx, c.hooks.BeforeIndex); err != nil {
+			return nil, err
+		}
 		var err error
 		index, err = newIndexBuilder(ctx, c.pool, a.OperationID, manifest, manifestSHA, payloadSHA)
 		return index, err
@@ -244,7 +246,7 @@ func (c *verificationService) retainMemberFailure(ctx context.Context, a executi
 	}
 	summary := rejection.Summary
 	if summary == nil {
-		rawSummary, err := packformat.CheckSummary(ctx, rejection.CheckID, nil, func(_ context.Context, emit packformat.FindingSink) error { return emit(packformat.Finding{Path: "$"}) })
+		rawSummary, err := packformat.CheckSummary(ctx, rejection.CheckID, func(_ context.Context, emit packformat.FindingSink) error { return emit(packformat.Finding{Path: "$"}) })
 		if err != nil {
 			return err
 		}

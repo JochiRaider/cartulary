@@ -107,6 +107,6 @@ func ATTACKRelease(t testing.TB) AuthenticATTACKPack {
 		packformat.Digest(f.Members["notices/MITRE-ATTACK.txt"]) != "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e" {
 		t.Fatal("production release must retain the exact MITRE license and approved distribution binding")
 	}
-	set := producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, "cartulary.reference_pack.dataset.v1")
-	return AuthenticATTACKPack{PortablePackFixture: f.PortablePackFixture, ManifestSHA256: f.ManifestSHA256, PayloadSHA256: f.PayloadSHA256, SetSHA256: set, Objects: 6221, Relationships: 34632, ReleaseIssuedAt: f.ReleaseIssuedAt}
+	set := producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256)
+	return AuthenticATTACKPack{PortablePackFixture: f.PortablePackFixture, ManifestSHA256: f.ManifestSHA256, PayloadSHA256: f.PayloadSHA256, SetSHA256: set, Objects: *m.Summary.Objects, Relationships: *m.Summary.Relationships, ReleaseIssuedAt: f.ReleaseIssuedAt}
 }

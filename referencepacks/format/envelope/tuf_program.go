@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 // Both historical readers and live attempts use this complete registry range.
@@ -262,7 +263,7 @@ func (p *trustProgram) integrity(ctx context.Context, emit FindingSink) error {
 		if name == "targets" {
 			field = "targets"
 		}
-		descriptors, _ := object(p.role(name).signed[field])
+		descriptors, _ := schema.Object(p.role(name).signed[field])
 		for i, key := range sortedTrustKeys(descriptors) {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -279,11 +280,11 @@ func (p *trustProgram) integrity(ctx context.Context, emit FindingSink) error {
 
 func (p *trustProgram) links(_ context.Context, emit FindingSink) error {
 	for _, link := range []struct{ parent, child string }{{"timestamp", "snapshot"}, {"snapshot", "targets"}} {
-		meta, ok := exact(p.role(link.parent).signed["meta"], link.child+".json")
+		meta, ok := schema.Exact(p.role(link.parent).signed["meta"], link.child+".json")
 		matches := ok
 		if ok {
-			descriptor, _ := object(meta[link.child+".json"])
-			v, _ := integer(descriptor["version"], 1, 9007199254740991)
+			descriptor, _ := schema.Object(meta[link.child+".json"])
+			v, _ := schema.Integer(descriptor["version"], 1, schema.MaxSafeInteger)
 			matches = v == p.role(link.child).version && descriptorMatches(descriptor, p.role(link.child).bytes)
 		}
 		if !matches {
@@ -292,7 +293,7 @@ func (p *trustProgram) links(_ context.Context, emit FindingSink) error {
 			}
 		}
 	}
-	binding, ok := exact(p.role("targets").signed["cartulary"], "schema_id", "trust_repository_id", "pack_key", "pack_version", "pack_release_sequence", "manifest_sha256", "payload_sha256")
+	binding, ok := schema.Exact(p.role("targets").signed["cartulary"], "schema_id", "trust_repository_id", "pack_key", "pack_version", "pack_release_sequence", "manifest_sha256", "payload_sha256")
 	if !ok || binding["schema_id"] != "cartulary.reference_pack_tuf_targets_binding.v1" || binding["trust_repository_id"] != p.repository {
 		return emit(Finding{Path: p.rolePath("targets") + ".signed.cartulary"})
 	}
@@ -343,7 +344,7 @@ func (p *trustProgram) expiryPolicy(_ context.Context, emit FindingSink) error {
 }
 
 func (p *trustProgram) targets() map[string]any {
-	v, _ := object(p.role("targets").signed["targets"])
+	v, _ := schema.Object(p.role("targets").signed["targets"])
 	return v
 }
 func (p *trustProgram) payloadPaths() []string {
@@ -382,8 +383,8 @@ func (p *trustProgram) targetExtra(_ context.Context, emit FindingSink) error {
 func (p *trustProgram) targetLength(_ context.Context, emit FindingSink) error {
 	targets := p.targets()
 	for i, path := range sortedTrustKeys(targets) {
-		d, _ := object(targets[path])
-		length, _ := integer(d["length"], 0, 9007199254740991)
+		d, _ := schema.Object(targets[path])
+		length, _ := schema.Integer(d["length"], 0, schema.MaxSafeInteger)
 		if length != p.inventory[path].Size {
 			if err := emit(Finding{Path: p.targetPath(i) + ".length"}); err != nil {
 				return err
@@ -395,8 +396,8 @@ func (p *trustProgram) targetLength(_ context.Context, emit FindingSink) error {
 func (p *trustProgram) targetHash(_ context.Context, emit FindingSink) error {
 	targets := p.targets()
 	for i, path := range sortedTrustKeys(targets) {
-		d, _ := object(targets[path])
-		hashes, _ := object(d["hashes"])
+		d, _ := schema.Object(targets[path])
+		hashes, _ := schema.Object(d["hashes"])
 		if hashes["sha256"] != p.inventory[path].SHA256 {
 			if err := emit(Finding{Path: p.targetPath(i) + ".hashes.sha256"}); err != nil {
 				return err

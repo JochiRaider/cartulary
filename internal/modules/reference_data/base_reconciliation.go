@@ -117,7 +117,7 @@ func inspectReconciliation(ctx context.Context, pool dbport.DB, storage Artifact
 // before publishing any health, Base version, set, audit or attestation effect.
 func (capture reconciliationCapture) guard(ctx context.Context, tx pgx.Tx, inserted bool, revision int64) error {
 	if capture.exists == inserted || capture.exists && revision != capture.revision {
-		return &OperationRejection{Reason: "stale_admission_state"}
+		return &OperationRejection{Reason: ReasonStaleAdmissionState}
 	}
 	for key, expected := range capture.keys {
 		var current int64
@@ -125,7 +125,7 @@ func (capture reconciliationCapture) guard(ctx context.Context, tx pgx.Tx, inser
 			return err
 		}
 		if current != expected {
-			return &OperationRejection{Reason: "stale_admission_state"}
+			return &OperationRejection{Reason: ReasonStaleAdmissionState}
 		}
 	}
 	return nil

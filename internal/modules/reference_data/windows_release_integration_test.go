@@ -16,7 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -27,7 +27,7 @@ import (
 // verified at its pinned trusted instant (RP-REQ-282). This test never builds a
 // replacement corpus or signs a fresh test envelope.
 func TestWindowsRealReleaseImport_Integration(t *testing.T) {
-	release := referencetest.WindowsRelease(t)
+	release := referencefixture.WindowsRelease(t)
 	container, bootstrap, members := release.Container, release.Bootstrap, release.Members
 	var manifest struct {
 		Key        string `json:"pack_key"`
@@ -49,7 +49,7 @@ func TestWindowsRealReleaseImport_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := appsupport.StartRuntime(t)
-	trusted := referencetest.RetainedReleaseClock(t, release.ReleaseIssuedAt)
+	trusted := referencefixture.RetainedReleaseClock(t, release.ReleaseIssuedAt)
 	harness := runtime.StartServer(t, appsupport.ServerOptions{ConfigureRuntime: func(o *server.Options) { o.ReferencePackClock = trusted }, Prefix: "windows-release", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrapPath, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}})
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	storage, err := referenceassembly.NewRootStorage(harness.Server.Config.Roots.TemporaryWork.Path, harness.Server.Config.Roots.ReferencePackStorage.Path)

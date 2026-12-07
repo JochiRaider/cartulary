@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -53,10 +55,18 @@ type aliasRule struct {
 
 type lookupRule func(string) (string, bool)
 
+// The keys of the three Base registries. A source owner names its registry
+// by one of them, and the content rules below are keyed by them.
+const (
+	HostRegistryKey      = "type_registry.host"
+	EvidenceRegistryKey  = "type_registry.evidence"
+	IndicatorRegistryKey = "type_registry.indicator"
+)
+
 var contentRules = checkedContentRules(map[string]profileRules{
-	"type_registry.host":     baseRegistryRules(),
-	"type_registry.evidence": baseRegistryRules(),
-	"type_registry.indicator": {
+	HostRegistryKey:     baseRegistryRules(),
+	EvidenceRegistryKey: baseRegistryRules(),
+	IndicatorRegistryKey: {
 		entryID:  registryToken.MatchString,
 		aliases:  &aliasRule{trimQuery: true, key: func(v string) string { return asciiLower(norm.NFC.String(trimIndicatorInput(v))) }},
 		entry:    registryEntry,
@@ -100,7 +110,7 @@ var contentRules = checkedContentRules(map[string]profileRules{
 	"enrichment.hijacklibs": {
 		entryID: stableToken.MatchString,
 		entry:   hijackLibsEntry,
-		lookups: map[string]lookupRule{"library_name": lowered(basename), "candidate_path": func(v string) (string, bool) { return windowsPathLookup(v), singleLine(v, 1024) }},
+		lookups: map[string]lookupRule{"library_name": lowered(basename), "candidate_path": func(v string) (string, bool) { return windowsPathLookup(v), envelope.SingleLine(v, 1024) }},
 	},
 	"enrichment.windows_sids": {
 		entryID: validSID,
@@ -139,12 +149,12 @@ func checkedContentRules(rules map[string]profileRules) map[string]profileRules 
 	for key, rule := range rules {
 		p, ok := profiles[key]
 		registry := p.Kind == "type_registry"
-		if !ok || p.Shape == "dataset" || rule.entryID == nil || (rule.entry != nil) != (p.Shape == "entries") || (rule.registry != nil) != registry || (rule.complete != nil) != registry || len(rule.lookups) == 0 {
+		if !ok || p.Shape == genericShape || rule.entryID == nil || (rule.entry != nil) != (payloadShapes[p.Shape].item == "entry") || (rule.registry != nil) != registry || (rule.complete != nil) != registry || len(rule.lookups) == 0 {
 			panic("reference pack profile rules do not match the profile catalog: " + key)
 		}
 	}
 	for key, p := range profiles {
-		if _, ok := rules[key]; ok != (p.Shape != "dataset") {
+		if _, ok := rules[key]; ok != (p.Shape != genericShape) {
 			panic("reference pack profile catalog lacks content rules: " + key)
 		}
 	}
@@ -169,8 +179,8 @@ func canonicalPrefix(value string) bool {
 var driverHashBytes = map[string]int{"md5": 16, "sha1": 20, "sha256": 32}
 
 func ValidateEntryIdentity(key, id string) error {
-	if p, ok := ProfileForKey(key); ok && p.Shape == "dataset" {
-		if len(id) <= 512 && singleLine(id, 512) {
+	if p, ok := ProfileForKey(key); ok && p.Shape == genericShape {
+		if len(id) <= genericModel.maxEntryID && envelope.SingleLine(id, genericModel.maxEntryID) {
 			return nil
 		}
 		return fail("invalid_pack_request")
@@ -224,7 +234,7 @@ func indicatorRegistryEntry(id string, m map[string]any, _ bool, c *semanticChec
 	c.require(text("dedupe_algorithm_id") == p.Dedupe, ".dedupe_algorithm_id")
 	if id == "text" {
 		c.require(m["stix_mapping"] == nil, ".stix_mapping")
-	} else if actual, ok := object(m["stix_mapping"]); ok {
+	} else if actual, ok := formatschema.Object(m["stix_mapping"]); ok {
 		c.require(actual["stix_object_type"] == indicatorSTIXMappings[id][0], ".stix_mapping.stix_object_type")
 		c.require(actual["pattern_property"] == indicatorSTIXMappings[id][1], ".stix_mapping.pattern_property")
 	} else {
@@ -254,7 +264,7 @@ func (e *entryRow) add(kind, value, order string) {
 }
 func (e *entryRow) text(name string) string { return e.m[name].(string) }
 func (e *entryRow) line(name string, max int) {
-	e.c.require(singleLine(e.text(name), max), "."+name)
+	e.c.require(envelope.SingleLine(e.text(name), max), "."+name)
 }
 func (e *entryRow) nullable(name string, max int, multi bool) {
 	e.c.require(nullableText(e.m[name], max, multi), "."+name)
@@ -369,7 +379,7 @@ func lolDriversEntry(e *entryRow) {
 	for i, value := range e.m["hashes"].([]any) {
 		hash := value.(map[string]any)
 		algorithm, digest := hash["algorithm"].(string), hash["value"].(string)
-		_, ok := hexBytes(digest, driverHashBytes[algorithm])
+		_, ok := formatschema.HexBytes(digest, driverHashBytes[algorithm])
 		rank := map[string]string{"md5": "0", "sha1": "1", "sha256": "2"}[algorithm]
 		order := rank + digest
 		c.require(ok && order > previous, ".hashes["+strconv.Itoa(i)+"]")
@@ -385,7 +395,7 @@ func lolDriversEntry(e *entryRow) {
 func hijackLibsEntry(e *entryRow) {
 	c, id := e.c, e.id
 	c.require(basename(e.text("library_name")), ".library_name")
-	e.array("candidate_paths", windowsPathLookup, func(v string) bool { return singleLine(v, 1024) })
+	e.array("candidate_paths", windowsPathLookup, func(v string) bool { return envelope.SingleLine(v, 1024) })
 	e.array("categories", asciiLower, commonLine)
 	c.usage(e.m["usage_examples"], ".usage_examples")
 	e.array("references", unchanged, httpsReference)
@@ -405,7 +415,7 @@ func windowsSIDEntry(e *entryRow) {
 }
 
 func basename(value string) bool {
-	return isASCII(value) && singleLine(value, 260) && !strings.ContainsAny(value, `/\`)
+	return isASCII(value) && envelope.SingleLine(value, 260) && !strings.ContainsAny(value, `/\`)
 }
 
 // LookupInput returns a canonical index query without echoing malformed input.
@@ -443,7 +453,7 @@ func NormalizeLookup(profile, kind string, input any) (LookupInput, error) {
 			value = trimIndicatorInput(value)
 		}
 		value = norm.NFC.String(value)
-		if !singleLine(value, 256) || (alias.lowerASCII && (!isASCII(value) || value != asciiLower(value))) {
+		if !envelope.SingleLine(value, 256) || (alias.lowerASCII && (!isASCII(value) || value != asciiLower(value))) {
 			return bad()
 		}
 		result.Value = alias.key(value)
@@ -452,7 +462,7 @@ func NormalizeLookup(profile, kind string, input any) (LookupInput, error) {
 	if kind == "candidate_path" {
 		value = norm.NFC.String(trimIndicatorInput(value))
 	}
-	if !singleLine(value, 8192) {
+	if !envelope.SingleLine(value, 8192) {
 		return bad()
 	}
 	lookup, ok := rules.lookups[kind]
@@ -481,7 +491,7 @@ func ipLiteralLookup(value string) (string, bool) {
 }
 
 func driverHashLookup(input any) (string, bool) {
-	m, ok := exact(input, "algorithm", "value")
+	m, ok := formatschema.Exact(input, "algorithm", "value")
 	if !ok {
 		return "", false
 	}
@@ -492,7 +502,7 @@ func driverHashLookup(input any) (string, bool) {
 		return "", false
 	}
 	value = asciiLower(value)
-	if _, ok := hexBytes(value, size); !ok {
+	if _, ok := formatschema.HexBytes(value, size); !ok {
 		return "", false
 	}
 	return algorithm + "\x00" + value, true

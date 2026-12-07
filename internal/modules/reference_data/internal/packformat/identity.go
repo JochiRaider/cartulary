@@ -1,18 +1,18 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 func Digest(data []byte) string { return envelope.Digest(data) }
 func ValidateInventory(manifest Manifest, inventory Inventory, operator bool) error {
-	return formatError(envelope.ValidateInventory(manifest, inventory, operator))
+	return envelope.ValidateInventory(manifest, inventory, operator)
 }
 
 type SetMember struct {
@@ -31,14 +31,15 @@ type Set struct {
 	Members  []SetMember `json:"members"`
 }
 
-func admittedSetCardinality(count int) bool { return count >= 3 && count <= 64 }
+func admittedSetCardinality(count int) bool { return count >= 3 && count <= setMemberLimit }
 
 var setShape = compileProjection("pack_set.v3.schema.json")
 
-// DecodeSet admits immutable canonical bytes. Only BuildSet may normalize input.
+// DecodeSet admits immutable canonical bytes. Only BuildSet may normalize
+// input. A set is read from the database and carries no byte bound of its own
+// (K12); its shape bounds the member list.
 func DecodeSet(data []byte) (Set, error) {
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !setShape.matches(value) {
+	if _, ok := (admission{shape: setShape, maxBytes: unboundedDocument}).object(data); !ok {
 		return Set{}, fail("contract_incompatible")
 	}
 	var set Set
@@ -47,10 +48,6 @@ func DecodeSet(data []byte) (Set, error) {
 	}
 	if err := validateSet(set); err != nil {
 		return Set{}, err
-	}
-	canonical, err := canonicaljson.Marshal(set)
-	if err != nil || !bytes.Equal(data, canonical) {
-		return Set{}, fail("contract_incompatible")
 	}
 	return set, nil
 }
@@ -74,7 +71,7 @@ func validateSet(set Set) error {
 	if err != nil {
 		return err
 	}
-	if !equalJSON(set, expected) {
+	if !canonicaljson.Equal(set, expected) {
 		return fail("contract_incompatible")
 	}
 	return nil
@@ -89,15 +86,15 @@ func BuildSet(members []SetMember) (Set, error) {
 	seen := map[string]bool{}
 	for _, member := range members {
 		p, ok := ProfileForKey(member.Key)
-		_, manifestOK := hexBytes(member.ManifestSHA256, 32)
-		_, payloadOK := hexBytes(member.PayloadSHA256, 32)
-		if !ok || seen[member.Key] || !versionPattern.MatchString(member.Version) || !manifestOK || !payloadOK || member.Contract != ContractID || member.ProfileID != p.ID || member.ProfileVersion != p.Version {
+		_, manifestOK := formatschema.HexBytes(member.ManifestSHA256, 32)
+		_, payloadOK := formatschema.HexBytes(member.PayloadSHA256, 32)
+		if !ok || seen[member.Key] || !envelope.ValidVersion(member.Version) || !manifestOK || !payloadOK || member.Contract != ContractID || member.ProfileID != p.ID || member.ProfileVersion != p.Version {
 			return Set{}, fail("contract_incompatible")
 		}
 		seen[member.Key] = true
 	}
-	for key, p := range profiles {
-		if p.Required && !seen[key] {
+	for _, key := range RequiredKeys() {
+		if !seen[key] {
 			return Set{}, fail("required_registry_gap")
 		}
 	}

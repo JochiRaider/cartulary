@@ -10,11 +10,12 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 func TestManifestAndPathLimits_Unit(t *testing.T) {
 	fixture := contentFixtureFor(t, "framework.d3fend")
-	m, err := DecodeManifest([]byte(manifestFixture(t).Canonical), true)
+	m, err := OperatorImported.DecodeManifest([]byte(manifestFixture(t).Canonical))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestManifestAndPathLimits_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	admitted, err := DecodeManifest(raw, false)
+	admitted, err := PackagedBuiltin.DecodeManifest(raw)
 	if err != nil || len(admitted.Files) != 66 || len(admitted.Artifacts) != 64 {
 		t.Fatal("complete manifest boundary", err)
 	}
@@ -86,7 +87,7 @@ func TestManifestAndPathLimits_Unit(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	inventory, err := Extract(context.Background(), bytes.NewReader(container.Bytes()), int64(container.Len()), DefaultArchiveLimits(), &countingDestination{})
+	inventory, err := Extract(context.Background(), bytes.NewReader(container.Bytes()), int64(container.Len()), envelope.DefaultArchiveLimits(), &countingDestination{})
 	if err != nil {
 		t.Fatal("complete at-limit archive", err)
 	}
@@ -113,7 +114,7 @@ func TestManifestAndPathLimits_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := DecodeManifest(over, false); err == nil {
+		if _, err := PackagedBuiltin.DecodeManifest(over); err == nil {
 			t.Fatal("one-over manifest collection admitted", field)
 		}
 	}

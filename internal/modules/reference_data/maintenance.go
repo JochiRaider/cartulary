@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	// collectionTimeout bounds one collection sweep, before serving and on
-	// each periodic tick.
+	// collectionTimeout bounds one collection sweep, at the start of a process
+	// and on each periodic tick.
 	collectionTimeout = 30 * time.Second
 	// collectionInterval is the collection cadence once serving starts.
 	collectionInterval = time.Minute
@@ -30,22 +30,22 @@ type MaintenanceOptions struct {
 }
 
 // Maintenance is the serving runtime's private Reference Pack upkeep: object
-// collection and the integrity scan. Each runs in its own loop. A failed run
+// and index-generation collection, and the integrity scan. Each runs in its own loop. A failed run
 // reports its own operation result and is retried at the next tick; it is not
 // loss of the component and does not change readiness.
 type Maintenance struct {
-	collector *ObjectCollector
+	collector *objectCollector
 	loops     []*maintenanceLoop
 }
 
-// Maintenance builds the runtime's upkeep. The caller sweeps once before
-// serving, prepares the loops with the serving gate and closes them before the
-// dependencies the runtime borrows.
+// Maintenance builds the runtime's upkeep. The caller runs SweepObjects once
+// before serving, prepares the loops with the serving gate and closes them
+// before the dependencies the runtime borrows.
 func (r *Runtime) Maintenance(options MaintenanceOptions) (*Maintenance, error) {
 	if options.ComponentLost == nil {
 		return nil, errors.New("reference pack: incomplete maintenance dependencies")
 	}
-	collector, err := NewObjectCollector(r.operations.pool, options.Storage, options.Workspaces, r.operations.observer)
+	collector, err := newObjectCollector(r.operations.pool, options.Storage, options.Workspaces, r.operations.observer)
 	if err != nil {
 		return nil, err
 	}
@@ -58,15 +58,7 @@ func (r *Runtime) Maintenance(options MaintenanceOptions) (*Maintenance, error) 
 }
 
 func (m *Maintenance) collectionLoop(lost func()) *maintenanceLoop {
-	return newMaintenanceLoop(collectionInterval, func(ctx context.Context) { _ = m.Sweep(ctx) }, lost)
-}
-
-// Sweep runs one collection sweep within its budget. The serving runtime calls
-// it once before readiness, where a failure fails startup.
-func (m *Maintenance) Sweep(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, collectionTimeout)
-	defer cancel()
-	return m.collector.Sweep(ctx)
+	return newMaintenanceLoop(collectionInterval, func(ctx context.Context) { _ = m.collector.servingSweep(ctx) }, lost)
 }
 
 // Prepare installs the loops. None runs before the serving gate opens.

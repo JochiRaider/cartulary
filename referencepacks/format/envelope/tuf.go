@@ -5,14 +5,11 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 // TrustSnapshot is immutable attempt input. VerifyTrust returns a proposal and
@@ -62,66 +59,13 @@ type rootMetadata struct {
 	roles map[string]role
 }
 
-func object(value any) (map[string]any, bool) { v, ok := value.(map[string]any); return v, ok }
-func exact(value any, names ...string) (map[string]any, bool) {
-	m, ok := object(value)
-	if !ok || len(m) != len(names) {
-		return nil, false
-	}
-	for _, name := range names {
-		if _, ok := m[name]; !ok {
-			return nil, false
-		}
-	}
-	return m, true
-}
-func integer(value any, min, max int64) (int64, bool) {
-	n, ok := value.(json.Number)
-	if !ok {
-		return 0, false
-	}
-	text := n.String()
-	if text == "" || strings.ContainsAny(text, ".eE+") || (len(text) > 1 && text[0] == '0') || text == "-0" {
-		return 0, false
-	}
-	v, err := strconv.ParseInt(text, 10, 64)
-	return v, err == nil && v >= min && v <= max
-}
-func hexBytes(value any, size int) ([]byte, bool) {
-	s, ok := value.(string)
-	if !ok || len(s) != size*2 || s != strings.ToLower(s) {
-		return nil, false
-	}
-	b, err := hex.DecodeString(s)
-	return b, err == nil
-}
 func equalDigest(data []byte, value any) bool {
-	want, ok := hexBytes(value, sha256.Size)
+	want, ok := schema.HexBytes(value, sha256.Size)
 	if !ok {
 		return false
 	}
 	sum := sha256.Sum256(data)
 	return subtle.ConstantTimeCompare(sum[:], want) == 1
-}
-func validPackNumbers(value any) bool {
-	switch v := value.(type) {
-	case json.Number:
-		_, ok := integer(v, -9007199254740991, 9007199254740991)
-		return ok
-	case map[string]any:
-		for _, child := range v {
-			if !validPackNumbers(child) {
-				return false
-			}
-		}
-	case []any:
-		for _, child := range v {
-			if !validPackNumbers(child) {
-				return false
-			}
-		}
-	}
-	return true
 }
 func decodeMetadataShape(data []byte, kind string, maxSignatures int) (metadata, error) {
 	m, err := metadataSchemaFindings(data, kind, maxSignatures, "$", func(Finding) error { return errShapeMismatch })
@@ -136,12 +80,12 @@ func decodeMetadataShape(data []byte, kind string, maxSignatures int) (metadata,
 
 func metadataFromFields(data []byte, m map[string]any) (metadata, error) {
 	signed := m["signed"].(map[string]any)
-	version, _ := integer(signed["version"], 1, 9007199254740991)
+	version, _ := schema.Integer(signed["version"], 1, schema.MaxSafeInteger)
 	expires, _ := time.Parse("2006-01-02T15:04:05Z", signed["expires"].(string))
 	signatures := []signature{}
 	for _, item := range m["signatures"].([]any) {
 		fields := item.(map[string]any)
-		value, _ := hexBytes(fields["sig"], 64)
+		value, _ := schema.HexBytes(fields["sig"], 64)
 		signatures = append(signatures, signature{fields["keyid"].(string), value})
 	}
 	encoded, err := canonicaljson.Marshal(signed)
@@ -152,7 +96,7 @@ func metadataFromFields(data []byte, m map[string]any) (metadata, error) {
 }
 
 func descriptorComplete(value any, metadataDescriptor bool) bool {
-	fields, ok := object(value)
+	fields, ok := schema.Object(value)
 	if !ok {
 		return false
 	}
@@ -164,7 +108,7 @@ func descriptorComplete(value any, metadataDescriptor bool) bool {
 			return false
 		}
 	}
-	hashes, ok := object(fields["hashes"])
+	hashes, ok := schema.Object(fields["hashes"])
 	if !ok {
 		return false
 	}
@@ -192,29 +136,29 @@ func decodeRootShape(data []byte) (rootMetadata, error) {
 	if m.signed["consistent_snapshot"] != false {
 		return rootMetadata{}, fail("tuf_root_untrusted")
 	}
-	binding, ok := exact(m.signed["cartulary"], "schema_id", "trust_repository_id")
+	binding, ok := schema.Exact(m.signed["cartulary"], "schema_id", "trust_repository_id")
 	if !ok || binding["schema_id"] != "cartulary.reference_pack_tuf_root_binding.v1" {
 		return rootMetadata{}, fail("tuf_root_untrusted")
 	}
 	repository, ok := binding["trust_repository_id"].(string)
-	if !ok || !keyPattern.MatchString(repository) || len(repository) > 128 {
+	if !ok || !ValidKey(repository) {
 		return rootMetadata{}, fail("tuf_root_untrusted")
 	}
-	keyObjects, ok := object(m.signed["keys"])
+	keyObjects, ok := schema.Object(m.signed["keys"])
 	if !ok || len(keyObjects) > 64 {
 		return rootMetadata{}, fail("tuf_metadata_invalid")
 	}
 	keys := map[string]ed25519.PublicKey{}
 	for id, value := range keyObjects {
-		key, ok := exact(value, "keytype", "scheme", "keyval")
+		key, ok := schema.Exact(value, "keytype", "scheme", "keyval")
 		if !ok || key["keytype"] != "ed25519" || key["scheme"] != "ed25519" {
 			return rootMetadata{}, fail("tuf_root_untrusted")
 		}
-		keyval, ok := exact(key["keyval"], "public")
+		keyval, ok := schema.Exact(key["keyval"], "public")
 		if !ok {
 			return rootMetadata{}, fail("tuf_root_untrusted")
 		}
-		public, ok := hexBytes(keyval["public"], ed25519.PublicKeySize)
+		public, ok := schema.HexBytes(keyval["public"], ed25519.PublicKeySize)
 		if !ok {
 			return rootMetadata{}, fail("tuf_root_untrusted")
 		}
@@ -224,13 +168,13 @@ func decodeRootShape(data []byte) (rootMetadata, error) {
 		}
 		keys[id] = ed25519.PublicKey(public)
 	}
-	roles, ok := exact(m.signed["roles"], "root", "timestamp", "snapshot", "targets")
+	roles, ok := schema.Exact(m.signed["roles"], "root", "timestamp", "snapshot", "targets")
 	if !ok {
 		return rootMetadata{}, fail("tuf_root_untrusted")
 	}
 	result := rootMetadata{metadata: m, roles: map[string]role{}}
 	for _, name := range []string{"root", "timestamp", "snapshot", "targets"} {
-		fields, ok := exact(roles[name], "keyids", "threshold")
+		fields, ok := schema.Exact(roles[name], "keyids", "threshold")
 		if !ok {
 			return rootMetadata{}, fail("tuf_root_untrusted")
 		}
@@ -245,7 +189,7 @@ func decodeRootShape(data []byte) (rootMetadata, error) {
 				return rootMetadata{}, fail("tuf_root_untrusted")
 			}
 		}
-		threshold, ok := integer(fields["threshold"], minimum, int64(len(ids)))
+		threshold, ok := schema.Integer(fields["threshold"], minimum, int64(len(ids)))
 		if !ok {
 			return rootMetadata{}, fail("tuf_root_untrusted")
 		}
@@ -336,10 +280,10 @@ func VerifyHistoricalRoot(previous, data []byte, repository string) (RootTransit
 }
 
 func descriptorMatches(descriptor map[string]any, data []byte) bool {
-	length, ok := integer(descriptor["length"], 0, 9007199254740991)
+	length, ok := schema.Integer(descriptor["length"], 0, schema.MaxSafeInteger)
 	if !ok || length != int64(len(data)) {
 		return false
 	}
-	hashes, ok := exact(descriptor["hashes"], "sha256")
+	hashes, ok := schema.Exact(descriptor["hashes"], "sha256")
 	return ok && equalDigest(data, hashes["sha256"])
 }

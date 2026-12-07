@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 var metadataShapes = map[string]*shape{
@@ -40,7 +41,7 @@ func metadataSchemaFindings(data []byte, kind string, maxSignatures int, path st
 	if err := rule.Walk(value, path, report); err != nil {
 		return nil, err
 	}
-	if !validPackNumbers(value) {
+	if !schema.SafeNumbers(value) {
 		if err := report(Finding{Path: path}); err != nil {
 			return nil, err
 		}

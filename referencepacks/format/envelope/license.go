@@ -176,7 +176,10 @@ func licenseFindings(license License, c *semanticChecks) {
 		}
 	}
 }
-func validLicense(license License) bool {
+
+// ValidLicense reports whether a license object is admissible: its
+// expression, redistribution class, notices and bindings agree.
+func ValidLicense(license License) bool {
 	c := &semanticChecks{}
 	licenseFindings(license, c)
 	return !c.invalid

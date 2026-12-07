@@ -17,7 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 )
 
 var errCollectionCommitAck = errors.New("fixture collection acknowledgement lost")
@@ -113,7 +113,7 @@ func testPublicationCollectionAndBackupGuards(t *testing.T, db dbport.DB, storag
 	if _, _, err := storage.OpenPublished(ctx, ref); !errors.Is(err, reference_data.ErrArtifactUnavailable) {
 		t.Fatal("orphan not collected", err)
 	}
-	if err := reference_data.ValidateRequiredState(ctx, db, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+	if err := reference_data.ValidateRequiredState(ctx, db, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t)); err != nil {
 		t.Fatal("collection damaged retained Base", err)
 	}
 }

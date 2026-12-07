@@ -122,7 +122,7 @@ func ResolveEffectiveSet(selected []Version, base []Version) ([]Version, []strin
 		required[key] = true
 	}
 	for _, v := range base {
-		if !required[v.Member.Key] || !v.Builtin || len(v.Manifest.Dependencies) != 0 || len(v.Manifest.Conflicts) != 0 {
+		if !required[v.Member.Key] || !v.Builtin || packformat.BreaksRegistryIsolation(v.Member.Key, v.Manifest) {
 			return nil, nil, errors.New("reference pack: invalid Base registry")
 		}
 		if seenBase[v.Member.Key] {
@@ -162,12 +162,12 @@ func ResolveEffectiveSet(selected []Version, base []Version) ([]Version, []strin
 		keys := sortedKeys(active)
 		for _, k := range keys {
 			v := active[k]
-			if required[k] && (len(v.Manifest.Dependencies) != 0 || len(v.Manifest.Conflicts) != 0) {
+			if packformat.BreaksRegistryIsolation(k, v.Manifest) {
 				return nil, nil, reject("required_registry_gap")
 			}
 			if !required[k] {
 				for _, c := range v.Manifest.Conflicts {
-					if required[c.Key] {
+					if packformat.TargetsRequiredRegistry(c) {
 						return nil, nil, reject("pack_conflict")
 					}
 				}

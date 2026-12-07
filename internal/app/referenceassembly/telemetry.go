@@ -37,8 +37,8 @@ func newOperationObserver(serviceVersion string, now func() time.Time) operation
 	return operationObserver{
 		serviceVersion: serviceVersion, operations: reference_data.ReferenceOperationNames(), results: reference_data.ReferenceOperationResults(), now: now,
 		freshness: map[string]*maintenanceFreshness{
-			"reference_pack.collection":     {metric: telemetry.ReferencePackCollectionAgeMetricName, description: "Elapsed seconds since the last successful Reference Pack collection sweep."},
-			"reference_pack.integrity_scan": {metric: telemetry.ReferencePackIntegrityScanAgeMetricName, description: "Elapsed seconds since the last successful Reference Pack integrity-scan pass."},
+			reference_data.CollectionOperation:    {metric: telemetry.ReferencePackCollectionAgeMetricName, description: "Elapsed seconds since the last successful Reference Pack collection sweep."},
+			reference_data.IntegrityScanOperation: {metric: telemetry.ReferencePackIntegrityScanAgeMetricName, description: "Elapsed seconds since the last successful Reference Pack integrity-scan pass."},
 		},
 	}
 }
@@ -77,7 +77,7 @@ func (o operationObserver) BeginReferenceOperation(ctx context.Context, operatio
 // gauge is registered at the first success, so it is absent until then; after
 // that it ages through failed runs and resets at the next success. Observing
 // it reads only this value. A gauge that cannot be registered is not emitted
-// and changes nothing else.
+// and changes nothing else; the next success tries again.
 type maintenanceFreshness struct {
 	metric      string
 	description string
@@ -90,13 +90,14 @@ type maintenanceFreshness struct {
 func (f *maintenanceFreshness) succeeded(meter metric.Meter, now func() time.Time) {
 	f.mu.Lock()
 	f.last = now()
+	// The claim keeps two concurrent successes from registering twice.
 	register := !f.registered
 	f.registered = true
 	f.mu.Unlock()
 	if !register {
 		return
 	}
-	_, _ = meter.Float64ObservableGauge(f.metric, metric.WithUnit("s"), metric.WithDescription(f.description),
+	_, err := meter.Float64ObservableGauge(f.metric, metric.WithUnit("s"), metric.WithDescription(f.description),
 		metric.WithFloat64Callback(func(_ context.Context, observer metric.Float64Observer) error {
 			f.mu.Lock()
 			last := f.last
@@ -104,4 +105,9 @@ func (f *maintenanceFreshness) succeeded(meter metric.Meter, now func() time.Tim
 			observer.Observe(max(now().Sub(last).Seconds(), 0))
 			return nil
 		}))
+	if err != nil {
+		f.mu.Lock()
+		f.registered = false
+		f.mu.Unlock()
+	}
 }

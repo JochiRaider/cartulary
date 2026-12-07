@@ -153,9 +153,9 @@ func Canonicalize(evaluate Evaluator, input Input) (Canonical, error) {
 		var rejected *reference_data.ConsumerError
 		if errors.As(err, &rejected) {
 			switch rejected.Code {
-			case "indicator_type_unsupported":
+			case reference_data.ConsumerIndicatorTypeUnsupported:
 				return Canonical{}, invalid("indicator_type", "invalid_value")
-			case "indicator_value_kind_unsupported":
+			case reference_data.ConsumerIndicatorValueKindUnsupported:
 				return Canonical{}, invalid("value_kind", "invalid_value")
 			}
 		}

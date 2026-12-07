@@ -10,7 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/JochiRaider/cartulary/referencepacks/format/dataset"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -37,7 +38,7 @@ var contentShapes = loadContentShapes()
 func loadContentShapes() map[string]*shape {
 	result := map[string]*shape{}
 	for _, p := range profiles {
-		for _, stream := range contentStreams[p.Shape] {
+		for _, stream := range payloadShapes[p.Shape].streams {
 			result[p.Key+"/"+stream.kind] = compileProjection(p.Schemas[stream.kind])
 		}
 	}
@@ -57,7 +58,7 @@ type contentState struct {
 // release assets and restore. Live attempts interleave these checks with the
 // other registry phases before starting any index writes.
 func ValidateContent(ctx context.Context, m Manifest, source ContentSource, sink ContentSink) error {
-	if m.ProfileID == dataset.ProfileID {
+	if IsGenericProfile(m.ProfileID) {
 		return validateDataset(ctx, m, source, sink)
 	}
 	if err := validateContentSchema(ctx, m, source); err != nil {
@@ -90,7 +91,7 @@ func validateContentSchema(ctx context.Context, m Manifest, source ContentSource
 }
 
 func ValidateContentSemantics(ctx context.Context, m Manifest, source ContentSource, sink ContentSink) error {
-	if m.ProfileID == dataset.ProfileID {
+	if IsGenericProfile(m.ProfileID) {
 		return validateDataset(ctx, m, source, sink)
 	}
 	return validateContentPhase(ctx, m, source, sink, contentSemantics, nil)
@@ -154,11 +155,14 @@ func validateContentPhase(ctx context.Context, m Manifest, source ContentSource,
 // The relationship ceiling is independently enforceable even when the
 // current payload-byte bound makes a complete at-count fixture unreachable.
 func admittedContentCount(kind string, count int64) bool {
-	limit := int64(2000000)
-	if kind == "relationship" {
-		limit = 5000000
+	limit := entryLimit
+	switch kind {
+	case "object":
+		limit = objectLimit
+	case "relationship":
+		limit = relationshipLimit
 	}
-	return count >= 0 && count <= limit
+	return count >= 0 && count <= int64(limit)
 }
 
 // visit applies one pass's rules to a schema-admitted row.
@@ -192,7 +196,7 @@ func multiline(value string) bool {
 	return value != "" && utf8.RuneCountInString(value) <= 8192 && norm.NFC.IsNormalString(value) && trimIndicatorInput(value) == value && noControls(value, true)
 }
 func validExtensions(value any) bool {
-	m, ok := object(value)
+	m, ok := formatschema.Object(value)
 	return ok && len(m) == 0
 }
 func nullableText(value any, max int, multi bool) bool {
@@ -202,10 +206,10 @@ func nullableText(value any, max int, multi bool) bool {
 	if multi {
 		return multiline(value.(string))
 	}
-	return singleLine(value.(string), max)
+	return envelope.SingleLine(value.(string), max)
 }
 func unchanged(v string) string { return v }
-func commonLine(v string) bool  { return singleLine(v, 256) }
+func commonLine(v string) bool  { return envelope.SingleLine(v, 256) }
 func httpsReference(v string) bool {
 	out, ok := normalizeURL(v)
 	return ok && out == v && strings.HasPrefix(v, "https://") && !strings.Contains(v, "#")
@@ -224,12 +228,12 @@ func (s *contentState) row(m map[string]any, kind string, c *semanticChecks) (Co
 	previousRef := ""
 	for i, value := range m["source_refs"].([]any) {
 		ref := value.(map[string]any)
-		index, ok := integer(ref["artifact_index"], 0, int64(len(s.manifest.Artifacts))-1)
+		index, ok := formatschema.Integer(ref["artifact_index"], 0, int64(len(s.manifest.Artifacts))-1)
 		locator := ref["locator"].(string)
 		order := strconv.FormatInt(index+100, 10) + "\x00" + locator
 		path := ".source_refs[" + strconv.Itoa(i) + "]"
 		c.require(ok, path+".artifact_index")
-		c.require(singleLine(locator, 1024), path+".locator")
+		c.require(envelope.SingleLine(locator, 1024), path+".locator")
 		c.require(order > previousRef, path)
 		previousRef = order
 	}
@@ -242,7 +246,7 @@ func (s *contentState) row(m map[string]any, kind string, c *semanticChecks) (Co
 	}
 	id := m[idName].(string)
 	c.require(id > s.previous && !s.ids[id], "."+idName)
-	c.require(singleLine(m["display_label"].(string), 256), ".display_label")
+	c.require(envelope.SingleLine(m["display_label"].(string), 256), ".display_label")
 	s.previous = id
 	s.ids[id] = true
 	if replacement := m[replacementName]; replacement != nil {
@@ -289,8 +293,8 @@ func (s *contentState) row(m map[string]any, kind string, c *semanticChecks) (Co
 				url = ref["url"].(string)
 				c.require(httpsReference(url), path+".url")
 			}
-			c.require(singleLine(source, 256), path+".source_name")
-			c.require(singleLine(externalID, 256), path+".external_id")
+			c.require(envelope.SingleLine(source, 256), path+".source_name")
+			c.require(envelope.SingleLine(externalID, 256), path+".external_id")
 			order := source + "\x00" + externalID + "\x00" + url
 			c.require(order > previous, path)
 			previous = order

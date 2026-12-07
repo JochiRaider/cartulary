@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"os"
 	"path/filepath"
 )

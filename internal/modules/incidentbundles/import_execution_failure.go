@@ -78,8 +78,7 @@ func (w *incidentBundleWorker) finalizeImportFailure(ctx context.Context, scope 
 		if err == nil || errors.Is(err, ErrJobFinalizationIndeterminate) {
 			return err
 		}
-		var rejected *reference_data.OperationRejection
-		if !errors.Is(err, jobs.ErrCancellationRequested) && !errors.Is(err, context.DeadlineExceeded) && !(errors.As(err, &rejected) && rejected.Reason == "stale_admission_state") {
+		if !errors.Is(err, jobs.ErrCancellationRequested) && !errors.Is(err, context.DeadlineExceeded) && !reference_data.IsStaleAdmissionState(err) {
 			return err
 		}
 		cause = err

@@ -60,7 +60,7 @@ func manifestFieldFindings(m Manifest, operator bool, emit FindingSink) error {
 		{"$.source_identifier", m.SourceIdentifier, 512, 0}, {"$.source_version", m.SourceVersion, 256, 0},
 		{"$.builder.builder_id", m.Builder.ID, 192, 192}, {"$.builder.builder_version", m.Builder.Version, 128, 128},
 	} {
-		if !singleLine(field.value, field.characters) || field.bytes != 0 && len(field.value) > field.bytes {
+		if !SingleLine(field.value, field.characters) || field.bytes != 0 && len(field.value) > field.bytes {
 			if err := report(field.path); err != nil {
 				return err
 			}
@@ -69,12 +69,12 @@ func manifestFieldFindings(m Manifest, operator bool, emit FindingSink) error {
 	previous := ""
 	for i, artifact := range m.Artifacts {
 		path := "$.source_artifacts[" + strconv.Itoa(i) + "]"
-		if !singleLine(artifact.Ref, 1024) {
+		if !SingleLine(artifact.Ref, 1024) {
 			if err := report(path + ".source_ref"); err != nil {
 				return err
 			}
 		}
-		if !singleLine(artifact.Version, 256) {
+		if !SingleLine(artifact.Version, 256) {
 			if err := report(path + ".source_version"); err != nil {
 				return err
 			}

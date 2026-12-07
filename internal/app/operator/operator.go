@@ -102,7 +102,7 @@ func newOperatorRunner(stdout io.Writer, stderr io.Writer) operatorRunner {
 			ensureObjectStoreBucket: ensureObjectStoreBucket,
 			setupPostgres:           setupPostgres,
 		},
-		referencePacks: referencePackExecutor{transport: transport, loadConfig: loadConfig, newOperationID: uuid.New, now: time.Now, open: openReferencePackLocalRuntime},
+		referencePacks: referencePackExecutor{transport: transport, loadConfig: loadConfig, newOperationID: uuid.New, now: time.Now, open: referencePackRuntimeOpener(normalizeOperatorWriter(transport.stderr))},
 		collaboration: collaborationExecutor{
 			transport:       transport,
 			loadConfig:      loadConfig,

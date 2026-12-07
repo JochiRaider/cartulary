@@ -1678,7 +1678,6 @@ type ReferencePackCurrentSet struct {
 	Revision             int64       `json:"revision"`
 	ConfigurationSha256  string      `json:"configuration_sha256"`
 	ApplicationReleaseID pgtype.Text `json:"application_release_id"`
-	ProfileClaimed       bool        `json:"profile_claimed"`
 }
 
 type ReferencePackEnvelope struct {
@@ -1709,20 +1708,16 @@ type ReferencePackIndex struct {
 	EntryKind     string      `json:"entry_kind"`
 	EntryID       string      `json:"entry_id"`
 	CanonicalItem []byte      `json:"canonical_item"`
-	LookupKeys    []byte      `json:"lookup_keys"`
 }
 
 type ReferencePackIndexGeneration struct {
-	IndexID           pgtype.UUID `json:"index_id"`
-	OperationID       pgtype.UUID `json:"operation_id"`
-	PackKey           string      `json:"pack_key"`
-	PackVersion       string      `json:"pack_version"`
-	ManifestSha256    string      `json:"manifest_sha256"`
-	PayloadSha256     string      `json:"payload_sha256"`
-	EntryCount        int64       `json:"entry_count"`
-	ObjectCount       int64       `json:"object_count"`
-	RelationshipCount int64       `json:"relationship_count"`
-	Complete          bool        `json:"complete"`
+	IndexID        pgtype.UUID `json:"index_id"`
+	OperationID    pgtype.UUID `json:"operation_id"`
+	PackKey        string      `json:"pack_key"`
+	PackVersion    string      `json:"pack_version"`
+	ManifestSha256 string      `json:"manifest_sha256"`
+	PayloadSha256  string      `json:"payload_sha256"`
+	Complete       bool        `json:"complete"`
 }
 
 type ReferencePackKeyState struct {
@@ -1754,7 +1749,6 @@ type ReferencePackObject struct {
 	Sha256     string      `json:"sha256"`
 	StorageRef string      `json:"storage_ref"`
 	SizeBytes  int64       `json:"size_bytes"`
-	Generation int64       `json:"generation"`
 	Available  bool        `json:"available"`
 }
 
@@ -1868,11 +1862,10 @@ type ReferencePackRoot struct {
 }
 
 type ReferencePackSet struct {
-	PackSetID           string      `json:"pack_set_id"`
-	PackSetSha256       string      `json:"pack_set_sha256"`
-	CanonicalSet        []byte      `json:"canonical_set"`
-	CanonicalProvenance []byte      `json:"canonical_provenance"`
-	FirstOperationID    pgtype.UUID `json:"first_operation_id"`
+	PackSetID           string `json:"pack_set_id"`
+	PackSetSha256       string `json:"pack_set_sha256"`
+	CanonicalSet        []byte `json:"canonical_set"`
+	CanonicalProvenance []byte `json:"canonical_provenance"`
 }
 
 type ReferencePackSetMember struct {

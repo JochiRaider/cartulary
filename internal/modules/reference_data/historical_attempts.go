@@ -37,9 +37,7 @@ FROM reference_pack_attempts a JOIN reference_pack_operations o USING(operation_
 		if err != nil {
 			return err
 		}
-		if kind == "import" && selected == 0 {
-			selected = 1
-		}
+		selected = attemptMemberCount(kind, selected)
 		if members > selected || completed != (outcome != nil) || completed != (data != nil) || terminal && !completed {
 			return errHistoricalIntegrity
 		}
@@ -86,9 +84,7 @@ FROM reference_pack_operations o WHERE operation_id>$1 AND kind IN ('import','re
 		if err != nil || frozen.Kind != kind || terminal != (result != nil) {
 			return errHistoricalIntegrity
 		}
-		if kind == "import" && selected == 0 {
-			selected = 1
-		}
+		selected = attemptMemberCount(kind, selected)
 		if terminal {
 			if err := packformat.ValidateAttemptResult(result); err != nil {
 				return errHistoricalIntegrity

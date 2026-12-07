@@ -8,12 +8,9 @@ const (
 	PacksRouteContributionID = "reference_pack.packs_route"
 	LifecycleWorkerKind      = "reference_pack.lifecycle_worker_v2"
 
-	ImportJobKind     = "reference_pack.import_v2"
-	reverifyJobKind   = "reference_pack.reverify_v2"
-	refreshJobKind    = "reference_pack.refresh_v2"
-	importOperation   = "reference_pack.import"
-	reverifyOperation = "reference_pack.reverify"
-	refreshOperation  = "reference_pack.refresh"
+	ImportJobKind   = "reference_pack.import_v2"
+	reverifyJobKind = "reference_pack.reverify_v2"
+	refreshJobKind  = "reference_pack.refresh_v2"
 
 	mediaTypeZip         = "application/zip"
 	mediaTypeTar         = "application/x-tar"

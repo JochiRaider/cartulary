@@ -37,7 +37,7 @@ func TestBuiltinBindingClosesIdentityAndShape_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		manifest, err := DecodeManifest([]byte(pack.Members["manifest.json"]), false)
+		manifest, err := PackagedBuiltin.DecodeManifest([]byte(pack.Members["manifest.json"]))
 		if err != nil {
 			t.Fatal(err)
 		}

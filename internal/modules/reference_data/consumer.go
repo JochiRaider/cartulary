@@ -46,6 +46,19 @@ type ConsumerError struct {
 func (e *ConsumerError) Error() string         { return "reference pack consumer: " + e.Code }
 func consumerError(code string) *ConsumerError { return &ConsumerError{Code: code} }
 
+// The values of this module that other owners name or branch on: the keys of
+// the Base registries, and the two indicator evaluation codes that the
+// Indicator owner maps to a field of its own request. The strings are
+// persisted or on the wire and do not change.
+const (
+	HostRegistryKey      = packformat.HostRegistryKey
+	EvidenceRegistryKey  = packformat.EvidenceRegistryKey
+	IndicatorRegistryKey = packformat.IndicatorRegistryKey
+
+	ConsumerIndicatorTypeUnsupported      = packformat.IndicatorTypeUnsupported
+	ConsumerIndicatorValueKindUnsupported = packformat.IndicatorValueKindUnsupported
+)
+
 // ConsumerResult has exactly one populated arm. A failure never echoes input
 // or invents provenance or algorithm metadata for an unresolved type.
 type ConsumerResult[T any] struct {
@@ -115,11 +128,15 @@ type IndicatorEvaluation struct {
 	Provenance PackProvenance `json:"provenance"`
 }
 
-// Consumer resolves exact retained sets and content. Content reads can detect
-// definitive loss and invoke owner integrity publication: candidate health,
-// effective selection/fallback and audit attestations may change independently
-// of the read's failure. Requested historical content is never substituted.
-// Operational storage failures fail closed without declaring content invalid.
+// Consumer resolves exact retained sets and content. Every read passes the
+// recorded availability gate, and entries are answered from the index, so most
+// reads open no retained object. A read that opens one, the dataset
+// descriptor, verifies it and on definitive loss invokes owner integrity
+// publication: candidate health, effective selection/fallback and audit
+// attestations may change independently of the read's failure. The integrity
+// scan finds the loss that no read touches. Requested historical content is
+// never substituted. Operational storage failures fail closed without
+// declaring content invalid.
 //
 // Use RegistryAssignments when reading as part of a guarded source mutation;
 // its consumer has transaction lifetime and rollback obligations. A Consumer
@@ -139,8 +156,9 @@ type indexedItem struct {
 }
 type consumerRepository interface {
 	CurrentSet(context.Context) (PackSet, error)
-	RetainedSet(context.Context, string) (PackSet, error)
-	Provenance(context.Context, string, string) (PackProvenance, error)
+	// Member resolves one member of a retained set that passes the
+	// availability gate, with its provenance anchor.
+	Member(ctx context.Context, setID, key string) (PackSetMember, PackProvenance, error)
 	Entry(context.Context, PackSetMember, string) (json.RawMessage, error)
 	Descriptor(context.Context, PackSetMember) (json.RawMessage, error)
 	Lookup(context.Context, PackSetMember, packformat.LookupInput, string, int) ([]indexedItem, error)
@@ -167,24 +185,11 @@ func (c *packConsumer) ResolveCurrentPackSet(ctx context.Context) ConsumerResult
 func validConsumerKey(key string) bool {
 	return len(key) <= 128 && consumerPackKeyPattern.MatchString(key)
 }
-func (c *packConsumer) resolve(ctx context.Context, setID, key string) (PackSetMember, PackProvenance, error) {
-	set, err := c.repository.RetainedSet(ctx, setID)
-	if err != nil {
-		return PackSetMember{}, PackProvenance{}, err
-	}
-	for _, member := range set.Members {
-		if member.Key == key {
-			provenance, err := c.repository.Provenance(ctx, setID, key)
-			return member, provenance, err
-		}
-	}
-	return PackSetMember{}, PackProvenance{}, consumerError("pack_unavailable")
-}
 func (c *packConsumer) GetPackProvenance(ctx context.Context, request GetPackProvenanceRequest) ConsumerResult[PackProvenance] {
 	if err := packformat.ValidateConsumerRequest("GetPackProvenance", map[string]any{"pack_set_id": request.PackSetID, "pack_key": request.PackKey}); err != nil {
 		return consumerFailure[PackProvenance](err)
 	}
-	_, provenance, err := c.resolve(ctx, request.PackSetID, request.PackKey)
+	_, provenance, err := c.repository.Member(ctx, request.PackSetID, request.PackKey)
 	if err != nil {
 		return consumerFailure[PackProvenance](err)
 	}
@@ -194,7 +199,7 @@ func (c *packConsumer) GetPackDescriptor(ctx context.Context, request GetPackDes
 	if err := packformat.ValidateConsumerRequest("GetPackDescriptor", map[string]any{"pack_set_id": request.PackSetID, "pack_key": request.PackKey}); err != nil {
 		return consumerFailure[PackDescriptor](err)
 	}
-	member, provenance, err := c.resolve(ctx, request.PackSetID, request.PackKey)
+	member, provenance, err := c.repository.Member(ctx, request.PackSetID, request.PackKey)
 	if err != nil {
 		return consumerFailure[PackDescriptor](err)
 	}
@@ -209,7 +214,7 @@ func (c *packConsumer) GetPackEntry(ctx context.Context, request GetPackEntryReq
 	if err := packformat.ValidateConsumerRequest("GetPackEntry", map[string]any{"pack_set_id": request.PackSetID, "pack_key": request.PackKey, "entry_id": request.EntryID}); err != nil {
 		return consumerFailure[PackEntry](err)
 	}
-	member, provenance, err := c.resolve(ctx, request.PackSetID, request.PackKey)
+	member, provenance, err := c.repository.Member(ctx, request.PackSetID, request.PackKey)
 	if err != nil {
 		return consumerFailure[PackEntry](err)
 	}
@@ -224,7 +229,7 @@ func (c *packConsumer) GetPackEntry(ctx context.Context, request GetPackEntryReq
 }
 func (c *packConsumer) EvaluateIndicatorValue(ctx context.Context, request EvaluateIndicatorRequest) ConsumerResult[IndicatorEvaluation] {
 	return EvaluateIndicatorEntry(request, func(typeID string) (packformat.IndicatorPolicy, PackProvenance, error) {
-		member, provenance, err := c.resolve(ctx, request.PackSetID, "type_registry.indicator")
+		member, provenance, err := c.repository.Member(ctx, request.PackSetID, IndicatorRegistryKey)
 		if err != nil {
 			return packformat.IndicatorPolicy{}, PackProvenance{}, err
 		}
@@ -232,7 +237,7 @@ func (c *packConsumer) EvaluateIndicatorValue(ctx context.Context, request Evalu
 		if err != nil {
 			var public *ConsumerError
 			if errors.As(err, &public) && public.Code == "entry_not_found" {
-				return packformat.IndicatorPolicy{}, PackProvenance{}, consumerError("indicator_type_unsupported")
+				return packformat.IndicatorPolicy{}, PackProvenance{}, consumerError(ConsumerIndicatorTypeUnsupported)
 			}
 			return packformat.IndicatorPolicy{}, PackProvenance{}, err
 		}
@@ -286,12 +291,12 @@ func (c *packConsumer) LookupPackEntries(ctx context.Context, request LookupPack
 	if err := packformat.ValidateConsumerRequest("LookupPackEntries", fields); err != nil {
 		return consumerFailure[PackEntryPage](err)
 	}
-	member, provenance, err := c.resolve(ctx, request.PackSetID, request.PackKey)
+	member, provenance, err := c.repository.Member(ctx, request.PackSetID, request.PackKey)
 	if err != nil {
 		return consumerFailure[PackEntryPage](err)
 	}
 	var query packformat.LookupInput
-	if member.ProfileID == dataset.ProfileID {
+	if packformat.IsGenericProfile(member.ProfileID) {
 		var raw json.RawMessage
 		raw, err = c.repository.Descriptor(ctx, member)
 		if err == nil {
@@ -321,7 +326,7 @@ func (c *packConsumer) LookupPackEntries(ctx context.Context, request LookupPack
 	if err != nil {
 		return consumerFailure[PackEntryPage](err)
 	}
-	limit := 50
+	limit := packformat.LookupLimitDefault
 	if request.Limit != nil {
 		limit = *request.Limit
 	}
@@ -329,7 +334,7 @@ func (c *packConsumer) LookupPackEntries(ctx context.Context, request LookupPack
 	position := ""
 	if request.Cursor != nil {
 		cursor, err := c.codec.Decode(*request.Cursor)
-		if err != nil || cursor.Route != "reference_pack.lookup.v2" || cursor.Mode != pagination.ModeKeyset || cursor.ActorUserID != "reference_pack_consumer" || len(cursor.Scope) != 4 || len(cursor.Position) != 3 || cursor.Limit < 1 || cursor.Limit > 200 {
+		if err != nil || cursor.Route != "reference_pack.lookup.v2" || cursor.Mode != pagination.ModeKeyset || cursor.ActorUserID != "reference_pack_consumer" || len(cursor.Scope) != 4 || len(cursor.Position) != 3 || !packformat.LookupLimit.Admits(int64(cursor.Limit)) {
 			return bad("cursor_invalid")
 		}
 		issued, e1 := time.Parse(time.RFC3339Nano, cursor.Position["issued"])

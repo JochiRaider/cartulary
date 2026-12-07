@@ -130,10 +130,6 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 	if exists {
 		return nil, errors.New("reference pack: existing portable preparation must be resumed")
 	}
-	type rootRevision struct {
-		id                string
-		revision, version int64
-	}
 	repositories := []string{}
 	dependencies := []packformat.Dependency{}
 	freshKeys := []string{}
@@ -145,59 +141,23 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 		freshKeys = append(freshKeys, input.identity.Key)
 	}
 	slices.Sort(repositories)
-	roots := []rootRevision{}
-	for _, id := range slices.Compact(repositories) {
-		root := rootRevision{id: id}
-		err := tx.QueryRow(ctx, `SELECT revision,root_version FROM reference_pack_repositories WHERE repository_id=$1 FOR UPDATE`, id).Scan(&root.revision, &root.version)
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		roots = append(roots, root)
-	}
-	// Reuse the ordinary import's transitive retained-dependency inventory.
-	admission := operationAdmission{Kind: "import", Import: &importIdentity{Dependencies: dependencies}}
-	captured, err := admissionDependencyRevisions(ctx, tx, admission, nil)
-	if err != nil {
-		return nil, err
-	}
 	selected := []string{}
 	for _, v := range p.versions {
 		selected = append(selected, v.reference.Key)
 	}
-	revisions := map[string]int64{}
-	for _, key := range admissionGuardKeys(selected, captured) {
-		inserted, err := tx.Exec(ctx, `INSERT INTO reference_pack_key_state(pack_key) VALUES($1) ON CONFLICT DO NOTHING`, key)
-		if err != nil {
-			return nil, err
-		}
-		revision, err := lockKeyRevisionTx(ctx, tx, key)
-		if err != nil {
-			return nil, err
-		}
-		revisions[key] = revision
-		for _, v := range p.versions {
-			if v.reference.Key == key && (v.revision == 0 && inserted.RowsAffected() != 1 || v.revision != 0 && v.revision != revision) {
-				return nil, &OperationRejection{Reason: "stale_admission_state"}
-			}
-		}
-	}
-	confirmed, err := admissionDependencyRevisions(ctx, tx, admission, nil)
+	slices.Sort(selected)
+	selected = slices.Compact(selected)
+	// The guards are those of an ordinary import of the same containers,
+	// including its transitive retained-dependency inventory.
+	guards, err := lockAdmissionGuardsTx(ctx, tx, operationAdmission{Kind: "import", Import: &importIdentity{Dependencies: dependencies}}, selected, slices.Compact(repositories))
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Equal(captured, confirmed) {
-		return nil, &OperationRejection{Reason: "stale_admission_state"}
+	if err := confirmSelectedRevisions(p.versions, guards.keys); err != nil {
+		return nil, err
 	}
-	for _, d := range captured {
-		if revisions[d.key] != d.revision {
-			return nil, &OperationRejection{Reason: "stale_admission_state"}
-		}
-	}
-	var pending bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reference_pack_operation_keys k JOIN reference_pack_operations o USING(operation_id) WHERE k.pack_key=ANY($1) AND o.terminal_at IS NULL)`, freshKeys).Scan(&pending); err != nil {
+	pending, err := pendingWorkTx(ctx, tx, freshKeys)
+	if err != nil {
 		return nil, err
 	}
 	if pending {
@@ -223,21 +183,8 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 	if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_portable_preparations(operation_id,canonical_references,canonical_context) VALUES($1,$2,$3)`, cohort.operation, p.canonical, contextBytes); err != nil {
 		return nil, err
 	}
-	slices.Sort(selected)
-	for _, key := range slices.Compact(selected) {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_keys(operation_id,pack_key,admitted_revision) VALUES($1,$2,$3)`, cohort.operation, key, revisions[key]); err != nil {
-			return nil, err
-		}
-	}
-	for _, d := range captured {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_dependency_keys(operation_id,pack_key,admitted_revision) VALUES($1,$2,$3)`, cohort.operation, d.key, d.revision); err != nil {
-			return nil, err
-		}
-	}
-	for _, root := range roots {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_repositories(operation_id,repository_id,admitted_revision,root_version) VALUES($1,$2,$3,$4)`, cohort.operation, root.id, root.revision, root.version); err != nil {
-			return nil, err
-		}
+	if err := guards.recordTx(ctx, tx, cohort.operation, "portable_retention", selected); err != nil {
+		return nil, err
 	}
 	ordinals := map[int]int64{}
 	for ordinal, index := range cohort.order {
@@ -249,11 +196,7 @@ func (r *incidentReferences) admitPortablePreparation(ctx context.Context, reque
 		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_members(operation_id,ordinal,pack_key,pack_version,envelope_id) SELECT $1,$2,pack_key,pack_version,current_envelope_id FROM reference_pack_candidates WHERE pack_key=$3 AND pack_version=$4`, cohort.operation, ordinal+1, input.identity.Key, input.identity.Version); err != nil {
 			return nil, err
 		}
-		object := input.object
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes,generation) VALUES($1,$2,$3,$4,1)`, object.ID, object.Digest, object.Reference.String(), object.Size); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_object_refs(owner_kind,owner_id,logical_path,object_id) VALUES('operation',$1,$2,$3)`, cohort.operation.String(), fmt.Sprintf("input/%d/container", ordinal+1), object.ID); err != nil {
+		if err := registerOperationObjectTx(ctx, tx, cohort.operation, fmt.Sprintf("input/%d/container", ordinal+1), input.object); err != nil {
 			return nil, err
 		}
 	}

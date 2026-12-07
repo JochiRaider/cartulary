@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/app/server"
@@ -22,7 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/contractadmission"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -36,8 +36,8 @@ func TestATTACKProductionPackRestoresPinnedHistory_Integration(t *testing.T) {
 	// never signs a substitute. The source verifies and activates at the pinned
 	// trusted instant (RP-REQ-282); the restored server keeps the wall clock,
 	// because restore must not reapply current-time expiry (RP-AC-043).
-	f := referencetest.ATTACKRelease(t)
-	trusted := referencetest.RetainedReleaseClock(t, f.ReleaseIssuedAt)
+	f := referencefixture.ATTACKRelease(t)
+	trusted := referencefixture.RetainedReleaseClock(t, f.ReleaseIssuedAt)
 	runtime := appsupport.StartRuntime(t)
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err := os.WriteFile(bootstrap, f.Bootstrap, 0600); err != nil {
@@ -76,7 +76,7 @@ func TestATTACKProductionPackRestoresPinnedHistory_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(storage.Close)
-		consumer, err := verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: h.Pool, Storage: storage}).Consumer(pagination.NewCodec([32]byte{1}))
+		consumer, err := referencetest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: h.Pool, Storage: storage}).Consumer(pagination.NewCodec([32]byte{1}))
 		if err != nil {
 			t.Fatal(err)
 		}

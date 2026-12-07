@@ -3,8 +3,9 @@ package operator
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,8 +14,8 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
+	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/contractadmission"
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
@@ -41,7 +42,7 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 			cfg := loaded.Deployment()
 			admissionfixture.Sentinels(t, cfg.Roots.TemporaryWork.Path, cfg.Roots.ReferencePackStorage.Path)
 			state, files := admissionfixture.State(t, db), admissionfixture.Files(t, roots.Base)
-			port, close, failure := openReferencePackLocalRuntime(t.Context(), loaded)
+			port, close, failure := openReferencePackLocalRuntime(t.Context(), loaded, io.Discard)
 			if close != nil {
 				close()
 			}
@@ -49,17 +50,13 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 				t.Fatalf("retained %s reached mutable runtime: %v", kind, failure)
 			}
 			var stdout, stderr bytes.Buffer
-			executor := referencePackExecutor{transport: operatorTransport{stdout: &stdout, stderr: &stderr}, newOperationID: uuid.New, now: time.Now, loadConfig: func(string) (configassembly.Loaded, error) { return loaded, nil }, open: openReferencePackLocalRuntime}
+			executor := referencePackExecutor{transport: operatorTransport{stdout: &stdout, stderr: &stderr}, newOperationID: uuid.New, now: time.Now, loadConfig: func(string) (configassembly.Loaded, error) { return loaded, nil }, open: referencePackRuntimeOpener(&stderr)}
 			if exit := executor.runCommand(t.Context(), []string{"reference-pack", "import", "retained.pack"}); exit != 3 {
 				t.Fatal("exit", exit)
 			}
-			var result referencePackOperatorResult
-			if err := json.Unmarshal(stdout.Bytes(), &result); err != nil || result.ErrorCode == nil || *result.ErrorCode != "reference_pack_operation_rejected" || result.ReasonCode == nil || *result.ReasonCode != "contract_incompatible" || result.JobID != nil || result.PackKey != nil || result.PackVersion != nil || result.ContainerSHA256 != nil || stderr.Len() != 0 || bytes.Count(stdout.Bytes(), []byte("\n")) != 1 {
-				t.Fatal("unsafe or misattributed rejection", stdout.String(), stderr.String(), err)
-			}
-			encoded, err := canonicaljson.Marshal(result)
-			if err != nil || !bytes.Equal(stdout.Bytes(), append(encoded, '\n')) {
-				t.Fatal("operator result is not canonical JSON plus LF")
+			result := requireReferencePackResult(t, stdout.Bytes())
+			if referencePackTestCode(result.ErrorCode) != "reference_pack_operation_rejected" || referencePackTestCode(result.ReasonCode) != "contract_incompatible" || result.JobID != nil || result.PackKey != nil || result.PackVersion != nil || result.ContainerSHA256 != nil || stderr.Len() != 0 {
+				t.Fatal("unsafe or misattributed rejection", stdout.String(), stderr.String())
 			}
 			if after := admissionfixture.State(t, db); after != state {
 				t.Fatal("rejection changed database, leases, Jobs or migration ledger")
@@ -69,7 +66,7 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 			}
 		})
 	}
-	for _, mode := range append([]string{"current", "unavailable portable", "cancelled", "query failure", "binding query failure", "reference table missing", "reporting table missing"}, admissionfixture.SchemaCases...) {
+	for _, mode := range append([]string{"current", "unavailable portable", "cancelled", "profile not claimed", "query failure", "binding query failure", "reference table missing", "reporting table missing"}, admissionfixture.SchemaCases...) {
 		t.Run(mode, func(t *testing.T) {
 			database := harness.PrepareIsolatedDatabaseT(t, "operator-admission-outcome")
 			db, err := pgtest.OpenPurposeDatabase(t.Context(), database.DSN, postgres.PurposeMigration)
@@ -101,7 +98,11 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 			}
 			roots := configtest.SetupTempRoots(t)
 			configtest.BindPostgresDSNToDatabaseRoot(t, roots.Paths["CARTULARY__ROOTS__DATABASE_STORAGE__PATH"], database.DSN, postgres.PurposeRuntime)
-			loaded := configtest.LoadFixture(t, []string{"config", "valid.toml"}, roots.Paths)
+			overlays := maps.Clone(roots.Paths)
+			if mode == "profile not claimed" {
+				overlays["CARTULARY__REFERENCE_PACK__CLAIMED"] = "false"
+			}
+			loaded := configtest.LoadFixture(t, []string{"config", "valid.toml"}, overlays)
 			cfg := loaded.Deployment()
 			admissionfixture.Sentinels(t, cfg.Roots.TemporaryWork.Path, cfg.Roots.ReferencePackStorage.Path)
 			state, files := admissionfixture.State(t, db), admissionfixture.Files(t, roots.Base)
@@ -110,7 +111,7 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 			if mode == "cancelled" {
 				cancel()
 			}
-			port, close, failure := openReferencePackLocalRuntime(ctx, loaded)
+			port, close, failure := openReferencePackLocalRuntime(ctx, loaded, io.Discard)
 			if close != nil {
 				close()
 			}
@@ -124,10 +125,24 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 				}
 				return
 			}
-			// Every failure here is reaching the database or reading retained
-			// state from it, which is one step of the closed reason registry.
-			if failure == nil || port != nil || contractadmission.IsIncompatible(failure.err) || failure.step != referencePackSchemaNotReady {
+			// A deployment that does not claim the profile is refused from its
+			// claims alone, before the database, the lease and storage: the
+			// sentinels that the sweep of the current mode collects stay. A
+			// cancelled command and a schema case stop at schema readiness.
+			// Every other mode fails a retained-state read after the schema
+			// was found ready, which is a step of its own (RP-REQ-182).
+			wantStep := referencePackRetainedStateUnavailable
+			switch {
+			case mode == "profile not claimed":
+				wantStep = referencePackAdmissionFailed
+			case mode == "cancelled" || slices.Contains(admissionfixture.SchemaCases, mode):
+				wantStep = referencePackSchemaNotReady
+			}
+			if failure == nil || port != nil || contractadmission.IsIncompatible(failure.err) || failure.step != wantStep {
 				t.Fatal("operational failure classification", failure)
+			}
+			if mode == "profile not claimed" && !errors.Is(failure.err, referenceassembly.ErrImportNotAdmitted) {
+				t.Fatal("unclaimed profile is not the typed refusal", failure.err)
 			}
 			err = failure.err
 			if slices.Contains(admissionfixture.SchemaCases, mode) {
@@ -144,23 +159,23 @@ func TestOperatorReferencePackRetainedAdmission_Integration(t *testing.T) {
 				}
 			}
 			var stdout, stderr bytes.Buffer
-			executor := referencePackExecutor{transport: operatorTransport{stdout: &stdout, stderr: &stderr}, newOperationID: uuid.New, now: time.Now, loadConfig: func(string) (configassembly.Loaded, error) { return loaded, nil }, open: openReferencePackLocalRuntime}
-			// Caller cancellation is its own outcome with exit 4. Every other
+			executor := referencePackExecutor{transport: operatorTransport{stdout: &stdout, stderr: &stderr}, newOperationID: uuid.New, now: time.Now, loadConfig: func(string) (configassembly.Loaded, error) { return loaded, nil }, open: referencePackRuntimeOpener(&stderr)}
+			// Caller cancellation is its own outcome with exit 4, and an
+			// unclaimed profile is a typed refusal with no reason. Every other
 			// failure is an internal error that names its step.
-			wantExit, wantCode, wantReason := 3, "internal_error", referencePackSchemaNotReady
-			if mode == "cancelled" {
+			wantExit, wantCode, wantReason := 3, "internal_error", wantStep
+			switch mode {
+			case "cancelled":
 				wantExit, wantCode, wantReason = 4, "operation_cancelled", "caller_cancelled"
+			case "profile not claimed":
+				wantCode, wantReason = "extension_profile_not_claimed", "<null>"
 			}
 			if exit := executor.runCommand(ctx, []string{"reference-pack", "import", "retained.pack"}); exit != wantExit {
 				t.Fatal("operational failure exit", exit)
 			}
-			var result referencePackOperatorResult
-			if err := json.Unmarshal(stdout.Bytes(), &result); err != nil || result.Result != "failed" || result.ErrorCode == nil || *result.ErrorCode != wantCode || result.ReasonCode == nil || *result.ReasonCode != wantReason || result.JobID != nil || result.PackKey != nil || result.PackVersion != nil || result.ContainerSHA256 != nil || stderr.Len() != 0 {
-				t.Fatal("unsafe or misclassified operational result", stdout.String(), stderr.String(), err)
-			}
-			encoded, encodeErr := canonicaljson.Marshal(result)
-			if encodeErr != nil || !bytes.Equal(stdout.Bytes(), append(encoded, '\n')) {
-				t.Fatal("operational result is not one canonical JSON object plus LF")
+			result := requireReferencePackResult(t, stdout.Bytes())
+			if result.Result != "failed" || referencePackTestCode(result.ErrorCode) != wantCode || referencePackTestCode(result.ReasonCode) != wantReason || result.JobID != nil || result.PackKey != nil || result.PackVersion != nil || result.ContainerSHA256 != nil || stderr.Len() != 0 {
+				t.Fatal("unsafe or misclassified operational result", stdout.String(), stderr.String())
 			}
 			if admissionfixture.State(t, db) != state || admissionfixture.Files(t, roots.Base) != files {
 				t.Fatal("operational rejection mutated state")

@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
@@ -25,7 +25,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -35,11 +35,11 @@ import (
 )
 
 type bindingFixture struct {
-	referencetest.PortablePackFixture
+	referencefixture.PortablePackFixture
 	ManifestSHA256, SetSHA256 string
 }
 
-func runSnapshotReferenceBinding(t *testing.T, expected referencetest.OwnerFixtureExpectation, previous, fixture bindingFixture) {
+func runSnapshotReferenceBinding(t *testing.T, expected referencefixture.OwnerFixtureExpectation, previous, fixture bindingFixture) {
 	runtime := appsupport.StartRuntime(t)
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err := os.WriteFile(bootstrap, fixture.Bootstrap, 0600); err != nil {
@@ -258,5 +258,5 @@ func reportingReadinessReferences(t *testing.T, harness *appsupport.ServerHarnes
 		t.Fatal(err)
 	}
 	t.Cleanup(storage.Close)
-	return verificationtest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: harness.Pool, Storage: storage}).Retention()
+	return referencetest.NewRuntime(t, reference_data.RuntimeOptions{Postgres: harness.Pool, Storage: storage}).Retention()
 }

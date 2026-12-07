@@ -20,14 +20,14 @@ func TestIncidentBundleReferenceCatalogValidation_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := EncodeIncidentBundleReferences(refs.Sets, refs.Versions)
+	encoded, err := encodeIncidentBundleReferences(refs.Sets, refs.Versions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := ValidateIncidentBundleReferences(encoded); err != nil {
 		t.Fatal(err)
 	}
-	empty, err := EncodeIncidentBundleReferences(nil, nil)
+	empty, err := encodeIncidentBundleReferences(nil, nil)
 	if err != nil || string(empty) != "{\"schema_id\":\"reference_pack_refs.v3\",\"sets\":[],\"versions\":[]}\n" {
 		t.Fatalf("empty catalog = %s, %v", empty, err)
 	}

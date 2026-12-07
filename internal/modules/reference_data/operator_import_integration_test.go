@@ -87,86 +87,110 @@ func TestLocalOperatorImportUsesDeploymentWorker_Integration(t *testing.T) {
 				t.Fatal("renewal rejection changed retained content or import activated")
 			}
 			if !tc.bad {
-				requireReferencePackProof(t, harness.DB, result.JobID, reference_data.ImportJobKind, reference_data.ImportOperation)
+				requireReferencePackProof(t, harness.DB, result.JobID, reference_data.ImportJobKind, reference_data.FrozenImportProofOperation)
 			}
 		})
 	}
-	// The command stops observing when its caller cancels it. It reports the
-	// Job it admitted and leaves that Job to the deployment's worker: the Job
-	// is neither cancelled nor replayed, and it completes afterwards.
-	t.Run("caller cancellation keeps the admitted Job", func(t *testing.T) {
-		container := referencePackBundle(t, bundleOptions{PackKey: "type_registry.host", PackVersion: "2"})
-		if err := os.WriteFile(filepath.Join(incoming, "held.zip"), container, 0600); err != nil {
-			t.Fatal(err)
-		}
-		workerStarted, releaseWorker := make(chan struct{}), make(chan struct{})
-		released := false
-		defer func() {
-			if !released {
-				close(releaseWorker)
+	// The command stops observing when its caller cancels it or when its
+	// deadline passes. It then reports the Job it admitted and leaves that Job
+	// to the deployment's worker: the Job is neither cancelled nor replayed,
+	// and it completes afterwards. The worker is held at its verification hook,
+	// so the Job is running when the command stops.
+	for _, tc := range []struct {
+		name    string
+		file    string
+		version string
+		args    []string
+		bound   time.Duration
+		code    string
+		reason  string
+		// jobs is the number of operator import Jobs once this case ends: one
+		// for each invocation of this test so far, and none from a replay.
+		jobs int
+	}{
+		{"caller cancellation keeps the admitted Job", "held.zip", "2", []string{"reference-pack", "import", "held.zip", "--timeout-seconds", "600"}, 0, "operation_cancelled", "caller_cancelled", 3},
+		{"command deadline keeps the admitted Job", "deadline.zip", "3", []string{"reference-pack", "import", "--timeout-seconds=10", "deadline.zip"}, 10 * time.Second, "operation_timed_out", "timeout_elapsed", 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			container := referencePackBundle(t, bundleOptions{PackKey: "type_registry.host", PackVersion: tc.version})
+			if err := os.WriteFile(filepath.Join(incoming, tc.file), container, 0600); err != nil {
+				t.Fatal(err)
 			}
-		}()
-		barrier.BlockNext(workerStarted, releaseWorker)
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		var stdout, stderr bytes.Buffer
-		exited := make(chan int, 1)
-		go func() {
-			exited <- operator.RunOperatorCLIContext(ctx, []string{"reference-pack", "import", "held.zip", "--timeout-seconds", "600"}, &stdout, &stderr)
-		}()
-		select {
-		case <-workerStarted:
-		case exit := <-exited:
-			t.Fatalf("command ended before its Job ran: exit=%d stdout=%s stderr=%s", exit, stdout.String(), stderr.String())
-		case <-time.After(30 * time.Second):
-			t.Fatal("worker did not start the operator Job")
-		}
-		cancel()
-		var exit int
-		select {
-		case exit = <-exited:
-		case <-time.After(30 * time.Second):
-			t.Fatal("cancelled command kept observing")
-		}
-		if exit != 4 || stderr.Len() != 0 || bytes.Count(stdout.Bytes(), []byte("\n")) != 1 {
-			t.Fatalf("operator exit=%d stdout=%s stderr=%s", exit, stdout.String(), stderr.String())
-		}
-		var result struct {
-			OperationID string  `json:"operation_id"`
-			JobID       *string `json:"job_id"`
-			Result      string  `json:"result"`
-			SHA         *string `json:"container_sha256"`
-			Key         *string `json:"pack_key"`
-			Version     *string `json:"pack_version"`
-			Code        *string `json:"error_code"`
-			Reason      *string `json:"reason_code"`
-		}
-		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
-			t.Fatal(err)
-		}
-		if result.Result != "failed" || result.Code == nil || *result.Code != "operation_cancelled" || result.Reason == nil || *result.Reason != "caller_cancelled" {
-			t.Fatal("wrong cancellation result", stdout.String())
-		}
-		if result.JobID == nil || result.SHA == nil || *result.SHA != integrationDigest(container) || result.Key == nil || *result.Key != "type_registry.host" || result.Version == nil || *result.Version != "2" {
-			t.Fatal("known attribution dropped", stdout.String())
-		}
-		if queryCount(t, harness.DB, `SELECT count(*) FROM jobs WHERE job_id=$1 AND status='running'`, *result.JobID) != 1 {
-			t.Fatal("command cancellation reached the admitted Job")
-		}
-		close(releaseWorker)
-		released = true
-		deadline := time.Now().Add(30 * time.Second)
-		for queryCount(t, harness.DB, `SELECT count(*) FROM jobs WHERE job_id=$1 AND status='succeeded'`, *result.JobID) != 1 {
-			if time.Now().After(deadline) {
-				t.Fatal("admitted Job did not complete under the deployment worker")
+			workerStarted, releaseWorker := make(chan struct{}), make(chan struct{})
+			released := false
+			defer func() {
+				if !released {
+					close(releaseWorker)
+				}
+			}()
+			barrier.BlockNext(workerStarted, releaseWorker)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var stdout, stderr bytes.Buffer
+			exited := make(chan int, 1)
+			started := time.Now()
+			go func() {
+				exited <- operator.RunOperatorCLIContext(ctx, tc.args, &stdout, &stderr)
+			}()
+			select {
+			case <-workerStarted:
+			case exit := <-exited:
+				t.Fatalf("command ended before its Job ran: exit=%d stdout=%s stderr=%s", exit, stdout.String(), stderr.String())
+			case <-time.After(30 * time.Second):
+				t.Fatal("worker did not start the operator Job")
 			}
-			time.Sleep(50 * time.Millisecond)
-		}
-		if queryCount(t, harness.DB, `SELECT count(*) FROM reference_pack_operations o JOIN jobs j ON j.job_id=o.job_id WHERE o.operation_id=$1 AND o.actor_kind='local_operator' AND o.terminal_at IS NOT NULL`, result.OperationID) != 1 || queryCount(t, harness.DB, `SELECT count(*) FROM jobs WHERE submitted_by_user_id IS NULL AND job_kind=$1`, reference_data.ImportJobKind) != 3 {
-			t.Fatal("operator Job replayed or lost")
-		}
-		if queryCount(t, harness.DB, `SELECT count(*) FROM reference_pack_candidates WHERE pack_key='type_registry.host' AND pack_version='2' AND health='verified_available'`) != 1 {
-			t.Fatal("held import did not verify")
-		}
-	})
+			if tc.bound == 0 {
+				cancel()
+			}
+			var exit int
+			select {
+			case exit = <-exited:
+			case <-time.After(30 * time.Second):
+				t.Fatal("stopped command kept observing")
+			}
+			if tc.bound != 0 && time.Since(started) < tc.bound {
+				t.Fatal("command ended before its deadline", time.Since(started))
+			}
+			if exit != 4 || stderr.Len() != 0 || bytes.Count(stdout.Bytes(), []byte("\n")) != 1 {
+				t.Fatalf("operator exit=%d stdout=%s stderr=%s", exit, stdout.String(), stderr.String())
+			}
+			var result struct {
+				OperationID string  `json:"operation_id"`
+				JobID       *string `json:"job_id"`
+				Result      string  `json:"result"`
+				SHA         *string `json:"container_sha256"`
+				Key         *string `json:"pack_key"`
+				Version     *string `json:"pack_version"`
+				Code        *string `json:"error_code"`
+				Reason      *string `json:"reason_code"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.Result != "failed" || result.Code == nil || *result.Code != tc.code || result.Reason == nil || *result.Reason != tc.reason {
+				t.Fatal("wrong stop result", stdout.String())
+			}
+			if result.JobID == nil || result.SHA == nil || *result.SHA != integrationDigest(container) || result.Key == nil || *result.Key != "type_registry.host" || result.Version == nil || *result.Version != tc.version {
+				t.Fatal("known attribution dropped", stdout.String())
+			}
+			if queryCount(t, harness.DB, `SELECT count(*) FROM jobs WHERE job_id=$1 AND status='running'`, *result.JobID) != 1 {
+				t.Fatal("the stopped command reached the admitted Job")
+			}
+			close(releaseWorker)
+			released = true
+			deadline := time.Now().Add(30 * time.Second)
+			for queryCount(t, harness.DB, `SELECT count(*) FROM jobs WHERE job_id=$1 AND status='succeeded'`, *result.JobID) != 1 {
+				if time.Now().After(deadline) {
+					t.Fatal("admitted Job did not complete under the deployment worker")
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			if queryCount(t, harness.DB, `SELECT count(*) FROM reference_pack_operations o JOIN jobs j ON j.job_id=o.job_id WHERE o.operation_id=$1 AND o.actor_kind='local_operator' AND o.terminal_at IS NOT NULL`, result.OperationID) != 1 || queryCount(t, harness.DB, `SELECT count(*) FROM jobs WHERE submitted_by_user_id IS NULL AND job_kind=$1`, reference_data.ImportJobKind) != tc.jobs {
+				t.Fatal("operator Job replayed or lost")
+			}
+			if queryCount(t, harness.DB, `SELECT count(*) FROM reference_pack_candidates WHERE pack_key='type_registry.host' AND pack_version=$1 AND health='verified_available'`, tc.version) != 1 {
+				t.Fatal("held import did not verify")
+			}
+		})
+	}
 }

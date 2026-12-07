@@ -16671,63 +16671,6 @@
       "approval": null
     },
     {
-      "object_id": "constraint.public.reference-pack-index-generations.rp-index-generations-ck3",
-      "object_kind": "constraint",
-      "qualified_name": "public.reference_pack_index_generations.rp_index_generations_ck3",
-      "management_class": "cartulary_authored",
-      "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
-      "dependency_object_ids": [
-        "table.public.reference-pack-index-generations"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "reference_pack",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.reference-pack-index-generations.rp-index-generations-ck4",
-      "object_kind": "constraint",
-      "qualified_name": "public.reference_pack_index_generations.rp_index_generations_ck4",
-      "management_class": "cartulary_authored",
-      "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
-      "dependency_object_ids": [
-        "table.public.reference-pack-index-generations"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "reference_pack",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.reference-pack-index-generations.rp-index-generations-ck5",
-      "object_kind": "constraint",
-      "qualified_name": "public.reference_pack_index_generations.rp_index_generations_ck5",
-      "management_class": "cartulary_authored",
-      "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
-      "dependency_object_ids": [
-        "table.public.reference-pack-index-generations"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "reference_pack",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "constraint.public.reference-pack-index-generations.rp-index-generations-operation-id-fk",
       "object_kind": "constraint",
       "qualified_name": "public.reference_pack_index_generations.rp_index_generations_operation_id_fk",
@@ -17080,8 +17023,8 @@
       "qualified_name": "public.reference_pack_object_refs.rp_object_refs_ck1",
       "management_class": "cartulary_authored",
       "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
+      "migration_version": 33,
+      "migration_file": "00033_reference_pack_schema_residue.sql",
       "dependency_object_ids": [
         "table.public.reference-pack-object-refs"
       ],
@@ -17155,25 +17098,6 @@
       "object_id": "constraint.public.reference-pack-objects.rp-objects-ck2",
       "object_kind": "constraint",
       "qualified_name": "public.reference_pack_objects.rp_objects_ck2",
-      "management_class": "cartulary_authored",
-      "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
-      "dependency_object_ids": [
-        "table.public.reference-pack-objects"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "reference_pack",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.reference-pack-objects.rp-objects-ck3",
-      "object_kind": "constraint",
-      "qualified_name": "public.reference_pack_objects.rp_objects_ck3",
       "management_class": "cartulary_authored",
       "source_owner": "reference_data",
       "migration_version": 26,
@@ -18714,26 +18638,6 @@
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.reference-pack-sets.rp-sets-first-operation-id-fk",
-      "object_kind": "constraint",
-      "qualified_name": "public.reference_pack_sets.rp_sets_first_operation_id_fk",
-      "management_class": "cartulary_authored",
-      "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
-      "dependency_object_ids": [
-        "table.public.reference-pack-operations",
-        "table.public.reference-pack-sets"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "reference_pack",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "covered",
       "approval": null
     },
     {
@@ -32972,6 +32876,25 @@
       "approval": null
     },
     {
+      "object_id": "index.public.rp-envelopes-container-idx",
+      "object_kind": "index",
+      "qualified_name": "public.rp_envelopes_container_idx",
+      "management_class": "cartulary_authored",
+      "source_owner": "reference_data",
+      "migration_version": 33,
+      "migration_file": "00033_reference_pack_schema_residue.sql",
+      "dependency_object_ids": [
+        "table.public.reference-pack-envelopes"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "reference_pack",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
       "object_id": "index.public.rp-envelopes-pk1",
       "object_kind": "index",
       "qualified_name": "public.rp_envelopes_pk1",
@@ -33543,6 +33466,25 @@
       "approval": null
     },
     {
+      "object_id": "index.public.rp-operations-open-idx",
+      "object_kind": "index",
+      "qualified_name": "public.rp_operations_open_idx",
+      "management_class": "cartulary_authored",
+      "source_owner": "reference_data",
+      "migration_version": 33,
+      "migration_file": "00033_reference_pack_schema_residue.sql",
+      "dependency_object_ids": [
+        "table.public.reference-pack-operations"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "reference_pack",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
       "object_id": "index.public.rp-operations-pk1",
       "object_kind": "index",
       "qualified_name": "public.rp_operations_pk1",
@@ -33965,25 +33907,6 @@
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [
         "table.public.reference-pack-set-members"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "reference_pack",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.rp-sets-operation-idx",
-      "object_kind": "index",
-      "qualified_name": "public.rp_sets_operation_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "reference_data",
-      "migration_version": 26,
-      "migration_file": "00026_reference_data.sql",
-      "dependency_object_ids": [
-        "table.public.reference-pack-sets"
       ],
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
@@ -37767,7 +37690,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -37784,7 +37707,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -37801,7 +37724,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -37869,7 +37792,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_immutable",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -37886,7 +37809,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -37903,7 +37826,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_append_only",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -37920,7 +37843,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -37954,7 +37877,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -38039,7 +37962,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -38056,7 +37979,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_append_only",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -38124,7 +38047,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -38158,7 +38081,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",
@@ -38226,7 +38149,7 @@
       "migration_version": 26,
       "migration_file": "00026_reference_data.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_append_only",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "reference_pack",
       "recovery_classification": "authoritative_required",

@@ -1,13 +1,9 @@
 package packformat
 
 import (
-	"bytes"
-	"errors"
-	"regexp"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractreferencepacks"
-	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
@@ -35,12 +31,9 @@ func compileProjection(name string) *shape {
 	return &shape{formatschema.Compile(projectionResources(), fixedShapeLimits, name)}
 }
 
-var projectionReferencePattern = regexp.MustCompile(`^(?:profiles/)?[a-z0-9_.-]+\.schema\.json$`)
-var errShapeLimit = errors.New("reference pack schema resource limit reached")
-
 func (s *shape) matches(value any) bool { return s.compiled.Matches(value) }
 func (s *shape) walk(value any, path string, emit FindingSink) error {
-	return formatError(s.compiled.Walk(value, path, emit))
+	return s.compiled.Walk(value, path, emit)
 }
 func (s *shape) property(name string) *shape {
 	child := s.compiled.Property(name)
@@ -48,9 +41,4 @@ func (s *shape) property(name string) *shape {
 		return nil
 	}
 	return &shape{child}
-}
-func equalJSON(a, b any) bool {
-	left, e1 := canonicaljson.Marshal(a)
-	right, e2 := canonicaljson.Marshal(b)
-	return e1 == nil && e2 == nil && bytes.Equal(left, right)
 }

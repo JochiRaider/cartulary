@@ -56,6 +56,8 @@ const profileByVersion = new Map([
   [25, "incident_portability"],
   [26, "reference_pack"],
   [32, "reference_pack"],
+  [33, "reference_pack"],
+  [34, "reference_pack"],
 ]);
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
@@ -356,6 +358,7 @@ function toManifestEntry(object) {
     "import_committed_source_blobs",
     "import_committed_source_chunks",
     "import_committed_sources",
+    "reference_pack_indexes",
   ]);
   const runtimeAppendOnlyTables = new Set([
     "import_committed_source_records",
@@ -364,10 +367,12 @@ function toManifestEntry(object) {
     "reference_pack_attempt_members",
     "reference_pack_envelopes",
     "reference_pack_events",
+    "reference_pack_lookup_keys",
     "reference_pack_operation_dependency_keys",
     "reference_pack_operation_keys",
     "reference_pack_operation_members",
     "reference_pack_operation_repositories",
+    "reference_pack_pins",
     "reference_pack_portable_catalogs",
     "reference_pack_portable_preparations",
     "reference_pack_portable_selections",
@@ -375,11 +380,23 @@ function toManifestEntry(object) {
     "reference_pack_roots",
     "reference_pack_set_members",
     "reference_pack_sets",
+    "reference_pack_version_pins",
     "reference_pack_versions",
     "reporting_imported_artifact_files",
     "reporting_imported_artifact_chunks",
     "reporting_preview_reveal_maps",
     "reporting_release_reveal_maps",
+  ]);
+  const runtimeReadInsertUpdateTables = new Set([
+    "reference_pack_attempts",
+    "reference_pack_candidates",
+    "reference_pack_current_set",
+    "reference_pack_key_state",
+    "reference_pack_metadata_versions",
+    "reference_pack_objects",
+    "reference_pack_operations",
+    "reference_pack_registry_usage",
+    "reference_pack_repositories",
   ]);
   const derivedReadOnlyTables = new Set([
     "entity_active_identifier_claims",
@@ -437,6 +454,8 @@ function toManifestEntry(object) {
           ? "table_immutable"
           : runtimeAppendOnlyTables.has(bareName)
           ? "table_append_only"
+          : runtimeReadInsertUpdateTables.has(bareName)
+          ? "table_read_insert_update"
           : derivedReadOnlyTables.has(bareName) || bareName === "recovery_target_state"
             ? "table_read_only"
           : "table_read_write",

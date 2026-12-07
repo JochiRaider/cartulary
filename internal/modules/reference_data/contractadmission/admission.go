@@ -5,6 +5,7 @@ package contractadmission
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -33,8 +34,9 @@ type check struct {
 	kind  string
 }
 
+var manifestQuery = sqlshape.Literal("SELECT v.pack_key,v.pack_version,v.manifest_bytes,c.distribution_kind FROM public.reference_pack_versions v JOIN public.reference_pack_candidates c USING(pack_key,pack_version)")
+
 var checks = []check{
-	{sqlshape.Literal("SELECT v.manifest_bytes,c.distribution_kind FROM public.reference_pack_versions v JOIN public.reference_pack_candidates c USING(pack_key,pack_version)"), "manifest"},
 	{sqlshape.Literal("SELECT canonical_references FROM public.reference_pack_portable_catalogs"), "references"},
 	{sqlshape.Literal("SELECT canonical_references FROM public.reference_pack_portable_preparations"), "references"},
 	{sqlshape.Literal("SELECT canonical_prepared FROM public.reference_pack_attempt_members WHERE canonical_prepared IS NOT NULL"), "prepared"},
@@ -45,7 +47,7 @@ func validate(kind string, b []byte) error {
 	var err error
 	switch kind {
 	case "manifest:packaged_builtin", "manifest:operator_imported":
-		_, err = packformat.DecodeManifest(b, kind == "manifest:operator_imported")
+		_, err = bindManifest(b, packformat.DistributionKind(strings.TrimPrefix(kind, "manifest:")))
 	case "references":
 		_, err = packformat.DecodeRetainedPortableReferences(b)
 	case "prepared":
@@ -65,6 +67,10 @@ func Validate(ctx context.Context, db Reader) error {
 	if db == nil {
 		return errors.New("reference pack admission database unavailable")
 	}
+	manifests, err := admitManifests(ctx, db)
+	if err != nil {
+		return err
+	}
 	for _, c := range checks {
 		rows, err := db.Query(ctx, sqlshape.Text(c.query))
 		if err != nil {
@@ -72,16 +78,8 @@ func Validate(ctx context.Context, db Reader) error {
 		}
 		for rows.Next() {
 			var b []byte
-			kind := c.kind
-			if kind == "manifest" {
-				var distribution string
-				err = rows.Scan(&b, &distribution)
-				kind += ":" + distribution
-			} else {
-				err = rows.Scan(&b)
-			}
-			if err == nil {
-				err = validate(kind, b)
+			if err = rows.Scan(&b); err == nil {
+				err = validate(c.kind, b)
 			}
 			if err != nil {
 				rows.Close()
@@ -95,6 +93,49 @@ func Validate(ctx context.Context, db Reader) error {
 		}
 	}
 	// Every retained set is decoded and bound to its identity once, together
-	// with its provenance.
-	return validateLocalSets(ctx, db)
+	// with its provenance. Its members are bound to the manifests admitted
+	// above, so no manifest is decoded twice.
+	return validateLocalSets(ctx, db, manifests)
+}
+
+// admitManifests admits every retained manifest once and returns the binding
+// of each by version. A manifest that is admitted but states no usable
+// binding fails only when a set holds its version, as a per-member lookup
+// would.
+func admitManifests(ctx context.Context, db Reader) (manifestSource, error) {
+	type versionKey struct{ key, version string }
+	type bound struct {
+		binding packformat.ManifestBinding
+		usable  bool
+	}
+	retained := map[versionKey]bound{}
+	rows, err := db.Query(ctx, sqlshape.Text(manifestQuery))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id versionKey
+		var raw []byte
+		var distribution packformat.DistributionKind
+		if err := rows.Scan(&id.key, &id.version, &raw, &distribution); err != nil {
+			return nil, err
+		}
+		m, err := bindManifest(raw, distribution)
+		if err != nil {
+			return nil, err
+		}
+		binding, err := packformat.BindManifest(m, raw)
+		retained[id] = bound{binding, err == nil}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return func(_ context.Context, key, version string) (packformat.ManifestBinding, bool, error) {
+		manifest, found := retained[versionKey{key, version}]
+		if found && !manifest.usable {
+			return packformat.ManifestBinding{}, true, incompatible{}
+		}
+		return manifest.binding, found, nil
+	}, nil
 }

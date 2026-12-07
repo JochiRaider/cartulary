@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 func testCompleteCompressionRatio(t *testing.T, manifest Manifest, original contentMemory) {
@@ -82,7 +83,7 @@ func testCompleteCompressionRatio(t *testing.T, manifest Manifest, original cont
 		if int64(len(archive)) != denominator {
 			t.Fatal("denominator mismatch")
 		}
-		inventory, err := Extract(context.Background(), bytes.NewReader(archive), int64(len(archive)), DefaultArchiveLimits(), &countingDestination{})
+		inventory, err := Extract(context.Background(), bytes.NewReader(archive), int64(len(archive)), envelope.DefaultArchiveLimits(), &countingDestination{})
 		if over {
 			var failure *Failure
 			if !errors.As(err, &failure) || failure.Code != "archive_compression_ratio_exceeded" {

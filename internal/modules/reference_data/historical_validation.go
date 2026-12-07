@@ -121,14 +121,7 @@ func validateHistoricalState(ctx context.Context, db dbport.DB, storage Artifact
 	if missing {
 		return errHistoricalIntegrity
 	}
-	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reference_pack_current_set s
- JOIN reference_pack_set_members m USING(pack_set_id) JOIN reference_pack_candidates c USING(pack_key,pack_version)
- WHERE c.health<>'verified_available' OR c.administratively_disabled OR c.removed)`).Scan(&missing); err != nil {
-		return err
-	}
-	if missing {
-		return errHistoricalIntegrity
-	}
+	// Readiness holds the current set to its live eligibility rule.
 	if err := CheckReadyState(ctx, db); err != nil {
 		return err
 	}
@@ -293,7 +286,7 @@ func validateHistoricalEnvelope(ctx context.Context, db dbport.DB, storage Artif
 	if err != nil {
 		return errHistoricalIntegrity
 	}
-	if id != "rpenv_"+packformat.Digest(data) {
+	if id != envelopeID(data) {
 		return errHistoricalIntegrity
 	}
 	var repository *string

@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"io"
 	"os"
 	"path/filepath"
@@ -86,6 +86,26 @@ func testWorkspaceRecovery(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+	// A published name is the content digest and a canonical UUID. Collection
+	// enumerates the names publication produces and refuses every other name.
+	token, named := strings.CutPrefix(retained.String(), "reference-packs/objects/"+digest+"-")
+	if id, err := uuid.Parse(token); !named || err != nil || id == uuid.Nil || id.String() != token {
+		t.Fatalf("published name %q is not a digest and a canonical UUID", retained.String())
+	}
+	for _, foreign := range []string{digest, digest + "_" + token, digest + "-" + strings.ToUpper(token), digest + "-" + uuid.Nil.String(), strings.Repeat("g", 64) + "-" + token, digest + "-" + token + "0"} {
+		path := filepath.Join(published, "reference-packs", "objects", foreign)
+		if err := os.WriteFile(path, []byte("foreign"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := second.WithPublishedCollection(ctx, func(objects reference_data.PublishedObjects) error {
+			return objects.Visit(ctx, func(reference_data.StorageRef) error { return nil })
+		}); err == nil {
+			t.Fatalf("collection enumerated the foreign name %q", foreign)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	for range 2 {
@@ -354,13 +374,13 @@ func TestReferencePackRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing.
 	}
 	t.Run("recovery preserves confined object identity", func(t *testing.T) {
 		ctx := context.Background()
-		source, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+		source, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer source.Close()
 		targetRoot := filepath.Join(t.TempDir(), "restored")
-		target, err := referenceassembly.NewRecoveryStorage(filepath.Join(t.TempDir(), "scratch"), targetRoot, verificationtest.DefaultLimits(), verificationtest.Lifetime(t))
+		target, err := referenceassembly.NewRecoveryStorage(filepath.Join(t.TempDir(), "scratch"), targetRoot, referencetest.DefaultLimits(), referencetest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -388,7 +408,8 @@ func TestReferencePackRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing.
 		if target.RestoreMember(ctx, published.String(), bundleSHA, info.PlaintextBytes, strings.NewReader("published pack")) == nil {
 			t.Fatal("restored object overwritten")
 		}
-		for _, bad := range []string{"../escape", "objects/" + bundleSHA, published.String() + "/child"} {
+		// Restore accepts only a name that publication produces, as collection does.
+		for _, bad := range []string{"../escape", "objects/" + bundleSHA, published.String() + "/child", "reference-packs/objects/" + bundleSHA + "-" + uuid.Nil.String()} {
 			if target.RestoreMember(ctx, bad, bundleSHA, info.PlaintextBytes, strings.NewReader("published pack")) == nil {
 				t.Fatal("invalid recovery reference accepted")
 			}
@@ -531,7 +552,7 @@ func testWorkspaceCloseCancellation(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer root.Close()
-			lease, err := root.LockDirectory(ctx, rootedfs.MustParseReference("reference-packs/verification"))
+			lease, err := root.LockDirectory(ctx, referenceassembly.WorkspaceNamespace)
 			if err != nil {
 				t.Fatal(err)
 			}

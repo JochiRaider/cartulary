@@ -40,7 +40,7 @@
       "postgres_isolation": "exclusive"
     },
     {
-      "row_id": "module.reference_data.browser.deployment_admin_browser_sessions_expose_referen_8c10ae0a9c",
+      "row_id": "module.reference_data.browser.reference_pack_job_progress_and_cancel_controls_ebe48859a6",
       "owner_id": "module.reference_data",
       "family_id": "module.reference_data.browser",
       "collaborator_ids": [
@@ -986,6 +986,34 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.reference_data.integration.local_operator_import_uses_the_deployment_worker_498d01fb14",
+      "owner_id": "module.reference_data",
+      "family_id": "module.reference_data.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reference_data.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reference_data",
+        "tests": [
+          "TestLocalOperatorImportUsesDeploymentWorker_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "postgres_heavy",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reference_data.integration.malformed_reference_pack_keys_are_request_or_not_7af1b12f62",
       "owner_id": "module.reference_data",
       "family_id": "module.reference_data.integration",
@@ -1239,12 +1267,10 @@
       "selector": {
         "package": "./internal/modules/reference_data",
         "tests": [
-          "TestImportListReadReplayAndJobSummary_Integration",
-          "TestLocalOperatorImportUsesDeploymentWorker_Integration"
+          "TestImportListReadReplayAndJobSummary_Integration"
         ]
       },
       "evidence_class": "integration",
-      "estimated_work_ms": 14000,
       "runtime_profile_id": "default",
       "resource_profile_id": "postgres_heavy",
       "claim_posture": "implementation",
@@ -2066,6 +2092,31 @@
           "TestOfflineTUFRequiresBothRootThresholdsAndRejectsExtraSignatures_Unit",
           "TestOfflineTUFRootNestedAdmissionPrecedesCanonicalAndRotation_Unit",
           "TestPreparedBoundAndSchemaReferenceConfinement_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reference_data.unit.collection_sweep_stages_and_maintenance_loop_5a888e3f81",
+      "owner_id": "module.reference_data",
+      "family_id": "module.reference_data.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reference_data.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reference_data",
+        "tests": [
+          "TestObjectCollectorLifecycle_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -2969,7 +3020,6 @@
       "selector": {
         "package": "./internal/modules/reference_data",
         "tests": [
-          "TestObjectCollectorLifecycle_Unit",
           "TestRetainedProvenanceClosedAndBoundToExactSet_Unit",
           "TestSuccessfulEnvelopeClosedPersistence_Unit",
           "TestVerificationLifetimeCleanup_Unit",

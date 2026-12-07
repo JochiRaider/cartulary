@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 
 	"github.com/google/uuid"
@@ -33,7 +33,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -46,7 +46,7 @@ import (
 )
 
 type recoveryPackFixture struct {
-	referencetest.PortablePackFixture
+	referencefixture.PortablePackFixture
 	ManifestSHA256, PayloadSHA256, SetSHA256 string
 }
 
@@ -186,7 +186,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	if err != nil {
 		t.Fatal(err)
 	}
-	sourcePacks, err := referenceassembly.NewRecoveryStorage(harness.Server.Config.Roots.TemporaryWork.Path, harness.Server.Config.Roots.ReferencePackStorage.Path, referencetest.DefaultLimits(), verificationtest.Lifetime(t))
+	sourcePacks, err := referenceassembly.NewRecoveryStorage(harness.Server.Config.Roots.TemporaryWork.Path, harness.Server.Config.Roots.ReferencePackStorage.Path, referencefixture.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	}
 
 	targetPublishedRoot := t.TempDir()
-	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), targetPublishedRoot, referencetest.DefaultLimits(), verificationtest.Lifetime(t))
+	targetPacks, err := referenceassembly.NewRecoveryStorage(t.TempDir(), targetPublishedRoot, referencefixture.DefaultLimits(), referencetest.Lifetime(t))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -474,7 +474,7 @@ func TestOfflineTUFCompleteSchemaDiagnostics_Unit(t *testing.T) {
 	})
 	change("metadata/targets.json", func(m map[string]any) { m["signed"].(map[string]any)["delegations"] = nil })
 	_, err = verifyTrustWithDiagnostics(context.Background(), files, v.Inventory, "test.repo", v.VerificationTime, trust, newDiagnosticTestScratch())
-	var failure *Failure
+	var failure *rangeFailure
 	if !errors.As(err, &failure) || failure.Code != "tuf_metadata_invalid" || failure.Summary == nil {
 		t.Fatal("signature error masked schema enumeration", err)
 	}
@@ -577,7 +577,7 @@ func TestOfflineTUFRegistryProgramDiagnostics_Unit(t *testing.T) {
 			at := vector.VerificationTime
 			tc.mutate(files, inventory, &trust, &at)
 			_, err = verifyTrustWithDiagnostics(context.Background(), files, inventory, "test.repo", at, trust, nil)
-			var failure *Failure
+			var failure *rangeFailure
 			if !errors.As(err, &failure) || failure.CheckID != tc.check || failure.Summary == nil || failure.Summary.Total != tc.count {
 				t.Fatalf("check=%s count=%d: %#v / %v", tc.check, tc.count, failure, err)
 			}
@@ -606,7 +606,8 @@ func TestOfflineTUFRegistryProgramDiagnostics_Unit(t *testing.T) {
 				t.Fatal("map traversal changed complete summary")
 			}
 			_, err = VerifyTrust(files, inventory, "test.repo", at, trust)
-			if !errors.As(err, &failure) || failure.CheckID != tc.check {
+			var reader *Failure
+			if !errors.As(err, &reader) || reader.CheckID != tc.check {
 				t.Fatalf("reader drift: %v", err)
 			}
 		})

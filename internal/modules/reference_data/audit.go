@@ -15,6 +15,23 @@ import (
 // Audit is published in the same owner transaction as its semantic effect.
 // Only registered tokens and opaque identities enter either audit representation;
 // user reasons, source identifiers, payloads and storage locations are excluded.
+// appendRejectionAuditTx records the member rejections that the audit trail
+// names: a trust root that is untrusted or rotated invalidly, and a
+// release-sequence conflict. Every other rejection code is recorded by its
+// attestation alone.
+func appendRejectionAuditTx(ctx context.Context, tx pgx.Tx, operation uuid.UUID, at time.Time, key, version, code string) error {
+	kind := ""
+	switch code {
+	case "tuf_root_untrusted", "tuf_root_rotation_invalid":
+		kind = "trust_root_rejection"
+	case "pack_release_sequence_rollback", "pack_release_sequence_collision":
+		kind = "sequence_rejection"
+	default:
+		return nil
+	}
+	return appendPackAuditTx(ctx, tx, operation, kind, "rejected", at, key, version, &code)
+}
+
 func appendPackAuditTx(ctx context.Context, tx pgx.Tx, operation uuid.UUID, kind, result string, at time.Time, key, version string, reason *string) error {
 	if !slices.Contains([]string{"admitted", "succeeded", "failed", "rejected", "content_rejected", "execution_failed", "canceled", "timed_out", "stale_state"}, result) {
 		return errors.New("reference pack: invalid audit outcome")

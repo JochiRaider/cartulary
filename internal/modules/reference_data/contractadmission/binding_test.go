@@ -30,6 +30,29 @@ func TestReferenceBindingLoadFailures(t *testing.T) {
 			t.Fatal("missing or incompatible retained set was not rejected", err)
 		}
 	}
+	// The envelope is decoded strictly before any lookup. Its bytes come from
+	// another owner's JSONB column, so separators may carry whitespace.
+	for name, envelope := range map[string]string{
+		"a repeated member":    `{"pack_set_id":"rpset_` + strings.Repeat("0", 64) + `",` + string(binding[1:]),
+		"data after the value": string(binding) + ` {}`,
+		"an unknown member":    `{"extra":true,` + string(binding[1:]),
+		"a missing member":     strings.Replace(string(binding), `,"provenance":[]`, ``, 1),
+	} {
+		if _, _, err := validateBinding([]byte(envelope), func(string) (retainedSet, error) {
+			t.Fatal("an invalid envelope reached the set lookup", name)
+			return retainedSet{}, nil
+		}); !IsIncompatible(err) {
+			t.Fatal("invalid binding envelope admitted", name, err)
+		}
+	}
+	reached := false
+	reserialized := strings.NewReplacer(`":`, `": `, `,"`, `, "`).Replace(string(binding))
+	if _, _, err := validateBinding([]byte("\n "+reserialized), func(string) (retainedSet, error) {
+		reached = true
+		return retainedSet{digest: &id}, nil
+	}); !reached || !IsIncompatible(err) {
+		t.Fatal("a reserialized binding envelope did not reach the set lookup", err)
+	}
 	// A stored digest that disagrees with the binding is rejected before the
 	// set is decoded, as the stored-row decode rejected it before.
 	other := strings.Repeat("b", 64)

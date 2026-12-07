@@ -67,40 +67,29 @@ func publishVersionTx(ctx context.Context, tx pgx.Tx, p preparedVersion, operati
 	if err := insertCandidateTx(ctx, tx, m.Key, m.Version, p.Envelope.DistributionKind, actor, p.Envelope.VerifiedAt); err != nil {
 		return "", err
 	}
-	var distribution packformat.DistributionKind
-	if err := tx.QueryRow(ctx, `SELECT distribution_kind FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2 FOR UPDATE`, m.Key, m.Version).Scan(&distribution); err != nil {
+	// The candidate row stays locked while the verdicts are repeated (K19).
+	var locked bool
+	if err := tx.QueryRow(ctx, `SELECT true FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2 FOR UPDATE`, m.Key, m.Version).Scan(&locked); err != nil {
 		return "", err
 	}
-	if distribution != p.Envelope.DistributionKind {
-		return "", &ContentRejection{Code: "pack_version_collision", CheckID: "logical_collision"}
-	}
-	var highest int64
-	var exactSequence, conflictingSequence bool
-	if err := tx.QueryRow(ctx, `SELECT coalesce(max(pack_release_sequence),0),coalesce(bool_or(pack_release_sequence=$3 AND manifest_sha256=$4 AND payload_sha256=$5),false),coalesce(bool_or(pack_release_sequence=$3 AND (manifest_sha256<>$4 OR payload_sha256<>$5)),false) FROM reference_pack_versions WHERE repository_id IS NOT DISTINCT FROM $1 AND pack_key=$2`, m.Repository, m.Key, m.Sequence, p.Content.ManifestSHA256, p.Content.PayloadSHA256).Scan(&highest, &exactSequence, &conflictingSequence); err != nil {
+	if err := distributionVerdict(ctx, tx, m, p.Envelope.DistributionKind); err != nil {
 		return "", err
 	}
-	if m.Sequence < highest && !exactSequence {
-		return "", &ContentRejection{Code: "pack_release_sequence_rollback", CheckID: "sequence_rollback"}
-	}
-	if conflictingSequence {
-		return "", &ContentRejection{Code: "pack_release_sequence_collision", CheckID: "sequence_collision"}
+	if err := releaseSequenceVerdict(ctx, tx, m, p.Content.ManifestSHA256, p.Content.PayloadSHA256); err != nil {
+		return "", err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_versions(pack_key,pack_version,pack_release_sequence,manifest_sha256,payload_sha256,manifest_bytes,repository_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (pack_key,pack_version) DO NOTHING`, m.Key, m.Version, m.Sequence, p.Content.ManifestSHA256, p.Content.PayloadSHA256, p.Content.ManifestBytes, m.Repository); err != nil {
 		return "", err
 	}
-	var retainedManifest, retainedPayload string
-	if err := tx.QueryRow(ctx, `SELECT manifest_sha256,payload_sha256 FROM reference_pack_versions WHERE pack_key=$1 AND pack_version=$2`, m.Key, m.Version).Scan(&retainedManifest, &retainedPayload); err != nil {
+	if err := contentIdentityVerdict(ctx, tx, m, p.Content.ManifestSHA256, p.Content.PayloadSHA256); err != nil {
 		return "", err
-	}
-	if retainedManifest != p.Content.ManifestSHA256 || retainedPayload != p.Content.PayloadSHA256 {
-		return "", &ContentRejection{Code: "pack_version_collision", CheckID: "logical_collision"}
 	}
 	for _, object := range p.Objects {
 		// Operator objects must have been completed and retained during
 		// preparation. Publication cannot manufacture their storage records.
 		// Base objects are created by the separately verified release boundary.
 		if p.Envelope.DistributionKind == packformat.PackagedBuiltin {
-			if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes,generation) VALUES($1,$2,$3,$4,1) ON CONFLICT(object_id) DO NOTHING`, object.ID, object.Digest, object.Reference.String(), object.Size); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes) VALUES($1,$2,$3,$4) ON CONFLICT(object_id) DO NOTHING`, object.ID, object.Digest, object.Reference.String(), object.Size); err != nil {
 				return "", err
 			}
 		}
@@ -139,7 +128,7 @@ func publishVersionTx(ctx context.Context, tx pgx.Tx, p preparedVersion, operati
 	if _, err := decodeSuccessfulEnvelope(encoded); err != nil {
 		return "", err
 	}
-	id := "rpenv_" + packformat.Digest(encoded)
+	id := envelopeID(encoded)
 	var repository *string
 	var rootVersion *int64
 	if p.Envelope.TrustProposal != nil {
@@ -168,7 +157,7 @@ func publishVersionTx(ctx context.Context, tx pgx.Tx, p preparedVersion, operati
 	return id, err
 }
 
-func publishSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember, operationID uuid.UUID) (PackSet, error) {
+func publishSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember) (PackSet, error) {
 	// Activation eligibility is separate from historical set retention. A
 	// portable artifact may retain a healthy disabled version, but cannot make
 	// that version active as a side effect of retaining its set.
@@ -181,7 +170,7 @@ func publishSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember, opera
 			return PackSet{}, consumerError("pack_unavailable")
 		}
 	}
-	set, err := retainSetTx(ctx, tx, members, operationID)
+	set, err := retainSetTx(ctx, tx, members)
 	if err != nil {
 		return PackSet{}, err
 	}
@@ -201,7 +190,7 @@ func publishSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember, opera
 // retainSetTx creates an immutable destination provenance anchor only on first
 // success. It never changes health, administrative disablement or activation.
 // The caller owns the pack-key publication guards and validates retained bytes.
-func retainSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember, operationID uuid.UUID) (PackSet, error) {
+func retainSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember) (PackSet, error) {
 	set, err := buildPackSet(members)
 	if err != nil {
 		return PackSet{}, err
@@ -240,7 +229,7 @@ func retainSetTx(ctx context.Context, tx pgx.Tx, members []PackSetMember, operat
 	if err := packformat.ValidateProvenance(provenance, set.format()); err != nil {
 		return PackSet{}, err
 	}
-	result, err := tx.Exec(ctx, `INSERT INTO reference_pack_sets(pack_set_id,pack_set_sha256,canonical_set,canonical_provenance,first_operation_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, set.ID, set.SHA256, encoded, provenance, operationID)
+	result, err := tx.Exec(ctx, `INSERT INTO reference_pack_sets(pack_set_id,pack_set_sha256,canonical_set,canonical_provenance) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, set.ID, set.SHA256, encoded, provenance)
 	if err != nil {
 		return PackSet{}, err
 	}
@@ -304,7 +293,7 @@ func publishRootsTx(ctx context.Context, tx pgx.Tx, repository string, proposal 
 			return err
 		}
 		if !bytes.Equal(retained, data) {
-			return &OperationRejection{Reason: "stale_admission_state"}
+			return &OperationRejection{Reason: ReasonStaleAdmissionState}
 		}
 	}
 	current, err := packformat.RootVersion(proposal.Root)
@@ -327,7 +316,7 @@ func publishMetadataTx(ctx context.Context, tx pgx.Tx, repository string, propos
 			return err
 		}
 		if err == nil && (metadata.Version < retainedVersion || metadata.Version == retainedVersion && !bytes.Equal(metadata.Bytes, retainedBytes)) {
-			return &OperationRejection{Reason: "stale_admission_state"}
+			return &OperationRejection{Reason: ReasonStaleAdmissionState}
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_metadata_versions(repository_id,pack_key,pack_version,role,metadata_version,canonical_bytes) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(repository_id,pack_key,pack_version,role) DO UPDATE SET metadata_version=excluded.metadata_version,canonical_bytes=excluded.canonical_bytes WHERE reference_pack_metadata_versions.metadata_version<excluded.metadata_version`, repository, key, version, role, metadata.Version, metadata.Bytes); err != nil {
 			return err

@@ -28,6 +28,11 @@ const (
 	// that attestations and provenance record for those kinds.
 	FrozenPackagedMethod = "packaged_release_manifest_v1"
 	FrozenTUFMethod      = "tuf_1_0_35_offline_bundle_v1"
+	// FrozenImportProofOperation and FrozenReverifyProofOperation are the
+	// operation kinds that the extension Job commit proof records for the two
+	// Job kinds. The extension contract declares them, not this package.
+	FrozenImportProofOperation   = "reference_pack.import"
+	FrozenReverifyProofOperation = "reference_pack.reverify"
 
 	// Admission bounds in bytes. Retained documents were admitted under them.
 	FrozenManifestMaxBytes    = 1048576

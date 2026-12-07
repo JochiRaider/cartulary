@@ -18,7 +18,7 @@ import (
 
 	evidenceflow "github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
@@ -69,7 +69,7 @@ func TestImportListReadReplayAndJobSummary_Integration(t *testing.T) {
 	if summary["code"] != reference_data.ResultReferencePackImported {
 		t.Fatalf("import job summary = %#v", summary)
 	}
-	requireReferencePackProof(t, harness.DB, jobID, reference_data.ImportJobKind, reference_data.ImportOperation)
+	requireReferencePackProof(t, harness.DB, jobID, reference_data.ImportJobKind, reference_data.FrozenImportProofOperation)
 	refs := summary["resource_refs"].([]any)
 	if len(refs) != 1 || refs[0].(map[string]any)["kind"] != "reference_pack_version" || refs[0].(map[string]any)["id"] != "/api/v1/reference-packs/type_registry.host/1" {
 		t.Fatalf("import job refs = %#v", refs)
@@ -174,6 +174,12 @@ func TestActivationDisableReverifyAndRefreshLifecycle_Integration(t *testing.T) 
 	removeStoredBundle(t, harness, "type_registry.host", "3")
 	missingStorage := postAction(t, harness, adminLogin, "/api/v1/reference-packs/type_registry.host/3/activate", "txn-rp-activate-v3-missing", "")
 	requireReasonError(t, missingStorage, http.StatusConflict, "reference_pack_activation_rejected", "not_verified_available")
+	// The loss that the activation found is published at once. It does not
+	// wait for the integrity scan.
+	requireReferencePackResource(t, readReferencePack(t, harness, adminLogin, "type_registry.host", "3"), "type_registry.host", "3", reference_data.ConditionMissing, false)
+	if got := queryCount(t, harness.DB, `SELECT count(*) FROM reference_pack_events WHERE pack_key='type_registry.host' AND pack_version='3' AND event_kind='payload_invalidation'`); got != 1 {
+		t.Fatalf("activation published the loss %d times", got)
+	}
 
 	activateV1 := postAction(t, harness, adminLogin, "/api/v1/reference-packs/type_registry.host/1/activate", "txn-rp-activate-v1", "initial")
 	v1 := httptestx.RequireSuccessEnvelope(t, activateV1, http.StatusOK)["data"].(map[string]any)["pack_version"].(map[string]any)
@@ -212,7 +218,7 @@ func TestActivationDisableReverifyAndRefreshLifecycle_Integration(t *testing.T) 
 	if job["status"] != "succeeded" || job["result_summary"].(map[string]any)["code"] != reference_data.ResultReferencePackReverified {
 		t.Fatalf("reverify job = %#v", job)
 	}
-	requireReferencePackProof(t, harness.DB, reverifyJob["job_id"].(string), reference_data.ReverifyJobKind, reference_data.ReverifyOperation)
+	requireReferencePackProof(t, harness.DB, reverifyJob["job_id"].(string), reference_data.ReverifyJobKind, reference_data.FrozenReverifyProofOperation)
 	requireStoredRequestIdentity(t, harness.DB, "reference_packs.reverify", "type_registry.host:2", "txn-rp-reverify-v2", reference_data.FrozenReverifyIdentity)
 	requireJobRequestIdentity(t, harness.DB, reverifyJob["job_id"].(string), reference_data.FrozenReverifyIdentity)
 	reverified := readReferencePack(t, harness, adminLogin, "type_registry.host", "2")
@@ -1114,10 +1120,10 @@ func testPersistedRootRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer storage.Close()
-	if err := reference_data.ValidateRequiredState(context.Background(), harness.Pool, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+	if err := reference_data.ValidateRequiredState(context.Background(), harness.Pool, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t)); err != nil {
 		t.Fatal("restart rejected valid retained root rotation", err)
 	}
-	if err := reference_data.RestoreHistoricalState(context.Background(), harness.Pool, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+	if err := reference_data.RestoreHistoricalState(context.Background(), harness.Pool, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t)); err != nil {
 		t.Fatal("restore rejected valid retained root rotation", err)
 	}
 }

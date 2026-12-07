@@ -16,7 +16,7 @@ type ProducedVERISPack struct {
 
 func VERISSetDigest(t testing.TB, f ProducedVERISPack) string {
 	t.Helper()
-	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, "cartulary.reference_pack.dataset.v1")
+	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256)
 }
 
 // VERISRelease reads only canonical public artifacts and their JSON descriptor. Upstream source documents and research retention are never test inputs.

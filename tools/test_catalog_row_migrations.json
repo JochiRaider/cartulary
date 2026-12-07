@@ -335,6 +335,13 @@
       "reason": "Activate and disable complete synchronously and never create a Job (Core 01 Table 17.4-A, RP-REQ-015). The same scenario now proves the exact-version inline result and idempotent replay after a lost acknowledgement instead of a long-running Job path no server implements; retained selection and import observation recovery are unchanged."
     },
     {
+      "retired_row_id": "module.reference_data.browser.deployment_admin_browser_sessions_expose_referen_8c10ae0a9c",
+      "replacement_row_ids": [
+        "module.reference_data.browser.reference_pack_job_progress_and_cancel_controls_ebe48859a6"
+      ],
+      "reason": "The retired ID named deployment-admin sessions exposing the panel, while the row selects the Job progress and cancel scenario. The scenario, selector and profiles are unchanged."
+    },
+    {
       "retired_row_id": "module.reference_data.unit.attack_producer_cli_enforces_current_inputs_and_9107ea959a",
       "replacement_row_ids": [
         "module.reference_data.unit.independent_attack_producer"

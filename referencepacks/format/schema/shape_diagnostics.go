@@ -62,7 +62,7 @@ func (s *Shape) Walk(value any, path string, emit FindingSink) error {
 		}
 		return emit(Finding{Path: path, Details: SafeDetails{ExpectedToken: &expected, ActualToken: a}})
 	}
-	if s.hasConstant && !equalJSON(s.constant, value) {
+	if s.hasConstant && !canonicaljson.Equal(s.constant, value) {
 		if err := report("const", ""); err != nil {
 			return err
 		}
@@ -70,7 +70,7 @@ func (s *Shape) Walk(value any, path string, emit FindingSink) error {
 	if s.enum != nil {
 		found := false
 		for _, candidate := range s.enum {
-			found = found || equalJSON(candidate, value)
+			found = found || canonicaljson.Equal(candidate, value)
 		}
 		if !found {
 			if err := report("enum", ""); err != nil {
@@ -153,7 +153,7 @@ func (s *Shape) Walk(value any, path string, emit FindingSink) error {
 			return report("boolean", diagnosticKind(value))
 		}
 	case "integer":
-		v, ok := integer(value, -9007199254740991, 9007199254740991)
+		v, ok := Integer(value, -MaxSafeInteger, MaxSafeInteger)
 		if !ok {
 			return report("integer", diagnosticKind(value))
 		}

@@ -14,65 +14,98 @@ import (
 // permission to repair a missing or altered published member.
 type operationVerificationIdentity struct {
 	*referenceDependencies
-	retained    *frozenMember
+	// retained inspects the established content of the member that a reverify
+	// or refresh verifies. An import has none, and it is nil. The three checks
+	// share its one read of the inventory; whoever sets it closes it.
+	retained    *retainedInspection
 	operationID uuid.UUID
 }
 
 func (i operationVerificationIdentity) checkRetainedPresence(ctx context.Context) error {
-	if i.retained == nil {
-		return nil
-	}
-	return inspectRetainedVersion(ctx, i.pool, i.storage, i.retained.Key, i.retained.Version, retainedPresence)
+	return i.retained.check(ctx, retainedPresence)
 }
 
 func (i operationVerificationIdentity) checkRetainedLength(ctx context.Context) error {
-	if i.retained == nil {
-		return nil
-	}
-	return inspectRetainedVersion(ctx, i.pool, i.storage, i.retained.Key, i.retained.Version, retainedLengths)
+	return i.retained.check(ctx, retainedLengths)
 }
 
 func (i operationVerificationIdentity) checkRetainedIntegrity(ctx context.Context) error {
-	if i.retained == nil {
-		return nil
-	}
-	return inspectRetainedVersion(ctx, i.pool, i.storage, i.retained.Key, i.retained.Version, retainedHashes)
+	return i.retained.check(ctx, retainedHashes)
 }
 
 // Verification classifies immutable-identity failures before proposing any
 // publication. Captured key revisions protect this read until finalization;
-// publication repeats its constraints and rejects stale admission first.
+// publication repeats the verdicts under its locks and rejects stale admission
+// first.
 func (c *referenceDependencies) checkReleaseSequence(ctx context.Context, m packformat.Manifest, manifestSHA, payloadSHA string) error {
+	return releaseSequenceVerdict(ctx, c.pool, m, manifestSHA, payloadSHA)
+}
+
+// An operation verifies operator-imported content, so a logical version that
+// another distribution holds collides.
+func (c *referenceDependencies) checkLogicalVersion(ctx context.Context, m packformat.Manifest, manifestSHA, payloadSHA string) error {
+	if err := distributionVerdict(ctx, c.pool, m, packformat.OperatorImported); err != nil {
+		return err
+	}
+	return contentIdentityVerdict(ctx, c.pool, m, manifestSHA, payloadSHA)
+}
+
+// identityQuery reads the retained identities that a verdict compares. A pool
+// and a transaction both satisfy it.
+type identityQuery interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+// The three verdicts below are the one statement of the immutable-identity
+// rules. Verification and publication both call them, so a candidate gets the
+// same rejection wherever the rule fires.
+
+// releaseSequenceVerdict holds a repository's releases of one key in order:
+// the sequence never falls below the highest retained one unless the candidate
+// is that exact retained release, and one sequence names one content identity.
+func releaseSequenceVerdict(ctx context.Context, db identityQuery, m packformat.Manifest, manifestSHA, payloadSHA string) error {
 	var highest int64
 	var exactSequence, conflictingSequence bool
-	if err := c.pool.QueryRow(ctx, `SELECT coalesce(max(pack_release_sequence),0),coalesce(bool_or(pack_release_sequence=$3 AND manifest_sha256=$4 AND payload_sha256=$5),false),coalesce(bool_or(pack_release_sequence=$3 AND (manifest_sha256<>$4 OR payload_sha256<>$5)),false) FROM reference_pack_versions WHERE repository_id IS NOT DISTINCT FROM $1 AND pack_key=$2`, m.Repository, m.Key, m.Sequence, manifestSHA, payloadSHA).Scan(&highest, &exactSequence, &conflictingSequence); err != nil {
+	if err := db.QueryRow(ctx, `SELECT coalesce(max(pack_release_sequence),0),coalesce(bool_or(pack_release_sequence=$3 AND manifest_sha256=$4 AND payload_sha256=$5),false),coalesce(bool_or(pack_release_sequence=$3 AND (manifest_sha256<>$4 OR payload_sha256<>$5)),false) FROM reference_pack_versions WHERE repository_id IS NOT DISTINCT FROM $1 AND pack_key=$2`, m.Repository, m.Key, m.Sequence, manifestSHA, payloadSHA).Scan(&highest, &exactSequence, &conflictingSequence); err != nil {
 		return err
 	}
 	if m.Sequence < highest && !exactSequence {
-		return &ContentRejection{Code: "pack_release_sequence_rollback", CheckID: "sequence_rollback", CandidateKey: m.Key, CandidateVersion: m.Version}
+		return &ContentRejection{Code: "pack_release_sequence_rollback", CheckID: "sequence_rollback"}
 	}
 	if conflictingSequence {
-		return &ContentRejection{Code: "pack_release_sequence_collision", CheckID: "sequence_collision", CandidateKey: m.Key, CandidateVersion: m.Version}
+		return &ContentRejection{Code: "pack_release_sequence_collision", CheckID: "sequence_collision"}
 	}
 	return nil
 }
 
-func (c *referenceDependencies) checkLogicalVersion(ctx context.Context, m packformat.Manifest, manifestSHA, payloadSHA string) error {
-	var distribution packformat.DistributionKind
-	err := c.pool.QueryRow(ctx, `SELECT distribution_kind FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2`, m.Key, m.Version).Scan(&distribution)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+// distributionVerdict holds a logical version to one distribution kind.
+func distributionVerdict(ctx context.Context, db identityQuery, m packformat.Manifest, distribution packformat.DistributionKind) error {
+	var retained packformat.DistributionKind
+	err := db.QueryRow(ctx, `SELECT distribution_kind FROM reference_pack_candidates WHERE pack_key=$1 AND pack_version=$2`, m.Key, m.Version).Scan(&retained)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	if err == nil && distribution != packformat.OperatorImported {
-		return &ContentRejection{Code: "pack_version_collision", CheckID: "logical_collision", CandidateKey: m.Key, CandidateVersion: m.Version}
+	if retained != distribution {
+		return &ContentRejection{Code: "pack_version_collision", CheckID: "logical_collision"}
 	}
+	return nil
+}
+
+// contentIdentityVerdict holds a logical version to one content identity.
+func contentIdentityVerdict(ctx context.Context, db identityQuery, m packformat.Manifest, manifestSHA, payloadSHA string) error {
 	var manifest, payload string
-	err = c.pool.QueryRow(ctx, `SELECT manifest_sha256,payload_sha256 FROM reference_pack_versions WHERE pack_key=$1 AND pack_version=$2`, m.Key, m.Version).Scan(&manifest, &payload)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	err := db.QueryRow(ctx, `SELECT manifest_sha256,payload_sha256 FROM reference_pack_versions WHERE pack_key=$1 AND pack_version=$2`, m.Key, m.Version).Scan(&manifest, &payload)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	if err == nil && (manifest != manifestSHA || payload != payloadSHA) {
-		return &ContentRejection{Code: "pack_version_collision", CheckID: "logical_collision", CandidateKey: m.Key, CandidateVersion: m.Version}
+	if manifest != manifestSHA || payload != payloadSHA {
+		return &ContentRejection{Code: "pack_version_collision", CheckID: "logical_collision"}
 	}
 	return nil
 }
@@ -81,7 +114,7 @@ func (i operationVerificationIdentity) resolveDependency(ctx context.Context, d 
 	var revision, admitted int64
 	err := i.pool.QueryRow(ctx, `SELECT k.revision,f.admitted_revision FROM reference_pack_key_state k JOIN reference_pack_operation_dependency_keys f USING(pack_key) WHERE f.operation_id=$1 AND k.pack_key=$2`, i.operationID, d.Key).Scan(&revision, &admitted)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && revision != admitted {
-		return packformat.Manifest{}, false, &OperationRejection{Reason: "stale_admission_state"}
+		return packformat.Manifest{}, false, &OperationRejection{Reason: ReasonStaleAdmissionState}
 	}
 	if err != nil {
 		return packformat.Manifest{}, false, err

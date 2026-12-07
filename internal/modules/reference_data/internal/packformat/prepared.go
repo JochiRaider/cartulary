@@ -1,15 +1,13 @@
 package packformat
 
 import (
-	"encoding/base64"
 	"errors"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 var preparedShape = compileProjection("prepared.v1.schema.json")
-
-const preparedMaxBytes = 71303168
 
 // ValidatePrepared admits a complete durable preparation, not a successful
 // public version. Publication must separately prove object ownership, index
@@ -18,7 +16,7 @@ func ValidatePrepared(data []byte) error {
 	invalid := errors.New("reference pack: invalid prepared result")
 	// 64 MiB envelope, base64 of a 1 MiB manifest, and at most 68 bounded
 	// object descriptors fit below 68 MiB without changing any pack limit.
-	prepared, ok := admitDocument(data, preparedShape, preparedMaxBytes)
+	prepared, ok := admission{shape: preparedShape, maxBytes: preparedMaxBytes}.object(data)
 	if !ok {
 		return invalid
 	}
@@ -27,12 +25,11 @@ func ValidatePrepared(data []byte) error {
 	if err != nil || distributionOf(envelope["distribution_kind"]) != OperatorImported || ValidateSuccessfulEnvelope(encodedEnvelope) != nil {
 		return invalid
 	}
-	encodedManifest := prepared["manifest"].(string)
-	manifestBytes, err := base64.StdEncoding.Strict().DecodeString(encodedManifest)
-	if err != nil || len(manifestBytes) > ManifestMaxBytes || base64.StdEncoding.EncodeToString(manifestBytes) != encodedManifest {
+	manifestBytes, ok := documentBytes(prepared["manifest"], ManifestMaxBytes)
+	if !ok {
 		return invalid
 	}
-	manifest, err := DecodeManifest(manifestBytes, true)
+	manifest, err := OperatorImported.DecodeManifest(manifestBytes)
 	if err != nil {
 		return invalid
 	}
@@ -62,7 +59,7 @@ func ValidatePrepared(data []byte) error {
 		object := value.(map[string]any)
 		id, path := object["id"].(string), object["path"].(string)
 		reference := object["reference"].(string)
-		size, ok := integer(object["size"], 0, 9007199254740991)
+		size, ok := formatschema.Integer(object["size"], 0, formatschema.MaxSafeInteger)
 		digest := object["sha256"].(string)
 		if !ok || path <= previous || len(reference) > 4096 {
 			return invalid

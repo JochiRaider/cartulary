@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 const PortableContentPath = "ext/reference_packs/content.json"
@@ -40,11 +41,9 @@ func EmptyPortableContent() PortableContent {
 // a valid present document.
 func DecodePortableContent(data []byte, refs PortableReferences) (PortableContent, error) {
 	bad := func(code string) (PortableContent, error) { return PortableContent{}, fail(code) }
-	if len(data) == 0 || len(data) > 16777216 {
-		return bad("reference_pack_refs.exact_shape")
-	}
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !portableContentShape.matches(value) {
+	// The content manifest is read in its transport form, or re-encoded from
+	// a member of an admitted retention input.
+	if _, ok := (admission{shape: portableContentShape, maxBytes: portableContentMaxBytes, reserialized: true}).object(data); !ok {
 		return bad("reference_pack_refs.exact_shape")
 	}
 	var content PortableContent
@@ -84,7 +83,7 @@ func DecodePortableContent(data []byte, refs PortableReferences) (PortableConten
 }
 
 func PortableContainerPath(manifestSHA256 string) (string, error) {
-	if _, ok := hexBytes(manifestSHA256, 32); !ok {
+	if _, ok := formatschema.HexBytes(manifestSHA256, 32); !ok {
 		return "", fail("reference_pack_refs.identity_exact")
 	}
 	return "ext/reference_packs/containers/" + manifestSHA256 + ".pack", nil

@@ -9,7 +9,7 @@ import (
 )
 
 func datasetExpected(m Manifest) (dataset.Expected, error) {
-	if m.ProfileID != dataset.ProfileID || m.ProfileVersion != "1" || m.Summary.Kind != "objects_relationships" || m.Summary.Objects == nil || m.Summary.Relationships == nil || m.Summary.Entries != nil {
+	if !IsGenericProfile(m.ProfileID) || m.ProfileVersion != genericModel.profile.Version || m.Summary.Kind != payloadShapes[genericShape].summary || m.Summary.Objects == nil || m.Summary.Relationships == nil || m.Summary.Entries != nil {
 		return dataset.Expected{}, fail("contract_incompatible")
 	}
 	return dataset.Expected{Objects: *m.Summary.Objects, Relationships: *m.Summary.Relationships, SourceArtifacts: len(m.Artifacts)}, nil
@@ -20,7 +20,7 @@ func datasetError(err error) error {
 	if errors.As(err, &failure) {
 		f := &Failure{Code: failure.Code}
 		if failure.Limit != "" {
-			f.Details = unsignedLimitFinding("$", failure.Limit, failure.Maximum, failure.Observed).Details
+			f.Details = schema.UnsignedLimitFinding("$", failure.Limit, failure.Maximum, failure.Observed).Details
 		}
 		return f
 	}

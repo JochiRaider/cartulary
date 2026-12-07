@@ -39,6 +39,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -1333,7 +1334,7 @@ func (referenceRetentionStub) ExportContentTx(context.Context, pgx.Tx, reference
 	return nil, nil
 }
 func (referenceRetentionStub) ExportTx(context.Context, pgx.Tx, uuid.UUID, []reference_data.SetBinding) ([]byte, error) {
-	return reference_data.EncodeIncidentBundleReferences(nil, nil)
+	return referencefixture.EmptyPortableReferences()
 }
 
 type importFinalizerStub struct{}

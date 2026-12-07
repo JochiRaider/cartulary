@@ -2,7 +2,7 @@ package testsupport
 
 import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 // DefaultLimits returns the Reference Pack limits of an unconfigured
@@ -10,7 +10,7 @@ import (
 // default: every runtime and tool takes its limits from the deployment
 // configuration.
 func DefaultLimits() reference_data.Limits {
-	limits := packformat.DefaultArchiveLimits()
+	limits := envelope.DefaultArchiveLimits()
 	return reference_data.Limits{
 		Archives:       reference_data.ArchiveLimits{DefaultMaxExtractedBytes: limits.ExtractedBytes, MaxCompressionRatio: limits.CompressionRatio, MaxMembers: limits.Members},
 		ReferencePacks: reference_data.ReferenceLimits{MaxExtractedBytes: limits.ExtractedBytes, MaxContainerBytes: limits.ContainerBytes, MaxVerificationSeconds: 1800},

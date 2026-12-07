@@ -15,12 +15,19 @@ import (
 // retainAttemptObject records ownership immediately after an immutable byte
 // object is complete. These preparation references are backup/cleanup inputs,
 // never evidence that content has passed or become consumer-visible.
-func retainAttemptObject(ctx context.Context, pool dbport.DB, storage ArtifactStorage, operationID, attemptID uuid.UUID, path, digest string, size int64, reader io.Reader) (preparedObject, error) {
+func retainAttemptObject(ctx context.Context, pool dbport.DB, storage ArtifactStorage, operationID, attemptID uuid.UUID, path, digest string, size int64, reader io.Reader) (retained preparedObject, resultErr error) {
 	ref, lease, err := storage.PublishStream(ctx, digest, size, reader)
 	if err != nil {
 		return preparedObject{}, err
 	}
-	defer lease.Close()
+	defer func() {
+		// A lease that cannot be released is an operational failure, like a
+		// lost acknowledgement below: the reference may be committed, and the
+		// bytes stay for the inventory sweep.
+		if err := lease.Close(); err != nil {
+			retained, resultErr = preparedObject{}, verificationCleanupError(resultErr, err)
+		}
+	}()
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return preparedObject{}, errors.Join(err, storage.RemovePublished(ref))
@@ -30,10 +37,7 @@ func retainAttemptObject(ctx context.Context, pool dbport.DB, storage ArtifactSt
 		return preparedObject{}, errors.Join(err, storage.RemovePublished(ref))
 	}
 	object := preparedObject{ID: uuid.New(), Path: path, Digest: digest, Size: size, Reference: ref}
-	if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes,generation) VALUES($1,$2,$3,$4,1)`, object.ID, digest, ref.String(), size); err != nil {
-		return preparedObject{}, errors.Join(err, storage.RemovePublished(ref))
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_object_refs(owner_kind,owner_id,logical_path,object_id) VALUES('operation',$1,$2,$3)`, operationID.String(), attemptID.String()+"/"+path, object.ID); err != nil {
+	if err := registerOperationObjectTx(ctx, tx, operationID, attemptID.String()+"/"+path, object); err != nil {
 		return preparedObject{}, errors.Join(err, storage.RemovePublished(ref))
 	}
 	if err := tx.Commit(ctx); err != nil {

@@ -1,12 +1,13 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 var provenanceShape = compileProjection("provenance.v1.schema.json")
@@ -15,61 +16,102 @@ func admittedAuthority(profile Profile, value any) bool {
 	if profile.Authority != "" {
 		return value == profile.Authority
 	}
-	return profile.Shape == "dataset" && (value == "framework_reference" || value == "advisory_enrichment")
+	// Only a key that no profile reserves has no authority of its own. Its
+	// manifest's kind chose one of the generic model's.
+	if profile.Shape != genericShape {
+		return false
+	}
+	for _, authority := range genericModel.authority {
+		if value == authority {
+			return true
+		}
+	}
+	return false
 }
 
-// ValidateManifestProvenance additionally binds a local anchor to the exact
-// retained manifest. Portable source assertions without local bytes use
-// ValidateProvenance alone and never acquire destination trust by doing so.
-func ValidateManifestProvenance(data []byte, member SetMember, raw []byte, operator bool) error {
-	m, err := DecodeManifest(raw, operator)
-	if err != nil {
-		return err
-	}
+// ManifestBinding is what one retained manifest states about its version: the
+// member identity that a set must repeat, and the authority that a provenance
+// anchor must repeat.
+type ManifestBinding struct {
+	Member    SetMember
+	Authority string
+}
+
+// BindManifest derives the binding from an admitted manifest and its exact
+// retained bytes.
+func BindManifest(m Manifest, raw []byte) (ManifestBinding, error) {
 	payload, err := PayloadDigest(m.Files)
 	if err != nil {
-		return err
+		return ManifestBinding{}, err
 	}
 	authority, err := ManifestAuthority(m)
 	if err != nil {
-		return err
+		return ManifestBinding{}, err
 	}
+	member := SetMember{Key: m.Key, Version: m.Version, ManifestSHA256: Digest(raw), PayloadSHA256: payload, Contract: m.Contract, ProfileID: m.ProfileID, ProfileVersion: m.ProfileVersion}
+	return ManifestBinding{Member: member, Authority: authority}, nil
+}
+
+// ValidateProvenance additionally binds a local anchor of admitted provenance
+// to the exact retained manifest. Portable source assertions without local
+// bytes use the package-level ValidateProvenance alone and never acquire
+// destination trust by doing so.
+func (b ManifestBinding) ValidateProvenance(data []byte, member SetMember) error {
 	var anchors []struct {
 		Key       string `json:"pack_key"`
 		Version   string `json:"pack_version"`
 		Authority string `json:"authority_class"`
 	}
-	if json.Unmarshal(data, &anchors) != nil || Digest(raw) != member.ManifestSHA256 || payload != member.PayloadSHA256 || m.Key != member.Key || m.Version != member.Version || m.Contract != member.Contract || m.ProfileID != member.ProfileID || m.ProfileVersion != member.ProfileVersion {
+	if json.Unmarshal(data, &anchors) != nil || b.Member != member {
 		return fail("contract_incompatible")
 	}
 	for _, anchor := range anchors {
-		if anchor.Key == member.Key && anchor.Version == member.Version && anchor.Authority == authority {
+		if anchor.Key == member.Key && anchor.Version == member.Version && anchor.Authority == b.Authority {
 			return nil
 		}
 	}
 	return fail("contract_incompatible")
 }
 
+// SetBinding is the envelope under which another owner retains a pinned set:
+// the set's identity and the provenance of its members.
+type SetBinding struct {
+	ID, SHA256 string
+	// Provenance is the canonical encoding of the provenance member.
+	Provenance []byte
+}
+
+// DecodeSetBinding admits the envelope. Its bytes come from another owner's
+// JSONB column, so they are Postgres' serialization and not the canonical
+// encoding. No compiled shape describes the envelope; its three members are
+// checked here. The caller binds the identity to a retained set and admits the
+// provenance against that set.
+func DecodeSetBinding(data []byte) (SetBinding, error) {
+	document, ok := admission{maxBytes: unboundedDocument, reserialized: true}.object(data)
+	members, closed := formatschema.Exact(document, "pack_set_id", "pack_set_sha256", "provenance")
+	id, _ := members["pack_set_id"].(string)
+	digest, _ := members["pack_set_sha256"].(string)
+	if !ok || !closed || id != "rpset_"+digest {
+		return SetBinding{}, fail("contract_incompatible")
+	}
+	provenance, err := canonicaljson.Marshal(members["provenance"])
+	if err != nil {
+		return SetBinding{}, fail("contract_incompatible")
+	}
+	return SetBinding{ID: id, SHA256: digest, Provenance: provenance}, nil
+}
+
 // ValidateProvenance admits the exact immutable anchor for every member of an
 // already admitted set. It does not authenticate source-supplied provenance.
 func ValidateProvenance(data []byte, set Set) error {
 	invalid := errors.New("reference pack: invalid retained provenance")
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil {
-		return invalid
-	}
-	anchors, ok := value.([]any)
+	// Provenance is read from the database and carries no byte bound (K12);
+	// the member count of its set bounds it.
+	anchors, ok := admission{shape: provenanceShape, maxBytes: unboundedDocument}.list(data)
 	if !ok || len(anchors) != len(set.Members) {
 		return invalid
 	}
-	canonical, err := canonicaljson.Marshal(value)
-	if err != nil || !bytes.Equal(canonical, data) {
-		return invalid
-	}
 	for i, value := range anchors {
-		if !provenanceShape.matches(value) {
-			return invalid
-		}
 		a := value.(map[string]any)
 		m := set.Members[i]
 		p, known := ProfileForKey(m.Key)
@@ -79,8 +121,8 @@ func ValidateProvenance(data []byte, set Set) error {
 			a["content_profile_version"] != m.ProfileVersion || !admittedAuthority(p, a["authority_class"]) {
 			return invalid
 		}
-		verified, err := time.Parse(time.RFC3339Nano, a["last_verified_at"].(string))
-		if err != nil || verified.IsZero() || verified.UTC().Format(time.RFC3339Nano) != a["last_verified_at"] {
+		verified := documentTime(a["last_verified_at"])
+		if verified.IsZero() {
 			return invalid
 		}
 		if sourceTime, ok := a["source_as_of"].(string); ok {
@@ -89,26 +131,13 @@ func ValidateProvenance(data []byte, set Set) error {
 			}
 		}
 		signers := a["verified_signer_key_ids"].([]any)
-		if a["verification_method"] == PackagedReleaseMethod {
+		if method, _ := a["verification_method"].(string); PackagedBuiltin.RecordedMethod(method) {
 			if a["trust_valid_until"] != nil || len(signers) != 0 {
 				return invalid
 			}
 		} else {
-			expiry, ok := a["trust_valid_until"].(string)
-			if !ok || len(signers) == 0 {
+			if a["trust_valid_until"] == nil || len(signers) == 0 || !verified.Before(documentTime(a["trust_valid_until"])) || !strictlyAscending(signers) {
 				return invalid
-			}
-			until, err := time.Parse(time.RFC3339Nano, expiry)
-			if err != nil || !verified.Before(until) || until.UTC().Format(time.RFC3339Nano) != expiry {
-				return invalid
-			}
-			previous := ""
-			for _, value := range signers {
-				id := value.(string)
-				if id <= previous {
-					return invalid
-				}
-				previous = id
 			}
 		}
 		encoded, err := canonicaljson.Marshal(a["license"])
@@ -116,7 +145,7 @@ func ValidateProvenance(data []byte, set Set) error {
 			return invalid
 		}
 		var license License
-		if json.Unmarshal(encoded, &license) != nil || !validLicense(license) {
+		if json.Unmarshal(encoded, &license) != nil || !envelope.ValidLicense(license) {
 			return invalid
 		}
 	}

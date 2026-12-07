@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
 	indicatororigin "github.com/JochiRaider/cartulary/internal/modules/indicators/internal/origin"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
@@ -100,7 +101,7 @@ func (s *Application) CreateIndicatorObservation(ctx context.Context, actorUserI
 		return IndicatorObservationMutationResult{}, err
 	}
 	if record.ParsedIndicatorType != nil {
-		if err := assignment.RecordUsage(ctx, "type_registry.indicator"); err != nil {
+		if err := assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey); err != nil {
 			return IndicatorObservationMutationResult{}, err
 		}
 	}

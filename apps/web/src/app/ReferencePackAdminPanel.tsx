@@ -15,9 +15,11 @@ import { type CSSProperties, useState } from "react";
 import {
   type JobResultSummaryCode,
   jobResultSummaryCode,
+  terminalCommonJob,
 } from "../services/commonJobContract";
 import {
   type ReferencePackCommand,
+  type ReferencePackValidationSummary,
   type ReferencePackVersion,
   referencePackJobProblem,
   referencePackResultTarget,
@@ -36,7 +38,6 @@ import {
   referencePackJobPurpose,
   referencePackListStatus,
   referencePackProblemText,
-  terminalReferencePackJobStates,
 } from "./referencePackAdminModel";
 import { useReferencePackAdminPresentation } from "./useReferencePackAdmin";
 
@@ -59,6 +60,58 @@ const referencePackStyles = `
   [data-reference-pack-admin] .rp-cell-label { display: block; font-weight: bold; margin-block-end: var(--ct-spacing-xs); }
 }
 `;
+
+/** The issues of one failed validation, in verification order. */
+function ValidationIssues({
+  summary,
+}: {
+  readonly summary: ReferencePackValidationSummary;
+}) {
+  return (
+    <>
+      <p>
+        {summary.issues_truncated
+          ? `Showing the first ${summary.retained_issue_count} of ${summary.total_issue_count} issues.`
+          : `${summary.total_issue_count} validation ${summary.total_issue_count === 1 ? "issue" : "issues"}.`}
+      </p>
+      <p>
+        Check: <code>{summary.issues[0]?.check_id}</code>. Issues are shown in
+        verification order.
+      </p>
+      <ol style={listStyle}>
+        {summary.issues.map((issue) => (
+          <li key={issue.issue_id} style={{ overflowWrap: "anywhere" }}>
+            <code>{issue.path}</code>
+            {issue.entry_id === null ? null : (
+              <span>
+                {" "}
+                · Entry <code>{issue.entry_id}</code>
+              </span>
+            )}
+            {issue.safe_details.expected_token === null ? null : (
+              <span> · Expected {issue.safe_details.expected_token}</span>
+            )}
+            {issue.safe_details.actual_token === null ? null : (
+              <span> · Found {issue.safe_details.actual_token}</span>
+            )}
+            {issue.safe_details.limit_id === null ? null : (
+              <span> · Limit {issue.safe_details.limit_id}</span>
+            )}
+            {issue.safe_details.related_pack_key === null ? null : (
+              <span>
+                {" "}
+                · Related pack {issue.safe_details.related_pack_key}
+                {issue.safe_details.related_pack_version === null
+                  ? ""
+                  : `@${issue.safe_details.related_pack_version}`}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
 function ValidationDetails({
   diagnostic,
@@ -97,48 +150,7 @@ function ValidationDetails({
         </p>
       ) : null}
       {diagnostic?.phase === "ready" ? (
-        <>
-          <p>
-            {diagnostic.summary.issues_truncated
-              ? `Showing the first ${diagnostic.summary.retained_issue_count} of ${diagnostic.summary.total_issue_count} issues.`
-              : `${diagnostic.summary.total_issue_count} validation ${diagnostic.summary.total_issue_count === 1 ? "issue" : "issues"}.`}
-          </p>
-          <p>
-            Check: <code>{diagnostic.summary.issues[0]?.check_id}</code>. Issues
-            are shown in verification order.
-          </p>
-          <ol style={listStyle}>
-            {diagnostic.summary.issues.map((issue) => (
-              <li key={issue.issue_id} style={{ overflowWrap: "anywhere" }}>
-                <code>{issue.path}</code>
-                {issue.entry_id === null ? null : (
-                  <span>
-                    {" "}
-                    · Entry <code>{issue.entry_id}</code>
-                  </span>
-                )}
-                {issue.safe_details.expected_token === null ? null : (
-                  <span> · Expected {issue.safe_details.expected_token}</span>
-                )}
-                {issue.safe_details.actual_token === null ? null : (
-                  <span> · Found {issue.safe_details.actual_token}</span>
-                )}
-                {issue.safe_details.limit_id === null ? null : (
-                  <span> · Limit {issue.safe_details.limit_id}</span>
-                )}
-                {issue.safe_details.related_pack_key === null ? null : (
-                  <span>
-                    {" "}
-                    · Related pack {issue.safe_details.related_pack_key}
-                    {issue.safe_details.related_pack_version === null
-                      ? ""
-                      : `@${issue.safe_details.related_pack_version}`}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </>
+        <ValidationIssues summary={diagnostic.summary} />
       ) : null}
     </section>
   );
@@ -448,6 +460,11 @@ export function ReferencePackAdminPanel({
                     {referencePackProblemText(operation.problem)}
                   </p>
                 ) : null}
+                {operation.problem?.validation ? (
+                  <section aria-label="Validation details">
+                    <ValidationIssues summary={operation.problem.validation} />
+                  </section>
+                ) : null}
                 {operation.phase === "uncertain" ||
                 operation.phase === "replaying" ? (
                   <button
@@ -536,9 +553,7 @@ export function ReferencePackAdminPanel({
                           ? " processed; total unknown"
                           : ` of ${job.snapshot.progress.total}`}
                       </span>
-                      {terminalReferencePackJobStates.has(
-                        job.snapshot.status,
-                      ) ? (
+                      {terminalCommonJob(job.snapshot) ? (
                         <p>{jobResultText(job)}</p>
                       ) : null}
                       {referencePackValidationRef(job.snapshot) ? (
@@ -579,9 +594,7 @@ export function ReferencePackAdminPanel({
                         </button>
                       ) : null}
                       {job.snapshot.cancelable &&
-                      !terminalReferencePackJobStates.has(
-                        job.snapshot.status,
-                      ) ? (
+                      !terminalCommonJob(job.snapshot) ? (
                         <button
                           type="button"
                           style={buttonStyle}
@@ -626,9 +639,7 @@ export function ReferencePackAdminPanel({
                           Retry cancellation request
                         </button>
                       ) : null}
-                      {terminalReferencePackJobStates.has(
-                        job.snapshot.status,
-                      ) ? (
+                      {terminalCommonJob(job.snapshot) ? (
                         <button
                           type="button"
                           style={buttonStyle}

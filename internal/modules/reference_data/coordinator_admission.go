@@ -64,10 +64,10 @@ func probeContainerIdentity(ctx context.Context, storage VerificationStorage, re
 		}
 		return identity, err
 	}
-	data, err := readAttemptMember(ctx, workspace, inventory, "manifest.json", packformat.ManifestMaxBytes)
+	data, err := readAttemptMember(ctx, workspace, inventory, "manifest.json", int64(packformat.ManifestMaxBytes))
 	if err == nil {
 		identity.Key, identity.Version = packformat.SafeManifestIdentity(data)
-		if manifest, err := packformat.DecodeManifestSchema(data, true); err == nil {
+		if manifest, err := packformat.OperatorImported.DecodeManifestSchema(data); err == nil {
 			identity.Dependencies = manifest.Dependencies
 			identity.Manifest = &manifest
 			identity.ManifestSHA256 = packformat.Digest(data)
@@ -78,7 +78,7 @@ func probeContainerIdentity(ctx context.Context, storage VerificationStorage, re
 			return identity, err
 		}
 	}
-	data, err = readAttemptMember(ctx, workspace, inventory, "bundle.json", packformat.BundleHintMaxBytes)
+	data, err = readAttemptMember(ctx, workspace, inventory, "bundle.json", int64(packformat.BundleHintMaxBytes))
 	if err == nil {
 		identity.Repository, _ = packformat.DecodeHint(data)
 	} else {
@@ -113,8 +113,14 @@ type operationAdmission struct {
 // repository/key/current-set/usage order; no verification runs under them.
 func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (frozenOperation, error) {
 	frozen := frozenOperation{Contract: packformat.ContractID, SchemaID: packformat.OperationInputSchemaID, Kind: a.Kind, AdmittedAt: a.At.UTC(), ClockTrusted: a.ClockTrusted, TimeoutSeconds: a.TimeoutSeconds, ContainerSHA256: a.ContainerSHA, ContainerBytes: a.ContainerBytes}
-	if a.ID == uuid.Nil || a.At.IsZero() || a.TimeoutSeconds < 60 || a.TimeoutSeconds > 86400 {
+	if a.ID == uuid.Nil || a.At.IsZero() || !packformat.VerificationSeconds.Admits(a.TimeoutSeconds) {
 		return frozen, errors.New("reference pack: invalid operation admission")
+	}
+	// A frozen container reference always comes with the operation's own
+	// object reference, which is what retains the bytes for collection and
+	// backup. Only an import has an input container.
+	if a.Kind != "import" && (a.InputObject != nil || a.ContainerRef != nil) {
+		return frozen, errors.New("reference pack: input container outside an import")
 	}
 	if a.InputObject != nil {
 		if err := lockByteRetentionTx(ctx, tx, false); err != nil {
@@ -138,53 +144,12 @@ func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (fro
 	if err != nil {
 		return frozen, err
 	}
-	type rootRevision struct {
-		id                string
-		revision, version int64
-	}
-	rootRevisions := []rootRevision{}
-	for _, id := range repositories {
-		root := rootRevision{id: id}
-		err := tx.QueryRow(ctx, `SELECT revision,root_version FROM reference_pack_repositories WHERE repository_id=$1 FOR UPDATE`, id).Scan(&root.revision, &root.version)
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue
-		}
-		if err != nil {
-			return frozen, err
-		}
-		rootRevisions = append(rootRevisions, root)
-	}
-	dependencyRevisions, err := admissionDependencyRevisions(ctx, tx, a, keys)
+	guards, err := lockAdmissionGuardsTx(ctx, tx, a, keys, repositories)
 	if err != nil {
 		return frozen, err
 	}
-	for _, key := range admissionGuardKeys(keys, dependencyRevisions) {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_key_state(pack_key) VALUES($1) ON CONFLICT DO NOTHING`, key); err != nil {
-			return frozen, err
-		}
-		if err := lockKeyStateTx(ctx, tx, key); err != nil {
-			return frozen, err
-		}
-	}
-	for _, d := range dependencyRevisions {
-		var revision int64
-		if err := tx.QueryRow(ctx, `SELECT revision FROM reference_pack_key_state WHERE pack_key=$1`, d.key).Scan(&revision); err != nil {
-			return frozen, err
-		}
-		if revision != d.revision {
-			return frozen, &OperationRejection{Reason: "stale_admission_state"}
-		}
-	}
-	confirmedDependencies, err := admissionDependencyRevisions(ctx, tx, a, keys)
+	pending, err := pendingWorkTx(ctx, tx, keys)
 	if err != nil {
-		return frozen, err
-	}
-	if !slices.Equal(dependencyRevisions, confirmedDependencies) {
-		return frozen, &OperationRejection{Reason: "stale_admission_state"}
-	}
-	// Pending work wins over eligibility, including work on another version.
-	var pending bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reference_pack_operation_keys k JOIN reference_pack_operations o USING(operation_id) WHERE k.pack_key=ANY($1) AND o.terminal_at IS NULL)`, keys).Scan(&pending); err != nil {
 		return frozen, err
 	}
 	if pending && a.Kind != "integrity" {
@@ -195,7 +160,7 @@ func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (fro
 		return frozen, err
 	}
 	if !slices.Equal(repositories, currentRepositories) {
-		return frozen, &OperationRejection{Reason: "stale_admission_state"}
+		return frozen, &OperationRejection{Reason: ReasonStaleAdmissionState}
 	}
 	if a.Kind == "reverify" {
 		if len(keys) != 1 {
@@ -251,22 +216,12 @@ func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (fro
 		if object.Reference != *a.ContainerRef || object.Digest != *a.ContainerSHA || object.Size != *a.ContainerBytes {
 			return frozen, errors.New("reference pack: inconsistent frozen container")
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_objects(object_id,sha256,storage_ref,size_bytes,generation) VALUES($1,$2,$3,$4,1)`, object.ID, object.Digest, object.Reference.String(), object.Size); err != nil {
-			return frozen, err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_object_refs(owner_kind,owner_id,logical_path,object_id) VALUES('operation',$1,'input/container',$2)`, a.ID.String(), object.ID); err != nil {
+		if err := registerOperationObjectTx(ctx, tx, a.ID, "input/container", *object); err != nil {
 			return frozen, err
 		}
 	}
-	for _, key := range keys {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_keys(operation_id,pack_key,admitted_revision,usage_revision) SELECT $1,k.pack_key,k.revision,CASE WHEN $3='activate' THEN u.revision END FROM reference_pack_key_state k LEFT JOIN reference_pack_registry_usage u USING(pack_key) WHERE k.pack_key=$2`, a.ID, key, a.Kind); err != nil {
-			return frozen, err
-		}
-	}
-	for _, d := range dependencyRevisions {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_dependency_keys(operation_id,pack_key,admitted_revision) VALUES($1,$2,$3)`, a.ID, d.key, d.revision); err != nil {
-			return frozen, err
-		}
+	if err := guards.recordTx(ctx, tx, a.ID, a.Kind, keys); err != nil {
+		return frozen, err
 	}
 	if a.Kind == "import" && a.Import != nil && a.Import.Key != "" {
 		if err := insertCandidateTx(ctx, tx, a.Import.Key, a.Import.Version, packformat.OperatorImported, a.Actor, a.At); err != nil {
@@ -277,11 +232,6 @@ func admitOperationTx(ctx context.Context, tx pgx.Tx, a operationAdmission) (fro
 		}
 	} else if a.Kind == "reverify" || a.Kind == "refresh" {
 		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_members(operation_id,ordinal,pack_key,pack_version,envelope_id) SELECT $1,row_number() OVER(ORDER BY pack_key COLLATE "C",pack_version COLLATE "C"),pack_key,pack_version,current_envelope_id FROM reference_pack_candidates WHERE pack_key=ANY($2) AND ($3='' OR pack_version=$3) AND distribution_kind='operator_imported' AND NOT removed AND current_envelope_id IS NOT NULL`, a.ID, keys, a.Version); err != nil {
-			return frozen, err
-		}
-	}
-	for _, root := range rootRevisions {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_operation_repositories(operation_id,repository_id,admitted_revision,root_version) VALUES($1,$2,$3,$4)`, a.ID, root.id, root.revision, root.version); err != nil {
 			return frozen, err
 		}
 	}

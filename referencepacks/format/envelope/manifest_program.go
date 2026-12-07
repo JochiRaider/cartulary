@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 // ManifestChecks separates every registry rank without reconstructing malformed
@@ -59,7 +60,7 @@ func ManifestChecks(data []byte, size int64, operator bool) (map[string]CheckFun
 			if err := manifestShape.Walk(value, "$", report); err != nil {
 				return err
 			}
-			if !validPackNumbers(value) {
+			if !schema.SafeNumbers(value) {
 				if err := report(Finding{Path: "$"}); err != nil {
 					return err
 				}
@@ -103,7 +104,7 @@ func HintChecks(data []byte, size int64) (map[string]CheckFunc, func() string) {
 			if err != nil {
 				return emit(Finding{Path: "bundle.json"})
 			}
-			if !validPackNumbers(value) {
+			if !schema.SafeNumbers(value) {
 				if err := emit(Finding{Path: "$"}); err != nil {
 					return err
 				}

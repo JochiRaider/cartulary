@@ -10,6 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
@@ -73,7 +74,7 @@ func (s *Application) createImportRowTx(ctx context.Context, tx pgx.Tx, command 
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
 	if beforeRow == nil {
-		if err := assignment.RecordUsage(ctx, "type_registry.indicator"); err != nil {
+		if err := assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey); err != nil {
 			return ownerfacade.ImportOwnerCreateResponse{}, err
 		}
 	}

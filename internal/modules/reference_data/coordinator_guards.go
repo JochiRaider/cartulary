@@ -12,7 +12,7 @@ import (
 // It never retries or rebases a proposal after waiting for another mutation.
 // Lock order is repositories, pack keys, current set, then registry usage.
 func lockPublicationTx(ctx context.Context, tx pgx.Tx, operationID uuid.UUID, frozen frozenOperation) error {
-	stale := func() error { return &OperationRejection{Reason: "stale_admission_state"} }
+	stale := func() error { return &OperationRejection{Reason: ReasonStaleAdmissionState} }
 	retainedKeys, err := lockPublicationDependenciesTx(ctx, tx, operationID)
 	if err != nil {
 		return err
@@ -55,19 +55,15 @@ type publicationKeyRevision struct {
 // The caller then locks and compares only its relevant configuration/set and
 // registry-usage facts, preserving repository/key/set/usage lock order.
 func lockPublicationDependenciesTx(ctx context.Context, tx pgx.Tx, operationID uuid.UUID) ([]publicationKeyRevision, error) {
-	stale := func() error { return &OperationRejection{Reason: "stale_admission_state"} }
+	stale := func() error { return &OperationRejection{Reason: ReasonStaleAdmissionState} }
 	repositories, err := tx.Query(ctx, `SELECT repository_id,admitted_revision,root_version FROM reference_pack_operation_repositories WHERE operation_id=$1 ORDER BY repository_id COLLATE "C"`, operationID)
 	if err != nil {
 		return nil, err
 	}
-	type repositoryRevision struct {
-		id             string
-		revision, root int64
-	}
 	retainedRepositories := []repositoryRevision{}
 	for repositories.Next() {
 		var r repositoryRevision
-		if err := repositories.Scan(&r.id, &r.revision, &r.root); err != nil {
+		if err := repositories.Scan(&r.id, &r.revision, &r.rootVersion); err != nil {
 			repositories.Close()
 			return nil, err
 		}
@@ -79,14 +75,11 @@ func lockPublicationDependenciesTx(ctx context.Context, tx pgx.Tx, operationID u
 		return nil, err
 	}
 	for _, expected := range retainedRepositories {
-		var revision, root int64
-		if err := tx.QueryRow(ctx, `SELECT revision,root_version FROM reference_pack_repositories WHERE repository_id=$1 FOR UPDATE`, expected.id).Scan(&revision, &root); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil, stale()
-			}
+		current, recorded, err := lockRepositoryTx(ctx, tx, expected.id)
+		if err != nil {
 			return nil, err
 		}
-		if revision != expected.revision || root != expected.root {
+		if !recorded || current != expected {
 			return nil, stale()
 		}
 	}

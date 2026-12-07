@@ -63,8 +63,8 @@ func validatePortablePreparations(ctx context.Context, db historicalPreparationQ
 		rows, err := db.Query(ctx, `SELECT s.ordinal,s.pack_key,s.pack_version,s.available,s.reason_code,s.envelope_id,s.verification_ordinal,
  s.expected_container_sha256,s.expected_container_bytes,o.sha256,o.size_bytes,
  (EXISTS(SELECT 1 FROM reference_pack_object_refs r WHERE r.object_id=s.input_object_id AND r.owner_kind='operation' AND r.owner_id=s.operation_id::text AND r.logical_path='input/'||s.verification_ordinal::text||'/container')
- OR ($2 AND ((o.available IS FALSE AND o.generation>1 AND NOT EXISTS(SELECT 1 FROM reference_pack_object_refs r WHERE r.object_id=o.object_id))
- OR EXISTS(SELECT 1 FROM reference_pack_object_refs r WHERE r.object_id=o.object_id AND r.owner_kind IN ('envelope','version','release','backup'))))),
+ OR ($2 AND ((o.available IS FALSE AND NOT EXISTS(SELECT 1 FROM reference_pack_object_refs r WHERE r.object_id=o.object_id))
+ OR EXISTS(SELECT 1 FROM reference_pack_object_refs r WHERE r.object_id=o.object_id AND r.owner_kind IN ('envelope','version'))))),
  EXISTS(SELECT 1 FROM reference_pack_operation_keys k WHERE k.operation_id=s.operation_id AND k.pack_key=s.pack_key)
  FROM reference_pack_portable_selections s LEFT JOIN reference_pack_objects o ON o.object_id=s.input_object_id WHERE s.operation_id=$1 ORDER BY s.ordinal`, operation, terminal)
 		if err != nil {

@@ -48,10 +48,10 @@ func (p *containerVerificationProgram) checks() (map[string]packformat.CheckFunc
 			return identityFindings(p.sequenceErr, "sequence_collision", emit)
 		},
 		"member_missing": func(_ context.Context, emit packformat.FindingSink) error {
-			return packformat.InventoryFindings("member_missing", p.manifest, p.inventory, true, emit)
+			return packformat.InventoryFindings("member_missing", p.manifest, p.inventory, emit)
 		},
 		"member_extra": func(_ context.Context, emit packformat.FindingSink) error {
-			return packformat.InventoryFindings("member_extra", p.manifest, p.inventory, true, emit)
+			return packformat.InventoryFindings("member_extra", p.manifest, p.inventory, emit)
 		},
 		"member_length": p.memberLength,
 		"member_hash":   p.memberHash,
@@ -69,7 +69,7 @@ func (p *containerVerificationProgram) checks() (map[string]packformat.CheckFunc
 		},
 		"content_semantics": p.semantics,
 		"runtime_compatibility": func(_ context.Context, emit packformat.FindingSink) error {
-			return packformat.ManifestCompatibilityFindings(p.manifest, true, emit)
+			return packformat.RuntimeCompatibilityFindings(p.manifest, emit)
 		},
 		"type_registry": func(ctx context.Context, emit packformat.FindingSink) error {
 			return packformat.RegistryCompatibilityFindings(ctx, p.manifest, p.workspace, emit)
@@ -151,7 +151,7 @@ func (p *containerVerificationProgram) hintChecks(ctx context.Context) (map[stri
 	if err != nil {
 		return nil, err
 	}
-	p.manifestBytes, p.manifestSize, err = p.boundedMember(ctx, "manifest.json", packformat.ManifestMaxBytes)
+	p.manifestBytes, p.manifestSize, err = p.boundedMember(ctx, "manifest.json", int64(packformat.ManifestMaxBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (p *containerVerificationProgram) hintChecks(ctx context.Context) (map[stri
 			return nil, err
 		}
 	}
-	hint, size, err := p.boundedMember(ctx, "bundle.json", packformat.BundleHintMaxBytes)
+	hint, size, err := p.boundedMember(ctx, "bundle.json", int64(packformat.BundleHintMaxBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -226,15 +226,16 @@ func (p *containerVerificationProgram) trustChecks(ctx context.Context) (map[str
 	metadata := map[string][]byte{}
 	total, ordinal := int64(0), 0
 	var guard *packformat.Finding
+	fileBound, totalBound := int64(packformat.MetadataFileMaxBytes), int64(packformat.MetadataTotalMaxBytes)
 	for _, path := range p.paths {
 		if !strings.HasPrefix(path, "metadata/") {
 			continue
 		}
 		member := p.inventory[path]
-		if member.Size > packformat.MetadataFileMaxBytes || member.Size > packformat.MetadataTotalMaxBytes-total {
-			limit, maximum, observed := "max_metadata_total_bytes", int64(packformat.MetadataTotalMaxBytes), total+member.Size
-			if member.Size > packformat.MetadataFileMaxBytes {
-				limit, maximum, observed = "max_metadata_file_bytes", packformat.MetadataFileMaxBytes, member.Size
+		if member.Size > fileBound || member.Size > totalBound-total {
+			limit, maximum, observed := "max_metadata_total_bytes", totalBound, total+member.Size
+			if member.Size > fileBound {
+				limit, maximum, observed = "max_metadata_file_bytes", fileBound, member.Size
 			}
 			finding := packformat.LimitFinding("$.metadata["+strconv.Itoa(ordinal)+"]", limit, maximum, observed)
 			guard = &finding
@@ -242,7 +243,7 @@ func (p *containerVerificationProgram) trustChecks(ctx context.Context) (map[str
 		}
 		total += member.Size
 		var err error
-		metadata[path], err = readAttemptMember(ctx, p.workspace, p.inventory, path, packformat.MetadataFileMaxBytes)
+		metadata[path], err = readAttemptMember(ctx, p.workspace, p.inventory, path, fileBound)
 		if err != nil {
 			return nil, err
 		}
@@ -275,7 +276,7 @@ func (p *containerVerificationProgram) contract(_ context.Context, emit packform
 	if err != nil {
 		return errors.New("reference pack: admitted manifest payload identity failed")
 	}
-	return packformat.ManifestCompatibilityFindings(p.manifest, false, emit)
+	return packformat.ProfileContractFindings(p.manifest, emit)
 }
 
 func (p *containerVerificationProgram) sequenceRollback(ctx context.Context, emit packformat.FindingSink) error {
@@ -308,14 +309,14 @@ func identityFindings(err error, check string, emit packformat.FindingSink) erro
 }
 
 func (p *containerVerificationProgram) memberLength(ctx context.Context, emit packformat.FindingSink) error {
-	if err := packformat.InventoryFindings("member_length", p.manifest, p.inventory, true, emit); err != nil {
+	if err := packformat.InventoryFindings("member_length", p.manifest, p.inventory, emit); err != nil {
 		return err
 	}
 	return emitRetainedFindings(p.attempt.Identity.checkRetainedLength(ctx), "member_length", emit)
 }
 
 func (p *containerVerificationProgram) memberHash(ctx context.Context, emit packformat.FindingSink) error {
-	if err := packformat.InventoryFindings("member_hash", p.manifest, p.inventory, true, emit); err != nil {
+	if err := packformat.InventoryFindings("member_hash", p.manifest, p.inventory, emit); err != nil {
 		return err
 	}
 	if err := emitRetainedFindings(p.attempt.Identity.checkRetainedIntegrity(ctx), "member_hash", emit); err != nil {

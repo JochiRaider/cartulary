@@ -13,7 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
+	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -121,7 +122,7 @@ func seedWith(t testing.TB, db *sql.DB, kind string, catalog []byte, overrides m
 		exec(`INSERT INTO reference_pack_candidates(pack_key,pack_version,distribution_kind,health,admitted_at) VALUES('framework.attack','retained','operator_imported','staged',now())`)
 		exec(`INSERT INTO reference_pack_versions(pack_key,pack_version,pack_release_sequence,manifest_sha256,payload_sha256,manifest_bytes) VALUES('framework.attack','retained',1,$1,$1,$2)`, digest, raw("manifest", []byte(`{"pack_contract_version":"cartulary.reference_pack_contract.v1"}`)))
 	case "set":
-		exec(`INSERT INTO reference_pack_sets(pack_set_id,pack_set_sha256,canonical_set,canonical_provenance,first_operation_id) VALUES($1,$2,$3,'[]',$4)`, "rpset_"+digest, digest, raw("set", []byte(`{"schema_id":"cartulary.reference_pack_set.v1"}`)), identity)
+		exec(`INSERT INTO reference_pack_sets(pack_set_id,pack_set_sha256,canonical_set,canonical_provenance) VALUES($1,$2,$3,'[]')`, "rpset_"+digest, digest, raw("set", []byte(`{"schema_id":"cartulary.reference_pack_set.v1"}`)))
 	case "portable preparation":
 		exec(`INSERT INTO reference_pack_portable_preparations(operation_id,canonical_references,canonical_context) VALUES($1,$2,'{}')`, identity, raw("references", []byte(`{"schema_id":"reference_pack_refs.v1"}`)))
 	case "prepared":
@@ -202,7 +203,7 @@ func State(t testing.TB, db *sql.DB) string {
 
 func Sentinels(t testing.TB, temporary, packs string) {
 	t.Helper()
-	for path, data := range map[string]string{filepath.Join(temporary, "reference-packs/verification", identity, strings.Repeat("a", 64)): "abandoned scratch", filepath.Join(packs, "incoming/retained.pack"): "incoming evidence", filepath.Join(packs, "reference-packs/objects", strings.Repeat("a", 64)+"-"+identity): "collectible object"} {
+	for path, data := range map[string]string{filepath.Join(temporary, referenceassembly.WorkspaceNamespace.String(), identity, strings.Repeat("a", 64)): "abandoned scratch", filepath.Join(packs, "incoming/retained.pack"): "incoming evidence", filepath.Join(packs, referenceassembly.PublishedNamespace.String(), strings.Repeat("a", 64)+"-"+identity): "collectible object"} {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
 		}

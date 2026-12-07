@@ -58,7 +58,7 @@ func (i portableVerificationIdentity) checkReleaseSequence(ctx context.Context, 
 		return err
 	}
 	if collision {
-		return &ContentRejection{Code: "pack_release_sequence_collision", CheckID: "sequence_collision", CandidateKey: m.Key, CandidateVersion: m.Version}
+		return &ContentRejection{Code: "pack_release_sequence_collision", CheckID: "sequence_collision"}
 	}
 	return nil
 }
@@ -91,7 +91,7 @@ func (r *incidentReferences) verifyPortablePreparation(ctx context.Context, requ
 		return a, err
 	}
 	if configuration != cohort.context.ConfigurationSHA256 {
-		return a, &OperationRejection{Reason: "stale_admission_state"}
+		return a, &OperationRejection{Reason: ReasonStaleAdmissionState}
 	}
 	identity := portableVerificationIdentity{operationVerificationIdentity: operationVerificationIdentity{referenceDependencies: r.verifier.referenceDependencies, operationID: a.OperationID}, attempt: a.ID}
 	for index, sourceIndex := range cohort.order {

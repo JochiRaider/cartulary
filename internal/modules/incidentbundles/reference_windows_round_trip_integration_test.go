@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 )
 
@@ -13,6 +13,6 @@ func TestWindowsProducedPackSurvivesBundleRoundTrip_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := referencetest.WindowsFixture(t, "fixture-a", time.Now().UTC(), keys, 3)
-	runNativeSnapshotRoundTrip(t, roundTripPackFixture{f.PortablePackFixture, referencetest.WindowsSetDigest(t, f)}, true)
+	f := referencefixture.WindowsFixture(t, "fixture-a", time.Now().UTC(), keys, 3)
+	runNativeSnapshotRoundTrip(t, roundTripPackFixture{f.PortablePackFixture, referencefixture.WindowsSetDigest(t, f)}, true)
 }

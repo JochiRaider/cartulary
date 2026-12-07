@@ -166,17 +166,8 @@ func publishPortableRejectionsTx(ctx context.Context, tx pgx.Tx, p *PreparedRefe
 		if _, err := appendPackAttestationTx(ctx, tx, attestationInput{Operation: cohort.operation, Key: v.reference.Key, Version: v.reference.Version, Kind: "import_verification", Result: "failed", At: completed, PreviousSet: previous, ResultingSet: current, Container: &container, Verification: true, Summary: summary}); err != nil {
 			return err
 		}
-		auditKind := ""
-		switch *code {
-		case "tuf_root_untrusted", "tuf_root_rotation_invalid":
-			auditKind = "trust_root_rejection"
-		case "pack_release_sequence_rollback", "pack_release_sequence_collision":
-			auditKind = "sequence_rejection"
-		}
-		if auditKind != "" {
-			if err := appendPackAuditTx(ctx, tx, cohort.operation, auditKind, "rejected", completed, v.reference.Key, v.reference.Version, code); err != nil {
-				return err
-			}
+		if err := appendRejectionAuditTx(ctx, tx, cohort.operation, completed, v.reference.Key, v.reference.Version, *code); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -217,7 +208,7 @@ func lockPortableAttemptTx(ctx context.Context, tx pgx.Tx, cohort *portableVerif
 		return nil, 0, err
 	}
 	if configuration != cohort.context.ConfigurationSHA256 {
-		return nil, 0, &OperationRejection{Reason: "stale_admission_state"}
+		return nil, 0, &OperationRejection{Reason: ReasonStaleAdmissionState}
 	}
 	var live bool
 	if err := tx.QueryRow(ctx, `SELECT completed_at IS NULL AND operation_id=$2 FROM reference_pack_attempts WHERE attempt_id=$1 FOR UPDATE`, a.ID, a.OperationID).Scan(&live); err != nil {

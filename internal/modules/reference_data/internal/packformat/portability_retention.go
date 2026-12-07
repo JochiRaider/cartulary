@@ -18,7 +18,7 @@ type PortabilityInput struct {
 }
 
 func decodePortabilityObject(data []byte, rule *shape) (map[string]any, error) {
-	document, ok := admitDocument(data, rule, unboundedDocument)
+	document, ok := admission{shape: rule, maxBytes: unboundedDocument}.object(data)
 	if !ok {
 		return nil, errPortabilityRetention
 	}
@@ -33,12 +33,9 @@ func DecodePortabilityInput(input []byte, refs PortableReferences) (PortabilityI
 	if err != nil {
 		return invalid()
 	}
-	incident, err := uuid.Parse(in["incident_id"].(string))
-	if err != nil || incident == uuid.Nil || incident.String() != in["incident_id"] {
-		return invalid()
-	}
-	source, err := uuid.Parse(in["source_operation_id"].(string))
-	if err != nil || source == uuid.Nil || source.String() != in["source_operation_id"] {
+	incident, incidentOK := documentUUID(in["incident_id"])
+	source, sourceOK := documentUUID(in["source_operation_id"])
+	if !incidentOK || !sourceOK {
 		return invalid()
 	}
 	canonical, err := canonicaljson.Marshal(refs)

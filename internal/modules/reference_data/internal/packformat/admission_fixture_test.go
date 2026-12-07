@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 // These static containers were produced with Python's standard archive tools.
@@ -40,7 +41,7 @@ func runAdmissionManifest(t *testing.T, input []byte, expected map[string]any) {
 			t.Fatal("independent container digest differs")
 		}
 		destination := memoryDestination{}
-		inventory, err := extractWithDiagnostics(context.Background(), bytes.NewReader(data), int64(len(data)), DefaultArchiveLimits(), destination, newDiagnosticTestScratch())
+		inventory, err := extractWithDiagnostics(context.Background(), bytes.NewReader(data), int64(len(data)), envelope.DefaultArchiveLimits(), destination, newDiagnosticTestScratch())
 		verdict = err
 		if len(destination) != len(fixture.Members) || err == nil && len(inventory) != len(fixture.Members) {
 			t.Fatal("unexpected extracted bytes or directory in logical inventory", len(destination), len(inventory))
@@ -51,7 +52,11 @@ func runAdmissionManifest(t *testing.T, input []byte, expected map[string]any) {
 			}
 		}
 		if expected["expected_manifest_sha256"] != nil {
-			manifest, err := DecodeManifest([]byte(fixture.Members["manifest.json"]), fixture.Operator)
+			distribution := PackagedBuiltin
+			if fixture.Operator {
+				distribution = OperatorImported
+			}
+			manifest, err := distribution.DecodeManifest([]byte(fixture.Members["manifest.json"]))
 			if err != nil || Digest([]byte(fixture.Members["manifest.json"])) != expected["expected_manifest_sha256"] {
 				t.Fatal("manifest identity changed", err)
 			}
@@ -96,7 +101,7 @@ func assertManifestVerdict(t *testing.T, expected map[string]any, verdict error)
 		return
 	}
 	public := expected["expected_public_error"].(map[string]any)
-	var failure *Failure
+	var failure *rangeFailure
 	if !errors.As(verdict, &failure) || failure.Summary == nil || public["code"] != "reference_pack_verification_failed" || failure.Code != public["reason_code"] {
 		t.Fatal("wrong rejection", verdict)
 	}

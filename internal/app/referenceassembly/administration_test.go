@@ -8,7 +8,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -32,8 +32,8 @@ func (r *constructionRunner) RegisterHandler(kind string, handler jobs.HandlerFu
 
 func TestReferencePackAdministrationConstruction_Unit(t *testing.T) {
 	validRuntime := reference_data.RuntimeOptions{
-		Postgres: &pgxpool.Pool{}, Storage: constructionStorage{}, Limits: verificationtest.DefaultLimits(),
-		Finalizer: constructionFinalizer{}, Now: time.Now, Lifetime: verificationtest.Lifetime(t),
+		Postgres: &pgxpool.Pool{}, Storage: constructionStorage{}, Limits: referencetest.DefaultLimits(),
+		Finalizer: constructionFinalizer{}, Now: time.Now, Lifetime: referencetest.Lifetime(t),
 	}
 	validJobs := reference_data.AdministrationJobs{
 		Admission: &jobs.TransactionService{}, Operations: &jobs.Manager{}, ExecutionGuard: &jobs.TransactionService{},

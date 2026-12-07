@@ -18,7 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -112,7 +112,7 @@ func TestImportProbeSupervisedRootedCleanup_Unit(t *testing.T) {
 				}
 				defer leaseRoot.Close()
 				storage.close = func() {
-					lease, err := leaseRoot.LockDirectory(context.Background(), rootedfs.MustParseReference("reference-packs/verification"))
+					lease, err := leaseRoot.LockDirectory(context.Background(), referenceassembly.WorkspaceNamespace)
 					if err != nil {
 						panic(err)
 					}
@@ -126,7 +126,7 @@ func TestImportProbeSupervisedRootedCleanup_Unit(t *testing.T) {
 			case "write failure":
 				storage.writeErr = io.ErrClosedPipe
 			}
-			application, err := reference_data.NewImportAdmission(reference_data.ImportAdmissionOptions{Lifetime: verificationtest.Lifetime(t), Postgres: new(pgxpool.Pool), Storage: storage, Limits: verificationtest.DefaultLimits(), JobAdmission: uncalledAdmission{}, Now: time.Now})
+			application, err := reference_data.NewImportAdmission(reference_data.ImportAdmissionOptions{Lifetime: referencetest.Lifetime(t), Postgres: new(pgxpool.Pool), Storage: storage, Limits: referencetest.DefaultLimits(), JobAdmission: uncalledAdmission{}, Now: time.Now})
 			if err != nil {
 				t.Fatal(err)
 			}

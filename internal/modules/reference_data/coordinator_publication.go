@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packstate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -76,7 +75,7 @@ func publishAttemptTx(ctx context.Context, tx pgx.Tx, a executionAttempt, comple
 			// cycle, not merely another failed verification. Record the fact in
 			// this transaction so its attestation can name the complete final set.
 			if a.Frozen.Kind != "import" && slices.Contains([]string{"payload_missing", "target_length_mismatch", "checksum_mismatch", "content_schema_invalid", "content_semantic_invalid", "disallowed_content", "contract_incompatible"}, *code) {
-				if _, err := tx.Exec(ctx, `UPDATE reference_pack_attempt_members m SET invalidated_content=true FROM reference_pack_candidates c WHERE m.attempt_id=$1 AND m.ordinal=$2 AND c.pack_key=m.pack_key AND c.pack_version=m.pack_version AND c.current_envelope_id IS NOT NULL AND NOT c.removed AND (c.health='verified_available' OR (c.health='failed' AND c.last_failure_code='metadata_expired'))`, a.ID, ordinal); err != nil {
+				if _, err := tx.Exec(ctx, `UPDATE reference_pack_attempt_members m SET invalidated_content=true FROM reference_pack_candidates c WHERE m.attempt_id=$1 AND m.ordinal=$2 AND c.pack_key=m.pack_key AND c.pack_version=m.pack_version AND `+readableCandidateSQL, a.ID, ordinal); err != nil {
 					return err
 				}
 			}
@@ -119,21 +118,12 @@ func publishAttemptTx(ctx context.Context, tx pgx.Tx, a executionAttempt, comple
 			return err
 		}
 		if code != nil {
-			auditKind := ""
-			switch *code {
-			case "tuf_root_untrusted", "tuf_root_rotation_invalid":
-				auditKind = "trust_root_rejection"
-			case "pack_release_sequence_rollback", "pack_release_sequence_collision":
-				auditKind = "sequence_rejection"
+			k, v := "", ""
+			if key != nil && version != nil {
+				k, v = *key, *version
 			}
-			if auditKind != "" {
-				k, v := "", ""
-				if key != nil && version != nil {
-					k, v = *key, *version
-				}
-				if err := appendPackAuditTx(ctx, tx, a.OperationID, auditKind, "rejected", completed, k, v, code); err != nil {
-					return err
-				}
+			if err := appendRejectionAuditTx(ctx, tx, a.OperationID, completed, k, v, *code); err != nil {
+				return err
 			}
 		}
 		if key == nil {
@@ -256,7 +246,7 @@ func publishFallbackTx(ctx context.Context, tx pgx.Tx, a executionAttempt, at ti
 	for _, v := range effective {
 		members = append(members, PackSetMember(v.Member))
 	}
-	next, err := publishSetTx(ctx, tx, members, a.OperationID)
+	next, err := publishSetTx(ctx, tx, members)
 	if err != nil {
 		return err
 	}
@@ -289,25 +279,17 @@ func publishSelectionConsequencesTx(ctx context.Context, tx pgx.Tx, operation uu
 }
 
 func finishAttemptTx(ctx context.Context, tx pgx.Tx, a executionAttempt, completed time.Time, outcome string, failures int64) error {
-	data, err := packformat.EncodeAttemptResult(outcome, a.Count, failures)
+	attempts, operations, err := recordTerminalResultTx(ctx, tx, a.OperationID, &a.ID, completed, outcome, a.Count, failures)
 	if err != nil {
 		return err
 	}
-	updated, err := tx.Exec(ctx, `UPDATE reference_pack_attempts SET completed_at=$2,outcome=$3,canonical_result=$4 WHERE attempt_id=$1 AND completed_at IS NULL`, a.ID, completed, outcome, data)
-	if err != nil {
-		return err
-	}
-	if updated.RowsAffected() != 1 {
+	if attempts != 1 {
 		return errors.New("reference pack: obsolete execution attempt")
 	}
-	updated, err = tx.Exec(ctx, `UPDATE reference_pack_operations SET terminal_at=$2,final_outcome=$3 WHERE operation_id=$1 AND terminal_at IS NULL`, a.OperationID, completed, data)
-	if err != nil {
-		return err
-	}
-	if updated.RowsAffected() != 1 {
+	if operations != 1 {
 		return errors.New("reference pack: operation already terminal")
 	}
-	return appendPackAuditTx(ctx, tx, a.OperationID, "verification_completed", outcome, completed, "", "", nil)
+	return nil
 }
 
 func abortAttemptTx(ctx context.Context, tx pgx.Tx, a executionAttempt, completed time.Time, outcome string) error {

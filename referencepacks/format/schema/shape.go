@@ -1,13 +1,10 @@
 package schema
 
 import (
-	"bytes"
 	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
 // shape is the private compiled representation of this owner's closed schema
@@ -221,11 +218,6 @@ func (c compiler) compileShapeIn(value map[string]any, documentName string, docu
 		}
 	}
 	return s
-}
-func equalJSON(a, b any) bool {
-	left, e1 := canonicaljson.Marshal(a)
-	right, e2 := canonicaljson.Marshal(b)
-	return e1 == nil && e2 == nil && bytes.Equal(left, right)
 }
 func (s *Shape) Matches(value any) bool {
 	return s.Walk(value, "$", func(Finding) error { return errShapeMismatch }) == nil

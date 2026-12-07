@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,7 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -66,10 +66,10 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 	if err := reference_data.ReconcileBaseRelease(ctx, pool, storage, reference_data.BaseReleaseOptions{Finalizer: consumerIntegrityOptions(t).Finalizer, Limits: reference_data.DefaultLimits()}, at); err != nil {
 		t.Fatal(err)
 	}
-	if err := reference_data.ValidateRequiredState(ctx, pool, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+	if err := reference_data.ValidateRequiredState(ctx, pool, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t)); err != nil {
 		t.Fatal("Base readiness validation", err)
 	}
-	if err := reference_data.RestoreHistoricalState(ctx, pool, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+	if err := reference_data.RestoreHistoricalState(ctx, pool, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t)); err != nil {
 		t.Fatal("historical Base index rebuild", err)
 	}
 	t.Run("publication and backup retention guards", func(t *testing.T) { testPublicationCollectionAndBackupGuards(t, pool, storage) })
@@ -271,7 +271,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		}
 	})
 	t.Run("current backup restores exact historical pins and rebuilds indexes", func(t *testing.T) {
-		sourcePacks, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+		sourcePacks, err := referenceassembly.NewRecoveryStorage(temporaryRoot, publishedRoot, reference_data.DefaultLimits(), referencetest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -333,7 +333,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		}
 		defer targetPool.Close()
 		targetTemporary, targetPublished := t.TempDir(), t.TempDir()
-		targetPacks, err := referenceassembly.NewRecoveryStorage(targetTemporary, targetPublished, reference_data.DefaultLimits(), verificationtest.Lifetime(t))
+		targetPacks, err := referenceassembly.NewRecoveryStorage(targetTemporary, targetPublished, reference_data.DefaultLimits(), referencetest.Lifetime(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -377,7 +377,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		if err := restoredRead.Commit(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if err := reference_data.ValidateRequiredState(ctx, targetPool, restoredStorage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)); err != nil {
+		if err := reference_data.ValidateRequiredState(ctx, targetPool, restoredStorage, reference_data.DefaultLimits(), referencetest.Lifetime(t)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -399,7 +399,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 	if err := lossTx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	expected := referencetest.OwnerFixture(t, "historical_readiness")
+	expected := referencefixture.OwnerFixture(t, "historical_readiness")
 	var unavailable *reference_data.ConsumerError
 	if err := retention.ValidateBinding(ctx, binding); !errors.As(err, &unavailable) || unavailable.Code != expected.Error.Code {
 		t.Fatal("incomplete retained inventory admitted", err)
@@ -412,7 +412,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 	if err := pool.QueryRow(ctx, `SELECT pack_set_sha256 FROM reference_pack_sets WHERE pack_set_id=$1`, "rpset_"+*expected.Set).Scan(&historicalDigest); err != nil || historicalDigest != *expected.Set {
 		t.Fatal("required loss rewrote historical identity", historicalDigest, err)
 	}
-	if reference_data.ValidateRequiredState(ctx, pool, storage, reference_data.DefaultLimits(), verificationtest.Lifetime(t)) == nil {
+	if reference_data.ValidateRequiredState(ctx, pool, storage, reference_data.DefaultLimits(), referencetest.Lifetime(t)) == nil {
 		t.Fatal("required missing notice passed readiness")
 	}
 	if _, err := pool.Exec(ctx, `UPDATE reference_pack_versions SET payload_sha256=repeat('0',64)`); err == nil {

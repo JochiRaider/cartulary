@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -34,7 +35,7 @@ func SafeManifestIdentity(data []byte) (string, string) {
 	}
 	key, ok := m["pack_key"].(string)
 	version, versionOK := m["pack_version"].(string)
-	if !ok || !versionOK || len(key) > 128 || !keyPattern.MatchString(key) || !versionPattern.MatchString(version) {
+	if !ok || !versionOK || !ValidKey(key) || !ValidVersion(version) {
 		return "", ""
 	}
 	return key, version
@@ -116,13 +117,21 @@ var hintShape = compileProjection("bundle_hint.v1.schema.json")
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,7}$`)
 var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$`)
 
+// ValidKey reports whether a string has the grammar of a pack key: two to
+// eight dot-separated lower-case segments, in at most 128 bytes. A trust
+// repository identifier has the same grammar.
+func ValidKey(key string) bool { return len(key) <= 128 && keyPattern.MatchString(key) }
+
+// ValidVersion reports whether a string has the grammar of a pack version.
+func ValidVersion(version string) bool { return versionPattern.MatchString(version) }
+
 func strictDocument(data []byte, shape *shape, invalid, noncanonical string) (map[string]any, error) {
 	value, err := canonicaljson.DecodeStrict(data)
 	if err != nil {
 		return nil, fail(invalid)
 	}
-	m, ok := object(value)
-	if !ok || !validPackNumbers(value) || !shape.Matches(value) {
+	m, ok := schema.Object(value)
+	if !ok || !schema.SafeNumbers(value) || !shape.Matches(value) {
 		return nil, fail(invalid)
 	}
 	encoded, err := canonicaljson.Marshal(value)
@@ -146,7 +155,11 @@ func DecodeHint(data []byte) (string, error) {
 	}
 	return m["trust_repository_id"].(string), nil
 }
-func singleLine(value string, max int) bool {
+
+// SingleLine reports whether a string is one line of at most max characters:
+// not empty, valid UTF-8 in NFC, with no surrounding white space, no control
+// character and no line or paragraph separator.
+func SingleLine(value string, max int) bool {
 	if value == "" || !utf8.ValidString(value) || !norm.NFC.IsNormalString(value) || strings.TrimSpace(value) != value || utf8.RuneCountInString(value) > max {
 		return false
 	}
@@ -193,7 +206,7 @@ func ValidateManifestContract(m Manifest) error {
 }
 
 func ValidateManifestLicense(m Manifest) error {
-	if !validLicense(m.License) {
+	if !ValidLicense(m.License) {
 		return fail("content_semantic_invalid")
 	}
 	return nil
@@ -209,7 +222,7 @@ func PayloadDigest(files []File) (string, error) {
 	h.Write([]byte("cartulary.reference_pack.payload.v1\x00"))
 	previous := ""
 	for _, file := range files {
-		digest, ok := hexBytes(file.SHA256, 32)
+		digest, ok := schema.HexBytes(file.SHA256, 32)
 		if !ok || file.Size < 0 || file.Size > 268435456 || ValidatePath(file.Path, false) != nil || file.Path <= previous {
 			return "", fail("manifest_schema_invalid")
 		}

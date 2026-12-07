@@ -1,7 +1,6 @@
 package packformat
 
 import (
-	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -9,7 +8,7 @@ import (
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
-const PortableReferencesSchemaID = "reference_pack_refs.v3"
+const portableReferencesSchemaID = "reference_pack_refs.v3"
 
 type PortableVersion struct {
 	SetMember
@@ -28,13 +27,19 @@ type PortableReferences struct {
 var portableReferencesShape = compileProjection("reference_pack_refs.v3.schema.json")
 
 // DecodePortableReferences authenticates no content. It admits the complete
-// reference graph before any destination lookup or trust decision is made.
+// reference graph before any destination lookup or trust decision is made. It
+// reads the transport form, which ends in a newline.
 func DecodePortableReferences(data []byte) (PortableReferences, error) {
-	if !documentSizeAdmitted(len(data), portableReferencesMaxBytes) {
-		return PortableReferences{}, fail("reference_pack_refs.exact_shape")
-	}
-	value, err := canonicaljson.DecodeStrict(data)
-	if err != nil || !portableReferencesShape.matches(value) {
+	return decodePortableReferences(data, admission{shape: portableReferencesShape, maxBytes: portableReferencesMaxBytes, reserialized: true})
+}
+
+// DecodeRetainedPortableReferences additionally requires canonical stored bytes.
+func DecodeRetainedPortableReferences(data []byte) (PortableReferences, error) {
+	return decodePortableReferences(data, admission{shape: portableReferencesShape, maxBytes: portableReferencesMaxBytes})
+}
+
+func decodePortableReferences(data []byte, rule admission) (PortableReferences, error) {
+	if _, ok := rule.object(data); !ok {
 		return PortableReferences{}, fail("reference_pack_refs.exact_shape")
 	}
 	var refs PortableReferences
@@ -58,7 +63,7 @@ func DecodePortableReferences(data []byte) (PortableReferences, error) {
 		}
 		profile, ok := ProfileForKey(v.Key)
 		if !ok || v.ProfileID != profile.ID || v.ProfileVersion != profile.Version ||
-			!v.DistributionKind.recordedMethod(v.VerificationMethod) {
+			!v.DistributionKind.RecordedMethod(v.VerificationMethod) {
 			return bad()
 		}
 		versions[tuple] = v
@@ -88,26 +93,10 @@ func DecodePortableReferences(data []byte) (PortableReferences, error) {
 	return refs, nil
 }
 
-// DecodeRetainedPortableReferences additionally requires canonical stored bytes.
-// Incoming transport admission retains its separate encoding policy.
-func DecodeRetainedPortableReferences(data []byte) (PortableReferences, error) {
-	refs, err := DecodePortableReferences(data)
-	if err != nil {
-		return PortableReferences{}, err
-	}
-	canonical, err := canonicaljson.Marshal(refs)
-	if err != nil || !bytes.Equal(canonical, data) {
-		return PortableReferences{}, fail("reference_pack_refs.exact_shape")
-	}
-	return refs, nil
-}
-
-const portableReferencesMaxBytes = 67108864
-
 // EncodePortableReferences is a producer operation. It orders supplied facts
 // but never fills in missing content identity, provenance, or trust facts.
 func EncodePortableReferences(sets []Set, versions []PortableVersion) ([]byte, error) {
-	refs := PortableReferences{SchemaID: PortableReferencesSchemaID, Sets: append([]Set{}, sets...), Versions: append([]PortableVersion{}, versions...)}
+	refs := PortableReferences{SchemaID: portableReferencesSchemaID, Sets: append([]Set{}, sets...), Versions: append([]PortableVersion{}, versions...)}
 	slices.SortFunc(refs.Sets, func(a, b Set) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortFunc(refs.Versions, func(a, b PortableVersion) int {
 		return strings.Compare(a.Key+"\x00"+a.Version+"\x00"+a.ManifestSHA256+"\x00"+a.PayloadSHA256, b.Key+"\x00"+b.Version+"\x00"+b.ManifestSHA256+"\x00"+b.PayloadSHA256)

@@ -26,6 +26,7 @@ type referenceDependencies struct {
 	clockTrusted bool
 	limits       Limits
 	now          func() time.Time
+	hooks        VerificationHooks
 }
 
 // Admission and preparation are complete components with distinct capabilities.
@@ -48,6 +49,9 @@ type Coordinator struct {
 	finalizer      JobSuccessFinalizer
 	executionGuard referenceJobExecutionGuard
 	registryUsage  RegistryUsageReader
+	// invalidate publishes definitive loss of a version's retained content.
+	// It is the integrity service's operation.
+	invalidate func(ctx context.Context, key, version string) error
 }
 
 type referenceJobExecutionGuard interface {
@@ -58,13 +62,13 @@ type ImportAdmission interface {
 	PrepareImport(context.Context, io.Reader) (*PendingImport, error)
 }
 type ImportAdmissionOptions struct {
-	Lifetime      *VerificationLifetime
-	Postgres      dbport.DB
-	Storage       ArtifactStorage
-	Configuration Configuration
-	Limits        Limits
-	JobAdmission  referenceJobAdmission
-	Now           func() time.Time
+	Lifetime     *VerificationLifetime
+	Postgres     dbport.DB
+	Storage      ArtifactStorage
+	ClockTrusted bool
+	Limits       Limits
+	JobAdmission referenceJobAdmission
+	Now          func() time.Time
 }
 
 func NewImportAdmission(options ImportAdmissionOptions) (ImportAdmission, error) {
@@ -74,18 +78,20 @@ func NewImportAdmission(options ImportAdmissionOptions) (ImportAdmission, error)
 	if err := options.Limits.Validate(); err != nil {
 		return nil, err
 	}
-	return &importAdmission{referenceDependencies: &referenceDependencies{lifetime: options.Lifetime, pool: options.Postgres, storage: options.Storage, clockTrusted: options.Configuration.ClockTrusted, limits: options.Limits, now: options.Now}, admission: options.JobAdmission}, nil
+	return &importAdmission{referenceDependencies: &referenceDependencies{lifetime: options.Lifetime, pool: options.Postgres, storage: options.Storage, clockTrusted: options.ClockTrusted, limits: options.Limits, now: options.Now}, admission: options.JobAdmission}, nil
 }
 
+// VerificationRequest is a user's reverification or refresh request. Import
+// admission reuses it for the request identity of an import; the admitted
+// actor of an import, user or local operator, is in its operation admission.
 type VerificationRequest struct {
-	OperatorOperationID uuid.UUID
-	Kind                string
-	ActorUserID         uuid.UUID
-	ClientTxnID         string
-	PackKeys            []string
-	KeysProvided        bool
-	PackVersion         string
-	Reason              *string
+	Kind         string
+	ActorUserID  uuid.UUID
+	ClientTxnID  string
+	PackKeys     []string
+	KeysProvided bool
+	PackVersion  string
+	Reason       *string
 }
 
 // PendingImport owns a prepared immutable upload until the complete transport
@@ -105,7 +111,7 @@ type PendingImport struct {
 // copy. PrepareImport followed by Accept or AcceptLocalOperator is the only
 // production import path; it runs behind the upload envelope and media gates.
 func (c *importAdmission) PrepareImport(ctx context.Context, source io.Reader) (*PendingImport, error) {
-	ctx, end := observeReferenceOperation(ctx, c.observer, "reference_pack.import")
+	ctx, end := observeReferenceOperation(ctx, c.observer, operationImport)
 	identity, input, err := c.prepareImportInput(ctx, source)
 	if err != nil {
 		end(referenceOutcome(err))
@@ -137,10 +143,12 @@ func (p *PendingImport) accept(ctx context.Context, actor, operatorOperation uui
 	if p == nil || p.finished {
 		return JobAcceptedResult{}, errors.New("reference pack: closed import preparation")
 	}
-	defer p.input.releasePublication()
+	// The admission below is authoritative once it commits or replays. A lease
+	// that then fails to release leaves cleanup work, not a failed operation.
+	defer func() { _ = p.input.releasePublication() }()
 	c := p.owner
 	identity, input := p.identity, p.input
-	request := VerificationRequest{Kind: "import", ActorUserID: actor, OperatorOperationID: operatorOperation, ClientTxnID: clientTxnID}
+	request := VerificationRequest{Kind: "import", ActorUserID: actor, ClientTxnID: clientTxnID}
 	a := operationAdmission{ID: uuid.New(), Kind: "import", ActorKind: "user", Actor: &actor, At: c.now().UTC(), Import: &identity, InputObject: &input, ContainerRef: &input.Reference, ContainerSHA: &input.Digest, ContainerBytes: &input.Size, ClockTrusted: c.clockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds}
 	if operatorOperation != uuid.Nil {
 		a.ID = operatorOperation
@@ -210,7 +218,7 @@ func (c *referenceDependencies) prepareImportInputScoped(ctx context.Context, so
 }
 
 func (c *importAdmission) VerifyRetained(ctx context.Context, request VerificationRequest) (JobAcceptedResult, error) {
-	if request.OperatorOperationID != uuid.Nil || (request.Kind != "reverify" && request.Kind != "refresh") {
+	if request.Kind != "reverify" && request.Kind != "refresh" {
 		return JobAcceptedResult{}, errors.New("reference pack: invalid verification operation")
 	}
 	a := operationAdmission{ID: uuid.New(), Kind: request.Kind, ActorKind: "user", Actor: &request.ActorUserID, At: c.now().UTC(), Keys: request.PackKeys, Version: request.PackVersion, ClockTrusted: c.clockTrusted, TimeoutSeconds: c.limits.ReferencePacks.MaxVerificationSeconds}
@@ -231,10 +239,17 @@ func malformedPackKeyRejection(kind string) error {
 	return errNotFound
 }
 
+// accept admits one lifecycle Job. The operation admission names the actor: a
+// local operator's operation is its own identity and idempotency key, and it
+// has no user and no receipt.
 func (c *importAdmission) accept(ctx context.Context, request VerificationRequest, a operationAdmission) (JobAcceptedResult, bool, error) {
-	local := request.OperatorOperationID != uuid.Nil
-	if request.ClientTxnID == "" || (local && (request.Kind != "import" || request.ActorUserID != uuid.Nil || request.ClientTxnID != request.OperatorOperationID.String() || a.ID != request.OperatorOperationID || a.ActorKind != "local_operator" || a.Actor != nil)) || (!local && request.ActorUserID == uuid.Nil) {
+	local := a.ActorKind == "local_operator"
+	if request.ClientTxnID == "" || (local && (request.Kind != "import" || request.ActorUserID != uuid.Nil || request.ClientTxnID != a.ID.String() || a.Actor != nil)) || (!local && request.ActorUserID == uuid.Nil) {
 		return JobAcceptedResult{}, false, errors.New("reference pack: missing admitted actor or idempotency identity")
+	}
+	var operatorOperation uuid.UUID
+	if local {
+		operatorOperation = a.ID
 	}
 	identity, err := verificationRequestIdentity(request, a.ContainerSHA)
 	if err != nil {
@@ -293,14 +308,14 @@ func (c *importAdmission) accept(ctx context.Context, request VerificationReques
 	scope := jobs.Scope{Kind: jobs.ScopeKindDeployment}
 	var admission *jobs.ExtensionJobAdmission
 	if request.Kind == "import" {
-		admission, err = jobs.NewAttributedExtensionJobAdmission(ProfileID, jobs.NewRouteIdempotencyKey(key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID), scope, request.OperatorOperationID, normalized)
+		admission, err = jobs.NewAttributedExtensionJobAdmission(ProfileID, jobs.NewRouteIdempotencyKey(key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID), scope, operatorOperation, normalized)
 	} else {
 		admission, err = jobs.NewExtensionJobAdmission(ProfileID, jobs.NewRouteIdempotencyKey(key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID), scope, normalized)
 	}
 	if err != nil {
 		return JobAcceptedResult{}, false, err
 	}
-	job, err := c.admission.CreateQueuedTx(ctx, tx, jobs.EnqueueParams{JobKind: referenceCatalogJobKind(request.Kind), Scope: scope, SubmittedByUserID: request.ActorUserID, OperatorOperationID: request.OperatorOperationID, AuthPolicy: jobs.AuthPolicyDeploymentAdmin, Cancelable: true, Progress: jobs.Progress{Completed: 0, Total: intPtr(1)}, Extension: admission}, a.At)
+	job, err := c.admission.CreateQueuedTx(ctx, tx, jobs.EnqueueParams{JobKind: referenceCatalogJobKind(request.Kind), Scope: scope, SubmittedByUserID: request.ActorUserID, OperatorOperationID: operatorOperation, AuthPolicy: jobs.AuthPolicyDeploymentAdmin, Cancelable: true, Progress: jobs.Progress{Completed: 0, Total: intPtr(1)}, Extension: admission}, a.At)
 	if err != nil {
 		return JobAcceptedResult{}, false, err
 	}

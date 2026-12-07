@@ -7,6 +7,7 @@ import (
 	"time"
 
 	extensiondeadline "github.com/JochiRaider/cartulary/internal/modules/extensions/deadline"
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -96,12 +97,12 @@ func (e *IncidentReferenceExecution) CompleteFinalization(finalize func(context.
 }
 
 func (e *IncidentReferenceExecution) activate(seconds int64) error {
-	if seconds < 60 || seconds > 86400 {
+	if !packformat.VerificationSeconds.Admits(seconds) {
 		return errors.New("reference pack: invalid portable execution budget")
 	}
 	if e.seconds != 0 {
 		if e.seconds != seconds {
-			return &OperationRejection{Reason: "stale_admission_state"}
+			return &OperationRejection{Reason: ReasonStaleAdmissionState}
 		}
 		return e.ctx.Err()
 	}
@@ -141,11 +142,7 @@ func (e *IncidentReferenceExecution) ClassifyAbsent(ctx context.Context, err err
 			err = observed
 		}
 	}
-	if errors.Is(err, jobs.ErrCancellationRequested) && cancellation == nil {
-		sample := time.Since(e.started).Nanoseconds()
-		cancellation = &sample
-	}
-	if cancellation == nil {
+	if cancellation == nil && !errors.Is(err, jobs.ErrCancellationRequested) {
 		job, observeErr := e.owner.verifier.operations.ObserveExecution(ctx, e.execution)
 		if fatal := e.fatalError(observeErr); fatal != nil {
 			return "", "", nil, fatal
@@ -158,34 +155,12 @@ func (e *IncidentReferenceExecution) ClassifyAbsent(ctx context.Context, err err
 			cancellation = &sample
 		}
 	}
-	var expiry *int64
-	if e.seconds != 0 {
-		deadline := extensiondeadline.New(0, e.seconds, nil)
-		if deadline.Expired(time.Since(e.started).Nanoseconds()) {
-			expiry = &deadline.MonotonicNS
-		}
-	}
-	outcome = "execution_failed"
+	unsettled := "execution_failed"
 	if e.requiredRejection != nil {
-		outcome = "content_rejected"
+		unsettled = "content_rejected"
 	}
-	switch extensiondeadline.Classify(extensiondeadline.CommitProvenAbsent, cancellation, expiry) {
-	case extensiondeadline.OutcomeCanceled:
-		outcome = "canceled"
-	case extensiondeadline.OutcomeTimedOut:
-		outcome = "timed_out"
-		code = "reference_pack_verification_failed"
-		details = map[string]any{"reason_code": "verification_timeout"}
-	default:
-		var rejected *OperationRejection
-		if errors.As(err, &rejected) {
-			code = "reference_pack_operation_rejected"
-			details = map[string]any{"reason_code": rejected.Reason}
-			if rejected.Reason == "stale_admission_state" {
-				outcome = "stale_state"
-			}
-		}
-	}
+	verdict := classifyAbort(err, e.started, e.seconds, cancellation, unsettled)
+	outcome, code, details = verdict.Outcome, verdict.Code, verdict.Details
 	if fatal := e.fatalError(err); fatal != nil {
 		return "", "", nil, fatal
 	}

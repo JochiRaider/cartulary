@@ -18,7 +18,7 @@ type ProducedEntraPack struct {
 
 func EntraSetDigest(t testing.TB, f ProducedEntraPack) string {
 	t.Helper()
-	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, "cartulary.reference_pack.dataset.v1")
+	return producedSetDigest(t, f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256)
 }
 
 // EntraRelease reads only canonical public artifacts and the independent JSON

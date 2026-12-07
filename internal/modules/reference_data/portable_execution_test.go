@@ -63,6 +63,58 @@ func testPortableExecutionDeadline(t *testing.T) {
 			t.Fatal(outcome)
 		}
 	})
+	// Within the budget, each cause of a proven-absent commit has one outcome,
+	// code and details. Only a classified cause carries a code.
+	stale, untrusted := &OperationRejection{Reason: "stale_admission_state"}, &OperationRejection{Reason: "clock_untrusted"}
+	rejectedCode := "reference_pack_operation_rejected"
+	for _, test := range []struct {
+		name          string
+		cause         error
+		required      bool
+		status        string
+		outcome, code string
+		reason        string
+	}{
+		{name: "operational failure", cause: errors.New("storage unavailable"), outcome: "execution_failed"},
+		{name: "operational failure after a required rejection", cause: errors.New("storage unavailable"), required: true, outcome: "content_rejected"},
+		{name: "stale admission", cause: stale, outcome: "stale_state", code: rejectedCode, reason: "stale_admission_state"},
+		{name: "wrapped stale admission", cause: fmt.Errorf("publish: %w", stale), outcome: "stale_state", code: rejectedCode, reason: "stale_admission_state"},
+		{name: "stale admission after a required rejection", cause: stale, required: true, outcome: "stale_state", code: rejectedCode, reason: "stale_admission_state"},
+		{name: "other rejection", cause: untrusted, outcome: "execution_failed", code: rejectedCode, reason: "clock_untrusted"},
+		{name: "other rejection after a required rejection", cause: untrusted, required: true, outcome: "content_rejected", code: rejectedCode, reason: "clock_untrusted"},
+		{name: "cancellation reported by the cause", cause: jobs.ErrCancellationRequested, outcome: "canceled"},
+		{name: "cancellation observed on the Job", cause: errors.New("storage unavailable"), status: jobs.StatusCancelRequested, outcome: "canceled"},
+		{name: "cancellation precedes a rejection", cause: stale, status: jobs.StatusCancelRequested, outcome: "canceled"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status := test.status
+			if status == "" {
+				status = jobs.StatusRunning
+			}
+			owner := &incidentReferences{verifier: &verificationService{referenceDependencies: &referenceDependencies{}, operations: &observedStatusJobs{status: status}}}
+			e := &IncidentReferenceExecution{owner: owner, started: time.Now()}
+			if test.required {
+				e.requiredRejection = &PreparedReferenceImport{}
+			}
+			outcome, code, details, err := e.ClassifyAbsent(context.Background(), test.cause)
+			if err != nil || outcome != test.outcome || code != test.code || e.failure != test.outcome {
+				t.Fatal(outcome, code, details, err)
+			}
+			if test.reason == "" && details != nil || test.reason != "" && (len(details) != 1 || details["reason_code"] != test.reason) {
+				t.Fatal("details", details)
+			}
+		})
+	}
+}
+
+// observedStatusJobs reports one Job status to every execution observation.
+type observedStatusJobs struct {
+	terminalAfterCommitJobs
+	status string
+}
+
+func (f *observedStatusJobs) ObserveExecution(context.Context, jobs.Execution) (jobs.Resource, error) {
+	return jobs.Resource{Status: f.status}, nil
 }
 
 func testPortableExecutionCompletion(t *testing.T) {
@@ -306,18 +358,6 @@ func (f *terminalAfterCommitJobs) Get(context.Context, uuid.UUID) (jobs.Resource
 		return jobs.Resource{Status: jobs.StatusSucceeded}, nil
 	}
 	return jobs.Resource{Status: jobs.StatusRunning}, nil
-}
-
-func (f *terminalAfterCommitJobs) UpdateProgress(context.Context, jobs.Execution, jobs.Progress, *string) (jobs.Resource, error) {
-	return jobs.Resource{}, errors.New("unexpected progress update")
-}
-
-func (f *terminalAfterCommitJobs) CompleteFailed(context.Context, jobs.Execution, jobs.FailureCompletion) (jobs.Resource, error) {
-	return jobs.Resource{}, errors.New("unexpected failure completion")
-}
-
-func (f *terminalAfterCommitJobs) CompleteCanceled(context.Context, jobs.Execution, jobs.CancellationCompletion) (jobs.Resource, error) {
-	return jobs.Resource{}, errors.New("unexpected cancellation completion")
 }
 
 // testPortableOwnTerminalObservation drives the real execution observer past

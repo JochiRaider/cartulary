@@ -24,14 +24,16 @@ type consumerMemory struct {
 }
 
 func (m *consumerMemory) CurrentSet(context.Context) (PackSet, error) { return m.set, nil }
-func (m *consumerMemory) RetainedSet(_ context.Context, id string) (PackSet, error) {
+func (m *consumerMemory) Member(_ context.Context, id, key string) (PackSetMember, PackProvenance, error) {
 	if id != m.set.ID {
-		return PackSet{}, consumerError("pack_set_not_found")
+		return PackSetMember{}, PackProvenance{}, consumerError("pack_set_not_found")
 	}
-	return m.set, nil
-}
-func (m *consumerMemory) Provenance(_ context.Context, set, key string) (PackProvenance, error) {
-	return m.provenance[key], nil
+	for _, member := range m.set.Members {
+		if member.Key == key {
+			return member, m.provenance[key], nil
+		}
+	}
+	return PackSetMember{}, PackProvenance{}, consumerError("pack_unavailable")
 }
 func (m *consumerMemory) Descriptor(context.Context, PackSetMember) (json.RawMessage, error) {
 	return m.descriptor, nil

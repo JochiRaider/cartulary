@@ -13,7 +13,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
-	"github.com/google/uuid"
 )
 
 var _ reference_data.VerificationStorage = (*RootStorage)(nil)
@@ -69,7 +68,7 @@ func (s *RootStorage) NewWorkspace(ctx context.Context) (result reference_data.V
 			result = nil
 		}
 	}()
-	dir := rootedfs.MustParseReference("reference-packs/verification/" + uuid.NewString())
+	dir := newWorkspaceDirectory()
 	if err := s.temporary.MakePrivateDir(dir); err != nil {
 		return nil, err
 	}

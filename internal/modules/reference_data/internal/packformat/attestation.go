@@ -3,57 +3,43 @@ package packformat
 import (
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
-	"github.com/google/uuid"
 )
 
 var attestationShape = compileProjection("attestation.v1.schema.json")
 
-const attestationMaxBytes = 65536
+// AttestationEventDefined reports whether the attestation contract defines the
+// event kind and the result.
+func AttestationEventDefined(kind, result string) bool {
+	events, results := attestationShape.property("event_kind"), attestationShape.property("result")
+	return events != nil && results != nil && events.matches(kind) && results.matches(result)
+}
 
 // ValidateAttestation admits the complete canonical historical object before
 // publication or restore; an attestation is evidence, never a trust anchor.
 func ValidateAttestation(data []byte) error {
 	invalid := errors.New("reference pack: invalid historical attestation")
-	object, ok := admitDocument(data, attestationShape, attestationMaxBytes)
+	object, ok := admission{shape: attestationShape, maxBytes: attestationMaxBytes}.object(data)
 	if !ok {
 		return invalid
 	}
-	at := object["occurred_at"].(string)
-	parsed, err := time.Parse(time.RFC3339Nano, at)
-	if err != nil || parsed.UTC().Format(time.RFC3339Nano) != at {
-		return invalid
-	}
-	for _, name := range []string{"actor_user_id", "operator_operation_id"} {
-		if value := object[name]; value != nil {
-			id, err := uuid.Parse(value.(string))
-			if err != nil || id == uuid.Nil || id.String() != value {
-				return invalid
-			}
-		}
-	}
+	// The shape admits the two timestamps and the two identifiers in
+	// canonical form only.
 	if (object["actor_kind"] == "user") != (object["actor_user_id"] != nil) || (object["actor_kind"] == "local_operator") != (object["operator_operation_id"] != nil) {
 		return invalid
 	}
-	if expiry := object["trust_valid_until"]; expiry != nil {
-		value, err := time.Parse(time.RFC3339Nano, expiry.(string))
-		if err != nil || value.UTC().Format(time.RFC3339Nano) != expiry {
-			return invalid
-		}
-	}
 	signers := object["verified_signer_key_ids"].([]any)
-	previous := ""
-	for _, id := range signers {
-		if previous >= id.(string) {
-			return invalid
-		}
-		previous = id.(string)
+	if !strictlyAscending(signers) {
+		return invalid
 	}
 	versions := object["trusted_metadata_versions"].(map[string]any)
-	if distributionOf(object["distribution_kind"]) == PackagedBuiltin {
-		if object["verification_method"] != PackagedReleaseMethod || object["container_sha256"] != nil || object["trust_repository_id"] != nil || object["trust_valid_until"] != nil || len(signers) != 0 {
+	distribution := distributionOf(object["distribution_kind"])
+	if method, _ := object["verification_method"].(string); !distribution.RecordedMethod(method) {
+		return invalid
+	}
+	if distribution == PackagedBuiltin {
+		if object["container_sha256"] != nil || object["trust_repository_id"] != nil || object["trust_valid_until"] != nil || len(signers) != 0 {
 			return invalid
 		}
 		for _, v := range versions {
@@ -61,8 +47,6 @@ func ValidateAttestation(data []byte) error {
 				return invalid
 			}
 		}
-	} else if object["verification_method"] != TUFBundleMethod {
-		return invalid
 	}
 	if !slices.Contains([]string{"import_verification", "reverification", "refresh_verification"}, object["event_kind"].(string)) && object["container_sha256"] != nil {
 		return invalid

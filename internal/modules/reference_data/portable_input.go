@@ -76,7 +76,7 @@ func (r *incidentReferences) preparePortableContainer(ctx context.Context, reque
 	if identity.Manifest != nil {
 		m := *identity.Manifest
 		payload, err := packformat.PayloadDigest(m.Files)
-		if identity.ManifestSHA256 != reference.ManifestSHA256 || reference.DistributionKind != packformat.OperatorImported || reference.VerificationMethod != packformat.TUFBundleMethod ||
+		if identity.ManifestSHA256 != reference.ManifestSHA256 || reference.DistributionKind != packformat.OperatorImported || !reference.DistributionKind.RecordedMethod(reference.VerificationMethod) ||
 			reference.Contract != m.Contract || reference.ProfileID != m.ProfileID || reference.ProfileVersion != m.ProfileVersion || reference.SourceProfileID != m.SourceProfileID || reference.SourceProfileSHA256 != m.SourceProfileSHA256 || err == nil && payload != reference.PayloadSHA256 {
 			return nil, portableIdentityError()
 		}

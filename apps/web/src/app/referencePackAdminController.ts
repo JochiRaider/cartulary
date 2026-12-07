@@ -1,6 +1,10 @@
 import { cartularyReferencePackProgressContract as timing } from "@cartulary/ui-contracts";
 import { clientTxnID } from "../services/browserApi";
 import {
+  commonJobDoesNotRegress,
+  terminalCommonJob,
+} from "../services/commonJobContract";
+import {
   cancelReferencePackJob,
   captureReferencePackAttempt,
   listReferencePacks,
@@ -17,7 +21,6 @@ import {
   submitReferencePackAttempt,
 } from "../services/referencePacks";
 import {
-  acceptsReferencePackJob,
   catalogAccepted,
   catalogFailed,
   catalogInvalidated,
@@ -35,7 +38,6 @@ import {
   referencePackJobPurpose,
   sameReferencePackQuery,
   selectionChanged,
-  terminalReferencePackJobStates,
 } from "./referencePackAdminModel";
 
 export type ReferencePackAccess = {
@@ -65,8 +67,26 @@ export type ReferencePackAdminPorts = {
 export const referencePackTiming = {
   read: 30_000,
   admission: 120_000,
+  /** The delay before an observation of a Job that changed recently. */
   poll: 1_000,
+  /** How many unchanged observations in a row keep that delay. */
+  pollSteady: 30,
+  /** The longest delay between observations of a Job that does not change. */
+  pollCap: 30_000,
 } as const;
+/**
+ * The delay before the next observation of a Job whose status and progress
+ * the last `unchanged` observations found as they were. A verification may
+ * run for a day, so the short delay holds for the first half minute and then
+ * doubles up to a cap. A change, or a retry the administrator asks for,
+ * starts again.
+ */
+export function referencePackPollDelay(unchanged: number) {
+  const { poll, pollSteady, pollCap } = referencePackTiming;
+  return unchanged < pollSteady
+    ? poll
+    : Math.min(pollCap, poll * 2 ** (unchanged - pollSteady + 1));
+}
 export const referencePackTransportPorts = {
   list: listReferencePacks,
   version: readReferencePackVersion,
@@ -90,6 +110,8 @@ export class ReferencePackAdminController {
   private readonly diagnosticReads = new Map<string, AbortController>();
   private jobRead: Promise<boolean> | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Observations in a row that left a Job's status and progress unchanged. */
+  private readonly unchangedObservations = new Map<string, number>();
   private readonly requests = new Set<AbortController>();
   private authorityInput: ReferencePackAuthority | null = null;
   constructor(private readonly ports: ReferencePackAdminPorts) {}
@@ -197,6 +219,7 @@ export class ReferencePackAdminController {
     this.catalogAbort = null;
     this.jobAbort = null;
     this.jobRead = null;
+    this.unchangedObservations.clear();
     this.publish({ ...initialReferencePackState(), active: this.state.active });
   }
   dispose() {
@@ -572,7 +595,7 @@ export class ReferencePackAdminController {
         result.job.submitted_by_user_id !== authority.actorId ||
         (existing &&
           (existing.operationId !== operation.id ||
-            !acceptsReferencePackJob(existing.snapshot, result.job)))
+            !commonJobDoesNotRegress(existing.snapshot, result.job)))
       ) {
         this.publish({
           ...this.state,
@@ -654,17 +677,20 @@ export class ReferencePackAdminController {
       return;
     const next = Object.entries(this.state.jobs).find(
       ([, job]) =>
-        (!terminalReferencePackJobStates.has(job.snapshot.status) ||
+        (!terminalCommonJob(job.snapshot) ||
           (this.state.operation?.phase === "accepted" &&
             this.state.operation.jobId === job.snapshot.job_id)) &&
         (job.observation === "idle" || job.observation === "paused") &&
         !["checking", "submitting"].includes(job.cancellation?.phase ?? ""),
     );
     if (!next) return;
-    this.pollTimer = setTimeout(() => {
-      this.pollTimer = null;
-      void this.observeJob(next[0]);
-    }, referencePackTiming.poll);
+    this.pollTimer = setTimeout(
+      () => {
+        this.pollTimer = null;
+        void this.observeJob(next[0]);
+      },
+      referencePackPollDelay(this.unchangedObservations.get(next[0]) ?? 0),
+    );
   }
   retryObservation = async (id: string) => {
     if (!this.canCommand() || this.state.jobs[id]?.observation === "reading")
@@ -672,6 +698,7 @@ export class ReferencePackAdminController {
     const epoch = this.epoch;
     if (this.jobRead !== null) await this.jobRead;
     if (epoch !== this.epoch || !this.canCommand()) return;
+    this.unchangedObservations.delete(id);
     await this.observeJob(id);
   };
   private async observeJob(
@@ -758,13 +785,21 @@ export class ReferencePackAdminController {
   }
   private acceptJob(id: string, snapshot: ReferencePackJobResource) {
     const job = this.state.jobs[id];
-    if (!job || !acceptsReferencePackJob(job.snapshot, snapshot)) return false;
-    const terminal = terminalReferencePackJobStates.has(snapshot.status);
+    if (!job || !commonJobDoesNotRegress(job.snapshot, snapshot)) return false;
+    const terminal = terminalCommonJob(snapshot);
     const newlyTerminal =
       terminal &&
-      (!terminalReferencePackJobStates.has(job.snapshot.status) ||
+      (!terminalCommonJob(job.snapshot) ||
         (this.state.operation?.phase === "accepted" &&
           this.state.operation.jobId === id));
+    const changed =
+      snapshot.status !== job.snapshot.status ||
+      snapshot.progress.completed !== job.snapshot.progress.completed ||
+      snapshot.progress.total !== job.snapshot.progress.total;
+    this.unchangedObservations.set(
+      id,
+      changed ? 0 : (this.unchangedObservations.get(id) ?? 0) + 1,
+    );
     this.publish(jobObserved(this.state, id, snapshot));
     if (snapshot.status !== job.snapshot.status || newlyTerminal)
       this.announce(
@@ -787,7 +822,7 @@ export class ReferencePackAdminController {
     if (
       !replay &&
       (job.cancellation?.phase === "uncertain" ||
-        terminalReferencePackJobStates.has(job.snapshot.status))
+        terminalCommonJob(job.snapshot))
     )
       return;
     const request =
@@ -817,11 +852,7 @@ export class ReferencePackAdminController {
       if (!current() || activation !== this.activation || !this.state.active)
         return;
       const latest = this.state.jobs[id]?.snapshot;
-      if (
-        !observed ||
-        !latest?.cancelable ||
-        terminalReferencePackJobStates.has(latest.status)
-      ) {
+      if (!observed || !latest?.cancelable || terminalCommonJob(latest)) {
         this.updateJob(id, (value) => ({
           ...value,
           cancellation: {
@@ -975,13 +1006,14 @@ export class ReferencePackAdminController {
     const job = this.state.jobs[id];
     if (
       !job ||
-      !terminalReferencePackJobStates.has(job.snapshot.status) ||
+      !terminalCommonJob(job.snapshot) ||
       (this.state.operation?.jobId === id &&
         this.state.operation.phase === "accepted")
     )
       return;
     const jobs = { ...this.state.jobs };
     delete jobs[id];
+    this.unchangedObservations.delete(id);
     this.diagnosticReads.get(id)?.abort();
     this.diagnosticReads.delete(id);
     const diagnostics = { ...this.state.diagnostics };

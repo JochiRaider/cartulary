@@ -20,6 +20,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/internal/packformat"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 type engineContainer struct{ *bytes.Reader }
@@ -143,7 +144,7 @@ func TestCanonicalVerificationEngineIndependentSignedContainer_Unit(t *testing.T
 	trust := testTrustBootstrap(t, v.Repository, []byte(v.Bootstrap))
 	storage := &engineStorage{container: container}
 	ref, _ := ParseStorageRef("objects/fixture.zip")
-	attempt := verificationAttempt{Retained: &ref, ContainerSHA256: v.ContainerSHA, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: trust.repositories}
+	attempt := verificationAttempt{Retained: &ref, ContainerSHA256: v.ContainerSHA, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: envelope.DefaultArchiveLimits(), Repositories: trust.repositories}
 	var rows builtinRows
 	factory := func(context.Context, packformat.Manifest, string, string) (packformat.ContentSink, error) {
 		return &rows, nil
@@ -248,7 +249,7 @@ func canonicalEngineFixture(t *testing.T) (*engineStorage, verificationAttempt) 
 	}
 	trust := testTrustBootstrap(t, v.Repository, []byte(v.Bootstrap))
 	ref, _ := ParseStorageRef("objects/fixture.zip")
-	return &engineStorage{container: container}, verificationAttempt{Retained: &ref, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: trust.repositories}
+	return &engineStorage{container: container}, verificationAttempt{Retained: &ref, Start: v.At, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: envelope.DefaultArchiveLimits(), Repositories: trust.repositories}
 }
 func verifyEngineFixture(storage VerificationStorage, attempt verificationAttempt) (*verifiedContent, error) {
 	return verifyTestCanonicalContainer(context.Background(), storage, attempt, func(context.Context, packformat.Manifest, string, string) (packformat.ContentSink, error) {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -30,23 +30,23 @@ const (
 	// limits.reference_packs.max_verification_seconds for the default command
 	// bound, so a healthy import never reaches it.
 	referencePackTimeoutMarginSeconds = 60
-	// referencePackMaxTimeoutSeconds is the greatest command bound: the
-	// greatest verification limit plus the margin.
-	referencePackMaxTimeoutSeconds = 86400 + referencePackTimeoutMarginSeconds
 	// referencePackObservationInterval paces Job observation.
 	referencePackObservationInterval = time.Second
 )
 
-// The closed internal_error reasons of the import command. Each names the
-// step that failed. A step is classified by where it failed and by typed
-// errors, never by error text.
+// The closed internal_error reasons of the import command (RP-REQ-182). Each
+// names the step that failed, and the last one names the Job's own failure. A
+// step is classified by where it failed and by typed errors, never by error
+// text.
 const (
 	referencePackConfigurationUnavailable = "configuration_unavailable"
 	referencePackSchemaNotReady           = "schema_not_ready"
+	referencePackRetainedStateUnavailable = "retained_state_unavailable"
 	referencePackProcessLeaseUnavailable  = "process_lease_unavailable"
 	referencePackStorageUnavailable       = "storage_unavailable"
 	referencePackAdmissionFailed          = "admission_failed"
 	referencePackObservationFailed        = "observation_failed"
+	referencePackJobExecutionFailed       = "job_execution_failed"
 )
 
 // errReferencePackLeaseLost is the cancellation cause of the local runtime
@@ -119,12 +119,18 @@ func parseReferencePackImport(args []string) (referencePackImportCommand, bool) 
 			value = args[index]
 		}
 		seconds, err := strconv.Atoi(value)
-		if err != nil || strconv.Itoa(seconds) != value || seconds < 1 || seconds > referencePackMaxTimeoutSeconds {
+		if err != nil || strconv.Itoa(seconds) != value || seconds < 1 || int64(seconds) > referencePackMaxTimeoutSeconds() {
 			return command, false
 		}
 		command.timeout = time.Duration(seconds) * time.Second
 	}
 	return command, hasBundle
+}
+
+// referencePackMaxTimeoutSeconds is the greatest command bound: the greatest
+// verification limit that a deployment may configure, plus the margin.
+func referencePackMaxTimeoutSeconds() int64 {
+	return reference_data.VerificationSecondsCeiling() + referencePackTimeoutMarginSeconds
 }
 
 // referencePackDefaultTimeout is the command bound when the flag is omitted:
@@ -133,7 +139,7 @@ func parseReferencePackImport(args []string) (referencePackImportCommand, bool) 
 // limit is clamped to its valid ceiling.
 func referencePackDefaultTimeout(loaded configassembly.Loaded) time.Duration {
 	seconds := loaded.Deployment().Limits.ReferencePacks.MaxVerificationSeconds
-	seconds = min(max(seconds, 0), referencePackMaxTimeoutSeconds-referencePackTimeoutMarginSeconds)
+	seconds = min(max(seconds, 0), reference_data.VerificationSecondsCeiling())
 	return time.Duration(seconds+referencePackTimeoutMarginSeconds) * time.Second
 }
 
@@ -149,6 +155,19 @@ type referencePackLocalImport interface {
 type referencePackOpenFailure struct {
 	step string
 	err  error
+}
+
+// refusal returns the typed refusal that the cause carries, if any. A refusal
+// is an outcome of its own and not an internal_error: the deployment does not
+// claim the profile, or its retained content is incompatible.
+func (f *referencePackOpenFailure) refusal() (code, reason string, ok bool) {
+	switch {
+	case errors.Is(f.err, referenceassembly.ErrImportNotAdmitted):
+		return "extension_profile_not_claimed", "", true
+	case contractadmission.IsIncompatible(f.err):
+		return "reference_pack_operation_rejected", "contract_incompatible", true
+	}
+	return "", "", false
 }
 
 type referencePackExecutor struct {
@@ -214,8 +233,8 @@ func (e referencePackExecutor) execute(caller context.Context, args []string, id
 	}
 	port, closePort, failure := e.open(ctx, loaded)
 	if failure != nil {
-		if contractadmission.IsIncompatible(failure.err) {
-			result.fail("reference_pack_operation_rejected", "contract_incompatible")
+		if code, reason, ok := failure.refusal(); ok {
+			result.fail(code, reason)
 			return 3
 		}
 		return stopped(failure.step)
@@ -236,14 +255,26 @@ type referencePackLocalRuntime struct {
 	ctx       context.Context
 	storage   *referenceassembly.RootStorage
 	admission reference_data.ImportAdmission
-	jobs      interface {
-		Get(context.Context, uuid.UUID) (jobs.Resource, error)
-	}
+	jobs      referenceassembly.JobReader
 	// ticker paces Job observation.
 	ticker func(time.Duration) (<-chan time.Time, func())
 }
 
-func openReferencePackLocalRuntime(ctx context.Context, loaded configassembly.Loaded) (port referencePackLocalImport, close func(), failure *referencePackOpenFailure) {
+// referencePackRuntimeOpener opens the local runtime of the import command.
+// A fatal record of its verification lifetime goes to stderr, which is the
+// command's transport.
+func referencePackRuntimeOpener(stderr io.Writer) func(context.Context, configassembly.Loaded) (referencePackLocalImport, func(), *referencePackOpenFailure) {
+	return func(ctx context.Context, loaded configassembly.Loaded) (referencePackLocalImport, func(), *referencePackOpenFailure) {
+		return openReferencePackLocalRuntime(ctx, loaded, stderr)
+	}
+}
+
+// openReferencePackLocalRuntime opens what the import needs: configuration,
+// the deployment's claims, the database, the import lease, storage, one
+// collection sweep and then admission. Nothing before the lease changes the
+// deployment, and a deployment that does not admit the import is refused
+// before the database is reached.
+func openReferencePackLocalRuntime(ctx context.Context, loaded configassembly.Loaded, stderr io.Writer) (port referencePackLocalImport, close func(), failure *referencePackOpenFailure) {
 	failed := func(step string, err error) (referencePackLocalImport, func(), *referencePackOpenFailure) {
 		return nil, nil, &referencePackOpenFailure{step: step, err: err}
 	}
@@ -251,9 +282,16 @@ func openReferencePackLocalRuntime(ctx context.Context, loaded configassembly.Lo
 		return failed(referencePackConfigurationUnavailable, err)
 	}
 	cfg := loaded.Deployment()
-	lifetime, err := referenceVerificationLifetime(time.Duration(cfg.Timeouts.Extensions.CancellationGraceSeconds)*time.Second, os.Stderr)
+	lifetime, err := referenceVerificationLifetime(time.Duration(cfg.Timeouts.Extensions.CancellationGraceSeconds)*time.Second, stderr)
 	if err != nil {
 		return failed(referencePackConfigurationUnavailable, err)
+	}
+	// A deployment that does not claim the profile is refused here, from the
+	// configuration and the claim contracts alone. The caller reads that typed
+	// refusal from the cause.
+	admitted, err := referenceassembly.ResolveOperatorImport(loaded.RequestedClaims().ProfileIDs())
+	if err != nil {
+		return failed(referencePackAdmissionFailed, err)
 	}
 	settings, err := postgres.ResolveSettings(configassembly.PostgresBinding(cfg), postgres.PurposeRuntime, nil)
 	if err != nil {
@@ -285,9 +323,10 @@ func openReferencePackLocalRuntime(ctx context.Context, loaded configassembly.Lo
 		return failed(referencePackSchemaNotReady, err)
 	}
 	// An incompatible retained state is a typed rejection, which the caller
-	// reads from the cause. Any other failure here is a failed database read.
+	// reads from the cause. Any other failure here is an operational failure
+	// of the retained-state checks; the schema was found ready above.
 	if err := referenceassembly.ValidateRetainedRuntimeState(ctx, pool.Pool()); err != nil {
-		return failed(referencePackSchemaNotReady, err)
+		return failed(referencePackRetainedStateUnavailable, err)
 	}
 	operationCtx, cancel := context.WithCancelCause(ctx)
 	cleanups = append(cleanups, func() { cancel(nil) })
@@ -320,23 +359,19 @@ func openReferencePackLocalRuntime(ctx context.Context, loaded configassembly.Lo
 		return afterLease(referencePackStorageUnavailable, err)
 	}
 	cleanups = append(cleanups, storage.Close)
-	// As in server startup, a scratch reconciliation failure stops before any
-	// collection deletes bytes.
-	if err := storage.ReconcileWorkspaces(operationCtx); err != nil {
+	// The sweep that the server runs before it serves: scratch, then
+	// unreferenced objects, within the collection budget.
+	if err := reference_data.SweepObjects(operationCtx, pool.Pool(), storage, storage, nil); err != nil {
 		return afterLease(referencePackStorageUnavailable, err)
 	}
-	collector, err := reference_data.NewObjectCollector(pool.Pool(), storage, storage, nil)
-	if err != nil {
-		return afterLease(referencePackStorageUnavailable, err)
-	}
-	if err := collector.Sweep(operationCtx); err != nil {
-		return afterLease(referencePackStorageUnavailable, err)
-	}
-	admission, manager, err := referenceassembly.NewOperatorAdmission(operationCtx, pool.Pool(), storage, cfg.ReferencePacks, configassembly.ReferencePackLimits(cfg), loaded.RequestedClaims().ProfileIDs(), func() time.Time { return time.Now().UTC() }, lifetime)
+	admission, jobReader, err := admitted.Open(operationCtx, referenceassembly.OperatorImportOptions{
+		Postgres: pool.Pool(), Storage: storage, ClockTrusted: cfg.ReferencePacks.ClockTrusted, Limits: configassembly.ReferencePackLimits(cfg),
+		Now: func() time.Time { return time.Now().UTC() }, Lifetime: lifetime,
+	})
 	if err != nil {
 		return afterLease(referencePackAdmissionFailed, err)
 	}
-	return &referencePackLocalRuntime{ctx: operationCtx, storage: storage, admission: admission, jobs: manager, ticker: func(interval time.Duration) (<-chan time.Time, func()) {
+	return &referencePackLocalRuntime{ctx: operationCtx, storage: storage, admission: admission, jobs: jobReader, ticker: func(interval time.Duration) (<-chan time.Time, func()) {
 		ticker := time.NewTicker(interval)
 		return ticker.C, ticker.Stop
 	}}, cleanup, nil
@@ -435,15 +470,16 @@ func (r *referencePackLocalRuntime) observe(ctx context.Context, jobID uuid.UUID
 			result.ReasonCode = nil
 			return true
 		case jobs.StatusFailed:
-			// A failed Job without a summary has no declared code to keep.
+			// A failed Job without a summary declares no code: the command
+			// read no outcome, which is its observation step.
 			result.fail("internal_error", referencePackObservationFailed)
 			if job.ErrorSummary != nil {
 				reason, _ := job.ErrorSummary.Details["reason_code"].(string)
-				// A Job's own internal_error names no step of this command.
-				// It takes the observation reason, so every internal_error
-				// result carries one reason of the closed registry.
+				// A Job's own internal_error is the Job's failure and no step
+				// of this command. It takes the one registry reason that says
+				// so, whatever detail the Job carried.
 				if job.ErrorSummary.Code == "internal_error" {
-					reason = referencePackObservationFailed
+					reason = referencePackJobExecutionFailed
 				}
 				result.fail(job.ErrorSummary.Code, reason)
 			}

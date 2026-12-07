@@ -20,7 +20,7 @@ func TestWorkerDatabaseBarriersAreInstanceScoped_Integration(t *testing.T) {
 	second := startReferencePackServerConfigured(t, runtime, appsupport.ServerOptions{
 		Prefix:           "reference-worker-second",
 		TestRouteMode:    appserver.TestRouteModeDisabled,
-		ConfigureRuntime: func(o *server.Options) { o.ReferenceDataComposition = secondBarrier },
+		ConfigureRuntime: func(o *server.Options) { o.ReferencePackVerificationHooks = secondBarrier.Hooks() },
 	})
 	firstAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, first.Server.HTTP.URL)
 	secondAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, second.Server.HTTP.URL)

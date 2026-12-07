@@ -298,6 +298,62 @@ describe("Reference Pack transport", () => {
         problem: { kind, status: 409, code },
       });
     }
+    // A refused import carries its validation summary. One that the contract
+    // does not admit, or that reports another check, is not shown.
+    const summary = referencePackValidationFixture();
+    const refusal = (details: Record<string, unknown>) =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "reference_pack_verification_failed",
+            status: 409,
+            message: "refused",
+            request_id: "request-test",
+            retryable: false,
+            details,
+          },
+        }),
+        { status: 409, headers: { "content-type": "application/json" } },
+      );
+    const check = summary.issues[0]?.check_id;
+    fetchMock.mockResolvedValueOnce(
+      refusal({
+        reason_code: "container_bytes_exceeded",
+        check_id: check,
+        validation_summary: summary,
+      }),
+    );
+    expect(await submitReferencePackAttempt(upload, signal())).toMatchObject({
+      kind: "rejected",
+      problem: { reason: "container_bytes_exceeded", validation: summary },
+    });
+    for (const details of [
+      {
+        reason_code: "container_bytes_exceeded",
+        check_id: "another_check",
+        validation_summary: summary,
+      },
+      {
+        reason_code: "container_bytes_exceeded",
+        check_id: check,
+        validation_summary: { ...summary, issues: [] },
+      },
+      {
+        reason_code: "container_bytes_exceeded",
+        check_id: check,
+        validation_summary: { ...summary, total_issue_count: 2 },
+      },
+    ]) {
+      fetchMock.mockResolvedValueOnce(refusal(details));
+      const refused = await submitReferencePackAttempt(upload, signal());
+      expect(refused).toMatchObject({
+        kind: "rejected",
+        problem: { kind: "verification_failed" },
+      });
+      expect("problem" in refused && refused.problem.validation).toBe(
+        undefined,
+      );
+    }
     // No operation declares reference_pack_state_conflict: it is a client
     // contract failure and never selects the state-conflict outcome.
     fetchMock.mockResolvedValueOnce(
@@ -395,6 +451,27 @@ describe("Reference Pack transport", () => {
         referencePackJobFixture("succeeded", { retained_until: null }),
       ),
     ).toBe(false);
+    // The common Job contract holds for a deployment Job as for any other.
+    for (const outside of [
+      { progress: { completed: 0, total: 0 } },
+      { updated_at: "2025-12-31T23:59:59Z" },
+      { status_route: "/api/v1/jobs/another" },
+    ])
+      expect(
+        validReferencePackJob(referencePackJobFixture("failed", outside)),
+      ).toBe(false);
+    // Only a running Job must have started. A Job that is cancel-requested
+    // while queued can fail without ever starting.
+    expect(
+      validReferencePackJob(
+        referencePackJobFixture("running", { started_at: null }),
+      ),
+    ).toBe(false);
+    expect(
+      validReferencePackJob(
+        referencePackJobFixture("failed", { started_at: null }),
+      ),
+    ).toBe(true);
     expect(
       validReferencePackJob(
         referencePackJobFixture("succeeded", {

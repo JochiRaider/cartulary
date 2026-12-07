@@ -1,5 +1,6 @@
 import { cartularyReferencePackProgressContract as timing } from "@cartulary/ui-contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { commonJobDoesNotRegress } from "../services/commonJobContract";
 import {
   type ReferencePackJobResource,
   type ReferencePackMutation,
@@ -21,10 +22,10 @@ import {
 import {
   ReferencePackAdminController,
   type ReferencePackAdminPorts,
+  referencePackPollDelay,
   referencePackTiming,
 } from "./referencePackAdminController";
 import {
-  acceptsReferencePackJob,
   emptyReferencePackQuery,
   referencePackBusy,
 } from "./referencePackAdminModel";
@@ -589,6 +590,41 @@ describe("Reference Pack execution", () => {
     expect(
       controller.getSnapshot().jobs[referencePackTestJobId]?.snapshot.status,
     ).toBe("running");
+    // The rate of observation is bounded as well. A fresh Job keeps the short
+    // delay, a Job that stops changing is read less often, and progress
+    // starts the short delay again.
+    expect([0, 29, 30, 33, 34, 10_000].map(referencePackPollDelay)).toEqual([
+      1_000, 1_000, 2_000, 16_000, 30_000, 30_000,
+    ]);
+    controller.dispose();
+    const steady = setup();
+    await ready(steady.controller);
+    await steady.controller.run({ kind: "refresh_all" });
+    const reads = () => steady.ports.job.mock.calls.length;
+    // Admission reads the Job at once and finds it running: a change.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads()).toBe(1);
+    // Thirty unchanged observations keep the short delay.
+    await vi.advanceTimersByTimeAsync(
+      referencePackTiming.pollSteady * referencePackTiming.poll,
+    );
+    expect(reads()).toBe(31);
+    // The next one waits twice as long, and the one after it four times.
+    await vi.advanceTimersByTimeAsync(referencePackTiming.poll);
+    expect(reads()).toBe(31);
+    await vi.advanceTimersByTimeAsync(referencePackTiming.poll);
+    expect(reads()).toBe(32);
+    steady.ports.job.mockResolvedValue({
+      kind: "read",
+      value: referencePackJobFixture("running", {
+        progress: { completed: 1, total: 1 },
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(4 * referencePackTiming.poll);
+    expect(reads()).toBe(33);
+    // Progress starts the short delay again.
+    await vi.advanceTimersByTimeAsync(referencePackTiming.poll);
+    expect(reads()).toBe(34);
   });
 
   it("keeps concealed observation unavailable until access is confirmed and clears confirmed loss", async () => {
@@ -664,25 +700,34 @@ describe("Reference Pack execution", () => {
     });
     const running = job("running");
     expect(
-      acceptsReferencePackJob(running, statusOnly(running, "queued")),
+      commonJobDoesNotRegress(running, statusOnly(running, "queued")),
     ).toBe(false);
     const succeeded = job("succeeded");
     expect(
-      acceptsReferencePackJob(succeeded, statusOnly(succeeded, "running")),
+      commonJobDoesNotRegress(succeeded, statusOnly(succeeded, "running")),
     ).toBe(false);
     expect(
-      acceptsReferencePackJob(job("running"), job("running", secondId)),
+      commonJobDoesNotRegress(job("running"), job("running", secondId)),
     ).toBe(false);
-    expect(acceptsReferencePackJob(job("queued"), job("canceled"))).toBe(true);
+    expect(commonJobDoesNotRegress(job("queued"), job("canceled"))).toBe(true);
     expect(
-      acceptsReferencePackJob(job("running"), job("cancel_requested")),
+      commonJobDoesNotRegress(job("running"), job("cancel_requested")),
     ).toBe(true);
-    expect(acceptsReferencePackJob(job("running"), job("failed"))).toBe(true);
-    expect(acceptsReferencePackJob(job("succeeded"), job("succeeded"))).toBe(
+    expect(commonJobDoesNotRegress(job("running"), job("failed"))).toBe(true);
+    expect(commonJobDoesNotRegress(job("succeeded"), job("succeeded"))).toBe(
       true,
     );
+    // A terminal Job is the same resource whatever order its members arrive in.
     expect(
-      acceptsReferencePackJob(
+      commonJobDoesNotRegress(
+        succeeded,
+        Object.fromEntries(
+          Object.entries(succeeded).reverse(),
+        ) as typeof succeeded,
+      ),
+    ).toBe(true);
+    expect(
+      commonJobDoesNotRegress(
         referencePackJobFixture("running", {
           progress: { completed: 3, total: 5 },
         }),

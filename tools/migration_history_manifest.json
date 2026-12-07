@@ -194,6 +194,18 @@
       "filename": "00032_reference_pack_operation_kinds.sql",
       "sha256": "8e5620a76c31554cddb55b090c3b6bac1b26cb8bb51c18b2d247fc4253f9b4f7",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 33,
+      "filename": "00033_reference_pack_schema_residue.sql",
+      "sha256": "7fcd8308f3d9a8364c13db77d7d9f75a99f4921550cc6327e5aceb3272e6bbae",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 34,
+      "filename": "00034_reference_pack_runtime_delete_grants.sql",
+      "sha256": "6244516d68897e311bc4fc5431457848501945f3c13fb60e561b0f006128e04e",
+      "historical_phase_shaped": false
     }
   ]
 }

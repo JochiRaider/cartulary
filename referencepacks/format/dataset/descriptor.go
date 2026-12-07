@@ -2,65 +2,18 @@ package dataset
 
 import (
 	"bytes"
-	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	"github.com/JochiRaider/cartulary/referencepacks/format/schema"
 	"golang.org/x/text/unicode/norm"
 )
 
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 var typePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]{0,63}$`)
-
-func closed(v any, names ...string) (map[string]any, bool) {
-	m, ok := v.(map[string]any)
-	if !ok || len(m) != len(names) {
-		return nil, false
-	}
-	for _, name := range names {
-		if _, ok := m[name]; !ok {
-			return nil, false
-		}
-	}
-	return m, true
-}
-
-func integer(v any, min, max int64) (int64, bool) {
-	n, ok := v.(json.Number)
-	if !ok {
-		return 0, false
-	}
-	s := n.String()
-	if strings.ContainsAny(s, ".eE+") || s == "-0" {
-		return 0, false
-	}
-	x, err := strconv.ParseInt(s, 10, 64)
-	return x, err == nil && x >= min && x <= max
-}
-
-func safeNumbers(v any) bool {
-	switch n := v.(type) {
-	case json.Number:
-		_, ok := integer(n, -MaxSafeInteger, MaxSafeInteger)
-		return ok
-	case map[string]any:
-		for _, child := range n {
-			if !safeNumbers(child) {
-				return false
-			}
-		}
-	case []any:
-		for _, child := range n {
-			if !safeNumbers(child) {
-				return false
-			}
-		}
-	}
-	return true
-}
 
 func document(raw []byte) (map[string]any, error) {
 	v, err := canonicaljson.DecodeStrictBounded(raw, MaxDepth)
@@ -71,7 +24,7 @@ func document(raw []byte) (map[string]any, error) {
 		return nil, invalid()
 	}
 	m, ok := v.(map[string]any)
-	if !ok || !safeNumbers(v) {
+	if !ok || !schema.SafeNumbers(v) {
 		return nil, invalid()
 	}
 	canonical, err := canonicaljson.Canonicalize(raw)
@@ -160,7 +113,7 @@ func normalizeBudget(lookup Lookup, v any, remaining int64) (string, error) {
 	size := 2 + len(values) - 1
 	for i, c := range lookup.Components {
 		if c.Type == "integer" && c.Normalization == "safe_integer" {
-			x, ok := integer(values[i], -MaxSafeInteger, MaxSafeInteger)
+			x, ok := schema.Integer(values[i], -MaxSafeInteger, MaxSafeInteger)
 			if !ok {
 				return "", invalid()
 			}

@@ -3,6 +3,7 @@ import {
   referencePackCancelButtonTestId,
   referencePackErrorTestId,
   referencePackFileInputTestId,
+  referencePackImportButtonTestId,
   referencePackJobStatusTestId,
   referencePackListStatusTestId,
   referencePackRefreshAllButtonTestId,
@@ -15,6 +16,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -291,6 +293,35 @@ describe("ReferencePackAdminPanel", () => {
     expect(input.files?.length).toBe(0);
     expect(screen.getByText("Selected file: Retained.tar")).toBeTruthy();
     expect(input.checkValidity()).toBe(true);
+    // The server validates the bundle. A refused import shows the issues its
+    // response carries, with no diagnostic read.
+    fetchMock.mockImplementation((_input, init) =>
+      Promise.resolve(
+        init?.method === "POST"
+          ? errorResponse("reference_pack_verification_failed", 409, {
+              reason_code: "content_schema_invalid",
+              check_id: "content_schema",
+              validation_summary: referencePackValidationFixture(),
+            })
+          : jsonResponse(packListEnvelope([])),
+      ),
+    );
+    fireEvent.click(screen.getByTestId(referencePackImportButtonTestId()));
+    const refused = within(
+      await screen.findByRole("region", { name: "Validation details" }),
+    );
+    expect(refused.getByText("1 validation issue.")).toBeTruthy();
+    expect(refused.getByText('$.entries[0]["<unknown>"]')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The bundle content failed validation. Review the validation details.",
+      ),
+    ).toBeTruthy();
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).includes("/validation-summaries/"),
+      ),
+    ).toBe(false);
   });
 
   it("does not load an inactive administration panel", async () => {
@@ -831,7 +862,9 @@ function jobResource(
     status_route: `/api/v1/jobs/${jobID}`,
     submitted_by_user_id: "22222222-2222-4222-8222-222222222222",
     submitted_at: "2026-05-24T00:00:00Z",
-    updated_at: "2026-05-24T00:00:00Z",
+    // A Job is updated when it starts, so it never starts after its update.
+    updated_at:
+      status === "queued" ? "2026-05-24T00:00:00Z" : "2026-05-24T00:00:01Z",
     progress: { completed, total },
     started_at: status === "queued" ? null : "2026-05-24T00:00:01Z",
     finished_at: null,

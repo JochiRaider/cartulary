@@ -152,7 +152,7 @@ func decodeRefreshRequest(reader io.Reader) (refreshRequest, *httpapi.APIError) 
 }
 
 func decodeJSONObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	data, err := io.ReadAll(io.LimitReader(reader, maxAdministrativeRequestBytes+1))
+	data, err := io.ReadAll(io.LimitReader(reader, int64(maxAdministrativeRequestBytes)+1))
 	if err != nil {
 		return nil, invalidReferencePackRequest("request", "request_not_object")
 	}
@@ -258,13 +258,12 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, apiErr *httpapi.APIEr
 	_ = httpapi.WriteErrorWithConflict(w, r, apiErr.Status, apiErr.Code, message, apiErr.Details, apiErr.Conflict)
 }
 
-func internalAPIError(err error) *httpapi.APIError {
-	return &httpapi.APIError{
-		Status:  http.StatusInternalServerError,
-		Code:    "internal_error",
-		Message: "reference pack operation could not be completed",
-		Details: map[string]any{},
-	}
+// internalAPIError is the response to every failure that the family does not
+// classify. It takes no cause on purpose: the platform's error path has no
+// channel for one and writes the same body for every internal_error, so a
+// cause passed here would be dropped silently.
+func internalAPIError() *httpapi.APIError {
+	return httpapi.InternalAPIError(nil)
 }
 
 func coordinatorAPIError(err error) *httpapi.APIError {
@@ -283,7 +282,7 @@ func coordinatorAPIError(err error) *httpapi.APIError {
 	if errors.As(err, &activation) {
 		return referencePackActivationRejected(activation.Reason)
 	}
-	return internalAPIError(err)
+	return internalAPIError()
 }
 
 func bytesEqualJSONNull(value json.RawMessage) bool {

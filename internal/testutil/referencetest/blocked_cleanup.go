@@ -63,7 +63,7 @@ func BlockedImportCleanup(t testing.TB, lifetime *reference_data.VerificationLif
 	blocked := blockedStorage{ArtifactStorage: storage, afterWrite: func() {
 		once.Do(func() {
 			var err error
-			lease, err = root.LockDirectory(context.Background(), rootedfs.MustParseReference("reference-packs/verification"))
+			lease, err = root.LockDirectory(context.Background(), referenceassembly.WorkspaceNamespace)
 			if err != nil {
 				panic(err)
 			}

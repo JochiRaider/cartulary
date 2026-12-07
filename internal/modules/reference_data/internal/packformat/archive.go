@@ -3,15 +3,11 @@ package packformat
 
 import "github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 
-type Failure struct {
-	Code    string
-	CheckID string
-	Summary *ValidationSummary
-	Details SafeDetails
-}
+// Failure is the format library's content failure. A rule that runs in this
+// package reports the same type, so callers classify one failure.
+type Failure = envelope.Failure
 
-func (e *Failure) Error() string { return "reference pack: " + e.Code }
-func fail(code string) error     { return &Failure{Code: code} }
+func fail(code string) error { return &Failure{Code: code} }
 
 var errStorage = envelope.ErrStorage
 
@@ -19,5 +15,3 @@ type ArchiveLimits = envelope.ArchiveLimits
 type Destination = envelope.Destination
 type Member = envelope.Member
 type Inventory = envelope.Inventory
-
-func DefaultArchiveLimits() ArchiveLimits { return envelope.DefaultArchiveLimits() }

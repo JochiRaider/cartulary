@@ -80,7 +80,7 @@ func (r *incidentReferences) exportContainerTx(ctx context.Context, tx pgx.Tx, r
 	if err != nil {
 		return nil, errHistoricalIntegrity
 	}
-	manifest, err := packformat.DecodeManifest(manifestBytes, true)
+	manifest, err := packformat.OperatorImported.DecodeManifest(manifestBytes)
 	if err != nil {
 		return nil, errHistoricalIntegrity
 	}
@@ -178,7 +178,7 @@ func (r *incidentReferences) ExportTx(ctx context.Context, tx pgx.Tx, incident u
 	var digest string
 	err := tx.QueryRow(ctx, `SELECT catalog_sha256,canonical_references FROM reference_pack_portable_catalogs WHERE incident_id=$1`, incident).Scan(&digest, &data)
 	if errors.Is(err, pgx.ErrNoRows) {
-		data, err = EncodeIncidentBundleReferences(nil, nil)
+		data, err = encodeIncidentBundleReferences(nil, nil)
 		digest = packformat.Digest(data)
 	}
 	if err != nil {
@@ -194,15 +194,15 @@ func (r *incidentReferences) ExportTx(ctx context.Context, tx pgx.Tx, incident u
 	if len(bindings) > PortableReferenceSetLimit {
 		return nil, consumerError("invalid_pack_request")
 	}
-	retained := &retention{repository: &canonicalRepository{pool: tx, storage: r.verifier.storage}}
+	retained := observingRepository(tx, r.verifier.storage)
 	ids := make([]string, 0, len(bindings))
 	for _, binding := range bindings {
-		if err := retained.ValidateBinding(ctx, binding); err != nil {
+		if err := validateBinding(ctx, retained, binding); err != nil {
 			return nil, err
 		}
 		ids = append(ids, binding.SetID)
 	}
-	nativeBytes, err := retained.ExportReferencesTx(ctx, tx, ids)
+	nativeBytes, err := exportReferences(ctx, retained, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +244,7 @@ func mergeIncidentReferences(imported, native IncidentBundleReferences) ([]byte,
 	for _, version := range versions {
 		referenced = append(referenced, version)
 	}
-	return EncodeIncidentBundleReferences(selected, referenced)
+	return encodeIncidentBundleReferences(selected, referenced)
 }
 
 func (r *incidentReferences) retainedContentTx(ctx context.Context, tx pgx.Tx, incident uuid.UUID) (packformat.PortableContent, error) {

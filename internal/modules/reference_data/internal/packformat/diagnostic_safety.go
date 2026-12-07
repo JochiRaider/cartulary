@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractreferencepacks"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 )
 
 var diagnosticVocabulary = loadDiagnosticVocabulary()
@@ -16,13 +17,12 @@ type diagnosticWords struct{ fields, limits, tokens, paths map[string]bool }
 func loadDiagnosticVocabulary() diagnosticWords {
 	v := diagnosticWords{map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}}
 	var catalog struct {
-		Fields []string `json:"virtual_members"`
-		Tokens []string `json:"tokens"`
-		Paths  []string `json:"fixed_paths"`
+		SchemaID string   `json:"schema_id"`
+		Fields   []string `json:"virtual_members"`
+		Tokens   []string `json:"tokens"`
+		Paths    []string `json:"fixed_paths"`
 	}
-	if err := json.Unmarshal(projection("diagnostic_vocabulary.v1.json"), &catalog); err != nil {
-		panic("invalid diagnostic vocabulary")
-	}
+	loadCatalog("diagnostic_vocabulary.v1.json", "cartulary.reference_pack_diagnostic_vocabulary.v1", &catalog)
 	for _, field := range catalog.Fields {
 		v.fields[field] = true
 	}
@@ -62,17 +62,17 @@ func loadDiagnosticVocabulary() diagnosticWords {
 		}
 		walk(value)
 	}
-	var limits map[string]any
-	if err := json.Unmarshal(projection("limits.v3.json"), &limits); err != nil {
-		panic("invalid diagnostic limit projection")
+	for name := range limitsCatalog.Fixed {
+		v.limits[name] = true
 	}
-	for _, group := range []string{"fixed", "defaults", "ranges"} {
-		for name := range limits[group].(map[string]any) {
-			v.limits[name] = true
-		}
+	for name := range limitsCatalog.Defaults {
+		v.limits[name] = true
 	}
-	for _, name := range limits["profile_scoped"].([]any) {
-		v.limits[name.(string)] = true
+	for name := range limitsCatalog.Ranges {
+		v.limits[name] = true
+	}
+	for _, name := range limitsCatalog.ProfileScoped {
+		v.limits[name] = true
 	}
 	return v
 }
@@ -162,7 +162,7 @@ func validateFinding(f Finding) error {
 	if !safeDiagnosticPath(f.Path) {
 		return errors.New("reference pack: unsafe diagnostic path")
 	}
-	if f.EntryID != nil && (len(*f.EntryID) > 512 || !singleLine(*f.EntryID, 512)) {
+	if f.EntryID != nil && (len(*f.EntryID) > 512 || !envelope.SingleLine(*f.EntryID, 512)) {
 		return errors.New("reference pack: unsafe diagnostic identity")
 	}
 	if f.Details.LimitID != nil && !diagnosticVocabulary.limits[*f.Details.LimitID] {
@@ -173,10 +173,10 @@ func validateFinding(f Finding) error {
 			return errors.New("reference pack: unknown diagnostic token")
 		}
 	}
-	if key := f.Details.RelatedPackKey; key != nil && (len(*key) > 128 || !keyPattern.MatchString(*key)) {
+	if key := f.Details.RelatedPackKey; key != nil && !envelope.ValidKey(*key) {
 		return errors.New("reference pack: unsafe related pack key")
 	}
-	if version := f.Details.RelatedPackVersion; version != nil && !versionPattern.MatchString(*version) {
+	if version := f.Details.RelatedPackVersion; version != nil && !envelope.ValidVersion(*version) {
 		return errors.New("reference pack: unsafe related pack version")
 	}
 	return nil

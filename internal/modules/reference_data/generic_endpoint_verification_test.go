@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 	"github.com/JochiRaider/cartulary/referencepacks/format/dataset"
+	"github.com/JochiRaider/cartulary/referencepacks/format/envelope"
 	"github.com/JochiRaider/cartulary/referencepacks/format/publication"
 )
 
@@ -61,7 +62,7 @@ func TestGenericSignedEndpointSemantics_Unit(t *testing.T) {
 	}
 	for _, mode := range []string{"valid", "dangling source", "dangling target", "duplicate relationship", "replacement cycle"} {
 		t.Run(mode, func(t *testing.T) {
-			m, err := packformat.DecodeManifest(read("manifest.json"), true)
+			m, err := packformat.OperatorImported.DecodeManifest(read("manifest.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -117,7 +118,7 @@ func TestGenericSignedEndpointSemantics_Unit(t *testing.T) {
 			}
 			storage := &engineStorage{container: container}
 			ref, _ := ParseStorageRef("objects/endpoint.pack")
-			attempt := verificationAttempt{Retained: &ref, ContainerSHA256: packformat.Digest(container), Start: now, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: packformat.DefaultArchiveLimits(), Repositories: trust}
+			attempt := verificationAttempt{Retained: &ref, ContainerSHA256: packformat.Digest(container), Start: now, ClockTrusted: true, Identity: emptyIdentityHistory{}, Limits: envelope.DefaultArchiveLimits(), Repositories: trust}
 			indexed := false
 			result, err := verifyTestCanonicalContainer(t.Context(), storage, attempt, func(context.Context, packformat.Manifest, string, string) (packformat.ContentSink, error) {
 				indexed = true

@@ -203,7 +203,7 @@ type baseReconciliation struct {
 }
 
 func reconcileBaseRelease(ctx context.Context, pool dbport.DB, storage ArtifactStorage, options baseReleaseOptions, at time.Time) (resultErr error) {
-	ctx, end := observeReferenceOperation(ctx, options.Observer, "reference_pack.reconcile")
+	ctx, end := observeReferenceOperation(ctx, options.Observer, operationReconcile)
 	defer func() { end(referenceOutcome(resultErr)) }()
 	if pool == nil || storage == nil || options.Finalizer == nil || at.IsZero() {
 		return errors.New("reference pack: incomplete Base startup dependencies")
@@ -230,7 +230,7 @@ func reconcileBaseRelease(ctx context.Context, pool dbport.DB, storage ArtifactS
 	}
 	defer func() {
 		for _, lease := range r.leases {
-			_ = lease.Close()
+			resultErr = errors.Join(resultErr, lease.Close())
 		}
 	}()
 	commitStarted := false
@@ -274,8 +274,7 @@ func (r *baseReconciliation) stageObjects(ctx context.Context) error {
 			return err
 		}
 		if exists {
-			repository := &canonicalRepository{pool: r.pool, storage: r.storage}
-			if err := repository.requireRetained(ctx, "", provenanceFor("", p.Content.Manifest, p.Envelope)); err != nil {
+			if err := observingRepository(r.pool, r.storage).requireRetained(ctx, "", provenanceFor("", p.Content.Manifest, p.Envelope)); err != nil {
 				return err
 			}
 			continue
@@ -308,13 +307,12 @@ func (r *baseReconciliation) publishTx(ctx context.Context, tx pgx.Tx) ([]byte, 
 	if err := lockByteRetentionTx(ctx, tx, false); err != nil {
 		return nil, err
 	}
+	keys := []string{}
 	for _, profile := range packformat.Profiles() {
-		if _, err := tx.Exec(ctx, `INSERT INTO reference_pack_key_state(pack_key) VALUES($1) ON CONFLICT DO NOTHING`, profile.Key); err != nil {
-			return nil, err
-		}
-		if err := lockKeyStateTx(ctx, tx, profile.Key); err != nil {
-			return nil, err
-		}
+		keys = append(keys, profile.Key)
+	}
+	if _, err := lockGuardKeysTx(ctx, tx, keys); err != nil {
+		return nil, err
 	}
 	var currentID *string
 	// Establish the singleton in the same transaction as the first usable Base
@@ -353,7 +351,7 @@ func (r *baseReconciliation) publishTx(ctx context.Context, tx pgx.Tx) ([]byte, 
 	if err := r.attestTx(ctx, tx, effective, previousSet, set.ID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE reference_pack_current_set SET application_release_id=$1,profile_claimed=$2,configuration_sha256=$3,revision=revision+CASE WHEN configuration_sha256<>$3 THEN 1 ELSE 0 END WHERE singleton`, r.release.ReleaseID, r.claimed, packformat.Digest(r.frozen)); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE reference_pack_current_set SET application_release_id=$1,configuration_sha256=$2,revision=revision+CASE WHEN configuration_sha256<>$2 THEN 1 ELSE 0 END WHERE singleton`, r.release.ReleaseID, packformat.Digest(r.frozen)); err != nil {
 		return nil, err
 	}
 	outcome, err := canonicaljson.Marshal(map[string]any{"pack_set_id": set.ID})
@@ -451,7 +449,7 @@ func (r *baseReconciliation) selectSetTx(ctx context.Context, tx pgx.Tx, base []
 	for _, version := range effective {
 		members = append(members, PackSetMember(version.Member))
 	}
-	set, err := publishSetTx(ctx, tx, members, r.operationID)
+	set, err := publishSetTx(ctx, tx, members)
 	if err != nil {
 		return PackSet{}, nil, err
 	}

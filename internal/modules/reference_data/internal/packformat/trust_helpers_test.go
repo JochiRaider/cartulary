@@ -19,7 +19,7 @@ type fixtureMetadata struct {
 func fixtureMetadataHeader(data []byte, role string) (fixtureMetadata, error) {
 	header, err := envelope.ReadMetadataHeader(data, role)
 	if err != nil {
-		return fixtureMetadata{}, formatError(err)
+		return fixtureMetadata{}, err
 	}
 	value, err := canonicaljson.DecodeStrict(data)
 	if err != nil {
@@ -43,7 +43,7 @@ func fixtureMetadataHeader(data []byte, role string) (fixtureMetadata, error) {
 	return result, nil
 }
 func fixtureMetadataFindings(data []byte, kind string, _ int, path string, emit FindingSink) (map[string]any, error) {
-	return nil, formatError(envelope.MetadataFindings(data, kind, path, emit))
+	return nil, envelope.MetadataFindings(data, kind, path, emit)
 }
 func sortedTrustKeys[T any](m map[string]T) []string {
 	keys := make([]string, 0, len(m))

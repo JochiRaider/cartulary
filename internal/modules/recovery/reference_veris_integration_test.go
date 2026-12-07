@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
 )
 
 func TestVERISProducedPackRestoresExactProvenance_Integration(t *testing.T) {
-	expected := referencetest.OwnerFixture(t, "veris_recovery")
+	expected := referencefixture.OwnerFixture(t, "veris_recovery")
 	if expected.Condition == nil || *expected.Condition != "verified_available" {
 		t.Fatal("VERIS owner expectation")
 	}
@@ -18,7 +18,7 @@ func TestVERISProducedPackRestoresExactProvenance_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	a := referencetest.VERISFixture(t, "fixture-a", now, keys, 1)
-	f := referencetest.VERISFixture(t, "fixture-b", now, keys, 2)
-	runBackingStorageMetadataRestore(t, &recoveryPackFixture{f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, referencetest.VERISSetDigest(t, f)}, &recoveryPackFixture{a.PortablePackFixture, a.ManifestSHA256, a.PayloadSHA256, referencetest.VERISSetDigest(t, a)})
+	a := referencefixture.VERISFixture(t, "fixture-a", now, keys, 1)
+	f := referencefixture.VERISFixture(t, "fixture-b", now, keys, 2)
+	runBackingStorageMetadataRestore(t, &recoveryPackFixture{f.PortablePackFixture, f.ManifestSHA256, f.PayloadSHA256, referencefixture.VERISSetDigest(t, f)}, &recoveryPackFixture{a.PortablePackFixture, a.ManifestSHA256, a.PayloadSHA256, referencefixture.VERISSetDigest(t, a)})
 }

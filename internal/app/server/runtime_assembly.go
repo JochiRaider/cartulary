@@ -91,15 +91,11 @@ type networkFlowComposition interface {
 	WrapImportFacade(imports.ExtensionImportFacade) imports.ExtensionImportFacade
 }
 
-// referenceDataComposition decorates this runtime's owner database before construction.
-type referenceDataComposition interface{ WrapDatabase(dbport.DB) dbport.DB }
-
 type Options struct {
 	immediateFatal            func(processlifecycle.FatalSignal)
 	BrowserBuild              *webassets.Build
 	ReportingRuntime          reporting.RenderRuntime
 	ReportingTemplatePacks    *reporting.TemplatePackRegistry
-	ReferenceDataComposition  referenceDataComposition
 	NetworkFlowComposition    networkFlowComposition
 	Env                       map[string]string
 	HTTP                      httpapi.Options
@@ -123,6 +119,10 @@ type Options struct {
 	// release's signed validity window (RP-REQ-282); Jobs leases, sessions and
 	// every other owner keep Now. Production assembly passes none.
 	ReferencePackClock func() time.Time
+	// ReferencePackVerificationHooks holds or fails Reference Pack verification
+	// attempts at the points the module names. Only harness-owned composition
+	// sets it; production assembly passes none.
+	ReferencePackVerificationHooks reference_data.VerificationHooks
 	// HarnessJobs adds harness-only job kinds (TH-HARNESS-REQ-450). Only the
 	// server-harness profile sets it; production assembly passes none.
 	HarnessJobs []jobs.Contribution
@@ -462,31 +462,19 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		return nil, fmt.Errorf("compose Reference Pack storage: %w", storageErr)
 	}
 	runtime.own("reference_pack_storage", func(context.Context) error { rootReferencePackStorage.Close(); return nil })
-	if err := rootReferencePackStorage.ReconcileWorkspaces(ctx); err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("reconcile Reference Pack scratch: %w", err)
-	}
 
 	// Both application-owned leases are held before claim resolution and every
 	// Stage-1-or-later effect. Their separate typed identities prevent the
 	// Recovery serving vocabulary from collapsing into the process-lease one.
 
 	requestedClaims := loadedConfiguration.RequestedClaims()
-	claimResolution, err := extensionCoordinator.ResolveClaims(requestedClaims.ProfileIDs())
+	// The operator command resolves the same composition from the same claims.
+	deployment, err := jobassembly.ResolveDeployment(extensionCoordinator, requestedClaims.ProfileIDs(), options.HarnessJobs)
 	if err != nil {
 		runtime.Close()
-		return nil, fmt.Errorf("resolve extension claims: %w", err)
+		return nil, err
 	}
-	extensionPlan, err := extensionCoordinator.BuildPublicationPlan(claimResolution)
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("prepare extension publication: %w", err)
-	}
-	publicationCatalog, err := extensionassembly.NewPublicationCatalog(extensionPlan, extensionCoordinator.ParticipantContracts())
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("prepare extension publication catalog: %w", err)
-	}
+	claimResolution, extensionPlan, publicationCatalog, recognizedJobDefinitions := deployment.Claims, deployment.Plan, deployment.Publication, deployment.Recognized
 	enterpriseAuthenticationAdmitted, err := publicationCatalog.ExactProfileContributionSet(
 		auth.ProfileID,
 		"http_route_family",
@@ -597,14 +585,6 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		return telemetryRuntime.Shutdown(shutdownCtx)
 	})
 
-	recognizedJobDefinitions, err := jobassembly.RecognizedDefinitions(extensionCoordinator.JobKindContracts(), extensionCoordinator.WorkerRuntimeContracts())
-	if err != nil {
-		runtime.Close()
-		return nil, fmt.Errorf("compose recognized extension job definitions: %w", err)
-	}
-	for _, contribution := range options.HarnessJobs {
-		recognizedJobDefinitions = append(recognizedJobDefinitions, contribution.Definition)
-	}
 	var extensionStateStore *extensionstore.Store
 	if postgresPool != nil {
 		stateStore, stateStoreErr := extensionstore.New(postgresPool, networkflow.ExtensionStateFamilyCounters())
@@ -765,14 +745,6 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	if options.NetworkFlowComposition != nil {
 		postgresHandle = options.NetworkFlowComposition.WrapDatabase(postgresHandle)
 	}
-	referenceDatabase := postgresHandle
-	if options.ReferenceDataComposition != nil {
-		referenceDatabase = options.ReferenceDataComposition.WrapDatabase(referenceDatabase)
-		if referenceDatabase == nil {
-			runtime.Close()
-			return nil, errors.New("reference pack: database decorator returned nil")
-		}
-	}
 	if err := dependencies.runBootstrap(ctx, configassembly.BootstrapSettings(normalizedCfg), postgresPool); err != nil {
 		runtime.Close()
 		return nil, err
@@ -798,7 +770,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		}
 	}
 	if referencePackRouteAdmitted {
-		if err := reference_data.ReconcileTrustBootstrap(ctx, referenceDatabase, referencePackBootstrap, now()); err != nil {
+		if err := reference_data.ReconcileTrustBootstrap(ctx, postgresHandle, referencePackBootstrap, now()); err != nil {
 			runtime.Close()
 			return nil, fmt.Errorf("reconcile Reference Pack trust bootstrap: %w", err)
 		}
@@ -810,9 +782,10 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	}
 	referenceObserver := referenceassembly.NewOperationObserver(normalizedCfg.Telemetry.Resource.ServiceVersion)
 	referenceRuntime, err := reference_data.NewRuntime(reference_data.RuntimeOptions{
-		Postgres: referenceDatabase, Storage: rootReferencePackStorage, Lifetime: referenceLifetime,
+		Postgres: postgresHandle, Storage: rootReferencePackStorage, Lifetime: referenceLifetime,
 		Finalizer: referenceMutationFinalizer, Observer: referenceObserver, Limits: settingsProjection.ReferenceData(),
 		ClockTrusted: normalizedCfg.ReferencePacks.ClockTrusted, Now: now, OperationClock: referencePackNow,
+		Hooks: options.ReferencePackVerificationHooks,
 	})
 	if err != nil {
 		runtime.Close()
@@ -885,16 +858,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	jobProgressIntents := newCollaborationJobProgressTranslator(collaborationRuntime.JobProgress())
 	extensionResourceChangeIntents := newCollaborationExtensionResourceChangeTranslator(collaborationRuntime.ExtensionResourceChanges())
 	jobOwnerPorts := extensionassembly.JobOwnerTransactionAdapters{}
-	harnessJobKinds := make([]string, 0, len(options.HarnessJobs))
-	harnessWorkers := make([]jobs.WorkerRuntimeContract, 0, len(options.HarnessJobs))
-	for _, contribution := range options.HarnessJobs {
-		harnessJobKinds = append(harnessJobKinds, contribution.Definition.JobKind)
-		harnessWorkers = append(harnessWorkers, contribution.Worker)
-	}
-	jobRuntime, err := jobassembly.NewRuntime(jobassembly.RuntimeOptions{
-		Recognized: recognizedJobDefinitions, Publication: publicationCatalog, Progress: jobProgressIntents,
-		TerminalEffects: reference_data.JobTerminalEffects{}, ExtraKinds: harnessJobKinds, ExtraWorkers: harnessWorkers,
-	})
+	jobRuntime, err := deployment.Runtime(jobProgressIntents, reference_data.JobTerminalEffects{})
 	if err != nil {
 		runtime.Close()
 		return nil, err
@@ -975,9 +939,10 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, err
 	}
-	// Startup reconciles bytes after terminal Jobs are classified. Periodic
-	// maintenance consumes abandoned scratch, removal tombstones and publications.
-	if err := referenceMaintenance.Sweep(ctx); err != nil {
+	// Startup reconciles scratch and bytes after terminal Jobs are classified,
+	// in the one sweep that the operator command also runs before it admits.
+	// Periodic maintenance repeats it.
+	if err := reference_data.SweepObjects(ctx, postgresHandle, rootReferencePackStorage, rootReferencePackStorage, referenceObserver); err != nil {
 		runtime.Close()
 		return nil, fmt.Errorf("reconcile Reference Pack objects: %w", err)
 	}

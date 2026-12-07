@@ -8,10 +8,9 @@ type TrustProposal = envelope.TrustProposal
 type RootTransition = envelope.RootTransition
 
 func VerifyHistoricalRoot(previous, data []byte, repository string) (RootTransition, error) {
-	v, e := envelope.VerifyHistoricalRoot(previous, data, repository)
-	return v, formatError(e)
+	return envelope.VerifyHistoricalRoot(previous, data, repository)
 }
 func metadataVersion(data []byte, role string) (int64, error) {
-	v, e := envelope.ReadMetadataHeader(data, role)
-	return v.Version, formatError(e)
+	v, err := envelope.ReadMetadataHeader(data, role)
+	return v.Version, err
 }

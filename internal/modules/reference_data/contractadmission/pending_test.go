@@ -87,6 +87,70 @@ func TestPendingCurrentContractAdmission_Unit(t *testing.T) {
 			t.Fatal("malformed current operation admitted")
 		}
 	}
+	// The operation input has no compiled shape, so its decoder checks the
+	// members after the shared rule admits the bytes. Each row changes one
+	// thing in a valid import input.
+	for name, tc := range map[string]struct {
+		change   func(map[string]any)
+		admitted bool
+	}{
+		"unchanged":                {func(map[string]any) {}, true},
+		"shortest timeout":         {func(m map[string]any) { m["timeout_seconds"] = 60 }, true},
+		"longest timeout":          {func(m map[string]any) { m["timeout_seconds"] = 86400 }, true},
+		"timeout below the range":  {func(m map[string]any) { m["timeout_seconds"] = 59 }, false},
+		"timeout above the range":  {func(m map[string]any) { m["timeout_seconds"] = 86401 }, false},
+		"empty container":          {func(m map[string]any) { m["container_bytes"] = 0 }, true},
+		"negative container bytes": {func(m map[string]any) { m["container_bytes"] = -1 }, false},
+		// Decided in S33: the shared rule admits safe integers only. The
+		// decoder alone admitted any 64-bit value.
+		"container bytes above the safe range": {func(m map[string]any) { m["container_bytes"] = 9007199254740992 }, false},
+		"set revision above the safe range":    {func(m map[string]any) { m["set_revision"] = 9007199254740992 }, false},
+		"largest safe container bytes":         {func(m map[string]any) { m["container_bytes"] = 9007199254740991 }, true},
+		"set revision zero":                    {func(m map[string]any) { m["set_revision"] = 0 }, false},
+		"a kind with its own input contract":   {func(m map[string]any) { m["kind"] = "reconcile" }, false},
+		"import without a container digest":    {func(m map[string]any) { m["container_sha256"] = nil }, false},
+		"malformed set identity":               {func(m map[string]any) { m["pack_set_id"] = "rpset_" + strings.ToUpper(digest) }, false},
+		"malformed configuration digest":       {func(m map[string]any) { m["configuration_sha256"] = strings.ToUpper(digest) }, false},
+		"import without a set":                 {func(m map[string]any) { m["pack_set_id"] = nil }, false},
+		"the zero admission time":              {func(m map[string]any) { m["admitted_at"] = "0001-01-01T00:00:00Z" }, false},
+		"an admission time that is no time":    {func(m map[string]any) { m["admitted_at"] = "yesterday" }, false},
+		// The decoder reads the admission time as any RFC 3339 time. The
+		// module writes it in UTC.
+		"an admission time with an offset": {func(m map[string]any) { m["admitted_at"] = "2026-11-07T01:00:00+01:00" }, true},
+		"integrity without a set": {func(m map[string]any) {
+			m["kind"], m["pack_set_id"] = "integrity", nil
+			m["container_reference"], m["container_sha256"], m["container_bytes"] = nil, nil, nil
+		}, true},
+		"integrity with a set": {func(m map[string]any) {
+			m["kind"] = "integrity"
+			m["container_reference"], m["container_sha256"], m["container_bytes"] = nil, nil, nil
+		}, true},
+		"reverify with a set": {func(m map[string]any) {
+			m["kind"] = "reverify"
+			m["container_reference"], m["container_sha256"], m["container_bytes"] = nil, nil, nil
+		}, true},
+		"reverify without a set": {func(m map[string]any) {
+			m["kind"], m["pack_set_id"] = "reverify", nil
+			m["container_reference"], m["container_sha256"], m["container_bytes"] = nil, nil, nil
+		}, false},
+	} {
+		input := operation()
+		tc.change(input)
+		if err := validate("pending", encode(input)); (err == nil) != tc.admitted || err != nil && !IsIncompatible(err) {
+			t.Fatal("operation input verdict", name, err)
+		}
+	}
+	canonical := encode(operation())
+	for name, raw := range map[string][]byte{
+		"a repeated member":    append([]byte(`{"kind":"import",`), canonical[1:]...),
+		"data after the value": append(append([]byte{}, canonical...), `{}`...),
+		"leading whitespace":   append([]byte(" "), canonical...),
+		"a fraction":           []byte(strings.Replace(string(canonical), `"set_revision":1`, `"set_revision":1.0`, 1)),
+	} {
+		if !IsIncompatible(validate("pending", raw)) {
+			t.Fatal("operation input bytes outside the canonical form admitted", name)
+		}
+	}
 	input := portability()
 	input["content_manifest"].(map[string]any)["extra"] = true
 	if !IsIncompatible(validate("pending", encode(input))) {

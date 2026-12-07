@@ -14,7 +14,7 @@ var validationSummaryShape = compileProjection("validation_summary.v1.schema.jso
 // registered check mapping, issue identities, order and exact retained counts.
 func DecodeValidationSummary(data []byte) (*ValidationSummary, error) {
 	invalid := errors.New("reference pack: invalid validation summary")
-	if _, ok := admitDocument(data, validationSummaryShape, validationSummaryMaxBytes); !ok {
+	if _, ok := (admission{shape: validationSummaryShape, maxBytes: validationSummaryMaxBytes}).object(data); !ok {
 		return nil, invalid
 	}
 	var s ValidationSummary
@@ -56,5 +56,3 @@ func DecodeValidationSummary(data []byte) (*ValidationSummary, error) {
 	}
 	return &s, nil
 }
-
-const validationSummaryMaxBytes = 16777216

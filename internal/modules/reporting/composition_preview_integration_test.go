@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	referencetest "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
+	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	referencehttp "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport/fixturehttp"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
@@ -37,8 +37,8 @@ func TestCompositionPreviewDelegatesToReportingAndRemainsInternalDraft_Integrati
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture := referencetest.EntraFixture(t, "fixture-a", time.Now().UTC(), keys, 3)
-	fixtureSetSHA256 := referencetest.EntraSetDigest(t, fixture)
+	fixture := referencefixture.EntraFixture(t, "fixture-a", time.Now().UTC(), keys, 3)
+	fixtureSetSHA256 := referencefixture.EntraSetDigest(t, fixture)
 	bootstrap := filepath.Join(t.TempDir(), "bootstrap.json")
 	if err = os.WriteFile(bootstrap, fixture.Bootstrap, 0600); err != nil {
 		t.Fatal(err)

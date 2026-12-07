@@ -33,7 +33,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencepackfixture"
-	verificationtest "github.com/JochiRaider/cartulary/internal/testutil/referencetest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 )
 
 func consumerIntegrityOptions(t testing.TB) reference_data.IntegrityOptions {
@@ -50,7 +50,7 @@ func consumerIntegrityOptions(t testing.TB) reference_data.IntegrityOptions {
 func registryAssignments(t testing.TB, pool dbport.DB, storage reference_data.ArtifactStorage, codec *pagination.Codec, now func() time.Time) reference_data.RegistryAssignments {
 	t.Helper()
 	integrity := consumerIntegrityOptions(t)
-	runtime, err := reference_data.NewRuntime(reference_data.RuntimeOptions{Postgres: pool, Storage: storage, Lifetime: verificationtest.Lifetime(t), Finalizer: integrity.Finalizer, Limits: integrity.Limits, Now: now})
+	runtime, err := reference_data.NewRuntime(reference_data.RuntimeOptions{Postgres: pool, Storage: storage, Lifetime: referencetest.Lifetime(t), Finalizer: integrity.Finalizer, Limits: integrity.Limits, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func startReferencePackServer(t *testing.T, runtime *appsupport.Runtime, prefix 
 func startReferencePackServerWithEnv(t *testing.T, runtime *appsupport.Runtime, prefix string, env map[string]string, barriers ...*appsupport.ReferencePackVerificationBarrier) *appsupport.ServerHarness {
 	return startReferencePackServerConfigured(t, runtime, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled, Env: env, ConfigureRuntime: func(o *server.Options) {
 		if len(barriers) > 0 {
-			o.ReferenceDataComposition = barriers[0]
+			o.ReferencePackVerificationHooks = barriers[0].Hooks()
 		}
 	}})
 }
@@ -274,7 +274,7 @@ func referencePackBundle(t testing.TB, options bundleOptions) []byte {
 	}
 	members["manifest.json"] = integrationCanonical(t, manifest)
 	if options.ContractVersion == "" && options.ManifestTransform == nil {
-		if _, err := packformat.DecodeManifest(members["manifest.json"], true); err != nil {
+		if _, err := packformat.OperatorImported.DecodeManifest(members["manifest.json"]); err != nil {
 			t.Fatalf("invalid canonical producer manifest: %v", err)
 		}
 	}

@@ -7,5 +7,5 @@ import (
 )
 
 func ValidateNoticeStream(ctx context.Context, source io.Reader) error {
-	return formatError(envelope.ValidateNoticeStream(ctx, source))
+	return envelope.ValidateNoticeStream(ctx, source)
 }

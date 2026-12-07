@@ -2,33 +2,29 @@ package packformat
 
 import (
 	"bytes"
-	"encoding/base64"
 	"errors"
-	"slices"
 	"strconv"
-	"time"
 
 	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
+	formatschema "github.com/JochiRaider/cartulary/referencepacks/format/schema"
 )
 
 var successfulEnvelopeShape = compileProjection("successful_envelope.v1.schema.json")
-
-const successfulEnvelopeMaxBytes = 67108864
 
 // ValidateSuccessfulEnvelope admits persisted success evidence without
 // authenticating it. Restore separately verifies signatures and retained-root
 // linkage. Signed metadata remains opaque original bytes at this boundary.
 func ValidateSuccessfulEnvelope(data []byte) error {
 	invalid := errors.New("reference pack: invalid successful envelope")
-	object, ok := admitDocument(data, successfulEnvelopeShape, successfulEnvelopeMaxBytes)
+	object, ok := admission{shape: successfulEnvelopeShape, maxBytes: successfulEnvelopeMaxBytes}.object(data)
 	if !ok {
 		return invalid
 	}
 	if _, known := ProfileForKey(object["pack_key"].(string)); !known {
 		return invalid
 	}
-	verified, err := time.Parse(time.RFC3339Nano, object["verified_at"].(string))
-	if err != nil || verified.IsZero() {
+	verified := documentTime(object["verified_at"])
+	if verified.IsZero() {
 		return invalid
 	}
 	operatorFields := []string{"container_sha256", "container_ref", "trust_valid_until", "trust_snapshot", "trust_proposal"}
@@ -40,8 +36,7 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 	if distributionOf(object["distribution_kind"]) == PackagedBuiltin {
 		return nil
 	}
-	expires, err := time.Parse(time.RFC3339Nano, object["trust_valid_until"].(string))
-	if err != nil || !verified.Before(expires) {
+	if !verified.Before(documentTime(object["trust_valid_until"])) {
 		return invalid
 	}
 	snapshot := object["trust_snapshot"].(map[string]any)
@@ -83,7 +78,7 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 		}
 		// A frozen snapshot includes the admission root in addition to the
 		// container's bounded metadata; a proposal contains only new roots.
-		if historyBytes > MetadataTotalMaxBytes+MetadataFileMaxBytes {
+		if historyBytes > int64(MetadataTotalMaxBytes+MetadataFileMaxBytes) {
 			return invalid
 		}
 	}
@@ -100,7 +95,7 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 				return invalid
 			}
 			admitted, err := metadataVersion(data, role)
-			version, ok := integer(metadata["version"], 1, 9007199254740991)
+			version, ok := formatschema.Integer(metadata["version"], 1, formatschema.MaxSafeInteger)
 			if err != nil || !ok || admitted != version {
 				return invalid
 			}
@@ -110,19 +105,8 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 			}
 		}
 	}
-	sortedSigners := func(value any) bool {
-		previous := ""
-		for _, value := range value.([]any) {
-			id := value.(string)
-			if id <= previous {
-				return false
-			}
-			previous = id
-		}
-		return true
-	}
 	for _, value := range proposal["signers"].(map[string]any) {
-		if !sortedSigners(value) {
+		if !strictlyAscending(value) {
 			return invalid
 		}
 	}
@@ -133,8 +117,8 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 	}
 	for _, value := range transitions {
 		transition := value.(map[string]any)
-		version, ok := integer(transition["version"], 1, 9007199254740991)
-		if !ok || version != rootVersion+1 || history[strconv.FormatInt(version, 10)] == nil || !sortedSigners(transition["previous_signers"]) || !sortedSigners(transition["next_signers"]) {
+		version, ok := formatschema.Integer(transition["version"], 1, formatschema.MaxSafeInteger)
+		if !ok || version != rootVersion+1 || history[strconv.FormatInt(version, 10)] == nil || !strictlyAscending(transition["previous_signers"]) || !strictlyAscending(transition["next_signers"]) {
 			return invalid
 		}
 		rootVersion = version
@@ -148,8 +132,8 @@ func ValidateSuccessfulEnvelope(data []byte) error {
 }
 
 func decodeEnvelopeBytes(value any) ([]byte, error) {
-	data, err := base64.StdEncoding.Strict().DecodeString(value.(string))
-	if err != nil || len(data) == 0 || len(data) > MetadataFileMaxBytes || !slices.Equal([]byte(base64.StdEncoding.EncodeToString(data)), []byte(value.(string))) {
+	data, ok := documentBytes(value, MetadataFileMaxBytes)
+	if !ok {
 		return nil, errors.New("reference pack: invalid retained metadata bytes")
 	}
 	return data, nil

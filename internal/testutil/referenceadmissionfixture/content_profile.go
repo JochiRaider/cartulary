@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/referencepacks/format/canonicaljson"
 )
 
 // seedContentProfile changes only the per-key profile generation in otherwise current
@@ -116,6 +116,6 @@ func seedContentProfile(t testing.TB, db *sql.DB, kind, key, catalogKey, authori
 	seedWith(t, db, kind, refs, overrides)
 
 	if reporting {
-		exec(`INSERT INTO reference_pack_sets(pack_set_id,pack_set_sha256,canonical_set,canonical_provenance,first_operation_id) VALUES($1,$2,$3,$4,$5)`, "rpset_"+sum, sum, encode(set), encode(anchors), identity)
+		exec(`INSERT INTO reference_pack_sets(pack_set_id,pack_set_sha256,canonical_set,canonical_provenance) VALUES($1,$2,$3,$4)`, "rpset_"+sum, sum, encode(set), encode(anchors))
 	}
 }

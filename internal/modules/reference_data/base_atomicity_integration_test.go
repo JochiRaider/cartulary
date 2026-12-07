@@ -90,7 +90,62 @@ func TestBaseReconciliationAtomicPublication_Integration(t *testing.T) {
 		})
 	}
 	t.Run("existing pinned state", testBaseInterruptionWithPinnedState)
+	t.Run("a lease that cannot be released is reported", func(t *testing.T) {
+		db := harness.PrepareIsolatedDatabaseT(t, "reference-base-lease")
+		pool, err := pgxpool.New(t.Context(), db.DSN)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		released := errors.New("lease release failed")
+		storage := &leaseFaultStorage{coordinatorMemoryStorage: &coordinatorMemoryStorage{objects: map[string][]byte{}}, fault: released}
+		options := BaseReleaseOptions{Finalizer: newBaseTestFinalizer(t), ProfileClaimed: true, Limits: DefaultLimits()}
+		at := time.Date(2026, 11, 7, 0, 0, 0, 0, time.UTC)
+		// The reconciliation commits before it releases its leases. The failed
+		// release is its result, and it deletes nothing that it published.
+		if err := ReconcileBaseRelease(t.Context(), pool, storage, options, at); !errors.Is(err, released) {
+			t.Fatal("reconciliation did not report the lease", err)
+		}
+		if len(storage.objects) == 0 {
+			t.Fatal("a failed release deleted published bytes")
+		}
+		storage.fault = nil
+		if err := ReconcileBaseRelease(t.Context(), pool, storage, options, at.Add(time.Minute)); err != nil {
+			t.Fatal("fresh startup after a failed release", err)
+		}
+		if err := ValidateRequiredState(t.Context(), pool, storage, DefaultLimits(), testVerificationLifetime(t)); err != nil {
+			t.Fatal("restart readiness", err)
+		}
+		// An attempt object behaves the same way: its reference is committed,
+		// and the caller receives the failure and no object.
+		storage.fault = released
+		operation, data := uuid.New(), []byte("retained member")
+		object, err := retainAttemptObject(t.Context(), pool, storage, operation, uuid.New(), "member", packformat.Digest(data), int64(len(data)), bytes.NewReader(data))
+		if !errors.Is(err, released) || object.ID != uuid.Nil {
+			t.Fatal("attempt object did not report the lease", object.ID, err)
+		}
+		var references int
+		if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM reference_pack_object_refs WHERE owner_kind='operation' AND owner_id=$1`, operation.String()).Scan(&references); err != nil || references != 1 {
+			t.Fatal("committed reference", references, err)
+		}
+	})
 }
+
+// leaseFaultStorage publishes like the memory storage. While fault is set, the
+// leases that it returns fail to release.
+type leaseFaultStorage struct {
+	*coordinatorMemoryStorage
+	fault error
+}
+
+func (s *leaseFaultStorage) PublishStream(ctx context.Context, digest string, size int64, r io.Reader) (StorageRef, io.Closer, error) {
+	ref, _, err := s.coordinatorMemoryStorage.PublishStream(ctx, digest, size, r)
+	return ref, leaseFault{storage: s}, err
+}
+
+type leaseFault struct{ storage *leaseFaultStorage }
+
+func (l leaseFault) Close() error { return l.storage.fault }
 
 func testBaseInterruptionWithPinnedState(t *testing.T) {
 	for _, claimed := range []bool{true, false} {
@@ -186,7 +241,7 @@ func testBaseInterruptionWithPinnedState(t *testing.T) {
 					if !reflect.DeepEqual(objects, f.storage.objects) {
 						t.Fatal("interruption changed retained bytes")
 					}
-					repository := &canonicalRepository{pool: f.pool, storage: f.storage}
+					repository := observingRepository(f.pool, f.storage)
 					set, err := repository.CurrentSet(ctx)
 					want := active.ID
 					if committed && !claimed {
@@ -223,7 +278,7 @@ func testBaseInterruptionWithPinnedState(t *testing.T) {
 					}
 					for _, pinned := range []PackSet{previous, active} {
 						for _, member := range pinned.Members {
-							if _, err := repository.Provenance(ctx, pinned.ID, member.Key); err != nil {
+							if _, _, err := repository.Member(ctx, pinned.ID, member.Key); err != nil {
 								t.Fatal("pinned provenance unavailable", err)
 							}
 						}
@@ -384,12 +439,12 @@ func TestCurrentRetainedStructureAcrossConsumersAndRecovery_Integration(t *testi
 			if _, err := tx.Exec(t.Context(), `UPDATE reference_pack_sets SET canonical_set=$1`, raw); err != nil {
 				t.Fatal(err)
 			}
-			reader := &canonicalRepository{pool: tx, storage: storage}
+			reader := observingRepository(tx, storage)
 			before := baseAtomicState(t, baseTestTxDB{tx})
 			for _, read := range []func() error{
 				func() error { _, err := reader.CurrentSet(t.Context()); return err },
 				func() error { _, err := reader.RetainedSet(t.Context(), originalID); return err },
-				func() error { _, err := reader.Provenance(t.Context(), originalID, "type_registry.host"); return err },
+				func() error { _, _, err := reader.Member(t.Context(), originalID, "type_registry.host"); return err },
 				func() error {
 					_, err := pinCurrentTx(t.Context(), tx, "test_snapshot", uuid.NewString(), uuid.New())
 					return err
@@ -493,6 +548,22 @@ func TestCurrentRetainedStructureAcrossConsumersAndRecovery_Integration(t *testi
 			}
 			if err := contractadmission.ValidateBinding(t.Context(), tx, binding); err != nil {
 				t.Fatal("valid unavailable portable binding rejected", err)
+			}
+			// The binding envelope is decoded strictly (§15.6 D10). Another
+			// owner's JSONB column supplies its bytes, so whitespace is
+			// admitted; a repeated member, bytes after the object and an
+			// unknown member are refused.
+			if err := contractadmission.ValidateBinding(t.Context(), tx, append([]byte("\n "), binding...)); err != nil {
+				t.Fatal("binding envelope refused insignificant whitespace", err)
+			}
+			for name, refused := range map[string][]byte{
+				"repeated member": append([]byte(`{"pack_set_id":"rpset_`+strings.Repeat("0", 64)+`",`), binding[1:]...),
+				"trailing bytes":  append(bytes.Clone(binding), ` {}`...),
+				"unknown member":  append([]byte(`{"extra":true,`), binding[1:]...),
+			} {
+				if err := contractadmission.ValidateBinding(t.Context(), tx, refused); !contractadmission.IsIncompatible(err) {
+					t.Fatal("binding envelope admitted", name, err)
+				}
 			}
 			if authority != "" {
 				provenance[len(provenance)-1]["authority_class"] = "registry_authoritative"
